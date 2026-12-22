@@ -869,7 +869,7 @@ pub(super) async fn go_on(
         return Ok(None);
     };
     let versions = Versions::of(install).await?;
-    switch(ctx, install, engine, &release, &versions)
+    switch(ctx, install, engine, &release, &versions, true)
         .await
         .map(Some)
 }
@@ -984,7 +984,14 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                 "Kaeso“{name}”已是 {target} 版本，但未能完全运行并响应；正在启动…"
             ));
             let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
-            held.during(start(ctx, install.clone(), &engine)).await?;
+            let job = held.job();
+            held.during(async {
+                if let Some(newer) = forward::beyond(&install, job.as_ref(), &target).await? {
+                    return Err(never_back(&name, &newer, &target));
+                }
+                start(ctx, install.clone(), &engine).await
+            })
+            .await?;
             let address = install.address();
             return Ok(done(ctx.out.done(&tr!(
                 "Kaeso \"{name}\" is on {target} and runs at {address}.",
@@ -1017,7 +1024,7 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             if let Some(newer) = forward::beyond(&install, job.as_ref(), &target).await? {
                 return Err(never_back(&name, &newer, &target));
             }
-            switch(ctx, &install, &engine, &release, &versions).await
+            switch(ctx, &install, &engine, &release, &versions, false).await
         })
         .await?;
     let address = install.address();
@@ -1039,6 +1046,7 @@ async fn switch(
     engine: &Engine,
     release: &release::Release,
     versions: &Versions,
+    going_on: bool,
 ) -> Outcome<Install> {
     let name = &install.name;
     let target = &release.version;
@@ -1088,11 +1096,19 @@ async fn switch(
     if !matches!(checked.code, Some(0 | 2)) && checked.all().contains("Error: configuration: ") {
         restore(install, earlier.as_deref())?;
         return Err(docker::with_what_docker_said(
-            Failure::failed(tr!(
-                "Kaeso {target} refused this install's settings, so \"{name}\" stays on {was}.",
-                "Kaeso {target} hat die Einstellungen dieser Installation abgelehnt; „{name}“ bleibt daher auf {was}.",
-                "Kaeso {target} 拒绝了此安装的设置，因此“{name}”保持在 {was}。"
-            ))
+            Failure::failed(if going_on {
+                tr!(
+                    "Kaeso {target} refused this install's settings, so nothing of \"{name}\" was started or changed.",
+                    "Kaeso {target} hat die Einstellungen dieser Installation abgelehnt; daher wurde an „{name}“ nichts gestartet oder geändert.",
+                    "Kaeso {target} 拒绝了此安装的设置，因此未启动或更改“{name}”的任何部分。"
+                )
+            } else {
+                tr!(
+                    "Kaeso {target} refused this install's settings, so \"{name}\" stays on {was}.",
+                    "Kaeso {target} hat die Einstellungen dieser Installation abgelehnt; „{name}“ bleibt daher auf {was}.",
+                    "Kaeso {target} 拒绝了此安装的设置，因此“{name}”保持在 {was}。"
+                )
+            })
             .hint(tr!(
                 "Correct them in the install's .env, then update again; {notes} says what changed.",
                 "Korrigieren Sie sie in der .env der Installation und aktualisieren Sie erneut; {notes} nennt die Änderungen.",

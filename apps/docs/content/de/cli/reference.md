@@ -437,7 +437,7 @@ Hält die Installation an und behält ihre Daten.
 
 #### `kaeso restart [Dienst…]`
 
-Startet die Installation neu oder nur die genannten Dienste, etwa `gateway`.
+Startet die Installation neu oder nur die genannten Dienste, etwa `gateway`. Macht die Installation wie bei `kaeso up` mit einem neueren Release weiter, wechseln alle Dienste auf dieses Release.
 
 #### `kaeso status`
 

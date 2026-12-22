@@ -27,15 +27,15 @@ const REMOVALS: u8 = 3;
 // Ctrl+C reaches Docker Compose too, which then ends by itself.
 const GRACE: Duration = Duration::from_secs(5);
 
-// Prints the record, then drops an update the updater would go on with at its next start. Until
-// its new services start, a compose.yaml the update wrote goes back too, or the next start would
+// Prints the record, then marks an update as failed that the updater would go on with at its next
+// start. The mark says that its gateway may still have run. Until its new services start, a compose.yaml the update wrote goes back too, or the next start would
 // install the release it names. No update runs here, so the flag that has Caddy answer that Kaeso
 // is being updated goes in any case.
 const SET_ASIDE: &str = r#"rm -f /maintenance/active
 cd /state && cat job.json 2>/dev/null || exit 0
 grep -q '"state": *"running"' job.json || exit 0
 if grep -qE '"applying": *"(written|stopping)"' job.json; then cat compose.yaml.previous >/kaeso/compose.yaml || exit 1; fi
-rm -f job.json"#;
+sed -e 's/"state": *"running"/"state": "failed"/' -e 's/"reason": *null/"reason": "interrupted"/' -e 's/"finished_at": *null/"set_aside": true, "finished_at": null/' job.json >set-aside.json && mv set-aside.json job.json"#;
 const FLAG: &str = "/maintenance/active";
 
 pub(super) fn starts_last(service: &str) -> bool {
@@ -49,6 +49,9 @@ pub(super) struct Job {
     state: String,
     step: String,
     keeps_data: bool,
+    // It succeeded and wrote compose.yaml, too, so a person put an older one back since.
+    whole: bool,
+    set_aside: bool,
 }
 
 impl Job {
@@ -60,8 +63,9 @@ impl Job {
     // never did.
     pub(super) fn may_have_migrated(&self) -> bool {
         matches!(self.step.as_str(), "migrating" | "online")
-            && !matches!(self.state.as_str(), "failed" | "rolled_back")
+            && (self.set_aside || !matches!(self.state.as_str(), "failed" | "rolled_back"))
             && !self.keeps_data
+            && !self.whole
     }
 
     // Once the record says that the update has ended, only the updater itself is left.
@@ -116,6 +120,8 @@ fn job_in(archive: &str) -> Option<Job> {
         to: text("to"),
         state: text("state"),
         step: text("step"),
+        whole: text("state") == "succeeded" && job.get("reason").is_none_or(Value::is_null),
+        set_aside: job.get("set_aside").and_then(Value::as_bool) == Some(true),
         keeps_data: saved.get("migrates").and_then(Value::as_bool) == Some(false),
     })
 }
@@ -823,6 +829,8 @@ mod tests {
                     state: "running".to_owned(),
                     step: step.to_owned(),
                     keeps_data: false,
+                    whole: false,
+                    set_aside: false,
                 }),
                 runners: Vec::new(),
             };

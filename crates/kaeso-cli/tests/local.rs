@@ -138,6 +138,7 @@ case "$*" in
     if [ -f "$state/down-fails" ]; then cat "$state/down-fails" >&2; exit 1; fi
     rm -f "$state/running-$(project)" "$state/updater" ;;
   "compose restart"*) ;;
+  "compose port caddy 80") if [ -f "$state/port" ]; then cat "$state/port"; else address | sed 's#.*:#127.0.0.1:#'; fi ;;
   "compose logs --no-log-prefix --tail 15 gateway")
     [ "$(migrated)" = 20260101000000 ] || echo "Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration $(migrated) is unknown to this version); run that version or newer" ;;
   "compose logs "*)
@@ -173,7 +174,7 @@ fn manifest(version: &str, manual: bool) -> String {
         .collect();
     let digest = format!("sha256:{}", "a".repeat(64));
     let migration = match version {
-        "1.3.0" => "20260101000000_first",
+        "1.3.0" | "1.3.5" => "20260101000000_first",
         _ => "20260201000000_second",
     };
     json!({
@@ -185,7 +186,7 @@ fn manifest(version: &str, manual: bool) -> String {
             "updater": { "name": "ghcr.io/logicplanes/kaeso-updater", "digest": digest },
         },
         "compose": { "name": "compose.yaml", "sha256": hash },
-        "migrations": { "postgres": migration, "clickhouse": "0001_first" },
+        "migrations": { "postgres": migration, "clickhouse": if version == "1.3.0" { "0001_first" } else { "0002_second" } },
     })
     .to_string()
 }
@@ -198,6 +199,7 @@ async fn releases() -> String {
         ("/latest/download", "1.4.0", false),
         ("/download/v1.4.0", "1.4.0", false),
         ("/download/v1.3.0", "1.3.0", false),
+        ("/download/v1.3.5", "1.3.5", false),
         ("/download/v2.0.0", "2.0.0", true),
     ] {
         let (release, file) = (manifest(version, manual), compose(version));
@@ -1264,6 +1266,13 @@ mod beside_the_updater {
             .to_owned()
     }
 
+    // The updater goes on only with an update whose record says that it runs.
+    fn set_aside(machine: &Machine) -> bool {
+        let record = std::fs::read_to_string(machine.fake.join("job.json")).unwrap();
+        let record: Value = serde_json::from_str(&record).unwrap();
+        record["job"]["state"] == "failed" && record["job"]["set_aside"] == true
+    }
+
     fn there(machine: &Machine, name: &str) -> bool {
         machine.fake.join(name).exists()
     }
@@ -1498,7 +1507,8 @@ mod beside_the_updater {
             "{}",
             ran.err
         );
-        assert!(!there(&machine, "job.json") && !there(&machine, "flag"));
+        assert!(!there(&machine, "flag"));
+        assert!(set_aside(&machine));
         assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
 
         machine.set("updater", "exited");
@@ -1538,7 +1548,7 @@ mod beside_the_updater {
         machine.forget_calls();
         let ran = machine.run(&["up"]).await;
         assert_eq!(ran.code, 0, "{}", ran.err);
-        assert!(!there(&machine, "job.json"));
+        assert!(set_aside(&machine));
         let calls = machine.calls();
         assert!(position(&calls, FORGET) < position(&calls, FIRST));
         assert!(!calls.iter().any(|c| c.starts_with("stop ")));
@@ -1925,7 +1935,10 @@ mod after_an_update_that_migrated {
 
     fn record(state: &str, step: &str) -> String {
         json!({
-            "job": { "id": "upd_1", "from": "1.3.0", "to": "1.4.0", "state": state, "step": step },
+            "job": {
+                "id": "upd_1", "from": "1.3.0", "to": "1.4.0", "state": state, "step": step,
+                "reason": null, "finished_at": null,
+            },
             "switched": [], "migrates": true,
         })
         .to_string()
@@ -1999,9 +2012,37 @@ mod after_an_update_that_migrated {
         let machine = gone_on("on-clickhouse", EXITED).await;
         std::fs::remove_file(machine.fake.join("migrated")).unwrap();
         machine.set("clickhouse", "2\n");
+        machine.set("running-kaeso-local", "1.3.5\n");
+        machine.set(
+            "job.json",
+            &record("rollback_failed", "migrating").replace("1.4.0", "1.3.5"),
+        );
         let ran = machine.run(&["up"]).await;
         assert_eq!(ran.code, 0, "{}", ran.err);
-        assert!(ran.err.contains(ON), "{}", ran.err);
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.5"));
+
+        // A backup of PostgreSQL alone was put back: 1.3.0 runs there, without request logs.
+        let machine = gone_on("on-half-backup", EXITED).await;
+        std::fs::remove_file(machine.fake.join("migrated")).unwrap();
+        machine.set("clickhouse", "2\n");
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
+
+        // An update that ended well wrote compose.yaml, so a person put the older one back. That
+        // needs no network.
+        let machine = gone_on("on-downgrade", HEALTHY).await;
+        assert_eq!(machine.run(&["down"]).await.code, 0);
+        for gone in ["by-updater", "migrated"] {
+            std::fs::remove_file(machine.fake.join(gone)).unwrap();
+        }
+        machine.set("volumes", "kaeso-local_updater\n");
+        machine.set("job.json", &record("succeeded", "online"));
+        let mut command = machine.command(&["up"]);
+        command.env("KAESO_RELEASES_URL", "http://127.0.0.1:1");
+        let ran = Ran::of(command.output().await.unwrap());
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
 
         // Somebody put the backup back and went back on purpose.
         let machine = gone_on("on-backup", EXITED).await;
@@ -2037,6 +2078,41 @@ mod after_an_update_that_migrated {
     }
 
     #[tokio::test]
+    async fn a_run_that_failed_leaves_the_hint_for_the_next_one() {
+        let machine = gone_on("hint", HEALTHY).await;
+        assert_eq!(machine.run(&["down"]).await.code, 0);
+        std::fs::remove_file(machine.fake.join("by-updater")).unwrap();
+        machine.set("volumes", "kaeso-local_updater\n");
+        let running: Value = serde_json::from_str(&record("running", "migrating")).unwrap();
+        machine.set("job.json", &serde_json::to_string_pretty(&running).unwrap());
+        let mut command = machine.command(&["up"]);
+        command.env("KAESO_RELEASES_URL", "http://127.0.0.1:1");
+        assert_eq!(command.output().await.unwrap().status.code(), Some(9));
+        let kept = std::fs::read_to_string(machine.fake.join("job.json")).unwrap();
+        let kept: Value = serde_json::from_str(&kept).unwrap();
+        assert_eq!(
+            kept["job"]["state"], "failed",
+            "the updater leaves it alone"
+        );
+        assert_eq!(kept["job"]["reason"], "interrupted");
+
+        machine.set("refuses", "");
+        let ran = machine.run(&["up"]).await;
+        assert!(
+            ran.err.contains("Error: Kaeso 1.4.0 refused this install's settings, so nothing of \"local\" was started or changed.\n"),
+            "{}",
+            ran.err
+        );
+        std::fs::remove_file(machine.fake.join("refuses")).unwrap();
+        let ran = machine.run(&["update", "--version", "1.3.5"]).await;
+        assert_eq!(ran.code, 7, "{}", ran.err);
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(ran.err.contains(ON), "{}", ran.err);
+        assert!(!started_1_3_0(&machine));
+    }
+
+    #[tokio::test]
     async fn a_gateway_that_refuses_newer_data_points_to_update() {
         let machine = gone_on("refused", EXITED).await;
         std::fs::remove_file(machine.fake.join("by-updater")).unwrap();
@@ -2058,6 +2134,10 @@ mod after_an_update_that_migrated {
     #[tokio::test]
     async fn update_never_goes_back_behind_the_gateway_that_runs() {
         let machine = gone_on("never-back", HEALTHY).await;
+        let ran = machine.run(&["update", "--version", "1.3.0"]).await;
+        assert_eq!(ran.code, 7, "{}", ran.err);
+        assert!(!started_1_3_0(&machine));
+        machine.set("by-updater", EXITED);
         let ran = machine.run(&["update", "--version", "1.3.0"]).await;
         assert_eq!(ran.code, 7, "{}", ran.err);
         assert!(!started_1_3_0(&machine));
@@ -2111,6 +2191,22 @@ mod after_an_update_that_migrated {
             ran.out,
             "Kaeso \"local\" is on 1.4.0 already.\nIt is stopped; start it with `kaeso up local`.\n"
         );
+    }
+
+    #[tokio::test]
+    async fn an_address_of_your_own_is_asked_there_or_not_at_all() {
+        let machine = gone_on("own-address", HEALTHY).await;
+        let listener = tokio::net::TcpListener::bind("127.0.0.2:0").await.unwrap();
+        let own = listener.local_addr().unwrap();
+        let app = Router::new().route("/platform/v1/auth/methods", get(|| async { "{}" }));
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        for port in [format!("{own}\n"), "0.0.0.0:0\n".to_owned(), String::new()] {
+            machine.set("port", &port);
+            // Nothing would answer at 127.0.0.1, where the install answered before.
+            machine.set("no-gateway", "");
+            let ran = machine.run(&["up"]).await;
+            assert_eq!(ran.code, 0, "{port}: {}", ran.err);
+        }
     }
 
     #[tokio::test]

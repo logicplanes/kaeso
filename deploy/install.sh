@@ -566,7 +566,7 @@ hold_updater() {
       break
     fi
   done
-  # The record is gone once its update was set aside, and still says what may have run.
+  # What it said before its update was set aside.
   [ -n "$dropped" ] || last_record="$record"
   # Nothing else would take down the flag of an update that ended.
   if [ -n "$updater_id" ] && docker cp "$updater_id:/maintenance/active" - </dev/null >/dev/null 2>&1; then
@@ -733,8 +733,9 @@ set_aside() {
   dropped="$aside"
 }
 
-# Drops the update an updater would go on with at its next start. Until its new services start, a compose.yaml the update
-# wrote goes back too, or the next start would install the release it names. No update runs here, so the flag that has
+# Marks the update as failed that an updater would go on with at its next start. The mark says that its gateway may still
+# have run. Until its new services start, a compose.yaml the update wrote goes back too, or the next start would install
+# the release it names. No update runs here, so the flag that has
 # Caddy answer that Kaeso is being updated goes in any case. It runs in a container of the install's own that has these
 # files and a shell, as the user who owns them, and leaves the record in forgotten.
 forget_update() {
@@ -742,7 +743,7 @@ forget_update() {
 cd /state && cat job.json 2>/dev/null || exit 0
 grep -q "\"state\": *\"running\"" job.json || exit 0
 if grep -qE "\"applying\": *\"(written|stopping)\"" job.json; then cat compose.yaml.previous >/kaeso/compose.yaml || exit 1; fi
-rm -f job.json' </dev/null 2>/dev/null | LC_ALL=C tr -d '\000 \t\r\n')" || true
+sed -e "s/\"state\": *\"running\"/\"state\": \"failed\"/" -e "s/\"reason\": *null/\"reason\": \"interrupted\"/" -e "s/\"finished_at\": *null/\"set_aside\": true, \"finished_at\": null/" job.json >set-aside.json && mv set-aside.json job.json' </dev/null 2>/dev/null | LC_ALL=C tr -d '\000 \t\r\n')" || true
 }
 
 # Starting goes on with the release this install went on to, when compose.yaml still names the one before.
@@ -782,7 +783,11 @@ EOF
   record="$last_record"
   recorded_to="$(recorded to)"
   # Its new gateway may have run: that is the step it starts in. One the updater rolled back never did.
-  case "$(recorded step) $(recorded state)" in
+  recorded_state="$(recorded state)"
+  case "$record" in *'"set_aside":true'*) recorded_state=set_aside ;; esac
+  # One that succeeded wrote compose.yaml, too, unless it gives a reason: a person put an older one back since.
+  [ "$recorded_state" != succeeded ] || [ -n "$(recorded reason)" ] || recorded_to=
+  case "$(recorded step) $recorded_state" in
     *" failed" | *" rolled_back") recorded_to= ;;
     "migrating "* | "online "*) ;;
     *) recorded_to= ;;
@@ -792,27 +797,38 @@ EOF
     candidate="$recorded_to"
   fi
   [ -n "$candidate" ] || return 0
-  ! migrated_past "$1" || later="$candidate"
+  ! migrated_past "$1" "$candidate" || later="$candidate"
 }
 
-# Whether a later release than $1 changed the databases: the last migration each one ran, and the last one $1 knows.
+# Whether $2, a later release than $1, changed the databases: the last migration they ran, and the last one $1 knows.
+# PostgreSQL decides, since a gateway doesn't start on newer data there. On newer data in ClickHouse it runs without
+# request logs, as after a backup of PostgreSQL alone was put back, so that counts only for a later release that changed
+# nothing else.
 migrated_past() {
-  releases="${KAESO_RELEASES_URL:-https://github.com/logicplanes/kaeso/releases}"
-  download "$releases/download/v$1/release.json" known.part || {
-    rm -f known.part
-    unsure "$1"
-  }
-  known="$(tr -d ' \t\r\n' <known.part)"
-  rm -f known.part
-  known_pg="$(printf '%s' "$known" | sed -n 's/.*"migrations":{[^}]*"postgres":"0*\([0-9][0-9]*\)_.*/\1/p')"
-  known_ch="$(printf '%s' "$known" | sed -n 's/.*"migrations":{[^}]*"clickhouse":"0*\([0-9][0-9]*\)_.*/\1/p')"
-  if [ -z "$known_pg" ] || [ -z "$known_ch" ]; then unsure "$1"; fi
+  migrations_of "$1" || unsure "$1"
+  known_pg="$pg" known_ch="$ch"
   last_migration postgres psql -U postgres -d kaeso -tAc 'SELECT max(version) FROM _sqlx_migrations' || unsure "$1"
   [ "${last:-0}" -le "$known_pg" ] || return 0
+  migrations_of "$2" || unsure "$1"
+  if [ "$pg" -gt "$known_pg" ] || [ "$ch" -le "$known_ch" ]; then return 1; fi
   docker compose config --services </dev/null 2>/dev/null | grep -qx clickhouse || return 1
   # shellcheck disable=SC2016
   last_migration clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --database "$CLICKHOUSE_DB" --query "SELECT max(version) FROM kaeso_migrations"' || unsure "$1"
   [ "${last:-0}" -gt "$known_ch" ]
+}
+
+# Leaves the numbers of the last migrations a release knows in pg and ch.
+migrations_of() {
+  releases="${KAESO_RELEASES_URL:-https://github.com/logicplanes/kaeso/releases}"
+  download "$releases/download/v$1/release.json" known.part || {
+    rm -f known.part
+    return 1
+  }
+  known="$(tr -d ' \t\r\n' <known.part)"
+  rm -f known.part
+  pg="$(printf '%s' "$known" | sed -n 's/.*"migrations":{[^}]*"postgres":"0*\([0-9][0-9]*\)_.*/\1/p')"
+  ch="$(printf '%s' "$known" | sed -n 's/.*"migrations":{[^}]*"clickhouse":"0*\([0-9][0-9]*\)_.*/\1/p')"
+  [ -n "$pg" ] && [ -n "$ch" ]
 }
 
 # Leaves the number in last, which is empty before a gateway ever ran.
@@ -830,6 +846,8 @@ last_migration() {
 }
 
 unsure() {
+  [ "$update" != yes ] ||
+    fail "Kaeso may have gone on to a newer release than $1 here, and that couldn't be checked, so nothing was changed. Check the connection and docker compose logs postgres in $here, then run the installer again."
   fail "compose.yaml names $1, but Kaeso may have gone on to a newer release, so the installer started and changed none. Run it again with --update, which brings Kaeso to the newest one."
 }
 
@@ -1002,6 +1020,8 @@ check_settings() {
     printf '%s\n' "$checked" | tail -n 5 >&2
     fail "Kaeso refused this install's settings, so the installer doesn't start it. Correct them in .env, compose.override.yaml or the configuration file, then run the installer again."
   fi
+  stays="this install keeps running $updated"
+  [ -z "${going_on:-}" ] || stays="nothing was started or changed"
   cat compose.yaml.previous >compose.yaml
   if [ -n "${earlier:-}" ]; then
     printf '%s' "${earlier%x}" >compose.yaml.previous
@@ -1009,7 +1029,7 @@ check_settings() {
     rm -f compose.yaml.previous
   fi
   printf '%s\n' "$checked" | tail -n 5 >&2
-  fail "Kaeso $target refused this install's settings, so this install keeps running $updated. Correct them in .env, compose.override.yaml or the configuration file, then run the installer again; the release notes and https://docs.kaeso.app/self-hosting/upgrades say what changed."
+  fail "Kaeso $target refused this install's settings, so $stays. Correct them in .env, compose.override.yaml or the configuration file, then run the installer again; the release notes and https://docs.kaeso.app/self-hosting/upgrades say what changed."
 }
 
 is_install() {
@@ -1098,8 +1118,8 @@ certificate_ready() {
   done
 }
 
-# Containers can all be healthy while Caddy still sends everyone away. Only an address of this machine can be asked: the
-# way to a domain may lead past it, and certificate_ready asks for that one.
+# Containers can all be healthy while Caddy still sends everyone away. It is asked where Docker publishes it, whatever
+# proxy stands before it. For a domain, certificate_ready asks.
 answers() {
   case "$domain" in
     :*) inside="${domain#:}" scheme=http ;;
@@ -1107,11 +1127,14 @@ answers() {
     *) return 0 ;;
   esac
   command -v curl >/dev/null 2>&1 || return 0
-  at="$(docker compose port caddy "$inside" </dev/null 2>/dev/null)" || at=
-  at="${at##*:}"
-  [ -n "$at" ] || return 0
+  # One line for each address it is published on, IPv6 in brackets. 0 is a port that isn't published.
+  places="$(docker compose port caddy "$inside" </dev/null 2>/dev/null | sed -n -e 's/^0\.0\.0\.0:/127.0.0.1:/' -e 's/^\[::\]:/127.0.0.1:/' -e '/:0$/d' -e '/^[^:].*:[0-9][0-9]*$/p')" || places=
+  [ -n "$places" ] || return 0
   tries=0
-  until curl -fsSk -o /dev/null --max-time 5 --noproxy '*' --resolve "localhost:$at:127.0.0.1" "$scheme://localhost:$at/platform/v1/auth/methods" </dev/null 2>/dev/null; do
+  while :; do
+    for place in $places; do
+      ! curl -gfsSk -o /dev/null --max-time 5 --noproxy '*' --resolve "localhost:${place##*:}:${place%:*}" "$scheme://localhost:${place##*:}/platform/v1/auth/methods" </dev/null 2>/dev/null || return 0
+    done
     tries=$((tries + 1))
     [ "$tries" -lt 30 ] || return 1
     sleep 2

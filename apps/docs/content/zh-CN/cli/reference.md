@@ -437,7 +437,7 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 #### `kaeso restart [服务…]`
 
-重启安装，或只重启指定的服务，例如 `gateway`。
+重启安装，或只重启指定的服务，例如 `gateway`。如果安装像 `kaeso up` 那样继续使用更新的版本，则所有服务都会切换到该版本。
 
 #### `kaeso status`
 

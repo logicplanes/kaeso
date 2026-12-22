@@ -437,7 +437,7 @@ Stops the install and keeps its data.
 
 #### `kaeso restart [service…]`
 
-Restarts the install, or only the services you name, such as `gateway`.
+Restarts the install, or only the services you name, such as `gateway`. When the install goes on with a newer release as `kaeso up` does, every service moves to that release.
 
 #### `kaeso status`
 

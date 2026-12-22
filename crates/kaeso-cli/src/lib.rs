@@ -32,6 +32,10 @@ use crate::error::{Code, Failure, Outcome};
 use crate::output::{Out, Reply};
 
 async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
+    // Needs no settings, so it works for an account without a home folder, such as a job's.
+    if matches.subcommand_name() == Some("version") {
+        return release::version(&out);
+    }
     let dir = paths::config_dir()?;
     let ctx = Ctx {
         out,

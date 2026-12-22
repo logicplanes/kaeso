@@ -177,7 +177,9 @@ def test_an_install_taken_down_in_an_update_starts_without_it(installed):
     again = install()
     assert again.returncode == 0, again.stdout + again.stderr
     assert (work / "compose.yaml").read_text() == mine, "the update had started none of its services"
-    assert in_the_updaters_files("ls /state /maintenance", console).split() == ["/maintenance:", "/state:", "compose.yaml.previous"]
+    assert in_the_updaters_files("ls /state /maintenance", console).split() == ["/maintenance:", "/state:", "compose.yaml.previous", "job.json"]
+    kept = json.loads(in_the_updaters_files("cat /state/job.json", console))["job"]
+    assert (kept["state"], kept["reason"], kept["set_aside"]) == ("failed", "interrupted", True)
     assert httpx.get(f"{url}/healthz", timeout=10).text == "ok"
 
 
@@ -230,6 +232,7 @@ def test_the_installer_reads_from_the_databases_that_a_newer_release_ran(databas
     everything = {"postgres": "99999999999999_all", "clickhouse": "9999_all"}
     knows(tmp_path, named, **{**everything, database: "0000_none"})
     release_dir(tmp_path, "99.0.0", mine.replace(named, "99.0.0"))
+    knows(tmp_path, "99.0.0", **everything)
     write_record("rollback_failed", console, to="99.0.0", migrates=True)
     subprocess.run(["docker", "compose", "-p", PROJECT, "stop", "gateway"], cwd=work, check=True, capture_output=True)
     install.releases["KAESO_RELEASES_URL"] = (tmp_path / "releases").as_uri()
@@ -1181,9 +1184,16 @@ def with_updater(tmp_path) -> WithUpdater:
     (state / "started").write_text(gateway_image("40.6.0") + "\n")
     (state / "updater").write_text("running\n")
     knows(tmp_path, "40.6.0", "20260101000000_first", "0001_first")
+    knows(tmp_path, "40.7.0", "20260201000000_second", "0002_second")
     (state / "postgres").write_text("20260101000000\n")
     env = {**docker_for_updates(tmp_path, state, UPDATER), "KAESO_RELEASES_URL": (tmp_path / "releases").as_uri(), "COMPOSE_PROJECT_NAME": "kaeso"}
     return WithUpdater(install, state, env)
+
+
+def set_aside(install: WithUpdater) -> bool:
+    """The updater goes on only with an update whose record says that it runs."""
+    job = json.loads((install.state / "job.json").read_text())["job"]
+    return job["state"] == "failed" and job["set_aside"] is True
 
 
 def stood_still(install: WithUpdater, change: str) -> None:
@@ -1268,7 +1278,7 @@ def test_the_installer_sets_aside_an_update_nobody_can_end_with_the_compose_file
     ran = with_updater.run()
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert "The updater never finished installing Kaeso 40.7.0, so its update is set aside." in ran.stderr
-    assert not (with_updater.state / "job.json").exists() and not (with_updater.state / "flag").exists()
+    assert set_aside(with_updater) and not (with_updater.state / "flag").exists()
     assert (with_updater.work / "compose.yaml").read_text() == compose_with_console(release)
     assert with_updater.updater() == "running"
 
@@ -1294,7 +1304,7 @@ def test_an_install_without_containers_starts_without_the_update_its_updater_was
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert "from 40.6.0 to 40.7.0" in ran.stdout
     assert (with_updater.work / "compose.yaml").read_text() == compose_with_console("40.7.0")
-    assert not (with_updater.state / "job.json").exists(), "the updater would undo what the installer started"
+    assert set_aside(with_updater), "the updater would undo what the installer started"
     assert "stop updater1" not in with_updater.calls()
 
 
@@ -1445,9 +1455,8 @@ def knows(tmp_path: Path, version: str, postgres: str, clickhouse: str) -> None:
 
 
 @pytest.fixture
-def gone_on(with_updater, tmp_path) -> WithUpdater:
+def gone_on(with_updater) -> WithUpdater:
     """compose.yaml names 40.6.0, and the updater's update to 40.7.0 broke off after its gateway ran."""
-    knows(tmp_path, "40.7.0", "20260201000000_second", "0002_second")
     (with_updater.state / "job.json").write_text(record("rollback_failed", migrates=True))
     (with_updater.state / "postgres").write_text("20260201000000\n")
     (with_updater.state / "clickhouse").write_text("2\n")
@@ -1460,12 +1469,12 @@ def gone_on(with_updater, tmp_path) -> WithUpdater:
         (f"running|{BY_UPDATER}|40.7.0|Up 1 minute (healthy)", "20260101000000", "1", True),
         (f"exited|{BY_UPDATER}|40.7.0|Exited (0) 1 minute ago", "20260201000000", "1", True),
         ("", "20260201000000", "1", True),
-        ("", "20260101000000", "2", True),
+        ("", "20260101000000", "2", False),
         ("", "20260101000000", "1", False),
         (f"running|{gateway_image('40.6.0')}|40.6.0|Up 1 minute (healthy)", "20260201000000", "2", False),
         ("exited|kaeso-gateway:ci|dev|Exited (0) 1 minute ago", "20260101000000", "1", False),
     ],
-    ids=["runs", "ended", "postgres", "clickhouse", "backup-restored", "older-one-serves", "own-build"],
+    ids=["runs", "ended", "postgres", "backup-of-postgres-alone", "backup-restored", "older-one-serves", "own-build"],
 )
 def test_a_second_run_never_goes_back_behind_a_release_that_changed_the_database(gateways, postgres, clickhouse, goes_on, gone_on):
     for file, content in (("gateways", gateways), ("postgres", postgres), ("clickhouse", clickhouse)):
@@ -1475,6 +1484,46 @@ def test_a_second_run_never_goes_back_behind_a_release_that_changed_the_database
     assert (ON in ran.stderr) is goes_on
     assert ("from 40.6.0 to 40.7.0" in ran.stdout) is goes_on
     assert (gone_on.work / "compose.yaml").read_text() == compose_with_console("40.7.0" if goes_on else "40.6.0")
+
+
+def test_a_release_that_changed_only_clickhouse_counts_there(gone_on, tmp_path):
+    knows(tmp_path, "40.7.0", "20260101000000_first", "0002_second")
+    (gone_on.state / "postgres").write_text("20260101000000\n")
+    ran = gone_on.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert ON in ran.stderr
+
+
+def test_a_downgrade_after_an_update_that_ended_well_needs_no_network(gone_on, tmp_path):
+    (gone_on.state / "job.json").write_text(record("succeeded", "online"))
+    (gone_on.state / "postgres").write_text("20260101000000\n")
+    (tmp_path / "releases" / "download" / "v40.6.0" / "release.json").unlink()
+    ran = gone_on.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "went on" not in ran.stderr
+
+
+def test_a_run_that_failed_leaves_the_hint_for_the_next_one(gone_on, tmp_path):
+    (gone_on.state / "updater").unlink()
+    (gone_on.state / "job.json").write_text(record("running"))
+    path = tmp_path / "releases" / "download" / "v40.6.0" / "release.json"
+    away = path.rename(path.with_suffix(".away"))
+    assert gone_on.run().returncode == 1
+    assert set_aside(gone_on)
+    away.rename(path)
+    ran = gone_on.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert ON in ran.stderr
+
+
+def test_a_check_that_fails_in_an_update_does_not_blame_compose_yaml(gone_on, tmp_path):
+    release_dir(tmp_path, "40.6.5", compose_with_console("40.6.5"))
+    knows(tmp_path, "40.6.5", "20260101000000_first", "0001_first")
+    (gone_on.state / "no-database").touch()
+    ran = gone_on.run("--update", "--version", "40.6.5")
+    assert ran.returncode == 1
+    assert "Kaeso may have gone on to a newer release than 40.6.5 here, and that couldn't be checked" in ran.stderr
+    assert "--update" not in ran.stderr
 
 
 def test_a_record_of_an_update_that_changed_no_data_leaves_the_release_alone(gone_on):
@@ -1545,6 +1594,33 @@ def test_the_installer_ends_well_only_when_kaeso_answers(code, answers, tmp_path
     assert (result.returncode == 0) is answers
     assert "http://localhost:18080/platform/v1/auth/methods" in (tmp_path / "asked").read_text()
     assert run_part("domain=kaeso.example.com; answers", tmp_path, env).returncode == 0, "the certificate check asks for a domain"
+
+
+@pytest.mark.parametrize(
+    ("published", "asked"),
+    [
+        ("10.0.0.5:80", ["localhost:80:10.0.0.5"]),
+        ("0.0.0.0:8080\n[::]:8080", ["localhost:8080:127.0.0.1", "localhost:8080:127.0.0.1"]),
+        ("[::1]:8080", ["localhost:8080:[::1]"]),
+        ("10.0.0.5:80\n[2001:db8::1]:81", ["localhost:80:10.0.0.5", "localhost:81:[2001:db8::1]"]),
+        ("0.0.0.0:0", []),
+        (":0", []),
+        ("", []),
+        ("no port 80/tcp for container kaeso-caddy-1", []),
+    ],
+    ids=["own-address", "every-address", "ipv6", "two", "not-published", "bare-zero", "none", "words"],
+)
+def test_kaeso_is_asked_where_docker_publishes_it(published, asked, tmp_path):
+    (tmp_path / "port").write_text(published + "\n")
+    env = {
+        **stub(tmp_path, "docker", f'cat "{tmp_path}/port"'),
+        **stub(tmp_path, "curl", f'while [ "$1" != --resolve ]; do shift; done; echo "$2" >>"{tmp_path}/asked"; exit 7'),
+        **stub(tmp_path, "sleep", ""),
+    }
+    result = run_part("domain=:80; answers", tmp_path, env)
+    assert (result.returncode == 0) is (not asked), "an address that can't be read is no failure"
+    calls = (tmp_path / "asked").read_text().splitlines() if asked else []
+    assert calls[: len(asked)] == asked
 
 
 def test_an_updater_that_was_turned_off_in_env_runs_on_after_the_installer(with_updater):

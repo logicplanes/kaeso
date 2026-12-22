@@ -1,3 +1,4 @@
+use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use kaeso_update::Version;
@@ -64,7 +65,10 @@ fn untold(service: &str) -> Failure {
     ))
 }
 
-async fn migrated_past(install: &Install, known: &Migrations) -> Outcome<bool> {
+// PostgreSQL decides, since a gateway doesn't start on newer data there. On newer data in
+// ClickHouse it runs without request logs, as after a backup of PostgreSQL alone was put back, so
+// that counts only for a later release that changed nothing else.
+async fn migrated_past(install: &Install, known: &Migrations, later: &Version) -> Outcome<bool> {
     let past = |last: Option<u64>, known: &str| last > number(known);
     let postgres = ["psql", "-U", "postgres", "-d", "kaeso", "-tAc", POSTGRES];
     if past(
@@ -72,6 +76,12 @@ async fn migrated_past(install: &Install, known: &Migrations) -> Outcome<bool> {
         &known.postgres,
     ) {
         return Ok(true);
+    }
+    let later = release::fetch(Some(later)).await?.manifest.migrations;
+    if number(&later.postgres) > number(&known.postgres)
+        || number(&later.clickhouse) <= number(&known.clickhouse)
+    {
+        return Ok(false);
     }
     let services = manage::known_services(install).await?;
     if !services.iter().any(|name| name == "clickhouse") {
@@ -112,7 +122,9 @@ pub(super) async fn beyond(
         return Ok(None);
     };
     let known = release::fetch(Some(than)).await?.manifest.migrations;
-    Ok(migrated_past(install, &known).await?.then_some(later))
+    Ok(migrated_past(install, &known, &later)
+        .await?
+        .then_some(later))
 }
 
 // The release to start instead of the one compose.yaml names, when that one can't run any more.
@@ -165,31 +177,53 @@ pub(super) async fn ahead(
     Ok(Some(release))
 }
 
+// Where Docker says it publishes a port, one per line: `127.0.0.1:8080`, `0.0.0.0:80`, `[::]:80`.
+// Port 0 is one that Compose exposes and doesn't publish.
+fn published(said: &str) -> Vec<SocketAddr> {
+    said.lines()
+        .filter_map(|line| line.trim().parse::<SocketAddr>().ok())
+        .filter(|at| at.port() != 0)
+        .map(|at| {
+            if at.ip().is_unspecified() {
+                SocketAddr::from((Ipv4Addr::LOCALHOST, at.port()))
+            } else {
+                at
+            }
+        })
+        .collect()
+}
+
 // Containers can all be healthy while Caddy still sends everyone away. Only an install that
-// answers on this machine can be asked; a domain of your own may lead past it.
+// serves plain HTTP can be asked, where Docker publishes it, whatever proxy stands before it.
 pub(super) async fn answers(install: &Install, tries: u32) -> Outcome<()> {
-    let Some(url) = install.url() else {
-        return Ok(());
-    };
-    let (Some("localhost"), "http", Some(port)) = (url.host_str(), url.scheme(), install.port())
+    let Some(inside) = install
+        .get("KAESO_DOMAIN")
+        .and_then(|domain| domain.strip_prefix(':'))
     else {
         return Ok(());
     };
+    let ran = docker::run(Some(&install.dir), ["compose", "port", "caddy", inside]).await?;
+    let places = published(&ran.out);
+    if !ran.ok() || places.is_empty() {
+        return Ok(());
+    }
     let http = reqwest::Client::builder()
         .no_proxy()
         .timeout(Duration::from_secs(5))
         .build()
         .map_err(|e| Failure::failed(e.to_string()))?;
-    let asked = format!("http://127.0.0.1:{port}/{}", api::PROBE_PATH);
     let mut said = String::new();
     for attempt in 0..tries {
         if attempt > 0 {
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
-        match http.get(&asked).send().await {
-            Ok(answer) if answer.status().is_success() => return Ok(()),
-            Ok(answer) => said = format!(" ({})", answer.status().as_u16()),
-            Err(_) => said.clear(),
+        for place in &places {
+            let asked = format!("http://{place}/{}", api::PROBE_PATH);
+            match http.get(&asked).send().await {
+                Ok(answer) if answer.status().is_success() => return Ok(()),
+                Ok(answer) => said = format!(" ({})", answer.status().as_u16()),
+                Err(_) => said.clear(),
+            }
         }
     }
     let (name, address) = (&install.name, install.address());
@@ -215,6 +249,23 @@ pub(super) async fn answers_after_start(install: &Install) -> Outcome<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kaeso_is_asked_where_docker_publishes_it() {
+        let places = |said: &str| -> Vec<String> {
+            published(said).iter().map(SocketAddr::to_string).collect()
+        };
+        assert_eq!(places("127.0.0.1:8080\n"), ["127.0.0.1:8080"]);
+        assert_eq!(
+            places("192.0.2.10:80\n[2001:db8::1]:80\n"),
+            ["192.0.2.10:80", "[2001:db8::1]:80"]
+        );
+        assert_eq!(
+            places("0.0.0.0:80\n[::]:80\n"),
+            ["127.0.0.1:80", "127.0.0.1:80"]
+        );
+        assert!(places("0.0.0.0:0\n:0\nno port 80/tcp for container\n").is_empty());
+    }
 
     #[test]
     fn a_manifest_names_its_last_migration_by_number() {
