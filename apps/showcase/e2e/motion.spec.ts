@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { open } from "./support";
+import { holdClock, open } from "./support";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "no-preference" });
 
@@ -39,8 +39,8 @@ test("the phone navigation follows a finger toward its edge, stays when the fing
 });
 
 test("a toast waits while the tab is hidden and leaves once it has been back for the rest of its time", async ({ page }) => {
-  await page.clock.install();
   await open(page, "/components/toast/examples");
+  await holdClock(page);
   await page.getByRole("button", { name: "Copy key" }).first().click();
   const shown = page.locator(".k-toast", { hasText: "Key copied" });
   await expect(shown).toBeVisible();
@@ -57,6 +57,7 @@ test("a toast waits while the tab is hidden and leaves once it has been back for
   await page.clock.runFor(3000);
   await expect(shown).toBeVisible();
   await page.clock.runFor(2500);
+  await page.clock.resume();
   await expect(shown).toHaveCount(0);
 });
 

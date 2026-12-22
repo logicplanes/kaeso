@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { open, settle } from "./support";
+import { holdClock, open, settle } from "./support";
 
 const STORED = "kaeso:docs-sidebar:collapsed";
 
@@ -136,7 +136,7 @@ test.describe("peek", () => {
   test("a press before the delay opens the sidebar and never peeks", async ({ page }) => {
     await open(page, "/");
     await collapseFromSidebar(page);
-    await page.clock.install();
+    await holdClock(page);
     const at = await box(expand(page));
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
     await page.clock.runFor(PEEK_DELAY - 100);
@@ -151,9 +151,10 @@ test.describe("peek", () => {
   test("a pointer that leaves before the delay never peeks", async ({ page }) => {
     await open(page, "/");
     await collapseFromSidebar(page);
-    await page.clock.install();
+    await holdClock(page);
     await expand(page).hover();
     await page.clock.runFor(PEEK_DELAY - 100);
+    await expect(sheet(page)).toHaveCount(0);
     await page.mouse.move(1000, 600);
     await page.clock.runFor(PEEK_DELAY);
     await expect(sheet(page)).toHaveCount(0);
