@@ -61,7 +61,9 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 以下情况下命令不会修改文件：文件不是有效的 JSON 或 TOML、不是 UTF-8 文本、命令要修改的设置类型与工具文档不符、该设置出现两次、文件大于 4 MB、文件为只读、文件是文件夹、文件链接到不存在的文件，或者其路径上的某个文件夹实际是文件。一个工具的文件要么全部写入，要么全部不写：某次写入失败时，之前已写入的文件会恢复原内容。
 
-当命令处理的每个工具都已设置好时，`kaeso setup` 以 `0` 退出。若有一个或多个工具无法设置，它仍会设置其他工具，并以这些失败对应的[退出码](reference.md#退出码)退出；失败原因不同时以 `1` 退出。加上 `--json` 时，标准输出仍会列出每个工具，每个都带有 `outcome`：`set_up`；未做更改时为 `unchanged`；使用 `--dry-run` 时为 `planned`；`skipped` 并附 `reason`（`not_found`、`not_chosen`，或使用 `--repo` 时为 `no_repository_settings`）；或 `failed` 并附 `error`，其中给出 `file`、`line` 和 `column`。`--undo` 对每个工具也是如此，`outcome` 为 `undone` 或 `failed`。
+当命令处理的每个工具都已设置好时，`kaeso setup` 以 `0` 退出。若有一个或多个工具无法设置，它仍会设置其他工具，并以这些失败对应的[退出码](reference.md#退出码)退出；失败原因不同时以 `1` 退出。加上 `--json` 时，标准输出仍会列出每个工具，每个都带有 `outcome`：`set_up`；未做更改时为 `unchanged`；使用 `--dry-run` 时为 `planned`；`skipped` 并附 `reason`（`not_found`、`not_chosen`、`stopped`，或使用 `--repo` 时为 `no_repository_settings`）；或 `failed` 并附 `error`，其中给出 `file`、`line` 和 `column`。`--undo` 对每个工具也是如此，`outcome` 为 `undone`、`failed`，按 Ctrl+C 后则为 `skipped`。
+
+按 Ctrl+C 会以退出码 `11` 停止，且不会留下无用的密钥：正在创建、替换或撤销的密钥会先归档，已处理好的工具保持不变，输出会列出尚未处理的工具。再按一次 Ctrl+C 会立即停止；此时会指出可能留下的密钥以及将其归档的命令。
 
 ## Claude Code 状态栏中的预算
 

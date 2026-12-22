@@ -302,6 +302,35 @@ fn keys(seen: &Seen) -> Option<Answer> {
 }
 
 #[tokio::test]
+async fn a_key_of_ones_own_is_archived_without_the_right_to_manage_the_projects_keys() {
+    let stand = stand("key-mine", |seen| {
+        let key = json!({ "id": "key_7", "name": "Codex", "state": "archived" });
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("GET", "/platform/v1/me/keys") => Some(page(json!([key]))),
+            ("POST", "/platform/v1/me/keys/key_7/archive") => Some(ok(key)),
+            _ => None,
+        }
+    })
+    .await;
+    let ran = stand
+        .run(&["key", "archive", "codex", "--mine", "--yes"])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert_eq!(
+        stand.mock.calls(),
+        ["GET me/keys?limit=100", "POST me/keys/key_7/archive"]
+    );
+    let gone = stand
+        .run(&["key", "archive", "other", "--mine", "--yes"])
+        .await;
+    assert!(
+        gone.err.contains("`kaeso key list --mine` shows"),
+        "{}",
+        gone.err
+    );
+}
+
+#[tokio::test]
 async fn a_list_is_a_table_for_people_and_an_object_for_scripts() {
     let stand = stand("list", keys).await;
 

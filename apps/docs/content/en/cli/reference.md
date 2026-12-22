@@ -213,7 +213,7 @@ The CLI signs in as an agent. Agents cannot grant `tools.use`, even when you own
 
 Verbs: `list`, `show`, `create`, `rename`, `rotate`, `networks`, `enable`, `disable`, `archive`
 
-A project's API keys. `list --mine` lists your keys in every project. `create --service-account` makes the key a service account's. `rotate` replaces a key, and `--grace-hours` keeps the old one working for that long.
+A project's API keys. `list --mine` lists your keys in every project, and `archive --mine` archives one of them without the right to manage the project's keys. `create --service-account` makes the key a service account's. `rotate` replaces a key, and `--grace-hours` keeps the old one working for that long.
 
 #### `kaeso service-account`
 

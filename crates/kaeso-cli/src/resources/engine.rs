@@ -375,11 +375,16 @@ impl<'a> Scope<'a> {
                 Some("project") if !owns(cmd, "project") => self.project().await?,
                 Some(name) => {
                     let raw = given(self.matches, name).unwrap_or_default();
-                    let lookup = cmd
+                    let mut lookup = cmd
                         .params
                         .iter()
                         .find(|p| p.id == name)
                         .and_then(|p| p.lookup);
+                    // `--mine`: a person's own key, in whichever project it is.
+                    if let Some(own) = lookup.as_mut().filter(|_| parts == ["me", "keys"]) {
+                        own.list = "me/keys";
+                        own.command = "key list --mine";
+                    }
                     match lookup {
                         Some(lookup) => encoded(&self.resolve(&lookup, &raw).await?),
                         None => encoded(&raw),
