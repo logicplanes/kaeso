@@ -48,7 +48,7 @@ kaeso status
 kaeso logs gateway --follow
 ```
 
-`kaeso logs` 输出所有服务或指定服务的最后 100 行。加上 `--follow` 会持续输出新行，直到您按 Ctrl+C。
+`kaeso logs` 输出所有服务或指定服务的最后 100 行。加上 `--follow` 会持续输出新行，直到您按 Ctrl+C。`kaeso down` 会删除容器及其日志，此后该命令会提示安装未在运行。
 
 ## 运行多个安装
 

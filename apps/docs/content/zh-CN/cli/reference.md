@@ -447,7 +447,7 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 选项：`--follow`、`-f` · `--tail` · `--since` · `--timestamps`、`-t`
 
-输出各服务的日志，默认为每个服务的最后 100 行。`--follow` 持续输出，`--tail` 设置行数，`--since` 接受 `10m` 这样的时长或时间戳。使用 `--json` 时，每行是一个包含 `service` 和 `line` 的对象。
+输出各服务的日志，默认为每个服务的最后 100 行。`--follow` 持续输出，`--tail` 设置行数，`--since` 接受 `10m` 这样的时长或时间戳。使用 `--json` 时，每行是一个包含 `service` 和 `line` 的对象。执行 `kaeso down` 之后，或服务没有容器时，没有日志可显示，命令以退出码 1 结束。
 
 #### `kaeso update`
 
