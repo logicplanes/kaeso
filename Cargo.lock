@@ -3054,6 +3054,7 @@ dependencies = [
  "clap_mangen",
  "flate2",
  "futures",
+ "kaeso-core",
  "kaeso-crypto",
  "kaeso-instances",
  "kaeso-setup",

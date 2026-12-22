@@ -222,7 +222,7 @@ fn the_help_names_every_event_a_webhook_takes() {
     let events: Vec<&str> = described.split('`').skip(1).step_by(2).collect();
     assert!(events.len() >= 14, "{described}");
     assert_eq!(
-        super::catalog::more::WEBHOOK_EVENTS
+        super::catalog::values::WEBHOOK_EVENTS
             .split(", ")
             .collect::<Vec<_>>(),
         events

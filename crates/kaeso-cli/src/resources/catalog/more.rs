@@ -1,6 +1,7 @@
 use reqwest::Method;
 
 use super::access::{ACCOUNT_LOOKUP, USER};
+use super::values::WEBHOOK_EVENTS;
 use super::words::{
     Noun, act, archive_question, archived, create, created, days, delete, id, ident, kind_head,
     list, list_value, name, named, new_name, on_off, paged, rename, saved_done, show, state,
@@ -128,9 +129,6 @@ fn webhook_fields() -> Vec<Col> {
     ]
 }
 
-// The Platform API has no list of them to ask for; its document names them with the field.
-pub const WEBHOOK_EVENTS: &str = "budget_alerts, limit_reached, agent_sessions, spikes, key_expiry, model_deprecated, model_shutdown_soon, model_lines, content_logging, mcp_servers, org_security, org_members, provider_keys, model_changes";
-
 pub fn webhook() -> Group {
     const ONE: &str = "orgs/{org}/webhooks/{webhook}";
     let one = || named("webhook", WEBHOOK_LOOKUP);
@@ -185,6 +183,16 @@ pub fn webhook() -> Group {
         )
         .lookup(PROJECT)
     };
+    let in_console = |cmd: Cmd| {
+        cmd.in_console(
+            "settings/orgs/{org}/webhooks",
+            t(
+                "Organization settings › Webhooks",
+                "Organisationseinstellungen › Webhooks",
+                "组织设置 › Webhook",
+            ),
+        )
+    };
     Group::new(
         "webhook",
         t(
@@ -196,7 +204,7 @@ pub fn webhook() -> Group {
     .alias("webhooks")
     .cmd(list(WEBHOOK, "orgs/{org}/webhooks", "webhooks", webhook_fields()))
     .cmd(show(WEBHOOK, ONE, webhook_fields()).param(one()))
-    .cmd(
+    .cmd(in_console(
         Cmd::new(
             "create",
             Method::POST,
@@ -214,8 +222,8 @@ pub fn webhook() -> Group {
             "Angelegt; sein Signaturgeheimnis:",
             "已创建；签名密钥：",
         )),
-    )
-    .cmd(
+    ))
+    .cmd(in_console(
         update(WEBHOOK, ONE, webhook_fields())
             .param(one())
             .param(rename())
@@ -236,8 +244,8 @@ pub fn webhook() -> Group {
                 )
                 .bool(),
             ),
-    )
-    .cmd(
+    ))
+    .cmd(in_console(
         act(
             "test",
             Method::POST,
@@ -251,8 +259,8 @@ pub fn webhook() -> Group {
             t("Sent.", "Gesendet.", "已发送。"),
         )
         .param(one()),
-    )
-    .cmd(
+    ))
+    .cmd(in_console(
         Cmd::new(
             "secret",
             Method::POST,
@@ -279,7 +287,7 @@ pub fn webhook() -> Group {
             "Das neue Signaturgeheimnis:",
             "新的签名密钥：",
         )),
-    )
+    ))
     .cmd(
         Cmd::new(
             "deliveries",
@@ -304,7 +312,7 @@ pub fn webhook() -> Group {
         )
         .param(one()),
     )
-    .cmd(delete(WEBHOOK, ONE).param(one()))
+    .cmd(in_console(delete(WEBHOOK, ONE).param(one())))
 }
 
 fn delivery_fields() -> Vec<Col> {
