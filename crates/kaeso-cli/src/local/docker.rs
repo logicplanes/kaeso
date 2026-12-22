@@ -113,7 +113,28 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let output = command(dir)
+    output(command(dir), args).await
+}
+
+// Out of reach of the signals a terminal sends every program it runs, for what has to happen
+// after one of them.
+pub(super) async fn run_apart<I, S>(args: I) -> Outcome<Ran>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let mut command = command(None);
+    #[cfg(unix)]
+    command.process_group(0);
+    output(command, args).await
+}
+
+async fn output<I, S>(mut command: Command, args: I) -> Outcome<Ran>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let output = command
         .args(args)
         .stdin(Stdio::null())
         .output()

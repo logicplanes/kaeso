@@ -1,6 +1,7 @@
 use reqwest::Method;
 use serde_json::Value;
 
+use super::values::{ERROR_KIND, ORG_ACTION, REQUEST_SOURCES};
 use super::words::{
     Noun, capped, cost_col, filter, from, id, ident, model_head, on_off, provider_head, show, t, to,
 };
@@ -403,9 +404,9 @@ fn request_filters() -> Vec<Param> {
             "error-kind",
             "error_kind",
             t("KIND", "ART", "类型"),
-            "Only this kind of error, such as rate_limited",
-            "Nur diese Fehlerart, etwa rate_limited",
-            "仅此错误类型，如 rate_limited",
+            &format!("Only this kind of error, such as {ERROR_KIND}"),
+            &format!("Nur diese Fehlerart, etwa {ERROR_KIND}"),
+            &format!("仅此错误类型，如 {ERROR_KIND}"),
         ),
         only(
             "error-message",
@@ -436,9 +437,18 @@ fn request_filters() -> Vec<Param> {
             "source",
             "source",
             t("SOURCE", "QUELLE", "来源"),
-            "Only requests from this source, such as api or playground",
-            "Nur Anfragen aus dieser Quelle, etwa api oder playground",
-            "仅来自此来源的请求，如 api 或 playground",
+            &format!(
+                "Only requests from this source, such as {} or {}",
+                REQUEST_SOURCES[0], REQUEST_SOURCES[1]
+            ),
+            &format!(
+                "Nur Anfragen aus dieser Quelle, etwa {} oder {}",
+                REQUEST_SOURCES[0], REQUEST_SOURCES[1]
+            ),
+            &format!(
+                "仅来自此来源的请求，如 {} 或 {}",
+                REQUEST_SOURCES[0], REQUEST_SOURCES[1]
+            ),
         ),
         only(
             "tag",
@@ -689,9 +699,9 @@ fn event_filters() -> Vec<Param> {
             "action",
             "action",
             t("ACTION", "AKTION", "操作"),
-            "Only this action, such as key.created",
-            "Nur diese Aktion, etwa key.created",
-            "仅此操作，如 key.created",
+            &format!("Only this action, such as {ORG_ACTION}"),
+            &format!("Nur diese Aktion, etwa {ORG_ACTION}"),
+            &format!("仅此操作，如 {ORG_ACTION}"),
         ),
         only(
             "target",

@@ -23,6 +23,7 @@ const STEP_LIMIT: Duration = Duration::from_secs(90 * 60);
 const UNWELL_LIMIT: Duration = Duration::from_secs(120);
 // Between creating the container that replaces the updater and starting it.
 const CREATED_LIMIT: Duration = Duration::from_secs(30);
+const REMOVALS: u8 = 3;
 // Ctrl+C reaches Docker Compose too, which then ends by itself.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -252,6 +253,7 @@ struct Watch {
     waited_for: Option<Job>,
     started: Option<String>,
     set_aside: Option<String>,
+    removals: u8,
 }
 
 impl Watch {
@@ -264,6 +266,7 @@ impl Watch {
             waited_for: None,
             started: None,
             set_aside: None,
+            removals: 0,
         }
     }
 
@@ -277,8 +280,9 @@ impl Watch {
         let working = job.running() && self.set_aside.as_ref() != Some(&job.id);
         let runner = match found.runners.iter().map(|r| r.created).min() {
             Some(false) => Runs::Running,
-            Some(true) => Runs::Created,
-            None => Runs::Nothing,
+            // Nothing starts it any more, so one that can't be removed is only in the way.
+            Some(true) if self.removals < REMOVALS => Runs::Created,
+            _ => Runs::Nothing,
         };
         let doing = Some((job.id.clone(), job.step().to_owned()));
         if self.doing != doing {
@@ -362,7 +366,7 @@ async fn stop_container(id: &str) -> Outcome<()> {
 }
 
 async fn started(id: &str) -> bool {
-    docker::run(None, ["start", id])
+    docker::run_apart(["start", id])
         .await
         .is_ok_and(|ran| ran.ok())
 }
@@ -429,7 +433,8 @@ async fn look(install: &Install) -> Outcome<Option<Found>> {
         return Ok(Some(Found {
             id: updater.id.clone(),
             up: can_act(updater),
-            well: updater.health == Some("healthy"),
+            // Without a health check, that it runs has to do.
+            well: updater.state == "running" && updater.health.is_none_or(|h| h == "healthy"),
             job,
             runners,
         }));
@@ -518,12 +523,17 @@ impl<'a> Held<'a> {
                 (Next::Start, Some(job)) => {
                     watch.started = Some(job.id.clone());
                     self.start_again(&found, job).await?;
+                    watch.well = Instant::now();
                 }
                 (Next::SetAside, Some(job)) => {
                     watch.set_aside = Some(job.id.clone());
                     self.set_aside(&found, job).await?;
                 }
                 (Next::Remove, _) => {
+                    watch.removals += 1;
+                    if watch.removals > 1 {
+                        tokio::time::sleep(POLL).await;
+                    }
                     for runner in &found.runners {
                         docker::run(None, ["rm", &runner.id]).await?;
                     }
@@ -599,7 +609,7 @@ impl<'a> Held<'a> {
     async fn put_back(&mut self) {
         if let Some(id) = self.stopped.take() {
             // Docker finishes a stop Ctrl+C cut short here, and a start before that does nothing.
-            let _ = stop_container(&id).await;
+            let _ = docker::run_apart(["stop", &id]).await;
             if !started(&id).await {
                 self.start_the_new_one().await;
             }

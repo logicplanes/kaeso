@@ -341,7 +341,7 @@ Die MCP-Server der Organisation, angegeben als `--body`. `refresh` liest die Too
 
 Verben: `list`, `show`, `create`, `update`, `test`, `secret`, `deliveries`, `delete`
 
-Die Webhooks der Organisation. `create` nimmt `--url` und `--events`. `test` sendet ein Testereignis, und `deliveries` listet, was zuletzt gesendet wurde.
+Die Webhooks der Organisation. `list`, `show` und `deliveries` funktionieren mit einer Anmeldung, die Webhooks sehen darf; die anderen brauchen einen Plattform-Schlüssel ([nur in der Konsole](#nur-in-der-konsole)). `create` nimmt `--url` und `--events`; `kaeso webhook create --help` nennt jedes Ereignis. `test` sendet ein Testereignis, und `deliveries` listet, was zuletzt gesendet wurde.
 
 #### `kaeso shared-link`
 
@@ -402,7 +402,7 @@ Optionen: `--query`, `-q` · `--body` · `--output`, `-o`
 Ruft jeden Endpunkt der [Platform API](../api/platform-api.md) auf, angemeldet als Sie. Die Methode ist `get`, `post`, `put`, `patch` oder `delete`, und der Pfad ist der Teil nach `/platform/v1/`. `--query NAME=WERT` fügt einen Abfrageparameter hinzu und lässt sich wiederholen. Der Befehl gibt eine JSON-Antwort so aus, wie sie kam, und jede andere Antwort unverändert.
 
 ```bash
-kaeso api get orgs/org_01hw/webhooks/kinds
+kaeso api get orgs/org_01hw/rights
 ```
 
 ### Nur in der Konsole
@@ -415,6 +415,11 @@ Eine Anmeldung des Befehls ist ein Agent Ihres Kontos, und eine Instanz lehnt Ag
 - Single Sign-on und erlaubte Netze einer Organisation.
 - Das SCIM-Token.
 - Das Ernennen von Instanz-Admins und das Löschen von Benutzern der Instanz.
+- Das Hinzufügen, Ändern, Testen und Löschen von Webhooks und das Ersetzen ihres Signaturgeheimnisses, unter **Organisationseinstellungen** › **Webhooks**.
+- Das Hinzufügen eines Anbieter-Schlüssels, der sich als die eigene AWS-Identität des Gateways anmeldet, und das Ersetzen seines Geheimnisses, unter **Anbieter**.
+- Das Vergeben der Organisationsrolle Admin und das Ändern von Mitgliedern, Dienstkonten oder Rollen mit einem Recht, das kein Agent bekommt, etwa `tools.use` der eingebauten Projektrollen ([Rechte](../concepts/rights.md#nie-für-agenten)).
+
+Webhooks nehmen auch einen [Plattform-Schlüssel](../api/platform-api.md#authentifizierung) an: Setzen Sie `KAESO_TOKEN` darauf und geben Sie mit `--org` die ID der Organisation an. Ohne ihn fragen `kaeso webhook create`, `update`, `test`, `secret` und `delete` die Instanz gar nicht erst; sie nennen die Seite der Konsole und enden mit `5`.
 
 ## Lokale Installationen
 
@@ -504,7 +509,7 @@ Die zu verwendende Instanz, wie `--instance`. Sind beide gesetzt, gilt die Optio
 
 Text
 
-Ein Zugriffstoken anstelle der gespeicherten Anmeldung. Der Befehl erneuert und speichert es nie.
+Ein Zugriffstoken anstelle der gespeicherten Anmeldung oder ein Plattform-Schlüssel, der die ID der Organisation in `--org` braucht. Der Befehl erneuert und speichert es nie.
 
 #### `KAESO_CREDENTIAL_STORE`
 

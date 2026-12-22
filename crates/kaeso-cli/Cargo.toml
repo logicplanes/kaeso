@@ -49,6 +49,7 @@ tar = { version = "0.4", default-features = false }
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
+kaeso-core.workspace = true
 flate2.workspace = true
 tar = { version = "0.4", default-features = false }
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
