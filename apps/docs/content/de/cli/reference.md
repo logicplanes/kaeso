@@ -442,7 +442,7 @@ Zeigt, ob die Installation läuft, ihre Adresse, ihre Version, ihren Ordner und 
 
 Optionen: `--follow`, `-f` · `--tail` · `--since` · `--timestamps`, `-t`
 
-Gibt aus, was die Dienste protokolliert haben, ohne Angabe die letzten 100 Zeilen jedes Dienstes. `--follow` gibt laufend weiter aus, `--tail` setzt die Zeilenzahl, und `--since` nimmt eine Dauer wie `10m` oder einen Zeitstempel. Mit `--json` ist jede Zeile ein Objekt mit `service` und `line`.
+Gibt aus, was die Dienste protokolliert haben, ohne Angabe die letzten 100 Zeilen jedes Dienstes. `--follow` gibt laufend weiter aus, `--tail` setzt die Zeilenzahl, und `--since` nimmt eine Dauer wie `10m` oder einen Zeitstempel. Mit `--json` ist jede Zeile ein Objekt mit `service` und `line`. Eine angehaltene Installation hat keine Protokolle, und der Befehl endet mit dem Exit-Code 1.
 
 #### `kaeso update`
 

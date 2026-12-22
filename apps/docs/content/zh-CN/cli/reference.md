@@ -442,7 +442,7 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 
 选项：`--follow`、`-f` · `--tail` · `--since` · `--timestamps`、`-t`
 
-输出各服务的日志，默认为每个服务的最后 100 行。`--follow` 持续输出，`--tail` 设置行数，`--since` 接受 `10m` 这样的时长或时间戳。使用 `--json` 时，每行是一个包含 `service` 和 `line` 的对象。
+输出各服务的日志，默认为每个服务的最后 100 行。`--follow` 持续输出，`--tail` 设置行数，`--since` 接受 `10m` 这样的时长或时间戳。使用 `--json` 时，每行是一个包含 `service` 和 `line` 的对象。已停止的安装没有日志，命令以退出码 1 结束。
 
 #### `kaeso update`
 

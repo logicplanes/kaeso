@@ -586,6 +586,15 @@ pub(super) async fn logs(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let wanted = many(matches, "services");
     docker::ready(&ctx.out).await?;
     services_checked(&install, &wanted).await?;
+    // Docker keeps a log only as long as its container, and Compose prints nothing without one.
+    if services(&install).await?.is_empty() {
+        let name = &install.name;
+        return Err(stopped(&install).hint(tr!(
+            "Its logs went with its containers; start it with `kaeso up {name}`.",
+            "Die Protokolle sind mit den Containern verschwunden; starten Sie es mit `kaeso up {name}`.",
+            "日志已随容器一起删除；请用 `kaeso up {name}` 启动。"
+        )));
+    }
     let tail = matches.get_one::<u32>("tail").copied().unwrap_or(TAIL);
     let mut args = vec![
         "compose".to_owned(),

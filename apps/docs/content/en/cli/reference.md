@@ -442,7 +442,7 @@ Shows whether the install runs, its address, version and folder, and the state o
 
 Options: `--follow`, `-f` · `--tail` · `--since` · `--timestamps`, `-t`
 
-Prints what the services logged, by default the last 100 lines of each. `--follow` keeps printing, `--tail` sets the number of lines, and `--since` takes a duration such as `10m` or a timestamp. With `--json`, each line is an object with `service` and `line`.
+Prints what the services logged, by default the last 100 lines of each. `--follow` keeps printing, `--tail` sets the number of lines, and `--since` takes a duration such as `10m` or a timestamp. With `--json`, each line is an object with `service` and `line`. A stopped install has no logs, and the command ends with exit code 1.
 
 #### `kaeso update`
 
