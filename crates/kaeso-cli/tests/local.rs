@@ -73,7 +73,8 @@ case "$*" in
   "compose up --detach --no-recreate updater")
     [ ! -f "$state/updater-broken" ] || exit 1
     echo running >"$state/updater"; at start ;;
-  "stop runner1" | "rm runner1") rm -f "$state/runner" ;;
+  "rm runner1") [ -f "$state/rm-fails" ] || rm -f "$state/runner" ;;
+  "stop runner1") rm -f "$state/runner" ;;
   "compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c "*)
     [ ! -f "$state/run-fails" ] || { cat "$state/run-fails" >&2; exit 1; }
     for script in "$@"; do :; done
@@ -1284,6 +1285,16 @@ mod beside_the_updater {
             ran.err
         );
         changed_only_while_it_stood_still(&machine, FIRST);
+
+        // One nobody can remove is in nobody's way: its updater is gone.
+        machine.set("runner", "created");
+        machine.set("at-cp", "[ \"$(cat \"$state/updater\")\" = running ] && mv \"$state/runner\" \"$state/hidden\" 2>/dev/null\n[ \"$(cat \"$state/updater\")\" != exited ] || mv \"$state/hidden\" \"$state/runner\" 2>/dev/null\n");
+        machine.set("rm-fails", "");
+        machine.forget_calls();
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        let calls = machine.calls();
+        assert_eq!(calls.iter().filter(|c| *c == "rm runner1").count(), 3);
     }
 
     #[tokio::test]
@@ -1486,6 +1497,26 @@ mod beside_the_updater {
             );
             assert_eq!(updater(&machine), "running", "{signal}");
         }
+        // A terminal that closes sends every program in it two of them.
+        let _ = std::fs::remove_file(machine.fake.join("upping"));
+        machine.set("at-start", "sleep 1; touch \"$state/started\"\n");
+        let mut closing = machine.command(&["restart", "caddy"]);
+        let child = closing.process_group(0).spawn().unwrap();
+        while !there(&machine, "upping") {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        for _ in 0..2 {
+            let sent = std::process::Command::new("sh")
+                .args(["-c", &format!("kill -HUP -{}", child.id().unwrap())])
+                .status();
+            assert!(sent.unwrap().success());
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        }
+        let ran = Ran::of(child.wait_with_output().await.unwrap());
+        assert_eq!(ran.code, 11, "{}", ran.err);
+        assert!(there(&machine, "started"));
+        assert_eq!(updater(&machine), "running");
+        std::fs::remove_file(machine.fake.join("at-start")).unwrap();
         assert!(machine.calls().contains(&"start updater1".to_owned()));
 
         machine.set("job.json", &record("1.4.0", "running", "migrating"));

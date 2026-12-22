@@ -60,9 +60,11 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
     if let Some(notice) = ctx.stop.notice().filter(|_| !out.json) {
         let _ = writeln!(std::io::stderr(), "{notice}");
     }
+    // Not on another of the other signals: a terminal that closes sends SIGHUP twice, once from
+    // the shell and once from the system.
     tokio::select! {
         reply = &mut command => reply,
-        () = ends.next() => Err(ctx.stop.cut_off()),
+        _ = tokio::signal::ctrl_c() => Err(ctx.stop.cut_off()),
     }
 }
 
