@@ -1386,6 +1386,23 @@ mod beside_the_updater {
         let calls = machine.calls();
         assert!(position(&calls, FORGET) < position(&calls, FIRST));
         assert!(!calls.iter().any(|c| c.starts_with("stop ")));
+
+        // One that had written its compose.yaml and nothing else gives way to the update asked for.
+        assert_eq!(machine.run(&["down"]).await.code, 0);
+        let mut job: Value =
+            serde_json::from_str(&record("1.5.0", "running", "downloading")).unwrap();
+        job["applying"] = json!("written");
+        machine.set("job.json", &serde_json::to_string_pretty(&job).unwrap());
+        machine.set("compose.yaml.previous", &compose("1.3.0"));
+        std::fs::write(
+            machine.install("local").join("compose.yaml"),
+            compose("1.5.0"),
+        )
+        .unwrap();
+        let ran = machine.run(&["update", "--json"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert_eq!(ran.json()["from"], "1.3.0");
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
     }
 
     #[tokio::test]

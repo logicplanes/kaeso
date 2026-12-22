@@ -389,8 +389,8 @@ async fn forget(install: &Install) -> Outcome<docker::Ran> {
 }
 
 // An updater that starts and finds an update unfinished finishes it or goes back to the release
-// before. After its containers were removed halfway, that would undo what this start brings up.
-pub(super) async fn forget_unfinished(install: &Install) -> Outcome<()> {
+// before. After its containers were removed halfway, that would undo what the command brings up.
+async fn forget_unfinished(install: &Install) -> Outcome<()> {
     let volume = format!("{}_updater", install.project());
     let listed = docker::run(
         None,
@@ -497,6 +497,9 @@ impl<'a> Held<'a> {
                 return Err(stopped());
             }
             let Some(found) = look(self.install).await? else {
+                if self.then == Then::Starts {
+                    forget_unfinished(self.install).await?;
+                }
                 return Ok(watch.installed(self.ctx, None));
             };
             let job = found.job.as_ref();

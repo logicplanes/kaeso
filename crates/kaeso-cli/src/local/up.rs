@@ -332,14 +332,11 @@ async fn compose_up(install: &Install, services: &[String]) -> Outcome<docker::R
 
 // The updater starts once everything else is up: one that starts beside it could install a
 // release into containers Compose is still replacing.
-async fn all_up(install: &Install, has_updater: bool) -> Outcome<docker::Ran> {
+async fn all_up(install: &Install) -> Outcome<docker::Ran> {
     let known = manage::known_services(install).await?;
     let updater = [updater::UPDATER.to_owned()];
     if !known.contains(&updater[0]) {
         return compose_up(install, &[]).await;
-    }
-    if !has_updater {
-        updater::forget_unfinished(install).await?;
     }
     let first: Vec<String> = known
         .into_iter()
@@ -365,11 +362,10 @@ pub(super) async fn start(ctx: &Ctx, mut install: Install, engine: &Engine) -> O
         return Err(port_in_use(&install, port));
     }
     master_key(ctx, &install, engine).await?;
-    let has_updater = services.iter().any(|s| s.name == updater::UPDATER);
     ctx.out.event(&json!({ "event": "starting" }));
     let mut moved = false;
     loop {
-        let ran = all_up(&install, has_updater).await?;
+        let ran = all_up(&install).await?;
         if ran.ok() {
             return Ok(install);
         }
