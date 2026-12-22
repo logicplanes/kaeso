@@ -105,7 +105,8 @@ On a terminal the command asks you to type the install's name. With `--json` or 
 | The port is taken | Pass another `--port`, or stop the other program |
 | Docker's disk is full | Free space with `docker system prune`, or enlarge Docker Desktop's disk |
 | The install didn't start | Read `kaeso logs`, fix the cause, run `kaeso up` again |
-| The install isn't healthy, or an update left containers behind | Run `kaeso up`. It removes those containers, keeps the data and starts what is missing |
+| A service is missing, or an update left containers behind | Run `kaeso up`. It clears those containers away, keeps the data and starts what is missing |
+| A service isn't healthy | Read its log with `kaeso logs <service>`, fix the cause, run `kaeso restart <service>` |
 
 ## Next steps
 

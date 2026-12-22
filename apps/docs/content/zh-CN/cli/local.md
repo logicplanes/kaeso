@@ -105,7 +105,8 @@ kaeso local remove work
 | 端口被占用 | 用 `--port` 指定其他端口，或停止占用它的程序 |
 | Docker 的磁盘已满 | 用 `docker system prune` 释放空间，或扩大 Docker Desktop 的磁盘 |
 | 安装未能启动 | 查看 `kaeso logs`，排除原因后再次运行 `kaeso up` |
-| 安装状态异常，或更新留下了容器 | 运行 `kaeso up`。该命令会删除这些容器、保留数据并启动缺少的服务 |
+| 缺少某个服务，或更新留下了容器 | 运行 `kaeso up`。该命令会清理这些容器、保留数据并启动缺少的服务 |
+| 某个服务状态异常 | 用 `kaeso logs <服务>` 查看其日志，排除原因后运行 `kaeso restart <服务>` |
 
 ## 后续步骤
 

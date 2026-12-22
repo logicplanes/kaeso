@@ -330,10 +330,49 @@ async fn compose_up(install: &Install, services: &[String]) -> Outcome<docker::R
     docker::run(Some(&install.dir), &args).await
 }
 
+fn in_the_way(container: &str, said: &str) -> Failure {
+    docker::with_what_docker_said(
+        Failure::failed(tr!(
+            "The container {container}, which an update left behind, couldn't be cleared away.",
+            "Der Container {container}, den ein Update zurückgelassen hat, ließ sich nicht aufräumen.",
+            "无法清理更新留下的容器 {container}。"
+        )),
+        said,
+    )
+}
+
 // Compose takes a container an update left behind for the service itself, and then fails on it:
-// it never became healthy, or has the name the next one needs. Its volumes are named and stay.
-async fn clear_away(ctx: &Ctx, services: &[manage::Service]) -> Outcome<()> {
-    let left: Vec<&manage::Service> = services.iter().filter(|s| s.left_over()).collect();
+// it never became healthy, or has the name the next one needs. One that is the service's only
+// container may hold data in a volume without a name, so it gets its name back instead.
+pub(super) async fn clear_away(ctx: &Ctx, install: &Install) -> Outcome<()> {
+    let mut services = manage::services(install).await?;
+    services.sort_by_key(|s| s.state != "running");
+    let names: Vec<String> = services.iter().map(|s| s.container.clone()).collect();
+    for service in &mut services {
+        let Some(name) = service.stands_in_for().map(str::to_owned) else {
+            continue;
+        };
+        if names.contains(&name) {
+            continue;
+        }
+        let container = service.container.clone();
+        let again = docker::run(None, ["rename", &service.id, &name]).await?;
+        // In use when another one just took the name; then this one is left over.
+        if again.ok() {
+            ctx.out.progress(&tr!(
+                "Renamed the container {container} to {name}, which an update that broke off didn't get to.",
+                "Container {container} in {name} umbenannt; dazu war ein abgebrochenes Update nicht mehr gekommen.",
+                "已将容器 {container} 重命名为 {name}，中断的更新未能完成这一步。"
+            ));
+            service.container = name;
+        } else if !again.err.to_lowercase().contains("already in use") {
+            return Err(in_the_way(&container, &again.err));
+        }
+    }
+    let left: Vec<&manage::Service> = services
+        .iter()
+        .filter(|s| s.stands_in_for().is_some())
+        .collect();
     if left.is_empty() {
         return Ok(());
     }
@@ -347,20 +386,11 @@ async fn clear_away(ctx: &Ctx, services: &[manage::Service]) -> Outcome<()> {
     ctx.out
         .event(&json!({ "event": "removing_left_over", "containers": names }));
     for service in left {
-        let mut ran = docker::run(None, ["stop", &service.id]).await?;
-        if ran.ok() {
-            ran = docker::run(None, ["rm", &service.id]).await?;
-        }
-        if !ran.ok() && !ran.err.to_lowercase().contains("no such container") {
-            let container = &service.container;
-            return Err(docker::with_what_docker_said(
-                Failure::failed(tr!(
-                    "The container {container}, which an update left behind, couldn't be removed.",
-                    "Der Container {container}, den ein Update zurückgelassen hat, ließ sich nicht entfernen.",
-                    "无法删除更新留下的容器 {container}。"
-                )),
-                &ran.err,
-            ));
+        for command in ["stop", "rm"] {
+            let ran = docker::run(None, [command, &service.id]).await?;
+            if !ran.ok() && !ran.err.to_lowercase().contains("no such container") {
+                return Err(in_the_way(&service.container, &ran.err));
+            }
         }
     }
     Ok(())
@@ -418,7 +448,7 @@ pub(super) async fn start(ctx: &Ctx, mut install: Install, engine: &Engine) -> O
         return Err(port_in_use(&install, port));
     }
     master_key(ctx, &install, engine).await?;
-    clear_away(ctx, &services).await?;
+    clear_away(ctx, &install).await?;
     ctx.out.event(&json!({ "event": "starting" }));
     let mut moved = false;
     loop {
@@ -876,11 +906,11 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                     "Kaeso“{name}”已是 {target} 版本。"
                 )
             };
-            if !manage::healthy(&install).await? {
+            if manage::lacks_something(&install).await? {
                 ctx.out.progress(&tr!(
-                    "Kaeso \"{name}\" is on {target} already, but it isn't healthy; starting it again…",
-                    "Kaeso „{name}“ ist bereits auf {target}, aber gestört; es wird erneut gestartet …",
-                    "Kaeso“{name}”已是 {target} 版本，但状态异常；正在重新启动…"
+                    "Kaeso \"{name}\" is on {target} already, but a part of it isn't running; starting it…",
+                    "Kaeso „{name}“ ist bereits auf {target}, aber ein Teil davon läuft nicht; er wird gestartet …",
+                    "Kaeso“{name}”已是 {target} 版本，但部分服务未在运行；正在启动…"
                 ));
                 let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
                 held.during(start(ctx, install.clone(), &engine)).await?;

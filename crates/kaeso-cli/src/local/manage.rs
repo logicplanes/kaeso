@@ -30,6 +30,8 @@ pub(super) struct Service {
     pub(super) container: String,
     // Runs to its end, as the init services do. Unknown until the Compose files were read.
     pub(super) once: bool,
+    // Turned off in the Compose files, so what its container does says nothing about the install.
+    pub(super) off: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,14 +76,24 @@ impl Service {
 
     // Compose calls the container that takes over from another one `<its id>_<name>` until the
     // other is gone, and the updater keeps the one it replaced as `<name>-previous`. Both have
-    // the service's labels, so Compose counts them as the service.
-    pub(super) fn left_over(&self) -> bool {
-        let replacing = self.container.split_once('_').is_some_and(|(id, name)| {
-            id.len() == 12 && id.bytes().all(|b| b.is_ascii_hexdigit()) && !name.is_empty()
-        });
-        replacing
-            || (matches!(self.name.as_str(), GATEWAY | "console")
-                && self.container.ends_with("-previous"))
+    // the service's labels, so Compose counts them as the service. This is the name such a
+    // container stands in for.
+    pub(super) fn stands_in_for(&self) -> Option<&str> {
+        if let Some((id, name)) = self.container.split_once('_')
+            && id.len() == 12
+            && id.bytes().all(|b| b.is_ascii_hexdigit())
+            && !name.is_empty()
+        {
+            return Some(name);
+        }
+        self.container
+            .strip_suffix("-previous")
+            .filter(|_| matches!(self.name.as_str(), GATEWAY | "console"))
+    }
+
+    // Not created yet, or not started: what comes up in the order of its dependencies.
+    fn pending(&self) -> bool {
+        matches!(self.state.as_str(), "missing" | "created")
     }
 
     // How far a container is from what its service should be, so the worst of several speaks for
@@ -170,6 +182,7 @@ fn parse(listing: &str) -> Vec<Service> {
                 id,
                 container,
                 once: true,
+                off: false,
             })
         })
         .collect();
@@ -178,14 +191,13 @@ fn parse(listing: &str) -> Vec<Service> {
 }
 
 pub(super) fn state(services: &[Service]) -> State {
+    let on = || services.iter().filter(|s| !s.off);
+    let starting = on().any(|s| s.health == Some("starting"));
     if !services.iter().any(Service::running) {
         State::Stopped
-    } else if services
-        .iter()
-        .any(|s| s.failing() || !(s.running() || s.finished()))
-    {
+    } else if on().any(|s| s.trouble() > 1 && !(starting && s.pending())) {
         State::Degraded
-    } else if services.iter().any(|s| s.health == Some("starting")) {
+    } else if starting {
         State::Starting
     } else {
         State::Running
@@ -244,7 +256,7 @@ fn expected(config: &str) -> Vec<Expected> {
             once: service
                 .get("restart")
                 .and_then(Value::as_str)
-                .is_none_or(|restart| restart == "no"),
+                .is_none_or(|restart| restart == "no" || restart.starts_with("on-failure")),
         })
         .collect()
 }
@@ -253,18 +265,21 @@ fn expected(config: &str) -> Vec<Expected> {
 fn merged(containers: Vec<Service>, expected: &[Expected]) -> Vec<Service> {
     let mut services: BTreeMap<String, Service> = BTreeMap::new();
     for mut container in containers {
-        if let Some(known) = expected.iter().find(|e| e.name == container.name) {
-            container.once = known.once;
+        match expected.iter().find(|e| e.name == container.name) {
+            Some(known) => container.once = known.once,
+            None => container.off = !expected.is_empty(),
         }
         let worse = services.get(&container.name).is_none_or(|kept| {
+            let stands_in = |s: &Service| s.stands_in_for().is_some();
             // One that was left behind counts only while the service has no other.
-            (kept.left_over(), container.trouble()) > (container.left_over(), kept.trouble())
+            (stands_in(kept), container.trouble()) > (stands_in(&container), kept.trouble())
         });
         if worse {
             services.insert(container.name.clone(), container);
         }
     }
-    for missing in expected {
+    // One that runs once may have been cleaned away since.
+    for missing in expected.iter().filter(|e| !e.once) {
         services
             .entry(missing.name.clone())
             .or_insert_with(|| Service {
@@ -276,7 +291,8 @@ fn merged(containers: Vec<Service>, expected: &[Expected]) -> Vec<Service> {
                 image: String::new(),
                 id: String::new(),
                 container: String::new(),
-                once: missing.once,
+                once: false,
+                off: false,
             });
     }
     services.into_values().collect()
@@ -296,16 +312,34 @@ async fn as_services(install: &Install, containers: Vec<Service>) -> Vec<Service
     merged(containers, &expected)
 }
 
-pub(super) async fn healthy(install: &Install) -> Outcome<bool> {
+// The containers left beside the one with their name.
+pub(super) fn left_over(containers: &[Service]) -> Vec<&Service> {
+    containers
+        .iter()
+        .filter(|s| {
+            s.stands_in_for()
+                .is_some_and(|name| containers.iter().any(|other| other.container == name))
+        })
+        .collect()
+}
+
+// Whether starting the install would help: a service that runs but isn't healthy stays as it is.
+pub(super) async fn lacks_something(install: &Install) -> Outcome<bool> {
     let containers = services(install).await?;
-    Ok(state(&as_services(install, containers).await) != State::Degraded)
+    let left = !left_over(&containers).is_empty();
+    let services = as_services(install, containers).await;
+    Ok(state(&services) == State::Degraded
+        && (left
+            || services
+                .iter()
+                .any(|s| !s.off && !s.running() && !s.finished())))
 }
 
 pub(super) fn running_version(services: &[Service]) -> Option<String> {
     services
         .iter()
         .filter(|s| s.name == GATEWAY && s.running())
-        .min_by_key(|s| s.left_over())
+        .min_by_key(|s| s.stands_in_for().is_some())
         .and_then(|s| install::gateway_version(&s.image))
 }
 
@@ -479,6 +513,7 @@ pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     ));
     let install = held
         .during(async {
+            super::up::clear_away(ctx, &install).await?;
             restart_services(&install, &wanted).await?;
             super::up::start(ctx, install.clone(), &engine).await
         })
@@ -536,9 +571,8 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
     let install = chosen(ctx)?;
     docker::ready(&ctx.out).await?;
     let containers = services(&install).await?;
-    let mut left: Vec<String> = containers
+    let mut left: Vec<String> = left_over(&containers)
         .iter()
-        .filter(|s| s.left_over())
         .map(|s| s.container.clone())
         .collect();
     let services = as_services(&install, containers).await;
@@ -615,8 +649,8 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
         ));
     }
     let name = &install.name;
-    // Halfway through an update, the updater has them stand aside for a moment.
-    let installing = if left.is_empty() {
+    // Halfway through an update, services are away and containers stand aside for a moment.
+    let installing = if left.is_empty() && state != State::Degraded {
         None
     } else {
         updater::installing(&install).await
@@ -652,7 +686,7 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
     ctx.out.print(&reply);
     let ill: Vec<&str> = services
         .iter()
-        .filter(|s| s.trouble() > 1)
+        .filter(|s| !s.off && s.trouble() > 1)
         .map(|s| s.name.as_str())
         .collect();
     let ill = ill.join(&super::comma());
@@ -1100,12 +1134,23 @@ mod tests {
     fn a_container_an_update_left_behind_does_not_speak_for_its_service() {
         let half = "k\tconsole\tcreated\tCreated\timg\tc1\t499506a0bbcd_k-console-1\t\nk\tconsole\trunning\tUp 1 minute (healthy)\timg\tc2\tk-console-1\tFalse\nk\tconsole\texited\tExited (0) 1 minute ago\timg\tc3\tk-console-1-previous\t\nk\tgateway\trunning\tUp 1 minute (healthy)\timg\tg1\tk-gateway-1\t\nk\tgateway\trunning\tUp 1 minute (unhealthy)\timg\tg2\tk-gateway-2\t\nk\tgateway\texited\tExited (1) 1 minute ago\timg\tg3\tk-gateway-run-5f0c\tTrue\nk\tcaddy\tcreated\tCreated\timg\ty1\t0a1b2c3d4e5f_k-caddy-1\t\nk\tbackup\trunning\tUp 1 minute\timg\tb1\tnightly-previous\t\n";
         let containers = parse(half);
-        let left: Vec<&str> = containers
+        let stand_in: Vec<_> = containers
             .iter()
-            .filter(|s| s.left_over())
+            .filter_map(|s| Some((s.id.as_str(), s.stands_in_for()?)))
+            .collect();
+        assert_eq!(
+            stand_in,
+            [
+                ("y1", "k-caddy-1"),
+                ("c1", "k-console-1"),
+                ("c3", "k-console-1")
+            ]
+        );
+        let left: Vec<&str> = left_over(&containers)
+            .iter()
             .map(|s| s.id.as_str())
             .collect();
-        assert_eq!(left, ["y1", "c1", "c3"]);
+        assert_eq!(left, ["c1", "c3"], "caddy has no other container");
         let services = merged(containers, &[]);
         let spoken: Vec<_> = services
             .iter()
@@ -1154,6 +1199,30 @@ mod tests {
     }
 
     #[test]
+    fn a_healthy_install_and_one_that_starts_are_not_called_unhealthy() {
+        let config = json!({ "services": {
+            "caddy-init": { "restart": "no" },
+            "nightly": { "restart": "on-failure:3" },
+            "caddy": { "restart": "unless-stopped" },
+            "gateway": { "restart": "unless-stopped" },
+        }});
+        let expected = expected(&config.to_string());
+        let state_of = |listing: &str| state(&merged(parse(listing), &expected));
+        let healthy = "k\tcaddy\trunning\tUp 1 minute (healthy)\t\nk\tgateway\trunning\tUp 1 minute (healthy)\t\n";
+        assert_eq!(state_of(healthy), State::Running, "caddy-init was pruned");
+        let job = format!("{healthy}k\tnightly\texited\tExited (0) 1 minute ago\t\n");
+        assert_eq!(state_of(&job), State::Running);
+        let off = format!("{healthy}k\tclickhouse\texited\tExited (137) 1 minute ago\t\n");
+        assert_eq!(state_of(&off), State::Running, "a profile turned it off");
+        let comes_up = "k\tgateway\trunning\tUp 1 second (health: starting)\t\nk\tcaddy\tcreated\tCreated\t\n";
+        assert_eq!(state_of(comes_up), State::Starting);
+        let stuck = "k\tgateway\trunning\tUp 1 minute (healthy)\t\nk\tcaddy\tcreated\tCreated\t\n";
+        assert_eq!(state_of(stuck), State::Degraded);
+        let failed = "k\tgateway\trunning\tUp 1 minute (unhealthy)\t\nk\tcaddy\tcreated\tCreated\t\n";
+        assert_eq!(state_of(failed), State::Degraded);
+    }
+
+    #[test]
     fn every_service_state_has_words() {
         let words: Vec<String> = parse(LISTING).iter().map(Service::word).collect();
         assert_eq!(
@@ -1170,6 +1239,7 @@ mod tests {
             id: String::new(),
             container: String::new(),
             once: false,
+            off: false,
         };
         assert_eq!(restarting.word(), "keeps restarting");
         assert!(restarting.failing());

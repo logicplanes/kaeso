@@ -82,6 +82,7 @@ case "$*" in
   "rm runner1") [ -f "$state/rm-fails" ] || rm -f "$state/runner" ;;
   "stop runner1") rm -f "$state/runner" ;;
   "stop more"*) sed -e "/$2/s/running/exited/" -e "/$2/s/ (unhealthy)//" "$state/more" >"$state/more.new"; mv "$state/more.new" "$state/more" ;;
+  "rename more"*) sed "/$2/s/[0-9a-f]*_$3/$3/" "$state/more" >"$state/more.new"; mv "$state/more.new" "$state/more" ;;
   "rm more"*)
     [ ! -s "$state/rm-fails" ] || { cat "$state/rm-fails" >&2; exit 1; }
     sed "/$2/d" "$state/more" >"$state/more.new"; mv "$state/more.new" "$state/more" ;;
@@ -1745,6 +1746,22 @@ mod after_an_update_that_broke_off {
         let first = calls.iter().position(|c| c.starts_with("compose up"));
         let removed = calls.iter().position(|c| c == "rm more1");
         assert!(removed < first);
+        machine.set("more", &format!("{LEFT}{PROXY}"));
+        machine.forget_calls();
+        assert_eq!(machine.run(&["restart"]).await.code, 0);
+        let calls = machine.calls();
+        let restarted = calls.iter().position(|c| c.starts_with("compose restart"));
+        assert!(calls.iter().position(|c| c == "rm more1") < restarted);
+
+        // The only container of its service may hold data, so it gets its name back.
+        machine.set("more", "backup\trunning\tUp 1 minute\tbackup:1\tmore6\t0a1b2c3d4e5f_kaeso-local-backup-1\t\n");
+        machine.forget_calls();
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(ran.err.contains("Renamed the container 0a1b2c3d4e5f_kaeso-local-backup-1 to kaeso-local-backup-1, which an update that broke off didn't get to.\n"), "{}", ran.err);
+        let calls = machine.calls();
+        assert!(calls.contains(&"rename more6 kaeso-local-backup-1".to_owned()));
+        assert!(!calls.iter().any(|c| c == "stop more6" || c == "rm more6"));
         machine.set("more", "");
         assert_eq!(machine.run(&["status"]).await.code, 0);
     }
@@ -1756,7 +1773,7 @@ mod after_an_update_that_broke_off {
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert!(
             ran.err.contains(
-                "Kaeso \"local\" is on 1.4.0 already, but it isn't healthy; starting it again…\n"
+                "Kaeso \"local\" is on 1.4.0 already, but a part of it isn't running; starting it…\n"
             ),
             "{}",
             ran.err
@@ -1775,7 +1792,7 @@ mod after_an_update_that_broke_off {
         let ran = machine.run(&["up"]).await;
         assert_eq!(ran.code, 1);
         assert!(
-            ran.err.ends_with("Error: The container 499506a0bbcd_kaeso-local-console-1, which an update left behind, couldn't be removed.\nDocker said: Error response from daemon: device or resource busy\n"),
+            ran.err.ends_with("Error: The container 499506a0bbcd_kaeso-local-console-1, which an update left behind, couldn't be cleared away.\nDocker said: Error response from daemon: device or resource busy\n"),
             "{}",
             ran.err
         );

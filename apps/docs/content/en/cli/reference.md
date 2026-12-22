@@ -429,7 +429,7 @@ These commands need Docker ([run Kaeso on your machine](local.md)). All but `kae
 
 Options: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
 
-Starts the install with that name, by default `local`. It also starts what is missing, and first removes containers that an update left behind; the data stays. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
+Starts the install with that name, by default `local`. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
 
 #### `kaeso down`
 
@@ -441,7 +441,7 @@ Restarts the install, or only the services you name, such as `gateway`.
 
 #### `kaeso status`
 
-Shows whether the install runs, its address, version and folder, and the state of each service: the worst one when a service has several containers, and `missing` when it has none. When the install runs but isn't healthy, the command prints the same and ends with exit code 10, so a script can tell. A stopped or starting install ends with 0; with `--json`, `state` tells them apart. `left_over` lists containers that an update left behind, and `installing` names the release the updater installs while it switches containers.
+Shows whether the install runs, its address, version and folder, and the state of each service: the worst one when a service has several containers, and `missing` when it has none. When the install runs but isn't healthy, the command prints the same and ends with exit code 10, so a script can tell. A stopped or starting install ends with 0; with `--json`, `state` tells them apart. `left_over` lists containers that an update left behind, and `installing` names the release the updater installs while the install isn't whole.
 
 #### `kaeso logs [service…]`
 

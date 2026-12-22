@@ -105,7 +105,8 @@ In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben. 
 | Der Port ist belegt | Einen anderen `--port` angeben oder das andere Programm beenden |
 | Dockers Speicherplatz ist voll | Mit `docker system prune` Platz schaffen oder Docker Desktops Datenträger vergrößern |
 | Die Installation ist nicht gestartet | `kaeso logs` lesen, die Ursache beheben, `kaeso up` erneut ausführen |
-| Die Installation ist gestört, oder ein Update hat Container zurückgelassen | `kaeso up` ausführen. Der Befehl entfernt diese Container, behält die Daten und startet, was fehlt |
+| Ein Dienst fehlt, oder ein Update hat Container zurückgelassen | `kaeso up` ausführen. Der Befehl räumt diese Container auf, behält die Daten und startet, was fehlt |
+| Ein Dienst ist gestört | Sein Protokoll mit `kaeso logs <Dienst>` lesen, die Ursache beheben, `kaeso restart <Dienst>` ausführen |
 
 ## Nächste Schritte
 
