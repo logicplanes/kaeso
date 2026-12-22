@@ -6,7 +6,7 @@ order: 17
 
 Kaeso 0.10.5 lief in [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench), dem Benchmark von BerriAI, der Firma hinter LiteLLM. LiteLLM, Bifrost und Portkey liefen daneben auf derselben Maschine, ebenso Kaeso 0.10.4, 0.10.3 und 0.8.0. Nutzen Sie die Zahlen, um einen Server zu bemessen und Kaeso mit dem Gateway zu vergleichen, das Sie heute betreiben. [kaeso.app/benchmarks](https://kaeso.app/de/benchmarks) zeigt sie als Diagramme und behält jeden Lauf, jeweils mit seinen Skripten und Rohdaten.
 
-Jede Zahl ist der Median aus drei Runden. Der Mock-Anbieter des Benchmarks steht für den Modellanbieter, daher zeigen die Zahlen die Kosten des Gateways selbst, nicht die eines Modells.
+Jede Zahl ist der Median aus drei Runden, außer im 20-Runden-Test der Kaeso-Versionen. Der Mock-Anbieter des Benchmarks steht für den Modellanbieter, daher zeigen die Zahlen die Kosten des Gateways selbst, nicht die eines Modells.
 
 ## Kapazität
 
@@ -61,7 +61,7 @@ Direkt zum Mock liegt der Chunk-Abstand bei 8,1 ms im p99. Jede gestreamte Sitzu
 
 ## 0.10.5 neben 0.10.4, 0.10.3 und 0.8.0 auf einer Maschine
 
-Kaeso 0.8.0, 0.10.3, 0.10.4 und 0.10.5 liefen in diesem Lauf jeweils als eigenes Gateway, in denselben gemischten Runden wie die anderen Gateways. So vergleichen sich die Versionen Zahl für Zahl, ohne die Maschine oder die Stunde dazwischen. Ein Schritt zählt nur, wo sich die Runden zweier Versionen nicht überschneiden:
+Kaeso 0.8.0, 0.10.3, 0.10.4 und 0.10.5 liefen in diesem Lauf jeweils als eigenes Gateway, in denselben gemischten Runden wie die anderen Gateways. So vergleichen sich die Versionen Zahl für Zahl, ohne die Maschine oder die Stunde dazwischen. Die Tabelle zeigt die Mediane aus drei Runden, beim Speicher die höchste Runde:
 
 | Version | Anfragen/s | Mit Anfrageprotokollen | Zusätzlich p50, 1 / 4 / 16 Clients | Zusätzlich p99, 16 Clients | CPU pro Anfrage | Höchster Speicher |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -70,13 +70,43 @@ Kaeso 0.8.0, 0.10.3, 0.10.4 und 0.10.5 liefen in diesem Lauf jeweils als eigenes
 | Kaeso 0.10.3 | 5.420 | 4.591 | +0,61 / +0,46 / +0,63 ms | +1,44 ms | 367 µs | 148 + 616 MB |
 | Kaeso 0.8.0 | 5.572 | 4.424 | +0,62 / +0,44 / +0,56 ms | +1,99 ms | 358 µs | 145 + 660 MB |
 
-- **0.10.4 zu 0.10.5:** Mit Anfrageprotokollen 4 % mehr Anfragen pro Sekunde, im Median 4.550 gegen 4.391. Die Runden von 0.10.5 überschneiden sich mit denen von 0.10.3 und 0.8.0.
-- **0.10.3 zu 0.10.4:** Mit Anfrageprotokollen 4 % weniger Anfragen pro Sekunde, im Median 4.391 gegen 4.591. Ohne Anfrageprotokolle lag die zusätzliche Latenz (p50) bei 16 Clients niedriger, +0,58 gegen +0,63 ms.
-- **0.8.0 zu 0.10.3:** Mit Anfrageprotokollen 4 % mehr Anfragen pro Sekunde, im Median 4.591 gegen 4.424. Ohne Anfrageprotokolle lag die zusätzliche Latenz (p50) bei 16 Clients höher, +0,63 gegen +0,56 ms.
-- **Mit Anfrageprotokollen schlechter als 0.8.0:** Bei 16 Clients lag die zusätzliche Latenz von 0.10.5 bei 0,59 ms (p50) und 2,25 ms (p99), die von 0.8.0 bei 0,43 und 1,59 ms. Der höchste Speicher des Gateways selbst unter Volllast lag im Median bei 273 gegen 220 MB. Keine dieser Runden überschneidet sich mit denen von 0.8.0. Dieser Speicher lag auch jenseits der Runden über den 246 MB von 0.10.3.
-- **Überall sonst** in dieser Tabelle überschneiden sich die Runden jeder Version mit denen der nächsten, auch bei den Anfragen pro Sekunde ohne Anfrageprotokolle. Ohne Anfrageprotokolle zeigen die Runden also keine Änderung der Anfragen pro Sekunde zwischen den vier Versionen.
+Drei Runden klären die großen Abstände zwischen Gateways, aber keine kleinen Schritte zwischen Versionen. Auch wenn sich nichts geändert hat, überschneiden sich die Runden in einem von zehn Vergleichen nicht. Deshalb maß ein gepaarter Test mit 20 Runden diese Versionen noch einmal, auf einer anderen c-4 mit einem Xeon Platinum 8280.
 
-Die Runden zeigen nicht die Ursache einer Änderung. Die früheren Läufe sind [0.10.4](https://kaeso.app/de/benchmarks/0.10.4), [0.10.3](https://kaeso.app/de/benchmarks/0.10.3), [0.10.2](https://kaeso.app/de/benchmarks/0.10.2), [0.8.0](https://kaeso.app/de/benchmarks/0.8.0), [0.7.9](https://kaeso.app/de/benchmarks/0.7.9), [0.7.5](https://kaeso.app/de/benchmarks/0.7.5), [0.7.4](https://kaeso.app/de/benchmarks/0.7.4), [0.7.3](https://kaeso.app/de/benchmarks/0.7.3), [0.7.2](https://kaeso.app/de/benchmarks/0.7.2) und [0.7.0](https://kaeso.app/de/benchmarks/0.7.0). Sie liefen auf anderen Maschinen desselben Typs und bleiben mit ihren Skripten und Rohdaten veröffentlicht. Kaesos eigener Benchmark misst jedes Release gegen das vorige; seine Berichte stehen in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
+Dort zählt ein Unterschied nur, wo sein 99-%-Intervall die Null nicht enthält. „Grenzwertig“ heißt, dass es sie nur knapp ausschließt und ein etwas breiteres Intervall sie enthält:
+
+- **0.10.4 zu 0.10.5:** Ohne Anfrageprotokolle 3,4 % mehr Anfragen pro Sekunde (+0,2 bis +5,9 %) und 3,3 % weniger CPU pro Anfrage unter Volllast (−6,0 bis −0,1 %, grenzwertig). Die drei Runden zeigten mit Anfrageprotokollen 4 % mehr Anfragen; das haben die 20 Runden nicht gemessen.
+- **0.10.3 zu 0.10.4:** Ohne Anfrageprotokolle 3,3 % weniger Anfragen pro Sekunde (−6,6 bis −0,4 %, grenzwertig) und 3,4 % mehr CPU pro Anfrage unter Volllast (+0,5 bis +7,0 %, grenzwertig). Die drei Runden zeigten mit Anfrageprotokollen 4 % weniger Anfragen; das haben die 20 Runden nicht gemessen.
+- **0.8.0 zu 0.10.3:** Die 20 Runden zeigen keinen Unterschied bei den Anfragen pro Sekunde, weder mit Anfrageprotokollen (−3,2 bis +2,1 %) noch ohne (−4,5 bis +2,6 %). Die drei Runden hatten mit ihnen 4 % mehr gezeigt. Mit Anfrageprotokollen liegt die CPU pro Anfrage bei 16 Clients 2,6 % höher (+0,9 bis +4,8 %). Die zusätzliche Latenz (p50) ist dann bei 1 Client 0,03 ms länger (+0,01 bis +0,05 ms, nicht geplant).
+- **Zusätzliche Latenz (p50) bei 16 Clients, ohne Anfrageprotokolle:** Die Schritte in der Tabelle betragen höchstens 0,07 ms. Das ist selbst für 20 Runden zu klein, und sie wurden dort nicht gemessen.
+- **Höchster Speicher des Gateways selbst, mit Anfrageprotokollen:** 0.10.5 erreichte im Median der drei Runden 273 MB, 0.8.0 220 MB. Diese beiden haben die 20 Runden nicht verglichen.
+
+Die Runden zeigen nicht die Ursache einer Änderung.
+
+### 0.10.6 gegen ältere Versionen über 20 Runden
+
+Jede Zelle ist die mittlere Änderung von der älteren Version zu 0.10.6, mit ihrem 99-%-Intervall:
+
+| Messgröße | Gegen 0.8.0, mit Anfrageprotokollen | Gegen 0.8.0, ohne Anfrageprotokolle | Gegen 0.10.3, mit Anfrageprotokollen |
+| --- | --- | --- | --- |
+| Anfragen/s unter Volllast | −7,1 % (−9,4 bis −5,1) | −5,6 % (−8,3 bis −4,0) | −6,4 % (−8,6 bis −4,0) |
+| CPU pro Anfrage, 16 Clients | +7,2 % (+5,7 bis +8,7) | +5,7 % (+4,5 bis +7,8) | +4,4 % (+2,4 bis +5,9) |
+| Höchster Speicher unter Volllast | +36 MB (+21 bis +59) | +25 MB (+15 bis +37) | +44 MB (+17 bis +75) |
+| Zusätzlich p50, 1 Client | +0,05 ms (+0,03 bis +0,08) | +0,07 ms (+0,05 bis +0,09) | +0,02 ms (−0,004 bis +0,040) |
+| Zusätzlich p50, 4 Clients | +0,05 ms (+0,02 bis +0,09) | +0,04 ms (−0,02 bis +0,10) | +0,02 ms (−0,02 bis +0,05) |
+| Zusätzlich p50, 16 Clients | +0,05 ms (−0,04 bis +0,14) | +0,10 ms (+0,03 bis +0,17) | +0,06 ms (−0,02 bis +0,15) |
+| Zusätzlich p99, 16 Clients | +0,15 ms (−0,10 bis +0,40) | +0,20 ms (−0,02 bis +0,48) | +0,07 ms (−0,35 bis +0,41) |
+
+- **Volllast:** 0.10.6 ist langsamer als 0.8.0 und mit Anfrageprotokollen auch langsamer als 0.10.3. In diesen Vergleichen braucht es mehr CPU und Speicher.
+- **Zusätzliche Latenz mit Anfrageprotokollen:** Bei 16 Clients zeigen die 20 Runden keinen Unterschied. Die drei Runden hatten 0.10.5 dort über 0.8.0 gezeigt: 0,59 gegen 0,43 ms (p50) und 2,25 gegen 1,59 ms (p99). Bei 1 und 4 Clients fügt 0.10.6 im p50 0,05 ms mehr hinzu als 0.8.0.
+- **Zusätzliche Latenz ohne Anfrageprotokolle:** 0.10.6 fügt im p50 bei 16 Clients 0,10 ms mehr hinzu als 0.8.0, bei 1 Client 0,07 ms.
+- **Zweiter Test mit 20 Runden, ohne Anfrageprotokolle:** 0.10.6 schaffte 3,4 % weniger Anfragen pro Sekunde als 0.8.0 (−7,4 bis +0,3 %) und 1,9 % weniger als 0.10.3 (−5,2 bis +1,6 %). Beide Intervalle enthalten die Null, die für CPU und Speicher ebenso.
+- **Der Schritt von 0.10.5 zu 0.10.6 in diesem Test:** 1,8 % weniger Anfragen pro Sekunde, wobei das Intervall die Null enthält (−4,9 bis +0,1 %), und 1,8 % mehr CPU pro Anfrage unter Volllast (+0,1 bis +5,7 %, grenzwertig).
+
+Die Zeilen für 1 und 4 Clients und die Vergleiche des zweiten Tests mit 0.8.0 und 0.10.3 kamen nachträglich hinzu und waren nicht geplant. Jeder Vergleich und seine Rohdaten stehen auf [kaeso.app/benchmarks/releases](https://kaeso.app/de/benchmarks/releases#paired).
+
+### Frühere Läufe
+
+Die früheren Läufe sind [0.10.4](https://kaeso.app/de/benchmarks/0.10.4), [0.10.3](https://kaeso.app/de/benchmarks/0.10.3), [0.10.2](https://kaeso.app/de/benchmarks/0.10.2), [0.8.0](https://kaeso.app/de/benchmarks/0.8.0), [0.7.9](https://kaeso.app/de/benchmarks/0.7.9), [0.7.5](https://kaeso.app/de/benchmarks/0.7.5), [0.7.4](https://kaeso.app/de/benchmarks/0.7.4), [0.7.3](https://kaeso.app/de/benchmarks/0.7.3), [0.7.2](https://kaeso.app/de/benchmarks/0.7.2) und [0.7.0](https://kaeso.app/de/benchmarks/0.7.0). Sie liefen auf anderen Maschinen desselben Typs und bleiben mit ihren Skripten und Rohdaten veröffentlicht. Kaesos eigener Benchmark misst jedes Release gegen das vorige; seine Berichte stehen in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 
 ## Was jedes Gateway tat
 

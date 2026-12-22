@@ -6,7 +6,7 @@ order: 17
 
 Kaeso 0.10.5 ran on [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench), the benchmark from BerriAI, the company behind LiteLLM. LiteLLM, Bifrost and Portkey ran beside it on the same machine, and so did Kaeso 0.10.4, 0.10.3 and 0.8.0. Use the numbers to size a server and to compare Kaeso with the gateway you run now. [kaeso.app/benchmarks](https://kaeso.app/benchmarks) draws them as charts and keeps every run, each with its scripts and raw results.
 
-Every number is the median of three rounds. The benchmark's mock provider stands in for the model provider, so the numbers show the gateway's own cost, not a model's.
+Every number is the median of three rounds, except in the 20-round test of Kaeso's versions. The benchmark's mock provider stands in for the model provider, so the numbers show the gateway's own cost, not a model's.
 
 ## Capacity
 
@@ -61,7 +61,7 @@ Straight to the mock, the chunk gap is 8.1 ms at p99. Every streamed session gav
 
 ## 0.10.5 beside 0.10.4, 0.10.3 and 0.8.0 on one machine
 
-Kaeso 0.8.0, 0.10.3, 0.10.4 and 0.10.5 each ran as a gateway of its own in this run, in the same shuffled rounds as the other gateways. So the versions compare number for number, without the machine or the hour in between. A step counts only where two versions' rounds don't overlap:
+Kaeso 0.8.0, 0.10.3, 0.10.4 and 0.10.5 each ran as a gateway of its own in this run, in the same shuffled rounds as the other gateways. So the versions compare number for number, without the machine or the hour in between. The table shows the medians of three rounds, and for memory the highest round:
 
 | Version | Requests/s | Request logs on | Added p50, 1 / 4 / 16 clients | Added p99, 16 clients | CPU per request | Peak memory |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -70,13 +70,43 @@ Kaeso 0.8.0, 0.10.3, 0.10.4 and 0.10.5 each ran as a gateway of its own in this 
 | Kaeso 0.10.3 | 5,420 | 4,591 | +0.61 / +0.46 / +0.63 ms | +1.44 ms | 367 µs | 148 + 616 MB |
 | Kaeso 0.8.0 | 5,572 | 4,424 | +0.62 / +0.44 / +0.56 ms | +1.99 ms | 358 µs | 145 + 660 MB |
 
-- **0.10.4 to 0.10.5:** with request logs on, 4% more requests a second, 4,550 against 4,391 at the median. 0.10.5's rounds overlap 0.10.3's and 0.8.0's.
-- **0.10.3 to 0.10.4:** with request logs on, 4% fewer requests a second, 4,391 against 4,591 at the median. With request logs off, the added p50 at 16 clients was lower, +0.58 against +0.63 ms.
-- **0.8.0 to 0.10.3:** with request logs on, 4% more requests a second, 4,591 against 4,424 at the median. With request logs off, the added p50 at 16 clients was higher, +0.63 against +0.56 ms.
-- **Worse than 0.8.0 with request logs on:** at 16 clients, 0.10.5 added 0.59 ms at p50 and 2.25 ms at p99, against 0.43 and 1.59 ms. The gateway's own peak memory at full load was 273 against 220 MB at the median. None of these rounds overlap 0.8.0's. That peak was also above 0.10.3's 246 MB, beyond the rounds.
-- **Everywhere else** in this table, each version's rounds overlap the next one's, requests a second without request logs included. So without request logs, the rounds show no change in requests a second between the four versions.
+Three rounds settle the large gaps between gateways, but not small steps between versions. With nothing changed, the rounds of one comparison in ten still don't overlap. So a paired test of 20 rounds measured these versions again, on another c-4 with a Xeon Platinum 8280.
 
-The rounds don't show a change's cause. The earlier runs are [0.10.4](https://kaeso.app/benchmarks/0.10.4), [0.10.3](https://kaeso.app/benchmarks/0.10.3), [0.10.2](https://kaeso.app/benchmarks/0.10.2), [0.8.0](https://kaeso.app/benchmarks/0.8.0), [0.7.9](https://kaeso.app/benchmarks/0.7.9), [0.7.5](https://kaeso.app/benchmarks/0.7.5), [0.7.4](https://kaeso.app/benchmarks/0.7.4), [0.7.3](https://kaeso.app/benchmarks/0.7.3), [0.7.2](https://kaeso.app/benchmarks/0.7.2) and [0.7.0](https://kaeso.app/benchmarks/0.7.0). They ran on other machines of the same type and stay published with their scripts and raw results. Kaeso's own benchmark measures every release against the one before; its reports are in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
+There, a difference counts only where its 99% interval leaves out zero. "Borderline" means that it only just does, and that a slightly wider interval includes zero:
+
+- **0.10.4 to 0.10.5:** without request logs, 3.4% more requests a second (+0.2 to +5.9%) and 3.3% less CPU per request at full load (−6.0 to −0.1%, borderline). The three rounds showed 4% more requests with request logs on; the 20 rounds didn't measure that.
+- **0.10.3 to 0.10.4:** without request logs, 3.3% fewer requests a second (−6.6 to −0.4%, borderline) and 3.4% more CPU per request at full load (+0.5 to +7.0%, borderline). The three rounds showed 4% fewer requests with request logs on; the 20 rounds didn't measure that.
+- **0.8.0 to 0.10.3:** the 20 rounds show no difference in requests a second, with request logs on (−3.2 to +2.1%) or without (−4.5 to +2.6%). The three rounds had shown 4% more with them on. With request logs on, CPU per request at 16 clients is 2.6% higher (+0.9 to +4.8%). The added p50 with 1 client is 0.03 ms longer (+0.01 to +0.05 ms, not planned).
+- **Added p50 at 16 clients, without request logs:** the steps in the table are 0.07 ms at most. That is too small even for 20 rounds to tell, and they weren't measured there.
+- **The gateway's own peak memory, with request logs on:** 0.10.5 reached 273 MB at the median of the three rounds, against 220 MB for 0.8.0. The 20 rounds didn't compare these two.
+
+The rounds don't show a change's cause.
+
+### 0.10.6 against older versions over 20 rounds
+
+Each cell is the mean change from the older version to 0.10.6, with its 99% interval:
+
+| Measure | Against 0.8.0, request logs on | Against 0.8.0, request logs off | Against 0.10.3, request logs on |
+| --- | --- | --- | --- |
+| Requests/s at full load | −7.1% (−9.4 to −5.1) | −5.6% (−8.3 to −4.0) | −6.4% (−8.6 to −4.0) |
+| CPU per request, 16 clients | +7.2% (+5.7 to +8.7) | +5.7% (+4.5 to +7.8) | +4.4% (+2.4 to +5.9) |
+| Peak memory at full load | +36 MB (+21 to +59) | +25 MB (+15 to +37) | +44 MB (+17 to +75) |
+| Added p50, 1 client | +0.05 ms (+0.03 to +0.08) | +0.07 ms (+0.05 to +0.09) | +0.02 ms (−0.004 to +0.040) |
+| Added p50, 4 clients | +0.05 ms (+0.02 to +0.09) | +0.04 ms (−0.02 to +0.10) | +0.02 ms (−0.02 to +0.05) |
+| Added p50, 16 clients | +0.05 ms (−0.04 to +0.14) | +0.10 ms (+0.03 to +0.17) | +0.06 ms (−0.02 to +0.15) |
+| Added p99, 16 clients | +0.15 ms (−0.10 to +0.40) | +0.20 ms (−0.02 to +0.48) | +0.07 ms (−0.35 to +0.41) |
+
+- **Full load:** 0.10.6 is slower than 0.8.0, and with request logs on also slower than 0.10.3. In these comparisons it uses more CPU and memory.
+- **Added time with request logs on:** at 16 clients the 20 rounds show no difference. The three rounds had shown 0.10.5 above 0.8.0 there: 0.59 against 0.43 ms at p50, and 2.25 against 1.59 ms at p99. With 1 and 4 clients, 0.10.6 adds 0.05 ms more than 0.8.0 at p50.
+- **Added time without request logs:** 0.10.6 adds 0.10 ms more than 0.8.0 at p50 with 16 clients, and 0.07 ms more with 1 client.
+- **Second test of 20 rounds, without request logs:** 0.10.6 served 3.4% fewer requests a second than 0.8.0 (−7.4 to +0.3%) and 1.9% fewer than 0.10.3 (−5.2 to +1.6%). Both intervals include zero, and so do those for CPU and memory.
+- **The step from 0.10.5 to 0.10.6 in that test:** 1.8% fewer requests a second, an interval that includes zero (−4.9 to +0.1%). CPU per request at full load is 1.8% higher (+0.1 to +5.7%, borderline).
+
+The rows for 1 and 4 clients and the second test's comparisons with 0.8.0 and 0.10.3 were added afterwards, not planned. Every comparison and its raw results are at [kaeso.app/benchmarks/releases](https://kaeso.app/benchmarks/releases#paired).
+
+### Earlier runs
+
+The earlier runs are [0.10.4](https://kaeso.app/benchmarks/0.10.4), [0.10.3](https://kaeso.app/benchmarks/0.10.3), [0.10.2](https://kaeso.app/benchmarks/0.10.2), [0.8.0](https://kaeso.app/benchmarks/0.8.0), [0.7.9](https://kaeso.app/benchmarks/0.7.9), [0.7.5](https://kaeso.app/benchmarks/0.7.5), [0.7.4](https://kaeso.app/benchmarks/0.7.4), [0.7.3](https://kaeso.app/benchmarks/0.7.3), [0.7.2](https://kaeso.app/benchmarks/0.7.2) and [0.7.0](https://kaeso.app/benchmarks/0.7.0). They ran on other machines of the same type and stay published with their scripts and raw results. Kaeso's own benchmark measures every release against the one before; its reports are in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 
 ## What each gateway did
 
