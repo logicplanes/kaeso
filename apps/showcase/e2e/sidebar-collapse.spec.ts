@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { open, settle } from "./support";
+import { holdClock, open, settle } from "./support";
 
 const STORED = "kaeso:docs-sidebar:collapsed";
 
@@ -120,11 +120,6 @@ test("[ opens the sidebar again from the control, and focus shows a ring", async
 test.describe("peek", () => {
   const PEEK_DELAY = 750;
   const sheet = (page: Page) => page.getByRole("dialog", { name: "Navigation" });
-  // An installed clock also follows real time, so a slow step could outlast the delay: once paused, only `runFor` moves it.
-  const holdClock = async (page: Page) => {
-    await page.clock.install();
-    await page.clock.pauseAt(Date.now() + 60_000);
-  };
 
   test("resting the pointer on the control peeks the sidebar, and it closes when the pointer goes elsewhere", async ({ page }) => {
     await open(page, "/");
@@ -159,6 +154,7 @@ test.describe("peek", () => {
     await holdClock(page);
     await expand(page).hover();
     await page.clock.runFor(PEEK_DELAY - 100);
+    await expect(sheet(page)).toHaveCount(0);
     await page.mouse.move(1000, 600);
     await page.clock.runFor(PEEK_DELAY);
     await expect(sheet(page)).toHaveCount(0);
