@@ -341,7 +341,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`list`、`show`、`create`、`update`、`test`、`secret`、`deliveries`、`delete`
 
-组织的 Webhook。`list`、`show` 和 `deliveries` 可用于任何登录；其他命令需要平台密钥（[仅限控制台](#仅限控制台)）。`create` 接受 `--url` 和 `--events`；`kaeso webhook create --help` 会列出所有事件。`test` 发送一个测试事件，`deliveries` 列出最近发送的内容。
+组织的 Webhook。`list`、`show` 和 `deliveries` 可用于有权查看 Webhook 的登录；其他命令需要平台密钥（[仅限控制台](#仅限控制台)）。`create` 接受 `--url` 和 `--events`；`kaeso webhook create --help` 会列出所有事件。`test` 发送一个测试事件，`deliveries` 列出最近发送的内容。
 
 #### `kaeso shared-link`
 
@@ -416,8 +416,10 @@ kaeso api get orgs/org_01hw/rights
 - SCIM Token。
 - 任命实例管理员和删除实例的用户。
 - 在**组织设置** › **Webhook** 中添加、更改、测试和删除 Webhook，以及更换其签名密钥。
+- 在**服务商**中添加以网关自身 AWS 身份登录的服务商密钥，以及更换其密钥内容。
+- 授予组织角色 Admin，以及更改拥有智能体无法获得的权限的成员、服务账号或角色，例如内置项目角色的 `tools.use`（[权限](../concepts/rights.md#不会授予智能体的权限)）。
 
-Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAESO_TOKEN` 设为该密钥，并用 `--org` 按 ID 指定组织。没有平台密钥时，`kaeso webhook create`、`update`、`test`、`secret` 和 `delete` 不会向实例发送任何请求；它们会给出控制台页面并以 `5` 退出。
+Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAESO_TOKEN` 设为该密钥，并用 `--org` 提供组织的 ID。没有平台密钥时，`kaeso webhook create`、`update`、`test`、`secret` 和 `delete` 不会向实例发送任何请求；它们会给出控制台页面并以 `5` 退出。
 
 ## 本地安装
 

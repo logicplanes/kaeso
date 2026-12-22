@@ -210,16 +210,18 @@ mod tests {
         assert!(refused.is_empty(), "{}", refused.join("\n"));
     }
 
-    // Whether an agent can ever get the operation's right: the document names the right, and the
-    // gateway's own list says which are never given to agents.
+    // Whether an agent can ever get a right, by the gateway's own lists.
     fn an_agent_can_get(right: &str) -> bool {
         use kaeso_core::rights::{
-            OrgRight, ProjectRight, grantable_org_rights, grantable_project_rights,
+            AgentPreset, InstancePreset, Right, grantable_org_rights, grantable_project_rights,
         };
-        let org = OrgRight::ALL.iter().find(|r| r.as_str() == right);
-        let project = ProjectRight::ALL.iter().find(|r| r.as_str() == right);
-        org.is_none_or(|r| grantable_org_rights().contains(*r))
-            && project.is_none_or(|r| grantable_project_rights().contains(*r))
+        match right.parse::<Right>() {
+            Ok(Right::Org(r)) => grantable_org_rights().contains(r),
+            Ok(Right::Project(r)) => grantable_project_rights().contains(r),
+            Ok(Right::Instance(r)) => InstancePreset::Admin.rights().contains(r),
+            Ok(Right::Account(r)) => AgentPreset::Full.account_rights().contains(r),
+            Err(_) => panic!("`{right}` is no right"),
+        }
     }
 
     #[test]
@@ -238,6 +240,18 @@ mod tests {
         for (name, cmd) in &all {
             if cmd.console.is_some() {
                 in_console.push(name.as_str());
+            }
+            let choices = cmd.params.iter().filter_map(|p| p.console.as_ref());
+            for page in cmd.console.iter().chain(choices.map(|(_, page)| page)) {
+                let route = page.path.replace("{org}", "$org");
+                let file = format!(
+                    "{}/../../apps/console/src/routes/_app/{route}.tsx",
+                    env!("CARGO_MANIFEST_DIR")
+                );
+                assert!(
+                    std::path::Path::new(&file).exists(),
+                    "{name}: the console has no page {route}"
+                );
             }
             for path in cmd.paths() {
                 let method = cmd.method.as_str().to_lowercase();
@@ -259,8 +273,9 @@ mod tests {
                 let access = operation["x-kaeso-access"]
                     .as_str()
                     .unwrap_or_else(|| panic!("{name}: {path} names no access"));
-                let right = access.strip_prefix("right:").unwrap_or_default();
-                let runs = access == "public" || takes("agent") && an_agent_can_get(right);
+                let right = access.strip_prefix("right:");
+                let runs =
+                    access == "public" || takes("agent") && right.is_some_and(an_agent_can_get);
                 if runs == cmd.console.is_some() {
                     wrong.push(format!(
                         "{name}: {path} needs {access}, which a sign-in of the command {}; {}",
@@ -276,7 +291,7 @@ mod tests {
                 let with_platform_key = takes("api_key")
                     && OrgRight::ALL
                         .iter()
-                        .find(|r| r.as_str() == right)
+                        .find(|r| Some(r.as_str()) == right)
                         .is_some_and(|r| OrgPreset::Admin.rights().contains(*r));
                 if cmd.console.is_some() && !with_platform_key {
                     wrong.push(format!("{name}: a platform key can't do {path} either"));

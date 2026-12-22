@@ -1,5 +1,6 @@
 use std::io::Read;
 
+use clap::builder::PossibleValue;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use reqwest::Method;
 use serde_json::{Map, Value, json};
@@ -7,7 +8,7 @@ use serde_json::{Map, Value, json};
 use super::render;
 use super::spec::{Cmd, Group, Kind, Lookup, Page, Param, To, View};
 use super::stream;
-use crate::api::{Api, TOKEN_VAR};
+use crate::api::{Api, NEVER_GRANTED, TOKEN_VAR};
 use crate::cli;
 use crate::commands::{self, Ctx};
 use crate::error::{Code, Failure, Outcome};
@@ -58,7 +59,14 @@ fn param_arg(param: &Param) -> Arg {
             .action(ArgAction::Append)
             .value_delimiter(',')
             .value_parser(clap::value_parser!(i64)),
-        _ if !param.choices.is_empty() => arg.value_parser(param.choices.to_vec()),
+        _ if !param.choices.is_empty() => {
+            let offered = param.choices.iter().map(|c| PossibleValue::new(*c));
+            let hidden = param
+                .console
+                .iter()
+                .map(|(c, _)| PossibleValue::new(*c).hide(true));
+            arg.value_parser(offered.chain(hidden).collect::<Vec<_>>())
+        }
         _ => arg,
     };
     if param.kind == Kind::Switch {
@@ -84,9 +92,9 @@ pub fn command(cmd: &Cmd) -> Command {
     if let Some(page) = &cmd.console {
         let name = &page.name;
         command = command.after_help(tr!(
-            "A sign-in with `kaeso login` can't do this; do it in the console under {name}. With a platform key in {TOKEN_VAR}, name the organization by its id with --org.",
-            "Eine Anmeldung mit `kaeso login` kann das nicht; erledigen Sie es in der Konsole unter {name}. Mit einem Plattform-Schlüssel in {TOKEN_VAR} nennen Sie die Organisation über ihre ID mit --org.",
-            "用 `kaeso login` 登录无法执行此操作；请在控制台的“{name}”中完成。若 {TOKEN_VAR} 中是平台密钥，请用 --org 按 ID 指定组织。"
+            "A sign-in with `kaeso login` can't do this; do it in the console under {name}. With a platform key in {TOKEN_VAR}, give the organization's id with --org.",
+            "Eine Anmeldung mit `kaeso login` kann das nicht; erledigen Sie es in der Konsole unter {name}. Mit einem Plattform-Schlüssel in {TOKEN_VAR} geben Sie mit --org die ID der Organisation an.",
+            "用 `kaeso login` 登录无法执行此操作；请在控制台的“{name}”中完成。若 {TOKEN_VAR} 中是平台密钥，请用 --org 提供组织的 ID。"
         ));
     }
     for alias in &cmd.aliases {
@@ -761,31 +769,54 @@ fn scoped(scope: &Scope<'_>, mut data: Map<String, Value>) -> Value {
     Value::Object(data)
 }
 
-// The way on where the instance's words are for its API: a field that here is an option, and a
-// right no sign-in of a command holds, whatever its person holds.
-fn in_options(cmd: &Cmd, refused: Failure) -> Failure {
+// The way on where the instance's words are for its API: a field that here is an option, and
+// refusals that come from what no sign-in of a command can hold, whatever its person holds.
+fn in_options(api: &Api, cmd: &Cmd, refused: Failure) -> Failure {
     let takes = |option: &str| cmd.params.iter().any(|p| p.id == option);
-    if takes("custom") && refused.message.contains("`custom: true`") {
+    let message = refused.message.as_str();
+    if takes("custom") && message.contains("`custom: true`") {
         return refused.hint(tr!(
             "Here that is --custom.",
             "Hier ist das --custom.",
             "在此处即 --custom。"
         ));
     }
-    if refused.message.contains("can't grant `tools.use`") {
-        return refused.hint(if takes("remove-right") {
+    if message.contains("signs in as the gateway's AWS identity") {
+        return refused.hint(tr!(
+            "Only a session in the console counts for this, not a sign-in of kaeso.",
+            "Dafür zählt nur eine Sitzung in der Konsole, keine Anmeldung von kaeso.",
+            "此操作只认控制台会话，不认 kaeso 的登录。"
+        ));
+    }
+    if api.uses_api_key() {
+        return refused;
+    }
+    let never = NEVER_GRANTED
+        .iter()
+        .find(|right| message.contains(&format!("can't grant `{right}`")));
+    if let Some(right) = never {
+        let alone = message.contains(&format!("can't grant `{right}`:"));
+        return refused.hint(if alone && takes("remove-right") {
             tr!(
-                "No sign-in of kaeso can grant `tools.use`. Leave it out with --remove-right tools.use, or do this in the console.",
-                "Keine Anmeldung von kaeso kann `tools.use` vergeben. Lassen Sie es mit --remove-right tools.use weg, oder erledigen Sie das in der Konsole.",
-                "kaeso 的登录无法授予 `tools.use`。请用 --remove-right tools.use 将其去掉，或在控制台中操作。"
+                "No sign-in of kaeso can grant `{right}`. Leave it out with --remove-right {right}, or do this in the console.",
+                "Keine Anmeldung von kaeso kann `{right}` vergeben. Lassen Sie es mit --remove-right {right} weg, oder erledigen Sie das in der Konsole.",
+                "kaeso 的登录无法授予 `{right}`。请用 --remove-right {right} 将其去掉，或在控制台中操作。"
             )
         } else {
             tr!(
-                "No sign-in of kaeso can grant `tools.use`; do this in the console.",
-                "Keine Anmeldung von kaeso kann `tools.use` vergeben; erledigen Sie das in der Konsole.",
-                "kaeso 的登录无法授予 `tools.use`；请在控制台中操作。"
+                "No sign-in of kaeso can grant `{right}`; do this in the console.",
+                "Keine Anmeldung von kaeso kann `{right}` vergeben; erledigen Sie das in der Konsole.",
+                "kaeso 的登录无法授予 `{right}`；请在控制台中操作。"
             )
         });
+    }
+    // Who changes a member, an account or a role has to hold every right it has.
+    if message.contains("rights you don't hold") {
+        return refused.hint(tr!(
+            "No sign-in of kaeso holds `tools.use`, which every built-in project role has, or `webhooks.manage`, which organization admins have. If that is why, do this in the console.",
+            "Keine Anmeldung von kaeso hat `tools.use`, das jede eingebaute Projektrolle hat, oder `webhooks.manage`, das Organisations-Admins haben. Liegt es daran, erledigen Sie das in der Konsole.",
+            "kaeso 的登录没有 `tools.use`（所有内置项目角色都有）和 `webhooks.manage`（组织管理员有）。如果原因在此，请在控制台中操作。"
+        ));
     }
     refused
 }
@@ -801,19 +832,27 @@ fn only_in_console(api: &Api, page: &Page, matches: &ArgMatches) -> Failure {
         }
         None => format!("{origin} ({name})"),
     };
-    Failure::new(
+    let refused = Failure::new(
         Code::PermissionDenied,
         tr!(
             "A sign-in with `kaeso login` can't do this; it's done in the console.",
             "Eine Anmeldung mit `kaeso login` kann das nicht; es wird in der Konsole erledigt.",
             "用 `kaeso login` 登录无法执行此操作；请在控制台中完成。"
         ),
-    )
-    .hint(tr!(
-        "Open {at}, or set {TOKEN_VAR} to a platform key and name the organization by its id with --org.",
-        "Öffnen Sie {at}, oder setzen Sie {TOKEN_VAR} auf einen Plattform-Schlüssel und nennen Sie die Organisation über ihre ID mit --org.",
-        "请打开 {at}，或将 {TOKEN_VAR} 设为平台密钥，并用 --org 按 ID 指定组织。"
-    ))
+    );
+    refused.hint(if page.platform_key {
+        tr!(
+            "Open {at}, or set {TOKEN_VAR} to a platform key and give the organization's id with --org.",
+            "Öffnen Sie {at}, oder setzen Sie {TOKEN_VAR} auf einen Plattform-Schlüssel und geben Sie mit --org die ID der Organisation an.",
+            "请打开 {at}，或将 {TOKEN_VAR} 设为平台密钥，并用 --org 提供组织的 ID。"
+        )
+    } else {
+        tr!(
+            "Open {at}.",
+            "Öffnen Sie {at}.",
+            "请打开 {at}。"
+        )
+    })
 }
 
 pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
@@ -821,7 +860,15 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
     if let Some(page) = cmd.console.as_ref().filter(|_| !api.uses_api_key()) {
         return Err(only_in_console(&api, page, matches));
     }
+    let chosen_in_console = cmd.params.iter().find_map(|param| {
+        let (choice, page) = param.console.as_ref()?;
+        (given(matches, param.id).as_deref() == Some(*choice)).then_some(page)
+    });
+    if let Some(page) = chosen_in_console {
+        return Err(only_in_console(&api, page, matches));
+    }
     let mut scope = Scope::new(&api, matches);
+    let explained = |refused| in_options(&api, cmd, refused);
     let chosen = cmd.alt.iter().find(|(flag, _)| {
         given(matches, flag).is_some()
             || matches.try_get_one::<bool>(flag).ok().flatten() == Some(&true)
@@ -996,7 +1043,7 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
             let reply: Value = api
                 .send(cmd.method.clone(), &path, &query, body.as_ref())
                 .await
-                .map_err(|refused| in_options(cmd, refused))?;
+                .map_err(explained)?;
             let item = reply.pointer(at).cloned().unwrap_or_default();
             let shown = named(&mut scope, cmd, out.json, &[item]).await;
             let text = done(render::details(
@@ -1009,7 +1056,8 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
         View::Secret { secret, at, fields } => {
             let reply: Value = api
                 .send(cmd.method.clone(), &path, &query, body.as_ref())
-                .await?;
+                .await
+                .map_err(explained)?;
             let item = reply.pointer(at).unwrap_or(&Value::Null);
             let mut lines = Vec::new();
             if let Some(done) = &cmd.done {
@@ -1039,7 +1087,8 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
         View::Gone { flag } => {
             let _: Value = api
                 .send(cmd.method.clone(), &path, &query, body.as_ref())
-                .await?;
+                .await
+                .map_err(explained)?;
             let mut data = Map::new();
             let id = path.rsplit('/').next().unwrap_or_default();
             if !target.is_empty() {

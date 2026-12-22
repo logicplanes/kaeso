@@ -77,35 +77,33 @@ mod tests {
         assert_eq!(project, PROJECT_ROLES);
     }
 
-    // A value typed into a text instead of taken from here would be held to nothing.
+    // A value typed into a text instead of taken from here would be held to nothing. Read from
+    // the source, since the tests' help is English: what follows "such as" in each language and
+    // is spelled the way only the instance's values are, `key.create` or `rate_limited`.
     #[test]
     fn no_help_text_names_a_value_of_its_own() {
-        fn visit(command: &clap::Command, path: &str, into: &mut Vec<String>) {
-            let here = format!("{path} {}", command.get_name());
-            for arg in command.get_arguments() {
-                let Some(help) = arg.get_help().map(ToString::to_string) else {
-                    continue;
-                };
-                for after in help.split("such as ").skip(1) {
-                    let word = after.split([' ', ',', ';', ')']).next().unwrap_or_default();
-                    // `key.create`, `rate_limited`: how the instance spells its values.
+        let mut found = Vec::new();
+        let mut read_texts = 0;
+        for file in ["access", "more", "observe", "routing", "system", "words"] {
+            let source = read(&format!("crates/kaeso-cli/src/resources/catalog/{file}.rs"));
+            for lead in ["such as ", "etwa ", " wie ", "如 "] {
+                for after in source.split(lead).skip(1) {
+                    read_texts += 1;
+                    let word = after
+                        .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '_')))
+                        .next()
+                        .unwrap_or_default();
                     let value = word.contains(['.', '_'])
                         && word
                             .chars()
                             .all(|c| c.is_ascii_lowercase() || matches!(c, '.' | '_'));
-                    let ours = [ORG_ACTION, INSTANCE_ACTION, ERROR_KIND, RIGHT].contains(&word);
-                    let address = ["kaeso.example.com", "example.com"].contains(&word);
-                    if value && !ours && !address {
-                        into.push(format!("{here} --{}: {word}", arg.get_id()));
+                    if value && !word.ends_with("example.com") {
+                        found.push(format!("{file}.rs: {word}"));
                     }
                 }
             }
-            for inner in command.get_subcommands() {
-                visit(inner, &here, into);
-            }
         }
-        let mut found = Vec::new();
-        visit(&crate::cli::build(), "", &mut found);
+        assert!(read_texts > 60, "{read_texts}");
         assert!(found.is_empty(), "{}", found.join("\n"));
     }
 }

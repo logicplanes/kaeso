@@ -641,7 +641,7 @@ async fn a_right_no_sign_in_gets_is_never_asked_for_again() {
     assert!(
         never
             .err
-            .contains("No sign-in with `kaeso login` can get webhooks.manage"),
+            .contains("do this in the console or with a platform key in KAESO_TOKEN."),
         "{}",
         never.err
     );
@@ -1485,5 +1485,80 @@ async fn a_role_that_uses_tools_names_the_way_to_leave_that_right_out() {
         changed.err.contains("do this in the console") && !changed.err.contains("--remove-right"),
         "{}",
         changed.err
+    );
+}
+
+#[tokio::test]
+async fn a_key_only_an_admins_session_can_add_is_not_offered_and_says_so() {
+    let stand = stand("aws-role", scope).await;
+    let help = stand.run(&["provider-key", "create", "--help"]).await.out;
+    assert!(
+        help.contains("aws_access_key") && !help.contains("aws_role"),
+        "{help}"
+    );
+    stand.mock.forget();
+    let ran = stand
+        .run(&[
+            "provider-key",
+            "create",
+            "Bedrock",
+            "--provider",
+            "amazon-bedrock",
+            "--auth-method",
+            "aws_role",
+            "--secret-file",
+            "unread.json",
+            "--org",
+            ORG,
+        ])
+        .await;
+    assert_eq!(ran.code, 5, "{}", ran.err);
+    assert!(
+        ran.err
+            .contains(&format!("/orgs/{ORG}/providers (Providers)."))
+            && !ran.err.contains("platform key"),
+        "{}",
+        ran.err
+    );
+    assert!(stand.mock.calls().is_empty(), "{:?}", stand.mock.calls());
+}
+
+#[tokio::test]
+async fn refusals_for_what_no_sign_in_holds_name_the_console() {
+    let stand = stand("holds-more", |seen| {
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("POST", p) if p == org_path("invites") => Some(refused(
+                403,
+                "permission_denied",
+                "You can't grant `webhooks.manage` and 2 more rights: you don't hold them yourself.",
+            )),
+            ("DELETE", p) if p == project_path("members/usr_1") => Some(refused(
+                403,
+                "permission_denied",
+                "You can't change a member who holds rights you don't hold.",
+            )),
+            _ => scope(seen),
+        }
+    })
+    .await;
+    let invite = stand
+        .run(&["invite", "create", "lin@example.com", "--role", "admin"])
+        .await;
+    assert!(
+        invite
+            .err
+            .contains("No sign-in of kaeso can grant `webhooks.manage`; do this in the console."),
+        "{}",
+        invite.err
+    );
+    let removed = stand
+        .run(&["member", "remove", "usr_1", "--project", "Console", "--yes"])
+        .await;
+    assert!(
+        removed
+            .err
+            .contains("No sign-in of kaeso holds `tools.use`"),
+        "{}",
+        removed.err
     );
 }
