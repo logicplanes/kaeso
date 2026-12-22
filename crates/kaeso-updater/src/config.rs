@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::time::Duration;
 
-use kaeso_update::protocol::TOKEN_MIN_LEN;
+use kaeso_update::protocol::{self, TOKEN_MIN_LEN};
 use secrecy::{ExposeSecret, SecretString};
 use url::Url;
 
@@ -12,7 +12,7 @@ use crate::files::{MaintenanceFlag, StateFile};
 
 pub const COMPOSE_FILE: &str = "/kaeso/compose.yaml";
 pub const MAINTENANCE_DIR: &str = "/maintenance";
-pub const STATE_DIR: &str = "/state";
+pub const STATE_DIR: &str = protocol::RECORD_DIR;
 pub const DEFAULT_LISTEN: &str = "0.0.0.0:8081";
 pub const DEFAULT_DOCKER: &str = "http://docker-proxy:2375";
 

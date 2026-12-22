@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-pub const JOB_LABEL: &str = "app.kaeso.updater.runner";
+pub const JOB_LABEL: &str = kaeso_update::protocol::RUNNER_LABEL;
 pub const TASK_LABEL: &str = "app.kaeso.updater.task";
 pub const ALIAS: &str = "updater-runner";
 pub const LOG_LINES: u32 = 20;

@@ -126,6 +126,18 @@ Jeder andere Docker-Aufruf hat ein eigenes Limit: 30 Sekunden, um die Version zu
 
 Beim Start wartet der Updater bis zu zwei Minuten auf Docker. Dann wartet er, bis jeder übrig gebliebene Compose-Runner endet, und entfernt ihn. Er schließt ein Update ab, das `online` war, schließt eines ab, dessen neues Gateway gesund wird, und rollt jedes andere zurück. Ein Update, das eine Datei eingespielt hat, schließt er ab, wenn dessen Aufgabe `up` gut endete, führt `up` erneut aus, wenn das neue Gateway die Datenbank womöglich migriert hat, und rollt es sonst zurück.
 
+### Befehle von Hand
+
+Von Hand gestartet würde Docker Compose die Container ersetzen, die der Updater gerade umstellt. Deshalb sehen `kaeso update`, `up`, `down`, `restart` und `local remove` nach, bevor sie eine lokale Installation ändern (`crates/kaeso-cli/src/local/updater.rs`):
+
+1. Sie lesen `/state/job.json` mit `docker cp`, was mit jedem Release funktioniert und weder Gateway noch PostgreSQL braucht, und suchen nach einem Compose-Runner dieses Updates, der den Updater ersetzt, nachdem die Datei das Ende des Updates nennt. Solange eines von beiden arbeitet, warten sie.
+2. Sie halten den Container des Updaters an und lesen die Datei erneut. Hat inzwischen ein Update begonnen, starten sie den Updater, der dieses Update selbst beendet, und warten wieder.
+3. Sie arbeiten bei angehaltenem Updater. Compose startet zuerst alle anderen Dienste und den Updater zuletzt. Nach einem Fehler, Strg+C oder einem Signal starten sie seinen Container wieder.
+
+Ist ein Update nicht zu Ende, sein Updater läuft aber nicht, starten sie den Updater, der das Update abschließt oder zurückrollt, und warten auf ihn. Sie verwerfen das Update, wenn das nicht gelingt, wenn der Updater nicht innerhalb von zwei Minuten gesund wird oder wenn ein Schritt länger als anderthalb Stunden dauert: Sie halten den Updater und seinen Runner an und entfernen die Datei und das Wartungs-Flag. Hatte das Update die neue `compose.yaml` geschrieben, ihre Dienste aber noch nicht gestartet, kommt auch die alte Datei zurück. Sonst würde der Updater das Update beim nächsten Start fortsetzen.
+
+Das Installationsskript macht dasselbe (`deploy/install.sh`). Bevor eines von beiden die Dienste startet, räumt es die Container auf, die ein abgebrochenes Update zurückgelassen hat: die neuen von Compose unter ihrem Zwischennamen, etwa `499506a0bbcd_kaeso-console-1`, und die `…-previous` des Updaters. Beide tragen die Labels des Dienstes; Compose hielte sie sonst für den Dienst und würde scheitern. Hat der Dienst einen weiteren Container unter dem richtigen Namen, wird der zurückgelassene entfernt; ist er der einzige, wird er stattdessen umbenannt, weil er Daten in einem Volume ohne Namen halten kann. Es hält auch einen `docker-proxy` an, der nicht gesund ist oder `docker-filter` verloren hat, damit er nach `docker-filter` neu startet. Kein Volume wird angerührt.
+
 ### Der Compose-Runner
 
 Docker Compose kann nicht im Container des Updaters laufen: Den Updater neu anzulegen, würde es beenden. Für ein Release, das die `compose.yaml` ändert, und um sich selbst zu ersetzen, legt der Updater über den Proxy einen Container an, der `kaeso-updater compose <task>` aus dem geprüften Updater-Image des Releases ausführt (`runner.rs`). Das Image enthält ein festgelegtes, statisches Docker-Compose-Programm.

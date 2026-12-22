@@ -2,11 +2,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use kaeso_update::manifest::{Image, Service};
-use kaeso_update::protocol::{Job, Maintenance, Step};
+use kaeso_update::protocol::{self, Job, Maintenance, Step};
 use serde::{Deserialize, Serialize};
 
 pub const MAINTENANCE_FILE: &str = "active";
-pub const STATE_FILE: &str = "job.json";
+pub const STATE_FILE: &str = protocol::RECORD_FILE;
 pub const COMPOSE_BACKUP: &str = "compose.yaml.previous";
 pub const COMPOSE_NEXT: &str = "compose.yaml.next";
 
@@ -211,10 +211,11 @@ mod tests {
             applying: Some(Applying::Starting),
         };
         state.save(&saved).unwrap();
+        let text = std::fs::read_to_string(d.join(STATE_FILE)).unwrap();
+        assert!(text.contains("\"applying\": \"starting\""));
         assert!(
-            std::fs::read_to_string(d.join(STATE_FILE))
-                .unwrap()
-                .contains("\"applying\": \"starting\"")
+            text.contains("\"state\": \"running\""),
+            "the installer looks for this text"
         );
         assert_eq!(state.load(), Some(saved));
         assert_eq!(state.kept_compose(), None);

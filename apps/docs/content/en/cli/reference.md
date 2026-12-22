@@ -429,7 +429,7 @@ These commands need Docker ([run Kaeso on your machine](local.md)). All but `kae
 
 Options: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
 
-Starts the install with that name, by default `local`. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
+Starts the install with that name, by default `local`. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
 
 #### `kaeso down`
 
@@ -441,7 +441,7 @@ Restarts the install, or only the services you name, such as `gateway`.
 
 #### `kaeso status`
 
-Shows whether the install runs, its address, version and folder, and the state of each service.
+Shows whether the install runs, its address, version and folder, and the state of each service: the worst one when a service has several containers, and `missing` when it has none. When the install runs but isn't healthy, the command prints the same and ends with exit code 10, so a script can tell. A stopped or starting install ends with 0; with `--json`, `state` tells them apart. `left_over` lists containers that an update left behind, and `installing` names the release the updater installs while the install isn't whole.
 
 #### `kaeso logs [service…]`
 
@@ -559,7 +559,7 @@ A command that fails prints nothing on standard output and this object on standa
 }
 ```
 
-`request_id` is the instance's request id when the instance refused the request. `kaeso setup` and `kaeso setup --undo` set up or undo each tool on its own: when some tools fail, standard output still has every tool's outcome, and standard error the failure that sets the exit code ([when a tool's settings can't be changed](setup.md#when-a-tools-settings-cant-be-changed)). While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way. Any command prints `{"event":"waiting_for_credential_store"}` when the system's credential store takes more than two seconds to answer ([where sign-ins are kept](instance-list.md#where-sign-ins-are-kept)).
+`request_id` is the instance's request id when the instance refused the request. `kaeso setup` and `kaeso setup --undo` set up or undo each tool on its own: when some tools fail, standard output still has every tool's outcome, and standard error the failure that sets the exit code ([when a tool's settings can't be changed](setup.md#when-a-tools-settings-cant-be-changed)). While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way. A command that waits for the install's updater prints `waiting_for_updater` with `version` and `step` at each step, `removing_left_over` with `containers` before it removes what an update left behind, and `update_set_aside` when it drops an update that nothing works on any more ([update a local install](local.md#update-it)). Any command prints `{"event":"waiting_for_credential_store"}` when the system's credential store takes more than two seconds to answer ([where sign-ins are kept](instance-list.md#where-sign-ins-are-kept)).
 
 ## Exit codes
 

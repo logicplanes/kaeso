@@ -3,6 +3,7 @@ mod install;
 mod manage;
 mod release;
 mod up;
+mod updater;
 
 use std::path::PathBuf;
 
@@ -456,6 +457,15 @@ pub fn ends_with_interrupt(matches: &ArgMatches) -> bool {
     matches.subcommand().is_some_and(|(name, sub)| match name {
         "logs" => sub.get_flag("follow"),
         "request" => sub.subcommand_name() == Some("follow"),
+        _ => false,
+    })
+}
+
+// The updater of the install must not stay stopped, however one of these commands ends.
+pub fn changes_an_install(matches: &ArgMatches) -> bool {
+    matches.subcommand().is_some_and(|(name, sub)| match name {
+        "up" | "down" | "restart" | "update" => true,
+        "local" => sub.subcommand_name() == Some("remove"),
         _ => false,
     })
 }
