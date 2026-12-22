@@ -1,11 +1,13 @@
 use reqwest::Method;
 
+use super::values::{ORG_ROLE, ORG_ROLE_LEFT_OUT, ORG_ROLE_NEVER_GIVEN, PROJECT_ROLES, RIGHT};
 use super::words::{
     Noun, act, archive_question, archived, count, create, created, days, delete, email_head,
     expires_head, filter, id, kind_head, list, list_value, name, named, new_name, on_off, paged,
     remove_question, rename, role_head, saved_done, sentence, show, state, state_head, t, text,
     update, used,
 };
+use crate::i18n::tr;
 use crate::resources::engine::PROJECT;
 use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
 
@@ -365,10 +367,10 @@ pub fn member() -> Group {
     const ORG_PATH: &str = "orgs/{org}/members/{user}";
     const PROJECT_PATH: &str = "orgs/{org}/projects/{project}/members/{user}";
     let role = || {
-        role_option(t(
-            "The role: a built-in role's name such as developer, or a custom role's id",
-            "Die Rolle: der Name einer eingebauten Rolle wie developer oder die ID einer eigenen",
-            "角色：内置角色名（如 developer），或自定义角色的 ID",
+        role_option(tr!(
+            "The role: a built-in role's name such as {ORG_ROLE}, or a custom role's id",
+            "Die Rolle: der Name einer eingebauten Rolle wie {ORG_ROLE} oder die ID einer eigenen",
+            "角色：内置角色名（如 {ORG_ROLE}），或自定义角色的 ID"
         ))
     };
     Group::new(
@@ -516,10 +518,10 @@ pub fn invite() -> Group {
                     "要邀请的邮箱",
                 ),
             ))
-            .param(role_option(t(
-                "The organization role they get, such as developer; by default member",
-                "Die Organisationsrolle, die sie bekommen, etwa developer; ohne Angabe member",
-                "其获得的组织角色，如 developer；默认 member",
+            .param(role_option(tr!(
+                "The organization role they get, such as {ORG_ROLE}; by default {ORG_ROLE_LEFT_OUT}",
+                "Die Organisationsrolle, die sie bekommen, etwa {ORG_ROLE}; ohne Angabe {ORG_ROLE_LEFT_OUT}",
+                "其获得的组织角色，如 {ORG_ROLE}；默认 {ORG_ROLE_LEFT_OUT}"
             )))
             .done(t(
                 "Invited; the invitation is on its way by email.",
@@ -665,10 +667,10 @@ pub fn group() -> Group {
             saved_done(),
         )
         .param(one())
-        .param(role_option(t(
-            "The organization role, such as developer; never owner. Left out, the group gives none",
-            "Die Organisationsrolle, etwa developer; nie owner. Ohne Angabe gibt die Gruppe keine",
-            "组织角色，如 developer；不能是 owner。省略时该组不授予组织角色",
+        .param(role_option(tr!(
+            "The organization role, such as {ORG_ROLE}; never {ORG_ROLE_NEVER_GIVEN}. Left out, the group gives none",
+            "Die Organisationsrolle, etwa {ORG_ROLE}; nie {ORG_ROLE_NEVER_GIVEN}. Ohne Angabe gibt die Gruppe keine",
+            "组织角色，如 {ORG_ROLE}；不能是 {ORG_ROLE_NEVER_GIVEN}。省略时该组不授予组织角色"
         )))
         .param(
             text(
@@ -766,10 +768,10 @@ pub fn role() -> Group {
             "rights",
             "rights",
             list_value(),
-            t(
-                "The rights it holds, such as project.view; `kaeso api get orgs/ORG/rights` lists them",
-                "Die Rechte der Rolle, etwa project.view; `kaeso api get orgs/ORG/rights` listet sie",
-                "角色拥有的权限，如 project.view；`kaeso api get orgs/ORG/rights` 可列出全部",
+            tr!(
+                "The rights it holds, such as {RIGHT}; `kaeso api get orgs/ORG/rights` lists them",
+                "Die Rechte der Rolle, etwa {RIGHT}; `kaeso api get orgs/ORG/rights` listet sie",
+                "角色拥有的权限，如 {RIGHT}；`kaeso api get orgs/ORG/rights` 可列出全部"
             ),
         )
         .many();
@@ -1254,16 +1256,19 @@ fn account_fields() -> Vec<Col> {
     ]
 }
 
+fn project_role_help() -> String {
+    let [admin, developer, viewer] = PROJECT_ROLES;
+    tr!(
+        "Its project role: {admin}, {developer}, {viewer}, or a custom role's id",
+        "Seine Projektrolle: {admin}, {developer}, {viewer} oder die ID einer eigenen Rolle",
+        "其项目角色：{admin}、{developer}、{viewer}，或自定义角色的 ID"
+    )
+}
+
 pub fn service_account() -> Group {
     const ONE: &str = "orgs/{org}/projects/{project}/service-accounts/{account}";
     let one = || named("account", ACCOUNT_LOOKUP);
-    let role = || {
-        role_option(t(
-            "Its project role: admin, developer, viewer, or a custom role's id",
-            "Seine Projektrolle: admin, developer, viewer oder die ID einer eigenen Rolle",
-            "其项目角色：admin、developer、viewer，或自定义角色的 ID",
-        ))
-    };
+    let role = || role_option(project_role_help());
     Group::new(
         "service-account",
         t(
@@ -1301,11 +1306,7 @@ pub fn service_account() -> Group {
                 "role",
                 "grant/role",
                 t("ROLE", "ROLLE", "角色"),
-                t(
-                    "Its project role: admin, developer, viewer, or a custom role's id",
-                    "Seine Projektrolle: admin, developer, viewer oder die ID einer eigenen Rolle",
-                    "其项目角色：admin、developer、viewer，或自定义角色的 ID",
-                ),
+                project_role_help(),
             )),
     )
     .cmd(

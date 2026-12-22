@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod api_paths;
 pub mod catalog;
 pub mod engine;
 pub mod raw;
@@ -206,6 +208,243 @@ mod tests {
             }
         }
         assert!(refused.is_empty(), "{}", refused.join("\n"));
+    }
+
+    // Whether an agent can ever get a right, by the gateway's own lists.
+    fn an_agent_can_get(right: &str) -> bool {
+        use kaeso_core::rights::{
+            AgentPreset, InstancePreset, Right, grantable_org_rights, grantable_project_rights,
+        };
+        match right.parse::<Right>() {
+            Ok(Right::Org(r)) => grantable_org_rights().contains(r),
+            Ok(Right::Project(r)) => grantable_project_rights().contains(r),
+            Ok(Right::Instance(r)) => InstancePreset::Admin.rights().contains(r),
+            Ok(Right::Account(r)) => AgentPreset::Full.account_rights().contains(r),
+            Err(_) => panic!("`{right}` is no right"),
+        }
+    }
+
+    #[test]
+    fn a_command_no_sign_in_can_run_says_where_the_console_does_it() {
+        use kaeso_core::rights::{OrgPreset, OrgRight};
+        let document = document();
+        let mut groups = catalog::groups();
+        groups.push(catalog::org());
+        groups.push(catalog::project());
+        let mut all = Vec::new();
+        for group in &groups {
+            commands(group, "kaeso", &mut all);
+        }
+        let mut wrong = Vec::new();
+        let mut in_console = Vec::new();
+        for (name, cmd) in &all {
+            if cmd.console.is_some() {
+                in_console.push(name.as_str());
+            }
+            let choices = cmd.params.iter().filter_map(|p| p.console.as_ref());
+            for page in cmd.console.iter().chain(choices.map(|(_, page)| page)) {
+                let route = page.path.replace("{org}", "$org");
+                let file = format!(
+                    "{}/../../apps/console/src/routes/_app/{route}.tsx",
+                    env!("CARGO_MANIFEST_DIR")
+                );
+                assert!(
+                    std::path::Path::new(&file).exists(),
+                    "{name}: the console has no page {route}"
+                );
+            }
+            for path in cmd.paths() {
+                let method = cmd.method.as_str().to_lowercase();
+                let operation = document
+                    .get("paths")
+                    .and_then(Value::as_object)
+                    .and_then(|paths| {
+                        paths.iter().find(|(known, _)| {
+                            shape(known) == shape(&format!("/platform/v1/{path}"))
+                        })
+                    })
+                    .and_then(|(_, p)| p.get(&method))
+                    .unwrap_or_else(|| panic!("{name}: no {method} {path}"));
+                let takes = |scheme: &str| {
+                    operation["security"]
+                        .as_array()
+                        .is_some_and(|all| all.iter().any(|s| s.get(scheme).is_some()))
+                };
+                let access = operation["x-kaeso-access"]
+                    .as_str()
+                    .unwrap_or_else(|| panic!("{name}: {path} names no access"));
+                let right = access.strip_prefix("right:");
+                let runs =
+                    access == "public" || takes("agent") && right.is_some_and(an_agent_can_get);
+                if runs == cmd.console.is_some() {
+                    wrong.push(format!(
+                        "{name}: {path} needs {access}, which a sign-in of the command {}; {}",
+                        if runs { "can get" } else { "never gets" },
+                        if runs {
+                            "it isn't only for the console"
+                        } else {
+                            "give it `in_console`, or leave it out"
+                        }
+                    ));
+                }
+                // The other way the help names has to work.
+                let with_platform_key = takes("api_key")
+                    && OrgRight::ALL
+                        .iter()
+                        .find(|r| Some(r.as_str()) == right)
+                        .is_some_and(|r| OrgPreset::Admin.rights().contains(*r));
+                if cmd.console.is_some() && !with_platform_key {
+                    wrong.push(format!("{name}: a platform key can't do {path} either"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        // The reference lists them under "Only in the console".
+        assert_eq!(
+            in_console,
+            ["create", "update", "test", "secret", "delete"].map(|c| format!("kaeso webhook {c}"))
+        );
+    }
+
+    #[test]
+    fn the_rights_no_sign_in_gets_are_the_gateways() {
+        use kaeso_core::rights::{OrgRight, ProjectRight};
+        let never: BTreeSet<&str> = OrgRight::ALL
+            .iter()
+            .map(|r| r.as_str())
+            .chain(ProjectRight::ALL.iter().map(|r| r.as_str()))
+            .filter(|right| !an_agent_can_get(right))
+            .collect();
+        assert_eq!(never, BTreeSet::from(crate::api::NEVER_GRANTED));
+    }
+
+    // Every value of a described enum, and those of its parts.
+    fn values(document: &Value, schema: &Value, into: &mut BTreeSet<String>) {
+        let schema = resolved(document, schema);
+        for value in schema
+            .get("enum")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            into.extend(value.as_str().map(str::to_owned));
+        }
+        into.extend(
+            schema
+                .get("const")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        );
+        if let Some(items) = schema.get("items") {
+            values(document, items, into);
+        }
+        for key in ["oneOf", "anyOf", "allOf"] {
+            for part in schema
+                .get(key)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                values(document, part, into);
+            }
+        }
+    }
+
+    // A field of an object, also of one that may be null.
+    fn property<'a>(document: &'a Value, schema: &'a Value, name: &str) -> Option<&'a Value> {
+        let schema = resolved(document, schema);
+        schema.pointer(&format!("/properties/{name}")).or_else(|| {
+            ["oneOf", "anyOf", "allOf"]
+                .iter()
+                .filter_map(|key| schema.get(key).and_then(Value::as_array))
+                .flatten()
+                .find_map(|part| property(document, part, name))
+        })
+    }
+
+    // The choices an option offers are ones the instance takes, as its document lists them.
+    #[test]
+    fn every_choice_is_one_the_platform_api_describes() {
+        let document = document();
+        let mut groups = catalog::groups();
+        groups.push(catalog::org());
+        groups.push(catalog::project());
+        let mut all = Vec::new();
+        for group in &groups {
+            commands(group, "kaeso", &mut all);
+        }
+        let mut wrong = Vec::new();
+        for (name, cmd) in &all {
+            for param in cmd.params.iter().filter(|p| !p.choices.is_empty()) {
+                for path in cmd.paths() {
+                    let flag = cmd.alt.iter().find(|(_, p)| *p == path).map(|(f, _)| *f);
+                    if param
+                        .when
+                        .is_some_and(|(f, with)| (flag == Some(f)) != with)
+                    {
+                        continue;
+                    }
+                    let method = cmd.method.as_str().to_lowercase();
+                    let Some(operation) = document
+                        .get("paths")
+                        .and_then(Value::as_object)
+                        .and_then(|paths| {
+                            paths.iter().find(|(known, _)| {
+                                shape(known) == shape(&format!("/platform/v1/{path}"))
+                            })
+                        })
+                        .and_then(|(_, p)| p.get(&method))
+                    else {
+                        continue;
+                    };
+                    let described = match param.to {
+                        To::Path => None,
+                        To::Query(field) => operation["parameters"]
+                            .as_array()
+                            .and_then(|all| all.iter().find(|p| p["name"] == field)),
+                        To::Body(field) => {
+                            let body =
+                                operation.pointer("/requestBody/content/application~1json/schema");
+                            field.split('/').fold(body, |at, part| {
+                                at.and_then(|schema| property(&document, schema, part))
+                            })
+                        }
+                    };
+                    let Some(described) = described else {
+                        wrong.push(format!("{name} --{}: {path} doesn't describe it", param.id));
+                        continue;
+                    };
+                    let mut known = BTreeSet::new();
+                    values(
+                        &document,
+                        described.get("schema").unwrap_or(described),
+                        &mut known,
+                    );
+                    if known.is_empty() {
+                        // Without an enum, the description names them.
+                        let text = described["description"].as_str().unwrap_or_default();
+                        known.extend(text.split('`').skip(1).step_by(2).map(str::to_owned));
+                    }
+                    // Described as "Only this level."; the levels are those a limit is made with.
+                    if name == "kaeso limit list" && param.id == "level" {
+                        let made = all
+                            .iter()
+                            .find(|(name, _)| name == "kaeso limit create")
+                            .and_then(|(_, c)| c.params.iter().find(|p| p.id == "level"))
+                            .map(|p| p.choices);
+                        assert_eq!(Some(param.choices), made);
+                        continue;
+                    }
+                    for choice in param.choices.iter().filter(|c| !known.contains(**c)) {
+                        wrong.push(format!(
+                            "{name} --{}: {choice} isn't in {known:?}",
+                            param.id
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     #[test]
