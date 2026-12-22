@@ -26,6 +26,9 @@ pub enum Step {
     /// The settings are written. The key of this id, which nothing uses any more, is being
     /// archived.
     Finishing(Option<String>),
+    /// The updater of the local install of this name is stopped, so that it installs nothing
+    /// while the command changes the install.
+    Updater(String),
 }
 
 pub struct Listening<'a>(&'a Stop);
@@ -102,6 +105,11 @@ impl Stop {
                 "Bricht ab, sobald der ersetzte oder nicht mehr gebrauchte Schlüssel archiviert ist; ein weiteres Strg+C bricht sofort ab.",
                 "被替换或不再使用的密钥归档后即停止；再按一次 Ctrl+C 立即停止。"
             )),
+            Step::Updater(_) => Some(tr!(
+                "Stopping as soon as the updater runs again; Ctrl+C once more stops now.",
+                "Bricht ab, sobald der Updater wieder läuft; ein weiteres Strg+C bricht sofort ab.",
+                "更新器恢复运行后即停止；再按一次 Ctrl+C 立即停止。"
+            )),
         }
     }
 
@@ -116,6 +124,11 @@ impl Stop {
             Step::Free | Step::Finishing(None) => {}
             Step::Making(name) => hint.push(archive_it(&name, None)),
             Step::Finishing(Some(id)) => hint.push(archive_id(&id)),
+            Step::Updater(name) => hint.push(tr!(
+                "The updater of Kaeso \"{name}\" stands still; `kaeso up {name}` starts it and everything else that is missing.",
+                "Der Updater von Kaeso „{name}“ steht still; `kaeso up {name}` startet ihn und alles andere, was fehlt.",
+                "Kaeso“{name}”的更新器已停止；可用 `kaeso up {name}` 启动它及其他缺少的服务。"
+            )),
         }
         if hint.is_empty() {
             stopped()
@@ -123,6 +136,73 @@ impl Stop {
             stopped().hint(hint.join("\n"))
         }
     }
+}
+
+/// What ends a command: Ctrl+C, and for a command that must not be cut off also the signals that
+/// `kill`, a time limit or a terminal that closes send.
+pub struct Ends {
+    #[cfg(unix)]
+    others: Vec<tokio::signal::unix::Signal>,
+}
+
+impl Ends {
+    #[cfg(unix)]
+    pub fn listen(careful: bool) -> Ends {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut kinds = Vec::new();
+        if careful {
+            kinds.push(SignalKind::terminate());
+            if !hang_ups_are_ignored() {
+                kinds.push(SignalKind::hangup());
+            }
+        }
+        Ends {
+            others: kinds
+                .into_iter()
+                .filter_map(|kind| signal(kind).ok())
+                .collect(),
+        }
+    }
+
+    #[cfg(not(unix))]
+    pub fn listen(_careful: bool) -> Ends {
+        Ends {}
+    }
+
+    pub async fn next(&mut self) {
+        #[cfg(unix)]
+        {
+            let other = std::future::poll_fn(|cx| {
+                if self
+                    .others
+                    .iter_mut()
+                    .any(|signal| signal.poll_recv(cx).is_ready())
+                {
+                    std::task::Poll::Ready(())
+                } else {
+                    std::task::Poll::Pending
+                }
+            });
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                () = other => {}
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+// `nohup` has them ignored, and listening would end that. A program started from here inherits
+// it, so a shell that lives through one tells.
+#[cfg(unix)]
+fn hang_ups_are_ignored() -> bool {
+    std::process::Command::new("sh")
+        .args(["-c", "kill -HUP $$; echo ignored"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .is_ok_and(|ran| ran.stdout.starts_with(b"ignored"))
 }
 
 pub fn stopped() -> Failure {

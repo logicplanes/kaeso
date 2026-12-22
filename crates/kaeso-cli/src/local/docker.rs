@@ -113,7 +113,32 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let output = command(dir)
+    output(command(dir), args).await
+}
+
+// Out of reach of the signals a terminal sends every program it runs, for what has to happen
+// after one of them.
+pub(super) async fn run_apart<I, S>(args: I) -> Outcome<Ran>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let command = command(None);
+    #[cfg(unix)]
+    let command = {
+        let mut command = command;
+        command.process_group(0);
+        command
+    };
+    output(command, args).await
+}
+
+async fn output<I, S>(mut command: Command, args: I) -> Outcome<Ran>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let output = command
         .args(args)
         .stdin(Stdio::null())
         .output()
@@ -189,6 +214,17 @@ pub(super) fn with_what_docker_said(failure: Failure, text: &str) -> Failure {
         None => told,
     };
     failure.hint(hint)
+}
+
+pub(super) fn unreadable(said: &str) -> Failure {
+    with_what_docker_said(
+        Failure::failed(tr!(
+            "Docker Compose couldn't read this install's files.",
+            "Docker Compose konnte die Dateien dieser Installation nicht lesen.",
+            "Docker Compose 无法读取此安装的文件。"
+        )),
+        said,
+    )
 }
 
 fn not_running() -> Failure {

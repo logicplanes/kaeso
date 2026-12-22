@@ -177,7 +177,7 @@ flowchart TD
 - 用 `docker compose logs gateway` 查明新网关无法启动的原因，修复后按[手动更新](#手动更新)中的方法下载新版本的 `compose.yaml`。
 - 或者恢复备份并运行旧版本，见[降级](#降级)。
 
-完成后用 `docker rm` 删除所有 `…-previous` 容器。只要还有一个存在，更新器就不会开始新的更新。
+完成后用 `docker rm` 删除所有 `…-previous` 容器，或再次运行安装脚本：它会清理更新留下的容器，并启动缺少的服务。只要还有一个存在，更新器就不会开始新的更新。
 
 ### 更新器的权限
 
@@ -200,7 +200,7 @@ flowchart TD
 
 1. 阅读发布说明，看是否有需要您处理的事项。发布说明位于[版本页面](https://github.com/logicplanes/kaeso/releases)，以及**实例** › **更新**中。如果使用自己的反向代理，请检查它是否转发了网关提供的每个路径，见[使用自己的反向代理](domains-and-tls.md#使用自己的反向代理)中的列表；新增路径的版本（例如 `/v1beta/` 和 `/v2/`）会在发布说明中写明。
 2. [备份](backups.md) PostgreSQL，以及保存请求日志的 ClickHouse，以便在需要时[回退](#降级)。
-3. 在实例文件夹中，带上 `--update` 和要更新到的版本运行安装脚本。它会下载该版本的 `compose.yaml` 和 `release.json`，只有当 `compose.yaml` 的哈希与 `release.json` 中写明的一致时，才会替换实例的 `compose.yaml`。它会把旧文件保留为 `compose.yaml.previous`，绝不会退回到更旧的版本，然后拉取镜像并启动它们。不带 `--version` 时，它会安装最新的稳定版本。
+3. 在实例文件夹中，带上 `--update` 和要更新到的版本运行安装脚本。它会下载该版本的 `compose.yaml` 和 `release.json`，只有当 `compose.yaml` 的哈希与 `release.json` 中写明的一致时，才会替换实例的 `compose.yaml`。它会把旧文件保留为 `compose.yaml.previous`，绝不会退回到更旧的版本，然后拉取镜像并启动它们。不带 `--version` 时，它会安装最新的稳定版本。如果更新器正在安装版本，安装脚本会等待其完成；安装脚本执行期间，更新器保持停止。
 
 ```bash
 curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}}
@@ -211,7 +211,7 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}
    - `release.json` 写明的 `compose.yaml` 哈希，进而检查每个 Kaeso 镜像的摘要；
    - `release.json` 写明的版本号。
 
-   只有全部通过后，它们才会把这两个文件移到实例文件夹、拉取镜像并启动。`.env`、`master-keys` 和 `compose.override.yaml` 保持不变。
+   只有全部通过后，它们才会把这两个文件移到实例文件夹、拉取镜像、停止更新器并启动所有服务。与安装脚本不同，这些命令不会等待更新器，因此请先在**实例** › **更新**中确认没有正在进行的更新。`.env`、`master-keys` 和 `compose.override.yaml` 保持不变。
 
 ```bash
 version={{version}}
@@ -230,6 +230,7 @@ version={{version}}
   mv "$dir/compose.yaml" "$dir/release.json" .
   rmdir "$dir"
   docker compose pull
+  docker compose --profile updater stop updater
   docker compose up -d --wait
 )
 ```
