@@ -224,9 +224,10 @@ pub struct WebhookCreate {
     #[doc = "`json` (the default) or `slack`."]
     #[serde(default)]
     pub format: Option<WebhookFormat>,
-    #[doc = "The notices to receive: `budget_alerts`, `limit_reached`, `key_expiry`,\n\
-        `model_deprecated`, `model_shutdown_soon`, `model_lines`, `content_logging`,\n\
-        `mcp_servers`, `org_security`, `org_members`, `provider_keys`, `model_changes`."]
+    #[doc = "The notices to receive: `budget_alerts`, `limit_reached`, `agent_sessions`,\n\
+        `spikes`, `key_expiry`, `model_deprecated`, `model_shutdown_soon`, `model_lines`,\n\
+        `content_logging`, `mcp_servers`, `org_security`, `org_members`, `provider_keys`,\n\
+        `model_changes`."]
     #[schema(example = json!(["budget_alerts", "provider_keys"]))]
     pub kinds: Vec<String>,
     #[doc = "Only this project's events; absent or `null` for the whole organization."]
@@ -640,7 +641,7 @@ pub async fn deliveries(
 
 #[cfg(test)]
 mod tests {
-    use super::masked_url;
+    use super::{WebhookCreate, masked_url, service};
 
     #[test]
     fn masked_urls_keep_only_the_origin() {
@@ -671,5 +672,19 @@ mod tests {
         assert_eq!(masked_url("not a url"), "[redacted]");
         assert_eq!(masked_url("[redacted]"), "[redacted]");
         assert_eq!(masked_url("data:text/plain,hello"), "[redacted]");
+    }
+
+    // The document is where scripts and the command learn what a webhook can take.
+    #[test]
+    fn the_document_names_every_notice_a_webhook_takes() {
+        let schema = serde_json::to_value(<WebhookCreate as utoipa::PartialSchema>::schema())
+            .unwrap_or_default();
+        let described = schema
+            .pointer("/properties/kinds/description")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let named: Vec<&str> = described.split('`').skip(1).step_by(2).collect();
+        let taken: Vec<&str> = service::KINDS.iter().map(|k| k.as_str()).collect();
+        assert_eq!(named, taken);
     }
 }

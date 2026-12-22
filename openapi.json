@@ -68989,7 +68989,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The notices to receive: `budget_alerts`, `limit_reached`, `key_expiry`,\n`model_deprecated`, `model_shutdown_soon`, `model_lines`, `content_logging`,\n`mcp_servers`, `org_security`, `org_members`, `provider_keys`, `model_changes`.",
+            "description": "The notices to receive: `budget_alerts`, `limit_reached`, `agent_sessions`,\n`spikes`, `key_expiry`, `model_deprecated`, `model_shutdown_soon`, `model_lines`,\n`content_logging`, `mcp_servers`, `org_security`, `org_members`, `provider_keys`,\n`model_changes`.",
             "example": [
               "budget_alerts",
               "provider_keys"
