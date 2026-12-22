@@ -341,7 +341,7 @@ The organization's MCP servers, given as `--body`. `refresh` reads a server's to
 
 Verbs: `list`, `show`, `create`, `update`, `test`, `secret`, `deliveries`, `delete`
 
-The organization's webhooks. `create` takes `--url` and `--events`. `test` sends a test event, and `deliveries` lists what was sent lately.
+The organization's webhooks. `create` takes `--url` and `--events`; `kaeso webhook create --help` names every event. `test` sends a test event, and `deliveries` lists what was sent lately.
 
 #### `kaeso shared-link`
 
@@ -402,7 +402,7 @@ Options: `--query`, `-q` · `--body` · `--output`, `-o`
 Calls any endpoint of the [Platform API](../api/platform-api.md), signed in as you. The method is `get`, `post`, `put`, `patch` or `delete`, and the path is the part after `/platform/v1/`. `--query NAME=VALUE` adds a query parameter and repeats. The command prints a JSON answer as it came, and any other answer unchanged.
 
 ```bash
-kaeso api get orgs/org_01hw/webhooks/kinds
+kaeso api get orgs/org_01hw/rights
 ```
 
 ### Only in the console

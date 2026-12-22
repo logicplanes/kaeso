@@ -6,6 +6,7 @@ use super::words::{
     list, list_value, name, named, new_name, on_off, paged, rename, saved_done, show, state,
     state_head, t, text, update, used,
 };
+use crate::i18n::tr;
 use crate::resources::engine::PROJECT;
 use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
 
@@ -127,6 +128,9 @@ fn webhook_fields() -> Vec<Col> {
     ]
 }
 
+// The Platform API has no list of them to ask for; its document names them with the field.
+pub const WEBHOOK_EVENTS: &str = "budget_alerts, limit_reached, agent_sessions, spikes, key_expiry, model_deprecated, model_shutdown_soon, model_lines, content_logging, mcp_servers, org_security, org_members, provider_keys, model_changes";
+
 pub fn webhook() -> Group {
     const ONE: &str = "orgs/{org}/webhooks/{webhook}";
     let one = || named("webhook", WEBHOOK_LOOKUP);
@@ -147,10 +151,10 @@ pub fn webhook() -> Group {
             "events",
             "kinds",
             list_value(),
-            t(
-                "The events to send, such as limit.reached; `kaeso api get orgs/ORG/webhooks/kinds` lists them",
-                "Die Ereignisse, die gesendet werden, etwa limit.reached; `kaeso api get orgs/ORG/webhooks/kinds` listet sie",
-                "要发送的事件，如 limit.reached；`kaeso api get orgs/ORG/webhooks/kinds` 可列出全部",
+            tr!(
+                "The events to send, one or more of {WEBHOOK_EVENTS}",
+                "Die Ereignisse, die gesendet werden, eines oder mehrere von {WEBHOOK_EVENTS}",
+                "要发送的事件，可选一个或多个：{WEBHOOK_EVENTS}"
             ),
         )
         .many()

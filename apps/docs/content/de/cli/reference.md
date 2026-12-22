@@ -341,7 +341,7 @@ Die MCP-Server der Organisation, angegeben als `--body`. `refresh` liest die Too
 
 Verben: `list`, `show`, `create`, `update`, `test`, `secret`, `deliveries`, `delete`
 
-Die Webhooks der Organisation. `create` nimmt `--url` und `--events`. `test` sendet ein Testereignis, und `deliveries` listet, was zuletzt gesendet wurde.
+Die Webhooks der Organisation. `create` nimmt `--url` und `--events`; `kaeso webhook create --help` nennt jedes Ereignis. `test` sendet ein Testereignis, und `deliveries` listet, was zuletzt gesendet wurde.
 
 #### `kaeso shared-link`
 
@@ -402,7 +402,7 @@ Optionen: `--query`, `-q` · `--body` · `--output`, `-o`
 Ruft jeden Endpunkt der [Platform API](../api/platform-api.md) auf, angemeldet als Sie. Die Methode ist `get`, `post`, `put`, `patch` oder `delete`, und der Pfad ist der Teil nach `/platform/v1/`. `--query NAME=WERT` fügt einen Abfrageparameter hinzu und lässt sich wiederholen. Der Befehl gibt eine JSON-Antwort so aus, wie sie kam, und jede andere Antwort unverändert.
 
 ```bash
-kaeso api get orgs/org_01hw/webhooks/kinds
+kaeso api get orgs/org_01hw/rights
 ```
 
 ### Nur in der Konsole

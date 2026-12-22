@@ -341,7 +341,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`list`、`show`、`create`、`update`、`test`、`secret`、`deliveries`、`delete`
 
-组织的 Webhook。`create` 接受 `--url` 和 `--events`。`test` 发送一个测试事件，`deliveries` 列出最近发送的内容。
+组织的 Webhook。`create` 接受 `--url` 和 `--events`；`kaeso webhook create --help` 会列出所有事件。`test` 发送一个测试事件，`deliveries` 列出最近发送的内容。
 
 #### `kaeso shared-link`
 
@@ -402,7 +402,7 @@ SCIM 预配的状态。
 以您的身份调用 [Platform API](../api/platform-api.md) 的任意端点。方法是 `get`、`post`、`put`、`patch` 或 `delete`，路径是 `/platform/v1/` 之后的部分。`--query 名称=值` 添加一个查询参数，可以重复。命令按原样输出 JSON 响应，其他响应也保持不变。
 
 ```bash
-kaeso api get orgs/org_01hw/webhooks/kinds
+kaeso api get orgs/org_01hw/rights
 ```
 
 ### 仅限控制台

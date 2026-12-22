@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod api_paths;
 pub mod catalog;
 pub mod engine;
 pub mod raw;
