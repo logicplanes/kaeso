@@ -461,6 +461,15 @@ pub fn ends_with_interrupt(matches: &ArgMatches) -> bool {
     })
 }
 
+// The updater of the install must not stay stopped, however one of these commands ends.
+pub fn changes_an_install(matches: &ArgMatches) -> bool {
+    matches.subcommand().is_some_and(|(name, sub)| match name {
+        "up" | "down" | "restart" | "update" => true,
+        "local" => sub.subcommand_name() == Some("remove"),
+        _ => false,
+    })
+}
+
 pub(super) fn comma() -> String {
     tr!(", ", ", ", "、")
 }

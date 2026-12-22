@@ -363,7 +363,7 @@ pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
     let _locked = install.lock()?;
     docker::ready(&ctx.out).await?;
     let name = &install.name;
-    let held = updater::hold(ctx, &install).await?;
+    let held = updater::hold(ctx, &install, updater::Then::Ends).await?;
     ctx.out.progress(&tr!(
         "Stopping Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird angehalten …",
@@ -397,6 +397,9 @@ pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
 
 pub(super) async fn known_services(install: &Install) -> Outcome<Vec<String>> {
     let ran = docker::run(Some(&install.dir), ["compose", "config", "--services"]).await?;
+    if !ran.ok() {
+        return Err(docker::unreadable(&ran.err));
+    }
     let mut names: Vec<String> = ran
         .out
         .lines()
@@ -468,7 +471,7 @@ pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let engine = docker::ready(&ctx.out).await?;
     services_checked(&install, &wanted).await?;
     let name = &install.name.clone();
-    let held = updater::hold(ctx, &install).await?;
+    let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
     ctx.out.progress(&tr!(
         "Restarting Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird neu gestartet …",
@@ -533,7 +536,7 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
     let install = chosen(ctx)?;
     docker::ready(&ctx.out).await?;
     let containers = services(&install).await?;
-    let left: Vec<String> = containers
+    let mut left: Vec<String> = containers
         .iter()
         .filter(|s| s.left_over())
         .map(|s| s.container.clone())
@@ -612,7 +615,21 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
         ));
     }
     let name = &install.name;
-    if !left.is_empty() {
+    // Halfway through an update, the updater has them stand aside for a moment.
+    let installing = if left.is_empty() {
+        None
+    } else {
+        updater::installing(&install).await
+    };
+    if let Some(to) = &installing {
+        left.clear();
+        text.push_str("\n\n");
+        text.push_str(&tr!(
+            "The updater is installing Kaeso {to} right now.",
+            "Der Updater installiert gerade Kaeso {to}.",
+            "更新器正在安装 Kaeso {to}。"
+        ));
+    } else if !left.is_empty() {
         let left = left.join(&super::comma());
         text.push_str("\n\n");
         text.push_str(&tr!(
@@ -625,6 +642,7 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
     if let Some(object) = data.as_object_mut() {
         object.insert("services".to_owned(), services_json(&services));
         object.insert("left_over".to_owned(), json!(left));
+        object.insert("installing".to_owned(), json!(installing));
     }
     let reply = Reply { data, text };
     if state != State::Degraded {
@@ -965,7 +983,7 @@ pub(super) async fn remove(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     }
     let _locked = install.lock()?;
     docker::ready(&ctx.out).await?;
-    let held = updater::hold(ctx, &install).await?;
+    let held = updater::hold(ctx, &install, updater::Then::Ends).await?;
     ctx.out.progress(&tr!(
         "Deleting Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird gelöscht …",

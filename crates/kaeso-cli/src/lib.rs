@@ -44,10 +44,11 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
             .cloned(),
         stop: stop::Stop::default(),
     };
+    let mut ends = stop::Ends::listen(local::changes_an_install(matches));
     let mut command = std::pin::pin!(commands::run(&ctx, matches));
     tokio::select! {
         reply = &mut command => return reply,
-        _ = tokio::signal::ctrl_c() => {}
+        () = ends.next() => {}
     }
     if local::ends_with_interrupt(matches) {
         return Ok(output::Reply::nothing());
@@ -61,7 +62,7 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
     }
     tokio::select! {
         reply = &mut command => reply,
-        _ = tokio::signal::ctrl_c() => Err(ctx.stop.cut_off()),
+        () = ends.next() => Err(ctx.stop.cut_off()),
     }
 }
 

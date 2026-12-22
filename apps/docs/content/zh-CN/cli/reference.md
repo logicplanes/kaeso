@@ -424,7 +424,7 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 
 选项：`--port`、`--version`、`--no-open`、`--no-use`、`--no-updater`
 
-启动该名称的安装，默认为 `local`。首次运行时会先安装 Kaeso，把它加入列表，设为当前实例，并打开设置链接。`--port` 设置端口，默认为 8080 起第一个空闲端口；`--version` 设置版本，默认为最新稳定版。`--no-open` 只输出设置链接，`--no-use` 保持当前实例不变，`--no-updater` 不启用更新器。
+启动该名称的安装，默认为 `local`。命令也会启动缺少的服务，并先删除更新留下的容器；数据会保留。首次运行时会先安装 Kaeso，把它加入列表，设为当前实例，并打开设置链接。`--port` 设置端口，默认为 8080 起第一个空闲端口；`--version` 设置版本，默认为最新稳定版。`--no-open` 只输出设置链接，`--no-use` 保持当前实例不变，`--no-updater` 不启用更新器。
 
 #### `kaeso down`
 
@@ -436,7 +436,7 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 
 #### `kaeso status`
 
-显示安装是否在运行、它的地址、版本和文件夹，以及每个服务的状态。
+显示安装是否在运行、它的地址、版本和文件夹，以及每个服务的状态：服务有多个容器时显示最差的状态，没有容器时在 JSON 中为 `missing`。安装在运行但状态异常时，命令输出相同内容并以退出码 10 结束，便于脚本判断。已停止或正在启动的安装以 0 结束；使用 `--json` 时可通过 `state` 区分。`left_over` 列出更新留下的容器，`installing` 是更新器切换容器期间正在安装的版本。
 
 #### `kaeso logs [服务…]`
 
@@ -554,7 +554,7 @@ Kaeso 发布版本的一份副本，`kaeso upgrade` 和安装程序从这里下�
 }
 ```
 
-当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso setup` 和 `kaeso setup --undo` 会逐个设置或撤销每个工具：部分工具失败时，标准输出仍包含每个工具的结果，标准错误则包含决定退出码的错误（[工具设置无法修改时](setup.md#工具设置无法修改时)）。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。等待安装的更新器时，命令会在每一步输出 `waiting_for_updater`，包含 `version` 和 `step`；放弃已无人处理的更新时输出 `update_set_aside`（[更新本地安装](local.md#更新)）。系统的凭据存储超过两秒未响应时，任何命令都会输出 `{"event":"waiting_for_credential_store"}`（[登录信息保存在哪里](instance-list.md#登录信息保存在哪里)）。
+当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso setup` 和 `kaeso setup --undo` 会逐个设置或撤销每个工具：部分工具失败时，标准输出仍包含每个工具的结果，标准错误则包含决定退出码的错误（[工具设置无法修改时](setup.md#工具设置无法修改时)）。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。等待安装的更新器时，命令会在每一步输出 `waiting_for_updater`，包含 `version` 和 `step`；删除更新留下的容器之前输出 `removing_left_over`，包含 `containers`；放弃已无人处理的更新时输出 `update_set_aside`（[更新本地安装](local.md#更新)）。系统的凭据存储超过两秒未响应时，任何命令都会输出 `{"event":"waiting_for_credential_store"}`（[登录信息保存在哪里](instance-list.md#登录信息保存在哪里)）。
 
 ## 退出码
 

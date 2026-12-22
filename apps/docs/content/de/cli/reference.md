@@ -424,7 +424,7 @@ Diese Befehle brauchen Docker ([Kaeso auf Ihrem Rechner betreiben](local.md)). A
 
 Optionen: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
 
-Startet die Installation mit diesem Namen, ohne Angabe `local`. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, und `--no-updater` lässt den Updater weg.
+Startet die Installation mit diesem Namen, ohne Angabe `local`. Der Befehl startet auch, was fehlt, und entfernt zuvor Container, die ein Update zurückgelassen hat; die Daten bleiben. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, und `--no-updater` lässt den Updater weg.
 
 #### `kaeso down`
 
@@ -436,7 +436,7 @@ Startet die Installation neu oder nur die genannten Dienste, etwa `gateway`.
 
 #### `kaeso status`
 
-Zeigt, ob die Installation läuft, ihre Adresse, ihre Version, ihren Ordner und den Zustand jedes Dienstes.
+Zeigt, ob die Installation läuft, ihre Adresse, ihre Version, ihren Ordner und den Zustand jedes Dienstes: den schlechtesten, wenn ein Dienst mehrere Container hat, und `missing` in JSON, wenn er keinen hat. Läuft die Installation, ist aber gestört, gibt der Befehl dasselbe aus und endet mit dem Exit-Code 10, damit ein Skript es erkennt. Eine angehaltene oder startende Installation endet mit 0; mit `--json` unterscheidet sie `state`. `left_over` nennt Container, die ein Update zurückgelassen hat, und `installing` das Release, das der Updater installiert, während er Container umstellt.
 
 #### `kaeso logs [Dienst…]`
 
@@ -554,7 +554,7 @@ Ein fehlgeschlagener Befehl gibt nichts auf der Standardausgabe aus und dieses O
 }
 ```
 
-`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. `kaeso setup` und `kaeso setup --undo` richten jedes Tool für sich ein oder machen es für sich rückgängig: Scheitern einige Tools, enthält die Standardausgabe trotzdem das Ergebnis jedes Tools und die Standardfehlerausgabe den Fehler, der den Exit-Code bestimmt ([wenn sich die Einstellungen eines Tools nicht ändern lassen](setup.md#wenn-sich-die-einstellungen-eines-tools-nicht-ändern-lassen)). Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`. `kaeso up --json` und `kaeso update --json` geben auf dieselbe Weise die Ereignisse `installing`, `pulling`, `starting` und `updating` aus. Ein Befehl, der auf den Updater der Installation wartet, gibt bei jedem Schritt `waiting_for_updater` mit `version` und `step` aus, und `update_set_aside`, wenn er ein Update verwirft, an dem nichts mehr arbeitet ([eine lokale Installation aktualisieren](local.md#aktualisieren)). Jeder Befehl gibt `{"event":"waiting_for_credential_store"}` aus, wenn der Anmeldedatenspeicher des Systems länger als zwei Sekunden für eine Antwort braucht ([wo Anmeldungen liegen](instance-list.md#wo-anmeldungen-liegen)).
+`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. `kaeso setup` und `kaeso setup --undo` richten jedes Tool für sich ein oder machen es für sich rückgängig: Scheitern einige Tools, enthält die Standardausgabe trotzdem das Ergebnis jedes Tools und die Standardfehlerausgabe den Fehler, der den Exit-Code bestimmt ([wenn sich die Einstellungen eines Tools nicht ändern lassen](setup.md#wenn-sich-die-einstellungen-eines-tools-nicht-ändern-lassen)). Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`. `kaeso up --json` und `kaeso update --json` geben auf dieselbe Weise die Ereignisse `installing`, `pulling`, `starting` und `updating` aus. Ein Befehl, der auf den Updater der Installation wartet, gibt bei jedem Schritt `waiting_for_updater` mit `version` und `step` aus, `removing_left_over` mit `containers`, bevor er entfernt, was ein Update zurückgelassen hat, und `update_set_aside`, wenn er ein Update verwirft, an dem nichts mehr arbeitet ([eine lokale Installation aktualisieren](local.md#aktualisieren)). Jeder Befehl gibt `{"event":"waiting_for_credential_store"}` aus, wenn der Anmeldedatenspeicher des Systems länger als zwei Sekunden für eine Antwort braucht ([wo Anmeldungen liegen](instance-list.md#wo-anmeldungen-liegen)).
 
 ## Exit-Codes
 

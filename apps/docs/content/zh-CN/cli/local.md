@@ -72,7 +72,7 @@ kaeso update
 
 在使用 Docker Engine 的 Linux 上，新安装还会运行 Kaeso 的[更新器](../self-hosting/upgrades.md#更新器)，实例管理员可以在控制台中更新。`kaeso up --no-updater` 不启用它。
 
-更新器正在安装版本时，`kaeso update`、`up`、`down`、`restart` 和 `local remove` 会等待其完成并显示进度。如果更新器安装的正是您要的版本，`kaeso update` 就无需再做任何事。这些命令执行期间更新器保持停止，命令结束后（包括出错或按下 Ctrl+C 时）恢复运行。
+更新器正在安装版本时，`kaeso update`、`up`、`down`、`restart` 和 `local remove` 会等待其完成并显示进度。如果更新器安装的正是您要的版本，`kaeso update` 就无需再做任何事。这些命令执行期间更新器保持停止。命令结束后（包括出错或按下 Ctrl+C 时）更新器恢复运行，除非该命令停止或删除了安装。
 
 ## 运行安装中的 Kaeso 命令
 
@@ -105,6 +105,7 @@ kaeso local remove work
 | 端口被占用 | 用 `--port` 指定其他端口，或停止占用它的程序 |
 | Docker 的磁盘已满 | 用 `docker system prune` 释放空间，或扩大 Docker Desktop 的磁盘 |
 | 安装未能启动 | 查看 `kaeso logs`，排除原因后再次运行 `kaeso up` |
+| 安装状态异常，或更新留下了容器 | 运行 `kaeso up`。该命令会删除这些容器、保留数据并启动缺少的服务 |
 
 ## 后续步骤
 

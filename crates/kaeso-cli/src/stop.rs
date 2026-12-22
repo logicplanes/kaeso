@@ -138,6 +138,73 @@ impl Stop {
     }
 }
 
+/// What ends a command: Ctrl+C, and for a command that must not be cut off also the signals that
+/// `kill`, a time limit or a terminal that closes send.
+pub struct Ends {
+    #[cfg(unix)]
+    others: Vec<tokio::signal::unix::Signal>,
+}
+
+impl Ends {
+    #[cfg(unix)]
+    pub fn listen(careful: bool) -> Ends {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut kinds = Vec::new();
+        if careful {
+            kinds.push(SignalKind::terminate());
+            if !hang_ups_are_ignored() {
+                kinds.push(SignalKind::hangup());
+            }
+        }
+        Ends {
+            others: kinds
+                .into_iter()
+                .filter_map(|kind| signal(kind).ok())
+                .collect(),
+        }
+    }
+
+    #[cfg(not(unix))]
+    pub fn listen(_careful: bool) -> Ends {
+        Ends {}
+    }
+
+    pub async fn next(&mut self) {
+        #[cfg(unix)]
+        {
+            let other = std::future::poll_fn(|cx| {
+                if self
+                    .others
+                    .iter_mut()
+                    .any(|signal| signal.poll_recv(cx).is_ready())
+                {
+                    std::task::Poll::Ready(())
+                } else {
+                    std::task::Poll::Pending
+                }
+            });
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                () = other => {}
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+// `nohup` has them ignored, and listening would end that. A program started from here inherits
+// it, so a shell that lives through one tells.
+#[cfg(unix)]
+fn hang_ups_are_ignored() -> bool {
+    std::process::Command::new("sh")
+        .args(["-c", "kill -HUP $$; echo ignored"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .is_ok_and(|ran| ran.stdout.starts_with(b"ignored"))
+}
+
 pub fn stopped() -> Failure {
     Failure::new(Code::Cancelled, tr!("Stopped.", "Abgebrochen.", "已停止。"))
 }

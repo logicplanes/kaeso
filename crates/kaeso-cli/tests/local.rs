@@ -31,9 +31,11 @@ listing() {
     else
       printf '%s\tgateway\trunning\tUp 2 minutes (healthy)\tghcr.io/logicplanes/kaeso-gateway:%s@sha256:abc\n' "$name" "$version"
     fi
-    printf '%s\tcaddy\trunning\tUp 2 minutes (healthy)\tghcr.io/logicplanes/kaeso-console:%s\n' "$name" "$version"
+    [ -f "$state/no-caddy" ] || printf '%s\tcaddy\trunning\tUp 2 minutes (healthy)\tghcr.io/logicplanes/kaeso-console:%s\n' "$name" "$version"
+    printf '%s\tpostgres\trunning\tUp 2 minutes (healthy)\tpostgres:18\n' "$name"
     printf '%s\tcaddy-init\texited\tExited (0) 2 minutes ago\tghcr.io/logicplanes/kaeso-console:%s\n' "$name" "$version"
-    [ ! -f "$state/updater" ] || printf '%s\tupdater\t%s\tUp 2 minutes\tghcr.io/logicplanes/kaeso-updater:%s\tupdater1\n' "$name" "$(cat "$state/updater")" "$version"
+    [ ! -f "$state/updater" ] || printf '%s\tupdater\t%s\tUp 2 minutes (healthy)\tghcr.io/logicplanes/kaeso-updater:%s\tupdater1\n' "$name" "$(cat "$state/updater")" "$version"
+    [ ! -f "$state/more" ] || sed "s/^/$name\t/" "$state/more"
   done
 }
 # What a test has happen at a call, such as the updater going on while kaeso waits.
@@ -49,13 +51,19 @@ case "$*" in
   "network ls -q") [ ! -f "$state/networks" ] || echo abc ;;
   "network inspect "*) cat "$state/networks" ;;
   "volume ls "*) cat "$state/volumes" 2>/dev/null ;;
-  "ps --filter label=app.kaeso.updater.runner="*) [ ! -f "$state/runner" ] || echo runner1 ;;
+  "ps --all --filter label=app.kaeso.updater.runner="*)
+    [ ! -f "$state/ps-fails" ] || { cat "$state/ps-fails" >&2; exit 1; }
+    [ ! -f "$state/runner" ] || echo "runner1 $(cat "$state/runner")" ;;
   "ps "*) listing "$4" ;;
   "run --rm --log-driver none "*) echo "1:c29tZSBrZXkgbWF0ZXJpYWw" ;;
   "run --rm --user 0:0 "*) ;;
   "compose config --images")
     echo "ghcr.io/logicplanes/kaeso-gateway:$(release)@sha256:abc"
     echo "ghcr.io/logicplanes/kaeso-console:$(release)@sha256:def" ;;
+  "compose config --format json")
+    services='"caddy":{"restart":"unless-stopped"},"caddy-init":{"restart":"no"},"gateway":{"restart":"unless-stopped"},"postgres":{"restart":"unless-stopped"}'
+    [ ! -f "$state/updates-itself" ] || services="$services"',"updater":{"restart":"unless-stopped"}'
+    echo "{\"services\":{$services}}" ;;
   "compose config --services")
     printf 'gateway\ncaddy\ncaddy-init\npostgres\n'
     [ ! -f "$state/updates-itself" ] || printf 'updater\nupdater-init\ndocker-proxy\ndocker-filter\n' ;;
@@ -68,9 +76,20 @@ case "$*" in
     printf '\0\0\0' ;;
   "stop updater1") echo exited >"$state/updater"; at stop ;;
   "start updater1") echo running >"$state/updater"; at start ;;
-  "stop runner1") rm -f "$state/runner" ;;
-  "compose run --rm --no-deps -T --user 65532:65532 updater-init "*)
-    grep -q '"state": *"running"' "$state/job.json" && rm -f "$state/job.json" ;;
+  "compose up --detach --no-recreate updater")
+    [ ! -f "$state/updater-broken" ] || exit 1
+    echo running >"$state/updater"; at start ;;
+  "stop runner1" | "rm runner1") rm -f "$state/runner" ;;
+  "stop more"*) sed -e "/$2/s/running/exited/" -e "/$2/s/ (unhealthy)//" "$state/more" >"$state/more.new"; mv "$state/more.new" "$state/more" ;;
+  "rm more"*)
+    [ ! -f "$state/rm-fails" ] || { cat "$state/rm-fails" >&2; exit 1; }
+    sed "/$2/d" "$state/more" >"$state/more.new"; mv "$state/more.new" "$state/more" ;;
+  "compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c "*)
+    [ ! -f "$state/run-fails" ] || { cat "$state/run-fails" >&2; exit 1; }
+    for script in "$@"; do :; done
+    mkdir -p "$state/active"
+    script="$(printf '%s' "$script" | sed -e "s#/state#$state#" -e "s#/maintenance/active#$state/flag#" -e "s#/kaeso/compose.yaml#$PWD/compose.yaml#")"
+    sh -c "$script" ;;
   "compose pull"*)
     if [ -f "$state/pull-fails" ]; then cat "$state/pull-fails" >&2; exit 1; fi ;;
   "compose run "*)
@@ -78,6 +97,19 @@ case "$*" in
   "compose up "*)
     if [ -f "$state/up-fails" ]; then cat "$state/up-fails" >&2; rm -f "$state/up-fails"; exit 1; fi
     at up
+    # Compose counts a container an update left behind as the service, and gives up on one that
+    # is unhealthy already.
+    if left="$(grep -oE '[0-9a-f]{12}_[a-z0-9-]+' "$state/more" 2>/dev/null)"; then
+      echo "dependency failed to start: container $left has no healthcheck configured" >&2
+      exit 1
+    fi
+    case "$*" in *updater*)
+      if grep 'docker-proxy' "$state/more" 2>/dev/null | grep -q unhealthy; then
+        echo "dependency failed to start: container kaeso-local-docker-proxy-1 is unhealthy" >&2
+        exit 1
+      fi ;;
+    esac
+    rm -f "$state/no-caddy"
     case "$*" in *" 900 updater" | *" 900") [ ! -f "$state/updates-itself" ] || echo running >"$state/updater" ;; esac
     release >"$state/running-$(project)" ;;
   "compose down" | "compose --profile * down --volumes --remove-orphans")
@@ -498,7 +530,7 @@ async fn status_shows_the_install_and_each_service() {
     assert_eq!(
         status.out,
         format!(
-            "Kaeso \"local\" runs at http://localhost:{port}.\n\nVersion   1.4.0\nFolder    {}\nUpdates   {updates}\nInstance  local, the current one\n\nSERVICE     STATE\ncaddy       running\ncaddy-init  finished\ngateway     running\n",
+            "Kaeso \"local\" runs at http://localhost:{port}.\n\nVersion   1.4.0\nFolder    {}\nUpdates   {updates}\nInstance  local, the current one\n\nSERVICE     STATE\ncaddy       running\ncaddy-init  finished\ngateway     running\npostgres    running\n",
             dir.display()
         )
     );
@@ -507,7 +539,16 @@ async fn status_shows_the_install_and_each_service() {
     assert!(status.out.starts_with(&format!(
         "Kaeso \"local\" at http://localhost:{port} isn't healthy; `kaeso logs` shows why.\n"
     )));
-    assert!(status.out.ends_with("gateway     not healthy\n"));
+    assert!(
+        status
+            .out
+            .ends_with("gateway     not healthy\npostgres    running\n")
+    );
+    assert_eq!(status.code, 10);
+    assert_eq!(
+        status.err,
+        "Error: Kaeso \"local\" isn't healthy: gateway.\n`kaeso logs -i local` shows why; `kaeso up local` starts what is missing.\n"
+    );
 }
 
 #[tokio::test]
@@ -1215,7 +1256,7 @@ mod beside_the_updater {
     #[tokio::test]
     async fn the_updater_is_waited_for_until_it_has_replaced_itself() {
         let machine = install("runner").await;
-        machine.set("runner", "");
+        machine.set("runner", "running");
         goes_on(
             &machine,
             &[
@@ -1259,24 +1300,109 @@ mod beside_the_updater {
     }
 
     #[tokio::test]
-    async fn an_update_nobody_works_on_any_more_is_set_aside() {
-        let machine = install("dead").await;
+    async fn a_container_the_updater_made_but_did_not_start_yet_is_not_missed() {
+        let machine = install("created").await;
+        machine.set("job.json", &record("1.3.0", "succeeded", "online"));
+        machine.set("runner", "created");
+        machine.set(
+            "at-cp",
+            "if [ -f \"$state/once\" ]; then rm -f \"$state/runner\"; else touch \"$state/once\"; fi\n",
+        );
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.err.contains("Updater: replacing itself…\n"),
+            "{}",
+            ran.err
+        );
+        changed_only_while_it_stood_still(&machine, FIRST);
+    }
+
+    #[tokio::test]
+    async fn an_updater_that_died_in_an_update_gets_to_end_it() {
+        let machine = install("died").await;
         machine.set("updater", "exited");
         machine.set("job.json", &record("1.4.0", "running", "migrating"));
+        machine.set("over", &record("1.4.0", "rolled_back", "migrating"));
+        machine.set(
+            "at-start",
+            "[ ! -f \"$state/over\" ] || mv \"$state/over\" \"$state/job.json\"\n",
+        );
         let ran = machine.run(&["restart"]).await;
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert!(
             ran.err.starts_with(
+                "The updater stopped while it installed Kaeso 1.4.0; starting it again, so it finishes or undoes that…\n"
+            ),
+            "{}",
+            ran.err
+        );
+        assert!(!ran.err.contains("set aside"), "{}", ran.err);
+        changed_only_while_it_stood_still(&machine, "compose restart");
+        assert!(machine.calls().contains(&"compose restart caddy caddy-init docker-filter docker-proxy gateway postgres updater-init".to_owned()));
+        assert_eq!(updater(&machine), "running");
+    }
+
+    #[tokio::test]
+    async fn an_update_nobody_can_end_is_set_aside_with_the_compose_file_it_wrote() {
+        let machine = install("dead").await;
+        for name in ["updater-broken", "flag"] {
+            machine.set(name, "");
+        }
+        machine.set("updater", "exited");
+        // `docker start` is refused as well.
+        machine.set("at-start", "echo exited >\"$state/updater\"\n");
+        let halfway = |applying: &str| {
+            let mut job: Value =
+                serde_json::from_str(&record("1.4.0", "running", "downloading")).unwrap();
+            job["applying"] = json!(applying);
+            serde_json::to_string_pretty(&job).unwrap()
+        };
+        machine.set("job.json", &halfway("written"));
+        machine.set("compose.yaml.previous", &compose("1.3.0"));
+        std::fs::write(
+            machine.install("local").join("compose.yaml"),
+            compose("1.4.0"),
+        )
+        .unwrap();
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.err.contains(
                 "The updater never finished installing Kaeso 1.4.0, so its update is set aside.\n"
             ),
             "{}",
             ran.err
         );
-        assert!(!there(&machine, "job.json"));
-        let calls = machine.calls();
-        assert!(position(&calls, FORGET) < position(&calls, "compose restart"));
-        assert!(calls.contains(&"compose restart caddy caddy-init docker-filter docker-proxy gateway postgres updater-init".to_owned()));
-        assert_eq!(updater(&machine), "running");
+        assert!(!there(&machine, "job.json") && !there(&machine, "flag"));
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
+
+        machine.set("updater", "exited");
+        machine.set("job.json", &halfway("starting"));
+        std::fs::write(
+            machine.install("local").join("compose.yaml"),
+            compose("1.4.0"),
+        )
+        .unwrap();
+        assert_eq!(machine.run(&["up"]).await.code, 0);
+        assert_eq!(
+            machine.file("local", "compose.yaml"),
+            compose("1.4.0"),
+            "its new gateway may have changed the database"
+        );
+
+        machine.set("updater", "exited");
+        machine.set("job.json", &halfway("written"));
+        machine.set("run-fails", "no such image\n");
+        let up = machine.run(&["up"]).await;
+        assert_eq!(up.code, 1);
+        assert!(
+            up.err.ends_with("Error: The updater's unfinished update couldn't be set aside, so nothing was changed.\nDocker said: no such image\n"),
+            "{}",
+            up.err
+        );
+        let down = machine.run(&["down"]).await;
+        assert_eq!(down.code, 0, "{}", down.err);
     }
 
     #[tokio::test]
@@ -1292,6 +1418,23 @@ mod beside_the_updater {
         let calls = machine.calls();
         assert!(position(&calls, FORGET) < position(&calls, FIRST));
         assert!(!calls.iter().any(|c| c.starts_with("stop ")));
+
+        // One that had written its compose.yaml and nothing else gives way to the update asked for.
+        assert_eq!(machine.run(&["down"]).await.code, 0);
+        let mut job: Value =
+            serde_json::from_str(&record("1.5.0", "running", "downloading")).unwrap();
+        job["applying"] = json!("written");
+        machine.set("job.json", &serde_json::to_string_pretty(&job).unwrap());
+        machine.set("compose.yaml.previous", &compose("1.3.0"));
+        std::fs::write(
+            machine.install("local").join("compose.yaml"),
+            compose("1.5.0"),
+        )
+        .unwrap();
+        let ran = machine.run(&["update", "--json"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert_eq!(ran.json()["from"], "1.3.0");
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
     }
 
     #[tokio::test]
@@ -1320,24 +1463,53 @@ mod beside_the_updater {
     }
 
     #[tokio::test]
+    async fn compose_yaml_keeps_what_lets_the_updater_write_it() {
+        use std::os::unix::fs::MetadataExt;
+
+        let machine = install("in-place").await;
+        let file = machine.install("local").join("compose.yaml");
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o664)).unwrap();
+        let before = std::fs::metadata(&file).unwrap().ino();
+        machine.set("pull-fails", "no route to host\n");
+        assert_eq!(machine.run(&["update"]).await.code, 9);
+        std::fs::remove_file(machine.fake.join("pull-fails")).unwrap();
+        assert_eq!(machine.run(&["update"]).await.code, 0);
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
+        assert_eq!(
+            (std::fs::metadata(&file).unwrap().ino(), mode(&file)),
+            (before, 0o664)
+        );
+
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o444)).unwrap();
+        let ran = machine
+            .run(&["update", "--version", "2.0.0", "--yes"])
+            .await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert_eq!(machine.file("local", "compose.yaml"), compose("2.0.0"));
+    }
+
+    #[tokio::test]
     async fn the_updater_runs_again_after_ctrl_c_and_when_the_command_is_ended() {
         let machine = install("stop").await;
         machine.set("at-up", "touch \"$state/upping\"; exec sleep 60\n");
-        for signal in ["-INT", "-TERM", "-HUP"] {
-            let _ = std::fs::remove_file(machine.fake.join("upping"));
-            let child = machine.command(&["restart", "caddy"]).spawn().unwrap();
+        let signalled = async |args: &[&str], reached: &str, signal: &str| {
+            let _ = std::fs::remove_file(machine.fake.join(reached));
+            let child = machine.command(args).spawn().unwrap();
             for _ in 0..400 {
-                if there(&machine, "upping") {
+                if there(&machine, reached) {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(25)).await;
             }
-            assert_eq!(updater(&machine), "exited");
+            assert!(there(&machine, reached), "never reached: {reached}");
             let sent = std::process::Command::new("kill")
                 .args([signal, &child.id().unwrap().to_string()])
                 .status();
             assert!(sent.unwrap().success());
-            let ran = Ran::of(child.wait_with_output().await.unwrap());
+            Ran::of(child.wait_with_output().await.unwrap())
+        };
+        for signal in ["-INT", "-TERM", "-HUP"] {
+            let ran = signalled(&["restart", "caddy"], "upping", signal).await;
             assert_eq!(ran.code, 11, "{signal}: {}", ran.err);
             assert!(
                 ran.err.ends_with("Error: Stopped.\nKaeso \"local\" may be only partly up; `kaeso up local` starts what is missing.\n"),
@@ -1346,6 +1518,48 @@ mod beside_the_updater {
             );
             assert_eq!(updater(&machine), "running", "{signal}");
         }
+        assert!(machine.calls().contains(&"start updater1".to_owned()));
+
+        machine.set("job.json", &record("1.4.0", "running", "migrating"));
+        machine.set("at-cp", "touch \"$state/waiting\"\n");
+        for signal in ["-INT", "-TERM", "-HUP"] {
+            let ran = signalled(&["down"], "waiting", signal).await;
+            assert_eq!(ran.code, 11, "{signal}: {}", ran.err);
+            assert!(ran.err.ends_with("Error: Stopped.\n"), "{}", ran.err);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_command_under_nohup_goes_on_when_the_terminal_closes() {
+        let machine = install("nohup").await;
+        machine.set("at-up", "touch \"$state/upping\"; sleep 1\n");
+        let mut command = Command::new("sh");
+        command
+            .args([
+                "-c",
+                "trap '' HUP; exec \"$0\" up",
+                env!("CARGO_BIN_EXE_kaeso"),
+            ])
+            .env("KAESO_CONFIG_DIR", &machine.config)
+            .env("KAESO_LANG", "en")
+            .env("FAKE_DOCKER", &machine.fake)
+            .env("PATH", format!("{}:/usr/bin:/bin", machine.fake.display()))
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let child = command.spawn().unwrap();
+        for _ in 0..400 {
+            if there(&machine, "upping") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        let sent = std::process::Command::new("kill")
+            .args(["-HUP", &child.id().unwrap().to_string()])
+            .status();
+        assert!(sent.unwrap().success());
+        let ran = Ran::of(child.wait_with_output().await.unwrap());
+        assert_eq!(ran.code, 0, "{}", ran.err);
     }
 
     #[tokio::test]
@@ -1358,6 +1572,10 @@ mod beside_the_updater {
             ran.err,
             "Error: Docker couldn't say whether the updater is installing a release, so nothing was changed.\nDocker said: Error response from daemon: i/o timeout\n"
         );
+        std::fs::remove_file(machine.fake.join("cp-fails")).unwrap();
+        machine.set("job.json", &record("1.3.0", "succeeded", "online"));
+        machine.set("ps-fails", "Error response from daemon: i/o timeout\n");
+        assert_eq!(machine.run(&["down"]).await.err, ran.err);
         assert!(!machine.calls().iter().any(|c| c == "compose down"));
         assert_eq!(updater(&machine), "running");
     }
@@ -1372,5 +1590,163 @@ mod beside_the_updater {
         assert!(machine.calls().iter().any(|c| c == whole));
         changed_only_while_it_stood_still(&machine, whole);
         assert_eq!(updater(&machine), "running");
+    }
+}
+
+mod after_an_update_that_broke_off {
+    use super::*;
+
+    const LEFT: &str = "console\tcreated\tCreated\tkaeso-console:1.4.0\tmore1\t499506a0bbcd_kaeso-local-console-1\t\nconsole\trunning\tUp 1 minute (healthy)\tkaeso-console:1.4.0\tmore2\tkaeso-local-console-1\t\nconsole\texited\tExited (0) 1 minute ago\tkaeso-console:1.3.0\tmore3\tkaeso-local-console-1-previous\t\n";
+    const PROXY: &str = "docker-filter\trunning\tUp 1 minute (healthy)\tkaeso-updater:1.4.0\tmore4\tkaeso-local-docker-filter-1\t\ndocker-proxy\trunning\tUp 1 minute (unhealthy)\tsocket-proxy:1\tmore5\tkaeso-local-docker-proxy-1\t\n";
+
+    // What the containers looked like after the updater and Compose had both switched them.
+    async fn half_switched(name: &str) -> Machine {
+        let machine = Machine::new(name).await;
+        machine.set("updates-itself", "");
+        let port = free_port().to_string();
+        let ran = machine.run(&["up", "--port", &port]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        machine.set("more", &format!("{LEFT}{PROXY}"));
+        machine.set("no-caddy", "");
+        machine.forget_calls();
+        machine
+    }
+
+    #[tokio::test]
+    async fn status_names_each_service_once_and_fails() {
+        let machine = half_switched("half-status").await;
+        let ran = machine.run(&["status", "--json"]).await;
+        assert_eq!(ran.code, 10);
+        let status = ran.json();
+        assert_eq!(status["state"], "degraded");
+        let states: Vec<String> = status["services"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| {
+                format!(
+                    "{} {}",
+                    s["name"].as_str().unwrap(),
+                    s["state"].as_str().unwrap()
+                )
+            })
+            .collect();
+        assert_eq!(
+            states,
+            [
+                "caddy missing",
+                "caddy-init exited",
+                "console running",
+                "docker-filter running",
+                "docker-proxy running",
+                "gateway running",
+                "postgres running",
+                "updater running",
+            ]
+        );
+        let left = [
+            "499506a0bbcd_kaeso-local-console-1",
+            "kaeso-local-console-1-previous",
+        ];
+        assert_eq!(status["left_over"], json!(left));
+        assert_eq!(ran.error()["code"], "instance_error");
+        assert_eq!(
+            ran.error()["message"],
+            "Kaeso \"local\" isn't healthy: caddy, docker-proxy."
+        );
+
+        let text = machine.run(&["status"]).await;
+        assert_eq!(text.code, 10);
+        assert!(
+            text.out.contains("caddy          missing\n"),
+            "{}",
+            text.out
+        );
+        assert!(text.out.ends_with(&format!(
+            "An update that broke off left containers behind: {}. `kaeso up local` removes them.\n",
+            left.join(", ")
+        )));
+        let listed = machine.run(&["local", "list", "--json"]).await.json();
+        assert_eq!(listed["installs"][0]["state"], "degraded");
+
+        // The same containers in the middle of an update.
+        machine.set(
+            "job.json",
+            r#"{ "job": { "id": "upd_1", "to": "1.5.0", "state": "running", "step": "switching" } }"#,
+        );
+        let updating = machine.run(&["status"]).await;
+        assert!(
+            updating
+                .out
+                .ends_with("\nThe updater is installing Kaeso 1.5.0 right now.\n"),
+            "{}",
+            updating.out
+        );
+        let updating = machine.run(&["status", "--json"]).await.json();
+        assert_eq!(updating["installing"], "1.5.0");
+        assert_eq!(updating["left_over"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn up_removes_what_was_left_and_restarts_a_proxy_that_lost_its_filter() {
+        let machine = half_switched("half-up").await;
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.err.contains(
+                "Removing the containers an update that broke off left behind: 499506a0bbcd_kaeso-local-console-1, kaeso-local-console-1-previous…\n"
+            ),
+            "{}",
+            ran.err
+        );
+        let calls = machine.calls();
+        for call in ["rm more1", "rm more3", "stop more5"] {
+            assert!(calls.contains(&call.to_owned()), "{call}: {calls:#?}");
+        }
+        for kept in ["more2", "more4"] {
+            assert!(!calls.iter().any(|c| c.ends_with(kept)), "{calls:#?}");
+        }
+        assert!(
+            !calls
+                .iter()
+                .any(|c| c.contains("volume rm") || c.contains("--volumes"))
+        );
+        let first = calls.iter().position(|c| c.starts_with("compose up"));
+        let removed = calls.iter().position(|c| c == "rm more1");
+        assert!(removed < first);
+        machine.set("more", "");
+        assert_eq!(machine.run(&["status"]).await.code, 0);
+    }
+
+    #[tokio::test]
+    async fn update_repairs_an_install_that_is_on_the_release_already() {
+        let machine = half_switched("half-update").await;
+        let ran = machine.run(&["update"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.err.contains(
+                "Kaeso \"local\" is on 1.4.0 already, but it isn't healthy; starting it again…\n"
+            ),
+            "{}",
+            ran.err
+        );
+        assert_eq!(ran.out, "Kaeso \"local\" is on 1.4.0 already.\n");
+        assert!(machine.calls().contains(&"rm more1".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn a_container_that_cannot_be_removed_is_named() {
+        let machine = half_switched("half-stuck").await;
+        machine.set(
+            "rm-fails",
+            "Error response from daemon: device or resource busy\n",
+        );
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 1);
+        assert!(
+            ran.err.ends_with("Error: The container 499506a0bbcd_kaeso-local-console-1, which an update left behind, couldn't be removed.\nDocker said: Error response from daemon: device or resource busy\n"),
+            "{}",
+            ran.err
+        );
     }
 }

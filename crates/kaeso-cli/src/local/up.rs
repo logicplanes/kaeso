@@ -96,14 +96,7 @@ async fn images(install: &Install) -> Outcome<(String, String)> {
     };
     match (image("/kaeso-gateway"), image("/kaeso-console")) {
         (Some(gateway), Some(console)) if ran.ok() => Ok((gateway, console)),
-        _ => Err(docker::with_what_docker_said(
-            Failure::failed(tr!(
-                "Docker Compose couldn't read this install's files.",
-                "Docker Compose konnte die Dateien dieser Installation nicht lesen.",
-                "Docker Compose 无法读取此安装的文件。"
-            )),
-            &ran.err,
-        )),
+        _ => Err(docker::unreadable(&ran.err)),
     }
 }
 
@@ -392,14 +385,11 @@ async fn refresh_proxy(install: &Install) -> Outcome<()> {
 
 // The updater starts once everything else is up: one that starts beside it could install a
 // release into containers Compose is still replacing.
-async fn all_up(install: &Install, has_updater: bool) -> Outcome<docker::Ran> {
+async fn all_up(install: &Install) -> Outcome<docker::Ran> {
     let known = manage::known_services(install).await?;
     let updater = [updater::UPDATER.to_owned()];
     if !known.contains(&updater[0]) {
         return compose_up(install, &[]).await;
-    }
-    if !has_updater {
-        updater::forget_unfinished(install).await?;
     }
     let first: Vec<String> = known
         .into_iter()
@@ -427,11 +417,10 @@ pub(super) async fn start(ctx: &Ctx, mut install: Install, engine: &Engine) -> O
     }
     master_key(ctx, &install, engine).await?;
     clear_away(ctx, &services).await?;
-    let has_updater = services.iter().any(|s| s.name == updater::UPDATER);
     ctx.out.event(&json!({ "event": "starting" }));
     let mut moved = false;
     loop {
-        let ran = all_up(&install, has_updater).await?;
+        let ran = all_up(&install).await?;
         if ran.ok() {
             return Ok(install);
         }
@@ -554,7 +543,11 @@ async fn create(ctx: &Ctx, name: &str, matches: &ArgMatches, engine: &Engine) ->
 fn write_compose(dir: &std::path::Path, compose: &[u8]) -> Outcome<()> {
     let path = dir.join(install::COMPOSE_FILE);
     if path.is_file() {
-        return std::fs::write(&path, compose).map_err(|e| Failure::file(&path, &e));
+        match std::fs::write(&path, compose) {
+            // Its folder is yours, so a file that isn't, as after `sudo`, is replaced.
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {}
+            written => return written.map_err(|e| Failure::file(&path, &e)),
+        }
     }
     files::replace(&path, compose)?;
     #[cfg(unix)]
@@ -657,7 +650,7 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     };
     let _locked = install.lock()?;
     let name = install.name.clone();
-    let held = updater::hold(ctx, &install).await?;
+    let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
     let install = held
         .during(async {
             if created {
@@ -887,7 +880,7 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                     "Kaeso „{name}“ ist bereits auf {target}, aber gestört; es wird erneut gestartet …",
                     "Kaeso“{name}”已是 {target} 版本，但状态异常；正在重新启动…"
                 ));
-                let held = updater::hold(ctx, &install).await?;
+                let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
                 held.during(start(ctx, install.clone(), &engine)).await?;
             }
             return Ok(Reply {
@@ -905,7 +898,7 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             steps_done(ctx, &target)?;
             agreed = true;
         }
-        let held = updater::hold(ctx, &install).await?;
+        let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
         // The updater may have installed a release while the question waited for its answer.
         let still = Versions::of(&install).await;
         if still.as_ref().is_ok_and(|still| *still == versions) {
@@ -948,7 +941,10 @@ async fn switch(
     {
         files::replace(&previous, &current)?;
     }
-    write_compose(&install.dir, &release.compose)?;
+    if let Err(failure) = write_compose(&install.dir, &release.compose) {
+        restore(install, earlier.as_deref())?;
+        return Err(failure);
+    }
     let was = from.map_or_else(
         || tr!("its release", "ihrem Release", "原版本"),
         Version::to_string,
