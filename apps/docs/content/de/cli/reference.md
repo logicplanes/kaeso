@@ -213,7 +213,7 @@ Die CLI meldet sich als Agent an. Agenten können `tools.use` auch dann nicht ve
 
 Verben: `list`, `show`, `create`, `rename`, `rotate`, `networks`, `enable`, `disable`, `archive`
 
-Die API-Schlüssel eines Projekts. `list --mine` listet Ihre Schlüssel in jedem Projekt. `create --service-account` macht den Schlüssel zu dem eines Dienstkontos. `rotate` ersetzt einen Schlüssel, und mit `--grace-hours` funktioniert der alte so lange weiter.
+Die API-Schlüssel eines Projekts. `list --mine` listet Ihre Schlüssel in jedem Projekt, und `archive --mine` archiviert einen davon ohne das Recht, die Schlüssel des Projekts zu verwalten. `create --service-account` macht den Schlüssel zu dem eines Dienstkontos. `rotate` ersetzt einen Schlüssel, und mit `--grace-hours` funktioniert der alte so lange weiter.
 
 #### `kaeso service-account`
 
@@ -257,7 +257,7 @@ Die Aliasse eines Projekts. `--model` sendet jede Anfrage an ein Modell; `--rout
 
 Verben: `list`, `show`, `create`, `update`, `delete`
 
-Limits und Budgets der Organisation oder mit `--project` eines Projekts. `create` nimmt `--kind`, `--amount` und `--period`; `--hard` lehnt Anfragen über dem Limit ab, und `--alert-at` setzt die Prozentwerte, bei denen benachrichtigt wird. Ohne `--project` zählt `--group` die Mitglieder einer Gruppe, zusammen oder mit `--each-member true` jedes für sich.
+Limits und Budgets der Organisation oder mit `--project` eines Projekts. `create` nimmt `--kind`, `--amount` und `--period`; `--hard` lehnt Anfragen über dem Limit ab, und `--alert-at` setzt die Prozentwerte, bei denen benachrichtigt wird. Ohne `--project` zählt `--group` die Mitglieder einer Gruppe, zusammen oder mit `--each-member true` jedes für sich. `list` und `show` nennen die Gruppe, für die ein solches Limit gilt, als `Gruppe Engineers` oder `jedes Mitglied von Engineers`; eine Anmeldung, die die Gruppen der Organisation nicht sehen darf, bekommt die ID der Gruppe.
 
 #### `kaeso agent-protection`
 

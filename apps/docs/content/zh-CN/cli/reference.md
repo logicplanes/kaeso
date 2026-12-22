@@ -213,7 +213,7 @@ CLI 以智能体身份登录。即使您是组织所有者，智能体也无法�
 
 动词：`list`、`show`、`create`、`rename`、`rotate`、`networks`、`enable`、`disable`、`archive`
 
-项目的 API 密钥。`list --mine` 列出您在所有项目中的密钥。`create --service-account` 让密钥归属于服务账号。`rotate` 替换密钥，`--grace-hours` 让旧密钥在这段时间内继续有效。
+项目的 API 密钥。`list --mine` 列出您在所有项目中的密钥，`archive --mine` 可归档其中一个，无需管理项目密钥的权限。`create --service-account` 让密钥归属于服务账号。`rotate` 替换密钥，`--grace-hours` 让旧密钥在这段时间内继续有效。
 
 #### `kaeso service-account`
 
@@ -257,7 +257,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`list`、`show`、`create`、`update`、`delete`
 
-组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。不带 `--project` 时，`--group` 统计某个组的成员，合并统计，或加上 `--each-member true` 每人单独计算。
+组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。不带 `--project` 时，`--group` 统计某个组的成员，合并统计，或加上 `--each-member true` 每人单独计算。`list` 和 `show` 会显示此类限额适用的组，即 `组 Engineers` 或 `Engineers 的每个成员`；无权查看组织中的组的登录会看到组的 ID。
 
 #### `kaeso agent-protection`
 

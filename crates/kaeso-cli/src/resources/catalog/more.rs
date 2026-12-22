@@ -67,6 +67,12 @@ const PROMPT_LOOKUP: Lookup = lookup(
     "prompt_",
     "prompt list",
 );
+const EVAL_LOOKUP: Lookup = lookup(
+    "orgs/{org}/projects/{project}/evals",
+    true,
+    "eval_",
+    "eval list",
+);
 const DATASET_LOOKUP: Lookup = lookup(
     "orgs/{org}/projects/{project}/datasets",
     true,
@@ -694,7 +700,7 @@ pub fn eval() -> Group {
     )
     .alias("evals")
     .cmd(paged(EVAL, ALL, "evals", eval_fields()))
-    .cmd(show(EVAL, ONE, eval_fields()).param(ident("eval")))
+    .cmd(show(EVAL, ONE, eval_fields()).param(named("eval", EVAL_LOOKUP)))
     .cmd(from_body({
         let mut cmd = create(EVAL, ALL, eval_fields());
         cmd.name = "start";
@@ -714,7 +720,7 @@ pub fn eval() -> Group {
             eval_fields(),
             t("Stopping.", "Wird angehalten.", "正在停止。"),
         )
-        .param(ident("eval")),
+        .param(named("eval", EVAL_LOOKUP)),
     )
     .cmd(
         Cmd::new(
@@ -728,7 +734,7 @@ pub fn eval() -> Group {
             ),
             View::Download,
         )
-        .param(ident("eval")),
+        .param(named("eval", EVAL_LOOKUP)),
     )
 }
 

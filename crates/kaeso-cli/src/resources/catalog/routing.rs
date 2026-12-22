@@ -3,10 +3,11 @@ use serde_json::Value;
 
 use super::access::{ACCOUNT_LOOKUP, KEY_LOOKUP, USER};
 use super::words::{
-    Noun, act, count, create, created, delete, filter, id, kind_head, list, list_value, model_head,
-    name, named, new_name, on_off, projects_head, provider_head, rename, saved_done, show, t, text,
-    update, used,
+    Noun, act, count, create, created, delete, filter, id, item, kind_head, list, list_value,
+    model_head, name, named, new_name, on_off, projects_head, provider_head, rename, saved_done,
+    show, t, text, update, used,
 };
+use crate::i18n::tr;
 use crate::resources::engine::PROJECT;
 use crate::resources::render;
 use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
@@ -391,7 +392,7 @@ pub fn provider_key() -> Group {
         .params(placement().into()),
     )
     .cmd(
-        act(
+        Cmd::new(
             "check",
             Method::POST,
             "orgs/{org}/credentials/{credential}/check",
@@ -400,12 +401,11 @@ pub fn provider_key() -> Group {
                 "Den Anbieter fragen, ob ein Schlüssel funktioniert",
                 "向服务商验证密钥是否有效",
             ),
-            vec![
+            item(vec![
                 col(t("RESULT", "ERGEBNIS", "结果"), "/result"),
                 col(t("MODELS", "MODELLE", "模型数"), "/models"),
                 col(t("DETAIL", "DETAIL", "详情"), "/detail"),
-            ],
-            String::new(),
+            ]),
         )
         .param(one()),
     )
@@ -655,10 +655,57 @@ pub fn model() -> Group {
             "Die Anbieter fragen, welche Modelle eines Projekts sie noch ausliefern",
             "向服务商确认项目中的哪些模型仍可用",
         ),
-        vec![],
+        vec![
+            col(t("AVAILABLE", "VERFÜGBAR", "可用"), "").with(|r| found(r, "available")),
+            col(t("UNAVAILABLE", "NICHT VERFÜGBAR", "不可用"), "")
+                .with(|r| found(r, "unavailable")),
+            col(t("UNDECIDED", "UNGEKLÄRT", "未确定"), "").with(undecided),
+            col(t("NOT CHECKED", "NICHT GEPRÜFT", "未检查"), "").with(|r| found(r, "unchecked")),
+        ],
         t("Checked.", "Geprüft.", "已检查。"),
     ))
     .cmd(delete(MODEL, ONE).param(one()))
+}
+
+fn listed<'a>(reply: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
+    reply
+        .get(key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+}
+
+fn model_ids<'a>(models: impl Iterator<Item = &'a Value>) -> String {
+    models
+        .filter_map(|m| m.get("model_id").and_then(Value::as_str))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+// A model the check couldn't decide keeps its earlier availability, which is no finding.
+fn found(reply: &Value, availability: &str) -> String {
+    let undecided: Vec<&Value> = listed(reply, "failed")
+        .filter_map(|f| f.get("catalogue_model_id"))
+        .collect();
+    model_ids(listed(reply, "models").filter(|m| {
+        m.get("availability").and_then(Value::as_str) == Some(availability)
+            && !m.get("id").is_some_and(|id| undecided.contains(&id))
+    }))
+}
+
+// Why, too: the providers' own answers say whether to wait, or to replace a key.
+fn undecided(reply: &Value) -> String {
+    listed(reply, "failed")
+        .map(|f| {
+            let field = |key: &str| f.get(key).and_then(Value::as_str).unwrap_or_default();
+            format!(
+                "{} ({})",
+                field("model_id"),
+                field("message").trim_end_matches('.')
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 fn route(item: &Value) -> String {
@@ -1046,16 +1093,34 @@ fn subject(item: &Value) -> String {
             .unwrap_or_default()
     };
     match (field("/subject/type"), field("/subject/id")) {
-        ("", _) => {
-            let projects = item.get("projects").map(render::plain).unwrap_or_default();
-            if projects == "-" {
-                String::new()
-            } else {
-                projects
-            }
+        ("", _) => {}
+        ("project", _) => return "project".to_owned(),
+        (kind, id) => return format!("{kind} {id}"),
+    }
+    let group = match field("/group_name") {
+        "" => field("/group"),
+        name => name,
+    };
+    let each = item.get("each_member").and_then(Value::as_bool) == Some(true);
+    let whom = match group {
+        "" => None,
+        group if each => Some(tr!(
+            "each member of {group}",
+            "jedes Mitglied von {group}",
+            "{group} 的每个成员"
+        )),
+        group => Some(tr!("group {group}", "Gruppe {group}", "组 {group}")),
+    };
+    let projects = item.get("projects").map(render::plain).filter(|p| p != "-");
+    match (whom, projects) {
+        (Some(whom), Some(projects)) => {
+            tr!(
+                "{whom} in {projects}",
+                "{whom} in {projects}",
+                "{whom}（{projects}）"
+            )
         }
-        ("project", _) => "project".to_owned(),
-        (kind, id) => format!("{kind} {id}"),
+        (whom, projects) => whom.or(projects).unwrap_or_default(),
     }
 }
 
@@ -1180,6 +1245,7 @@ pub fn limit() -> Group {
     .cmd(
         list(LIMIT, ORG_ALL, "limits", limit_columns())
             .alt("project", ALL)
+            .names("group", GROUP_LOOKUP)
             .param(filter(
                 "provider",
                 "provider",
@@ -1218,11 +1284,13 @@ pub fn limit() -> Group {
     .cmd(
         show(LIMIT, ORG_ONE, limit_fields())
             .alt("project", ONE)
+            .names("group", GROUP_LOOKUP)
             .param(one()),
     )
     .cmd(
         create(LIMIT, ORG_ALL, limit_fields())
             .alt("project", ALL)
+            .names("group", GROUP_LOOKUP)
             .param(
                 text(
                     "kind",
@@ -1377,6 +1445,7 @@ pub fn limit() -> Group {
     .cmd(
         update(LIMIT, ORG_ONE, limit_fields())
             .alt("project", ONE)
+            .names("group", GROUP_LOOKUP)
             .param(one())
             .param(amount(false))
             .params(limit_scope()),

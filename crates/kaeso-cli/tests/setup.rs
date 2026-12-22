@@ -33,6 +33,13 @@ struct Mock {
     checks_unavailable: Arc<std::sync::atomic::AtomicBool>,
     others_keys: Arc<std::sync::atomic::AtomicBool>,
     narrowed: Arc<Mutex<std::collections::HashMap<String, Vec<String>>>>,
+    // Milliseconds the answer to a new key and to a key's check takes.
+    slow_keys: Arc<std::sync::atomic::AtomicU64>,
+    slow_checks: Arc<std::sync::atomic::AtomicU64>,
+    // The key is made, but its answer never arrives.
+    lose_answer: Arc<std::sync::atomic::AtomicBool>,
+    slow_archive: Arc<std::sync::atomic::AtomicU64>,
+    refuse_archive: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Mock {
@@ -83,6 +90,12 @@ async fn answer(
     if path == "/platform/v1/auth/methods" {
         return axum::Json(json!({ "password": true, "setup_required": false })).into_response();
     }
+    let wait = if path.ends_with("/keys") {
+        &mock.slow_keys
+    } else {
+        &mock.slow_checks
+    };
+    let wait = wait.load(std::sync::atomic::Ordering::SeqCst);
     // The model APIs, as each tool asks them for its models with its key.
     if path == "/v1/models" || path == "/v1beta/models" {
         let key = ["x-api-key", "x-goog-api-key", "authorization"]
@@ -92,6 +105,7 @@ async fn answer(
             .trim_start_matches("Bearer ")
             .to_owned();
         mock.checks.lock().unwrap().push(format!("{path} {key}"));
+        tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
         let id = key.replace("sk-kso-secret-", "key_");
         if mock
             .checks_unavailable
@@ -128,6 +142,13 @@ async fn answer(
         return (StatusCode::UNAUTHORIZED, "{}").into_response();
     }
     mock.seen.lock().unwrap().push(seen.clone());
+    if method == Method::POST && path.ends_with("/archive") {
+        let wait = mock.slow_archive.load(std::sync::atomic::Ordering::SeqCst);
+        tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
+    }
+    if method == Method::POST && path.ends_with("/keys") {
+        tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
+    }
     let keys = format!("/platform/v1/orgs/{ORG}/projects/{PROJECT}/keys");
     let reply = match (method.as_str(), path.as_str()) {
         ("GET", "/platform/v1/me/memberships") => page(json!([
@@ -146,6 +167,9 @@ async fn answer(
         ("POST", p) if p == keys => {
             let mut n = mock.keys.lock().unwrap();
             *n += 1;
+            if mock.lose_answer.load(std::sync::atomic::Ordering::SeqCst) {
+                return (StatusCode::BAD_GATEWAY, "").into_response();
+            }
             if let Some(models) = seen.body["models"].as_array() {
                 let ids = models
                     .iter()
@@ -168,6 +192,12 @@ async fn answer(
         }
         // Archiving a key of one's own needs no project right.
         ("POST", p) if p.starts_with("/platform/v1/me/keys/") && p.ends_with("/archive") => {
+            if mock
+                .refuse_archive
+                .load(std::sync::atomic::Ordering::SeqCst)
+            {
+                return (StatusCode::FORBIDDEN, "{}").into_response();
+            }
             let id = p.trim_end_matches("/archive").rsplit('/').next().unwrap();
             mock.archived.lock().unwrap().push(id.to_owned());
             json!({})
@@ -968,4 +998,233 @@ async fn a_key_the_instance_refuses_and_settings_that_win_elsewhere_are_named() 
     );
     assert_eq!(tool["check"]["status"], 401);
     assert_eq!(tool["key"]["reused"], false, "a refused key isn't kept");
+}
+
+#[cfg(unix)]
+mod ctrl_c {
+    use std::sync::atomic::Ordering;
+    use std::time::Duration;
+
+    use super::*;
+
+    async fn until(what: &str, reached: impl Fn() -> bool) {
+        for _ in 0..400 {
+            if reached() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!("never reached: {what}");
+    }
+
+    fn interrupt(child: &tokio::process::Child) {
+        let sent = std::process::Command::new("kill")
+            .args(["-INT", &child.id().unwrap().to_string()])
+            .status();
+        assert!(sent.unwrap().success());
+    }
+
+    fn set_up_two(stand: &Stand) -> tokio::process::Child {
+        kaeso(&stand.dir, &stand.home, &["setup", "claude-code", "codex"])
+            .spawn()
+            .unwrap()
+    }
+
+    fn key_asked(stand: &Stand) -> bool {
+        !stand.mock.bodies("/keys").is_empty()
+    }
+
+    #[tokio::test]
+    async fn while_a_key_is_made_archives_it_again_and_changes_no_file() {
+        let stand = stand("stop-making").await;
+        stand.mock.slow_keys.store(3000, Ordering::SeqCst);
+        let child = set_up_two(&stand);
+        until("the first key", || key_asked(&stand)).await;
+        interrupt(&child);
+        let ran = Ran::of(child.wait_with_output().await.unwrap());
+        assert_eq!(ran.code, 11, "{}", ran.err);
+        assert_eq!(*stand.mock.archived.lock().unwrap(), ["key_1"]);
+        assert_eq!(stand.mock.bodies("/keys").len(), 1, "Codex gets no key");
+        assert_eq!(stand.read(".claude/settings.json"), None);
+        assert_eq!(stand.read(".codex/config.toml"), None);
+        assert!(
+            ran.out
+                .contains("Claude Code isn't set up: stopped before its settings were written.")
+                && ran.out.contains("Stopped before: Codex."),
+            "{}",
+            ran.out
+        );
+        assert!(
+            ran.err.contains("Stopping as soon as the key"),
+            "{}",
+            ran.err
+        );
+        assert!(!ran.err.contains("may be left"), "{}", ran.err);
+    }
+
+    #[tokio::test]
+    async fn names_a_key_it_could_not_archive_with_the_command_that_does() {
+        let stand = stand("stop-refused").await;
+        stand.mock.slow_keys.store(3000, Ordering::SeqCst);
+        stand.mock.refuse_archive.store(true, Ordering::SeqCst);
+        let child = set_up_two(&stand);
+        until("the first key", || key_asked(&stand)).await;
+        interrupt(&child);
+        let ran = Ran::of(child.wait_with_output().await.unwrap());
+        assert_eq!(ran.code, 11, "{}", ran.err);
+        assert!(
+            ran.out
+                .contains("`kaeso key archive key_1 --mine` archives it"),
+            "{}",
+            ran.out
+        );
+    }
+
+    #[tokio::test]
+    async fn twice_ends_at_once_and_names_the_key_that_may_be_left() {
+        let stand = stand("stop-twice").await;
+        stand.mock.slow_keys.store(20_000, Ordering::SeqCst);
+        let mut child = set_up_two(&stand);
+        until("the first key", || key_asked(&stand)).await;
+        twice(&mut child, "`kaeso key archive ID --mine` archives it").await;
+    }
+
+    #[tokio::test]
+    async fn after_the_settings_are_written_still_tells_what_was_set_up() {
+        let stand = stand("stop-check").await;
+        stand.mock.slow_checks.store(10_000, Ordering::SeqCst);
+        let child = set_up_two(&stand);
+        until("the check of the key", || {
+            !stand.mock.checks.lock().unwrap().is_empty()
+        })
+        .await;
+        interrupt(&child);
+        let ended = tokio::time::timeout(Duration::from_secs(5), child.wait_with_output()).await;
+        let ran = Ran::of(ended.unwrap().unwrap());
+        assert_eq!(ran.code, 11, "{}", ran.err);
+        assert!(stand.mock.archived.lock().unwrap().is_empty());
+        assert!(stand.read(".claude/settings.json").is_some());
+        assert!(
+            ran.out.contains("✓ Claude Code")
+                && ran.out.contains("Undo it with `kaeso setup --undo`.")
+                && ran.out.contains("Stopped before: Codex."),
+            "{}",
+            ran.out
+        );
+    }
+
+    fn run_one(stand: &Stand, args: &[&str]) -> tokio::process::Child {
+        kaeso(&stand.dir, &stand.home, args).spawn().unwrap()
+    }
+
+    fn archive_asked(stand: &Stand) -> bool {
+        stand.mock.calls().iter().any(|c| c.ends_with("/archive"))
+    }
+
+    #[tokio::test]
+    async fn on_the_only_tool_still_exits_as_stopped() {
+        let stand = stand("stop-one").await;
+        stand.mock.slow_checks.store(10_000, Ordering::SeqCst);
+        let child = run_one(&stand, &["setup", "codex"]);
+        until("the check of the key", || {
+            !stand.mock.checks.lock().unwrap().is_empty()
+        })
+        .await;
+        interrupt(&child);
+        let ran = Ran::of(child.wait_with_output().await.unwrap());
+        assert_eq!(ran.code, 11, "{}", ran.err);
+        assert!(ran.out.contains("✓ Codex"), "{}", ran.out);
+    }
+
+    #[tokio::test]
+    async fn twice_while_the_replaced_key_is_archived_names_that_key() {
+        let stand = stand("stop-replaced").await;
+        let first = stand.run(&["setup", "codex"]).await;
+        assert_eq!(first.code, 0, "{}", first.err);
+        stand.mock.slow_archive.store(20_000, Ordering::SeqCst);
+        let mut child = run_one(&stand, &["setup", "codex", "--expires", "30"]);
+        until("the archive of the first key", || archive_asked(&stand)).await;
+        twice(&mut child, "`kaeso key archive key_1 --mine` archives it").await;
+    }
+
+    #[tokio::test]
+    async fn during_undo_finishes_the_tool_it_is_at_or_names_its_key() {
+        let stand = stand("stop-undo").await;
+        let first = stand.run(&["setup", "claude-code", "codex"]).await;
+        assert_eq!(first.code, 0, "{}", first.err);
+        stand.mock.slow_archive.store(3000, Ordering::SeqCst);
+        let child = run_one(&stand, &["setup", "--undo"]);
+        until("the archive of the first key", || archive_asked(&stand)).await;
+        interrupt(&child);
+        let ran = Ran::of(child.wait_with_output().await.unwrap());
+        assert_eq!(ran.code, 11, "{}", ran.err);
+        assert_eq!(stand.mock.archived.lock().unwrap().len(), 1);
+        assert!(
+            ran.out.contains("settings are back as they were.")
+                && ran.out.contains("Stopped before "),
+            "{}",
+            ran.out
+        );
+        stand.mock.slow_archive.store(20_000, Ordering::SeqCst);
+        let asked = stand.mock.calls().len();
+        let mut child = run_one(&stand, &["setup", "--undo"]);
+        until("the archive of the other key", || {
+            stand.mock.calls().len() > asked
+        })
+        .await;
+        twice(&mut child, " --mine` archives it").await;
+    }
+
+    async fn twice(child: &mut tokio::process::Child, named: &str) {
+        interrupt(child);
+        let mut err = tokio::io::BufReader::new(child.stderr.take().unwrap());
+        let mut said = String::new();
+        tokio::io::AsyncBufReadExt::read_line(&mut err, &mut said)
+            .await
+            .unwrap();
+        assert!(said.contains("Ctrl+C once more stops now"), "{said}");
+        interrupt(child);
+        let ended = tokio::time::timeout(Duration::from_secs(5), child.wait()).await;
+        assert_eq!(ended.unwrap().unwrap().code(), Some(11));
+        let mut rest = String::new();
+        tokio::io::AsyncReadExt::read_to_string(&mut err, &mut rest)
+            .await
+            .unwrap();
+        assert!(rest.contains("Stopped.") && rest.contains(named), "{rest}");
+    }
+}
+
+#[tokio::test]
+async fn a_key_whose_answer_never_came_is_named_too() {
+    let stand = stand("lost-answer").await;
+    stand
+        .mock
+        .lose_answer
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let ran = stand.run(&["setup", "codex"]).await;
+    assert_ne!(ran.code, 0);
+    assert!(
+        ran.out
+            .contains("A key named \"Codex · ada-laptop\" that nothing uses may be left"),
+        "{}",
+        ran.out
+    );
+}
+
+#[tokio::test]
+async fn a_replaced_key_that_cant_be_archived_is_named() {
+    let stand = stand("replaced-left").await;
+    assert_eq!(stand.run(&["setup", "codex"]).await.code, 0);
+    stand
+        .mock
+        .refuse_archive
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let ran = stand.run(&["setup", "codex", "--expires", "30"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(
+        ran.out
+            .contains("`kaeso key archive key_1 --mine` archives it"),
+        "{}",
+        ran.out
+    );
 }

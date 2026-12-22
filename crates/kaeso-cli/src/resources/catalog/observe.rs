@@ -617,7 +617,8 @@ fn group(item: &Value) -> String {
     ["/name", "/key"]
         .iter()
         .filter_map(|key| item.pointer(key).and_then(Value::as_str))
-        .find(|text| !text.is_empty())
+        // `/` is provider/model of requests that never reached a model.
+        .find(|text| !text.is_empty() && *text != "/")
         .unwrap_or_default()
         .to_owned()
 }

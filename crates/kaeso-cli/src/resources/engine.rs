@@ -375,11 +375,16 @@ impl<'a> Scope<'a> {
                 Some("project") if !owns(cmd, "project") => self.project().await?,
                 Some(name) => {
                     let raw = given(self.matches, name).unwrap_or_default();
-                    let lookup = cmd
+                    let mut lookup = cmd
                         .params
                         .iter()
                         .find(|p| p.id == name)
                         .and_then(|p| p.lookup);
+                    // `--mine`: a person's own key, in whichever project it is.
+                    if let Some(own) = lookup.as_mut().filter(|_| parts == ["me", "keys"]) {
+                        own.list = "me/keys";
+                        own.command = "key list --mine";
+                    }
                     match lookup {
                         Some(lookup) => encoded(&self.resolve(&lookup, &raw).await?),
                         None => encoded(&raw),
@@ -408,6 +413,44 @@ impl<'a> Scope<'a> {
     pub fn ids(&self) -> (Option<&str>, Option<&str>) {
         (self.org.as_deref(), self.project.as_deref())
     }
+}
+
+// After a change the person waits only for names, and Ctrl+C would read as if nothing was done.
+const NAMES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
+
+// The things as people read them, with the names `Cmd::names` asks for. Best effort: the command
+// itself has already done its work, and a sign-in may not be allowed to list the names.
+async fn named(scope: &mut Scope<'_>, cmd: &Cmd, json: bool, items: &[Value]) -> Vec<Value> {
+    let mut items = items.to_vec();
+    let Some((field, lookup)) = cmd.names.filter(|_| !json) else {
+        return items;
+    };
+    if !items
+        .iter()
+        .any(|i| i.get(field).is_some_and(Value::is_string))
+    {
+        return items;
+    }
+    let Ok(org) = scope.org().await else {
+        return items;
+    };
+    let list = lookup.list.replace("{org}", &org);
+    let listed = scope.api.send::<Value>(Method::GET, &list, &[], None);
+    let Ok(Ok(things)) = tokio::time::timeout(NAMES_WITHIN, listed).await else {
+        return items;
+    };
+    let things = rows(things);
+    for item in items.iter_mut().filter_map(Value::as_object_mut) {
+        let id = item.get(field).and_then(Value::as_str).unwrap_or_default();
+        let name = things
+            .iter()
+            .find(|t| !id.is_empty() && text_at(t, lookup.id) == id)
+            .and_then(|t| lookup.by.first().map(|by| text_at(t, by).to_owned()));
+        if let Some(name) = name.filter(|n| !n.is_empty()) {
+            item.insert(format!("{field}_name"), Value::String(name));
+        }
+    }
+    items
 }
 
 async fn find(api: &Api, lookup: &Lookup, list: &str, wanted: &str) -> Outcome<String> {
@@ -480,7 +523,7 @@ pub fn source(value: &str) -> Outcome<String> {
                 .map_err(|e| Failure::failed(e.to_string()))
         } else {
             let path = std::path::Path::new(path);
-            std::fs::read_to_string(path).map_err(|e| Failure::file(path, &e))
+            std::fs::read_to_string(path).map_err(|e| Failure::unreadable(path, &e))
         }
     };
     match value.strip_prefix('@') {
@@ -699,6 +742,35 @@ fn scoped(scope: &Scope<'_>, mut data: Map<String, Value>) -> Value {
     Value::Object(data)
 }
 
+// The way on where the instance's words are for its API: a field that here is an option, and a
+// right no sign-in of a command holds, whatever its person holds.
+fn in_options(cmd: &Cmd, refused: Failure) -> Failure {
+    let takes = |option: &str| cmd.params.iter().any(|p| p.id == option);
+    if takes("custom") && refused.message.contains("`custom: true`") {
+        return refused.hint(tr!(
+            "Here that is --custom.",
+            "Hier ist das --custom.",
+            "在此处即 --custom。"
+        ));
+    }
+    if refused.message.contains("can't grant `tools.use`") {
+        return refused.hint(if takes("remove-right") {
+            tr!(
+                "No sign-in of kaeso can grant `tools.use`. Leave it out with --remove-right tools.use, or do this in the console.",
+                "Keine Anmeldung von kaeso kann `tools.use` vergeben. Lassen Sie es mit --remove-right tools.use weg, oder erledigen Sie das in der Konsole.",
+                "kaeso 的登录无法授予 `tools.use`。请用 --remove-right tools.use 将其去掉，或在控制台中操作。"
+            )
+        } else {
+            tr!(
+                "No sign-in of kaeso can grant `tools.use`; do this in the console.",
+                "Keine Anmeldung von kaeso kann `tools.use` vergeben; erledigen Sie das in der Konsole.",
+                "kaeso 的登录无法授予 `tools.use`；请在控制台中操作。"
+            )
+        });
+    }
+    refused
+}
+
 pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
     let api = ctx.api()?;
     let mut scope = Scope::new(&api, matches);
@@ -851,7 +923,8 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
             let mut text = if items.is_empty() {
                 empty.clone()
             } else {
-                render::table(out, columns, &items)
+                let shown = named(&mut scope, cmd, out.json, &items).await;
+                render::table(out, columns, &shown)
             };
             if let Some(cursor) = &next {
                 text.push('\n');
@@ -874,9 +947,15 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
         View::Item { at, fields } => {
             let reply: Value = api
                 .send(cmd.method.clone(), &path, &query, body.as_ref())
-                .await?;
-            let item = reply.pointer(at).unwrap_or(&Value::Null);
-            let text = done(render::details(out, fields, item));
+                .await
+                .map_err(|refused| in_options(cmd, refused))?;
+            let item = reply.pointer(at).cloned().unwrap_or_default();
+            let shown = named(&mut scope, cmd, out.json, &[item]).await;
+            let text = done(render::details(
+                out,
+                fields,
+                shown.first().unwrap_or(&Value::Null),
+            ));
             Ok(Reply { data: reply, text })
         }
         View::Secret { secret, at, fields } => {

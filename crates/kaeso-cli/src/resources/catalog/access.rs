@@ -767,9 +767,9 @@ pub fn role() -> Group {
             "rights",
             list_value(),
             t(
-                "The rights it holds, such as keys.manage; `kaeso api get orgs/ORG/rights` lists them",
-                "Die Rechte der Rolle, etwa keys.manage; `kaeso api get orgs/ORG/rights` listet sie",
-                "角色拥有的权限，如 keys.manage；`kaeso api get orgs/ORG/rights` 可列出全部",
+                "The rights it holds, such as project.view; `kaeso api get orgs/ORG/rights` lists them",
+                "Die Rechte der Rolle, etwa project.view; `kaeso api get orgs/ORG/rights` listet sie",
+                "角色拥有的权限，如 project.view；`kaeso api get orgs/ORG/rights` 可列出全部",
             ),
         )
         .many();
@@ -1162,7 +1162,7 @@ pub fn key() -> Group {
             .many(),
         ),
     );
-    switches(
+    let mut group = switches(
         group,
         &[
             "orgs/{org}/projects/{project}/keys/{key}/enable",
@@ -1172,7 +1172,25 @@ pub fn key() -> Group {
         &one,
         &key_fields,
         KEY,
-    )
+    );
+    // Everyone may archive a key of their own; the project's path is for those who manage all.
+    if let Some(archive) = group.commands.iter_mut().find(|c| c.name == "archive") {
+        archive.alt.push(("mine", "me/keys/{key}/archive"));
+        archive.params.push(
+            Param::arg(
+                "mine",
+                String::new(),
+                t(
+                    "Your own key, in any project; needs no right to manage the project's keys",
+                    "Ihr eigener Schlüssel in jedem Projekt; braucht kein Recht, die Schlüssel des Projekts zu verwalten",
+                    "您在任意项目中的密钥；无需管理项目密钥的权限",
+                ),
+            )
+            .flagged()
+            .switch(),
+        );
+    }
+    group
 }
 
 fn platform_key_fields() -> Vec<Col> {

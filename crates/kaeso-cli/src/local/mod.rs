@@ -453,9 +453,11 @@ fn many(matches: &ArgMatches, name: &str) -> Vec<String> {
 }
 
 pub fn ends_with_interrupt(matches: &ArgMatches) -> bool {
-    matches
-        .subcommand()
-        .is_some_and(|(name, sub)| name == "logs" && sub.get_flag("follow"))
+    matches.subcommand().is_some_and(|(name, sub)| match name {
+        "logs" => sub.get_flag("follow"),
+        "request" => sub.subcommand_name() == Some("follow"),
+        _ => false,
+    })
 }
 
 pub(super) fn comma() -> String {

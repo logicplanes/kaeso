@@ -20,6 +20,7 @@ pub struct Ctx {
     pub vault: Vault,
     pub http: reqwest::Client,
     pub chosen: Option<String>,
+    pub stop: crate::stop::Stop,
 }
 
 fn no_instances() -> Failure {
@@ -525,6 +526,27 @@ pub(crate) async fn sign_in(
         None => ctx.target(&list)?,
     };
     let name = instance.name.clone();
+    // A demo refuses every change, and with it the sign-in of a command. An instance that
+    // doesn't answer here is for the sign-in itself to report.
+    if api::probe(&ctx.http, &instance.url)
+        .await
+        .is_ok_and(|methods| methods.demo)
+    {
+        let origin = instance.origin();
+        return Err(Failure::new(
+            Code::PermissionDenied,
+            tr!(
+                "{name} is a read-only demo, which kaeso can't sign in to.",
+                "{name} ist eine schreibgeschützte Demo, bei der sich kaeso nicht anmelden kann.",
+                "{name} 是只读演示，kaeso 无法登录。"
+            ),
+        )
+        .hint(tr!(
+            "Open {origin} in a browser to look around, or start a Kaeso of your own with `kaeso up`.",
+            "Öffnen Sie {origin} im Browser, um sich umzusehen, oder starten Sie mit `kaeso up` ein eigenes Kaeso.",
+            "请在浏览器中打开 {origin} 浏览，或用 `kaeso up` 启动您自己的 Kaeso。"
+        )));
+    }
     let credential = if device {
         let device = oauth::device(&ctx.http, &instance.url).await?;
         let (address, code) = (&device.verification_uri, &device.user_code);
