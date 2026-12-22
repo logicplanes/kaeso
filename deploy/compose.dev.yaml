@@ -43,7 +43,9 @@ services:
         soft: 262144
         hard: 262144
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8123/ping"]
+      # By its service name, not 127.0.0.1: on a fresh volume the image first runs a server that
+      # only listens on 127.0.0.1, creates the database with it and stops it again.
+      test: ["CMD", "wget", "-qO-", "http://clickhouse:8123/ping"]
       interval: 2s
       timeout: 3s
       retries: 30
