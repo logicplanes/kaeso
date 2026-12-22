@@ -2096,6 +2096,20 @@ mod after_an_update_that_migrated {
         );
         assert_eq!(kept["job"]["reason"], "interrupted");
 
+        // Once the databases said that it changed nothing, no start asks again.
+        let marked = std::fs::read_to_string(machine.fake.join("job.json")).unwrap();
+        machine.set("job.json", &serde_json::to_string_pretty(&running).unwrap());
+        std::fs::remove_file(machine.fake.join("migrated")).unwrap();
+        assert_eq!(machine.run(&["up"]).await.code, 0);
+        assert_eq!(machine.run(&["down"]).await.code, 0);
+        let mut command = machine.command(&["up"]);
+        command.env("KAESO_RELEASES_URL", "http://127.0.0.1:1");
+        let ran = Ran::of(command.output().await.unwrap());
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert_eq!(machine.run(&["down"]).await.code, 0);
+        machine.set("job.json", &marked);
+        machine.set("migrated", MIGRATED);
+
         machine.set("refuses", "");
         let ran = machine.run(&["up"]).await;
         assert!(
@@ -2141,6 +2155,22 @@ mod after_an_update_that_migrated {
         let ran = machine.run(&["update", "--version", "1.3.0"]).await;
         assert_eq!(ran.code, 7, "{}", ran.err);
         assert!(!started_1_3_0(&machine));
+        assert!(!ran.err.contains("already"), "{}", ran.err);
+        assert!(
+            ran.err.contains("`kaeso up local` starts it on 1.4.0.\n"),
+            "{}",
+            ran.err
+        );
+        machine.set("by-updater", HEALTHY);
+        machine.set("refuses", "");
+        let ran = machine.run(&["update"]).await;
+        assert!(
+            ran.err
+                .contains("so nothing of \"local\" was started or changed.\n"),
+            "{}",
+            ran.err
+        );
+        std::fs::remove_file(machine.fake.join("refuses")).unwrap();
         let ran = machine.run(&["update", "--json"]).await;
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert_eq!(ran.json()["from"], "1.3.0");

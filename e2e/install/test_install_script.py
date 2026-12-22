@@ -1516,6 +1516,29 @@ def test_a_run_that_failed_leaves_the_hint_for_the_next_one(gone_on, tmp_path):
     assert ON in ran.stderr
 
 
+def test_a_mark_the_databases_answered_is_not_asked_about_again(gone_on, tmp_path):
+    (gone_on.state / "updater").unlink()
+    (gone_on.state / "job.json").write_text(record("running"))
+    (gone_on.state / "postgres").write_text("20260101000000\n")
+    assert gone_on.run().returncode == 0
+    job = json.loads((gone_on.state / "job.json").read_text())["job"]
+    assert job["state"] == "failed" and "set_aside" not in job
+    (tmp_path / "releases" / "download" / "v40.6.0" / "release.json").unlink()
+    ran = gone_on.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
+def test_settings_the_running_release_refuses_leave_everything_as_it_is(gone_on):
+    (gone_on.state / "gateways").write_text(f"running|{BY_UPDATER}|40.7.0|Up 1 minute (healthy)\n")
+    env = gone_on.work / ".env"
+    env.write_text(env.read_text() + "KAESO_KPMR_INTERVAL=1m\n")
+    for args in ([], ["--update"]):
+        ran = gone_on.run(*args)
+        assert ran.returncode == 1
+        assert "Kaeso 40.7.0 refused this install's settings, so nothing was started or changed." in ran.stderr
+        assert (gone_on.work / "compose.yaml").read_text() == compose_with_console("40.6.0")
+
+
 def test_a_check_that_fails_in_an_update_does_not_blame_compose_yaml(gone_on, tmp_path):
     release_dir(tmp_path, "40.6.5", compose_with_console("40.6.5"))
     knows(tmp_path, "40.6.5", "20260101000000_first", "0001_first")
@@ -1600,7 +1623,9 @@ def test_the_installer_ends_well_only_when_kaeso_answers(code, answers, tmp_path
     ("published", "asked"),
     [
         ("10.0.0.5:80", ["localhost:80:10.0.0.5"]),
-        ("0.0.0.0:8080\n[::]:8080", ["localhost:8080:127.0.0.1", "localhost:8080:127.0.0.1"]),
+        ("0.0.0.0:8080", ["localhost:8080:127.0.0.1", "localhost:8080:[::1]"]),
+        ("[::]:8080", ["localhost:8080:127.0.0.1", "localhost:8080:[::1]"]),
+        (":::8080", ["localhost:8080:127.0.0.1", "localhost:8080:[::1]"]),
         ("[::1]:8080", ["localhost:8080:[::1]"]),
         ("10.0.0.5:80\n[2001:db8::1]:81", ["localhost:80:10.0.0.5", "localhost:81:[2001:db8::1]"]),
         ("0.0.0.0:0", []),
@@ -1608,7 +1633,7 @@ def test_the_installer_ends_well_only_when_kaeso_answers(code, answers, tmp_path
         ("", []),
         ("no port 80/tcp for container kaeso-caddy-1", []),
     ],
-    ids=["own-address", "every-address", "ipv6", "two", "not-published", "bare-zero", "none", "words"],
+    ids=["own-address", "every-address", "every-ipv6", "bare-ipv6", "ipv6", "two", "not-published", "bare-zero", "none", "words"],
 )
 def test_kaeso_is_asked_where_docker_publishes_it(published, asked, tmp_path):
     (tmp_path / "port").write_text(published + "\n")

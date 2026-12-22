@@ -1,4 +1,4 @@
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
 use kaeso_update::Version;
@@ -13,7 +13,7 @@ use super::docker;
 use super::install::Install;
 use super::manage;
 use super::release::{self, Release};
-use super::updater::Job;
+use super::updater::{self, Job};
 
 const POSTGRES: &str = "SELECT max(version) FROM _sqlx_migrations";
 const CLICKHOUSE: &str = r#"clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --database "$CLICKHOUSE_DB" --query "SELECT max(version) FROM kaeso_migrations""#;
@@ -122,9 +122,13 @@ pub(super) async fn beyond(
         return Ok(None);
     };
     let known = release::fetch(Some(than)).await?.manifest.migrations;
-    Ok(migrated_past(install, &known, &later)
-        .await?
-        .then_some(later))
+    if migrated_past(install, &known, &later).await? {
+        return Ok(Some(later));
+    }
+    if job.is_some_and(Job::is_set_aside) {
+        updater::clear_mark(install).await?;
+    }
+    Ok(None)
 }
 
 // The release to start instead of the one compose.yaml names, when that one can't run any more.
@@ -178,16 +182,24 @@ pub(super) async fn ahead(
 }
 
 // Where Docker says it publishes a port, one per line: `127.0.0.1:8080`, `0.0.0.0:80`, `[::]:80`.
-// Port 0 is one that Compose exposes and doesn't publish.
+// Port 0 is one that Compose exposes and doesn't publish. One published on every address may be so
+// for IPv4 or IPv6 alone, and earlier releases of Compose write the latter as `:::80`.
 fn published(said: &str) -> Vec<SocketAddr> {
     said.lines()
-        .filter_map(|line| line.trim().parse::<SocketAddr>().ok())
+        .filter_map(|line| {
+            let line = line.trim();
+            let bare = line.strip_prefix(":::").map(|port| format!("[::]:{port}"));
+            bare.as_deref().unwrap_or(line).parse::<SocketAddr>().ok()
+        })
         .filter(|at| at.port() != 0)
-        .map(|at| {
+        .flat_map(|at| {
             if at.ip().is_unspecified() {
-                SocketAddr::from((Ipv4Addr::LOCALHOST, at.port()))
+                vec![
+                    SocketAddr::from((Ipv4Addr::LOCALHOST, at.port())),
+                    SocketAddr::from((Ipv6Addr::LOCALHOST, at.port())),
+                ]
             } else {
-                at
+                vec![at]
             }
         })
         .collect()
@@ -260,10 +272,9 @@ mod tests {
             places("192.0.2.10:80\n[2001:db8::1]:80\n"),
             ["192.0.2.10:80", "[2001:db8::1]:80"]
         );
-        assert_eq!(
-            places("0.0.0.0:80\n[::]:80\n"),
-            ["127.0.0.1:80", "127.0.0.1:80"]
-        );
+        for everywhere in ["0.0.0.0:80\n", "[::]:80\n", ":::80\n"] {
+            assert_eq!(places(everywhere), ["127.0.0.1:80", "[::1]:80"]);
+        }
         assert!(places("0.0.0.0:0\n:0\nno port 80/tcp for container\n").is_empty());
     }
 

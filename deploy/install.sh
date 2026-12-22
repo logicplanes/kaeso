@@ -736,15 +736,17 @@ set_aside() {
 # Marks the update as failed that an updater would go on with at its next start. The mark says that its gateway may still
 # have run. Until its new services start, a compose.yaml the update wrote goes back too, or the next start would install
 # the release it names. No update runs here, so the flag that has
-# Caddy answer that Kaeso is being updated goes in any case. It runs in a container of the install's own that has these
-# files and a shell, as the user who owns them, and leaves the record in forgotten.
+# Caddy answer that Kaeso is being updated goes in any case. Leaves the record in forgotten.
 forget_update() {
-  forgotten="$(docker compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c 'rm -f /maintenance/active
+  forgotten="$(in_updater_files 'rm -f /maintenance/active
 cd /state && cat job.json 2>/dev/null || exit 0
 grep -q "\"state\": *\"running\"" job.json || exit 0
 if grep -qE "\"applying\": *\"(written|stopping)\"" job.json; then cat compose.yaml.previous >/kaeso/compose.yaml || exit 1; fi
-sed -e "s/\"state\": *\"running\"/\"state\": \"failed\"/" -e "s/\"reason\": *null/\"reason\": \"interrupted\"/" -e "s/\"finished_at\": *null/\"set_aside\": true, \"finished_at\": null/" job.json >set-aside.json && mv set-aside.json job.json' </dev/null 2>/dev/null | LC_ALL=C tr -d '\000 \t\r\n')" || true
+sed -e "s/\"state\": *\"running\"/\"state\": \"failed\"/" -e "s/\"reason\": *null/\"reason\": \"interrupted\"/" -e "s/\"finished_at\": *null/\"set_aside\": true, \"finished_at\": null/" job.json >set-aside.json && mv set-aside.json job.json' | LC_ALL=C tr -d '\000 \t\r\n')" || true
 }
+
+# In a container of the install's own that has the updater's files and a shell, as the user who owns them.
+in_updater_files() { docker compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c "$1" </dev/null 2>/dev/null; }
 
 # Starting goes on with the release this install went on to, when compose.yaml still names the one before.
 go_on() {
@@ -767,12 +769,14 @@ beyond() {
   listed="$(docker ps -a --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=gateway --format '{{.State}}|{{.Image}}|{{.Label "org.opencontainers.image.version"}}|{{.Status}}' </dev/null)" ||
     fail "Docker didn't answer. Run the installer again."
   serves=
+  runs=
   while IFS='|' read -r state image label status; do
     # The updater's gateway names its image by digest alone.
     ran="$(printf '%s\n' "$image" | gateway_version)"
     [ -n "$ran" ] || ran="$label"
     case "$ran" in [0-9]*.[0-9]*.[0-9]*) ;; *) ran= ;; esac
     case "$state $status" in "running "*"(healthy)"*) serves=yes ;; esac
+    [ "$state" != running ] || runs="$ran"
     if [ "$state" = created ] || [ -z "$ran" ] || ! newer "$ran" "$1"; then continue; fi
     [ "$state" != running ] || later="$ran"
     if [ -z "$candidate" ] || newer "$ran" "$candidate"; then candidate="$ran"; fi
@@ -797,7 +801,12 @@ EOF
     candidate="$recorded_to"
   fi
   [ -n "$candidate" ] || return 0
-  ! migrated_past "$1" "$candidate" || later="$candidate"
+  if migrated_past "$1" "$candidate"; then
+    later="$candidate"
+  elif [ "$recorded_state" = set_aside ] || [ "$recorded_state" = running ]; then
+    # Marked by this run or an earlier one. The databases said that the update changed nothing, so the next start needn't ask them again.
+    in_updater_files 'cd /state && sed "s/\"set_aside\": true, //" job.json >set-aside.json && mv set-aside.json job.json' >/dev/null || true
+  fi
 }
 
 # Whether $2, a later release than $1, changed the databases: the last migration they ran, and the last one $1 knows.
@@ -1021,7 +1030,7 @@ check_settings() {
     fail "Kaeso refused this install's settings, so the installer doesn't start it. Correct them in .env, compose.override.yaml or the configuration file, then run the installer again."
   fi
   stays="this install keeps running $updated"
-  [ -z "${going_on:-}" ] || stays="nothing was started or changed"
+  if [ -n "${going_on:-}" ] || [ "${runs:-}" = "$target" ]; then stays="nothing was started or changed"; fi
   cat compose.yaml.previous >compose.yaml
   if [ -n "${earlier:-}" ]; then
     printf '%s' "${earlier%x}" >compose.yaml.previous
@@ -1127,13 +1136,20 @@ answers() {
     *) return 0 ;;
   esac
   command -v curl >/dev/null 2>&1 || return 0
-  # One line for each address it is published on, IPv6 in brackets. 0 is a port that isn't published.
-  places="$(docker compose port caddy "$inside" </dev/null 2>/dev/null | sed -n -e 's/^0\.0\.0\.0:/127.0.0.1:/' -e 's/^\[::\]:/127.0.0.1:/' -e '/:0$/d' -e '/^[^:].*:[0-9][0-9]*$/p')" || places=
+  # One line for each address it is published on, IPv6 in brackets except in earlier releases of Compose. 0 is a port
+  # that isn't published.
+  places="$(docker compose port caddy "$inside" </dev/null 2>/dev/null | sed -n -e '/:0$/d' -e 's/^:::/[::]:/' -e '/^[^:].*:[0-9][0-9]*$/p')" || places=
   [ -n "$places" ] || return 0
   tries=0
   while :; do
     for place in $places; do
-      ! curl -gfsSk -o /dev/null --max-time 5 --noproxy '*' --resolve "localhost:${place##*:}:${place%:*}" "$scheme://localhost:${place##*:}/platform/v1/auth/methods" </dev/null 2>/dev/null || return 0
+      case "$place" in
+        0.0.0.0:* | '[::]:'*) hosts='127.0.0.1 [::1]' ;;
+        *) hosts="${place%:*}" ;;
+      esac
+      for host in $hosts; do
+        ! curl -gfsSk -o /dev/null --max-time 5 --noproxy '*' --resolve "localhost:${place##*:}:$host" "$scheme://localhost:${place##*:}/platform/v1/auth/methods" </dev/null 2>/dev/null || return 0
+      done
     done
     tries=$((tries + 1))
     [ "$tries" -lt 30 ] || return 1

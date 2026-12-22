@@ -890,6 +890,21 @@ fn never_back(name: &str, from: &Version, target: &Version) -> Failure {
     ))
 }
 
+// The newer release may not run right now, and starting is what gets it going again.
+fn gone_on(name: &str, newer: &Version, target: &Version) -> Failure {
+    let failure = never_back(name, newer, target);
+    let start = tr!(
+        "`kaeso up {name}` starts it on {newer}.",
+        "`kaeso up {name}` startet es auf {newer}.",
+        "可用 `kaeso up {name}` 以 {newer} 启动。"
+    );
+    let hint = match &failure.hint {
+        Some(why) => format!("{start}\n{why}"),
+        None => start,
+    };
+    failure.hint(hint)
+}
+
 fn steps_done(ctx: &Ctx, target: &Version) -> Outcome<()> {
     let notes = release::notes(target);
     let cancelled = || {
@@ -978,17 +993,17 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             {
                 return Ok(done(text));
             }
+            let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
+            let job = held.job();
+            held.during(async {
+                if let Some(newer) = forward::beyond(&install, job.as_ref(), &target).await? {
+                    return Err(gone_on(&name, &newer, &target));
+                }
             ctx.out.progress(&tr!(
                 "Kaeso \"{name}\" is on {target} already, but not all of it runs and answers; starting it…",
                 "Kaeso „{name}“ ist bereits auf {target}, aber es läuft und antwortet nicht vollständig; es wird gestartet …",
                 "Kaeso“{name}”已是 {target} 版本，但未能完全运行并响应；正在启动…"
             ));
-            let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
-            let job = held.job();
-            held.during(async {
-                if let Some(newer) = forward::beyond(&install, job.as_ref(), &target).await? {
-                    return Err(never_back(&name, &newer, &target));
-                }
                 start(ctx, install.clone(), &engine).await
             })
             .await?;
@@ -1022,7 +1037,7 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let install = held
         .during(async {
             if let Some(newer) = forward::beyond(&install, job.as_ref(), &target).await? {
-                return Err(never_back(&name, &newer, &target));
+                return Err(gone_on(&name, &newer, &target));
             }
             switch(ctx, &install, &engine, &release, &versions, false).await
         })
@@ -1096,7 +1111,7 @@ async fn switch(
     if !matches!(checked.code, Some(0 | 2)) && checked.all().contains("Error: configuration: ") {
         restore(install, earlier.as_deref())?;
         return Err(docker::with_what_docker_said(
-            Failure::failed(if going_on {
+            Failure::failed(if going_on || versions.running.as_ref().is_some_and(|r| r >= target) {
                 tr!(
                     "Kaeso {target} refused this install's settings, so nothing of \"{name}\" was started or changed.",
                     "Kaeso {target} hat die Einstellungen dieser Installation abgelehnt; daher wurde an „{name}“ nichts gestartet oder geändert.",

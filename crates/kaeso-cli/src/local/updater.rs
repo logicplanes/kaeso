@@ -36,6 +36,7 @@ cd /state && cat job.json 2>/dev/null || exit 0
 grep -q '"state": *"running"' job.json || exit 0
 if grep -qE '"applying": *"(written|stopping)"' job.json; then cat compose.yaml.previous >/kaeso/compose.yaml || exit 1; fi
 sed -e 's/"state": *"running"/"state": "failed"/' -e 's/"reason": *null/"reason": "interrupted"/' -e 's/"finished_at": *null/"set_aside": true, "finished_at": null/' job.json >set-aside.json && mv set-aside.json job.json"#;
+const CLEAR_MARK: &str = r#"cd /state && sed 's/"set_aside": true, //' job.json >set-aside.json && mv set-aside.json job.json"#;
 const FLAG: &str = "/maintenance/active";
 
 pub(super) fn starts_last(service: &str) -> bool {
@@ -57,6 +58,11 @@ pub(super) struct Job {
 impl Job {
     fn running(&self) -> bool {
         self.state == "running"
+    }
+
+    // By this command, which read it as running, or by an earlier one.
+    pub(super) fn is_set_aside(&self) -> bool {
+        self.set_aside || self.running()
     }
 
     // Its new gateway may have run: that is the step it starts in. One the updater rolled back
@@ -391,8 +397,17 @@ async fn started(id: &str) -> bool {
         .is_ok_and(|ran| ran.ok())
 }
 
-// Runs where the updater's files are, as the user who owns them. Its own container has no shell.
+// The databases said that the update changed nothing, so the next start needn't ask them again.
+pub(super) async fn clear_mark(install: &Install) -> Outcome<()> {
+    in_its_files(install, CLEAR_MARK).await.map(drop)
+}
+
 async fn forget(install: &Install) -> Outcome<docker::Ran> {
+    in_its_files(install, SET_ASIDE).await
+}
+
+// Runs where the updater's files are, as the user who owns them. Its own container has no shell.
+async fn in_its_files(install: &Install, script: &str) -> Outcome<docker::Ran> {
     docker::run(
         Some(&install.dir),
         [
@@ -406,7 +421,7 @@ async fn forget(install: &Install) -> Outcome<docker::Ran> {
             "updater-init",
             "sh",
             "-c",
-            SET_ASIDE,
+            script,
         ],
     )
     .await
