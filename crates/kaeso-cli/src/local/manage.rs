@@ -28,6 +28,8 @@ pub(super) struct Service {
     pub(super) image: String,
     pub(super) id: String,
     pub(super) container: String,
+    // What its image says it is: one the updater created names its image by digest alone.
+    pub(super) version: String,
     // Runs to its end, as the init services do. Unknown until the Compose files were read.
     pub(super) once: bool,
     // Turned off in the Compose files, so what its container does says nothing about the install.
@@ -172,6 +174,7 @@ fn parse(listing: &str) -> Vec<Service> {
             let container = fields.next().unwrap_or_default().to_owned();
             // A container `docker compose run` made isn't the service.
             let one_off = fields.next() == Some("True");
+            let version = fields.next().unwrap_or_default().to_owned();
             (!name.is_empty() && !one_off).then(|| Service {
                 project,
                 name,
@@ -181,6 +184,7 @@ fn parse(listing: &str) -> Vec<Service> {
                 image,
                 id,
                 container,
+                version,
                 once: true,
                 off: false,
             })
@@ -211,7 +215,7 @@ pub(super) async fn containers(project: Option<&str>) -> Outcome<Vec<Service>> {
         None => format!("label={PROJECT_LABEL}"),
     };
     let format = format!(
-        "{{{{.Label \"{PROJECT_LABEL}\"}}}}\t{{{{.Label \"com.docker.compose.service\"}}}}\t{{{{.State}}}}\t{{{{.Status}}}}\t{{{{.Image}}}}\t{{{{.ID}}}}\t{{{{.Names}}}}\t{{{{.Label \"com.docker.compose.oneoff\"}}}}"
+        "{{{{.Label \"{PROJECT_LABEL}\"}}}}\t{{{{.Label \"com.docker.compose.service\"}}}}\t{{{{.State}}}}\t{{{{.Status}}}}\t{{{{.Image}}}}\t{{{{.ID}}}}\t{{{{.Names}}}}\t{{{{.Label \"com.docker.compose.oneoff\"}}}}\t{{{{.Label \"org.opencontainers.image.version\"}}}}"
     );
     let ran = docker::run(
         None,
@@ -291,6 +295,7 @@ fn merged(containers: Vec<Service>, expected: &[Expected]) -> Vec<Service> {
                 image: String::new(),
                 id: String::new(),
                 container: String::new(),
+                version: String::new(),
                 once: false,
                 off: false,
             });
@@ -328,11 +333,10 @@ pub(super) async fn lacks_something(install: &Install) -> Outcome<bool> {
     let containers = services(install).await?;
     let left = !left_over(&containers).is_empty();
     let services = as_services(install, containers).await;
-    Ok(state(&services) == State::Degraded
-        && (left
-            || services
-                .iter()
-                .any(|s| !s.off && !s.running() && !s.finished())))
+    Ok(left
+        || services
+            .iter()
+            .any(|s| !s.off && !s.running() && !s.finished()))
 }
 
 pub(super) fn running_version(services: &[Service]) -> Option<String> {
@@ -340,7 +344,29 @@ pub(super) fn running_version(services: &[Service]) -> Option<String> {
         .iter()
         .filter(|s| s.name == GATEWAY && s.running())
         .min_by_key(|s| s.stands_in_for().is_some())
-        .and_then(|s| install::gateway_version(&s.image))
+        .and_then(release_of)
+}
+
+fn release_of(service: &Service) -> Option<String> {
+    install::gateway_version(&service.image)
+        .or_else(|| (!service.version.is_empty()).then(|| service.version.clone()))
+}
+
+pub(super) fn serves(services: &[Service]) -> bool {
+    services
+        .iter()
+        .any(|s| s.name == GATEWAY && s.running() && s.health == Some("healthy"))
+}
+
+// The newest gateway that ran here, whether or not it still does.
+pub(super) fn started_version(services: &[Service]) -> Option<String> {
+    services
+        .iter()
+        .filter(|s| s.name == GATEWAY && s.state != "created")
+        .filter_map(release_of)
+        .filter_map(|v| kaeso_update::Version::parse(&v).ok())
+        .max()
+        .map(|v| v.to_string())
 }
 
 fn listed(ctx: &Ctx, install: &Install) -> Outcome<Option<(Instance, bool)>> {
@@ -511,8 +537,12 @@ pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         "Kaeso „{name}“ wird neu gestartet …",
         "正在重启 Kaeso“{name}”…"
     ));
+    let job = held.job();
     let install = held
         .during(async {
+            if let Some(install) = super::up::go_on(ctx, &install, &engine, job.as_ref()).await? {
+                return Ok(install);
+            }
             super::up::clear_away(ctx, &install).await?;
             restart_services(&install, &wanted).await?;
             super::up::start(ctx, install.clone(), &engine).await
@@ -1265,6 +1295,7 @@ mod tests {
             image: String::new(),
             id: String::new(),
             container: String::new(),
+            version: String::new(),
             once: false,
             off: false,
         };

@@ -27,28 +27,41 @@ const REMOVALS: u8 = 3;
 // Ctrl+C reaches Docker Compose too, which then ends by itself.
 const GRACE: Duration = Duration::from_secs(5);
 
-// Drops the update an updater would go on with at its next start, and the flag that has Caddy
-// answer that Kaeso is being updated. Until its new services start, a compose.yaml the update
-// wrote goes back too, or the next start would install the release it names.
-const SET_ASIDE: &str = r#"cd /state && grep -q '"state": *"running"' job.json || exit 0
+// Prints the record, then drops an update the updater would go on with at its next start. Until
+// its new services start, a compose.yaml the update wrote goes back too, or the next start would
+// install the release it names. No update runs here, so the flag that has Caddy answer that Kaeso
+// is being updated goes in any case.
+const SET_ASIDE: &str = r#"rm -f /maintenance/active
+cd /state && cat job.json 2>/dev/null || exit 0
+grep -q '"state": *"running"' job.json || exit 0
 if grep -qE '"applying": *"(written|stopping)"' job.json; then cat compose.yaml.previous >/kaeso/compose.yaml || exit 1; fi
-rm -f job.json /maintenance/active"#;
+rm -f job.json"#;
+const FLAG: &str = "/maintenance/active";
 
 pub(super) fn starts_last(service: &str) -> bool {
     ITS_OWN.contains(&service)
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Job {
+pub(super) struct Job {
     id: String,
-    to: String,
+    pub(super) to: String,
     state: String,
     step: String,
+    keeps_data: bool,
 }
 
 impl Job {
     fn running(&self) -> bool {
         self.state == "running"
+    }
+
+    // Its new gateway may have run: that is the step it starts in. One the updater rolled back
+    // never did.
+    pub(super) fn may_have_migrated(&self) -> bool {
+        matches!(self.step.as_str(), "migrating" | "online")
+            && !matches!(self.state.as_str(), "failed" | "rolled_back")
+            && !self.keeps_data
     }
 
     // Once the record says that the update has ended, only the updater itself is left.
@@ -103,6 +116,7 @@ fn job_in(archive: &str) -> Option<Job> {
         to: text("to"),
         state: text("state"),
         step: text("step"),
+        keeps_data: saved.get("migrates").and_then(Value::as_bool) == Some(false),
     })
 }
 
@@ -394,17 +408,17 @@ async fn forget(install: &Install) -> Outcome<docker::Ran> {
 
 // An updater that starts and finds an update unfinished finishes it or goes back to the release
 // before. After its containers were removed halfway, that would undo what the command brings up.
-async fn forget_unfinished(install: &Install) -> Outcome<()> {
+async fn forget_unfinished(install: &Install) -> Outcome<Option<Job>> {
     let volume = format!("{}_updater", install.project());
     let listed = docker::run(
         None,
         ["volume", "ls", "-q", "--filter", &format!("name={volume}")],
     )
     .await?;
-    if listed.out.lines().any(|line| line.trim() == volume) {
-        forget(install).await?;
+    if !listed.out.lines().any(|line| line.trim() == volume) {
+        return Ok(None);
     }
-    Ok(())
+    Ok(job_in(&forget(install).await?.out))
 }
 
 struct Found {
@@ -464,6 +478,8 @@ pub(super) struct Held<'a> {
     // The container this command stopped.
     stopped: Option<String>,
     listening: Option<Listening<'a>>,
+    // The updater's last update, whether or not it was set aside.
+    job: Option<Job>,
 }
 
 // Waits until the updater installs nothing any more.
@@ -499,6 +515,7 @@ impl<'a> Held<'a> {
             then,
             stopped: None,
             listening: None,
+            job: None,
         }
     }
 
@@ -510,11 +527,14 @@ impl<'a> Held<'a> {
             }
             let Some(found) = look(self.install).await? else {
                 if self.then == Then::Starts {
-                    forget_unfinished(self.install).await?;
+                    self.job = forget_unfinished(self.install).await?;
                 }
                 return Ok(watch.installed(self.ctx, None));
             };
             let job = found.job.as_ref();
+            if job.is_some() {
+                self.job = job.cloned();
+            }
             match (next(watch.seen(&found, Instant::now())), job) {
                 (Next::Wait, Some(job)) => {
                     watch.tell(self.ctx, job);
@@ -524,6 +544,11 @@ impl<'a> Held<'a> {
                     watch.started = Some(job.id.clone());
                     self.start_again(&found, job).await?;
                     watch.well = Instant::now();
+                    // It may have ended by now, and how it did is said either way.
+                    watch.waited_for.get_or_insert_with(|| Job {
+                        step: String::new(),
+                        ..job.clone()
+                    });
                 }
                 (Next::SetAside, Some(job)) => {
                     watch.set_aside = Some(job.id.clone());
@@ -539,9 +564,27 @@ impl<'a> Held<'a> {
                     }
                 }
                 (Next::Stop, _) if hold => self.stop(&found.id).await?,
-                _ => return Ok(watch.installed(self.ctx, job)),
+                _ => {
+                    if hold && self.then == Then::Starts {
+                        self.lower_flag(&found.id).await?;
+                    }
+                    return Ok(watch.installed(self.ctx, job));
+                }
             }
         }
+    }
+
+    // No update runs, so nothing else would ever take it down.
+    async fn lower_flag(&self, id: &str) -> Outcome<()> {
+        let flag = format!("{id}:{FLAG}");
+        if docker::run(None, ["cp", &flag, "-"]).await?.ok() {
+            forget(self.install).await?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn job(&self) -> Option<Job> {
+        self.job.clone()
     }
 
     async fn stop(&mut self, id: &str) -> Outcome<()> {
@@ -779,6 +822,7 @@ mod tests {
                     to: "1.4.0".to_owned(),
                     state: "running".to_owned(),
                     step: step.to_owned(),
+                    keeps_data: false,
                 }),
                 runners: Vec::new(),
             };
