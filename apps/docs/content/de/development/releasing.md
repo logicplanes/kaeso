@@ -132,7 +132,7 @@ Ein Release veröffentlicht:
 
 | Wo | Was |
 | --- | --- |
-| GitHub-Releases | `vX.Y.Z` mit seinen Notizen, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, dem Helm-Chart, den npm-Tarballs, den `.crate`-Dateien , der [App für den Mac](#die-app-für-den-mac), der [App für Windows und Linux](#die-app-für-windows-und-linux) und dem [Befehl `kaeso`](#der-befehl-kaeso) |
+| GitHub-Releases | `vX.Y.Z` mit seinen Notizen, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, dem Helm-Chart, den npm-Tarballs, den `.crate`-Dateien, den [aufgezeichneten Profilen](#das-profil-des-gateways), mit denen die Images des Gateways gebaut sind, der [App für den Mac](#die-app-für-den-mac), der [App für Windows und Linux](#die-app-für-windows-und-linux) und dem [Befehl `kaeso`](#der-befehl-kaeso) |
 | GitHub Container Registry | `kaeso-gateway`, `kaeso-console` und `kaeso-updater` für `linux/amd64` und `linux/arm64`, mit Build-Provenienz und einer Software-Stückliste (SBOM), und das Helm-Chart als `charts/kaeso` mit Build-Provenienz ([Kubernetes](../self-hosting/platforms/kubernetes.md)) |
 | crates.io | `kaeso-kpp` und `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` und `@logicplanes/kaeso-tokens` |
@@ -145,6 +145,29 @@ Images bekommen die Version als Tag und bei stabilen Releases außerdem `MAJOR.M
 ### Saubere Builds
 
 Release-Jobs stellen keinen Cache wieder her, den ein anderer Lauf geschrieben haben könnte. Die Images bauen mit `no-cache`, pnpm und Cargo beginnen mit einem leeren Speicher; die App für Windows und Linux baut die UI-Bibliothek selbst, statt sie wiederherzustellen. `scripts/release-caches.test.mjs` prüft das für jeden Release-Job. Die npm-Pakete werden aus einer Installation ohne Lifecycle-Skripte gepackt. Der Job **crates.io build** packt und kompiliert `kaeso-kpp` und `kaeso-codecs` ohne Veröffentlichungstoken. Erst der Job **crates.io** hält das Token und lädt sie mit `cargo publish --no-verify` hoch, sodass er kein Build-Skript ausführt.
+
+### Das Profil des Gateways
+
+Die Images `kaeso-gateway` eines Releases werden mit einem aufgezeichneten Profil gebaut (profilgesteuerte Optimierung): Der Compiler erfährt aus einem Lauf, welchen Code Anfragen durchlaufen, und legt ihn entsprechend im Programm ab. Was Kaeso tut, bleibt gleich. Jeder andere Build, etwa `docker build` aus einem Checkout oder die Images eines Pull Requests, kommt ohne Profil aus.
+
+- **Für jedes Release aufgezeichnet.** Ein Profil passt nur zu dem Quellcode, der Version, dem Compiler und der Architektur, mit denen es aufgezeichnet wurde. Deshalb liegt keines im Repository. Die Jobs **Gateway profile** zeichnen je eines nativ auf amd64 und auf arm64 auf, neben **Checks**, und ohne sie wird nichts getaggt.
+- **Die Aufzeichnung.** `scripts/record-gateway-profile.sh` baut ein Gateway, das mitzählt, was es ausführt, stellt es vor den Mock-Anbieter und schickt ihm die Anfragen aus `crates/kaeso-bench/src/workload.rs`: OpenAI Chat Completions, OpenAI Responses, Anthropic Messages und Gemini mit und ohne Streaming, Übersetzungen zwischen ihnen, Tool-Aufrufe, lange Sitzungen, Embeddings, Sprachausgabe, Alias-Routen, Limits, Guardrails und das MCP-Portal, mit Anfrageprotokollen und TLS zum Anbieter und noch einmal ohne beides. Sie bricht bei der ersten fehlgeschlagenen Anfrage ab, und auch dann, wenn ein Guardrail, die Maskierung, der MCP-Server oder das Anfrageprotokoll nichts davon gesehen hat. Einige Arten wie Reranking und Bilder fehlen mit Absicht: An ihnen prüft der nächtliche Probelauf, dass Anfragen, die in der Aufzeichnung nicht vorkamen, nicht langsamer werden. Die Jobs bekommen keine Secrets und dürfen nichts schreiben, und das Netzwerk des aufgezeichneten Gateways hat keinen Weg nach außen.
+- **Ein Profil, das nicht passt, hält das Release an.** Der Compiler selbst warnt nur. `deploy/gateway-profile.sh` lehnt ein fehlendes oder leeres Profil ab, eines mit einer anderen Prüfsumme und eines, das für einen anderen Quellcode, Compiler, eine andere Architektur oder ein anderes Cargo-Profil aufgezeichnet wurde. Nach dem Build lehnt es das Gateway ab, wenn der Compiler nicht mindestens 95 % der Funktionen gefunden hat, die in der Aufzeichnung liefen.
+- **Jede Nacht ausprobiert.** Der Workflow **Gateway trial** macht all das auf beiden Architekturen, ohne etwas zu veröffentlichen, vergleicht das Gateway mit einem ohne Profil gebauten und führt die End-to-End-Tests gegen sein Image aus. Er läuft auch bei Pull Requests, die die Aufzeichnung oder den Bau der Images ändern, und `gh workflow run gateway-trial.yml --ref dev` startet ihn von Hand.
+
+Ein Release enthält beide Profile als `kaeso-gateway-profile-amd64.tar.zst` und `kaeso-gateway-profile-arm64.tar.zst`, jeweils mit einer `gateway-profile.txt`, die Quellcode, Compiler und SHA-256 nennt. Damit können Sie das Image des Releases selbst bauen:
+
+```bash
+tag=v0.2.0 arch=amd64
+git clone --depth 1 --branch "$tag" https://github.com/logicplanes/kaeso.git
+cd kaeso
+gh release download "$tag" --repo logicplanes/kaeso --pattern "kaeso-gateway-profile-$arch.tar.zst"
+tar --zstd -xf "kaeso-gateway-profile-$arch.tar.zst"
+docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
+  --build-arg VERSION="${tag#v}" --build-arg PROFILE=dist \
+  --build-arg PGO="$(sed -n 's/^sha256=//p' "gateway-profile-$arch/gateway-profile.txt")" \
+  --build-context profile="gateway-profile-$arch" .
+```
 
 ### Commits und Attestierungen
 

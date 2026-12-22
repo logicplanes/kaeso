@@ -3376,6 +3376,7 @@ dependencies = [
  "sha2 0.11.3",
  "sqlx",
  "tokio",
+ "tokio-rustls",
  "url",
  "uuid",
  "xml-sec",

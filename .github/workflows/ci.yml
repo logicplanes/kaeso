@@ -721,6 +721,10 @@ jobs:
         run: |
           set -o pipefail
           target/debug/kaeso-instance openapi | diff - openapi.json
+      # A release records its gateway's profile with these requests, and stops when one fails.
+      - name: The gateway answers every request its profile is recorded with
+        if: ${{ !cancelled() }}
+        run: cargo run --locked -p kaeso-bench --no-default-features -- record --gateway target/debug/kaeso-instance --requests 32 --out "$RUNNER_TEMP/recording"
       - if: ${{ !cancelled() }}
         run: pytest -q --durations=15 e2e/sdk
       - if: ${{ !cancelled() }}

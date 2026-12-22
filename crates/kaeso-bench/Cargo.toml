@@ -9,11 +9,16 @@ repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
+# Without it, `record` and `compare` build in a fraction of the time: they run a gateway that is built already.
+[features]
+default = ["gateway"]
+gateway = ["dep:kaeso-server", "dep:kaeso-core", "dep:kaeso-kpp"]
+
 [dependencies]
 mimalloc.workspace = true
-kaeso-server.workspace = true
-kaeso-core.workspace = true
-kaeso-kpp.workspace = true
+kaeso-server = { workspace = true, optional = true }
+kaeso-core = { workspace = true, optional = true }
+kaeso-kpp = { workspace = true, optional = true }
 kaeso-testkit.workspace = true
 tokio = { workspace = true, features = ["process"] }
 hyper = { workspace = true, features = ["client"] }

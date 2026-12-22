@@ -132,7 +132,7 @@ A release publishes:
 
 | Where | What |
 | --- | --- |
-| GitHub releases | `vX.Y.Z` with its notes, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, the Helm chart, the npm tarballs, the `.crate` files , the [app for Mac](#the-app-for-mac), the [app for Windows and Linux](#the-app-for-windows-and-linux) and the [`kaeso` command](#the-kaeso-command) |
+| GitHub releases | `vX.Y.Z` with its notes, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, the Helm chart, the npm tarballs, the `.crate` files, the [recorded profiles](#the-gateways-profile) the gateway's images are built with, the [app for Mac](#the-app-for-mac), the [app for Windows and Linux](#the-app-for-windows-and-linux) and the [`kaeso` command](#the-kaeso-command) |
 | GitHub Container Registry | `kaeso-gateway`, `kaeso-console` and `kaeso-updater` for `linux/amd64` and `linux/arm64`, with build provenance and a software bill of materials, and the Helm chart as `charts/kaeso` with build provenance ([Kubernetes](../self-hosting/platforms/kubernetes.md)) |
 | crates.io | `kaeso-kpp` and `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` and `@logicplanes/kaeso-tokens` |
@@ -145,6 +145,29 @@ Images are tagged with the version and, for stable releases, with `MAJOR.MINOR`,
 ### Clean builds
 
 Release jobs restore no cache that another run could have written. The images build with `no-cache`, and pnpm and Cargo start from an empty store; the app for Windows and Linux builds the UI library itself instead of restoring it. `scripts/release-caches.test.mjs` checks every release job for this. The npm packages are packed from an install without lifecycle scripts. The **crates.io build** job packages and compiles `kaeso-kpp` and `kaeso-codecs` without a publishing token. The **crates.io** job then holds the token and uploads them with `cargo publish --no-verify`, so it runs no build script.
+
+### The gateway's profile
+
+The released `kaeso-gateway` images are built with a recorded profile (profile-guided optimization): the compiler learns from a run which code requests go through, and places and inlines it accordingly. What Kaeso does stays the same. Every other build, such as `docker build` from a checkout or a pull request's images, does without one.
+
+- **Recorded for each release.** A profile fits only the source, the version, the compiler and the architecture it was recorded with, so none is kept in the repository. The **Gateway profile** jobs record one natively on amd64 and on arm64, beside **Checks**, and nothing is tagged without them.
+- **The recording.** `scripts/record-gateway-profile.sh` builds a gateway that counts what it runs, puts it in front of the mock provider and sends it the requests in `crates/kaeso-bench/src/workload.rs`: OpenAI Chat Completions, OpenAI Responses, Anthropic Messages and Gemini with and without streaming, translations between them, tool calls, long sessions, embeddings, speech, alias routes, limits, guardrails and the MCP portal, with request logs and TLS to the provider and again without either. It stops at the first request that fails, and when a guardrail, masking, the MCP server or the request log saw nothing of them. A few kinds, such as reranking and images, are left out on purpose: the nightly trial uses them to check that requests the recording never saw don't get slower. The jobs get no secrets and can write nothing, and the recorded gateway's network has no way out.
+- **A profile that doesn't fit stops the release.** The compiler itself only warns. `deploy/gateway-profile.sh` refuses a missing or empty profile, one with another checksum, and one recorded for another source, compiler, architecture or Cargo profile. After the build, it refuses the gateway unless the compiler found at least 95% of the functions the recording ran.
+- **Tried every night.** The **Gateway trial** workflow does all of this on both architectures without publishing anything, compares the gateway with one built without a profile, and runs the end-to-end tests against its image. Pull requests that change the recording or how the images are built run it too, and `gh workflow run gateway-trial.yml --ref dev` starts it by hand.
+
+A release carries both profiles as `kaeso-gateway-profile-amd64.tar.zst` and `kaeso-gateway-profile-arm64.tar.zst`, each with a `gateway-profile.txt` that names its source, compiler and SHA-256. With one, you can build the release's image yourself:
+
+```bash
+tag=v0.2.0 arch=amd64
+git clone --depth 1 --branch "$tag" https://github.com/logicplanes/kaeso.git
+cd kaeso
+gh release download "$tag" --repo logicplanes/kaeso --pattern "kaeso-gateway-profile-$arch.tar.zst"
+tar --zstd -xf "kaeso-gateway-profile-$arch.tar.zst"
+docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
+  --build-arg VERSION="${tag#v}" --build-arg PROFILE=dist \
+  --build-arg PGO="$(sed -n 's/^sha256=//p' "gateway-profile-$arch/gateway-profile.txt")" \
+  --build-context profile="gateway-profile-$arch" .
+```
 
 ### Commits and attestations
 

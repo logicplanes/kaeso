@@ -195,6 +195,7 @@ async fn stream(target: &Target, spec: &Spec, load: &Load, run: &mut Run) -> cra
             origin: None,
             cookie: None,
             body: Some(spec.body()),
+            headers: &[],
         })
         .await?;
     drop(permit);

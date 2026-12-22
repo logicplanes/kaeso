@@ -56,13 +56,11 @@ def stop(process: subprocess.Popen) -> None:
 
 @pytest.fixture(scope="session")
 def gateway():
-    subprocess.run(
-        ["cargo", "build", "--quiet", "-p", "kaeso-instance", "-p", "kaeso-testkit", "--bins"],
-        cwd=ROOT,
-        check=True,
-    )
+    built = os.environ.get("KAESO_TEST_GATEWAY_BINARY")
+    packages = ["-p", "kaeso-testkit"] if built else ["-p", "kaeso-instance", "-p", "kaeso-testkit"]
+    subprocess.run(["cargo", "build", "--quiet", *packages, "--bins"], cwd=ROOT, check=True)
     LOGS.mkdir(parents=True, exist_ok=True)
-    testkit, kaeso = str(BIN / "kaeso-testkit"), str(BIN / "kaeso-instance")
+    testkit, kaeso = str(BIN / "kaeso-testkit"), built or str(BIN / "kaeso-instance")
     mcp_addr = f"127.0.0.1:{free_port()}"
     port = free_port()
     url = f"http://localhost:{port}"

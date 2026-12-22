@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
 use serde::Serialize;
+
+use crate::{Result, fail};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct Machine {
@@ -121,6 +124,51 @@ pub(crate) fn cpu_seconds(pid: u32) -> Option<f64> {
     ps_time_seconds(&output("ps", &["-o", "time=", "-p", &pid.to_string()])?)
 }
 
+// Finer than the clock ticks above. By thread: one that ends takes its time out of a sum.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ThreadTimes(BTreeMap<String, u64>);
+
+impl ThreadTimes {
+    pub(crate) fn of(pid: u32) -> Result<ThreadTimes> {
+        let mut times = BTreeMap::new();
+        for task in std::fs::read_dir(format!("/proc/{pid}/task"))? {
+            let task = task?;
+            let Ok(text) = std::fs::read_to_string(task.path().join("schedstat")) else {
+                continue;
+            };
+            if let Some(Ok(nanoseconds)) = text.split_whitespace().next().map(str::parse) {
+                times.insert(task.file_name().to_string_lossy().into_owned(), nanoseconds);
+            }
+        }
+        if times.values().all(|t| *t == 0) {
+            return Err(fail("this system doesn't tell the CPU time of threads"));
+        }
+        Ok(ThreadTimes(times))
+    }
+
+    pub(crate) fn microseconds_since(&self, before: &ThreadTimes) -> f64 {
+        let nanoseconds: u64 = self
+            .0
+            .iter()
+            .map(|(id, t)| t.saturating_sub(before.0.get(id).copied().unwrap_or(0)))
+            .sum();
+        nanoseconds as f64 / 1000.0
+    }
+}
+
+pub(crate) fn peak_rss_bytes(pid: u32) -> Option<u64> {
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    let kib: u64 = status
+        .lines()
+        .find_map(|l| l.strip_prefix("VmHWM:"))?
+        .trim()
+        .trim_end_matches("kB")
+        .trim()
+        .parse()
+        .ok()?;
+    Some(kib * 1024)
+}
+
 // Fields 14 and 15 of /proc/<pid>/stat count clock ticks, which Linux reports in USER_HZ, a
 // fixed 100 per second on every architecture (proc(5)).
 fn proc_stat_seconds(stat: &str) -> Option<f64> {
@@ -157,6 +205,16 @@ mod tests {
         let stat = "42 (kaeso bench) S 1 42 42 0 -1 4194304 1 0 0 0 250 50 0 0 20 0 9 0 1 1 1";
         assert_eq!(proc_stat_seconds(stat), Some(3.0));
         assert!(cpu_seconds(std::process::id()).is_some());
+    }
+
+    #[test]
+    fn a_thread_that_ended_takes_nothing_from_the_others() {
+        let at = |times: &[(&str, u64)]| {
+            ThreadTimes(times.iter().map(|(id, t)| ((*id).to_owned(), *t)).collect())
+        };
+        let before = at(&[("1", 5_000), ("2", 90_000)]);
+        let after = at(&[("1", 9_000), ("3", 2_000)]);
+        assert!((after.microseconds_since(&before) - 6.0).abs() < 1e-9);
     }
 
     #[test]

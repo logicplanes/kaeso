@@ -47,8 +47,8 @@ function scripts() {
   return found;
 }
 
-// The commands of a script, with what only prepares them taken off: variables set before them, env, sudo, a !, and a
-// cargo toolchain or global flag.
+// The commands of a script, with what only prepares them taken off: variables set before them, env, sudo, a !, a cargo
+// toolchain or global flag, and the script the gateway's image runs cargo with.
 function commands(text) {
   return text
     .split(/\n|&&|\|\||;|\||\$\(|`|\(|\)|\bthen\b|\bdo\b/)
@@ -56,6 +56,7 @@ function commands(text) {
       part
         .trim()
         .replace(/^(?:!\s*|if\s+!?\s*|env\s+|sudo\s+|(?:[A-Z_][A-Z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+))+/, "")
+        .replace(/^gateway-profile\s+(?=cargo\s)/, "")
         .replace(/^(\S*\/)?(cargo)\s+(?:\+\S+\s+|-q\s+|--quiet\s+|--color\s+\S+\s+)*/, "cargo ")
         .replace(/^(\S*\/)?(python3?)\s+-m\s+pip\b/, "pip")
         .replace(/^(\S*\/)?(pip3?|uv pip)\b/, "pip"),
@@ -97,6 +98,7 @@ test("the check finds an unlocked command wherever it is written", () => {
     "if ! cargo clippy --workspace; then exit 1; fi",
     "cargo -q build",
     "cargo install cargo-chef",
+    "gateway-profile cargo build -p kaeso",
     "pnpm install",
     "pnpm --filter kaeso-console install",
     "python -m pip install -r e2e/requirements.txt",

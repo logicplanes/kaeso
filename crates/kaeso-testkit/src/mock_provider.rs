@@ -1,6 +1,7 @@
 mod synth;
 
 use std::collections::{HashMap, VecDeque};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -189,49 +190,8 @@ impl MockProvider {
     }
 
     pub async fn start_on(addr: &str) -> MockProvider {
-        let shared = Arc::new(Shared::default());
-        let ctx = Ctx {
-            shared: shared.clone(),
-            fixtures: kpp_fixtures(),
-        };
-        let listener = tokio::net::TcpListener::bind(addr)
-            .await
-            .unwrap_or_else(|e| panic!("cannot bind the mock provider: {e}"));
-        let addr = listener
-            .local_addr()
-            .unwrap_or_else(|e| panic!("mock provider address: {e}"));
-        let app = Router::new()
-            .route("/__mock/received", axum::routing::get(control_received))
-            .route("/__mock/streams", axum::routing::get(control_streams))
-            .route("/__mock/reset", axum::routing::post(control_reset))
-            .route(
-                "/v1/text-to-speech/{voice}/stream-input",
-                axum::routing::get(crate::mock_realtime::socket),
-            )
-            .route(
-                "/v1/text-to-speech/{voice}/multi-stream-input",
-                axum::routing::get(crate::mock_realtime::socket),
-            )
-            .route(
-                "/v1/text-to-dialogue/stream-input",
-                axum::routing::get(crate::mock_realtime::socket),
-            )
-            .route(
-                "/v1/text-to-dialogue/multi-stream-input",
-                axum::routing::get(crate::mock_realtime::socket),
-            )
-            .route(
-                "/v1/speech-to-text/realtime",
-                axum::routing::get(crate::mock_realtime::socket),
-            )
-            .route(
-                "/v1/realtime",
-                axum::routing::get(crate::mock_realtime::openai_socket),
-            )
-            .fallback(handle)
-            // Anthropic takes request bodies up to 32 MB, more than axum's default.
-            .layer(axum::extract::DefaultBodyLimit::max(64 << 20))
-            .with_state(ctx);
+        let (listener, addr) = listen(addr).await;
+        let (app, shared) = app();
         tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
         });
@@ -239,6 +199,22 @@ impl MockProvider {
             base_url: format!("http://{addr}"),
             shared,
         }
+    }
+
+    /// Over TLS with HTTP/2, as providers answer, at `https://localhost`. Returns the certificate
+    /// a client has to trust, as PEM.
+    pub async fn start_with_tls() -> (MockProvider, String) {
+        let (listener, addr) = listen("127.0.0.1:0").await;
+        let (listener, certificate) = crate::tls::TlsListener::new(listener);
+        let (app, shared) = app();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        let mock = MockProvider {
+            base_url: format!("https://localhost:{}", addr.port()),
+            shared,
+        };
+        (mock, certificate)
     }
 
     pub fn received(&self) -> Vec<Received> {
@@ -320,6 +296,57 @@ impl MockProvider {
             self.shared.streams_dropped.load(Ordering::SeqCst),
         )
     }
+}
+
+async fn listen(addr: &str) -> (tokio::net::TcpListener, SocketAddr) {
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .unwrap_or_else(|e| panic!("cannot bind the mock provider: {e}"));
+    let addr = listener
+        .local_addr()
+        .unwrap_or_else(|e| panic!("mock provider address: {e}"));
+    (listener, addr)
+}
+
+fn app() -> (Router, Arc<Shared>) {
+    let shared = Arc::new(Shared::default());
+    let ctx = Ctx {
+        shared: shared.clone(),
+        fixtures: kpp_fixtures(),
+    };
+    let app = Router::new()
+        .route("/__mock/received", axum::routing::get(control_received))
+        .route("/__mock/streams", axum::routing::get(control_streams))
+        .route("/__mock/reset", axum::routing::post(control_reset))
+        .route(
+            "/v1/text-to-speech/{voice}/stream-input",
+            axum::routing::get(crate::mock_realtime::socket),
+        )
+        .route(
+            "/v1/text-to-speech/{voice}/multi-stream-input",
+            axum::routing::get(crate::mock_realtime::socket),
+        )
+        .route(
+            "/v1/text-to-dialogue/stream-input",
+            axum::routing::get(crate::mock_realtime::socket),
+        )
+        .route(
+            "/v1/text-to-dialogue/multi-stream-input",
+            axum::routing::get(crate::mock_realtime::socket),
+        )
+        .route(
+            "/v1/speech-to-text/realtime",
+            axum::routing::get(crate::mock_realtime::socket),
+        )
+        .route(
+            "/v1/realtime",
+            axum::routing::get(crate::mock_realtime::openai_socket),
+        )
+        .fallback(handle)
+        // Anthropic takes request bodies up to 32 MB, more than axum's default.
+        .layer(axum::extract::DefaultBodyLimit::max(64 << 20))
+        .with_state(ctx);
+    (app, shared)
 }
 
 pub fn kpp_fixtures() -> PathBuf {

@@ -118,6 +118,18 @@ A run fails, and the command exits with an error, when a check fails. The checks
 
 `cargo coverage-gateway` runs the benchmark with `--smoke` (`crates/kaeso-bench/tests/smoke.rs`), so CI runs every scenario at small sizes on every change to the gateway.
 
+## Compare two builds
+
+`compare` measures two built gateways against each other, such as one with a change and one without. It runs both in shuffled order, round after round, on fresh databases, with request logs off, with them on, and with TLS to the provider:
+
+```bash
+cargo run --release -p kaeso-bench --no-default-features -- compare \
+  --baseline ./before/kaeso-instance --candidate ./after/kaeso-instance \
+  --rounds 10 --out target/compare
+```
+
+`compare.md` and `compare.json` in the output folder hold, for each setup, the requests a second and the CPU per request at 64 clients, what Kaeso adds at the median and the 99th percentile at 16 clients, the CPU of every kind of request, and the peak memory. Each difference is the mean over the rounds with its 99% interval; one whose interval includes zero is no difference. `--gateway-cpus 0,1` keeps the gateway on its own CPUs, and `--expect-faster` fails unless the candidate takes less CPU per request at 64 clients in each setup, and when any kind of request takes more in all three. The nightly **Gateway trial** compares the gateway built with a [recorded profile](releasing.md#the-gateways-profile) this way.
+
 ## Release benchmark
 
 Every stable release is benchmarked against the stable release before it, on a DigitalOcean droplet made for the run and destroyed afterwards. The results are in the [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) repository: `X.Y.Z/benchmark.json` and `X.Y.Z/benchmark.md` for each version, and a table of every version in its README.

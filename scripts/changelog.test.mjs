@@ -799,6 +799,6 @@ test("Prepare shows the written section and the GitHub release in its summary, b
   assert.match(prepare, /continue-on-error: true\n {8}with:\n {10}name: release-brief/);
   assert.doesNotMatch(prepare, /\n {4}environment:/);
   const tag = workflow.slice(workflow.indexOf("\n  tag:"), workflow.indexOf("\n  sync:"));
-  assert.match(tag, /\n {4}needs: \[validate, prepare, versions, checks\]\n/);
+  assert.match(tag, /\n {4}needs: \[validate, prepare, versions, checks, gateway-profile\]\n/);
   assert.match(tag, /\n {4}environment: release\n/);
 });
