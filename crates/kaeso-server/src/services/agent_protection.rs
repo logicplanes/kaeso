@@ -11,6 +11,7 @@ use kaeso_store::valkey::Valkey;
 use redis::Script;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -100,18 +101,31 @@ impl Hold {
 
 /// The held sessions, in memory on every gateway: a request reads them without a round trip.
 /// Valkey keeps them in one hash; a change is published on the invalidation channel, and every
-/// gateway reads the whole hash again when it (re)subscribes and every `RELOAD_EVERY`.
+/// gateway reads the whole hash again when it (re)subscribes, every `RELOAD_EVERY` and soon after
+/// a read that failed.
 #[derive(Debug, Default)]
 pub struct Stops {
     held: RwLock<HashMap<String, Hold>>,
+    // Counts the changes to single holds, under the lock on `held`: a read of all of them that
+    // began before one may be older than it.
+    changes: AtomicU64,
     running: Running,
+    // A read of the holds failed or came too late, so `spawn_reload` reads them all again soon.
+    missed: Notify,
 }
 
 // The requests running on this gateway in each session a person may stop, by the session's key in
 // its project, so a stop ends them wherever they run. Only requests in a session register, each
 // under one of 16 locks picked by the key.
-// Each session's running requests, by an id per request and its token.
-type Shard = HashMap<String, Vec<(u64, CancellationToken)>>;
+type Shard = HashMap<String, Vec<Entry>>;
+
+#[derive(Debug)]
+struct Entry {
+    id: u64,
+    cut: CancellationToken,
+    // The stop that ended the request, which its reply names even once the stop is lifted or over.
+    by: Option<Arc<Hold>>,
+}
 
 #[derive(Debug, Default)]
 struct Running {
@@ -134,9 +148,17 @@ impl Running {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn cut(&self, key: &str) {
-        let tokens = self.shard(key).remove(key).unwrap_or_default();
-        for (_, t) in tokens {
+    fn cut(&self, key: &str, hold: &Hold) {
+        let mut ended = Vec::new();
+        if let Some(list) = self.shard(key).get_mut(key) {
+            let by = Arc::new(hold.clone());
+            for e in list.iter_mut().filter(|e| e.by.is_none()) {
+                e.by = Some(by.clone());
+                ended.push(e.cut.clone());
+            }
+        }
+        // Outside the lock, which the requests take as they end.
+        for t in ended {
             t.cancel();
         }
     }
@@ -151,11 +173,25 @@ pub struct InSession {
     id: u64,
 }
 
+impl InSession {
+    /// The stop that ended the request, if one did.
+    pub fn stopped(&self) -> Option<Arc<Hold>> {
+        self.stops
+            .running
+            .shard(self.key.as_str())
+            .get(self.key.as_str())?
+            .iter()
+            .find(|e| e.id == self.id)?
+            .by
+            .clone()
+    }
+}
+
 impl Drop for InSession {
     fn drop(&mut self) {
         let mut map = self.stops.running.shard(self.key.as_str());
         if let Some(list) = map.get_mut(self.key.as_str()) {
-            list.retain(|(id, _)| *id != self.id);
+            list.retain(|e| e.id != self.id);
             if list.is_empty() {
                 map.remove(self.key.as_str());
             }
@@ -171,7 +207,11 @@ pub fn running(stops: &Arc<Stops>, key: &SessionKey, cut: &CancellationToken) ->
         .shard(key.as_str())
         .entry(key.as_str().to_owned())
         .or_default()
-        .push((id, cut.clone()));
+        .push(Entry {
+            id,
+            cut: cut.clone(),
+            by: None,
+        });
     InSession {
         stops: stops.clone(),
         key: key.clone(),
@@ -180,6 +220,8 @@ pub fn running(stops: &Arc<Stops>, key: &SessionKey, cut: &CancellationToken) ->
 }
 
 pub const RELOAD_EVERY: Duration = Duration::from_secs(15);
+// How long after a failed read the holds are read again.
+const RETRY_AFTER: Duration = Duration::from_secs(1);
 const HELD: &str = "astop";
 const DELETE_IF_SAME: &str = "if redis.call('HGET', KEYS[1], ARGV[1]) == ARGV[2] then return redis.call('HDEL', KEYS[1], ARGV[1]) end return 0";
 
@@ -201,71 +243,89 @@ impl Stops {
     }
 
     fn put(&self, key: &str, hold: Option<Hold>, now: i64) {
-        let stops = hold
+        let stop = hold
             .as_ref()
-            .is_some_and(|h| h.ends_running() && !h.over(now));
+            .filter(|h| h.ends_running() && !h.over(now))
+            .cloned();
         {
             let mut held = self.held.write().unwrap_or_else(PoisonError::into_inner);
+            self.changes.fetch_add(1, Ordering::Relaxed);
             match hold {
                 Some(h) => held.insert(key.to_owned(), h),
                 None => held.remove(key),
             };
         }
-        if stops {
-            self.running.cut(key);
+        if let Some(stop) = stop {
+            self.running.cut(key, &stop);
         }
     }
 
-    /// Reads one session's hold again, after another gateway changed it. The time is read once
-    /// Valkey has answered: a stop that ended while the read was under way must not end a request
-    /// that started after it, which would then find no stop to answer with.
+    /// Reads one session's hold again, after another gateway changed it. A read that fails says
+    /// nothing about the hold, so the one known here stays and all are read again soon. The time
+    /// is read after Valkey has answered: a stop that ended while the read was under way must not
+    /// end a request that started after it.
     pub async fn reload(&self, valkey: &Valkey, key: &str, clock: &dyn Clock) {
         let mut conn = valkey.conn();
-        let read: Result<Option<String>, _> = tokio::time::timeout(
+        let read: Result<redis::RedisResult<Option<String>>, _> = tokio::time::timeout(
             VALKEY_DEADLINE,
             redis::cmd("HGET")
                 .arg(valkey.key(HELD))
                 .arg(key)
                 .query_async(&mut conn),
         )
-        .await
-        .unwrap_or(Ok(None));
-        if let Ok(found) = read {
-            let now = clock.now().unix_timestamp();
-            self.put(key, found.and_then(|j| serde_json::from_str(&j).ok()), now);
-        }
+        .await;
+        let Ok(Ok(found)) = read else {
+            self.unread();
+            return;
+        };
+        let now = clock.now().unix_timestamp();
+        self.put(key, found.and_then(|j| serde_json::from_str(&j).ok()), now);
     }
 
-    /// Reads every hold again, with the time read once Valkey has answered, as [`Stops::reload`].
+    fn unread(&self) {
+        metrics::counter!(crate::metrics::VALKEY_FAILURES, "operation" => "session_stops")
+            .increment(1);
+        self.missed.notify_one();
+    }
+
+    /// Reads every hold again; a failed read and the time are handled as in [`Stops::reload`].
+    /// When a hold changed here meanwhile, what was read may be older, so it is read again soon.
     pub async fn reload_all(&self, valkey: &Valkey, clock: &dyn Clock) {
+        let before = self.changes.load(Ordering::Relaxed);
         let mut conn = valkey.conn();
-        let read: Result<HashMap<String, String>, _> = match tokio::time::timeout(
+        let read: Result<redis::RedisResult<HashMap<String, String>>, _> = tokio::time::timeout(
             VALKEY_DEADLINE,
             redis::cmd("HGETALL")
                 .arg(valkey.key(HELD))
                 .query_async(&mut conn),
         )
-        .await
-        {
-            Ok(r) => r,
-            Err(_) => return,
+        .await;
+        let Ok(Ok(all)) = read else {
+            self.unread();
+            return;
         };
-        let Ok(all) = read else { return };
         let now = clock.now().unix_timestamp();
         let fresh: HashMap<String, Hold> = all
             .into_iter()
             .filter_map(|(k, v)| Some((k, serde_json::from_str(&v).ok()?)))
             .collect();
-        let stopped: Vec<String> = fresh
+        let stopped: Vec<(String, Hold)> = fresh
             .iter()
             .filter(|(_, h)| h.ends_running() && !h.over(now))
-            .map(|(k, _)| k.clone())
+            .map(|(k, h)| (k.clone(), h.clone()))
             .collect();
-        *self.held.write().unwrap_or_else(PoisonError::into_inner) = fresh;
+        {
+            let mut held = self.held.write().unwrap_or_else(PoisonError::into_inner);
+            if self.changes.load(Ordering::Relaxed) != before {
+                self.missed.notify_one();
+                return;
+            }
+            *held = fresh;
+        }
         // A stop this gateway didn't hear of ends its requests now; for one it heard of, there
         // are none left to end.
-        for k in stopped {
-            self.running.cut(&k);
+        for (k, h) in stopped {
+            self.running.cut(&k, &h);
         }
     }
 
@@ -316,18 +376,22 @@ impl Stops {
     }
 }
 
-/// Reads the holds again every `RELOAD_EVERY`, in case a change wasn't heard, and drops those
-/// that ended.
+/// Reads the holds again every `RELOAD_EVERY`, in case a change wasn't heard, and soon after a
+/// read that failed, and drops those that ended.
 pub fn spawn_reload(state: AppState, shutdown: tokio_util::sync::CancellationToken) {
     tokio::spawn(async move {
         let mut every = tokio::time::interval(RELOAD_EVERY);
         every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let stops = &state.caches.stops;
         loop {
             tokio::select! {
                 () = shutdown.cancelled() => return,
                 _ = every.tick() => {}
+                () = async {
+                    stops.missed.notified().await;
+                    tokio::time::sleep(RETRY_AFTER).await;
+                } => {}
             }
-            let stops = &state.caches.stops;
             stops.reload_all(&state.valkey, &*state.clock).await;
             for (k, json) in stops.ended(state.clock.now().unix_timestamp()) {
                 let mut conn = state.valkey.conn();

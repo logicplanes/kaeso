@@ -604,3 +604,234 @@ async fn a_stop_heard_of_after_it_ended_leaves_a_later_request_of_the_session_al
     let (status, body) = later.await.unwrap();
     assert_eq!(status, StatusCode::OK, "{body}");
 }
+
+fn in_project(env: &Env, session: &str) -> kaeso_core::limits::SessionKey {
+    kaeso_core::limits::SessionKey::in_project(common::uuid(&env.project), session)
+}
+
+// A Valkey that takes connections and never answers, as while one fails over.
+async fn silent_valkey() -> (kaeso_store::valkey::Valkey, tokio::net::TcpListener) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("redis://{}", listener.local_addr().unwrap());
+    let valkey = kaeso_store::valkey::Valkey::new(&url.into(), "kaeso-test:", None).unwrap();
+    (valkey, listener)
+}
+
+#[tokio::test]
+async fn a_stop_holds_when_valkey_does_not_answer_the_gateway_reading_it_again() {
+    let env = with_request_log().await;
+    assert_eq!(
+        hi(&env.app, &env, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let (silent, _listener) = silent_valkey().await;
+    let state = &env.app.state;
+    let key = in_project(&env, SESSION);
+    state
+        .caches
+        .stops
+        .reload(&silent, key.as_str(), &*state.clock)
+        .await;
+    let refused = hi(&env.app, &env, Some(SESSION)).await;
+    assert_eq!(refused.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(refused.json()["error"]["message"], STOPPED);
+}
+
+#[tokio::test]
+async fn a_stop_a_gateway_could_not_read_reaches_it_soon_after() {
+    use kaeso_server::services::agent_protection::{Hold, Why, spawn_reload};
+    let env = common::v1::env(None, None).await;
+    let state = &env.app.state;
+    let project = common::uuid(&env.project);
+    // Stored without a word to the gateways, as when its news comes while Valkey doesn't answer.
+    let store = async |session: &str| {
+        let hold = Hold {
+            org: project,
+            project,
+            session: session.to_owned(),
+            action: kaeso_core::agent_protection::Action::Stop,
+            until: None,
+            says_until: false,
+            delay: 0,
+            why: Why::Person {
+                user: project,
+                name: "Owner".to_owned(),
+            },
+            at: 0,
+        };
+        let _: i64 = redis::cmd("HSET")
+            .arg(state.valkey.key("astop"))
+            .arg(in_project(&env, session).as_str())
+            .arg(serde_json::to_string(&hold).unwrap())
+            .query_async(&mut state.valkey.conn())
+            .await
+            .unwrap();
+    };
+    let knows = async |session: &str, within: Duration| {
+        let key = in_project(&env, session);
+        tokio::time::timeout(within, async {
+            while state.caches.stops.get(&key, 0).is_none() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .is_ok()
+    };
+    store(OTHER).await;
+    let shutdown = tokio_util::sync::CancellationToken::new();
+    let _end = shutdown.clone().drop_guard();
+    spawn_reload(state.clone(), shutdown);
+    assert!(knows(OTHER, Duration::from_secs(10)).await);
+
+    // The next regular read is 15 seconds after that one.
+    store(SESSION).await;
+    let (silent, _listener) = silent_valkey().await;
+    state
+        .caches
+        .stops
+        .reload(&silent, in_project(&env, SESSION).as_str(), &*state.clock)
+        .await;
+    assert!(knows(SESSION, Duration::from_secs(8)).await);
+    let refused = hi(&env.app, &env, Some(SESSION)).await;
+    assert_eq!(refused.status, StatusCode::TOO_MANY_REQUESTS);
+
+    // A read of all stops that fails is made up for as soon.
+    store("a third session").await;
+    state.caches.stops.reload_all(&silent, &*state.clock).await;
+    assert!(knows("a third session", Duration::from_secs(5)).await);
+}
+
+#[tokio::test]
+async fn a_request_a_stop_ended_names_the_stop_also_when_it_is_over_by_then() {
+    let env = common::v1::env(Some(Arc::new(Capture::default())), None).await;
+    let mut gate = env.mock.gate();
+    let waiting = request(&env, Some(SESSION), &format!("Hi {}", gate.marker()), false);
+    let waiting = tokio::spawn(env.app.router.clone().oneshot(waiting));
+    tokio::time::timeout(Duration::from_secs(20), gate.wait_for(1))
+        .await
+        .expect("the request reaches the provider");
+    let steps = env.mock.gate();
+    steps.step();
+    let streaming = request(
+        &env,
+        Some(SESSION),
+        &format!("Hi {}", steps.steps_marker()),
+        true,
+    );
+    let resp = env.app.router.clone().oneshot(streaming).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let mut stream = resp.into_body();
+    common::v1::read_until(&mut stream, "event: message_start").await;
+
+    // The stop's time runs out in the very step that ends the requests, before either replies.
+    let mut stopping = std::pin::pin!(stop(&env, SESSION, json!({ "minutes": 1 })));
+    let mut over = false;
+    let r = std::future::poll_fn(|cx| {
+        let polled = stopping.as_mut().poll(cx);
+        if !over && !env.app.state.caches.stops.is_empty() {
+            env.app.clock.advance(time::Duration::minutes(2));
+            over = true;
+        }
+        polled
+    })
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert!(over);
+
+    let names_it = "Session stopped: Owner stopped it; it goes on at ";
+    let resp = waiting.await.unwrap().unwrap();
+    let status = resp.status();
+    let body = resp.into_body().collect().await.unwrap().to_bytes();
+    let body = String::from_utf8_lossy(&body);
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
+    assert!(body.contains(names_it), "{body}");
+    let rest = stream.collect().await.unwrap().to_bytes();
+    let rest = String::from_utf8_lossy(&rest);
+    assert!(rest.contains("event: error"), "{rest}");
+    assert!(rest.contains(names_it), "{rest}");
+    gate.open();
+    steps.finish();
+
+    let outcomes = env.outcomes().await;
+    let ended = outcomes
+        .iter()
+        .filter(|o| o.status == 429 && o.error_kind.as_deref() == Some("session_stopped"))
+        .count();
+    assert_eq!(ended, 2, "{outcomes:?}");
+}
+
+#[tokio::test]
+async fn a_request_a_stop_ended_names_the_stop_also_when_it_is_lifted_by_then() {
+    let env = common::v1::env(None, None).await;
+    let mut gate = env.mock.gate();
+    let text = format!("Hi {}", gate.marker());
+    let mut waiting = std::pin::pin!(env.app.router.clone().oneshot(request(
+        &env,
+        Some(SESSION),
+        &text,
+        false
+    )));
+    tokio::select! {
+        resp = &mut waiting => panic!("answered early: {resp:?}"),
+        () = gate.wait_for(1) => {}
+    }
+    // Nothing runs the request until the session was stopped and goes on again.
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let r = resume(&env, SESSION).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let resp = waiting.await.unwrap();
+    let status = resp.status();
+    let body = resp.into_body().collect().await.unwrap().to_bytes();
+    let body = String::from_utf8_lossy(&body);
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
+    assert!(body.contains(STOPPED), "{body}");
+    gate.open();
+}
+
+#[tokio::test]
+async fn a_stop_holds_when_a_read_begun_before_it_comes_back_after_it() {
+    let env = common::v1::env(None, None).await;
+    let state = &env.app.state;
+    let mut reading = Box::pin(state.caches.stops.reload_all(&state.valkey, &*state.clock));
+    // Sends the read, which Valkey then answers before it knows of the stop.
+    assert!(futures::poll!(&mut reading).is_pending());
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    reading.await;
+    assert!(
+        state
+            .caches
+            .stops
+            .get(&in_project(&env, SESSION), 0)
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn the_log_names_the_stop_that_ended_a_request_whose_app_left_before_the_reply() {
+    let env = common::v1::env(Some(Arc::new(Capture::default())), None).await;
+    let mut gate = env.mock.gate();
+    let text = format!("Hi {}", gate.marker());
+    let mut waiting = Box::pin(env.app.router.clone().oneshot(request(
+        &env,
+        Some(SESSION),
+        &text,
+        false,
+    )));
+    tokio::select! {
+        resp = &mut waiting => panic!("answered early: {resp:?}"),
+        () = gate.wait_for(1) => {}
+    }
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    drop(waiting);
+    gate.open();
+    let outcomes = env.outcomes().await;
+    let ended = outcomes.first().expect("the request is logged");
+    assert_eq!(ended.status, 429);
+    assert_eq!(ended.error_kind.as_deref(), Some("session_stopped"));
+    assert_eq!(ended.error_message.as_deref(), Some(STOPPED));
+}
