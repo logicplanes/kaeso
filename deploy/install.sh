@@ -687,8 +687,8 @@ stop_container() {
 
 stop_updater() {
   held="$updater_id"
-  trap start_updater EXIT
   # A terminal that closes sends SIGHUP twice, so nothing cuts short what the first one started.
+  trap 'trap "" HUP INT TERM; start_updater' EXIT
   trap 'trap "" HUP INT TERM; exit 129' HUP
   trap 'trap "" HUP INT TERM; exit 130' INT
   trap 'trap "" HUP INT TERM; exit 143' TERM
