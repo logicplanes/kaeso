@@ -80,6 +80,8 @@ pub struct Param {
     pub to: To,
     pub required: bool,
     pub choices: &'static [&'static str],
+    // A choice only a console session can make: not offered, and answered with the page.
+    pub console: Option<(&'static str, Page)>,
     pub lookup: Option<Lookup>,
     pub also: Option<(&'static str, &'static str)>,
     // The flag that picks another path, and whether this goes with it or only without it.
@@ -100,6 +102,7 @@ impl Param {
             to,
             required: positional,
             choices: &[],
+            console: None,
             lookup: None,
             also: None,
             when: None,
@@ -221,6 +224,18 @@ impl Param {
         self
     }
 
+    pub fn in_console(mut self, choice: &'static str, path: &'static str, name: String) -> Param {
+        self.console = Some((
+            choice,
+            Page {
+                path,
+                name,
+                platform_key: false,
+            },
+        ));
+        self
+    }
+
     pub fn lookup(mut self, lookup: Lookup) -> Param {
         self.lookup = Some(lookup);
         self
@@ -323,6 +338,15 @@ pub struct Cmd {
     // A field that holds only an id, and the list its name is in: people get the name, at
     // `<field>_name`, and `--json` the answer as it came.
     pub names: Option<(&'static str, Lookup)>,
+    pub console: Option<Page>,
+}
+
+/// Where the console does what a command can't with a sign-in of `kaeso login`: such a sign-in is
+/// an agent, and some rights are never given to agents. A platform key has them.
+pub struct Page {
+    pub path: &'static str,
+    pub name: String,
+    pub platform_key: bool,
 }
 
 impl Cmd {
@@ -347,6 +371,7 @@ impl Cmd {
             body: false,
             fixed: Vec::new(),
             names: None,
+            console: None,
         }
     }
 
@@ -392,6 +417,16 @@ impl Cmd {
 
     pub fn fixed(mut self, field: &'static str, value: Value) -> Cmd {
         self.fixed.push((field, value));
+        self
+    }
+
+    /// For a command whose right no agent gets: the console's page for it.
+    pub fn in_console(mut self, path: &'static str, name: String) -> Cmd {
+        self.console = Some(Page {
+            path,
+            name,
+            platform_key: true,
+        });
         self
     }
 

@@ -13,6 +13,8 @@ use crate::i18n::tr;
 use crate::output::Reply;
 
 const METHODS: [&str; 5] = ["get", "post", "put", "patch", "delete"];
+// What the help names as examples of a path.
+pub const PATHS: [&str; 2] = ["me", "me/keys"];
 
 pub fn command() -> Command {
     cli::command(
@@ -42,9 +44,11 @@ pub fn command() -> Command {
             "path",
             tr!("PATH", "PFAD", "路径"),
             tr!(
-                "The path below /platform/v1, such as orgs or me/keys",
-                "Der Pfad unterhalb von /platform/v1, etwa orgs oder me/keys",
-                "/platform/v1 之下的路径，如 orgs 或 me/keys"
+                "The path below /platform/v1, such as {a} or {b}",
+                "Der Pfad unterhalb von /platform/v1, etwa {a} oder {b}",
+                "/platform/v1 之下的路径，如 {a} 或 {b}",
+                a = PATHS[0],
+                b = PATHS[1]
             ),
         )
         .required(true),
