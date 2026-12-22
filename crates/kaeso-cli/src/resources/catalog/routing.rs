@@ -344,9 +344,13 @@ pub fn provider_key() -> Group {
                 "api_key",
                 "google_service_account",
                 "aws_access_key",
-                "aws_role",
                 "azure_service_principal",
-            ]),
+            ])
+            .in_console(
+                "aws_role",
+                "orgs/{org}/providers",
+                t("Providers", "Anbieter", "服务商"),
+            ),
         )
         .param(
             text(

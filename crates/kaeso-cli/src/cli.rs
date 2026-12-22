@@ -373,9 +373,9 @@ pub fn build() -> Command {
         (
             TOKEN_VAR,
             tr!(
-                "An access token to use instead of the stored sign-in",
-                "Ein Zugriffstoken anstelle der gespeicherten Anmeldung",
-                "用于替代已保存登录的访问Token "
+                "An access token or a platform key to use instead of the stored sign-in",
+                "Ein Zugriffstoken oder ein Plattform-Schlüssel anstelle der gespeicherten Anmeldung",
+                "用于替代已保存登录的访问Token 或平台密钥"
             ),
         ),
         (

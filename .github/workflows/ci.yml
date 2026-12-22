@@ -73,6 +73,8 @@ jobs:
               - openapi.json
               - crates/**
               - apps/docs/content/*/concepts/supported-providers.md
+              # The command's tests check the API paths its reference names.
+              - apps/docs/content/*/cli/**
               - fuzz/**
               - e2e/**
               - deploy/compose.dev.yaml
