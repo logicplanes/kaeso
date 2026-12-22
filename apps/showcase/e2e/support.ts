@@ -105,6 +105,13 @@ export async function open(page: Page, path: string) {
   await settle(page);
 }
 
+// An installed clock also follows real time, so slow steps could outlast a delay under test: once paused, only `runFor`
+// moves it. `pauseAt` refuses a moment already past, hence the minute ahead.
+export async function holdClock(page: Page) {
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+}
+
 export async function growToContent(page: Page, width: number) {
   const height = await page.evaluate(() => document.getElementById("k-panel")?.scrollHeight ?? document.body.scrollHeight);
   await page.setViewportSize({ width, height: Math.min(height, 16000) });
