@@ -177,7 +177,7 @@ Der Updater setzt selbst zurück, wann immer das sicher geht, und legt die vorhe
 - Finden Sie mit `docker compose logs gateway` heraus, warum das neue Gateway nicht startet, beheben Sie es und laden Sie die `compose.yaml` des neuen Releases, wie unter [von Hand aktualisieren](#von-hand-aktualisieren).
 - Oder stellen Sie das Backup wieder her und führen Sie die alte Version aus, wie unter [Downgrade](#downgrade) beschrieben.
 
-Entfernen Sie danach jeden `…-previous`-Container mit `docker rm`. Solange einer existiert, startet der Updater kein weiteres Update.
+Entfernen Sie danach jeden `…-previous`-Container mit `docker rm`, oder führen Sie das Installationsskript erneut aus: Es räumt die Container auf, die ein Update zurückgelassen hat, und startet, was fehlt. Solange einer existiert, startet der Updater kein weiteres Update.
 
 ### Was der Updater darf
 
@@ -200,7 +200,7 @@ Aktualisieren Sie von Hand für eine neue Hauptversion, ein Release mit Schritte
 
 1. Lesen Sie die Release-Notizen auf Schritte, die etwas von Ihnen verlangen. Sie stehen auf der [Release-Seite](https://github.com/logicplanes/kaeso/releases) und unter **Instanz** › **Updates**. Mit einem eigenen Reverse Proxy prüfen Sie, dass er jeden Pfad des Gateways weiterleitet, wie [Eigenen Reverse Proxy verwenden](domains-and-tls.md#eigenen-reverse-proxy-verwenden) sie auflistet; ein Release, das einen Pfad hinzufügt, etwa `/v1beta/` und `/v2/`, nennt ihn in seinen Notizen.
 2. [Sichern](backups.md) Sie PostgreSQL, und ClickHouse, solange es Anfrageprotokolle speichert, damit Sie bei Bedarf [zurückgehen](#downgrade) können.
-3. Führen Sie im Ordner der Installation das Installationsskript mit `--update` und dem Release aus, auf das Sie aktualisieren. Es lädt `compose.yaml` und `release.json` dieses Releases und ersetzt die `compose.yaml` der Installation nur, wenn ihr Hash dem entspricht, den `release.json` nennt. Es behält die alte Datei als `compose.yaml.previous`, geht nie auf ein älteres Release zurück und lädt und startet dann die Images. Ohne `--version` installiert es das neueste stabile Release.
+3. Führen Sie im Ordner der Installation das Installationsskript mit `--update` und dem Release aus, auf das Sie aktualisieren. Es lädt `compose.yaml` und `release.json` dieses Releases und ersetzt die `compose.yaml` der Installation nur, wenn ihr Hash dem entspricht, den `release.json` nennt. Es behält die alte Datei als `compose.yaml.previous`, geht nie auf ein älteres Release zurück und lädt und startet dann die Images. Ohne `--version` installiert es das neueste stabile Release. Installiert der Updater gerade ein Release, wartet das Skript, bis er fertig ist, und während das Skript arbeitet, steht der Updater still.
 
 ```bash
 curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}}
@@ -211,7 +211,7 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}
    - den Hash der `compose.yaml`, den `release.json` nennt, und damit den Digest jedes Kaeso-Images;
    - die Version, die `release.json` nennt.
 
-   Erst dann verschieben sie beide Dateien in den Ordner der Installation, laden die Images und starten sie. `.env`, `master-keys` und `compose.override.yaml` bleiben, wie sie sind.
+   Erst dann verschieben sie beide Dateien in den Ordner der Installation, laden die Images, halten den Updater an und starten alles. Anders als das Installationsskript warten sie nicht auf den Updater; prüfen Sie daher vorher unter **Instanz** › **Updates**, dass kein Update läuft. `.env`, `master-keys` und `compose.override.yaml` bleiben, wie sie sind.
 
 ```bash
 version={{version}}
@@ -230,6 +230,7 @@ version={{version}}
   mv "$dir/compose.yaml" "$dir/release.json" .
   rmdir "$dir"
   docker compose pull
+  docker compose --profile updater stop updater
   docker compose up -d --wait
 )
 ```
