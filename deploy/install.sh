@@ -729,18 +729,34 @@ rm -f job.json /maintenance/active' </dev/null >/dev/null 2>&1 || true
 
 # Compose takes a container an update left behind for the service itself, and then fails on it: it never became healthy, or
 # has the name the next one needs. Compose calls one that takes over from another `<its id>_<name>` until the other is
-# gone, and the updater keeps the one it replaced as `<name>-previous`. Their volumes are named and stay.
+# gone, and the updater keeps the one it replaced as `<name>-previous`. One that is the service's only container may hold
+# data in a volume without a name, so it gets its name back; the others go.
 clear_away() {
-  listed="$(docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.ID}} {{.Names}} {{.Label "com.docker.compose.service"}}' </dev/null)" ||
+  listed="$(docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.State}} {{.ID}} {{.Names}} {{.Label "com.docker.compose.service"}}' </dev/null)" ||
     fail "Docker didn't answer. Run the installer again."
+  # The ones that run come first, so one of them gets the name.
   left="$(printf '%s\n' "$listed" | awk '
-    substr($2, 13, 1) == "_" && length($2) > 13 && substr($2, 1, 12) !~ /[^0-9a-f]/ { print $1, $2; next }
-    ($3 == "gateway" || $3 == "console") && $2 ~ /-previous$/ { print $1, $2 }')"
-  while read -r id name; do
-    [ -n "$id" ] || continue
-    note "Removing $name, which an update that broke off left behind."
-    { docker stop "$id" && docker rm "$id"; } </dev/null >/dev/null ||
-      fail "The container $name couldn't be removed. Remove it with docker rm -f $name and run the installer again."
+    { there[$3] = 1; name = "" }
+    substr($3, 13, 1) == "_" && length($3) > 13 && substr($3, 1, 12) !~ /[^0-9a-f]/ { name = substr($3, 14) }
+    name == "" && ($4 == "gateway" || $4 == "console") && $3 ~ /-previous$/ { name = substr($3, 1, length($3) - 9) }
+    name != "" { line = $2 " " $3 " " name; if ($1 == "running") first[++f] = line; else then[++t] = line }
+    END {
+      for (i = 1; i <= f + t; i++) {
+        split(i <= f ? first[i] : then[i - f], part, " ")
+        print (there[part[3]]++ ? "remove" : "rename"), part[1], part[2], part[3]
+      }
+    }')"
+  while read -r what id old name; do
+    case "$what" in
+      rename)
+        note "Renaming $old to $name, which an update that broke off didn't get to."
+        docker rename "$id" "$name" </dev/null >/dev/null ||
+          fail "The container $old couldn't be renamed to $name. Run the installer again." ;;
+      remove)
+        note "Removing $old, which an update that broke off left behind."
+        { docker stop "$id" && docker rm "$id"; } </dev/null >/dev/null ||
+          fail "The container $old couldn't be removed. Remove it with docker rm -f $old and run the installer again." ;;
+    esac
   done <<EOF
 $left
 EOF

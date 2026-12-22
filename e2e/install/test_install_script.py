@@ -1069,14 +1069,15 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
     ! grep -qE ' [0-9a-f]{12}_' "$S/containers" 2>/dev/null || { echo "dependency failed to start: container has no healthcheck configured" >&2; exit 1; }
     [ ! -f "$S/up-fails" ] || { cat "$S/up-fails" >&2; exit 1; }
     sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
-  "ps -a --filter label=com.docker.compose.project=kaeso --format {{.ID}} {{.Names}} {{.Label \\"com.docker.compose.service\\"}}") cat "$S/containers" 2>/dev/null || : ;;
+  "ps -a --filter label=com.docker.compose.project=kaeso --format {{.State}} {{.ID}} {{.Names}} {{.Label \\"com.docker.compose.service\\"}}") cat "$S/containers" 2>/dev/null || : ;;
   "ps --filter label=com.docker.compose.project=kaeso --filter label=com.docker.compose.service=docker-proxy --format {{.ID}} {{.Status}}") cat "$S/proxy" 2>/dev/null || : ;;
   "ps -q --filter label=com.docker.compose.project=kaeso --filter label=com.docker.compose.service=docker-filter") cat "$S/filter" 2>/dev/null || : ;;
   "stop proxy1") rm "$S/proxy" ;;
   "stop c"[0-9]) ;;
+  "rename c"[0-9]*) sed "s/ $2 [^ ]* / $2 $3 /" "$S/containers" >"$S/containers.new"; mv "$S/containers.new" "$S/containers" ;;
   "rm c"[0-9])
     [ ! -f "$S/rm-fails" ] || { echo "Error response from daemon: device or resource busy" >&2; exit 1; }
-    sed "/^$2 /d" "$S/containers" >"$S/containers.new"; mv "$S/containers.new" "$S/containers" ;;
+    sed "/ $2 /d" "$S/containers" >"$S/containers.new"; mv "$S/containers.new" "$S/containers" ;;
   "compose ps -a --format {{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}") ;;"""
 OTHERS_UP = "compose up -d --wait --wait-timeout 900 gateway console"
 UPDATER_UP = "compose up -d --wait --wait-timeout 900 updater"
@@ -1292,7 +1293,13 @@ def test_the_installer_changes_nothing_while_docker_cannot_say_what_the_updater_
     assert "stop updater1" not in with_updater.calls()
 
 
-LEFT = "c1 499506a0bbcd_kaeso-console-1 console\nc2 kaeso-console-1 console\nc3 kaeso-console-1-previous console\nc4 nightly-previous backup\nc5 0a1b2c3d4e5f_kaeso-gateway-1 gateway\n"
+LEFT = """created c1 499506a0bbcd_kaeso-console-1 console
+running c2 kaeso-console-1 console
+exited c3 kaeso-console-1-previous console
+running c4 nightly-previous backup
+exited c5 kaeso-gateway-1-previous gateway
+running c6 0a1b2c3d4e5f_kaeso-gateway-1 gateway
+"""
 
 
 @pytest.mark.parametrize("proxy", ["proxy1 Up 2 minutes (unhealthy)", "proxy1 Up 2 minutes (healthy)"], ids=["unhealthy", "without-its-filter"])
@@ -1301,9 +1308,12 @@ def test_running_the_installer_again_repairs_an_install_an_update_left_halfway(p
     (with_updater.state / "proxy").write_text(proxy + "\n")
     ran = with_updater.run()
     assert ran.returncode == 0, ran.stdout + ran.stderr
-    for name in ("499506a0bbcd_kaeso-console-1", "kaeso-console-1-previous", "0a1b2c3d4e5f_kaeso-gateway-1"):
+    for name in ("499506a0bbcd_kaeso-console-1", "kaeso-console-1-previous", "kaeso-gateway-1-previous"):
         assert f"Removing {name}, which an update that broke off left behind." in ran.stderr
-    assert (with_updater.state / "containers").read_text() == "c2 kaeso-console-1 console\nc4 nightly-previous backup\n"
+    assert "Renaming 0a1b2c3d4e5f_kaeso-gateway-1 to kaeso-gateway-1, which an update that broke off didn't get to." in ran.stderr
+    assert (with_updater.state / "containers").read_text().splitlines() == [
+        "running c2 kaeso-console-1 console", "running c4 nightly-previous backup", "running c6 kaeso-gateway-1 gateway",
+    ], "a service's only container keeps what it holds"
     calls = with_updater.calls()
     assert calls.index("rm c1") < calls.index(OTHERS_UP) < calls.index("stop proxy1") < calls.index(UPDATER_UP)
     assert not any("volume rm" in call or call.startswith("compose down") for call in calls)
