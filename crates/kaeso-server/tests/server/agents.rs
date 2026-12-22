@@ -459,6 +459,74 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
 }
 
 #[tokio::test]
+async fn what_no_agent_ever_gets_is_no_tool_and_is_refused_with_a_way_that_works() {
+    let (_s, app, owner) = setup().await;
+    let a = sign_in(
+        &app,
+        &owner.cookie,
+        grant(&owner.org_id, &["org.view", "webhooks.view"], &[]),
+    )
+    .await;
+    let found = tool(
+        &app,
+        &a.access,
+        "describe_tools",
+        json!({ "names": ["get_org_webhooks", "post_org_webhooks"] }),
+    )
+    .await;
+    let found = &found["structuredContent"];
+    assert_eq!(found["tools"][0]["name"], "get_org_webhooks", "{found}");
+    assert_eq!(found["unknown"], json!(["post_org_webhooks"]));
+    let called = mcp(
+        &app,
+        &a.access,
+        "tools/call",
+        json!({ "name": "post_org_webhooks", "arguments": { "org": owner.org_id, "body": {} } }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(
+        called.body["error"]["message"],
+        "Unknown tool: post_org_webhooks."
+    );
+
+    let post = async |path: String| {
+        app.raw(
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("/platform/v1/orgs/{}/{path}", owner.org_id))
+                .header(header::AUTHORIZATION, format!("Bearer {}", a.access))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from("{}"))
+                .unwrap(),
+        )
+        .await
+        .expect_status(StatusCode::FORBIDDEN)
+    };
+    for (path, right, message) in [
+        (
+            "webhooks",
+            "webhooks.manage",
+            "Agents never get `webhooks.manage`; do this in the console or with a platform key.",
+        ),
+        (
+            "ownership-transfer",
+            "org.ownership.transfer",
+            "Agents never get `org.ownership.transfer`; do this in the console.",
+        ),
+        (
+            "projects",
+            "projects.create",
+            "This agent doesn't have `projects.create`; its user can grant it in the console.",
+        ),
+    ] {
+        let refused = post(path.to_owned()).await;
+        assert_eq!(refused.body["error"]["right"], right, "{path}");
+        assert_eq!(refused.body["error"]["message"], message, "{path}");
+    }
+}
+
+#[tokio::test]
 async fn tokens_rotate_and_a_reused_refresh_token_ends_the_sign_in() {
     let (_s, app, owner) = setup().await;
     let a = sign_in(&app, &owner.cookie, builder(&owner.org_id)).await;

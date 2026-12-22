@@ -387,6 +387,19 @@ const SHOWN_IN_REQUEST_LOGS: &[&str] = &[
 
 const SHOWN_BY_CODE: &[&str] = &["crates/kaeso-server/src/platform/projects/model_check.rs"];
 
+// Refusals that only an agent's own call is answered with. The console calls with a session, so
+// it never shows them, and its rules load with its first page.
+const SENT_TO_AGENTS: &[&str] = &[
+    "Agents can't do this; it needs a console session.",
+    "This agent's sign-in has ended or was revoked; connect the agent again.",
+    "An agent needs `api.request` in this project to create keys that call models.",
+    "Use the console for roles with `tools.use` because CLI and MCP agents can't grant it.",
+    "This agent doesn't have `{right}`; its user can grant it in the console.",
+    "Agents never get `{right}`; do this in the console.",
+    "Agents never get `{right}`; do this in the console or with a platform key.",
+    "Agents never get `{right}`; call the project's tools through its MCP portal.",
+];
+
 #[derive(Debug, PartialEq)]
 enum Part {
     Text(char),
@@ -482,6 +495,7 @@ fn the_console_translates_every_message() {
     }
     let mut checked = 0;
     let mut missing = Vec::new();
+    let mut to_agents = std::collections::BTreeSet::new();
     for file in files {
         let name = file
             .strip_prefix(&root)
@@ -498,6 +512,10 @@ fn the_console_translates_every_message() {
             if !text.ends_with('.') {
                 continue;
             }
+            if SENT_TO_AGENTS.contains(&text.as_str()) {
+                to_agents.insert(text);
+                continue;
+            }
             checked += 1;
             if !console.iter().any(|c| translates(c, &text)) {
                 missing.push(format!("{name}:{line}: {text}"));
@@ -507,6 +525,11 @@ fn the_console_translates_every_message() {
     assert!(
         checked > 200,
         "only {checked} messages found; is the scan broken?"
+    );
+    assert_eq!(
+        to_agents.len(),
+        SENT_TO_AGENTS.len(),
+        "a sentence in SENT_TO_AGENTS is gone: only {to_agents:?} are left"
     );
     assert!(
         missing.is_empty(),

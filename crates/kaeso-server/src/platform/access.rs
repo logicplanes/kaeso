@@ -11,7 +11,7 @@ use kaeso_core::id::{OrgId, ProjectId, RequestId, UserId};
 use kaeso_core::rights::{
     AccountRight, InstanceRight, OrgGrant, OrgHolding, OrgPreset, OrgRight, OrgRights,
     ProjectGrant, ProjectRight, ProjectRights, Right, agent_org_rights, agent_project_rights,
-    effective_project_rights,
+    agents_can_get, effective_project_rights,
 };
 use kaeso_store::pg::keys::{KeyAuth, OrgKeyAuth};
 use kaeso_store::pg::members;
@@ -99,8 +99,13 @@ impl Access {
                 r.as_str()
             ),
             Access::OrgSession(r) => format!(
-                "**Right:** `{}` on the organization in the path; a console session only.",
-                r.as_str()
+                "**Right:** `{}` on the organization in the path; a console session only{}.",
+                r.as_str(),
+                if r.needs_recent_sign_in() {
+                    ", signed in within the last 15 minutes"
+                } else {
+                    ""
+                }
             ),
             Access::Org(r) => format!(
                 "**Right:** `{}` on the organization in the path{}.",
@@ -216,7 +221,11 @@ fn document(op: &mut Operation, access: Access) {
         Access::Org(r) if r.needs_session() => vec![scheme("session")],
         Access::Instance(_) | Access::Me(_) => vec![scheme("session"), scheme("agent")],
         Access::Org(_) | Access::Project(_) => {
-            vec![scheme("session"), scheme("api_key"), scheme("agent")]
+            let mut all = vec![scheme("session"), scheme("api_key")];
+            if access.right().is_some_and(agents_can_get) {
+                all.push(scheme("agent"));
+            }
+            all
         }
     });
     for (status, name) in [
@@ -654,13 +663,28 @@ async fn instance_admin(state: &AppState, session: &SessionRow) -> ApiResult<()>
     require_policy(state, session, Area::Instance { admin_sso }).await
 }
 
+// An agent's user can approve a missing right, except one that no agent ever gets.
+fn agent_refusal(right: Right) -> String {
+    if agents_can_get(right) {
+        return format!("This agent doesn't have `{right}`; its user can grant it in the console.");
+    }
+    // Platform keys hold the Admin role's organization rights, but call no tools.
+    match right {
+        Right::Project(ProjectRight::ToolsUse) => {
+            format!("Agents never get `{right}`; call the project's tools through its MCP portal.")
+        }
+        Right::Org(r) if OrgPreset::Admin.rights().contains(r) => {
+            format!("Agents never get `{right}`; do this in the console or with a platform key.")
+        }
+        _ => format!("Agents never get `{right}`; do this in the console."),
+    }
+}
+
 pub(crate) fn refused(caller: &Caller, right: Right, on: &str) -> ApiError {
     match caller {
         Caller::Agent(_) => ApiError::MissingRight {
             right: right.as_str(),
-            message: format!(
-                "This agent doesn't have `{right}`; its user can grant it in the console."
-            ),
+            message: agent_refusal(right),
         },
         _ => denied(right, on),
     }
@@ -1089,6 +1113,26 @@ async fn org_scope(
 mod tests {
     use super::*;
     use PolicyGap::{Needs2fa, NeedsOtherSignIn, NeedsSso};
+
+    #[test]
+    fn an_agents_refusal_names_a_way_that_works() {
+        assert_eq!(
+            agent_refusal(Right::Org(OrgRight::OrgUpdate)),
+            "This agent doesn't have `org.update`; its user can grant it in the console."
+        );
+        assert_eq!(
+            agent_refusal(Right::Org(OrgRight::WebhooksManage)),
+            "Agents never get `webhooks.manage`; do this in the console or with a platform key."
+        );
+        assert_eq!(
+            agent_refusal(Right::Org(OrgRight::OrgOwnershipTransfer)),
+            "Agents never get `org.ownership.transfer`; do this in the console."
+        );
+        assert_eq!(
+            agent_refusal(Right::Project(ProjectRight::ToolsUse)),
+            "Agents never get `tools.use`; call the project's tools through its MCP portal."
+        );
+    }
 
     fn session(method: &str, second_factor: bool, oidc_org: Option<uuid::Uuid>) -> SessionRow {
         let now = OffsetDateTime::now_utc();
