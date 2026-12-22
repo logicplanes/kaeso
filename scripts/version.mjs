@@ -42,7 +42,7 @@ export const ALLOWED = [
   { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.7.3", why: "an earlier run the page links to" },
   { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.7.4", why: "an earlier run the page links to" },
   { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.7.5", why: "an earlier run the page links to" },
-  { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.10.4", why: "the release the gateway comparison measured" },
+  { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.10.5", why: "the release the gateway comparison measured" },
   { path: "apps/docs/content/*/development/architecture/updates.md", version: "0.1.0", why: "the signed release the updater's tests verify" },
   { path: "crates/kaeso-updater/tests/verify.rs", version: "0.1.0", why: "the signed images of the first release the updater's tests verify" },
   { path: "crates/kaeso-updater/tests/fixtures/*", version: "0.1.0", why: "the attestations and image indexes of the first release" },
@@ -66,7 +66,7 @@ export const ALLOWED = [
     why: "the llama.cpp release that changed its default port, which only shares the number",
   },
   { path: ".github/workflows/ci.yml", version: "0.8.0", why: "kubeconform's version, which only shares the number" },
-  { path: ".github/assets/benchmark-*.svg", version: "0.10.4", why: "the release the README's benchmark chart measured" },
+  { path: ".github/assets/benchmark-*.svg", version: "0.10.5", why: "the release the README's benchmark chart measured" },
   { path: "deny.toml", version: "0.9.0", why: "sqlx-sqlite's version in an advisory's reason, which only shares the number" },
   { path: "osv-scanner.toml", version: "0.9.0", why: "as above" },
 ];
