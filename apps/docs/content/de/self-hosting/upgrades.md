@@ -177,7 +177,7 @@ Der Updater setzt selbst zurück, wann immer das sicher geht, und legt die vorhe
 - Finden Sie mit `docker compose logs gateway` heraus, warum das neue Gateway nicht startet, beheben Sie es und laden Sie die `compose.yaml` des neuen Releases, wie unter [von Hand aktualisieren](#von-hand-aktualisieren).
 - Oder stellen Sie das Backup wieder her und führen Sie die alte Version aus, wie unter [Downgrade](#downgrade) beschrieben.
 
-Entfernen Sie danach jeden `…-previous`-Container mit `docker rm`, oder führen Sie das Installationsskript erneut aus: Es räumt die Container auf, die ein Update zurückgelassen hat, und startet, was fehlt. Solange einer existiert, startet der Updater kein weiteres Update.
+Entfernen Sie danach jeden `…-previous`-Container mit `docker rm`, oder führen Sie das Installationsskript erneut aus: Es räumt die Container auf, die ein Update zurückgelassen hat, und startet, was fehlt, und zwar mit dem neuen Release, wenn es die Datenbanken bereits umgestellt hat. Solange einer existiert, startet der Updater kein weiteres Update.
 
 ### Was der Updater darf
 

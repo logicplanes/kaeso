@@ -213,6 +213,16 @@ async fn version_names_the_build_and_where_it_is_installed() {
 
     let json = run(&binary, &dir, "", &["version", "--json"]).await.json();
     assert_eq!(json["version"], VERSION);
+    // As a job without a home folder runs it.
+    #[cfg(unix)]
+    {
+        let homeless = std::process::Command::new(&binary)
+            .arg("version")
+            .env_clear()
+            .output()
+            .unwrap();
+        assert!(homeless.status.success(), "{homeless:?}");
+    }
     assert_eq!(json["installed_by"], Value::Null);
     assert_eq!(json["upgrade_command"], "kaeso upgrade");
     assert_eq!(

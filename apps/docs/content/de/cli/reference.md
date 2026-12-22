@@ -429,7 +429,7 @@ Diese Befehle brauchen Docker ([Kaeso auf Ihrem Rechner betreiben](local.md)). A
 
 Optionen: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
 
-Startet die Installation mit diesem Namen, ohne Angabe `local`. Der Befehl startet auch, was fehlt, und räumt zuvor Container auf, die ein Update zurückgelassen hat: Er entfernt einen, dessen Dienst einen weiteren hat, und gibt dem einzigen seinen Namen zurück. Die Daten bleiben. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, und `--no-updater` lässt den Updater weg.
+Startet die Installation mit diesem Namen, ohne Angabe `local`. Der Befehl startet auch, was fehlt, und räumt zuvor Container auf, die ein Update zurückgelassen hat: Er entfernt einen, dessen Dienst einen weiteren hat, und gibt dem einzigen seinen Namen zurück. Die Daten bleiben. Ist ein Update abgebrochen, nachdem ein neueres Release als das in der `compose.yaml` die Datenbanken umgestellt hatte, macht er mit diesem Release weiter, denn ein älteres läuft nicht darauf. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, und `--no-updater` lässt den Updater weg.
 
 #### `kaeso down`
 
@@ -437,7 +437,7 @@ Hält die Installation an und behält ihre Daten.
 
 #### `kaeso restart [Dienst…]`
 
-Startet die Installation neu oder nur die genannten Dienste, etwa `gateway`.
+Startet die Installation neu oder nur die genannten Dienste, etwa `gateway`. Macht die Installation wie bei `kaeso up` mit einem neueren Release weiter, wechseln alle Dienste auf dieses Release.
 
 #### `kaeso status`
 

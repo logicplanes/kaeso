@@ -12,7 +12,7 @@ use crate::{browser, files};
 use super::docker::{self, Engine, Trouble};
 use super::install::{self, Install};
 use super::manage::{self, State};
-use super::{chosen, enlist, named, release, root, string, updater};
+use super::{chosen, enlist, forward, named, release, root, string, updater};
 
 // The images take about 2 GB and the databases grow from there.
 const NEEDED_GB: u64 = 5;
@@ -254,6 +254,9 @@ async fn move_subnet(ctx: &Ctx, install: &Install) -> Outcome<()> {
     files::replace(&path, env.as_bytes())
 }
 
+// What a gateway says that stops on data of a later release.
+const NEWER_DATA: &str = "migrated by a newer version of Kaeso";
+
 async fn didnt_start(ctx: &Ctx, install: &Install, said: &str) -> Failure {
     let name = &install.name;
     let mut failing = Vec::new();
@@ -284,6 +287,18 @@ async fn didnt_start(ctx: &Ctx, install: &Install, said: &str) -> Failure {
             .await;
         }
     }
+    let log = [
+        "compose",
+        "logs",
+        "--no-log-prefix",
+        "--tail",
+        "15",
+        "gateway",
+    ];
+    let newer_data = failing.iter().any(|service| service == "gateway")
+        && docker::run(Some(&install.dir), log)
+            .await
+            .is_ok_and(|ran| ran.all().contains(NEWER_DATA));
     let failure = Failure::failed(if failing.is_empty() {
         tr!(
             "Kaeso \"{name}\" didn't start.",
@@ -298,11 +313,18 @@ async fn didnt_start(ctx: &Ctx, install: &Install, said: &str) -> Failure {
             "Kaeso“{name}”未能启动：{failing} 未能进入健康状态。"
         )
     })
-    .hint(tr!(
+    .hint(if newer_data {
+        tr!(
+            "A newer release changed its database already, and an older one can't run on it. `kaeso update -i {name}` brings it to the newest release.",
+            "Ein neueres Release hat die Datenbank bereits umgestellt, und ein älteres läuft nicht darauf. `kaeso update -i {name}` bringt Kaeso auf das neueste Release.",
+            "更新的版本已迁移数据库，旧版本无法在其上运行。可用 `kaeso update -i {name}` 更新到最新版本。"
+        )
+    } else {
+        tr!(
         "`kaeso logs -i {name}` shows more; fix the cause, then run `kaeso up {name}` again.",
         "`kaeso logs -i {name}` zeigt mehr; beheben Sie die Ursache und führen Sie `kaeso up {name}` erneut aus.",
         "`kaeso logs -i {name}` 可查看更多信息；排除原因后请重新运行 `kaeso up {name}`。"
-    ));
+    )});
     docker::with_what_docker_said(failure, said)
 }
 
@@ -454,6 +476,7 @@ pub(super) async fn start(ctx: &Ctx, mut install: Install, engine: &Engine) -> O
     loop {
         let ran = all_up(&install).await?;
         if ran.ok() {
+            forward::answers_after_start(&install).await?;
             return Ok(install);
         }
         if ctx.stop.is_asked() {
@@ -683,10 +706,13 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let _locked = install.lock()?;
     let name = install.name.clone();
     let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
+    let job = held.job();
     let install = held
         .during(async {
             if created {
                 pull(ctx, &install).await?;
+            } else if let Some(install) = go_on(ctx, &install, &engine, job.as_ref()).await? {
+                return Ok(install);
             }
             master_key(ctx, &install, &engine).await?;
             ctx.out.progress(&if created {
@@ -818,9 +844,34 @@ impl Versions {
         self.on_disk.as_ref() == Some(target) && self.running.as_ref().is_none_or(|r| r == target)
     }
 
+    // compose.yaml names a newer release than the one that runs. The other way round, the
+    // updater switched the gateway and never wrote the file.
     fn halfway(&self) -> bool {
-        self.on_disk.is_some() && self.running.is_some() && self.on_disk != self.running
+        matches!((&self.on_disk, &self.running), (Some(named), Some(runs)) if named > runs)
     }
+
+    fn before(&self, target: &Version) -> Option<&Version> {
+        self.running
+            .as_ref()
+            .filter(|runs| *runs < target)
+            .or(self.on_disk.as_ref())
+    }
+}
+
+// Starts the release this install went on to, when compose.yaml still names the one before.
+pub(super) async fn go_on(
+    ctx: &Ctx,
+    install: &Install,
+    engine: &Engine,
+    job: Option<&updater::Job>,
+) -> Outcome<Option<Install>> {
+    let Some(release) = forward::ahead(ctx, install, job).await? else {
+        return Ok(None);
+    };
+    let versions = Versions::of(install).await?;
+    switch(ctx, install, engine, &release, &versions, true)
+        .await
+        .map(Some)
 }
 
 fn never_back(name: &str, from: &Version, target: &Version) -> Failure {
@@ -837,6 +888,21 @@ fn never_back(name: &str, from: &Version, target: &Version) -> Failure {
         "Kaesos Daten gehen nur vorwärts; der Weg zurück braucht eine Sicherung von vor dem Update: https://docs.kaeso.app/de/self-hosting/upgrades#downgrade",
         "Kaeso 的数据只能向前迁移；回退需要更新前的备份：https://docs.kaeso.app/zh-CN/self-hosting/upgrades#降级"
     ))
+}
+
+// The newer release may not run right now, and starting is what gets it going again.
+fn gone_on(name: &str, newer: &Version, target: &Version) -> Failure {
+    let failure = never_back(name, newer, target);
+    let start = tr!(
+        "`kaeso up {name}` starts it on {newer}.",
+        "`kaeso up {name}` startet es auf {newer}.",
+        "可用 `kaeso up {name}` 以 {newer} 启动。"
+    );
+    let hint = match &failure.hint {
+        Some(why) => format!("{start}\n{why}"),
+        None => start,
+    };
+    failure.hint(hint)
 }
 
 fn steps_done(ctx: &Ctx, target: &Version) -> Outcome<()> {
@@ -906,19 +972,47 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                     "Kaeso“{name}”已是 {target} 版本。"
                 )
             };
-            if manage::lacks_something(&install).await? {
-                ctx.out.progress(&tr!(
-                    "Kaeso \"{name}\" is on {target} already, but a part of it isn't running; starting it…",
-                    "Kaeso „{name}“ ist bereits auf {target}, aber ein Teil davon läuft nicht; er wird gestartet …",
-                    "Kaeso“{name}”已是 {target} 版本，但部分服务未在运行；正在启动…"
-                ));
-                let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
-                held.during(start(ctx, install.clone(), &engine)).await?;
-            }
-            return Ok(Reply {
+            let done = |text: String| Reply {
                 data: update_json(&install, versions.from(), &target, false),
                 text,
-            });
+            };
+            // `kaeso down` removes every container, so somebody stopped it on purpose.
+            if manage::services(&install).await?.is_empty() {
+                return Ok(done(format!(
+                    "{text}\n{}",
+                    tr!(
+                        "It is stopped; start it with `kaeso up {name}`.",
+                        "Es ist angehalten; starten Sie es mit `kaeso up {name}`.",
+                        "它已停止；可用 `kaeso up {name}` 启动。"
+                    )
+                )));
+            }
+            if versions.running.is_some()
+                && !manage::lacks_something(&install).await?
+                && forward::answers(&install, 3).await.is_ok()
+            {
+                return Ok(done(text));
+            }
+            let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
+            let job = held.job();
+            held.during(async {
+                if let Some(newer) = forward::beyond(&install, job.as_ref(), &target).await? {
+                    return Err(gone_on(&name, &newer, &target));
+                }
+            ctx.out.progress(&tr!(
+                "Kaeso \"{name}\" is on {target} already, but not all of it runs and answers; starting it…",
+                "Kaeso „{name}“ ist bereits auf {target}, aber es läuft und antwortet nicht vollständig; es wird gestartet …",
+                "Kaeso“{name}”已是 {target} 版本，但未能完全运行并响应；正在启动…"
+            ));
+                start(ctx, install.clone(), &engine).await
+            })
+            .await?;
+            let address = install.address();
+            return Ok(done(ctx.out.done(&tr!(
+                "Kaeso \"{name}\" is on {target} and runs at {address}.",
+                "Kaeso „{name}“ ist auf {target} und läuft unter {address}.",
+                "Kaeso“{name}”为 {target} 版本，正在 {address} 运行。"
+            ))));
         }
         if let Some(from) = versions.from().filter(|from| **from > target) {
             return Err(never_back(&name, from, &target));
@@ -939,8 +1033,14 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         held.release().await;
         still?;
     };
+    let job = held.job();
     let install = held
-        .during(switch(ctx, &install, &engine, &release, &versions))
+        .during(async {
+            if let Some(newer) = forward::beyond(&install, job.as_ref(), &target).await? {
+                return Err(gone_on(&name, &newer, &target));
+            }
+            switch(ctx, &install, &engine, &release, &versions, false).await
+        })
         .await?;
     let address = install.address();
     let notes = release::notes(&target);
@@ -950,7 +1050,7 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         "Kaeso“{name}”现已更新到 {target}，地址为 {address}。\n变更内容：{notes}"
     ));
     Ok(Reply {
-        data: update_json(&install, versions.from(), &target, true),
+        data: update_json(&install, versions.before(&target), &target, true),
         text,
     })
 }
@@ -961,11 +1061,12 @@ async fn switch(
     engine: &Engine,
     release: &release::Release,
     versions: &Versions,
+    going_on: bool,
 ) -> Outcome<Install> {
     let name = &install.name;
     let target = &release.version;
     let notes = release::notes(target);
-    let from = versions.from();
+    let from = versions.before(target);
     let previous = install.dir.join(install::PREVIOUS_FILE);
     let earlier = files::read(&previous)?;
     if !versions.halfway()
@@ -1010,11 +1111,19 @@ async fn switch(
     if !matches!(checked.code, Some(0 | 2)) && checked.all().contains("Error: configuration: ") {
         restore(install, earlier.as_deref())?;
         return Err(docker::with_what_docker_said(
-            Failure::failed(tr!(
-                "Kaeso {target} refused this install's settings, so \"{name}\" stays on {was}.",
-                "Kaeso {target} hat die Einstellungen dieser Installation abgelehnt; „{name}“ bleibt daher auf {was}.",
-                "Kaeso {target} 拒绝了此安装的设置，因此“{name}”保持在 {was}。"
-            ))
+            Failure::failed(if going_on || versions.running.as_ref().is_some_and(|r| r >= target) {
+                tr!(
+                    "Kaeso {target} refused this install's settings, so nothing of \"{name}\" was started or changed.",
+                    "Kaeso {target} hat die Einstellungen dieser Installation abgelehnt; daher wurde an „{name}“ nichts gestartet oder geändert.",
+                    "Kaeso {target} 拒绝了此安装的设置，因此未启动或更改“{name}”的任何部分。"
+                )
+            } else {
+                tr!(
+                    "Kaeso {target} refused this install's settings, so \"{name}\" stays on {was}.",
+                    "Kaeso {target} hat die Einstellungen dieser Installation abgelehnt; „{name}“ bleibt daher auf {was}.",
+                    "Kaeso {target} 拒绝了此安装的设置，因此“{name}”保持在 {was}。"
+                )
+            })
             .hint(tr!(
                 "Correct them in the install's .env, then update again; {notes} says what changed.",
                 "Korrigieren Sie sie in der .env der Installation und aktualisieren Sie erneut; {notes} nennt die Änderungen.",

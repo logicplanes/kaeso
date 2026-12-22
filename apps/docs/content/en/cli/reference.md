@@ -429,7 +429,7 @@ These commands need Docker ([run Kaeso on your machine](local.md)). All but `kae
 
 Options: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
 
-Starts the install with that name, by default `local`. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
+Starts the install with that name, by default `local`. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. When an update broke off after a newer release than `compose.yaml` names had changed the databases, it goes on with that release, since an older one can't run on them. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
 
 #### `kaeso down`
 
@@ -437,7 +437,7 @@ Stops the install and keeps its data.
 
 #### `kaeso restart [service…]`
 
-Restarts the install, or only the services you name, such as `gateway`.
+Restarts the install, or only the services you name, such as `gateway`. When the install goes on with a newer release as `kaeso up` does, every service moves to that release.
 
 #### `kaeso status`
 
