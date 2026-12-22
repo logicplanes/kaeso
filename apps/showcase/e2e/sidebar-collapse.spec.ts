@@ -120,6 +120,11 @@ test("[ opens the sidebar again from the control, and focus shows a ring", async
 test.describe("peek", () => {
   const PEEK_DELAY = 750;
   const sheet = (page: Page) => page.getByRole("dialog", { name: "Navigation" });
+  // An installed clock also follows real time, so a slow step could outlast the delay: once paused, only `runFor` moves it.
+  const holdClock = async (page: Page) => {
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 60_000);
+  };
 
   test("resting the pointer on the control peeks the sidebar, and it closes when the pointer goes elsewhere", async ({ page }) => {
     await open(page, "/");
@@ -136,7 +141,7 @@ test.describe("peek", () => {
   test("a press before the delay opens the sidebar and never peeks", async ({ page }) => {
     await open(page, "/");
     await collapseFromSidebar(page);
-    await page.clock.install();
+    await holdClock(page);
     const at = await box(expand(page));
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
     await page.clock.runFor(PEEK_DELAY - 100);
@@ -151,7 +156,7 @@ test.describe("peek", () => {
   test("a pointer that leaves before the delay never peeks", async ({ page }) => {
     await open(page, "/");
     await collapseFromSidebar(page);
-    await page.clock.install();
+    await holdClock(page);
     await expand(page).hover();
     await page.clock.runFor(PEEK_DELAY - 100);
     await page.mouse.move(1000, 600);
