@@ -140,9 +140,9 @@ Nennt die `compose.yaml` ein älteres Release als das laufende Gateway, vergleic
 
 Das Installationsskript macht dasselbe (`deploy/install.sh`). Bevor eines von beiden die Dienste startet, räumt es die Container auf, die ein abgebrochenes Update zurückgelassen hat: die neuen von Compose unter ihrem Zwischennamen, etwa `499506a0bbcd_kaeso-console-1`, und die `…-previous` des Updaters. Beide tragen die Labels des Dienstes; Compose hielte sie sonst für den Dienst und würde scheitern. Hat der Dienst einen weiteren Container unter dem richtigen Namen, wird der zurückgelassene entfernt; ist er der einzige, wird er stattdessen umbenannt, weil er Daten in einem Volume ohne Namen halten kann. Es hält auch einen `docker-proxy` an, der nicht gesund ist oder `docker-filter` verloren hat, damit er nach `docker-filter` neu startet. Kein Volume wird angerührt.
 
-### `docker compose up -d` während eines Updates
+### `docker compose up` während eines Updates
 
-In einem einfachen `docker compose up -d` läuft nichts von Kaeso, es kann also nicht warten. Es liest die vorhandene `compose.yaml` und vergleicht sie mit den Containern des Dienstes:
+In einem einfachen `docker compose up` läuft nichts von Kaeso, es kann also nicht warten. Es liest die vorhandene `compose.yaml` und vergleicht sie mit den Containern des Dienstes:
 
 | Schritt | Was Compose tut | Was dann geschieht |
 | --- | --- | --- |

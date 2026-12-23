@@ -140,9 +140,9 @@ When `compose.yaml` names an older release than the running gateway, `kaeso up`,
 
 The installer does the same (`deploy/install.sh`). Before either starts the services, it clears away the containers an update that broke off left behind: Compose's new ones under their interim name, such as `499506a0bbcd_kaeso-console-1`, and the updater's `…-previous`. Both carry the service's labels, so Compose would take them for the service and fail. One whose service has another container under its proper name is removed; the only one of its service is renamed instead, since it may hold data in a volume without a name. It also stops a `docker-proxy` that is unhealthy or has lost `docker-filter`, so that one starts anew after `docker-filter`. No volume is touched.
 
-### `docker compose up -d` during an update
+### `docker compose up` during an update
 
-Nothing of Kaeso runs in a plain `docker compose up -d`, so it can't wait. It reads the `compose.yaml` that is there and compares it with the service's containers:
+Nothing of Kaeso runs in a plain `docker compose up`, so it can't wait. It reads the `compose.yaml` that is there and compares it with the service's containers:
 
 | Step | What Compose does | What happens then |
 | --- | --- | --- |

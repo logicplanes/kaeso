@@ -140,9 +140,9 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 
 安装脚本的做法相同（`deploy/install.sh`）。两者在启动服务之前，都会先清理中断的更新留下的容器：Compose 以临时名称创建的新容器，例如 `499506a0bbcd_kaeso-console-1`，以及更新器的 `…-previous` 容器。它们都带有服务的标签，否则 Compose 会把它们当作该服务而失败。如果服务另有使用正式名称的容器，就删除遗留的容器；如果它是服务唯一的容器，则改为重命名，因为它可能在未命名的数据卷中保存着数据。不健康或失去 `docker-filter` 的 `docker-proxy` 也会被停止，以便在 `docker-filter` 之后重新启动。不会触及任何数据卷。
 
-### 更新期间的 `docker compose up -d`
+### 更新期间的 `docker compose up`
 
-直接运行 `docker compose up -d` 时，Kaeso 的任何代码都不会运行，因此无法等待。它读取现有的 `compose.yaml`，并与服务的容器进行比较：
+直接运行 `docker compose up` 时，Kaeso 的任何代码都不会运行，因此无法等待。它读取现有的 `compose.yaml`，并与服务的容器进行比较：
 
 | 步骤 | Compose 的行为 | 随后的结果 |
 | --- | --- | --- |
