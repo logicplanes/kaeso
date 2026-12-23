@@ -118,7 +118,7 @@ Wie lange laufende Anfragen und Streams nach dem Signal zum Beenden noch laufen 
 
 `server.header_read_timeout` · Text · Standard `30s`
 
-Wie lange ein Client für die Header einer Anfrage brauchen oder eine Verbindung zwischen Anfragen ruhen lassen darf; 1s bis 10m. Eine laufende Antwort bricht es nie ab. Ein vorgeschalteter Proxy oder Load Balancer muss seine ruhenden Verbindungen zuerst aufgeben, sonst beantwortet er eine Anfrage, die er gerade auf einer davon gesendet hat, mit 502: Halten Sie sein Idle-Timeout zum Gateway kürzer, oder erhöhen Sie diesen Wert darüber. Das mitgelieferte Caddy, `kaeso-edge` und die AWS-Vorlage sind so eingerichtet.
+Wie lange ein Client für die Header einer Anfrage brauchen oder eine Verbindung zwischen Anfragen ruhen lassen darf; 1s bis 10m. Eine laufende Antwort bricht es nie ab. Ein vorgeschalteter Proxy oder Load Balancer muss seine ruhenden Verbindungen zuerst aufgeben, sonst beantwortet er eine Anfrage, die er gerade auf einer davon gesendet hat, mit 502: Halten Sie sein Idle-Timeout zum Gateway kürzer, oder setzen Sie diesen Wert höher als dieses Timeout. Das mitgelieferte Caddy, `kaeso-edge`, die AWS-Vorlage und, mit ingress-nginx, das Helm-Chart sind so eingerichtet.
 
 #### `KAESO_SERVER_BODY_READ_TIMEOUT`
 
