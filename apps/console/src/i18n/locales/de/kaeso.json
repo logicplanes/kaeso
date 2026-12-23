@@ -186,7 +186,6 @@
   "kaeso.overview.metric": "Kennzahl im Diagramm",
   "kaeso.overview.nothing": "Nichts in diesem Zeitraum",
   "kaeso.overview.ofRequests": "{rate} der Anfragen",
-  "kaeso.overview.other": "Andere",
   "kaeso.overview.perBucket": "{metric} pro {granularity, select, hour {Stunde} week {Woche} month {Monat} other {Tag}}, UTC",
   "kaeso.overview.soFar": "{amount} bisher, im Tempo der letzten 7 Tage",
   "kaeso.overview.soFarToday": "Bisher heute",

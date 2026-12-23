@@ -366,7 +366,6 @@
   "kaeso.overview.noCost": "No cost in this period",
   "kaeso.overview.nothing": "Nothing in this period",
   "kaeso.overview.ofRequests": "{rate} of requests",
-  "kaeso.overview.other": "Other",
   "kaeso.overview.otherFailures": "Other failures",
   "kaeso.overview.perBucket": "{metric} per {granularity, select, hour {hour} week {week} month {month} other {day}}, UTC",
   "kaeso.overview.reliability": "Reliability",

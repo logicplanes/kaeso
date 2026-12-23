@@ -186,7 +186,6 @@
   "kaeso.overview.metric": "图表显示的指标",
   "kaeso.overview.nothing": "此时段内没有内容",
   "kaeso.overview.ofRequests": "占请求的 {rate}",
-  "kaeso.overview.other": "其他",
   "kaeso.overview.perBucket": "每{granularity, select, hour {小时} week {周} month {月} other {天}}{metric}，UTC",
   "kaeso.overview.soFar": "目前 {amount}，按最近 7 天的速度",
   "kaeso.overview.soFarToday": "今天截至目前",

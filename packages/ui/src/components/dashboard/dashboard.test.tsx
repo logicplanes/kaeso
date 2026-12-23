@@ -342,7 +342,7 @@ describe("Legend and Delta", () => {
       />,
     );
     expect(screen.getAllByRole("listitem")[1]).toHaveTextContent("vs. prior 30 days50,819");
-    expect(container.querySelectorAll("line")[1]).toHaveAttribute("stroke-dasharray", "3 3");
+    expect(container.querySelectorAll("line")[1]).toHaveAttribute("stroke-dasharray", "0.1 4.9");
   });
   it("names the series alone when the totals stand elsewhere", () => {
     render(<Legend items={[{ id: "now", label: "This period", color: "var(--k-viz-1)" }]} />);

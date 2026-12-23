@@ -453,7 +453,7 @@ describe("the analytics control room", () => {
       await waitFor(() => expect(spend).toHaveTextContent("$11.00 so far, at the last 7 days' pace"));
       expect(spend).toHaveTextContent("$12.50 of $50.00");
       expect(within(spend).getByRole("link", { name: "Limits" })).toHaveAttribute("href", projectPath("limits"));
-      expect(screen.getByRole("img", { name: /^Cost by model:/ })).toHaveAccessibleName(/model-a.*model-b.*model-c.*model-d.*Other \$1\.00/);
+      expect(screen.getByRole("list", { name: "Cost by model" })).toHaveTextContent(/model-a.*model-b.*model-c.*model-d/);
       await view("Overview");
       expect(within(await waitFor(() => cell("Models by requests"))).getByRole("link", { name: /^Show all \d+$/ })).toHaveAttribute(
         "href",
@@ -477,10 +477,6 @@ describe("the analytics control room", () => {
     expect(within(cell("Models by requests")).getAllByRole("listitem")).toHaveLength(5);
     await view("Cost and efficiency");
     expect(await screen.findByText("No cost in this period")).toBeInTheDocument();
-    // With no cost to split, the cell keeps the room of the bar and its five entries, and the note's line, empty.
-    const split = cell("Cost by model");
-    expect((split.querySelector(".invisible[aria-hidden] ul") as HTMLElement).style.gridTemplateRows).toBe("repeat(3, var(--spacing-28))");
-    expect(split.querySelector("p[aria-hidden]")?.textContent).toBe("\u00a0");
     await view("Reliability");
     await waitFor(() => expect(cell("Slowest hours, 95th percentile")).toHaveTextContent("Nothing in this period"));
   });
@@ -822,7 +818,7 @@ describe("the analytics views", () => {
     on("GET", `${ORG_USAGE}/timeline`, { data: [] });
     await renderApp(`/orgs/${ORG}/analytics/efficiency?${PERIOD}`);
 
-    expect(await screen.findByRole("img", { name: /^Cost by project:/ })).toHaveAccessibleName(/Checkout assistant.*proj_gone/);
+    expect(await screen.findByRole("list", { name: "Cost by project" })).toHaveTextContent(/Checkout assistant.*proj_gone/);
     expect(screen.queryByRole("heading", { name: "Failed requests" })).not.toBeInTheDocument();
   });
 

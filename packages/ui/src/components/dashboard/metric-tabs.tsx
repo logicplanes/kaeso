@@ -51,7 +51,7 @@ export const MetricTabs = forwardRef<
   if (!vertical) {
     const chosen = items.find((item) => item.id === value);
     return (
-      <div ref={ref} className={cn("@container col-span-full flex min-w-0 flex-col bg-raised px-20 pt-16 pb-12", className)}>
+      <div ref={ref} className={cn("@container relative col-span-full -mb-1 flex min-w-0 flex-col bg-raised px-20 pt-16 pb-4", className)}>
         <div role="tablist" aria-label={ariaLabel} aria-orientation="horizontal" className="-mx-12 flex min-w-0 gap-2 overflow-x-auto scrollbar-none">
           {items.map((item, i) => {
             const selected = item.id === value;

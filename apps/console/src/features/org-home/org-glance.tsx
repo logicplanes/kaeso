@@ -98,6 +98,7 @@ function ProjectsCell({ org }: { org: string }) {
                 ),
               }),
           value: formatNumber(requests),
+          share: requests,
         }
       : {}),
   }));

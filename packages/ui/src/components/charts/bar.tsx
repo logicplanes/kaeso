@@ -173,7 +173,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
     ? []
     : onlyZero(flat)
       ? [0]
-      : wholeTicks(readableTicks(axis, axisLabel, 4, horizontal ? Infinity : height - PLOT.top - PLOT.bottom), finite(flat)).filter(
+      : wholeTicks(readableTicks(axis, axisLabel, horizontal || extent[0] < 0 ? 4 : 3, horizontal ? Infinity : height - PLOT.top - PLOT.bottom), finite(flat)).filter(
           (v) => v >= lo - 1e-9 && v <= hi + 1e-9,
         );
   const total = (ci: number) => {
@@ -213,7 +213,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
     .domain(shown.map((s) => s.id))
     .range([0, band.bandwidth()])
     .paddingInner(0.12);
-  const MAX = horizontal ? 20 : stacked || shown.length <= 1 ? 40 : 20;
+  const MAX = horizontal ? 20 : stacked || shown.length <= 1 ? 32 : 20;
   const barW = Math.max(4, Math.min(MAX, Math.round(grouped ? inner.bandwidth() : band.bandwidth())));
   const groupW = grouped ? shown.length * barW + (shown.length - 1) * 4 : barW;
   const centers = [categories[0], categories[categories.length - 1]].map((c) => (c === undefined ? 0 : (band(c) ?? 0) + band.bandwidth() / 2));
@@ -303,7 +303,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
         d={d}
         fill={fill}
         className="opacity-motion"
-        opacity={focus && focus !== s.id ? 0.3 : 1}
+        opacity={focus && focus !== s.id ? 0.3 : !horizontal && active !== null && active !== ci ? 0.4 : 1}
         {...(part
           ? { fillOpacity: 0.32, stroke: edge ?? fill, strokeWidth: 1.5, strokeDasharray: "4 4", "data-partial": "" }
           : edge
@@ -358,7 +358,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
                         <rect
                           aria-hidden
                           className="opacity-motion"
-                          opacity={active === ci ? 1 : 0}
+                          opacity={horizontal && active === ci ? 1 : 0}
                           fill="var(--k-fill-1)"
                           rx={parseFloat(radius.item)}
                           {...(horizontal

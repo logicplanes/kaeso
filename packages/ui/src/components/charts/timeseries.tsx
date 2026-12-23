@@ -29,6 +29,7 @@ import {
   wholeTicks,
   type ChartState,
 } from "./core.js";
+import { DOTS } from "./tooltip.js";
 import { axisRoom, finite, onlyZero, hasPoints, valueExtent } from "./domain.js";
 import { wallClock, wallDay, zoneTicks, type WallClock } from "./time-axis.js";
 
@@ -50,7 +51,7 @@ export interface TimeSeries {
   label: string;
   points: TimePoint[];
   color?: string | undefined;
-  /** Drawn as a thin dashed line without an area, for a comparison such as the previous period. */
+  /** Drawn as a thin dotted line without an area, for a comparison such as the previous period. */
   dashed?: boolean | undefined;
 }
 
@@ -171,7 +172,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const drawn = useTweened([...flatValues.map((v) => (Number.isFinite(v) ? v : 0)), niceLo, niceHi], !!state.loading);
   const lo = drawn[drawn.length - 2] ?? niceLo;
   const hi = drawn[drawn.length - 1] ?? niceHi;
-  const yTicks = empty ? [] : onlyZero(flatValues) ? [0] : wholeTicks(readableTicks(axis, axisLabel, 4, height - PLOT.top - PLOT.bottom), finite(flatValues));
+  const yTicks = empty ? [] : onlyZero(flatValues) ? [0] : wholeTicks(readableTicks(axis, axisLabel, extent[0] < 0 ? 4 : 3, height - PLOT.top - PLOT.bottom), finite(flatValues));
   const inView = (v: number) => v >= Math.min(lo, hi) - 1e-9 && v <= Math.max(lo, hi) + 1e-9;
   const M = { top: PLOT.top, right: axisRoom(yTicks.map(axisLabel), { max: size.width ? size.width * 0.4 : Infinity }), bottom: PLOT.bottom, left: 0 };
   const w = Math.max(0, size.width - M.left - M.right);
@@ -185,9 +186,11 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const t0 = d3min(times) ?? new Date(0);
   const t1 = d3max(times) ?? t0;
   const ordinal = tickAt === "points" && times.length > 0;
-  const slot = ordinal ? w / times.length : 0;
+  // The first and last points stand on the plot's edges, so the line spans the whole width; a lone point stands in its middle.
+  const lone = times.length === 1;
+  const slot = ordinal ? w / Math.max(1, times.length - 1) : 0;
   const x = scaleLinear().domain([t0.getTime(), t1.getTime()]).range([0, w]);
-  const at = (i: number) => (ordinal ? (i + 0.5) * slot : x(times[i] ?? t0));
+  const at = (i: number) => (ordinal ? (lone ? w / 2 : i * slot) : x(times[i] ?? t0));
   const stackData = stacked
     ? d3stack<number[]>()
         .keys(visible.map((_, i) => String(i)))
@@ -202,7 +205,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
       ? axisLabelIndexes(
           times.map(fmt),
           ordinal ? slot : w,
-          ordinal ? { start: slot / 2, end: slot / 2 + M.right } : { start: w / 2, end: w / 2 + M.right },
+          ordinal && !lone ? { start: 0, end: M.right } : { start: w / 2, end: w / 2 + M.right },
           times.map((d) => wallDay(d, clock)),
         ).map((i) => ({ key: times[i]!.getTime(), x: Math.round(at(i)), anchor: "middle", label: fmt(times[i]!) }))
       : times.length
@@ -273,7 +276,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const onMove = (e: React.PointerEvent<SVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - r.left;
-    const i = ordinal ? Math.max(0, Math.min(times.length - 1, Math.floor(px / slot))) : bis(times, x.invert(px));
+    const i = ordinal ? Math.max(0, Math.min(times.length - 1, Math.round(px / slot))) : bis(times, x.invert(px));
     setHover({ i, y: Math.round(e.clientY - r.top + M.top) });
   };
 
@@ -290,6 +293,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const blank = !!state.loading || empty;
   const keys = useChartKeys(blank || state.error ? 0 : times.length);
   const active = blank || !!state.error ? null : (hover?.i ?? keys.index ?? (highlight !== undefined && highlight < times.length ? highlight : null));
+  const pointed = active !== null && (hover !== null || keys.index !== null);
   const activeX = active === null ? 0 : Math.round(at(active)) + M.left;
   const clampY = (v: number) => Math.max(0, Math.min(h, v));
   const activeY =
@@ -313,9 +317,10 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
         id: s.id,
         label: s.label,
         color: color(s),
+        dotted: s.dashed,
         value: Number.isFinite(v) ? format(v) : "–",
         ...(shares && visible.length > 1 && total && Number.isFinite(v) ? { share: formatPercent(Math.round((Math.abs(v) / total) * 100) / 100, 0) } : {}),
-      } as { id: string; label: ReactNode; color: string; value: ReactNode; share?: ReactNode | undefined };
+      } as { id: string; label: ReactNode; color: string; value: ReactNode; share?: ReactNode | undefined; dotted?: boolean | undefined };
     });
 
   return (
@@ -353,6 +358,12 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                 <clipPath id={`${gid}-plot`}>
                   <rect x={-M.left - 4} y={-4} width={w + M.left + 8} height={h + 8} />
                 </clipPath>
+                {pointed && (
+                  <mask id={`${gid}-read`} maskUnits="userSpaceOnUse" x={-M.left - 4} y={-M.top} width={size.width + 8} height={height}>
+                    <rect x={-M.left - 4} y={-M.top} width={activeX + 4} height={height} fill="white" />
+                    <rect x={activeX - M.left} y={-M.top} width={Math.max(0, size.width - activeX + 4)} height={height} fill="white" fillOpacity={0.35} />
+                  </mask>
+                )}
                 {(dashedFirst || dashedLast) && (
                   <>
                     <clipPath id={`${gid}-whole`}>
@@ -386,7 +397,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                     {l.label}
                   </text>
                 ))}
-                <g clipPath={`url(#${gid}-plot)`}>
+                <g clipPath={`url(#${gid}-plot)`} {...(pointed ? { mask: `url(#${gid}-read)` } : {})}>
                   {empty
                     ? null
                     : stacked && stackData
@@ -410,15 +421,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                           <g key={si} opacity={focus && focus !== s.id ? 0.3 : 1} className="opacity-motion chart-color-motion">
                             {kind === "area" && !s.dashed && <path d={areaGen(values[si] ?? []) ?? ""} fill={`url(#${gid}-s${si})`} />}
                             {s.dashed ? (
-                              <path
-                                d={lineGen(values[si] ?? []) ?? ""}
-                                fill="none"
-                                stroke={color(s)}
-                                strokeWidth={1.5}
-                                strokeDasharray="3 4"
-                                strokeLinecap="round"
-                                data-compare=""
-                              />
+                              <path d={lineGen(values[si] ?? []) ?? ""} fill="none" stroke={color(s)} {...DOTS} data-compare="" />
                             ) : (
                               partialLine({
                                 d: lineGen(values[si] ?? []) ?? "",
@@ -443,21 +446,38 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                     </text>
                   </g>
                 )}
+                {active === null && !stacked && !blank && (
+                  <g aria-hidden data-latest="">
+                    {visible.map((s, si) => {
+                      const end = (values[si] ?? []).findLastIndex(Number.isFinite);
+                      if (s.dashed || end < 1) return null;
+                      const spot = { cx: Math.round(at(end)), cy: clampY(y(values[si]![end]!)) };
+                      return (
+                        <g key={s.id} opacity={focus && focus !== s.id ? 0.3 : 1} className="opacity-motion">
+                          <circle {...spot} r={8} fill={color(s)} fillOpacity={0.16} />
+                          <circle {...spot} r={3.5} fill={color(s)} stroke="var(--k-bg-panel)" strokeWidth={1.5} />
+                        </g>
+                      );
+                    })}
+                  </g>
+                )}
                 {active !== null && (
                   <g aria-hidden>
                     <line x1={activeX - M.left + 0.5} x2={activeX - M.left + 0.5} y2={h} {...AXIS.grid} stroke="var(--k-line-strong)" />
                     {!stacked &&
                       visible.map((s, si) =>
                         Number.isFinite(values[si]?.[active]) ? (
-                          <circle
-                            key={s.id}
-                            cx={activeX - M.left}
-                            cy={clampY(y(values[si]![active]!))}
-                            r={4}
-                            fill={color(s)}
-                            stroke="var(--k-bg-panel)"
-                            strokeWidth={2}
-                          />
+                          <g key={s.id}>
+                            {!s.dashed && <circle cx={activeX - M.left} cy={clampY(y(values[si]![active]!))} r={10} fill={color(s)} fillOpacity={0.16} />}
+                            <circle
+                              cx={activeX - M.left}
+                              cy={clampY(y(values[si]![active]!))}
+                              r={4}
+                              fill={color(s)}
+                              stroke="var(--k-bg-panel)"
+                              strokeWidth={2}
+                            />
+                          </g>
                         ) : null,
                       )}
                   </g>
@@ -474,7 +494,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
               visible
               heading={headingFormat(active)}
               rows={rowsFor(active)}
-              shape={kind === "line" ? "line" : "square"}
+              shape={kind === "line" || series.some((s) => s.dashed) ? "line" : "square"}
             />
           )}
           <ChartLive>
