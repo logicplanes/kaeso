@@ -3025,7 +3025,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-bench"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "bytes",
  "clap",
@@ -3043,7 +3043,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-cli"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -3078,7 +3078,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-codecs"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -3094,7 +3094,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-core"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -3124,7 +3124,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-crypto"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -3147,7 +3147,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-instance"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -3172,7 +3172,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-instances"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "keyring",
  "serde",
@@ -3185,7 +3185,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-kpp"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -3197,7 +3197,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-mail"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "image",
  "insta",
@@ -3218,7 +3218,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-mcp"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -3229,7 +3229,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-notices"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -3237,7 +3237,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-server"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "aws-lc-rs",
  "axum",
@@ -3309,7 +3309,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-setup"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "jsonc-parser",
  "kaeso-instances",
@@ -3324,7 +3324,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-store"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "base64 0.23.1",
  "clickhouse",
@@ -3354,7 +3354,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-testkit"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "aws-lc-rs",
  "axum",
@@ -3385,7 +3385,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-update"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -3401,7 +3401,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-updater"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "aws-lc-rs",
  "axum",
@@ -3433,7 +3433,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-upstream"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -3512,7 +3512,7 @@ checksum = "a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37"
 
 [[package]]
 name = "kpp-conformance"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "axum",
  "kaeso-codecs",
@@ -7765,7 +7765,7 @@ checksum = "66fee0b777b0f5ac1c69bb06d361268faafa61cd4682ae064a171c16c433e9e4"
 
 [[package]]
 name = "xtask"
-version = "0.10.6"
+version = "0.10.7"
 dependencies = [
  "base64 0.23.1",
  "clap",
