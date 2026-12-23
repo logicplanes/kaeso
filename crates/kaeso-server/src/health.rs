@@ -51,11 +51,19 @@ pub async fn check(state: &AppState) -> Readiness {
     );
     // Anyone may ask, so what answered stays in the gateway's log, which names the server.
     let clickhouse_reason = match &clickhouse {
-        Some(Ok(Err(StoreError::ClickHouseIntercepted(answer)))) => Some(format!(
-            "something between Kaeso and ClickHouse answered {}; the gateway's log says what",
-            answer.status()
-        )),
-        _ => None,
+        Some(Ok(Err(e @ StoreError::ClickHouseIntercepted(answer)))) => {
+            if !state.note_clickhouse_intercepted(true) {
+                tracing::warn!(error = %e, "ClickHouse is not reachable");
+            }
+            Some(format!(
+                "something between Kaeso and ClickHouse answered {}; the gateway's log says what",
+                answer.status()
+            ))
+        }
+        _ => {
+            state.note_clickhouse_intercepted(false);
+            None
+        }
     };
     let up = |r: Result<Result<(), StoreError>, _>| matches!(r, Ok(Ok(())));
     let (pg, valkey) = (up(pg), up(valkey));
