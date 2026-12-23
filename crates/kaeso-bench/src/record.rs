@@ -25,6 +25,12 @@ pub(crate) struct Options {
         help = "Requests of each kind, with request logs on and again with them off"
     )]
     requests: usize,
+    #[arg(
+        long,
+        value_delimiter = ',',
+        help = "Kinds of requests to send, such as chat or messages-stream, instead of all a profile is recorded with"
+    )]
+    kinds: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -67,7 +73,7 @@ async fn one(options: &Options, setup: Setup) -> Result<Recorded> {
     };
     let out = options.out.join(logs);
     let mut workload = Workload::start(program, setup, &out).await?;
-    let sent = send_all(&mut workload, options.requests).await;
+    let sent = send_all(&mut workload, options).await;
     // The gateway writes its profile as it exits: without a clean stop there is none.
     let stopped = workload.stop().await;
     let requests = sent?;
@@ -86,12 +92,26 @@ async fn one(options: &Options, setup: Setup) -> Result<Recorded> {
 
 async fn send_all(
     workload: &mut Workload,
-    requests: usize,
+    options: &Options,
 ) -> Result<BTreeMap<&'static str, usize>> {
     let addr = workload.gateway.addr;
     let mut answered = BTreeMap::new();
-    for kind in workload.kinds.iter().filter(|k| k.recorded) {
-        let count = kind.count(requests);
+    if let Some(unknown) = options
+        .kinds
+        .iter()
+        .find(|name| workload.kinds.iter().all(|k| k.name != name.as_str()))
+    {
+        return Err(fail(&format!("{unknown} is no kind of request")));
+    }
+    let chosen = |k: &&workload::Kind| {
+        if options.kinds.is_empty() {
+            k.recorded
+        } else {
+            options.kinds.iter().any(|name| name == k.name)
+        }
+    };
+    for kind in workload.kinds.iter().filter(chosen) {
+        let count = kind.count(options.requests);
         let load = workload::send(addr, kind, CONCURRENCY, count).await;
         if let Some((why, n)) = load.failures.first_key_value() {
             return Err(fail(&format!("{}: {n} × {why}", kind.name)));
