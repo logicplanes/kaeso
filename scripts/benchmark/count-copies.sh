@@ -22,6 +22,7 @@ chmod +x "$work/gateway"
 copied() {
   rm -f "$work/copies"
   kaeso-bench record --gateway "$work/gateway" --kinds "$1" --requests "$2" --out "$work/out" 2> "$work/said" || { cat "$work/said" >&2; exit 1; }
+  [[ -s "$work/copies" ]] || { echo "::error::The gateway wrote no count of its copies" >&2; exit 1; }
   awk '{ sum += $1 } END { print sum }' "$work/copies"
 }
 
@@ -31,9 +32,14 @@ for kind in chat messages-stream responses-stream; do
   many="$(copied "$kind" 2500)"
   # What a start copies is in both, so the difference is what 2 × 2,000 requests copy.
   echo "$kind: $((many - few)) copies of 8 KiB or more for 4000 requests"
-  if (((many - few) * 2 >= 4000)); then failed=1; fi
+  # Every start makes some, so none at all means that the gateway's copies aren't seen.
+  if ((few == 0)); then
+    echo "::error::The counter sees no copies of this gateway"
+    exit 1
+  fi
+  if (((many - few) * 4 >= 4000)); then failed=1; fi
 done
 if ((failed)); then
-  echo "::error::A request's future is copied into its box again: in_box in crates/kaeso-server/src/model_api/mod.rs"
+  echo "::error::Something of 8 KiB or more is copied for each request, most likely a future on its way into its box: see in_box in crates/kaeso-server/src/model_api/mod.rs"
   exit 1
 fi

@@ -42,8 +42,10 @@ use crate::state::AppState;
 // `Box::pin(f(..))` builds the future on the stack and then copies all of it, with room for every
 // state it will pass through (tens of kilobytes for an attempt), into its box. The compiler leaves
 // the copy out when a call that can't unwind returns the future straight into the box. Neither
-// function is ever inlined, so that call is always there, whatever a profile makes of the callers.
-// `start` must do nothing else that can unwind, such as clone an argument: do that before.
+// function is inlined, so that call is there whatever a profile makes of the callers; the largest
+// constructors carry the same mark as a second guard. `start` must do nothing else that can unwind,
+// such as clone a `String`: do that before. No rule of the language promises any of this, so
+// `scripts/benchmark/count-copies.sh` counts the copies in the finished program.
 #[inline(never)]
 pub(crate) fn in_box<F: std::future::Future>(start: impl FnOnce() -> F) -> std::pin::Pin<Box<F>> {
     Box::into_pin(Box::write(Box::new_uninit(), returned(start)))
