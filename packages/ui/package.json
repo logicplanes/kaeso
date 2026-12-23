@@ -52,9 +52,9 @@
       "types": "./dist/types/i18n/index.d.ts",
       "import": "./dist/i18n.js"
     },
-    "./octicons": {
-      "types": "./dist/types/icons/octicons.d.ts",
-      "import": "./dist/octicons.js"
+    "./drawings": {
+      "types": "./dist/types/icons/drawings.d.ts",
+      "import": "./dist/drawings.js"
     },
     "./ai/component-registry.json": "./ai/component-registry.json",
     "./charts/*": {

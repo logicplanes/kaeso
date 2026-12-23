@@ -1,6 +1,6 @@
 # Icons
 
-Octicons, GitHub's icon set, one icon per Kaeso concept. The same idea always looks the same. Every name: `../ai/icons.md`.
+Kaeso's own icon set, one icon per Kaeso concept. The same idea always looks the same. Every name: `../ai/icons.md`.
 
 ## Vocabulary
 
@@ -12,5 +12,7 @@ Use the names, not the icons: `icons.key` always means a key, `icons.model` a mo
 - No decorative icons: empty states, dialogs and badges carry words, not symbols. An empty page, sheet or section may show the icon its place has in the navigation, small and without a tile above the words, so it still reads as that place. Between a list's faint rows (`List` or `DataTable` with `empty`) there is none: the rows already say what the place holds.
 - Icons sit quieter than their label (text secondary) and take the label's color when active.
 - Stroke icons next to text are centered on the cap height, not the box.
-- Every icon is Octicons' 16px drawing, whose 1.5px lines have the weight of the medium text beside it: a hairline beside a label reads as a different, lighter thing.
+- Every icon is a drawing on one 16px grid: an even line with round ends, generous corners and few shapes, a detail floating inside its outline rather than touching it. The line is 1.2 to 1.5px at every size, the weight of the medium text beside it; `Icon` sets it, never the drawing.
+- The selected page's icon is filled: `Sidebar.Item active` does it, elsewhere `filled`. The same drawing gives both forms: a shape marked `body` is filled, one marked `cut` is cut out of it, and the rest stay lines. An icon that is only lines gets a heavier line. The filled form means "you are here", never emphasis.
+- A new icon is drawn for Kaeso in `src/icons/drawings/`, on this grid and in this manner, never taken or traced from another set. The one drawing of someone else's is GitHub's mark, `icons.github`, for links to GitHub.
 - An icon that changes with state, as Copy turns to Copied, cross-fades: the old one shrinks to a quarter and blurs out while the new one grows in, in `--k-duration-swap`; with reduced motion only the opacity changes. `Icon` does it whenever its `icon` changes after the first render.
