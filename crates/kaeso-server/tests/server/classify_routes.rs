@@ -754,3 +754,39 @@ async fn log_content_off_also_keeps_the_decision_request_out_of_the_log() {
         "the decision request kept the text the app asked Kaeso not to log: {kept:?}"
     );
 }
+
+#[tokio::test]
+async fn the_decision_requests_log_entry_masks_what_the_labelled_requests_does() {
+    let env = logged_env().await;
+    alias(&env, "smart", by_difficulty(&env).await).await;
+    crate::masking::rules(
+        &env,
+        json!({ "detectors": { "email": "flag" }, "mask_log": true }),
+    )
+    .await;
+    let r = ask(&env, "smart", "Write to ada@example.com about routers.").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert!(
+        decisions_sent(&env)[0]
+            .to_string()
+            .contains("ada@example.com")
+    );
+    env.app.state.in_flight.settled().await;
+    kaeso_server::services::logs::flush_all(&env.app.state, std::time::Duration::from_secs(10))
+        .await;
+    let list = env
+        .app
+        .get(
+            &format!("{}/logs?source=route", base(&env)),
+            &env.owner.cookie,
+        )
+        .await;
+    let id = list.body["data"][0]["id"].as_str().unwrap();
+    let decision = env
+        .app
+        .get(&format!("{}/logs/{id}", base(&env)), &env.owner.cookie)
+        .await;
+    let logged = decision.body["content"].to_string();
+    assert!(logged.contains("Write to [EMAIL_1] about"), "{logged}");
+    assert!(!logged.contains("ada@example.com"), "{logged}");
+}
