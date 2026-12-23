@@ -15,6 +15,7 @@ import { isTimelineBy, type AnalyticsSearch, type OrgAnalyticsSearch } from "./v
 export type BreakdownBy = NonNullable<AnalyticsSearch["by"] | OrgAnalyticsSearch["by"]>;
 
 const ROWS = 5;
+const FEWEST_ROWS = 3;
 
 export const breakdownMetrics = (o: Pick<Overview, "showCost">): MetricId[] => ["requests", "tokens", ...(o.showCost ? (["cost"] as const) : []), "errors"];
 
@@ -59,6 +60,8 @@ function RankingCell({ o, by, metric, rows }: { o: Overview; by: BreakdownBy; me
   };
   const hrefs = new Map(top.map((r) => [r.key, rows.href?.(r, metric === "errors")]));
   const opens = !!rows.href && [...hrefs.values()].every((href) => href !== undefined);
+  // A grouping with few rows closes up instead of leaving a gap, at one height for every metric.
+  const room = rows.loading ? ROWS : Math.min(ROWS, Math.max(FEWEST_ROWS, rows.data.length));
   const title = rankTitle(metric, by);
   return (
     <DashboardCell className="col-span-full" title={title}>
@@ -76,7 +79,7 @@ function RankingCell({ o, by, metric, rows }: { o: Overview; by: BreakdownBy; me
           loading={rows.loading}
           error={rows.failed}
           onRetry={rows.onRetry}
-          rows={ROWS}
+          rows={room}
           empty={metric === "errors" ? t("project.overview.noErrors", "No failed requests") : t("kaeso.overview.nothing", "Nothing in this period")}
           {...(opens ? { onOpen: (key: string) => void navigate({ href: hrefs.get(key) ?? "." }) } : {})}
         />
