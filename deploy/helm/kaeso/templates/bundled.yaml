@@ -86,6 +86,8 @@ spec:
       port: {{ $port }}
       targetPort: {{ $port }}
       protocol: TCP
+      # A service mesh reads this instead of guessing the protocol from the port's name.
+      appProtocol: {{ ternary "http" "tcp" (eq $store "clickhouse") }}
 {{- end }}
 {{- if has "postgres" $stores }}
 ---

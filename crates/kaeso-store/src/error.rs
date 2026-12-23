@@ -6,6 +6,10 @@ pub enum StoreError {
     Migrate(String),
     #[error("ClickHouse: {0}")]
     ClickHouse(#[from] ::clickhouse::error::Error),
+    #[error("ClickHouse: {0}")]
+    ClickHouseIntercepted(crate::clickhouse::OtherAnswer),
+    #[error("ClickHouse: {0}")]
+    ClickHouseRight(crate::clickhouse::MissingRight),
     #[error("ClickHouse migrations: {0}")]
     ClickHouseMigrate(String),
     #[error("Valkey: {0}")]
@@ -50,6 +54,7 @@ impl StoreError {
                 e,
                 ::clickhouse::error::Error::Network(_) | ::clickhouse::error::Error::TimedOut
             ),
+            StoreError::ClickHouseIntercepted(answer) => answer.may_pass(),
             StoreError::Valkey(e) => valkey_unavailable(e),
             _ => false,
         }

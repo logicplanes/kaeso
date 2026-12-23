@@ -2,6 +2,8 @@
 //! instructions and the criteria, the forms each provider takes them in, and the checks of what a
 //! provider refuses.
 
+use std::collections::HashSet;
+
 use indexmap::IndexMap;
 use kaeso_kpp::{Asset, Extras, KppError, Origin, RawJson, Source};
 use serde_json::Value;
@@ -114,19 +116,90 @@ pub(super) fn strings(raw: &RawJson, out: &mut Vec<String>) {
     }
 }
 
-/// A reference for a new image that occurs nowhere in `text`, so that no other string of the
-/// request can stand for it.
-pub(super) fn fresh_reference(text: &str, taken: &IndexMap<String, Asset>, n: usize) -> String {
-    let mut i = n;
-    loop {
-        let candidate = format!("kaeso-image-{i}-ref");
-        let clashes = taken
-            .keys()
-            .any(|k| k.contains(&candidate) || candidate.contains(k.as_str()));
-        if !text.contains(&candidate) && !clashes {
-            return candidate;
+// How many numbers in a row may clash with the app's own references before a form is given up: a
+// reference that is part of its fixed text clashes with every number.
+const TRIES: usize = 1_000;
+
+struct Form {
+    before: &'static str,
+    after: &'static str,
+    // The numbers the request's text uses in this form.
+    used: HashSet<u64>,
+    next: Option<u64>,
+}
+
+impl Form {
+    fn new(before: &'static str, after: &'static str, text: &str) -> Form {
+        let numbered = |at: usize| {
+            let rest = text.get(at + before.len()..)?;
+            let end = rest.find(|c: char| !c.is_ascii_digit())?;
+            let (digits, rest) = rest.split_at(end);
+            rest.starts_with(after).then(|| digits.parse().ok())?
+        };
+        Form {
+            before,
+            after,
+            used: text
+                .match_indices(before)
+                .filter_map(|(at, _)| numbered(at))
+                .collect(),
+            next: Some(0),
         }
-        i += 1;
+    }
+
+    fn next(&mut self, own: &[String]) -> Option<String> {
+        let mut n = self.next?;
+        let mut tries = 0;
+        while tries < TRIES {
+            let number = n;
+            n += 1;
+            if self.used.contains(&number) {
+                continue;
+            }
+            let candidate = format!("{}{number}{}", self.before, self.after);
+            if !own
+                .iter()
+                .any(|k| k.contains(&candidate) || candidate.contains(k.as_str()))
+            {
+                self.next = Some(n);
+                return Some(candidate);
+            }
+            tries += 1;
+        }
+        self.next = None;
+        None
+    }
+}
+
+/// References for new images that occur nowhere in a request's text and don't overlap the app's
+/// own, so that no other string of the request can stand for one.
+pub(super) struct FreshReferences {
+    own: Vec<String>,
+    forms: [Form; 2],
+}
+
+impl FreshReferences {
+    pub(super) fn new(text: &str, own: &IndexMap<String, Asset>) -> FreshReferences {
+        FreshReferences {
+            own: own.keys().cloned().collect(),
+            forms: [
+                Form::new("kaeso-image-", "-ref", text),
+                Form::new("KAESO_PICTURE_", "_KEY", text),
+            ],
+        }
+    }
+
+    pub(super) fn next(&mut self) -> Result<String, KppError> {
+        let own = &self.own;
+        self.forms
+            .iter_mut()
+            .find_map(|form| form.next(own))
+            .ok_or_else(|| {
+                KppError::invalid_request(
+                    "The keys in `assets` are too short to tell apart from the images in the state; use longer ones.",
+                )
+                .with_param("assets")
+            })
     }
 }
 
@@ -144,7 +217,7 @@ pub(super) fn take_state_images(
     assets: &mut IndexMap<String, Asset>,
 ) -> Result<Option<String>, KppError> {
     let origin = Origin::new(DIALECT);
-    let mut n = 0usize;
+    let mut references = FreshReferences::new(body, assets);
     rewrite(state, &mut |value| {
         if !is_image_part(value) {
             return Ok(None);
@@ -178,8 +251,7 @@ pub(super) fn take_state_images(
         for (k, v) in url_extra {
             extras.fields.insert(format!("{IMAGE_PART}.{k}"), v);
         }
-        let reference = fresh_reference(body, assets, n);
-        n += 1;
+        let reference = references.next()?;
         let mut asset = Asset::new(source);
         asset.extras = extras;
         let written = quoted(&reference);
@@ -351,18 +423,53 @@ mod tests {
         assert_eq!(none, None);
     }
 
+    fn fresh(text: &str, own: &[&str], n: usize) -> Vec<Option<String>> {
+        let asset = || Asset::new(Source::Url("https://example.com/a.png".into()));
+        let own = own.iter().map(|k| ((*k).to_owned(), asset())).collect();
+        let mut references = FreshReferences::new(text, &own);
+        (0..n).map(|_| references.next().ok()).collect()
+    }
+
+    fn all(references: &[&str]) -> Vec<Option<String>> {
+        references.iter().map(|r| Some((*r).to_owned())).collect()
+    }
+
     #[test]
     fn fresh_references_occur_nowhere_else() {
-        let taken = IndexMap::new();
         assert_eq!(
-            fresh_reference("kaeso-image-0-ref kaeso-image-1-ref", &taken, 0),
-            "kaeso-image-2-ref"
+            fresh("", &[], 2),
+            all(&["kaeso-image-0-ref", "kaeso-image-1-ref"])
         );
-        let mut taken = IndexMap::new();
-        taken.insert(
-            "image-0".to_owned(),
-            Asset::new(Source::Url("https://example.com/a.png".into())),
+        assert_eq!(
+            fresh("kaeso-image-0-ref kaeso-image-1-ref kaeso-image-2", &[], 2),
+            all(&["kaeso-image-2-ref", "kaeso-image-3-ref"])
         );
-        assert_eq!(fresh_reference("", &taken, 0), "kaeso-image-1-ref");
+        assert_eq!(fresh("", &["image-0"], 1), all(&["kaeso-image-1-ref"]));
+        assert_eq!(
+            fresh("", &["1"], 2),
+            all(&["kaeso-image-0-ref", "kaeso-image-2-ref"])
+        );
+    }
+
+    #[test]
+    fn a_reference_that_is_part_of_every_name_gets_another_form_or_a_refusal() {
+        for own in ["image", "kaeso", "-ref", "a"] {
+            assert_eq!(
+                fresh("KAESO_PICTURE_0_KEY", &[own], 2),
+                all(&["KAESO_PICTURE_1_KEY", "KAESO_PICTURE_2_KEY"]),
+                "{own}"
+            );
+        }
+        assert_eq!(fresh("", &["a", "A"], 2), [None, None]);
+        assert_eq!(fresh("", &[""], 1), [None]);
+    }
+
+    #[test]
+    fn thousands_of_images_get_references_in_one_look_at_the_text() {
+        let text = "kaeso-image-7-ref ".repeat(200_000);
+        let made = fresh(&text, &["photo"], 20_000);
+        assert_eq!(made.len(), 20_000);
+        assert!(!made.contains(&Some("kaeso-image-7-ref".to_owned())));
+        assert_eq!(made.last(), Some(&Some("kaeso-image-20000-ref".to_owned())));
     }
 }

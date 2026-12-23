@@ -50,12 +50,12 @@ pub enum ServeError {
     Stopped,
 }
 
-const POSTGRES_STARTUP_WAIT: Duration = Duration::from_secs(60);
+const STORE_STARTUP_WAIT: Duration = Duration::from_secs(60);
 const MAIL_FLUSH_WAIT: Duration = Duration::from_secs(10);
 const HTTP2_PING_INTERVAL: Duration = Duration::from_secs(30);
 const HTTP2_PING_TIMEOUT: Duration = Duration::from_secs(20);
 const ACCEPT_RETRY_WAIT: Duration = Duration::from_secs(1);
-const POSTGRES_RETRY_WAIT: Duration = Duration::from_secs(2);
+const STORE_RETRY_WAIT: Duration = Duration::from_secs(2);
 const CLICKHOUSE_MIGRATION_RETRY_WAIT: Duration = Duration::from_secs(5);
 const USAGE_FLUSH_INTERVAL: Duration = Duration::from_secs(10);
 // Docker stops a container 10 s after its signal unless told otherwise, so while the gateway
@@ -203,7 +203,7 @@ fn mail_transport(config: &Config) -> Transport {
 }
 
 async fn migrate_postgres(pool: &sqlx::PgPool, stop: &CancellationToken) -> Result<(), ServeError> {
-    let deadline = tokio::time::Instant::now() + POSTGRES_STARTUP_WAIT;
+    let deadline = tokio::time::Instant::now() + STORE_STARTUP_WAIT;
     loop {
         // The wait for PostgreSQL and for other gateways' migrations may be cut short, this
         // gateway's own migrations may not.
@@ -223,10 +223,29 @@ async fn migrate_postgres(pool: &sqlx::PgPool, stop: &CancellationToken) -> Resu
                 tracing::warn!(error = %e, "PostgreSQL is not reachable yet; retrying");
                 tokio::select! {
                     () = stop.cancelled() => return Err(ServeError::Stopped),
-                    () = tokio::time::sleep(POSTGRES_RETRY_WAIT) => {}
+                    () = tokio::time::sleep(STORE_RETRY_WAIT) => {}
                 }
             }
             Err(e) => return Err(e.into()),
+        }
+    }
+}
+
+/// `kaeso-instance migrate`'s ClickHouse half, which waits for a ClickHouse that starts beside it.
+/// `false` while request logs are off.
+pub async fn migrate_clickhouse(state: &AppState) -> Result<bool, StoreError> {
+    let Some(clickhouse) = &state.clickhouse else {
+        return Ok(false);
+    };
+    let deadline = tokio::time::Instant::now() + STORE_STARTUP_WAIT;
+    loop {
+        match clickhouse.migrate(&state.pg).await {
+            Ok(()) => return Ok(true),
+            Err(e) if e.is_unavailable() && tokio::time::Instant::now() < deadline => {
+                tracing::warn!(error = %e, "ClickHouse is not reachable yet; retrying");
+                tokio::time::sleep(STORE_RETRY_WAIT).await;
+            }
+            Err(e) => return Err(e),
         }
     }
 }
@@ -263,11 +282,11 @@ pub fn spawn_clickhouse_migrations(state: AppState, shutdown: CancellationToken)
                     state.set_clickhouse_migrated();
                     return;
                 }
-                Err(e @ StoreError::ClickHouseMigrate(_)) => {
-                    tracing::error!(error = %e, "ClickHouse migrations failed; request logs are not written");
+                Err(e) if e.is_unavailable() => {
+                    tracing::warn!(error = %e, "ClickHouse is not reachable; retrying its migrations")
                 }
                 Err(e) => {
-                    tracing::warn!(error = %e, "ClickHouse is not reachable; retrying its migrations")
+                    tracing::error!(error = %e, "ClickHouse migrations failed; request logs are not written")
                 }
             }
             tokio::select! {
