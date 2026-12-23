@@ -92,6 +92,7 @@
   "kaeso.home.changeOn": "{actor} · {action} · {target}",
   "kaeso.home.context": "上下文",
   "kaeso.home.days": "{count} 天",
+  "kaeso.home.failedCount": "{count, plural, other {{formatted} 个请求}}失败",
   "kaeso.home.inOutPrice": "输入 {input}，输出 {output}",
   "kaeso.home.monthSpend": "{month}支出",
   "kaeso.home.moreModels": "更多新模型",

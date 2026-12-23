@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, project, signedIn, withRights } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
 import { hoverReason, notifications, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -34,7 +34,7 @@ describe("organization projects", () => {
     const { user, router } = await renderApp(PATH);
     const zeta = await within(await list()).findByRole("gridcell", { name: /Zeta/ });
     expect(zeta.querySelector('img[src="/avatars/zeta.webp"]')).not.toBeNull();
-    expect(await titles()).toEqual(["AlphaCreated 15 Oct 2026", "Checkout assistantCreated 15 Oct 2026", "ZetaCreated 15 Oct 2026"]);
+    expect(await titles()).toEqual(["Alpha$0.00Created 15 Oct 2026", "Checkout assistant$0.00Created 15 Oct 2026", "Zeta$0.00Created 15 Oct 2026"]);
     expect(within(await list()).queryByRole("button")).not.toBeInTheDocument();
     expect(requests("GET", PROJECTS)[0]?.query.get("include_archived")).toBe("true");
     await user.click(within(await list()).getByRole("gridcell", { name: /Alpha/ }));
@@ -48,6 +48,15 @@ describe("organization projects", () => {
     expect(await within(await list()).findByText("12,345 requests in 30 days")).toBeInTheDocument();
     expect(within(await list()).getByText("No requests in 30 days")).toBeInTheDocument();
     expect(requests("GET", "orgs/:org/usage")[0]?.query.get("group_by")).toBe("project");
+  });
+
+  it("shows each project's cost and trend beside it", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [usageRow("2026-10-15", { requests: 40 })] });
+    await renderApp(PATH);
+    expect(await within(await list()).findByText("$12.50")).toBeInTheDocument();
+    expect(await within(await list()).findByRole("img", { name: "Checkout assistant: requests per day, the last 14 days" })).toBeInTheDocument();
   });
 
   it("asks for no usage from people who can't see the organization's usage", async () => {

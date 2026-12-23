@@ -39,7 +39,7 @@ const PROJECT_ROWS = 6;
 export function OrgGlance({ org }: { org: string }) {
   return (
     <div className="mt-48">
-      <Dashboard aria-label={t("orgHome.label", "This organization at a glance")} columns={3}>
+      <Dashboard aria-label={t("orgHome.label", "This organization at a glance")} columns={3} surface="cards">
         <ProjectsCell org={org} />
         <MembersCell org={org} />
         <ProvidersCell org={org} />

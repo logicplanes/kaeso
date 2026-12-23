@@ -32,6 +32,7 @@ function usage(byFrom: Record<string, UsageRow[]>, byGroup: Partial<Record<strin
   on("GET", `${USAGE}/timeline`, { data: [] });
 }
 
+const metric = (name: string) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
 const cell = (title: string) => screen.getByRole("link", { name: title }).closest("section") as HTMLElement;
 
 describe("the project overview", () => {
@@ -69,15 +70,19 @@ describe("the project overview", () => {
     const { user } = await renderApp(projectPath());
 
     expect(await screen.findByRole("heading", { name: "Activity", level: 2 })).toBeInTheDocument();
-    await waitFor(() => expect(cell("Requests")).toHaveTextContent("40"));
-    expect(cell("Requests")).toHaveTextContent("↑100%vs. the 14 days before");
-    expect(cell("Failed requests")).toHaveTextContent("↓50% better5% of requests");
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent("40"));
+    expect(metric("Requests")).toHaveTextContent("↑100%vs. the 14 days before");
+    expect(metric("Error rate")).toHaveTextContent("↓50% better2 requests failed");
     expect(cell("Cache hit")).toHaveTextContent(/50%.*vs\. the 14 days before/);
-    expect(screen.getByRole("link", { name: "Requests" })).toHaveAttribute("href", `${projectPath("analytics")}?period=30d&metric=requests`);
+    expect(screen.getByRole("link", { name: "Requests per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=30d&metric=requests`);
+
+    await user.click(metric("Tokens"));
+    expect(screen.getByRole("link", { name: "Tokens per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=30d&metric=tokens`);
+    await user.click(metric("Requests"));
 
     await user.click(screen.getByRole("radio", { name: "7d" }));
     await waitFor(() => expect(requests("GET", USAGE).map((r) => r.query.get("from"))).toContain("2026-10-09"));
-    expect(screen.getByRole("link", { name: "Requests" })).toHaveAttribute("href", `${projectPath("analytics")}?period=7d&metric=requests`);
+    expect(screen.getByRole("link", { name: "Requests per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=7d&metric=requests`);
   });
 
   it("counts the requests the cost leaves out because no price covers them", async () => {
@@ -87,7 +92,7 @@ describe("the project overview", () => {
     usage({ "2026-10-02": [usageRow({ key: "2026-10-14", requests: 40, cost: "1.5", unpriced: 2 })] });
     await renderApp(projectPath());
 
-    await waitFor(() => expect(cell("Cost")).toHaveTextContent(/\$1\.50.*2 requests unknown/));
+    await waitFor(() => expect(metric("Cost")).toHaveTextContent(/\$1\.50.*2 requests unknown/));
   });
 
   it("lists the latest requests with their models and keys, and opens one in the request logs", async () => {

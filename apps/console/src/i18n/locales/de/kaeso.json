@@ -92,6 +92,7 @@
   "kaeso.home.changeOn": "{actor} · {action} · {target}",
   "kaeso.home.context": "Kontext",
   "kaeso.home.days": "{count} T",
+  "kaeso.home.failedCount": "{count, plural, one {# Anfrage} other {{formatted} Anfragen}} fehlgeschlagen",
   "kaeso.home.inOutPrice": "{input} rein, {output} raus",
   "kaeso.home.monthSpend": "Ausgaben im {month}",
   "kaeso.home.moreModels": "Weitere neue Modelle",

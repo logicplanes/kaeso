@@ -11,23 +11,24 @@ import { projectPath } from "~/shell/pages";
 import { DayContext, hourLabel, logsRange, MetricChart, rank, useOpenRow } from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
-import { cacheHit, change, METRICS } from "./metrics";
+import { cacheHit, change, METRICS, metricTotal } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 const monthName = dayFormat({ month: "long" });
 const hourOf = utcTimeFormat({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const ROWS = 5;
+const LEAD_HEIGHT = 240;
 // A 95th percentile of a handful of requests is one slow request, not a slow hour.
 const BUSY_HOUR = 10;
 
-function FailedCell({ o, className }: { o: Overview; className: string }) {
+function FailedCell({ o }: { o: Overview }) {
   const title = t("kaeso.overview.failed", "Failed requests");
   const withYear = spansYears(o.from, o.to, o.g);
   const before = o.prevRows?.reduce((a, r) => a + r.errors, 0);
   const moved = change(o.now.errors, before);
   return (
     <DashboardCell
-      className={className}
+      className="col-span-full"
       title={title}
       {...(o.project && o.showErrors ? { href: `${projectPath(o.org, o.project)}/logs?failed=true&${logsRange(o)}` } : {})}
     >
@@ -46,7 +47,7 @@ function FailedCell({ o, className }: { o: Overview; className: string }) {
               dates={o.points.map((p) => p.t)}
               series={[{ id: "failed", label: title, color: METRICS.errors.color, values: o.points.map((p) => p.row?.errors ?? 0) }]}
               shares={false}
-              height={132}
+              height={LEAD_HEIGHT}
               formatValue={formatNumber}
               loading={o.pointsLoading}
               error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
@@ -117,7 +118,7 @@ function FailedByCell({ o }: { o: Overview }) {
   );
 }
 
-function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["hours"]> }) {
+function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<Overview["hours"]>; className: string }) {
   const navigate = useNavigate();
   const title = t("kaeso.overview.slowest", "Slowest hours, 95th percentile");
   // An hour of only observed requests whose source sends no timing has no latency.
@@ -136,7 +137,7 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
   // Every listed hour is one of these.
   const p95 = new Map(all.map((b) => [b.start, b.p95]));
   return (
-    <DashboardCell className="@dashboard-2:col-span-1" title={title}>
+    <DashboardCell className={className} title={title}>
       <RankList
         aria-label={title}
         items={items}
@@ -161,11 +162,36 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
 
 export function Reliability({ o }: { o: Overview }) {
   return (
-    <Dashboard aria-label={t("kaeso.overview.reliability", "Reliability")} busy={o.refreshing} columns={2} {...(o.hours ? { wideColumns: 3 as const } : {})}>
-      <FailedCell o={o} className={o.hours ? "@dashboard-2:col-span-2 @dashboard-3:col-span-1" : "@dashboard-2:col-span-1"} />
-      {o.failures ? <KindsCell o={o} failures={o.failures} /> : <FailedByCell o={o} />}
-      {o.hours && <SlowestCell o={o} hours={o.hours} />}
+    <Dashboard aria-label={t("kaeso.overview.reliability", "Reliability")} busy={o.refreshing} columns={2} surface="cards">
+      <FailedCell o={o} />
+      {o.failures && <KindsCell o={o} failures={o.failures} />}
+      <FailedByCell o={o} />
+      {o.hours && <SlowestCell o={o} hours={o.hours} className={o.failures ? "col-span-full" : "@dashboard-2:col-span-1"} />}
     </Dashboard>
+  );
+}
+
+function CostCell({ o }: { o: Overview }) {
+  const cost = metricTotal("cost", o.rows);
+  const moved = o.prevRows ? change(cost, metricTotal("cost", o.prevRows)) : undefined;
+  return (
+    <DashboardCell className="col-span-full" title={METRICS.cost.label()}>
+      <Readout
+        value={METRICS.cost.format(cost, o.money)}
+        {...(moved === undefined ? {} : { change: { value: moved, better: METRICS.cost.better } })}
+        {...(moved === undefined ? {} : { detail: o.compareLabel })}
+        loading={o.loading}
+      />
+      <CellInset grow>
+        <div className="mt-16">
+          {o.context && !o.step ? (
+            <DayContext o={o} context={o.context} metric="cost" height={LEAD_HEIGHT} />
+          ) : (
+            <MetricChart o={o} id="cost" height={LEAD_HEIGHT} />
+          )}
+        </div>
+      </CellInset>
+    </DashboardCell>
   );
 }
 
@@ -235,11 +261,12 @@ export const efficiencyTitle = (o: Pick<Overview, "showCost">) =>
 
 export function Efficiency({ o }: { o: Overview }) {
   return (
-    <Dashboard aria-label={efficiencyTitle(o)} busy={o.refreshing} columns={2}>
-      <CacheCell o={o} />
-      <TokenCell o={o} />
+    <Dashboard aria-label={efficiencyTitle(o)} busy={o.refreshing} columns={2} surface="cards">
+      {o.showCost && <CostCell o={o} />}
       {o.showCost && <ForecastCell o={o} />}
       {o.showCost && <CostSplitCell o={o} />}
+      <CacheCell o={o} />
+      <TokenCell o={o} />
     </Dashboard>
   );
 }

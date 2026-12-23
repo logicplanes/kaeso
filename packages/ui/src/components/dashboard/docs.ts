@@ -11,6 +11,8 @@ export const docs = {
       children: "`MetricTabs` and `DashboardCell`s.",
       wideColumns:
         "More columns once the dashboard is wide enough for those too, when its cells need more room each than `columns` alone would leave them: two from 768px and four from 1024px keeps every cell wide enough to read. A cell spans in both (`@dashboard-2:col-span-1 @dashboard-4:col-span-2`).",
+      surface:
+        "How the cells meet: `grid` joins them on one surface split by hairlines, for totals with the chart they pick; `cards` sets each apart, for lists and charts that stand alone.",
       columns:
         "Columns once the dashboard is wide enough for them: two from 768px of its own width, three and twelve from 960px, four from 1024px, five from 1280px, six from 1536px. Give it as many as `MetricTabs` has tabs, and let every cell span whole tabs, so each hairline below continues a tab's edge; 12 for free layouts.",
     },

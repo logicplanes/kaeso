@@ -164,7 +164,7 @@ export function ControlRoom({ o, initial = "requests" }: { o: Overview; initial?
         </div>
       )}
       <Section title={t("kaeso.overview.top", "Top usage")} rule={false}>
-        <Dashboard aria-label={t("kaeso.overview.top", "Top usage")} busy={o.refreshing} columns={2}>
+        <Dashboard aria-label={t("kaeso.overview.top", "Top usage")} busy={o.refreshing} columns={2} surface="cards">
           {top.map((d) => (
             <TopCell key={d} o={o} dim={d} metric={metric} />
           ))}

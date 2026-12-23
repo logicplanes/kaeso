@@ -183,6 +183,7 @@
   "kaeso.home.changeOn": "{actor} · {action} · {target}",
   "kaeso.home.context": "Context",
   "kaeso.home.days": "{count}d",
+  "kaeso.home.failedCount": "{count, plural, one {# request} other {{formatted} requests}} failed",
   "kaeso.home.inOutPrice": "{input} in, {output} out",
   "kaeso.home.monthSpend": "{month} spend",
   "kaeso.home.moreModels": "More new models",

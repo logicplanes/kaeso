@@ -14,7 +14,7 @@ import {
 import { cn } from "../../utils/cn.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { figures } from "../../utils/figures.js";
-import { useGutterPadded, useInset } from "../../utils/inset.js";
+import { InsetContent, useGutterPadded, useInset } from "../../utils/inset.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { Button } from "../button/button.js";
@@ -102,6 +102,7 @@ export interface ListProps {
   idWidth?: 48 | 64 | 80 | 96 | 120 | undefined;
   density?: keyof typeof KAESO_LIST_VARIANTS.density | undefined;
   wrapSubtitle?: boolean | undefined;
+  inset?: boolean | undefined;
   virtualizeAbove?: number | undefined;
   selectionActions?: ReactNode | undefined;
   selectionBar?: boolean | undefined;
@@ -141,6 +142,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     idWidth,
     density = "default",
     wrapSubtitle = false,
+    inset: insetProp,
     virtualizeAbove = 100,
     selectionActions,
     selectionBar = true,
@@ -153,7 +155,8 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   },
   ref,
 ) {
-  const inset = useInset();
+  const insetContext = useInset();
+  const inset = insetProp ?? insetContext;
   const padded = useGutterPadded();
   const [selectedInner, setSelectedInner] = useState<Set<string>>(new Set());
   const selected = selectedProp ?? selectedInner;
@@ -398,65 +401,67 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     );
 
   return (
-    <Headed.Provider value={headed}>
-      <div
-        ref={refs}
-        role="grid"
-        aria-label={ariaLabel}
-        aria-rowcount={flat.length ? flat.length + (headed ? 1 : 0) : undefined}
-        aria-multiselectable={selectable || undefined}
-        aria-busy={loading || undefined}
-        onKeyDown={(e) => {
-          retryRows();
-          onKeyDown(e);
-        }}
-        onPointerEnter={retryRows}
-        onPointerDown={retryRows}
-        onFocus={(e) => {
-          retryRows();
-          // A row's menu or dialog is a portal: its focus events reach here through React, not the page.
-          if (!e.currentTarget.contains(e.target)) return;
-          const index = Number((e.target as HTMLElement).closest("[role=row]")?.querySelector<HTMLElement>("[data-index]")?.dataset.index);
-          const f = flat[index];
-          lastFocus.current = f ? { key: f.key, index } : null;
-        }}
-        onBlur={(e) => {
-          // Focus that goes to nothing (a click on the page) has left the list. Focus that goes to
-          // another element may be in the row's menu or dialog, which hands it back to the row when it closes.
-          if (e.currentTarget.contains(e.target) && !e.relatedTarget) lastFocus.current = null;
-        }}
-        onWheel={retryRows}
-        className={cn("relative flex flex-col outline-none", inset && "overflow-hidden rounded-group bg-raised shadow-xs first:mt-16", className)}
-      >
-        {loading && (none || flat.length === 0) ? (
-          <LoadingRows density={density} grouped={!!groups} />
-        ) : none && empty ? (
-          <div role="row">
-            <div role="gridcell">{ghosted ? ghostAround(ghostRows(ghost, density, narrow, inset, padded), empty) : empty}</div>
-          </div>
-        ) : null}
-        {headed && <Headings headings={headings} dated={dated || (ghosted && ghost.date !== false)} selectable={!!selectable} ruled={!groups} />}
-        {(loading && (none || flat.length === 0)) || (none && empty) ? null : virtual && VirtualRows ? (
-          <VirtualRows
-            count={flat.length}
-            estimateSize={estimateSize}
-            getScrollElement={() => scrollParent(root.current)}
-            scrollTo={scrollTo}
-            row={(i) => render(flat[i]!, i)}
-            measure={narrow}
-          />
-        ) : virtual ? (
-          <FirstRows count={flat.length} estimateSize={estimateSize} row={(i) => render(flat[i]!, i)} />
-        ) : (
-          flat.map(render)
-        )}
-        {selectable && selecting && selectionBar && (
-          <SelectionBar ref={bar} count={selected.size} onClear={() => setSelected(new Set())}>
-            {selectionActions}
-          </SelectionBar>
-        )}
-      </div>
-    </Headed.Provider>
+    <InsetContent inset={inset}>
+      <Headed.Provider value={headed}>
+        <div
+          ref={refs}
+          role="grid"
+          aria-label={ariaLabel}
+          aria-rowcount={flat.length ? flat.length + (headed ? 1 : 0) : undefined}
+          aria-multiselectable={selectable || undefined}
+          aria-busy={loading || undefined}
+          onKeyDown={(e) => {
+            retryRows();
+            onKeyDown(e);
+          }}
+          onPointerEnter={retryRows}
+          onPointerDown={retryRows}
+          onFocus={(e) => {
+            retryRows();
+            // A row's menu or dialog is a portal: its focus events reach here through React, not the page.
+            if (!e.currentTarget.contains(e.target)) return;
+            const index = Number((e.target as HTMLElement).closest("[role=row]")?.querySelector<HTMLElement>("[data-index]")?.dataset.index);
+            const f = flat[index];
+            lastFocus.current = f ? { key: f.key, index } : null;
+          }}
+          onBlur={(e) => {
+            // Focus that goes to nothing (a click on the page) has left the list. Focus that goes to
+            // another element may be in the row's menu or dialog, which hands it back to the row when it closes.
+            if (e.currentTarget.contains(e.target) && !e.relatedTarget) lastFocus.current = null;
+          }}
+          onWheel={retryRows}
+          className={cn("relative flex flex-col outline-none", inset && "overflow-hidden rounded-group bg-raised shadow-xs first:mt-16", className)}
+        >
+          {loading && (none || flat.length === 0) ? (
+            <LoadingRows density={density} grouped={!!groups} />
+          ) : none && empty ? (
+            <div role="row">
+              <div role="gridcell">{ghosted ? ghostAround(ghostRows(ghost, density, narrow, inset, padded), empty) : empty}</div>
+            </div>
+          ) : null}
+          {headed && <Headings headings={headings} dated={dated || (ghosted && ghost.date !== false)} selectable={!!selectable} ruled={!groups} />}
+          {(loading && (none || flat.length === 0)) || (none && empty) ? null : virtual && VirtualRows ? (
+            <VirtualRows
+              count={flat.length}
+              estimateSize={estimateSize}
+              getScrollElement={() => scrollParent(root.current)}
+              scrollTo={scrollTo}
+              row={(i) => render(flat[i]!, i)}
+              measure={narrow}
+            />
+          ) : virtual ? (
+            <FirstRows count={flat.length} estimateSize={estimateSize} row={(i) => render(flat[i]!, i)} />
+          ) : (
+            flat.map(render)
+          )}
+          {selectable && selecting && selectionBar && (
+            <SelectionBar ref={bar} count={selected.size} onClear={() => setSelected(new Set())}>
+              {selectionActions}
+            </SelectionBar>
+          )}
+        </div>
+      </Headed.Provider>
+    </InsetContent>
   );
 });
 List.displayName = "List";

@@ -429,4 +429,14 @@ describe("dashboard figures", () => {
     expect(screen.getByText("o3-mini")).not.toHaveClass("tabular");
     expect(screen.getByText("13 Oct").closest(".tabular")).not.toBeNull();
   });
+
+  it("sets its cells apart as cards when asked", () => {
+    render(
+      <Dashboard aria-label="Reliability" surface="cards">
+        <DashboardCell title="Failures by kind">None</DashboardCell>
+      </Dashboard>,
+    );
+    expect(screen.getByRole("group", { name: "Reliability" })).not.toHaveClass("bg-line");
+    expect(screen.getByRole("heading", { name: "Failures by kind" }).closest("section")).toHaveClass("rounded-group", "shadow-xs");
+  });
 });
