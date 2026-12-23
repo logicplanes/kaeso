@@ -61,6 +61,7 @@ pub struct Inner {
     pub github_stars: crate::services::updates::GitHubStars,
     pub provider_series: crate::metrics::ProviderSeries,
     clickhouse_migrated: AtomicBool,
+    clickhouse_intercepted: AtomicBool,
 }
 
 #[derive(Debug)]
@@ -185,6 +186,7 @@ impl AppState {
             github_stars: crate::services::updates::GitHubStars::default(),
             provider_series: crate::metrics::ProviderSeries::default(),
             clickhouse_migrated: AtomicBool::new(false),
+            clickhouse_intercepted: AtomicBool::new(false),
         }))
     }
 
@@ -194,6 +196,13 @@ impl AppState {
 
     pub fn clickhouse_migrated(&self) -> bool {
         self.0.clickhouse_migrated.load(Ordering::Acquire)
+    }
+
+    /// Notes whether something else answers in ClickHouse's place, and gives what was noted before.
+    pub(crate) fn note_clickhouse_intercepted(&self, intercepted: bool) -> bool {
+        self.0
+            .clickhouse_intercepted
+            .swap(intercepted, Ordering::AcqRel)
     }
 
     pub(crate) fn set_clickhouse_migrated(&self) {

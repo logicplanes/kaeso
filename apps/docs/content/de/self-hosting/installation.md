@@ -219,6 +219,14 @@ Das Gateway braucht nur die HTTP-Schnittstelle von ClickHouse, unverschlüsselt 
 KAESO_CLICKHOUSE_URL=https://kaeso:secret@clickhouse.example.com:8443
 ```
 
+Diese Anweisungen, von einem ClickHouse-Admin ausgeführt, legen einen Benutzer mit genau den Rechten an, die Kaeso nutzt. Ohne `CREATE DATABASE` legen Sie die Datenbank vorher selbst an. Mit dem Recht auf `system.parts` zeigt die Konsole, wie viel Platz die Anfrageprotokolle belegen.
+
+```sql
+CREATE USER kaeso IDENTIFIED BY '<password>';
+GRANT SELECT, INSERT, ALTER, CREATE DATABASE, CREATE TABLE, CREATE VIEW, DROP TABLE, DROP VIEW ON kaeso.* TO kaeso;
+GRANT SELECT ON system.parts TO kaeso;
+```
+
 Schalten Sie dann das mitgelieferte ClickHouse mit derselben `compose.override.yaml` und denselben Befehlen wie [oben](#anfrageprotokolle-ausschalten) ab. Das Gateway legt die Datenbank `KAESO_CLICKHOUSE_DATABASE` an, standardmäßig `kaeso`, und führt dort seine Migrationen aus. Sichern Sie dieses ClickHouse so, wie Sie den Rest davon sichern.
 
 ## Kaeso-Befehle ausführen
