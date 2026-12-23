@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
+import { unlessShown } from "~/api/unless-shown";
 import { orgRights, sessionQuery } from "~/auth/session";
 import { OrgAnalyticsPage } from "~/features/org-home/org-analytics-page";
 import { periodSearch } from "~/format/period-search";
@@ -13,11 +14,7 @@ export const Route = createFileRoute("/_app/orgs/$org/analytics")({
     // Whether the organization has MCP servers decides the tool calls tab. The page waits for this short list, since its
     // first render starts before a prefetch alone would land, and a tab added after it narrows every other one.
     const session = context.queryClient.getQueryData(sessionQuery.queryKey);
-    if (!session || !orgRights(session, params.org).has("mcp_servers.view")) return;
-    const servers = mcpServersQuery(params.org);
-    const known = context.queryClient.prefetchQuery(servers);
-    // Another period keeps the page: its tabs are known already.
-    if (cause !== "stay" || !context.queryClient.getQueryData(servers.queryKey)) await known;
+    if (session && orgRights(session, params.org).has("mcp_servers.view")) await unlessShown(context.queryClient, cause, mcpServersQuery(params.org));
   },
   component: Analytics,
 });

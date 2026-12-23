@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { allKeysQuery, keyFilter } from "~/api/queries/keys";
+import { unlessShown } from "~/api/unless-shown";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { KeysPage, type KeysSearch } from "~/features/project/keys/keys-page";
 import { ModelTokensPage } from "~/features/project/keys/model-tokens-page";
@@ -26,12 +27,8 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
     }
     // A key's sheet shows its allowed networks, split from the page.
     void Promise.allSettled([import("~/kaeso/allowed-networks-section")]);
-    const keys = context.queryClient.prefetchQuery(allKeysQuery(params.org, params.project, keyFilter(deps)));
-    // A filter changed on the page leaves its header and the filter's focus where they are, over a loading list; another
-    // project's page waits, since one without keys has other buttons.
-    const { queryKey } = allKeysQuery(params.org, params.project);
-    const shown = cause === "stay" && context.queryClient.getQueriesData({ queryKey: queryKey.slice(0, -1) }).some(([, list]) => list);
-    return shown ? undefined : keys;
+    const keys = allKeysQuery(params.org, params.project, keyFilter(deps));
+    return unlessShown(context.queryClient, cause, keys, keys.queryKey.slice(0, -1));
   },
   component: Keys,
 });

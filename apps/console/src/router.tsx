@@ -1,14 +1,9 @@
-import { createRouter, useRouterState, type RouterHistory } from "@tanstack/react-router";
+import { createRouter, type RouterHistory } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { queryClient } from "./query";
-import { PagePending } from "./shell/page-pending-load";
-import { SessionPending } from "./shell/session-pending-load";
+import { lazyPending } from "./shell/lazy-pending";
 
-const inConsole = (matches: readonly { routeId: string }[]) => matches.some((m) => m.routeId === "/_app");
-
-function RoutePending() {
-  return useRouterState({ select: (s) => inConsole(s.matches) }) ? <PagePending /> : <SessionPending />;
-}
+const RoutePending = lazyPending(() => import("./shell/route-pending").then((m) => m.RoutePending));
 
 export function createAppRouter({ history }: { history?: RouterHistory } = {}) {
   return createRouter({

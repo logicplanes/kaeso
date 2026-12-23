@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { projectServersQuery } from "~/api/queries/tools";
+import { unlessShown } from "~/api/unless-shown";
 import { projectRightsQuery, sessionQuery } from "~/auth/session";
 import { AnalyticsPage } from "~/features/project/analytics-page";
 import { periodSearch } from "~/format/period-search";
@@ -14,11 +15,7 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/analytic
     // first render starts before a prefetch alone would land, and a tab added after it narrows every other one.
     const session = context.queryClient.getQueryData(sessionQuery.queryKey);
     const access = session && context.queryClient.getQueryData(projectRightsQuery(session, params.org, params.project).queryKey);
-    if (!access?.rights.has("tools.view")) return;
-    const servers = projectServersQuery(params.org, params.project);
-    const known = context.queryClient.prefetchQuery(servers);
-    // Another period keeps the page: its tabs are known already.
-    if (cause !== "stay" || !context.queryClient.getQueryData(servers.queryKey)) await known;
+    if (access?.rights.has("tools.view")) await unlessShown(context.queryClient, cause, projectServersQuery(params.org, params.project));
   },
   component: Analytics,
 });

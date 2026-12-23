@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { serviceAccountsQuery } from "~/api/queries/members";
+import { unlessShown } from "~/api/unless-shown";
 import { ServiceAccountsPage, type ServiceAccountsSearch } from "~/features/project/service-accounts/service-accounts-page";
 
 const serviceAccountsSearch = (s: Record<string, unknown>): ServiceAccountsSearch => ({
@@ -11,12 +12,7 @@ const serviceAccountsSearch = (s: Record<string, unknown>): ServiceAccountsSearc
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/service-accounts")({
   validateSearch: serviceAccountsSearch,
   loaderDeps: ({ search }) => ({ archived: !!serviceAccountsSearch(search).scope }),
-  loader: ({ context, params, deps, cause }) => {
-    const list = serviceAccountsQuery(params.org, params.project, deps.archived);
-    const accounts = context.queryClient.prefetchQuery(list);
-    // Another tab of the page leaves its header where it is while the list is asked for again.
-    return cause === "stay" && context.queryClient.getQueryData(list.queryKey) ? undefined : accounts;
-  },
+  loader: ({ context, params, deps, cause }) => unlessShown(context.queryClient, cause, serviceAccountsQuery(params.org, params.project, deps.archived)),
   component: ServiceAccounts,
 });
 
