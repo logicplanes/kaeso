@@ -80,10 +80,7 @@ fn a_plain_text_error_keeps_hetzners_words_in_every_format() {
 #[test]
 fn the_same_errors_from_any_other_provider_read_as_before() {
     let cap = plain("consumption-cap-doc-429");
-    let large = fixture(
-        "openai_chat",
-        "errors/recorded-request-too-large.json",
-    );
+    let large = fixture("openai_chat", "errors/recorded-request-too-large.json");
     let nested = fixture("anthropic_messages", "errors/recorded-effort-none.json");
     let other = ChatProfile::compatible("My server");
     for dialect in [C, R, A, E] {
@@ -122,10 +119,7 @@ fn a_prompt_too_long_begins_for_anthropic_apps_as_anthropics_own_message_does() 
 
 #[test]
 fn a_body_that_is_too_large_reads_as_that_on_the_messages_api_too() {
-    let body = fixture(
-        "openai_chat",
-        "errors/recorded-request-too-large.json",
-    );
+    let body = fixture("openai_chat", "errors/recorded-request-too-large.json");
     for dialect in [C, R, A, E] {
         let err = refusal(dialect, 413, &body);
         assert_eq!(err.kind, ErrorKind::RequestTooLarge, "{dialect:?}");
@@ -234,6 +228,7 @@ fn a_strict_tool_goes_loose_before_its_schema_is_fitted_to_strict_mode() {
         C,
         &json!({
             "model": BIENENELFE,
+            "max_completion_tokens": 64,
             "messages": [{ "role": "user", "content": "Hi" }],
             "tools": [{ "type": "function", "function": { "name": "f", "parameters": schema, "strict": true } }],
         }),
@@ -260,6 +255,9 @@ fn with_tool(origin: DialectId, kind: RequestKind, tool: &Value) -> Request {
         }
     } else {
         body["input"] = json!("What's new?");
+        if kind == RequestKind::Generate {
+            body["max_output_tokens"] = json!(64);
+        }
     }
     dispatch::decode_request(
         origin,

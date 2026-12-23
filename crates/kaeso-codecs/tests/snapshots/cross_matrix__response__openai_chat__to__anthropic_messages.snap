@@ -2626,6 +2626,31 @@ expression: outcomes
       }
     }
   },
+  "providers/hetzner/recorded-developer": {
+    "content": [
+      {
+        "text": "PINEAPPLE",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "zai-org/GLM-5.3-Flash",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 29,
+      "output_tokens": 5,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
   "providers/hetzner/recorded-forced-tool": {
     "content": [
       {

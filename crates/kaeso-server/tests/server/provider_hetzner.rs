@@ -283,6 +283,31 @@ async fn a_refused_token_reads_the_same_on_every_path() {
     assert_eq!(o.error_message.as_deref(), Some("unauthorized"));
 }
 
+#[tokio::test]
+async fn testing_a_refused_token_shows_hetzners_word_for_it() {
+    let env = env().await;
+    let credentials = format!("/orgs/{}/credentials", env.owner.org_id);
+    let r = env
+        .app
+        .post(
+            &credentials,
+            json!({ "provider": "hetzner", "name": "wrong",
+                "secret": "hit_[mock:models=list-refuses-key]-0002" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let path = format!("{credentials}/{}/check", r.body["id"].as_str().unwrap());
+    let r = env
+        .app
+        .post(&path, json!({}), Some(&env.owner.cookie))
+        .await;
+    assert_eq!(
+        r.body,
+        json!({ "result": "refused", "models": null, "detail": "unauthorized" })
+    );
+}
+
 async fn refused(env: &Env, error: &str) -> Answer {
     let text = format!("Hello [mock:error=providers/hetzner/{error}]");
     post(env, "/v1/chat/completions", chat(&named(QWEN), &text)).await

@@ -4659,6 +4659,34 @@ expression: outcomes
     },
     "path": "/v1beta/models/Aleph-Alpha%2FBienenelfe-1:generateContent"
   },
+  "providers/hetzner/recorded-developer": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What is the capital of France?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 300,
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "Answer only with the word PINEAPPLE."
+          }
+        ]
+      }
+    },
+    "path": "/v1beta/models/zai-org%2FGLM-5.3-Flash:generateContent"
+  },
   "providers/hetzner/recorded-forced-tool": {
     "body": {
       "contents": [

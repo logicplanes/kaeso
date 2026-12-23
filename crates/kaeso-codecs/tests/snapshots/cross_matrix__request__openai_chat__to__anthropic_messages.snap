@@ -5483,6 +5483,42 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "providers/hetzner/recorded-developer": {
+    "body": {
+      "max_tokens": 300,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "What is the capital of France?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "zai-org/GLM-5.3-Flash",
+      "output_config": {
+        "effort": "low"
+      },
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "Answer only with the word PINEAPPLE.",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      }
+    },
+    "path": "/v1/messages"
+  },
   "providers/hetzner/recorded-forced-tool": {
     "body": {
       "max_tokens": 200,

@@ -290,9 +290,9 @@ async fn entries_store_only_overrides_and_merge_with_kpmr() {
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     assert_eq!(r.body["skipped"], json!(["claude-haiku-4-5"]));
-    assert_eq!(r.body["added"].as_array().unwrap().len(), 16);
+    assert_eq!(r.body["added"].as_array().unwrap().len(), 18);
     let list = app.get(&format!("{b}/models"), &owner.cookie).await;
-    assert_eq!(list.body["data"].as_array().unwrap().len(), 18);
+    assert_eq!(list.body["data"].as_array().unwrap().len(), 20);
     let after = app.get(&current, &owner.cookie).await;
     assert_eq!(after.body["not_in_catalogue"], 0, "{:?}", after.body);
 

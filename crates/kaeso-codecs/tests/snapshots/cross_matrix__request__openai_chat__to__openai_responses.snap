@@ -3853,6 +3853,27 @@ expression: outcomes
     },
     "path": "/v1/responses"
   },
+  "providers/hetzner/recorded-developer": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "What is the capital of France?",
+          "role": "user"
+        }
+      ],
+      "instructions": "Answer only with the word PINEAPPLE.",
+      "max_output_tokens": 300,
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning": {
+        "effort": "low"
+      },
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
   "providers/hetzner/recorded-forced-tool": {
     "body": {
       "include": [

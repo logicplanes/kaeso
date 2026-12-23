@@ -2619,6 +2619,29 @@ expression: outcomes
       "totalTokenCount": 257
     }
   },
+  "providers/hetzner/recorded-developer": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "PINEAPPLE"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "zai-org/GLM-5.3-Flash",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 5,
+      "promptTokenCount": 29,
+      "totalTokenCount": 34
+    }
+  },
   "providers/hetzner/recorded-forced-tool": {
     "candidates": [
       {

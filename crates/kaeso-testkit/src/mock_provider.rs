@@ -843,7 +843,12 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
         && (path == MODELS || path == GEMINI_MODELS)
         && marker(&key, "models") == Some("list-refuses-key")
     {
-        return error_response(&dir, key_refused(dialect));
+        // Hetzner's refusal, as plain text, for one of its tokens.
+        let refusal = match key.contains("hit_") {
+            true => "providers/hetzner/recorded-refused-token-401",
+            false => key_refused(dialect),
+        };
+        return error_response(&dir, refusal);
     }
     if is_unserved(&path, &body) {
         let (dir, name) = match dialect {
