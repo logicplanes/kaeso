@@ -175,6 +175,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       : logs
         ? (key: string) => void navigate({ href: `${logs}?${filter(key)}` })
         : undefined;
+  const openFailed = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key)}&failed=true` }) : open;
 
   const moved = entities.filter((e) => e.before !== undefined && e.delta !== 0);
   const mover = (e: Entity): RankItem => ({
@@ -365,7 +366,12 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           {...cellProps}
           title={t("kaeso.analytics.flakiest", "Highest error rate")}
           items={failing}
-          empty={t("project.overview.noErrors", "No failed requests")}
+          onOpen={openFailed}
+          empty={
+            entities.some((e) => e.errors > 0)
+              ? t("kaeso.analytics.tooFewToRank", "Too few requests to compare")
+              : t("project.overview.noErrors", "No failed requests")
+          }
           wide={!o.compare}
         />
         {o.compare && (

@@ -681,5 +681,6 @@
   "kaeso.analytics.tokenShare": "Anteil an den Tokens",
   "kaeso.analytics.movers": "Am stärksten verändert, {compare}",
   "kaeso.analytics.noneMoved": "Keine Veränderung",
-  "kaeso.home.before": "Vorherige {days} Tage"
+  "kaeso.home.before": "Vorherige {days} Tage",
+  "kaeso.analytics.tooFewToRank": "Zu wenige Anfragen für einen Vergleich"
 }

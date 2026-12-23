@@ -7,8 +7,8 @@ import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { projectPath } from "~/shell/pages";
 import type { Overview } from "./data";
-import { METRICS, metricTotal, type MetricId } from "./metrics";
-import { DayContext, hourLabel, MetricChart, PREVIOUS, rank, tabRange, useOpenRow, type Ranked } from "./parts";
+import { METRICS, metricTotal, PREVIOUS, type MetricId } from "./metrics";
+import { DayContext, hourLabel, MetricChart, rank, tabRange, useOpenRow, type Ranked } from "./parts";
 import { RatesNote } from "~/kaeso/rates-note";
 
 const TOP = 5;

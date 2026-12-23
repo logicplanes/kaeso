@@ -1,12 +1,14 @@
-import { forwardRef, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { forwardRef, lazy, Suspense, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useIndicator } from "../../hooks/use-indicator.js";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
-import { Sparkline } from "../charts/sparkline.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Delta } from "../stat/delta.js";
 import type { Change } from "./dashboard.js";
 import { SwapValue, textOf } from "./swap-value.js";
+
+// Only the vertical tabs draw trends, so a page with the horizontal ones never loads the chart code for them.
+const Sparkline = lazy(() => import("../charts/sparkline.js").then((m) => ({ default: m.Sparkline })));
 
 export interface MetricTabItem {
   id: string;
@@ -148,13 +150,15 @@ export const MetricTabs = forwardRef<
             {item.trend && (
               <span className="mt-8 block h-28 w-full">
                 {!loading && item.trend.length > 1 && (
-                  <Sparkline
-                    values={item.trend}
-                    fluid
-                    height={28}
-                    aria-label={item.trendLabel ?? ""}
-                    {...(item.trendColor ? { color: item.trendColor } : {})}
-                  />
+                  <Suspense fallback={<span className="h-28" />}>
+                    <Sparkline
+                      values={item.trend}
+                      fluid
+                      height={28}
+                      aria-label={item.trendLabel ?? ""}
+                      {...(item.trendColor ? { color: item.trendColor } : {})}
+                    />
+                  </Suspense>
                 )}
               </span>
             )}

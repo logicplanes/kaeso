@@ -68,6 +68,7 @@
   "kaeso.analytics.share": "Share",
   "kaeso.analytics.tableLabel": "{dimension} in the period",
   "kaeso.analytics.tokenShare": "Share of tokens",
+  "kaeso.analytics.tooFewToRank": "Too few requests to compare",
   "kaeso.audit.action": "Action",
   "kaeso.audit.actor": "Actor",
   "kaeso.audit.after": "After",

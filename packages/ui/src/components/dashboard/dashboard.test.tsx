@@ -68,13 +68,13 @@ describe("MetricTabs, stacked", () => {
     { id: "tokens", label: "Tokens", value: "137.1M", trend: [4], trendLabel: "Tokens per day" },
     { id: "errors", label: "Error rate", value: <b>0.7%</b>, change: { value: -0.2, better: "down" as const } },
   ];
-  it("stacks each total with its trend and moves with the up and down keys", () => {
+  it("stacks each total with its trend and moves with the up and down keys", async () => {
     const pick = vi.fn();
     render(<MetricTabs aria-label="Metric to chart" orientation="vertical" items={trend} value="tokens" onValueChange={pick} controls="chart" />);
     expect(screen.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
     const requests = screen.getByRole("tab", { name: /Requests/ });
     expect(requests).toHaveTextContent("Requests↑17% better59,415vs. prior 30 days");
-    expect(screen.getByRole("img", { name: "Requests per day" })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Requests per day" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "Tokens per day" })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Error rate/ })).toHaveTextContent("↓20% better");
     fireEvent.keyDown(requests, { key: "ArrowDown" });

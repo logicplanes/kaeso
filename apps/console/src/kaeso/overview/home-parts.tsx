@@ -8,8 +8,7 @@ import { dayFormat, dayLabel, shiftDay, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { byBucket, totals } from "~/kaeso/usage-panels";
-import { cacheHit, forecast, forecastFrom, formatWith, METRICS, metricTotal, type MetricId } from "./metrics";
-import { PREVIOUS } from "./parts";
+import { cacheHit, forecast, forecastFrom, formatWith, METRICS, metricTotal, PREVIOUS, type MetricId } from "./metrics";
 
 // The trends draw only once their numbers arrive, so their chart code loads beside the data instead of with the page.
 const Sparkline = lazy(() => import("@logicplanes/kaeso-ui/charts/sparkline").then((m) => ({ default: m.Sparkline })));

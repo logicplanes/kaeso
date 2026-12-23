@@ -670,6 +670,25 @@ describe("the analytics views", () => {
     expect(cell("Share of cost")).toHaveTextContent("7 requests without a price aren't included.");
   });
 
+  it("opens only the failures from the error ranking", async () => {
+    signedIn();
+    projectData();
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 20, errors: 2 })] }, {});
+    const { user, router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await user.click(await within(await screen.findByRole("list", { name: "Highest error rate" })).findByRole("button"));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/logs$/));
+    expect(router.state.location.search).toMatchObject({ failed: true, model: "gpt-5.4-mini" });
+  });
+
+  it("doesn't say nothing failed when too little ran to rank the failures", async () => {
+    signedIn();
+    projectData();
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 3, errors: 2 })] }, {});
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await waitFor(() => expect(cell("Highest error rate")).toHaveTextContent("Too few requests to compare"));
+    expect(cell("Highest error rate")).not.toHaveTextContent("No failed requests");
+  });
+
   it("calls the highest cost unknown when no model has a price", async () => {
     signedIn();
     projectData();

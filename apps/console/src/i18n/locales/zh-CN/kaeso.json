@@ -681,5 +681,6 @@
   "kaeso.analytics.tokenShare": "Token 占比",
   "kaeso.analytics.movers": "变化最大，{compare}",
   "kaeso.analytics.noneMoved": "没有变化",
-  "kaeso.home.before": "前 {days} 天"
+  "kaeso.home.before": "前 {days} 天",
+  "kaeso.analytics.tooFewToRank": "请求太少，无法比较"
 }
