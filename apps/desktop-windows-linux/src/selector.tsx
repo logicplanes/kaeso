@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertDialog,
-  AuthLayout,
   Avatar,
   Badge,
   Banner,
@@ -10,9 +9,11 @@ import {
   DialogScope,
   Input,
   List,
+  Logo,
   Menu,
   Text,
   icons,
+  cn,
   toast,
   type ListItemData,
 } from "@logicplanes/kaeso-ui";
@@ -98,12 +99,12 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
         instance.id === current ? (
           <span className="flex min-w-0 items-center gap-8">
             <span className="min-w-0 truncate">{instance.name}</span>
-            <Badge>{t("selector.current")}</Badge>
+            <Badge className="rounded-pill">{t("selector.current")}</Badge>
           </span>
         ) : (
           instance.name
         ),
-      leading: <Avatar kind="org" name={instance.name} size={24} decorative />,
+      leading: <Avatar kind="org" name={instance.name} size={40} decorative />,
       textValue: instance.name,
       subtitle: instance.address === instance.name ? undefined : instance.address,
       actions: (
@@ -139,110 +140,125 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
   });
 
   return (
-    <AuthLayout
-      title={first ? t("selector.first.title") : t("selector.title")}
-      description={first ? t("selector.first.hint") : undefined}
-      footer={
-        first ? (
-          <Button variant="link" disabled={busy} onClick={() => void add(DEMO)}>
-            {t("selector.openDemo")}
-          </Button>
-        ) : undefined
-      }
-    >
-      {trouble !== null && (
-        <Banner className="mb-16" tone="warning" title={t(`list.${trouble}.title`)}>
-          {t(`list.${trouble}.hint`, { path: list })}
-        </Banner>
-      )}
-      <form
-        className="flex flex-col gap-16"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        <div className="flex items-start gap-8">
-          <Input
-            ref={field}
-            className="min-w-0 flex-1"
-            size="lg"
-            type={first ? "text" : "search"}
-            inputMode="url"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            aria-label={t(first ? "selector.first.title" : "selector.search")}
-            placeholder={first ? "kaeso.example.com" : t("selector.search")}
-            value={query}
-            error={notice?.text}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setNotice(undefined);
-            }}
-            onClear={() => {
-              setQuery("");
-              setNotice(undefined);
-            }}
-          />
-          <Button
-            type="button"
-            size="lg"
-            variant="primary"
-            loading={busy}
-            onClick={() => !busy && void add(query)}
-            disabled={query.trim() === ""}
-            reserveLabels={[t("selector.addAction")]}
-          >
-            {t("selector.addAction")}
-          </Button>
-        </div>
-        {notice?.anyway !== undefined && (
-          <div className="flex justify-end">
-            <Button
-              disabled={busy}
-              onClick={() => {
-                if (notice.anyway !== undefined) void add(notice.anyway, true);
+    <main className="flex min-h-dvh flex-col bg-panel px-20 text-fg">
+      <div className={cn("mx-auto flex w-full flex-1 flex-col", first ? "max-w-440 justify-center py-32" : "max-w-560 pt-40 pb-32 sm:pt-80")}>
+        {first ? (
+          <header className="mb-28 flex flex-col items-center text-center">
+            <Logo.Icon decorative className="h-72" />
+            <h1 className="mt-20 text-title-lg font-semibold text-balance">{t("selector.first.title")}</h1>
+            <p className="mt-8 text-body-lg text-pretty text-fg-secondary">{t("selector.first.hint")}</p>
+          </header>
+        ) : (
+          <header className="mb-20 flex min-h-36 items-center justify-between gap-16">
+            <h1 className="text-title-lg font-semibold">{t("selector.title")}</h1>
+            {canClose && (
+              <Button variant="ghost" onClick={() => void shell.closeSelector()}>
+                {t("selector.back")}
+              </Button>
+            )}
+          </header>
+        )}
+        {trouble !== null && (
+          <Banner className="mb-16" tone="warning" title={t(`list.${trouble}.title`)}>
+            {t(`list.${trouble}.hint`, { path: list })}
+          </Banner>
+        )}
+        <form
+          className="flex flex-col gap-16"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <div className="flex items-start gap-8">
+            <Input
+              ref={field}
+              className="min-w-0 flex-1"
+              size="lg"
+              type={first ? "text" : "search"}
+              inputMode="url"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              aria-label={t(first ? "selector.first.address" : "selector.search")}
+              placeholder={first ? "kaeso.example.com" : t("selector.search")}
+              value={query}
+              error={notice?.text}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setNotice(undefined);
               }}
+              onClear={() => {
+                setQuery("");
+                setNotice(undefined);
+              }}
+            />
+            <Button
+              type="button"
+              size="lg"
+              variant="primary"
+              loading={busy}
+              onClick={() => !busy && void add(query)}
+              disabled={query.trim() === ""}
+              reserveLabels={[t("selector.addAction")]}
             >
-              {t("selector.addAnyway")}
+              {t("selector.addAction")}
+            </Button>
+          </div>
+          {notice?.anyway !== undefined && (
+            <div className="flex justify-end">
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  if (notice.anyway !== undefined) void add(notice.anyway, true);
+                }}
+              >
+                {t("selector.addAnyway")}
+              </Button>
+            </div>
+          )}
+        </form>
+        {!first && (
+          <List
+            className="mt-16 **:data-row:min-h-56"
+            inset
+            aria-label={t("selector.title")}
+            items={items}
+            ghost={false}
+            onOpen={(item) => void shell.openInstance(item.id)}
+            empty={
+              notice ? undefined : (
+                <Text tone="secondary" variant="small">
+                  {t("selector.none")}
+                </Text>
+              )
+            }
+          />
+        )}
+        {first && (
+          <div className="mt-16 flex justify-center">
+            <Button variant="ghost" disabled={busy} onClick={() => void add(DEMO)}>
+              {t("selector.openDemo")}
             </Button>
           </div>
         )}
-      </form>
-      {!first && (
-        <List
-          className="mt-16"
-          inset
-          aria-label={t("selector.title")}
-          items={items}
-          ghost={false}
-          onOpen={(item) => void shell.openInstance(item.id)}
-          empty={
-            notice ? undefined : (
-              <Text tone="secondary" variant="small">
-                {t("selector.none")}
-              </Text>
-            )
-          }
+        <DialogScope open={renaming !== undefined}>
+          {renaming && <Rename t={t} instance={renaming} onClose={() => setRenaming(undefined)} onRename={(name) => rename(renaming, name)} />}
+        </DialogScope>
+        <AlertDialog
+          open={removing !== undefined}
+          onOpenChange={(open) => {
+            if (!open) setRemoving(undefined);
+          }}
+          title={t("remove.title", { name: removing?.name ?? "" })}
+          description={t("remove.hint")}
+          confirmLabel={t("remove.confirm")}
+          cancelLabel={t("cancel")}
+          onConfirm={() => (removing ? shell.removeInstance(removing.id).catch(failed) : undefined)}
         />
-      )}
-      <DialogScope open={renaming !== undefined}>
-        {renaming && <Rename t={t} instance={renaming} onClose={() => setRenaming(undefined)} onRename={(name) => rename(renaming, name)} />}
-      </DialogScope>
-      <AlertDialog
-        open={removing !== undefined}
-        onOpenChange={(open) => {
-          if (!open) setRemoving(undefined);
-        }}
-        title={t("remove.title", { name: removing?.name ?? "" })}
-        description={t("remove.hint")}
-        confirmLabel={t("remove.confirm")}
-        cancelLabel={t("cancel")}
-        onConfirm={() => (removing ? shell.removeInstance(removing.id).catch(failed) : undefined)}
-      />
-    </AuthLayout>
+      </div>
+    </main>
   );
 }
 

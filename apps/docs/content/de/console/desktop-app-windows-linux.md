@@ -64,7 +64,7 @@ Bevor Sie Ihre erste Instanz hinzufügen, fügt **Demo öffnen** am Fuß der Aus
 
 ## Zwischen Instanzen wechseln
 
-Drücken Sie Strg+Umschalt+O oder wählen Sie **Wechseln** im Kontomenü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie die Eingabetaste. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Geöffnet**.
+Drücken Sie Strg+Umschalt+O oder wählen Sie **Wechseln** im Kontomenü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie die Eingabetaste. Esc oder **Zurück** bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
 
 Sie öffnen eine Instanz auch über das Menü **Instanz** oder mit Strg+1 bis Strg+9 für die ersten neun. Die App startet mit der Instanz, die Sie zuletzt genutzt haben, in der App oder mit `kaeso`.
 
