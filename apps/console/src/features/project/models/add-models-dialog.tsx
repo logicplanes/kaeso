@@ -599,7 +599,7 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
   return [
     fixed(
       col.custom(
-        { id: "model", header: t("common.model", "Model"), size: 224, minWidth: 200, priority: 1, grow: true },
+        { id: "model", header: t("common.model", "Model"), size: 168, minWidth: 160, priority: 1, grow: true },
         (h: SearchHit) => h.model_id,
         (_id: string, h: SearchHit) => (
           <span className="flex min-w-0 items-center gap-8">
@@ -633,7 +633,7 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
     ),
     fixed(
       col.custom(
-        { id: "price", header: t("models.priceInOut", "Per 1M in / out"), size: 128, priority: 3 },
+        { id: "price", header: t("models.priceInOut", "Per 1M in / out"), size: 136, priority: 3 },
         (h: SearchHit) => Number(h.input_price ?? -1),
         (_v: number, h: SearchHit) => priceLabel(h, prices),
         { align: "end" },
@@ -641,7 +641,7 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
     ),
     fixed(
       col.custom(
-        { id: "released", header: t("models.field.released", "Released"), size: 96, priority: 5 },
+        { id: "released", header: t("models.field.released", "Released"), size: 120, priority: 5 },
         (h: SearchHit) => h.release_date ?? "",
         (_v: string, h: SearchHit) => (h.release_date ? monthLabel(h.release_date) : ""),
         { align: "end" },
