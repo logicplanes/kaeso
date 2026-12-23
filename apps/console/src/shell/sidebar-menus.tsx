@@ -1,8 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Menu, icons } from "@logicplanes/kaeso-ui";
+import { Avatar, Icon, Menu, Text, icons } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
+import { projectQuery } from "~/api/queries/projects";
 import { toastApiError } from "~/api/toast-error";
 import type { LegalLinksView } from "~/api/generated/types";
 import { useMemberships, useSession } from "~/auth/session";
@@ -131,5 +132,19 @@ function LegalMenuItems({ legal }: { legal: LegalLinksView }) {
         </Menu.LinkItem>
       )}
     </>
+  );
+}
+
+// On a phone the sidebar that heads a project's pages with its name is closed, so the bar says which project they are in.
+export function ProjectName({ org, project }: { org: string; project: string }) {
+  const name = useQuery(projectQuery(org, project)).data?.name;
+  if (!name) return null;
+  return (
+    <span className="flex max-w-[60%] shrink-0 items-center gap-4">
+      <Icon icon={icons.chevronRight} size="xs" className="shrink-0" />
+      <Text truncate className="min-w-0">
+        {name}
+      </Text>
+    </span>
   );
 }
