@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::convert::Infallible;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -31,6 +32,7 @@ const REMOVED_TRIES: u32 = 3;
 const AWAY_POLLS: u32 = 2;
 const REMOVED: &str = "was removed by another command, such as `docker compose up -d`";
 const DETAIL_LINES: usize = 4;
+const KILLED: i64 = 137;
 const NEVER_STARTED: &str = "0001-01-01";
 
 #[derive(Clone, Debug)]
@@ -63,7 +65,10 @@ struct Failure {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Held {
     Runs,
+    // It ended by itself, as it does when somebody stops it.
     Stopped,
+    // It didn't end within its stop timeout.
+    Killed,
     // Another command made it and hasn't started it yet.
     Waits,
     // It runs the release from before the update.
@@ -153,6 +158,7 @@ pub struct Engine {
     source: Source,
     verify: Arc<dyn Verify>,
     current: Mutex<Option<Saved>>,
+    leaving: AtomicBool,
 }
 
 impl Engine {
@@ -169,7 +175,13 @@ impl Engine {
             source,
             verify,
             current: Mutex::new(saved),
+            leaving: AtomicBool::new(false),
         })
+    }
+
+    // Somebody stops the updater, and most likely the whole install with it.
+    pub fn leave(&self) {
+        self.leaving.store(true, Ordering::Relaxed);
     }
 
     fn snapshot(&self) -> Option<Saved> {
@@ -520,13 +532,8 @@ impl Engine {
         let updater = image(Service::Updater)
             .ok_or_else(|| missing("the update names no updater image"))?
             .reference();
-        let named = format!("{}:{}@", Service::Gateway.image(), saved.job.to);
-        let compose = self
-            .settings
-            .compose
-            .read()
-            .map_err(|e| fail(Reason::ComposeUnwritable, e))?;
-        if !String::from_utf8_lossy(&compose).contains(&named) {
+        let named = self.compose_names(&saved.job.to);
+        if !named.map_err(|e| fail(Reason::ComposeUnwritable, e))? {
             return Err(fail(
                 Reason::ComposeChanged,
                 format!(
@@ -562,7 +569,12 @@ impl Engine {
         if image.as_ref().and_then(clone::version_of) == Some(from) {
             return Ok(Held::Earlier);
         }
-        Ok(if runs { Held::Runs } else { Held::Stopped })
+        let code = state("ExitCode").and_then(Value::as_i64);
+        Ok(match (runs, code) {
+            (true, _) => Held::Runs,
+            (false, Some(KILLED)) => Held::Killed,
+            (false, _) => Held::Stopped,
+        })
     }
 
     // Takes over the containers another command, or Compose for the updater, made of the new
@@ -586,7 +598,7 @@ impl Engine {
             if let Some(c) = same
                 && matches!(
                     self.held(&c.id, &saved.job.from).await,
-                    Ok(Held::Runs | Held::Stopped)
+                    Ok(Held::Runs | Held::Stopped | Held::Killed)
                 )
                 && let Err(f) = self.set_phase(&w.name, Phase::Started, Some(c.id))
             {
@@ -595,29 +607,35 @@ impl Engine {
         }
     }
 
-    // Whether fewer containers of the new release run than the update started. One that waits to
-    // be started belongs to a command that is still at work.
+    // Whether a service has gone without anybody's decision. Whoever scales a service down leaves
+    // one that runs, one that somebody stops ends by itself, and one that waits to be started
+    // belongs to a command that is still at work.
     async fn away(&self, saved: &Saved) -> Result<bool, crate::docker::DockerError> {
         let Some(project) = &saved.project else {
             return Ok(false);
         };
         let mut away = false;
         for service in ORDER {
-            let wanted = saved.switched.iter().filter(|w| w.service == service);
-            let mut left = wanted.count();
-            if left == 0 {
+            if !saved.switched.iter().any(|w| w.service == service) {
                 continue;
             }
+            let mut lost = true;
             for c in self.docker.containers(project, service.as_str()).await? {
                 match self.held(&c.id, &saved.job.from).await? {
-                    Held::Runs => left = left.saturating_sub(1),
                     Held::Waits => return Ok(false),
-                    Held::Stopped | Held::Earlier | Held::Gone => {}
+                    Held::Runs | Held::Stopped => lost = false,
+                    Held::Killed | Held::Earlier | Held::Gone => {}
                 }
             }
-            away |= left > 0;
+            away |= lost;
         }
         Ok(away)
+    }
+
+    fn compose_names(&self, version: &str) -> Result<bool, crate::compose::ComposeError> {
+        let named = format!("{}:{version}@", Service::Gateway.image());
+        let compose = self.settings.compose.read()?;
+        Ok(String::from_utf8_lossy(&compose).contains(&named))
     }
 
     // `docker compose up -d` from before the update's end may still be stopping a new container
@@ -649,19 +667,27 @@ impl Engine {
                 continue;
             }
             seen = 0;
+            // Somebody stops Kaeso, or has put another release's compose.yaml there.
+            let theirs = || {
+                self.leaving.load(Ordering::Relaxed)
+                    || !self.compose_names(&saved.job.to).unwrap_or(false)
+            };
+            if theirs() {
+                return;
+            }
             // The runner that replaces the updater goes first: it may end this one.
             self.settle_runners().await;
             if !self.away(&saved).await.unwrap_or(false) {
                 continue;
             }
-            if !self.reopen(&ended.job.id) {
+            if theirs() || !self.reopen(&ended.job.id) {
                 return;
             }
             tracing::warn!(
                 "another command took a new container away after the update; it is put back"
             );
             self.step(Step::Online);
-            if let Err(f) = self.start_again(known).await {
+            if let Err(f) = self.start_again(known, &[Held::Killed]).await {
                 return self.leave_to_a_person(f).await;
             }
             self.end(JobState::Succeeded, None).await;
@@ -685,7 +711,7 @@ impl Engine {
         open
     }
 
-    async fn start_again(&self, known: &[Target]) -> Result<(), Failure> {
+    async fn start_again(&self, known: &[Target], ended: &[Held]) -> Result<(), Failure> {
         if let Some(saved) = self.snapshot() {
             self.adopt(&saved).await;
         }
@@ -695,7 +721,8 @@ impl Engine {
                 continue;
             };
             let from = saved.as_ref().map(|s| s.job.from.as_str());
-            if self.held(id, from.unwrap_or_default()).await.ok() != Some(Held::Stopped) {
+            let held = self.held(id, from.unwrap_or_default()).await;
+            if !held.is_ok_and(|h| ended.contains(&h)) {
                 continue;
             }
             match self.docker.start(id).await {
@@ -788,8 +815,10 @@ impl Engine {
                 left.push(format!("{}{PREVIOUS_SUFFIX}", w.name));
             }
         }
-        // Compose may have been stopping a new one while it still counted as there.
-        if let Err(f) = self.put_back(known).await {
+        // Compose may have been stopping a new one while it still counted as there, or have
+        // stopped it and been cut short.
+        let ended = [Held::Stopped, Held::Killed];
+        if let Err(f) = self.start_again(known, &ended).await {
             return self.leave_to_a_person(f).await;
         }
         if left.is_empty() {
@@ -1283,6 +1312,7 @@ impl Engine {
         restarted_before: u64,
     ) -> Result<(), String> {
         let mut steady = 0;
+        let mut again = false;
         loop {
             match self.docker.inspect(id).await {
                 Ok(c) => {
@@ -1302,6 +1332,12 @@ impl Engine {
                             return Err(REMOVED.into());
                         }
                         let code = state.get("ExitCode").and_then(Value::as_i64).unwrap_or(-1);
+                        // It never ends without an error unless it is told to stop.
+                        if code == 0 && !again {
+                            again = true;
+                            self.docker.start(id).await.map_err(|e| e.to_string())?;
+                            continue;
+                        }
                         return Err(format!("stopped with exit code {code}"));
                     }
                     match health {

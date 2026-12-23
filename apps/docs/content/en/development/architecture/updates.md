@@ -152,9 +152,18 @@ Nothing of Kaeso runs in a plain `docker compose up -d`, so it can't wait. It re
 
 While a new container starts, the updater looks at every poll whether another container of the switched services runs, and stops it, so no earlier gateway works on a database that is being migrated for longer than that. It puts back what is missing before it goes `online`, once more after it has removed the `…-previous` containers, and also when it restarted in between. When the new gateway keeps being removed and may have migrated the database, the update ends `needs_attention`. Otherwise, the previous containers come back, or the ones Compose made in their place.
 
-Compose can also take a new container away after the update has ended. A gateway that migrates doesn't react to the stop signal, so Docker kills it only when its stop timeout of 75 seconds is over. By then, it was healthy and the update `succeeded`. So the updater keeps looking for 60 seconds longer than the stop timeout. When a container of the new release is gone or stopped, or runs the earlier release, the update goes back to `running` at `online`, and ends again once the container is back. Until then, Kaeso doesn't answer.
+Compose can also take a new container away after the update has ended. A gateway that migrates doesn't react to the stop signal, so Docker kills it only when its stop timeout of 75 seconds is over. By then, it was healthy and the update `succeeded`. So the updater keeps looking for 60 seconds longer than the stop timeout. When Docker has killed or removed a service's last container of the new release, or one of the earlier release has taken its place, the update goes back to `running` at `online`, and ends again once the container is back. Until then, Kaeso doesn't answer.
 
-The updater usually has replaced itself by that time. The new one reads the record and goes on looking. It has no previous container left to copy, so it has Compose start the gateway and the console from the new `compose.yaml`. It leaves a container alone that another command has created and not started yet, and the next update ends the look.
+The updater usually has replaced itself by that time. The new one reads the record and goes on looking. It has no previous container left to copy, so it has Compose start the gateway and the console from the new `compose.yaml`.
+
+What a person decides in that time stays:
+
+- A service that was told to stop and ended by itself stays stopped.
+- While another container of the service still runs, as after scaling the gateway down, nothing is added.
+- A container that another command has created and not started yet is left to that command.
+- The look ends when the updater itself is told to stop, which `docker compose stop` and `docker compose down` do before they stop the gateway, when `compose.yaml` names another release, and when the next update begins.
+
+A container that somebody removes or kills by hand looks the same as one that Compose took away, so it comes back.
 
 An update that was cut short can end before its gateway ran, as far as its record says. So `kaeso up` and the installer also take the release from the record when the update got as far as switching and the gateway that is left logs that a newer version migrated its database; the databases still decide.
 

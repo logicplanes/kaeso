@@ -95,6 +95,11 @@ pub enum ByHand {
     StartsPrevious,
     KeepsPrevious,
     MakesAnother,
+    // The new one doesn't heed the signal, as a gateway that migrates: it stays up and healthy
+    // until Docker kills it after `grace`, and Compose removes it then.
+    AsksInVain,
+    // Ctrl-C after the new ones have stopped and before Compose removes them.
+    CutShort,
 }
 
 pub type Hook = Box<dyn Fn() + Send>;
@@ -126,6 +131,8 @@ pub struct Daemon {
     pub next_runner: u32,
     // How often somebody runs `docker compose up -d` right after a new container of the service
     // started.
+    pub grace: Duration,
+    pub condemned: Vec<(String, std::time::Instant)>,
     pub up_by_hand: HashMap<&'static str, (u32, ByHand)>,
     // Somebody does so after a change in .env, while the images are pulled.
     pub recreated_in_pull: Option<&'static str>,
@@ -263,7 +270,30 @@ impl Daemon {
 
     // What Docker Compose does with the compose.yaml from before the update and a service's
     // previous and new containers.
+    fn kill_the_condemned(&mut self) {
+        let now = std::time::Instant::now();
+        let condemned = &self.condemned;
+        self.containers
+            .retain(|c| !condemned.iter().any(|(id, at)| *id == c.id && *at <= now));
+    }
+
     fn compose_up_by_hand(&mut self, how: ByHand) {
+        if how == ByHand::AsksInVain {
+            let at = std::time::Instant::now() + self.grace;
+            let gateway = self.container("kaeso-gateway-1").unwrap().id.clone();
+            return self.condemned.push((gateway, at));
+        }
+        if how == ByHand::CutShort {
+            for c in self
+                .containers
+                .iter_mut()
+                .filter(|c| c.id.starts_with("new"))
+            {
+                c.running = false;
+                c.exit_code = Some(0);
+            }
+            return;
+        }
         for service in ["gateway", "console"] {
             let of = |c: &Container| {
                 c.task().is_none()
@@ -289,7 +319,7 @@ impl Daemon {
             for c in self.containers.iter_mut().filter(|c| old(c)) {
                 match how {
                     ByHand::StartsPrevious => c.running = true,
-                    ByHand::KeepsPrevious => {}
+                    ByHand::KeepsPrevious | ByHand::AsksInVain | ByHand::CutShort => {}
                     ByHand::MakesAnother => {
                         c.id = format!("{:0<64}", format!("{service}oldhand"));
                         c.name = c.name.trim_end_matches("-previous").to_owned();
@@ -489,6 +519,7 @@ async fn daemon(
     let q = query(&uri);
     let mut d = d.lock().unwrap();
     d.calls.push(format!("{method} {path}"));
+    d.kill_the_condemned();
     if path.ends_with("/stop") {
         let seconds = q.get("t").cloned().unwrap_or_default();
         d.stops.push((path.clone(), seconds));
