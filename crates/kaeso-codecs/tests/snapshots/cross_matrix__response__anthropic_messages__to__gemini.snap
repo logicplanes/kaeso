@@ -378,6 +378,128 @@ expression: outcomes
       "totalTokenCount": 49
     }
   },
+  "providers/hetzner/recorded-cache-read": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Hello! How can I help you today?"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Aleph-Alpha/Bienenelfe-1",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "cachedContentTokenCount": 240,
+      "candidatesTokenCount": 10,
+      "promptTokenCount": 241,
+      "totalTokenCount": 251
+    }
+  },
+  "providers/hetzner/recorded-cache-write": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Hello! How can I help you today?"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Aleph-Alpha/Bienenelfe-1",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 10,
+      "promptTokenCount": 241,
+      "totalTokenCount": 251
+    }
+  },
+  "providers/hetzner/recorded-image": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Red"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "zai-org/GLM-5.3-Flash",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 3,
+      "promptTokenCount": 35,
+      "totalTokenCount": 38
+    }
+  },
+  "providers/hetzner/recorded-thinking": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "No."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Qwen/Qwen4-35B-A3B",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 27,
+      "promptTokenCount": 31,
+      "totalTokenCount": 58
+    }
+  },
+  "providers/hetzner/recorded-tool-use": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "city": "Berlin"
+                },
+                "id": "chatcmpl-tool-0000000000000001",
+                "name": "get_weather"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "zai-org/GLM-5.3-Flash",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 12,
+      "promptTokenCount": 161,
+      "totalTokenCount": 173
+    }
+  },
   "providers/huggingface/sky": {
     "candidates": [
       {

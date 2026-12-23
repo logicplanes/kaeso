@@ -17,6 +17,8 @@ Jeder Anbieter in `PROVIDERS` nennt in seinem Feld `responses` ein `kaeso_codecs
 | `without_null_reasoning_content()` | Lässt ein ausdrückliches `content: null` eines Reasoning-Items weg, das die App zurücksendet. |
 | `tool_schema_root(root)` | Führt eine Union an der Wurzel eines Funktions-Tools, die der Anbieter nicht annimmt, zu einem Objekt-Schema zusammen; `ToolSchemaRoot::ObjectUnions` behält eine Union eingebetteter Objekte ([Tool-Schemas mit Union-Wurzel](cross-format.md#tool-schemas-mit-union-wurzel)). |
 | `without_openai_encrypted_reasoning()` | Lässt Reasoning-Items weg, die die App mit OpenAIs `encrypted_content` zurücksendet. Er ist ein Fernet-Token ([Fernet-Spezifikation](https://github.com/fernet/spec/blob/master/Spec.md)) und beginnt daher mit `gAAAAA`, wie in jeder Aufnahme von OpenAI in `fixtures/openai_responses/`. |
+| `without_hosted_tools()` | Lässt ein gehostetes `web_search` weg, wie bei Chat Completions ([weggelassene Tools](cross-format.md#weggelassene-tools)), und lehnt jedes andere gehostete Tool, etwa `file_search`, vor dem Senden ab. Für einen Anbieter, der sie wortlos ignoriert. |
+| `loose_tools(prefixes)` | Sendet die Funktions-Tools eines Modells, dessen ID mit einem davon beginnt, mit `strict: false` und nennt jedes in `kaeso-adapted`. Für ein Modell, das strikte Tools ablehnt. |
 
 ## SpaceX
 
@@ -37,6 +39,18 @@ Quellen: die [Responses-Referenz](https://docs.x.ai/developers/rest-api-referenc
 | `presence_penalty` (Anfrage) | Extras | SpaceX ignoriert es und gibt `0.0` zurück. |
 | `max_output_tokens` (Anfrage) | `sampling.max_output_tokens` | SpaceX wendet es nur auf die sichtbare Ausgabe an, nicht auf Reasoning-Token (Responses-Referenz), wie bei [Chat Completions](openai-chat-model-makers.md#spacex). |
 | `{"error": "<message>"}` | `KppError` | Siehe die [Fehlertabelle](openai-responses.md#fehler-errorresponse). |
+
+## Hetzner
+
+Quellen: Hetzners Seite zur [Kompatibilität](https://docs.hetzner.com/ai/inference-api/api-usage/compatibility/), gelesen am 2026-12-23, und die Live-Aufnahmen in `fixtures/openai_responses/providers/hetzner/`. Ein Hetzner-Modell wird als Responses gesendet, wenn sein Wert **Sendet als** das sagt; Hetzners `generation`-Dialekt ist Chat Completions ([warum](openai-chat-inference-clouds.md#hetzner)). Sein Profil ist `compatible` mit `without_hosted_tools()`, `without_openai_encrypted_reasoning()` und `loose_tools(["Aleph-Alpha/"])`.
+
+| Hetzner-Feld | KPP | Hinweise |
+|---|---|---|
+| `reasoning`-Items mit `content` (`reasoning_text`), leerer `summary` und ohne `encrypted_content` | wie die von OpenAI | Hetzner liest `content` und `summary` eines zurückgesendeten Items und beantwortet `encrypted_content` mit 400 (`errors/recorded-encrypted-reasoning`). |
+| gehostete Tools (Anfrage) | weggelassen oder abgelehnt (`without_hosted_tools()`) | Hetzner antwortet mit 200 und ignoriert sie. |
+| `previous_response_id` (Anfrage) | — | Hetzner speichert nichts und antwortet mit 404 (`errors/recorded-previous-response`). |
+| `background: true` (Anfrage) | Extras | Hetzner antwortet mit 400. |
+| `POST /v1/responses/input_tokens` | — | Hetzner antwortet mit 404; Kaeso zählt unter `/v1/messages/count_tokens`. |
 
 ## Vercel
 

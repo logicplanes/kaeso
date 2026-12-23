@@ -162,6 +162,10 @@ pub(crate) fn decode(
                     .and_then(Value::as_str);
                 KppError::new(kind_for(Some(status), None, code), message.clone())
             }
+            _ if let Some((kind, text)) = crate::hetzner::plain_error(body) => KppError::new(
+                kind.unwrap_or_else(|| kind_for(Some(status), None, None)),
+                text,
+            ),
             _ => {
                 let text = String::from_utf8_lossy(body);
                 KppError::new(

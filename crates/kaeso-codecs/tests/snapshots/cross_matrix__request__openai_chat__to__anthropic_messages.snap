@@ -5453,6 +5453,376 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "providers/hetzner/recorded-cached": {
+    "body": {
+      "max_tokens": 20,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Say hi.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "Aleph-Alpha/Bienenelfe-1",
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. ",
+          "type": "text"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "providers/hetzner/recorded-forced-tool": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Hello there.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "zai-org/GLM-5.3-Flash",
+      "output_config": {
+        "effort": "low"
+      },
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "name": "get_weather",
+        "type": "tool"
+      },
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Current weather in a city",
+          "input_schema": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "name": "get_weather"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "providers/hetzner/recorded-image": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "What colour is this? One word.",
+              "type": "text"
+            },
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "source": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeUlEQVR4nO3PQQkAMAzAwIqof2UTMxF7HINABFzm7H7dcEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFj12qxUDxeFqrFAAAAABJRU5ErkJggg==",
+                "media_type": "image/png",
+                "type": "base64"
+              },
+              "type": "image"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "Qwen/Qwen4-35B-A3B"
+    },
+    "path": "/v1/messages"
+  },
+  "providers/hetzner/recorded-json-schema": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Capital of France? Give city and country.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "Aleph-Alpha/Bienenelfe-1",
+      "output_config": {
+        "format": {
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "city": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city",
+              "country"
+            ],
+            "type": "object"
+          },
+          "type": "json_schema"
+        }
+      }
+    },
+    "path": "/v1/messages"
+  },
+  "providers/hetzner/recorded-reasoning": {
+    "body": {
+      "max_tokens": 60,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Is 91 prime? Answer yes or no.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "Qwen/Qwen4-35B-A3B"
+    },
+    "path": "/v1/messages"
+  },
+  "providers/hetzner/recorded-reasoning-stream": {
+    "body": {
+      "max_tokens": 60,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Say hi in three words.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "Qwen/Qwen4-35B-A3B",
+      "output_config": {
+        "effort": "low"
+      },
+      "stream": true,
+      "thinking": {
+        "type": "adaptive"
+      }
+    },
+    "path": "/v1/messages"
+  },
+  "providers/hetzner/recorded-tool-call": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "What's the weather in Berlin?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "Qwen/Qwen4-35B-A3B",
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Current weather in a city",
+          "input_schema": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "name": "get_weather"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "providers/hetzner/recorded-tool-call-stream": {
+    "body": {
+      "max_tokens": 80,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "What's the weather in Berlin?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "zai-org/GLM-5.3-Flash",
+      "output_config": {
+        "effort": "low"
+      },
+      "stream": true,
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Current weather in a city",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "name": "get_weather"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "providers/hetzner/recorded-tool-result": {
+    "body": {
+      "max_tokens": 60,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "What's the weather in Berlin?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "chatcmpl-tool-0000000000000000",
+              "input": {
+                "city": "Berlin"
+              },
+              "name": "get_weather",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "content": [
+                {
+                  "text": "12 degrees, rain",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "chatcmpl-tool-0000000000000000",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "Qwen/Qwen4-35B-A3B",
+      "output_config": {
+        "effort": "low"
+      },
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "input_schema": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "name": "get_weather"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "providers/hetzner/recorded-video": {
+    "message": "`video block` is not supported by Anthropic Messages. Anthropic has no video content block; send frames of the video as images, or route the request to a model that takes video.",
+    "param": "messages[0].blocks[1]",
+    "unsupported": "video block"
+  },
   "providers/huggingface/invalid-api-key": {
     "body": {
       "max_tokens": 1,

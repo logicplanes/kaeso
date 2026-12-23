@@ -1,0 +1,9 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "input": "Say hi in three words.",
+  "reasoning": {
+    "effort": "low"
+  },
+  "max_output_tokens": 80,
+  "stream": true
+}

@@ -572,6 +572,28 @@ async fn every_member_reads_each_provider_with_its_name_key_page_and_formats() {
             "label": "Inference → Model Access Keys"
         })
     );
+    let hetzner = listed.iter().find(|p| p["id"] == "hetzner").unwrap();
+    assert_eq!(hetzner["name"], "Hetzner");
+    assert_eq!(
+        hetzner["dialects"],
+        json!([
+            "openai_chat",
+            "openai_responses",
+            "anthropic_messages",
+            "openai_embeddings"
+        ])
+    );
+    assert_eq!(
+        (&hetzner["embeddings"], &hetzner["key_prefix"]),
+        (&json!("openai_embeddings"), &json!("hit_"))
+    );
+    assert_eq!(
+        hetzner["key_page"],
+        json!({
+            "url": "https://console.hetzner.com/create/inference-token",
+            "label": "Project → Inference → Create Inference Token"
+        })
+    );
     let ovhcloud = listed.iter().find(|p| p["id"] == "ovhcloud").unwrap();
     assert_eq!(ovhcloud["name"], "OVHcloud AI Endpoints");
     assert_eq!(

@@ -154,6 +154,25 @@ Quellen: die [API-Referenz](https://console.groq.com/docs/api-reference) und der
 | `usage` im Chunk mit `finish_reason`, auch ohne `stream_options.include_usage` | `Usage` | Jeder Dialekt erhält die Nutzung, ob Groq zusätzlich den Nutzungs-Chunk sendet, den `include_usage` anfordert, oder nicht. |
 | zusätzliche Modellfelder (`active`, `context_window`, `max_completion_tokens`, `pricing`, `supported_features` und weitere) | Modell-Extras | |
 
+## Hetzner
+
+Quellen: Hetzners Seiten zu [Kompatibilität](https://docs.hetzner.com/ai/inference-api/api-usage/compatibility/), [Modellen und Lizenzen](https://docs.hetzner.com/ai/inference-api/models/models-and-licences/), [Limits](https://docs.hetzner.com/ai/inference-api/api-usage/limits/) und [Fehlercodes](https://docs.hetzner.com/ai/inference-api/troubleshooting/error-codes/), gelesen am 2026-12-23, und live mit einem Inference Token aufgezeichnete Antworten in `fixtures/openai_chat/providers/hetzner/`. Kaesos Basis-URL ist `https://inference.hetzner.com`, die auf jedem Pfad `Authorization: Bearer` mit einem `hit_`-Token annimmt, auch auf dem von Anthropic. Die Modelle laufen auf vLLM, dessen zusätzliche Schlüssel (`token_ids`, `kv_transfer_params`, `stop_reason` und andere) Extras bleiben.
+
+| Hetzner-Feld | KPP | Hinweise |
+|---|---|---|
+| `message.reasoning`, `delta.reasoning` | `Block::Reasoning` | Über die `reasoning_fields` des Profils. Es geht als `reasoning` zurück, und die Modelle lesen es: Derselbe Verlauf zählt damit mehr Prompt-Token. |
+| `reasoning_effort` | `reasoning.effort` | Qwen4 antwortet mit 400 auf eine Stufe, die es nicht hat (`errors/recorded-effort`), die GLM-Modelle lesen eine solche als `max`; das Gateway wählt die nächste Stufe, die KPMR nennt. |
+| `usage.prompt_tokens_details.cached_tokens` | `Usage.cache_read_tokens` | In `prompt_tokens` enthalten. `created_cache_tokens` bleibt in der rohen Nutzung: Hetzner berechnet diese Token als Eingabe. |
+| `usage` in jedem Stream-Chunk | `Usage` | Zählt alles bis dahin, auch ohne Nachfrage; der letzte Chunk mit `choices: []` hat auch die Cache-Details. |
+| ein Tool-Aufruf mit `finish_reason: "stop"` | `StopReason::EndTurn` | So endet ein erzwungenes Tool (`responses/recorded-forced-tool`); ein vom Modell gewähltes endet mit `tool_calls`. |
+| `image_url`, `video_url` | Medienblöcke | Nur Daten-URLs; ein Link erhält 400 (`errors/recorded-image-url`). Nur Qwen4 liest Videos. |
+| `max_completion_tokens` über 65.536 | `sampling.max_output_tokens` | Hetzner senkt den Wert auf 65.536 und antwortet über dem Kontextfenster mit 400. |
+| Fehler als reiner Text | `KppError` | `unauthorized` (401) ist ein abgelehntes Token, `inference error: Unauthorized - unauthorized` (401) ein unbekanntes Modell, `route not found` (404) ein Modell auf dem falschen Pfad, `ResourceExhausted - rate limit exceeded` (429) ein Ratenlimit und `ResourceExhausted - token limit exceeded` (429) das Verbrauchslimit, das zu `Billing` wird; beide 429 tragen `Retry-After` (`plain/`). |
+| ein 400 `This model's maximum context length is …` | `ErrorKind::ContextTooLong` | Über `context_window_messages` (`errors/recorded-context-length`). |
+| `GET /v1/models` | `ModelList` | Listet jedes Modell, das das Token nutzen kann, unter beiden Namen, mit `max_model_len`. Es gibt kein `GET /v1/models/{model}`. |
+
+Hetzners Messages-API unter `/v1/messages` erhält die Anfrage einer Anthropic-App unverändert ([native Messages-APIs](anthropic-messages-providers.md#native-messages-apis)). Auch seine Responses-API antwortet nativ, gehört aber nicht zu Kaesos nativen Dialekten: Ihre Reasoning-Items tragen `content`, aber weder eine Zusammenfassung noch `encrypted_content`, und eine App, die nur diese zurücksendet, wie Codex, verlöre das Reasoning zwischen Tool-Aufrufen. Über Chat Completions erreicht das Reasoning eine solche App als Zusammenfassung mit einem [Reasoning-Blob](reasoning.md#reasoning-blobs) und kommt zurück. Ein Modell, dessen Wert **Sendet als** Responses ist, geht dorthin ([Responses-Anbieter](openai-responses-providers.md#hetzner)).
+
 ## Hugging Face
 
 Quellen: die Übersicht [Inference Providers](https://huggingface.co/docs/inference-providers/index) von Hugging Face, seine Referenz [chat completion](https://huggingface.co/docs/inference-providers/tasks/chat-completion) mit den Schemas in `huggingface.js` und seine Leitfäden [Claude Code](https://huggingface.co/docs/inference-providers/integrations/claude-code) und [Responses API](https://huggingface.co/docs/inference-providers/guides/responses-api), gelesen am 2026-11-10. Nicht mit einem erfolgreichen Aufruf getestet: Die Antwort und der Stream in `fixtures/openai_chat/providers/huggingface/` sind aus der Referenz gebaut, mit dem Thinking in dem Feld, das der Anbieter hinter dem Router dokumentiert; die Modellliste und der Fehler kamen live, ohne gültigen Schlüssel. Kaesos Basis-URL ist `https://router.huggingface.co`, die `Authorization: Bearer` mit einem `hf_`-Token annimmt.

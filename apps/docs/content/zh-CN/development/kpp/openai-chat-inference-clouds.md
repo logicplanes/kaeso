@@ -154,6 +154,25 @@ Fireworks 没有记录图像、语音、转录、视频或Token 计数端点，�
 | 结束数据块中的 `usage`，即使没有 `stream_options.include_usage` | `Usage` | 无论 Groq 是否另外发送 `include_usage` 请求的用量数据块，每种方言都会收到用量。 |
 | 额外的模型字段（`active`、`context_window`、`max_completion_tokens`、`pricing`、`supported_features` 等） | 模型 extras | |
 
+## Hetzner
+
+来源：Hetzner 的[兼容性](https://docs.hetzner.com/ai/inference-api/api-usage/compatibility/)、[模型与许可证](https://docs.hetzner.com/ai/inference-api/models/models-and-licences/)、[限制](https://docs.hetzner.com/ai/inference-api/api-usage/limits/)和[错误代码](https://docs.hetzner.com/ai/inference-api/troubleshooting/error-codes/)页面，2026-12-23 阅读；`fixtures/openai_chat/providers/hetzner/` 中有用推理令牌实时录制的回复。Kaeso 的基础 URL 为 `https://inference.hetzner.com`，每个路径（包括 Anthropic 的路径）都使用 `Authorization: Bearer` 和以 `hit_` 开头的令牌。模型运行在 vLLM 上，它的额外键（`token_ids`、`kv_transfer_params`、`stop_reason` 等）保留为 extras。
+
+| Hetzner 字段 | KPP | 说明 |
+|---|---|---|
+| `message.reasoning`、`delta.reasoning` | `Block::Reasoning` | 通过配置的 `reasoning_fields` 读取。它以 `reasoning` 发回，模型会读取它：同样的历史带上它后，提示词 Token 数更多。 |
+| `reasoning_effort` | `reasoning.effort` | 对没有的级别，Qwen4 返回 400（`errors/recorded-effort`），GLM 模型则视为 `max`；网关选择 KPMR 所列的最接近级别。 |
+| `usage.prompt_tokens_details.cached_tokens` | `Usage.cache_read_tokens` | 包含在 `prompt_tokens` 中。`created_cache_tokens` 留在原始 usage 中：Hetzner 将这些 Token 按输入计费。 |
+| 每个流式数据块中的 `usage` | `Usage` | 无论是否请求，都累计到当前为止的全部用量；最后一个 `choices: []` 的数据块还带有缓存明细。 |
+| 带 `finish_reason: "stop"` 的工具调用 | `StopReason::EndTurn` | 强制工具以此结束（`responses/recorded-forced-tool`）；模型自己选择的工具以 `tool_calls` 结束。 |
+| `image_url`、`video_url` | 媒体块 | 仅支持 data URL；链接返回 400（`errors/recorded-image-url`）。只有 Qwen4 能读取视频。 |
+| 大于 65,536 的 `max_completion_tokens` | `sampling.max_output_tokens` | Hetzner 会将其降为 65,536；超过上下文窗口时返回 400。 |
+| 纯文本错误 | `KppError` | `unauthorized`（401）表示令牌被拒，`inference error: Unauthorized - unauthorized`（401）表示未知模型，`route not found`（404）表示模型用错了路径，`ResourceExhausted - rate limit exceeded`（429）表示速率限制，`ResourceExhausted - token limit exceeded`（429）表示消费上限，读取为 `Billing`；两种 429 都带有 `Retry-After`（`plain/`）。 |
+| 400 `This model's maximum context length is …` | `ErrorKind::ContextTooLong` | 通过 `context_window_messages` 识别（`errors/recorded-context-length`）。 |
+| `GET /v1/models` | `ModelList` | 列出令牌可用的每个模型及其两个名称，并带有 `max_model_len`。没有 `GET /v1/models/{model}`。 |
+
+Anthropic 应用的请求原样发往 Hetzner 位于 `/v1/messages` 的 Messages API（[原生 Messages API](anthropic-messages-providers.md#原生-messages-api)）。它的 Responses API 同样以原生方式响应，但不属于 Kaeso 的原生方言：其推理项带有 `content`，却没有摘要，也没有 `encrypted_content`，像 Codex 这样只发回后两者的应用会在工具调用之间丢失推理。通过 Chat Completions，推理以带有[推理数据块](reasoning.md#推理数据块)的摘要到达这类应用，并能原路返回。**发送格式**为 Responses 的模型会发往那里（[Responses 服务商](openai-responses-providers.md#hetzner)）。
+
 ## Hugging Face
 
 来源：Hugging Face 的 [Inference Providers](https://huggingface.co/docs/inference-providers/index) 概览、其 [chat completion](https://huggingface.co/docs/inference-providers/tasks/chat-completion) 参考及 `huggingface.js` 中的 schema，以及 [Claude Code](https://huggingface.co/docs/inference-providers/integrations/claude-code) 和 [Responses API](https://huggingface.co/docs/inference-providers/guides/responses-api) 指南，2026-11-10 阅读。未经成功调用测试：`fixtures/openai_chat/providers/huggingface/` 中的回复和流根据参考构建，思考内容放在路由器背后服务商记录的字段中；模型列表和错误是在没有有效密钥的情况下实时返回的。Kaeso 的基础 URL 为 `https://router.huggingface.co`，使用 `Authorization: Bearer` 和 `hf_` 令牌。

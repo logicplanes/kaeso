@@ -128,7 +128,8 @@ fn decode_body(body: &[u8], status: Option<u16>) -> KppError {
             let message = if e.known.error.message.is_empty() {
                 format!("Anthropic returned `{}`.", e.known.error.ty)
             } else {
-                e.known.error.message.clone()
+                crate::openai_chat::error::nested_message(&e.known.error.message)
+                    .unwrap_or_else(|| e.known.error.message.clone())
             };
             let mut err = KppError::new(kind, message).with_origin(origin);
             let code = raw
@@ -158,12 +159,24 @@ fn decode_body(body: &[u8], status: Option<u16>) -> KppError {
             if let Some((ty, message)) =
                 openai_shaped(raw.as_ref()).or_else(|| failed(raw.as_ref()))
             {
-                let kind = kind_for_type(&ty)
+                let mut kind = kind_for_type(&ty)
                     .or_else(|| kind_for_zai_code(&ty))
                     .unwrap_or_else(|| status.map_or(ErrorKind::ProviderError, kind_for_status));
+                // OpenAI's `invalid_request_error` covers a body that is too large, as Hetzner
+                // answers one on every path; Anthropic has a type of its own for it.
+                if status == Some(413) {
+                    kind = ErrorKind::RequestTooLarge;
+                }
                 let mut err = KppError::new(kind, message.to_owned()).with_origin(origin);
                 err.raw = raw;
                 return err;
+            }
+            if let Some((kind, message)) = crate::hetzner::plain_error(body) {
+                let kind = kind
+                    .unwrap_or_else(|| status.map_or(ErrorKind::ProviderError, kind_for_status));
+                return KppError::new(kind, message)
+                    .with_origin(origin)
+                    .with_raw(Value::String(message.to_owned()));
             }
             let text = String::from_utf8_lossy(body);
             let message = match status {

@@ -113,6 +113,7 @@ mod provider_gemini_agent_platform;
 mod provider_google;
 mod provider_grok;
 mod provider_groq;
+mod provider_hetzner;
 mod provider_huggingface;
 mod provider_ionos;
 mod provider_jina;

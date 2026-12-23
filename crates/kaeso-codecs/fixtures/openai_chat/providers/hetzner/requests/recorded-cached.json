@@ -1,0 +1,15 @@
+{
+  "model": "Aleph-Alpha/Bienenelfe-1",
+  "max_tokens": 20,
+  "reasoning_effort": "none",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. "
+    },
+    {
+      "role": "user",
+      "content": "Say hi."
+    }
+  ]
+}

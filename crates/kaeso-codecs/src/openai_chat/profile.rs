@@ -88,6 +88,9 @@ pub struct RequestProfile {
     /// Keys the encoder writes into a provider's own option objects when the request doesn't
     /// set them, such as Venice's `venice_parameters.include_venice_system_prompt: false`.
     pub option_defaults: &'static [OptionDefault],
+    /// The starts of the ids of models that refuse function tools with `strict: true`; their
+    /// tools go without it.
+    pub loose_tools: &'static [&'static str],
 }
 
 /// A key of a provider's option object that the encoder writes when the request leaves it
@@ -217,6 +220,7 @@ impl RequestProfile {
         reasoning_on_tool_calls: false,
         json_mode: false,
         option_defaults: &[],
+        loose_tools: &[],
     };
 }
 
@@ -505,6 +509,14 @@ impl ChatProfile {
     #[must_use]
     pub const fn json_mode(mut self) -> Self {
         self.request.json_mode = true;
+        self
+    }
+
+    /// Models whose ids start with one of `prefixes` refuse strict tools
+    /// ([`RequestProfile::loose_tools`]).
+    #[must_use]
+    pub const fn loose_tools(mut self, prefixes: &'static [&'static str]) -> Self {
+        self.request.loose_tools = prefixes;
         self
     }
 

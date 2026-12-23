@@ -1,0 +1,11 @@
+{
+  "status": 413,
+  "encoded": {
+    "type": "error",
+    "error": {
+      "type": "request_too_large",
+      "message": "LLM request body exceeded the buffer limit"
+    },
+    "request_id": null
+  }
+}

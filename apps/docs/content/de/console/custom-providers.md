@@ -187,6 +187,19 @@ Das Menü eines Anbieters hat **Bearbeiten** und **Löschen**. Bearbeiten änder
 
 Einen Anbieter zu löschen löscht auch seine Anbieter-Schlüssel und seine Modelle im Katalog jedes Projekts, mit ihren Aliassen. Anfragen nach diesen Modellen schlagen ab dann fehl. Der Dialog sagt, wie viele Schlüssel und Modelle in wie vielen Projekten wegfallen, und das Audit-Log behält, was entfernt wurde.
 
+## Zum eingebauten Anbieter wechseln
+
+Kaeso nimmt manchmal einen eingebauten Anbieter für einen Dienst auf, den Sie als eigenen Anbieter aufrufen, wie bei Hetzner. Beide können nebeneinander laufen, sodass Sie Schritt für Schritt wechseln und nichts verlieren:
+
+1. Lassen Sie Apps die Modelle über einen [Alias](aliases.md) oder mit dem Anbieter davor nennen, etwa `mein-hetzner/zai-org/GLM-5.3`. Solange zwei Anbieter ein Modell mit derselben ID haben, schlägt eine Anfrage, die nur die ID nennt, mit 400 fehl.
+2. Fügen Sie unter **Anbieter** einen Schlüssel für den eingebauten Anbieter hinzu. Der Schlüssel, den Sie heute nutzen, funktioniert.
+3. [Fügen Sie in jedem Projekt die Modelle des eingebauten Anbieters hinzu](models-and-aliases.md#modelle-hinzufügen). Ihre Preise, Limits und Reasoning-Stufen kommen aus [KPMR](../kpmr/index.md), Sie geben sie also nicht mehr selbst ein; wenn Sie eigene Preise gesetzt hatten, etwa einen Rabatt, setzen Sie sie erneut.
+4. Stellen Sie die Aliasse auf die neuen Modelle um, oder setzen Sie das neue Modell an die erste Stelle und behalten das alte als Fallback, bis Sie sicher sind. Apps, die den Anbieter nennen, ändern `mein-hetzner/…` in `hetzner/…`.
+5. Richten Sie auf das neue Modell, was ein Modell nennt: den Modellzugriff von Schlüsseln, Mitgliedern und Dienstkonten und [Limits und Budgets](limits-and-budgets.md) je Modell.
+6. Löschen Sie den eigenen Anbieter, wenn das [Anfrageprotokoll](request-logs.md) keine Anfragen mehr an ihn zeigt.
+
+Anfragen, Nutzung und Kosten von vorher behalten den Namen des eigenen Anbieters. Ein eingebauter Anbieter lehnt Felder ab, die seine API annimmt, ohne etwas damit zu tun, und die ein eigener Anbieter weitergibt; die [Hinweise zu Anbietern](../concepts/provider-notes.md) nennen sie.
+
 ## Wenn Kaeso einen Anbieter mit derselben ID aufnimmt
 
 Eine spätere Version von Kaeso könnte einen eingebauten Anbieter aufnehmen, dessen ID Ihre Organisation schon nutzt. In Ihrer Organisation behält Ihr eigener Anbieter die ID: Seine Schlüssel und Anfragen gehen weiter an Ihren Server, nie an den neuen Anbieter. Die Liste markiert ihn mit **Ersetzt** und dem Namen des eingebauten Anbieters.

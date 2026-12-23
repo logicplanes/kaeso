@@ -1054,6 +1054,10 @@ const BEDROCK_REGIONS: &[&str] = &[
     "us-gov-west-1",
 ];
 
+// Aleph Alpha's models at Hetzner, under their present and former names, answer a strict tool with
+// 400 "response_template parsing cannot guarantee strict tools" (recorded live 2026-12-23).
+const HETZNER_LOOSE_TOOLS: &[&str] = &["Aleph-Alpha/"];
+
 pub const PROVIDERS: &[Provider] = &[
     Provider {
         id: "openai",
@@ -4170,6 +4174,97 @@ pub const PROVIDERS: &[Provider] = &[
         regional: None,
         key_endpoint: None,
     },
+    Provider {
+        id: "hetzner",
+        name: "Hetzner",
+        // Inference tokens (`hit_…`) are made per project, each with a consumption cap of its own
+        // (https://docs.hetzner.com/ai/inference-api/getting-started/creating-an-inference-token/).
+        key_page: KeyPage {
+            url: "https://console.hetzner.com/create/inference-token",
+            label: "Project → Inference → Create Inference Token",
+        },
+        key_prefix: Some("hit_"),
+        // Every API is under `/v1`, the Anthropic one too
+        // (https://docs.hetzner.com/ai/inference-api/api-usage/compatibility/).
+        default_base_url: "https://inference.hetzner.com",
+        auth: AuthStyle::Bearer,
+        generation: DialectId::OpenAiChat,
+        count_tokens: Some(DialectId::AnthropicMessages),
+        embeddings: Some(DialectId::OpenAiEmbeddings),
+        // BGE M3's size is fixed: `dimensions` gets a 400 that says so (recorded live).
+        embeddings_profile: EmbeddingsProfile::OPENAI,
+        rerank: None,
+        images: &[],
+        speech: &[],
+        transcriptions: &[],
+        videos: &[],
+        decisions: &[],
+        dialects: &[
+            DialectId::OpenAiChat,
+            DialectId::OpenAiResponses,
+            DialectId::AnthropicMessages,
+            DialectId::OpenAiEmbeddings,
+        ],
+        // Responses isn't native although Hetzner serves it: its reasoning items carry neither a
+        // summary nor `encrypted_content`, so an app that sends back only those, as Codex does,
+        // loses the reasoning between tool calls. Through Chat Completions it keeps it.
+        native: &[NativeDialect::of(DialectId::AnthropicMessages).counting_tokens()],
+        refused_key_messages: &[],
+        // The 401 for an unknown model name, or one the token can't use; a refused token answers
+        // `unauthorized` alone
+        // (https://docs.hetzner.com/ai/inference-api/troubleshooting/error-codes/).
+        withheld_model_messages: &["inference error: Unauthorized"],
+        // vLLM's 400 for a prompt beyond the context window, in every format (recorded live).
+        context_window_messages: &["This model's maximum context length is"],
+        // Reasoning tokens count toward `max_tokens`
+        // (https://docs.hetzner.com/ai/inference-api/api-usage/text-generation/).
+        reasoning_beyond_output_limit: false,
+        // Lists every model a token can use, each also under its second name.
+        listing: ModelListing::Complete,
+        end_user_limit: None,
+        // Hetzner answers 200 to the fields refused here and acts on none of them (its
+        // compatibility page; `functions` recorded live), and `user` and a cache key do nothing.
+        // `top_k` isn't documented and works on every chat model, and Bienenelfe refuses strict
+        // tools (recorded live).
+        chat: ChatProfile::compatible("Hetzner")
+            .with_top_k()
+            .without_end_user()
+            .without_cache_key()
+            .with_video_url()
+            .reasoning_fields(&["reasoning"])
+            .loose_tools(HETZNER_LOOSE_TOOLS)
+            .refusing(&[
+                "audio",
+                "function_call",
+                "functions",
+                "metadata",
+                "modalities",
+                "prediction",
+                "service_tier",
+                "store",
+                "verbosity",
+                "web_search_options",
+            ]),
+        // Encrypted reasoning gets a 400 (recorded live), and hosted tools are ignored without
+        // a word (the compatibility page).
+        responses: ResponsesProfile::compatible("Hetzner")
+            .without_hosted_tools()
+            .without_openai_encrypted_reasoning()
+            .loose_tools(HETZNER_LOOSE_TOOLS),
+        // `container`, `mcp_servers` and `context_management` get a 200 and do nothing (recorded
+        // live: a request that clears its tool results counts the same tokens).
+        messages: MessagesProfile::compatible("Hetzner")
+            .refusing(&["container", "context_management", "mcp_servers"])
+            .loose_tools(HETZNER_LOOSE_TOOLS),
+        gemini: GeminiProfile::GOOGLE_AI_STUDIO,
+        account: None,
+        routes: &[],
+        service_account: None,
+        account_scope: None,
+        api_root: None,
+        regional: None,
+        key_endpoint: None,
+    },
 ];
 
 const _: () = {
@@ -4586,7 +4681,7 @@ mod tests {
         assert!(provider("gemini").is_none());
         assert_eq!(
             ids(),
-            "openai, anthropic, deepseek, xai, togetherai, groq, openrouter, mistral, vercel, cohere, ollama-cloud, moonshotai, alibaba, cerebras, zai, minimax, elevenlabs, google, gemini-agent-platform, fireworks-ai, nebius, sambanova, scaleway, huggingface, nvidia, baseten, siliconflow, standardcompute, cloudflare-ai-gateway, perplexity, typesafe, deepinfra, upstage, ionos, novita-ai, volcengine, ovhcloud, stepfun-ai, tencent-tokenhub, venice, amazon-bedrock, azure, voyage, jina, fal, replicate, deepgram, cartesia, qianfan, assemblyai, digitalocean"
+            "openai, anthropic, deepseek, xai, togetherai, groq, openrouter, mistral, vercel, cohere, ollama-cloud, moonshotai, alibaba, cerebras, zai, minimax, elevenlabs, google, gemini-agent-platform, fireworks-ai, nebius, sambanova, scaleway, huggingface, nvidia, baseten, siliconflow, standardcompute, cloudflare-ai-gateway, perplexity, typesafe, deepinfra, upstage, ionos, novita-ai, volcengine, ovhcloud, stepfun-ai, tencent-tokenhub, venice, amazon-bedrock, azure, voyage, jina, fal, replicate, deepgram, cartesia, qianfan, assemblyai, digitalocean, hetzner"
         );
     }
 
@@ -6636,6 +6731,73 @@ mod tests {
     }
 
     #[test]
+    fn hetzner_serves_chat_messages_responses_and_embeddings() {
+        let p = provider("hetzner").unwrap();
+        assert_eq!(
+            (p.name, p.auth, p.generation),
+            ("Hetzner", AuthStyle::Bearer, DialectId::OpenAiChat)
+        );
+        assert_eq!(
+            p.dialects,
+            [
+                DialectId::OpenAiChat,
+                DialectId::OpenAiResponses,
+                DialectId::AnthropicMessages,
+                DialectId::OpenAiEmbeddings
+            ]
+        );
+        assert_eq!(p.default_base_url, "https://inference.hetzner.com");
+        assert_eq!(
+            (p.api_root, p.key_prefix, p.count_tokens),
+            (None, Some("hit_"), Some(DialectId::AnthropicMessages))
+        );
+        let messages = p
+            .native(DialectId::AnthropicMessages, "zai-org/GLM-5.3")
+            .unwrap();
+        assert!(messages.counts_tokens && messages.api_root.is_none());
+        assert_eq!(p.auth_for(DialectId::AnthropicMessages), AuthStyle::Bearer);
+        assert_eq!(
+            p.native(DialectId::OpenAiResponses, "zai-org/GLM-5.3"),
+            None
+        );
+        assert_eq!(p.listing, ModelListing::Complete);
+        assert_eq!(p.chat.reply.reasoning_fields, ["reasoning"]);
+        assert!(p.chat.request.top_k && p.chat.request.video_url);
+        assert!(!p.chat.request.end_user && !p.chat.request.cache_key);
+        assert!(!p.responses.hosted_tools && !p.responses.openai_encrypted_reasoning);
+        for loose in [
+            p.chat.request.loose_tools,
+            p.responses.loose_tools,
+            p.messages.loose_tools,
+        ] {
+            assert_eq!(loose, ["Aleph-Alpha/"]);
+        }
+        assert!(
+            p.images.is_empty()
+                && p.speech.is_empty()
+                && p.transcriptions.is_empty()
+                && p.videos.is_empty()
+                && p.decisions.is_empty()
+                && p.rerank.is_none()
+        );
+    }
+
+    #[test]
+    fn hetzner_tells_an_unknown_model_from_a_refused_token() {
+        let p = provider("hetzner").unwrap();
+        assert!(p.withholds_model("inference error: Unauthorized - unauthorized"));
+        assert!(!p.withholds_model("unauthorized"));
+        assert!(!p.withholds_model("inference error: BadRequest - failed to parse request body"));
+        assert!(p.exceeds_context(
+            "This model's maximum context length is 262144 tokens. However, your prompt contains \
+             at least 262145 input tokens"
+        ));
+        assert!(
+            !p.exceeds_context("max_tokens=1048577 cannot be greater than max_model_len=1048576.")
+        );
+    }
+
+    #[test]
     fn lookup_tells_malformed_from_unknown_ids() {
         assert_eq!(lookup("anthropic").unwrap().name, "Anthropic");
         assert_eq!(
@@ -6705,7 +6867,8 @@ mod tests {
                 "cartesia",
                 "qianfan",
                 "assemblyai",
-                "digitalocean"
+                "digitalocean",
+                "hetzner"
             ]
         );
         assert_eq!(

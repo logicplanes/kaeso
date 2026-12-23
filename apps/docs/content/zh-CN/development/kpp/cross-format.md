@@ -192,6 +192,7 @@ Anthropic 模型按原样收到这些块，连同 `anthropic-beta` 中的 beta `
 | `web_search` | `openai_responses` | `openai_chat` | 始终省略：Chat Completions 没有托管搜索 |
 | `web_search` | `openai_responses` | `anthropic_messages` | `external_web_access: false`：Claude 总是实时搜索 |
 | `web_search` | `openai_responses` | `openai_responses` | `external_web_access: false`，且服务商的配置含 `WebSearchTool::Xai`：SpaceX 总是实时搜索 |
+| `web_search` | `openai_responses` | `openai_responses` | 始终，且服务商的配置含 `without_hosted_tools()`，例如 Hetzner；Anthropic 各版本的搜索工具也是如此 |
 | `web_search_20250305` | `anthropic_messages` | `openai_chat` | 总是：Chat Completions 没有托管搜索 |
 | `web_search_20260209` | `anthropic_messages` | `openai_chat` | 总是：Chat Completions 没有托管搜索 |
 | `web_search_20260318` | `anthropic_messages` | `openai_chat` | 总是：Chat Completions 没有托管搜索 |

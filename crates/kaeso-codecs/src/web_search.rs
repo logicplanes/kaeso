@@ -497,6 +497,16 @@ pub(crate) fn for_gemini(d: &mut Draft<'_>) -> Result<(), KppError> {
 }
 
 pub(crate) fn for_responses(d: &mut Draft<'_>, profile: ResponsesProfile) -> Result<(), KppError> {
+    if !profile.hosted_tools {
+        map_searches(d, RESPONSES, RESPONSES, |_, path, left_out| {
+            left_out.push(path.to_owned());
+            Ok(Mapped::LeftOut)
+        })?;
+        without_search_calls(d, |_| true);
+        anthropic_searches(d, RESPONSES, |_, _| Ok(Mapped::LeftOut))?;
+        without_claudes_searches(d, true);
+        return Ok(());
+    }
     if profile.web_search == WebSearchTool::Xai {
         map_searches(d, RESPONSES, RESPONSES, |fields, path, _| {
             xai_tool(fields, path, profile.provider).map(Mapped::Tool)

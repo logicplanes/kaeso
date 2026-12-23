@@ -58,6 +58,9 @@ pub struct MessagesProfile {
     /// mode must be passed back to the API"). A message whose thinking it didn't write, such
     /// as another model's after a switch or an alias fallback, gets an empty one.
     pub thinking_on_tool_turns: bool,
+    /// The starts of the ids of models that refuse tools with `strict: true`; their tools go
+    /// without it.
+    pub loose_tools: &'static [&'static str],
 }
 
 /// The video media types MiniMax takes in a `video` block's base64 source: `MediaSource`'s
@@ -115,6 +118,7 @@ impl MessagesProfile {
         custom_tool_type: true,
         eager_input_streaming: true,
         thinking_on_tool_turns: false,
+        loose_tools: &[],
     };
 
     /// Another provider's Messages API, as Anthropic's until a setting says otherwise, except
@@ -198,6 +202,14 @@ impl MessagesProfile {
     #[must_use]
     pub const fn auto_tool_choice_only(mut self) -> Self {
         self.forced_tool_choice = false;
+        self
+    }
+
+    /// Models whose ids start with one of `prefixes` refuse strict tools
+    /// ([`MessagesProfile::loose_tools`]).
+    #[must_use]
+    pub const fn loose_tools(mut self, prefixes: &'static [&'static str]) -> Self {
+        self.loose_tools = prefixes;
         self
     }
 

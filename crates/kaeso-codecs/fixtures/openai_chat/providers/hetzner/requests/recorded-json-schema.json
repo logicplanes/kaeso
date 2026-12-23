@@ -1,0 +1,34 @@
+{
+  "model": "Aleph-Alpha/Bienenelfe-1",
+  "reasoning_effort": "none",
+  "max_tokens": 200,
+  "messages": [
+    {
+      "role": "user",
+      "content": "Capital of France? Give city and country."
+    }
+  ],
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "answer",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "country"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

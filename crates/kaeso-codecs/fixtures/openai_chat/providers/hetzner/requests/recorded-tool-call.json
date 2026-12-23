@@ -1,0 +1,31 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "reasoning_effort": "none",
+  "max_tokens": 200,
+  "messages": [
+    {
+      "role": "user",
+      "content": "What's the weather in Berlin?"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Current weather in a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    }
+  ]
+}

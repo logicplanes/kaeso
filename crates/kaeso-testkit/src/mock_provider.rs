@@ -507,7 +507,24 @@ fn fixture_file(dir: &Path, folder: &str, name: &str, extension: &str) -> PathBu
     }
 }
 
+// An error a provider answers as plain text, `plain/<name>-<status>.txt`; a 429 names the time to
+// wait as Hetzner's does.
+fn plain_error(dir: &Path, name: &str) -> Option<Response> {
+    let body = std::fs::read(fixture_file(dir, "plain", name, "txt")).ok()?;
+    let status = name.rsplit_once('-')?.1.parse().ok()?;
+    let mut resp = Response::builder()
+        .status(StatusCode::from_u16(status).ok()?)
+        .header("content-type", "text/plain");
+    if status == 429 {
+        resp = resp.header("retry-after", "7");
+    }
+    resp.body(Body::from(body)).ok()
+}
+
 fn error_response(dir: &Path, name: &str) -> Response {
+    if let Some(plain) = plain_error(dir, name) {
+        return plain;
+    }
     let body = std::fs::read(fixture_file(dir, "errors", name, "json"))
         .unwrap_or_else(|e| panic!("mock: no error fixture {name}: {e}"));
     let meta: serde_json::Value = std::fs::read(fixture_file(dir, "errors", name, "meta.json"))
