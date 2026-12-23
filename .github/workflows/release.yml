@@ -1057,13 +1057,31 @@ jobs:
       - npm
       - crates
       - attest-manifest
-      - app-for-mac
+      - app-for-mac-signing
       - attest-app-for-mac
       - app-for-windows-and-linux
       - attest-app-for-windows-and-linux
       - cli
       - attest-cli
       - gateway-profile
+    # App for Mac is skipped in a release without it, which on its own would skip this job too. Each job is named because
+    # `needs.*` also holds the jobs further back, App for Mac among them: https://github.com/actions/runner/issues/1540
+    if: >-
+      ${{ !cancelled()
+      && needs.validate.result == 'success'
+      && needs.manifest.result == 'success'
+      && needs.public-images.result == 'success'
+      && needs.chart.result == 'success'
+      && needs.npm.result == 'success'
+      && needs.crates.result == 'success'
+      && needs.attest-manifest.result == 'success'
+      && needs.app-for-mac-signing.result == 'success'
+      && needs.attest-app-for-mac.result == 'success'
+      && needs.app-for-windows-and-linux.result == 'success'
+      && needs.attest-app-for-windows-and-linux.result == 'success'
+      && needs.cli.result == 'success'
+      && needs.attest-cli.result == 'success'
+      && needs.gateway-profile.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -1073,7 +1091,7 @@ jobs:
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       PRERELEASE: ${{ needs.validate.outputs.prerelease }}
-      MAC_BUILT: ${{ needs.app-for-mac.outputs.built }}
+      MAC_BUILT: ${{ needs.app-for-mac-signing.outputs.ready }}
       DESKTOP_BUILT: ${{ needs.app-for-windows-and-linux.outputs.built }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -1122,7 +1140,7 @@ jobs:
         with:
           pattern: gateway-profile-*
           path: ${{ runner.temp }}/profiles
-      - if: needs.app-for-mac.outputs.built == 'true'
+      - if: needs.app-for-mac-signing.outputs.ready == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: app-for-mac
@@ -1252,22 +1270,18 @@ jobs:
             echo "Released [v$VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  app-for-mac:
-    name: App for Mac
+  # Macs at GitHub are scarce, so App for Mac asks for one only when it can build something.
+  app-for-mac-signing:
+    name: Signing secrets of the app for Mac
     needs: [validate, tag]
-    # The image of CI's App for Mac job: the app needs the macOS 26 SDK or later.
-    runs-on: xcode-27
-    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     environment: release-macos
-    permissions:
-      contents: read
+    permissions: {}
     outputs:
-      built: ${{ steps.secrets.outputs.ready }}
+      ready: ${{ steps.secrets.outputs.ready }}
     env:
       VERSION: ${{ needs.validate.outputs.version }}
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      XCODEGEN_VERSION: 2.46.0
-      XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
     steps:
       - id: secrets
         name: Check the signing secrets
@@ -1299,17 +1313,31 @@ jobs:
             echo
             echo "[Releasing](https://docs.kaeso.app/development/releasing#the-app-for-mac) shows how to set them up."
           } >> "$GITHUB_STEP_SUMMARY"
-      - if: steps.secrets.outputs.ready == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+  app-for-mac:
+    name: App for Mac
+    needs: [validate, tag, app-for-mac-signing]
+    if: needs.app-for-mac-signing.outputs.ready == 'true'
+    # The image of CI's App for Mac job: the app needs the macOS 26 SDK or later.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    environment: release-macos
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      XCODEGEN_VERSION: 2.46.0
+      XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: v${{ needs.validate.outputs.version }}
           persist-credentials: false
-      - if: steps.secrets.outputs.ready == 'true'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
       - name: XcodeGen
-        if: steps.secrets.outputs.ready == 'true'
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/xcodegen.zip"
@@ -1318,7 +1346,6 @@ jobs:
           unzip -q "$archive" -d "$RUNNER_TEMP"
       - id: keychain
         name: Import the Developer ID certificate into a temporary keychain
-        if: steps.secrets.outputs.ready == 'true'
         env:
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -1348,7 +1375,6 @@ jobs:
           fi
           echo "identity=$identity" >> "$GITHUB_OUTPUT"
       - name: Build, sign and notarize the app and its disk image
-        if: steps.secrets.outputs.ready == 'true'
         env:
           KAESO_VERSION: ${{ needs.validate.outputs.version }}
           KAESO_SPARKLE_PUBLIC_KEY: ${{ vars.KAESO_SPARKLE_PUBLIC_KEY }}
@@ -1363,19 +1389,19 @@ jobs:
           set -euo pipefail
           apps/desktop/scripts/package.sh
           echo "Built \`Kaeso-$VERSION.dmg\` (build $(apps/desktop/scripts/build-number.sh "$KAESO_VERSION")), signed with a Developer ID, notarized and stapled." >> "$GITHUB_STEP_SUMMARY"
-      - if: steps.secrets.outputs.ready == 'true' && needs.validate.outputs.prerelease == 'false'
+      - if: needs.validate.outputs.prerelease == 'false'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - if: steps.secrets.outputs.ready == 'true' && needs.validate.outputs.prerelease == 'false'
+      - if: needs.validate.outputs.prerelease == 'false'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         continue-on-error: true
         with:
           name: release-brief
           path: ${{ runner.temp }}/brief
       - name: Sign the update and write appcast.xml
-        if: steps.secrets.outputs.ready == 'true' && needs.validate.outputs.prerelease == 'false'
+        if: needs.validate.outputs.prerelease == 'false'
         env:
           KAESO_VERSION: ${{ needs.validate.outputs.version }}
           KAESO_SPARKLE_PUBLIC_KEY: ${{ vars.KAESO_SPARKLE_PUBLIC_KEY }}
@@ -1393,8 +1419,7 @@ jobs:
           fi
           apps/desktop/scripts/appcast.sh "$RUNNER_TEMP/app/Kaeso-$VERSION.dmg" "$RUNNER_TEMP/app/appcast.xml"
           echo "Signed the update for Sparkle and wrote \`appcast.xml\`${RELEASE_NOTES:+ with the release notes}." >> "$GITHUB_STEP_SUMMARY"
-      - if: steps.secrets.outputs.ready == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: app-for-mac
           path: |
@@ -1411,7 +1436,9 @@ jobs:
   # Like Attest release.json, the only other job that can sign: it sees nothing but the app's artifact.
   attest-app-for-mac:
     name: Attest the app for Mac
-    needs: [validate, app-for-mac]
+    needs: [validate, app-for-mac-signing, app-for-mac]
+    # Succeeds without the app only when the secrets were checked and one is missing.
+    if: ${{ !cancelled() && (needs.app-for-mac.result == 'success' || needs.app-for-mac-signing.outputs.ready == 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -1419,12 +1446,12 @@ jobs:
       id-token: write # signs the provenance
       attestations: write # stores the provenance
     steps:
-      - if: needs.app-for-mac.outputs.built == 'true'
+      - if: needs.app-for-mac-signing.outputs.ready == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: app-for-mac
           path: ${{ runner.temp }}/app
-      - if: needs.app-for-mac.outputs.built == 'true'
+      - if: needs.app-for-mac-signing.outputs.ready == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: ${{ runner.temp }}/app/Kaeso-${{ needs.validate.outputs.version }}.dmg
