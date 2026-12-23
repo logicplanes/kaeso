@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use kaeso_update::Version;
 use kaeso_update::protocol::{RECORD_DIR, RECORD_FILE, RUNNER_LABEL};
 use serde_json::{Value, json};
 
@@ -53,6 +54,9 @@ pub(super) struct Job {
     // It succeeded and wrote compose.yaml, too, so a person put an older one back since.
     whole: bool,
     set_aside: bool,
+    applied_file: bool,
+    // Its detail says that compose.yaml couldn't be written.
+    file_failed: bool,
 }
 
 impl Job {
@@ -72,6 +76,19 @@ impl Job {
             && (self.set_aside || !matches!(self.state.as_str(), "failed" | "rolled_back"))
             && !self.keeps_data
             && !self.whole
+    }
+
+    // It installed that release and didn't get to write compose.yaml, which it does last. One
+    // that applied a new file wrote it first, so a person put the older one back since.
+    pub(super) fn never_wrote(&self, release: &Version) -> bool {
+        let ended_before = match self.state.as_str() {
+            "failed" => self.set_aside,
+            "rolled_back" => false,
+            "succeeded" => !self.whole,
+            "needs_attention" => self.step != "online" || self.file_failed,
+            _ => true,
+        };
+        self.to == release.to_string() && !self.applied_file && ended_before
     }
 
     // Once the record says that the update has ended, only the updater itself is left.
@@ -128,6 +145,8 @@ fn job_in(archive: &str) -> Option<Job> {
         step: text("step"),
         whole: text("state") == "succeeded" && job.get("reason").is_none_or(Value::is_null),
         set_aside: job.get("set_aside").and_then(Value::as_bool) == Some(true),
+        applied_file: saved.get("applying").is_some_and(Value::is_string),
+        file_failed: text("detail").contains("compose.yaml"),
         keeps_data: saved.get("migrates").and_then(Value::as_bool) == Some(false),
     })
 }
@@ -775,6 +794,88 @@ mod tests {
     }
 
     #[test]
+    fn an_update_that_never_wrote_compose_yaml_is_told_from_one_a_person_went_back_behind() {
+        let release = Version::new(1, 4, 0);
+        let job = |state: &str, step: &str, reason: Value, detail: &str, rest: Value| {
+            let mut saved = json!({ "job": {
+                "id": "upd_1", "to": "1.4.0", "state": state, "step": step, "reason": reason, "detail": detail,
+            }});
+            for (key, value) in rest.as_object().into_iter().flatten() {
+                saved[key] = value.clone();
+            }
+            job_in(&saved.to_string()).unwrap_or_default()
+        };
+        let none = || json!({});
+        let applied = || json!({ "applying": "starting" });
+        let left = "kaeso-gateway-1-previous could not be removed";
+        let unwritten = "1.4.0 runs, but compose.yaml changed during the update";
+        for (state, step, reason, detail, rest, never) in [
+            ("succeeded", "online", Value::Null, "", none(), false),
+            (
+                "succeeded",
+                "online",
+                json!("compose_unwritable"),
+                unwritten,
+                none(),
+                true,
+            ),
+            (
+                "needs_attention",
+                "migrating",
+                json!("migrated"),
+                "",
+                none(),
+                true,
+            ),
+            (
+                "needs_attention",
+                "migrating",
+                json!("migrated"),
+                "",
+                applied(),
+                false,
+            ),
+            (
+                "needs_attention",
+                "online",
+                json!("docker_unavailable"),
+                left,
+                none(),
+                false,
+            ),
+            (
+                "needs_attention",
+                "online",
+                json!("docker_unavailable"),
+                unwritten,
+                none(),
+                true,
+            ),
+            ("running", "online", Value::Null, "", none(), true),
+            (
+                "rolled_back",
+                "migrating",
+                json!("unhealthy"),
+                "",
+                none(),
+                false,
+            ),
+            (
+                "failed",
+                "downloading",
+                json!("pull_failed"),
+                "",
+                none(),
+                false,
+            ),
+        ] {
+            let job = job(state, step, reason, detail, rest);
+            assert_eq!(job.never_wrote(&release), never, "{job:?}");
+            assert!(!job.never_wrote(&Version::new(1, 5, 0)));
+        }
+    }
+
+    #[test]
     fn an_update_is_waited_for_only_while_something_works_on_it() {
         let seen = Seen::default();
         assert_eq!(next(seen), Next::Free);
@@ -843,9 +944,7 @@ mod tests {
                     to: "1.4.0".to_owned(),
                     state: "running".to_owned(),
                     step: step.to_owned(),
-                    keeps_data: false,
-                    whole: false,
-                    set_aside: false,
+                    ..Job::default()
                 }),
                 runners: Vec::new(),
             };

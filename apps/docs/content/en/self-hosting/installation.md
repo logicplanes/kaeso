@@ -20,7 +20,7 @@ It takes these steps, and stops with what to fix when one fails:
 2. It checks that your domain has a DNS record.
 3. It creates a folder `kaeso` that only you can read and downloads the newest release's `compose.yaml` into it.
 4. It writes `.env` with your domain and random passwords, and creates the master key.
-5. It starts every service, then checks that Caddy got the domain's certificate. If Caddy didn't, it explains the certificate authority's answer.
+5. It starts every service, then checks that Kaeso answers, and ends with an error when it doesn't. When Kaeso answers but your domain doesn't reach it yet, it says whether DNS, a firewall or the certificate is the reason, and how to check.
 6. It prints the setup link, and opens it in your browser when you run it on your own computer.
 
 These options change what it does:
@@ -34,10 +34,11 @@ These options change what it does:
 | `--install-docker` | Installs Docker Engine on Linux without asking |
 | `--no-open` | Doesn't open the setup link in a browser |
 | `--no-setup-link` | Leaves the setup link out of the output, for logs that keep it |
-| `--no-updater` | Leaves the [updater](upgrades.md#the-updater) off, so Kaeso updates only by hand |
+| `--no-updater` | Leaves the [updater](upgrades.md#the-updater) off, so Kaeso updates only by hand. Turns it off in an install that has it |
+| `--updater` | Turns the updater on again after `--no-updater` |
 | `--update` | Updates an existing install ([upgrades](upgrades.md)) |
 
-Run the installer again in the install's folder to start Kaeso again. It keeps the settings and the master key, and has the gateway check the settings before it starts Kaeso. A machine runs one Kaeso, so the installer refuses a second install in another folder.
+Run the installer again in the install's folder to start Kaeso again. It keeps the settings, the master key and your choice about the updater, and has the gateway check the settings before it starts Kaeso. A different domain, address or release isn't taken over; the installer says how to change it. A machine runs one Kaeso, so the installer refuses a second install in another folder.
 
 The installer turns on the updater, so new releases install by themselves in the [update window](upgrades.md#the-update-window), daily at 03:00 unless you change it under **Instance** › **Updates**, where you can also choose to install each one yourself. Until you [add your SMTP server](email.md), the gateway only writes its emails to its log, so sign-in links and invitations aren't delivered.
 
