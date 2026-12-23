@@ -54,7 +54,7 @@ impl StoreError {
                 e,
                 ::clickhouse::error::Error::Network(_) | ::clickhouse::error::Error::TimedOut
             ),
-            StoreError::ClickHouseIntercepted(answer) => answer.nothing_behind_it(),
+            StoreError::ClickHouseIntercepted(answer) => answer.may_pass(),
             StoreError::Valkey(e) => valkey_unavailable(e),
             _ => false,
         }

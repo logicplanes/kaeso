@@ -55,9 +55,11 @@ pub async fn check(state: &AppState) -> Readiness {
             if !state.note_clickhouse_intercepted(true) {
                 tracing::warn!(error = %e, "ClickHouse is not reachable");
             }
+            let status = answer
+                .status()
+                .map_or_else(String::new, |s| format!(" {s}"));
             Some(format!(
-                "something between Kaeso and ClickHouse answered {}; the gateway's log says what",
-                answer.status()
+                "something between Kaeso and ClickHouse answered{status}; the gateway's log says what"
             ))
         }
         _ => {

@@ -25,8 +25,9 @@ as `helm upgrade --dry-run`, shows the usual pre-upgrade.
 {{- $accountName := $account.name }}
 {{- if $account.create }}
 {{- $accountName = default (printf "%s-migrate" $fullname) $account.name }}
-{{- if and .Values.serviceAccount.create (eq $accountName (include "kaeso.serviceAccountName" .)) }}
-{{- fail (printf "migrations.serviceAccount.name (%s) is the gateway's service account: name another, or leave it empty" $accountName) }}
+{{- /* The hook replaces the account and removes it with the Job, so it must be nobody else's. */}}
+{{- if has $accountName (list "default" (include "kaeso.serviceAccountName" .)) }}
+{{- fail (printf "migrations.serviceAccount.name (%s) is an account other pods run as: name another, or leave it empty" $accountName) }}
 {{- end }}
 apiVersion: v1
 kind: ServiceAccount

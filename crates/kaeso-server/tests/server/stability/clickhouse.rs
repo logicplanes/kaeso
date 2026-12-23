@@ -112,3 +112,32 @@ async fn the_migration_waits_for_a_clickhouse_that_starts_after_it() {
         "the database that was missing is there with its tables"
     );
 }
+
+#[tokio::test]
+async fn a_write_a_service_mesh_refuses_says_so_and_its_rows_wait() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let mesh = axum::Router::new().fallback(|| async {
+        (
+            StatusCode::FORBIDDEN,
+            [("server", "envoy")],
+            "RBAC: access denied",
+        )
+    });
+    tokio::spawn(async move { axum::serve(listener, mesh).await });
+    let url = format!("http://kaeso:kaeso@127.0.0.1:{port}");
+    let env = crate::common::v1::env(None, Some(&[("KAESO_CLICKHOUSE_URL", &url)])).await;
+    ask(&env, "Hello").await;
+    env.app.state.in_flight.settled().await;
+    let failed = kaeso_server::services::logs::flush_once(&env.app.state)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        failed.contains(
+            "answered in its place: 403 Forbidden from the server `envoy`, \"RBAC: access denied\""
+        ),
+        "{failed}"
+    );
+    assert_eq!(env.app.state.logs.len(), 1, "the row waits in memory");
+}

@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use reqwest::StatusCode;
 use reqwest::header::SERVER;
+use secrecy::ExposeSecret;
 
 use super::ClickHouse;
 use crate::StoreError;
@@ -18,8 +19,23 @@ const HELP: &str =
 // ClickHouse's `ACCESS_DENIED`. A wrong password is another code, 516.
 const ACCESS_DENIED: &str = "Code: 497.";
 
-// Every right the migrations, the log writer and the retention jobs use
-// (`a_user_with_only_the_rights_named_migrates_writes_and_deletes`).
+// What ClickHouse's own error texts start with, by the kind of exception:
+// https://github.com/ClickHouse/ClickHouse/blob/v26.3.79.6-lts/src/Common/Exception.cpp
+const CLICKHOUSE_SAYS: [&str; 4] = [
+    "Code: ",
+    "Poco::Exception. Code: ",
+    "std::exception. Code: ",
+    "Unknown exception. Code: ",
+];
+// What ClickHouse's client itself calls a bad response: a 200 without a result in it.
+const CLIENT_SAYS: [&str; 2] = [
+    "Expected at least one column in the header",
+    "Could not read columns header",
+];
+
+const PASSWORD_HEADER: &str = "x-clickhouse-key";
+
+// Every right the migrations, the log writer and the retention jobs use.
 const RIGHTS: &str =
     "SELECT, INSERT, ALTER, CREATE DATABASE, CREATE TABLE, CREATE VIEW, DROP TABLE, DROP VIEW";
 
@@ -27,34 +43,38 @@ const RIGHTS: &str =
 /// service mesh's sidecar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OtherAnswer {
-    status: StatusCode,
+    /// Unknown when asking once more got another answer than the one that failed.
+    status: Option<StatusCode>,
     server: Option<String>,
     body: Option<String>,
 }
 
 impl OtherAnswer {
-    pub fn status(&self) -> StatusCode {
+    pub fn status(&self) -> Option<StatusCode> {
         self.status
     }
 
-    /// Whether it says that it doesn't reach ClickHouse, as while ClickHouse starts.
-    pub fn nothing_behind_it(&self) -> bool {
-        matches!(
-            self.status,
-            StatusCode::BAD_GATEWAY | StatusCode::SERVICE_UNAVAILABLE | StatusCode::GATEWAY_TIMEOUT
-        )
+    /// Whether it may pass by itself, as while ClickHouse or the proxy's way to it starts.
+    pub fn may_pass(&self) -> bool {
+        self.status.is_none_or(|status| {
+            matches!(
+                status,
+                StatusCode::BAD_GATEWAY
+                    | StatusCode::SERVICE_UNAVAILABLE
+                    | StatusCode::GATEWAY_TIMEOUT
+            )
+        })
     }
 }
 
 impl fmt::Display for OtherAnswer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "something between Kaeso and ClickHouse answered in its place: {}",
-            self.status
-        )?;
-        if let Some(server) = &self.server {
-            write!(f, " from the server `{server}`")?;
+        f.write_str("something between Kaeso and ClickHouse answered in its place")?;
+        match (self.status, &self.server) {
+            (Some(status), Some(server)) => write!(f, ": {status} from the server `{server}`")?,
+            (Some(status), None) => write!(f, ": {status}")?,
+            (None, Some(server)) => write!(f, ": the server `{server}`")?,
+            (None, None) => {}
         }
         if let Some(body) = &self.body {
             write!(f, ", \"{body}\"")?;
@@ -125,6 +145,24 @@ fn identifier(name: &str) -> String {
     }
 }
 
+/// What a request without the user and the password got at ClickHouse's address.
+struct Probe {
+    clickhouse: bool,
+    status: StatusCode,
+    server: Option<String>,
+    body: Option<String>,
+}
+
+impl Probe {
+    // ClickHouse's client gives an answer without a body as its status, such as `403 Forbidden`.
+    fn says(&self, message: &str) -> bool {
+        match &self.body {
+            Some(body) => first_words(message, BODY_SHOWN).as_ref() == Some(body),
+            None => message == self.status.to_string(),
+        }
+    }
+}
+
 impl ClickHouse {
     /// Names who refused, for an error that only carries what was answered: something else at
     /// ClickHouse's address, which it asks once more to see, or ClickHouse for want of a right.
@@ -136,17 +174,38 @@ impl ClickHouse {
         };
         match e {
             Error::Network(_) | Error::TimedOut => error,
-            Error::BadResponse(message) if message.starts_with("Code: ") => {
+            Error::BadResponse(message) if in_clickhouses_words(message) => {
                 match MissingRight::read(message, &self.user, &self.database) {
                     Some(right) => StoreError::ClickHouseRight(right),
                     None => error,
                 }
             }
-            _ => match self.answered_by_another().await {
-                Some(answer)
-                    if matches!(e, Error::BadResponse(_)) || answer.status.is_success() =>
-                {
-                    StoreError::ClickHouseIntercepted(answer)
+            Error::BadResponse(message) if !CLIENT_SAYS.contains(&message.as_str()) => {
+                match self.probe().await {
+                    Some(probe) if probe.says(message) => {
+                        if probe.clickhouse {
+                            return error;
+                        }
+                        StoreError::ClickHouseIntercepted(OtherAnswer {
+                            status: Some(probe.status),
+                            server: probe.server,
+                            body: probe.body,
+                        })
+                    }
+                    probe => StoreError::ClickHouseIntercepted(OtherAnswer {
+                        status: None,
+                        server: probe.filter(|p| !p.clickhouse).and_then(|p| p.server),
+                        body: self.without_password(message),
+                    }),
+                }
+            }
+            _ => match self.probe().await {
+                Some(probe) if !probe.clickhouse && probe.status.is_success() => {
+                    StoreError::ClickHouseIntercepted(OtherAnswer {
+                        status: Some(probe.status),
+                        server: probe.server,
+                        body: probe.body,
+                    })
                 }
                 _ => error,
             },
@@ -155,32 +214,22 @@ impl ClickHouse {
 
     // Asks without the user and the password: ClickHouse names itself in the headers of a refusal
     // too, and a page that shows the request it got has no password to show in the log.
-    async fn answered_by_another(&self) -> Option<OtherAnswer> {
-        // Like ClickHouse's client, past any proxy the environment names and without following a
-        // redirect.
-        let http = reqwest::Client::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(ASK_WAIT)
-            .build()
-            .ok()?;
-        let mut response = http
+    async fn probe(&self) -> Option<Probe> {
+        let mut response = self
+            .asking()?
             .post(self.address.clone())
             .body("SELECT 1")
             .send()
             .await
             .ok()?;
         let headers = response.headers();
-        if headers
+        let named = headers
             .keys()
-            .any(|name| name.as_str().starts_with("x-clickhouse-"))
-        {
-            return None;
-        }
+            .any(|name| name.as_str().starts_with("x-clickhouse-"));
         let server = headers
             .get(SERVER)
             .and_then(|v| v.to_str().ok())
-            .and_then(|v| shown(v, SERVER_SHOWN));
+            .and_then(|v| first_words(v, SERVER_SHOWN));
         let status = response.status();
         let mut body = Vec::new();
         while body.len() < BODY_READ
@@ -190,30 +239,58 @@ impl ClickHouse {
         }
         body.truncate(BODY_READ);
         let body = String::from_utf8_lossy(&body);
-        // ClickHouse's own words, from behind a proxy that takes its headers off.
-        if body.starts_with("Code: ") || body.trim() == "1" {
-            return None;
-        }
-        Some(OtherAnswer {
+        Some(Probe {
+            // By its own words, too: a proxy in front of it may take its headers off.
+            clickhouse: named || in_clickhouses_words(&body) || body.trim() == "1",
             status,
             server,
-            body: shown(&body, BODY_SHOWN),
+            body: first_words(&body, BODY_SHOWN),
         })
+    }
+
+    // Like ClickHouse's client, past any proxy the environment names and without following a
+    // redirect.
+    fn asking(&self) -> Option<&reqwest::Client> {
+        self.asking
+            .get_or_init(|| {
+                reqwest::Client::builder()
+                    .no_proxy()
+                    .redirect(reqwest::redirect::Policy::none())
+                    .pool_max_idle_per_host(0)
+                    .timeout(ASK_WAIT)
+                    .build()
+                    .ok()
+            })
+            .as_ref()
+    }
+
+    // The answer to a request that carried the password, which a page may show as it came or
+    // escaped, beside the header it came in.
+    fn without_password(&self, message: &str) -> Option<String> {
+        let shown = self.password.as_ref().is_some_and(|password| {
+            let password = password.expose_secret();
+            !password.is_empty() && message.contains(password)
+        });
+        if shown || message.to_ascii_lowercase().contains(PASSWORD_HEADER) {
+            return None;
+        }
+        first_words(message, BODY_SHOWN)
     }
 }
 
-fn shown(text: &str, most: usize) -> Option<String> {
+fn in_clickhouses_words(text: &str) -> bool {
+    CLICKHOUSE_SAYS.iter().any(|start| text.starts_with(start))
+}
+
+fn first_words(text: &str, most: usize) -> Option<String> {
     let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
     if line.starts_with('<') {
         return None;
     }
-    let mut shown: String = line
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(most)
-        .collect();
-    if shown.len() < line.len() {
-        shown.push('…');
+    let line: String = line.chars().filter(|c| !c.is_control()).collect();
+    let mut words: String = line.chars().take(most).collect();
+    if words.len() < line.len() {
+        words.push('…');
     }
-    Some(shown)
+    Some(words)
 }

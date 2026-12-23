@@ -250,6 +250,9 @@ pub struct ClickHouse {
     client: clickhouse::Client,
     address: Url,
     user: String,
+    password: Option<SecretString>,
+    // Made on first use, as a gateway whose ClickHouse answers never needs it.
+    asking: std::sync::Arc<std::sync::OnceLock<Option<reqwest::Client>>>,
     database: String,
     read_wait: std::time::Duration,
 }
@@ -311,6 +314,8 @@ impl ClickHouse {
             client,
             address: parsed,
             user,
+            password: password.map(SecretString::from),
+            asking: std::sync::Arc::default(),
             database: database.to_owned(),
             read_wait: READ_WAIT,
         })
@@ -332,8 +337,9 @@ impl ClickHouse {
     }
 
     pub async fn ping(&self) -> Result<(), StoreError> {
-        match self.client.query("SELECT 1").execute().await {
-            Ok(()) => Ok(()),
+        // Reads the 1, as a sign-in page in ClickHouse's place answers 200 too.
+        match self.client.query("SELECT 1").fetch_one::<u8>().await {
+            Ok(_) => Ok(()),
             Err(e) => Err(self.explain(e.into()).await),
         }
     }

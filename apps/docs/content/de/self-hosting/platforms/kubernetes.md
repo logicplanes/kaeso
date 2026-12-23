@@ -186,7 +186,7 @@ migrations:
     create: true
 ```
 
-Diese Istio-Richtlinien weisen im Namespace `kaeso` alles ab, was das Release `kaeso` nicht braucht. Das Gateway und der Job erreichen die mitgelieferten Datenspeicher, der Ingress-Controller im Namespace `ingress` erreicht das Gateway und die Konsole, und Prometheus in `monitoring` erreicht die Metriken:
+Diese Istio-Richtlinien weisen im Namespace `kaeso` alles ab, was das Release `kaeso` nicht braucht. Das Gateway und der Job erreichen die mitgelieferten Datenspeicher, der Ingress-Controller im Namespace `ingress` erreicht das Gateway und die Konsole, und Prometheus in `monitoring` erreicht die Metriken. Auch diese beiden brauchen einen Sidecar, denn Istio kennt den Namespace eines Aufrufers nur aus dessen Zertifikat:
 
 ```yaml title="policies.yaml"
 apiVersion: security.istio.io/v1
@@ -225,7 +225,7 @@ spec:
             ports: ["9100"]
 ```
 
-Ein Job endet, sobald seine Container beendet sind. Istio ab 1.27 und Linkerd ab 2.20 betreiben ihren Proxy als nativen Sidecar, den Kubernetes mit dem Job beendet. Fordern Sie ihn in älteren Versionen an: mit dieser Annotation für Istio 1.24 bis 1.26 oder mit `config.alpha.linkerd.io/proxy-enable-native-sidecar: "true"` für Linkerd 2.15 bis 2.19.
+Ein Job endet, sobald seine Container beendet sind. Der Proxy des Mesh muss deshalb ein nativer Sidecar sein, den Kubernetes mit dem Job beendet. Linkerd verwendet ihn ab 2.20, Istio ab 1.27 auf Nodes mit Kubernetes 1.33 oder neuer. Fordern Sie ihn sonst an: mit dieser Annotation ab Istio 1.24 oder mit `config.alpha.linkerd.io/proxy-enable-native-sidecar: "true"` für Linkerd 2.15 bis 2.19.
 
 ```yaml title="values.yaml"
 migrations:
@@ -237,7 +237,7 @@ In einem noch älteren Mesh setzen Sie `migrations.enabled` auf false: Dann migr
 
 Lassen Sie `networkPolicy.enabled` aus, wenn die Datenspeicher Sidecars haben. Mit diesen NetworkPolicies baut ein Datenspeicher keine Verbindung auf, und ein Sidecar braucht eine zu seiner Control Plane.
 
-Scheitert der Job weiterhin, sagt sein Log, wer abgelehnt hat ([etwas anderes antwortet anstelle von ClickHouse](../troubleshooting.md#etwas-anderes-antwortet-anstelle-von-clickhouse)):
+Scheitert der Job weiterhin, sagt sein Log, wer abgelehnt hat ([etwas anderes antwortet anstelle von ClickHouse](../troubleshooting.md#etwas-anderes-antwortet-anstelle-von-clickhouse)). Lesen Sie es, solange der Job es noch versucht, denn danach entfernt Kubernetes seinen Pod:
 
 ```bash
 kubectl --namespace kaeso logs job/kaeso-migrate --container migrate

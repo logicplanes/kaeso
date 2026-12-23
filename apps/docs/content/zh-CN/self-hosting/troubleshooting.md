@@ -121,7 +121,7 @@ docker compose exec gateway kaeso-instance setup-link
 
 ## 其他服务代替 ClickHouse 应答
 
-`kaeso-instance migrate` 或网关日志显示 `something between Kaeso and ClickHouse answered in its place`，并附上状态码、`server` 标头和应答开头的内容。[`/readyz`](monitoring.md#健康检查) 会在 `clickhouse_reason` 中给出状态码。应答来自代理、负载均衡器或服务网格，ClickHouse 根本没有收到请求，因此原因不在它的用户和权限。
+`kaeso-instance migrate` 或网关日志显示 `something between Kaeso and ClickHouse answered in its place`，并附上状态码、`server` 标头和应答开头的内容。[`/readyz`](monitoring.md#健康检查) 会在 `clickhouse_reason` 中给出状态码。应答来自代理、负载均衡器或服务网格，或者来自 ClickHouse 的 HTTP 接口以外的端口。ClickHouse 没有执行查询，因此原因不在它的用户和权限。
 
 1. 检查 `KAESO_CLICKHOUSE_URL` 是否为 ClickHouse HTTP 接口的地址，端口为 8123，使用 TLS 时为 8443。
 2. 如果内容是 `RBAC: access denied`，且服务器为 `envoy` 或 `istio-envoy` 之类，说明服务网格的策略拒绝了该 Pod。请放行网关和迁移 Job 的服务账号（[服务网格](platforms/kubernetes.md#服务网格)）。

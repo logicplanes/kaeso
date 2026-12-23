@@ -9,29 +9,48 @@ use tokio::net::TcpListener;
 
 const PASSWORD: &str = "correct-horse";
 
-/// A proxy that gives every request one answer; `{request}` in the body is the request it got.
-async fn proxy(status: &'static str, headers: &'static str, body: &'static str) -> ClickHouse {
+struct Said {
+    status: &'static str,
+    headers: &'static str,
+    body: String,
+}
+
+fn said(status: &'static str, headers: &'static str, body: &str) -> Said {
+    Said {
+        status,
+        headers,
+        body: body.to_owned(),
+    }
+}
+
+/// Something at ClickHouse's address that answers each request, counted from 0, as `answer` says.
+async fn answering(answer: impl Fn(usize, &str) -> Said + Send + Sync + 'static) -> ClickHouse {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
-        loop {
+        for n in 0.. {
             let (mut socket, _) = listener.accept().await.unwrap();
-            tokio::spawn(async move {
-                let mut request = vec![0; 16 * 1024];
-                let n = socket.read(&mut request).await.unwrap();
-                request.truncate(n);
-                let request = String::from_utf8_lossy(&request).replace("\r\n", " ");
-                let body = body.replace("{request}", &request);
-                let answer = format!(
-                    "HTTP/1.1 {status}\r\n{headers}content-length: {}\r\nconnection: close\r\n\r\n{body}",
-                    body.len()
-                );
-                let _ = socket.write_all(answer.as_bytes()).await;
-            });
+            let mut request = vec![0; 16 * 1024];
+            let read = socket.read(&mut request).await.unwrap();
+            request.truncate(read);
+            let Said {
+                status,
+                headers,
+                body,
+            } = answer(n, &String::from_utf8_lossy(&request));
+            let answer = format!(
+                "HTTP/1.1 {status}\r\n{headers}content-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = socket.write_all(answer.as_bytes()).await;
         }
     });
     let url = format!("http://kaeso:{PASSWORD}@127.0.0.1:{port}");
     ClickHouse::new(&SecretString::from(url), "kaeso").unwrap()
+}
+
+async fn proxy(status: &'static str, headers: &'static str, body: &'static str) -> ClickHouse {
+    answering(move |_, _| said(status, headers, body)).await
 }
 
 #[tokio::test]
@@ -81,23 +100,102 @@ async fn a_page_in_clickhouses_place_is_named_without_its_markup() {
 #[tokio::test]
 async fn a_proxy_that_shows_the_request_it_got_puts_no_password_into_the_error() {
     let s = TestServices::start().await;
-    let echo = proxy("403 Forbidden", "", "refused {request}").await;
-    let err = echo.migrate(&s.pg).await.unwrap_err();
-    let shown = format!("{err} {err:?}");
-    assert!(shown.contains("refused POST /"), "{shown}");
-    assert!(!shown.contains(PASSWORD), "{shown}");
+    let shows: [fn(&str) -> String; 3] = [
+        |request| format!("refused {}", request.replace("\r\n", " ")),
+        |request| {
+            let (_, key) = request.split_once("key: ").unwrap_or_default();
+            format!("refused {}", key.lines().next().unwrap_or_default())
+        },
+        |request| format!("refused {:?}", request.replace(PASSWORD, "cor\\u0072ect")),
+    ];
+    for show in shows {
+        let echo = answering(move |_, request| said("403 Forbidden", "", &show(request))).await;
+        let err = echo.migrate(&s.pg).await.unwrap_err();
+        let shown = format!("{err} {err:?}");
+        assert!(shown.contains("answered in its place. Check"), "{shown}");
+        assert!(!shown.contains("refused"), "{shown}");
+        assert!(!shown.contains(PASSWORD), "{shown}");
+    }
     s.cleanup().await;
 }
 
 #[tokio::test]
 async fn a_long_answer_is_cut_to_its_first_words() {
     let s = TestServices::start().await;
-    let long = proxy("403 Forbidden", "", "\n no {request}{request}").await;
+    let long =
+        answering(|_, _| said("403 Forbidden", "", &format!("\n {}", "é".repeat(200)))).await;
     let err = long.migrate(&s.pg).await.unwrap_err().to_string();
-    let (_, shown) = err.split_once(", \"no POST /").unwrap();
-    let (shown, _) = shown.split_once("…\". Check").unwrap();
-    assert_eq!("no POST /".len() + shown.len(), 120, "{err}");
+    assert!(
+        err.contains(&format!("403 Forbidden, \"{}…\". Check", "é".repeat(120))),
+        "{err}"
+    );
     s.cleanup().await;
+}
+
+// Such as a proxy with users of its own, which takes a request without one for another user.
+#[tokio::test]
+async fn a_proxy_that_answers_the_second_look_otherwise_is_quoted_with_its_first_answer() {
+    let s = TestServices::start().await;
+    let own_users = answering(|_, request| {
+        if request.to_lowercase().contains("x-clickhouse-user: kaeso") {
+            said(
+                "429 Too Many Requests",
+                "server: gate\r\n",
+                "too many queries of kaeso",
+            )
+        } else {
+            said(
+                "401 Unauthorized",
+                "server: gate\r\n",
+                "invalid user \"default\"",
+            )
+        }
+    })
+    .await;
+    let err = own_users.migrate(&s.pg).await.unwrap_err();
+    let message = err.to_string();
+    assert!(
+        message.contains("in its place: the server `gate`, \"too many queries of kaeso\". Check"),
+        "{message}"
+    );
+    assert!(err.is_unavailable(), "it may pass, so the migration waits");
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_proxy_that_reaches_clickhouse_a_moment_later_is_an_outage_to_wait_for() {
+    let s = TestServices::start().await;
+    let starting = answering(|n, _| {
+        if n == 0 {
+            said(
+                "503 Service Unavailable",
+                "server: envoy\r\n",
+                "no healthy upstream",
+            )
+        } else {
+            said(
+                "403 Forbidden",
+                "X-ClickHouse-Exception-Code: 516\r\n",
+                "Code: 516. DB::Exception: default: Authentication failed",
+            )
+        }
+    })
+    .await;
+    let err = starting.migrate(&s.pg).await.unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("in its place, \"no healthy upstream\". Check"),
+        "{err}"
+    );
+    assert!(err.is_unavailable(), "{err}");
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_sign_in_page_in_clickhouses_place_is_no_ping() {
+    let page = proxy("200 OK", "server: nginx\r\n", "<title>Sign in</title>").await;
+    let err = page.ping().await.unwrap_err().to_string();
+    assert!(err.contains("200 OK from the server `nginx`"), "{err}");
 }
 
 #[tokio::test]
@@ -125,15 +223,27 @@ async fn clickhouses_own_refusals_stay_as_it_words_them() {
     let err = wrong.migrate(&s.pg).await.unwrap_err();
     assert!(matches!(err, StoreError::ClickHouse(_)), "{err:?}");
     assert!(err.to_string().contains("Code: 516."), "{err}");
-    let stripped = proxy(
-        "500 Internal Server Error",
-        "server: nginx\r\n",
-        "Code: 241. DB::Exception: Memory limit exceeded. (MEMORY_LIMIT_EXCEEDED)",
-    )
-    .await;
-    let err = stripped.migrate(&s.pg).await.unwrap_err();
-    assert!(err.to_string().contains("Memory limit exceeded"), "{err}");
-    assert!(matches!(err, StoreError::ClickHouse(_)), "{err:?}");
+    // From behind a proxy that takes ClickHouse's headers off, and without a code.
+    for (headers, words) in [
+        (
+            "server: nginx\r\n",
+            "Code: 241. DB::Exception: Memory limit exceeded. (MEMORY_LIMIT_EXCEEDED)",
+        ),
+        (
+            "server: nginx\r\n",
+            "Poco::Exception. Code: 1000, e.code() = 104, Connection reset by peer",
+        ),
+        (
+            "x-clickhouse-summary: {}\r\n",
+            "There is no handle /clickhouse?database=default",
+        ),
+    ] {
+        let own = proxy("500 Internal Server Error", headers, words).await;
+        let err = own.migrate(&s.pg).await.unwrap_err();
+        assert!(err.to_string().contains(words), "{err}");
+        assert!(matches!(err, StoreError::ClickHouse(_)), "{err:?}");
+        assert!(!err.is_unavailable(), "{err}");
+    }
     s.cleanup().await;
 }
 

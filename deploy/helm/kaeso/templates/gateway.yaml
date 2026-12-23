@@ -163,7 +163,6 @@ spec:
       port: {{ .Values.gateway.metrics.port }}
       targetPort: metrics
       protocol: TCP
-      appProtocol: http
 {{- end }}
 {{- if .Values.gateway.autoscaling.enabled }}
 ---

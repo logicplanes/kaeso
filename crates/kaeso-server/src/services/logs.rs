@@ -304,7 +304,10 @@ pub async fn flush_once(state: &AppState) -> Result<usize, StoreError> {
 pub async fn flush_within(state: &AppState, wait: Duration) -> Result<usize, StoreError> {
     match flush_by(state, Some(tokio::time::Instant::now() + wait)).await {
         Flushed::Wrote(n) => Ok(n),
-        Flushed::Failed(e) => Err(e),
+        Flushed::Failed(e) => Err(match &state.clickhouse {
+            Some(clickhouse) => clickhouse.explain(e).await,
+            None => e,
+        }),
         Flushed::OutOfTime => {
             metrics::counter!(crate::metrics::CLICKHOUSE_WRITE_FAILURES).increment(1);
             tracing::warn!(waited = ?wait, rows = state.logs.len(), "ClickHouse did not take request logs in time; keeping them in memory");
@@ -734,10 +737,6 @@ pub fn spawn_writer(state: AppState, draining: CancellationToken, stop: Cancella
                     Ok(n) if n >= state.config.logs.flush_rows as usize => continue,
                     Ok(_) => break,
                     Err(e) => {
-                        let e = match &state.clickhouse {
-                            Some(clickhouse) => clickhouse.explain(e).await,
-                            None => e,
-                        };
                         tracing::warn!(error = %e, rows = state.logs.len(), "cannot write request logs; keeping them in memory");
                         tokio::select! {
                             () = stop.cancelled() => return,

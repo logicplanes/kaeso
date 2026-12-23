@@ -210,15 +210,17 @@ def test_the_migration_gets_an_account_labels_and_annotations_of_its_own_for_a_s
     own = render(*STORES, "--set", "migrations.serviceAccount.name=migrator")
     assert one(own, "Job", "kaeso-migrate")["spec"]["template"]["spec"]["serviceAccountName"] == "migrator"
     assert [d["metadata"]["name"] for d in own if d["kind"] == "ServiceAccount"] == ["kaeso"], "an account you made is only used"
-    taken = refused("--set", f"publicUrl={URL}", *STORES, *mesh[:2], "--set", "migrations.serviceAccount.name=kaeso")
-    assert "migrations.serviceAccount.name (kaeso) is the gateway's service account" in taken
+    # The hook replaces and removes the account it makes, so it may be nobody else's.
+    for name, gateway in (("kaeso", []), ("mine", ["--set", "serviceAccount.create=false", "--set", "serviceAccount.name=mine"]), ("default", [])):
+        err = refused("--set", f"publicUrl={URL}", *STORES, *gateway, *mesh[:2], "--set", f"migrations.serviceAccount.name={name}")
+        assert f"migrations.serviceAccount.name ({name}) is an account other pods run as" in err
 
 
 def test_the_services_name_the_protocol_a_service_mesh_speaks_to_them(bundled):
     spoken = {d["metadata"]["name"]: [(p["name"], p.get("appProtocol")) for p in d["spec"]["ports"]] for d in bundled if d["kind"] == "Service"}
     assert spoken == {
         "kaeso-gateway": [("http", None)],
-        "kaeso-gateway-metrics": [("metrics", "http")],
+        "kaeso-gateway-metrics": [("metrics", None)],
         "kaeso-console": [("http", None)],
         "kaeso-postgres": [("postgres", "tcp")],
         "kaeso-clickhouse": [("clickhouse", "http")],

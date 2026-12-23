@@ -186,7 +186,7 @@ migrations:
     create: true
 ```
 
-These Istio policies refuse everything in the namespace `kaeso` but what the release `kaeso` needs. The gateway and the Job reach the bundled stores, the ingress controller in the namespace `ingress` reaches the gateway and the console, and Prometheus in `monitoring` reaches the metrics:
+These Istio policies refuse everything in the namespace `kaeso` but what the release `kaeso` needs. The gateway and the Job reach the bundled stores, the ingress controller in the namespace `ingress` reaches the gateway and the console, and Prometheus in `monitoring` reaches the metrics. Both need a sidecar too, because Istio knows a caller's namespace only from its certificate:
 
 ```yaml title="policies.yaml"
 apiVersion: security.istio.io/v1
@@ -225,7 +225,7 @@ spec:
             ports: ["9100"]
 ```
 
-A Job ends once its containers have. Istio since 1.27 and Linkerd since 2.20 run their proxy as a native sidecar, which Kubernetes stops with the Job. Before that, ask for one: with this annotation for Istio 1.24 to 1.26, or with `config.alpha.linkerd.io/proxy-enable-native-sidecar: "true"` for Linkerd 2.15 to 2.19.
+A Job ends once its containers have, so the mesh's proxy must be a native sidecar, which Kubernetes stops with the Job. Linkerd uses one since 2.20, and Istio since 1.27 on nodes with Kubernetes 1.33 or later. Otherwise ask for one: with this annotation for Istio 1.24 or later, or with `config.alpha.linkerd.io/proxy-enable-native-sidecar: "true"` for Linkerd 2.15 to 2.19.
 
 ```yaml title="values.yaml"
 migrations:
@@ -237,7 +237,7 @@ In an older mesh, set `migrations.enabled` to false: each gateway then migrates 
 
 Leave `networkPolicy.enabled` off when the stores have sidecars. Its policies let a store open no connection, and a sidecar needs one to its control plane.
 
-If the Job still fails, its log says who refused ([something else answers for ClickHouse](../troubleshooting.md#something-else-answers-for-clickhouse)):
+If the Job still fails, its log says who refused ([something else answers for ClickHouse](../troubleshooting.md#something-else-answers-for-clickhouse)). Read it while the Job retries, because Kubernetes removes its pod once it gives up:
 
 ```bash
 kubectl --namespace kaeso logs job/kaeso-migrate --container migrate

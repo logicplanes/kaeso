@@ -186,7 +186,7 @@ migrations:
     create: true
 ```
 
-下面的 Istio 策略会拒绝命名空间 `kaeso` 中的一切访问，只放行 release `kaeso` 所需的访问。网关和 Job 能访问内置数据存储，命名空间 `ingress` 中的 Ingress 控制器能访问网关和控制台，`monitoring` 中的 Prometheus 能访问指标：
+下面的 Istio 策略会拒绝命名空间 `kaeso` 中的一切访问，只放行 release `kaeso` 所需的访问。网关和 Job 能访问内置数据存储，命名空间 `ingress` 中的 Ingress 控制器能访问网关和控制台，`monitoring` 中的 Prometheus 能访问指标。这两者同样需要 sidecar，因为 Istio 只能从证书得知调用方的命名空间：
 
 ```yaml title="policies.yaml"
 apiVersion: security.istio.io/v1
@@ -225,7 +225,7 @@ spec:
             ports: ["9100"]
 ```
 
-Job 在其所有容器结束后才会结束。Istio 从 1.27 起、Linkerd 从 2.20 起以原生 sidecar 的方式运行代理，Kubernetes 会让它随 Job 一起停止。在更早的版本中需要主动启用：Istio 1.24 至 1.26 使用下面的注解，Linkerd 2.15 至 2.19 使用 `config.alpha.linkerd.io/proxy-enable-native-sidecar: "true"`。
+Job 在其所有容器结束后才会结束，因此网格的代理必须是原生 sidecar，Kubernetes 会让它随 Job 一起停止。Linkerd 从 2.20 起默认如此，Istio 则从 1.27 起在 Kubernetes 1.33 或更高版本的节点上默认如此。其他情况需要主动启用：Istio 1.24 或更高版本使用下面的注解，Linkerd 2.15 至 2.19 使用 `config.alpha.linkerd.io/proxy-enable-native-sidecar: "true"`。
 
 ```yaml title="values.yaml"
 migrations:
@@ -237,7 +237,7 @@ migrations:
 
 如果数据存储带有 sidecar，请保持 `networkPolicy.enabled` 关闭。它的策略不允许数据存储发起任何连接，而 sidecar 需要连接其控制平面。
 
-如果 Job 仍然失败，它的日志会说明是谁拒绝了请求（[其他服务代替 ClickHouse 应答](../troubleshooting.md#其他服务代替-clickhouse-应答)）：
+如果 Job 仍然失败，它的日志会说明是谁拒绝了请求（[其他服务代替 ClickHouse 应答](../troubleshooting.md#其他服务代替-clickhouse-应答)）。请在 Job 仍在重试时查看，因为 Job 放弃后，Kubernetes 会移除它的 Pod：
 
 ```bash
 kubectl --namespace kaeso logs job/kaeso-migrate --container migrate

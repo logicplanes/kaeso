@@ -121,7 +121,7 @@ Rows wait in the gateway's memory up to `KAESO_LOGS_BUFFER_SIZE`, then Kaeso dro
 
 ## Something else answers for ClickHouse
 
-`kaeso-instance migrate` or the gateway's log says `something between Kaeso and ClickHouse answered in its place`, with the status, the `server` header and the first words of the answer. [`/readyz`](monitoring.md#health-checks) gives the status as `clickhouse_reason`. A proxy, a load balancer or a service mesh answered, and ClickHouse never saw the request, so its users and rights aren't the cause.
+`kaeso-instance migrate` or the gateway's log says `something between Kaeso and ClickHouse answered in its place`, with the status, the `server` header and the first words of the answer. [`/readyz`](monitoring.md#health-checks) gives the status as `clickhouse_reason`. That is a proxy, a load balancer or a service mesh, or a port of ClickHouse other than its HTTP interface. ClickHouse didn't run the query, so its users and rights aren't the cause.
 
 1. Check that `KAESO_CLICKHOUSE_URL` is the address of ClickHouse's HTTP interface, port 8123 or, with TLS, 8443.
 2. With `RBAC: access denied` and a server such as `envoy` or `istio-envoy`, a service mesh policy refused the pod. Allow the gateway's and the migration Job's service accounts ([service mesh](platforms/kubernetes.md#service-mesh)).

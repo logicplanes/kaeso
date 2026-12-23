@@ -654,7 +654,8 @@ def test_a_migration_that_starts_before_the_stores_finishes_and_makes_the_databa
     said = "\n".join(interrupted["migration"].logs.values())
     server = kubectl("logs", "statefulset/kaeso-early-clickhouse", namespace=INTERRUPTED).stdout
     assert "Skipping initialization" in server, "the image took the volume for one with a database"
-    assert len(interrupted["migration"].pods) == 1, said
+    [pod] = interrupted["migration"].pods.values()
+    assert [c["restartCount"] for c in pod["status"]["containerStatuses"]] == [0], said
     assert "is not reachable yet; retrying" in said, "it was there before the stores"
     assert "usage spool" not in said and "names no setting" not in said, said
     password = generated(INTERRUPTED, "kaeso-early-generated")["clickhouse-password"]
