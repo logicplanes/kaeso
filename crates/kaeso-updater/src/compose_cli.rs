@@ -204,6 +204,12 @@ pub fn run(bin: &Path, args: &[String]) -> u8 {
                 }
             }
         }
+        (Some("mend"), Some(wait)) if args.len() == 2 => {
+            let mut call = owned(&["up", "--detach", "--no-deps", "--wait", "--wait-timeout"]);
+            call.push(wait);
+            call.extend(owned(&SWITCHED));
+            compose(bin, &call)
+        }
         (Some("replace"), Some(wait)) if args.len() == 2 => match config(bin) {
             Err(code) => code,
             Ok((services, _)) => {
@@ -219,7 +225,9 @@ pub fn run(bin: &Path, args: &[String]) -> u8 {
             }
         },
         _ => {
-            say("usage: kaeso-updater compose stop | pull | up <seconds> | replace <seconds>");
+            say(
+                "usage: kaeso-updater compose stop | pull | up <seconds> | mend <seconds> | replace <seconds>",
+            );
             USAGE
         }
     }
@@ -394,6 +402,7 @@ mod tests {
             assert_eq!(fake.run(&["pull"]), DONE);
             assert_eq!(fake.run(&["up", "600"]), DONE);
             assert_eq!(fake.run(&["replace", "120"]), DONE);
+            assert_eq!(fake.run(&["mend", "600"]), DONE);
             assert_eq!(
                 fake.calls(),
                 [
@@ -401,6 +410,7 @@ mod tests {
                     "pull --quiet --policy missing gateway",
                     "up --detach --wait --wait-timeout 600 gateway",
                     "up --detach --no-deps --wait --wait-timeout 120 updater",
+                    "up --detach --no-deps --wait --wait-timeout 600 gateway console",
                 ]
             );
         }
@@ -451,6 +461,7 @@ mod tests {
                 &[][..],
                 &["up"],
                 &["up", "soon"],
+                &["mend"],
                 &["stop", "now"],
                 &["down"],
             ] {

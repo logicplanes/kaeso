@@ -2,6 +2,7 @@ mod docker;
 mod forward;
 mod install;
 mod manage;
+mod progress;
 mod release;
 mod up;
 mod updater;
