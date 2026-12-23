@@ -178,7 +178,7 @@ Das Chart setzt `KAESO_UPDATES_INSTALLED_WITH` auf `helm`, sodass die Seite **Up
 
 In einem Mesh wie Istio oder Linkerd entscheidet eine Richtlinie, welcher Pod welchen erreicht. Zwei Dinge brauchen Aufmerksamkeit: die Identität des Migrations-Jobs und ein Sidecar, der mit dem Job endet.
 
-Standardmäßig läuft der Job unter dem Service-Account `default` des Namespace, denn der des Gateways besteht bei der ersten Installation noch nicht. Eine Richtlinie, die nur den Account des Gateways zulässt, weist den Job dann ab, oft mit `RBAC: access denied`. Geben Sie dem Job einen eigenen Account, `<release>-migrate`, den das Chart vor dem Job anlegt und danach entfernt:
+Standardmäßig läuft der Job unter dem Service-Account `default` des Namespace, denn der des Gateways besteht bei der ersten Installation noch nicht. Eine Richtlinie, die nur den Account des Gateways zulässt, weist den Job dann ab. ClickHouse antwortet scheinbar `RBAC: access denied`, und die Verbindung zu PostgreSQL endet mit `unexpected end of file`. Geben Sie dem Job einen eigenen Account, `<release>-migrate`, den das Chart vor dem Job anlegt und danach entfernt:
 
 ```yaml title="values.yaml"
 migrations:

@@ -178,7 +178,7 @@ chart 会把 `KAESO_UPDATES_INSTALLED_WITH` 设为 `helm`，因此控制台的**
 
 在 Istio 或 Linkerd 等网格中，由策略决定哪个 Pod 能访问哪个 Pod。有两点需要留意：迁移 Job 的身份，以及随 Job 一起结束的 sidecar。
 
-默认情况下，Job 以命名空间的 `default` 服务账号运行，因为首次安装时网关的服务账号还不存在。只允许网关账号的策略会因此拒绝该 Job，返回的内容通常是 `RBAC: access denied`。请为 Job 设置它自己的账号 `<release>-migrate`，chart 会在 Job 之前创建它，并在之后移除：
+默认情况下，Job 以命名空间的 `default` 服务账号运行，因为首次安装时网关的服务账号还不存在。只允许网关账号的策略会因此拒绝该 Job：看上去是 ClickHouse 返回了 `RBAC: access denied`，而到 PostgreSQL 的连接则以 `unexpected end of file` 结束。请为 Job 设置它自己的账号 `<release>-migrate`，chart 会在 Job 之前创建它，并在之后移除：
 
 ```yaml title="values.yaml"
 migrations:

@@ -178,7 +178,7 @@ The chart sets `KAESO_UPDATES_INSTALLED_WITH` to `helm`, so the console's **Upda
 
 In a mesh such as Istio or Linkerd, a policy decides which pod may reach which. Two things need a word: the migration Job's identity, and a sidecar that ends with the Job.
 
-By default the Job runs as the namespace's `default` service account, because the gateway's doesn't exist yet on a first install. A policy that allows only the gateway's account then refuses the Job, often with `RBAC: access denied`. Give the Job an account of its own, `<release>-migrate`, which the chart makes before the Job and removes after it:
+By default the Job runs as the namespace's `default` service account, because the gateway's doesn't exist yet on a first install. A policy that allows only the gateway's account then refuses the Job. ClickHouse seems to answer `RBAC: access denied`, and PostgreSQL's connection ends with `unexpected end of file`. Give the Job an account of its own, `<release>-migrate`, which the chart makes before the Job and removes after it:
 
 ```yaml title="values.yaml"
 migrations:
