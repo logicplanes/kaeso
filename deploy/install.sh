@@ -815,15 +815,18 @@ go_on() {
   going_on="$named"
 }
 
-# Whether the updater's last update installed $1 and ended before it wrote compose.yaml. One that succeeded gives a reason
-# then.
+# Whether the updater's last update installed $1 and didn't get to write compose.yaml, which it does last. One that applied
+# a new file wrote it first, so a person put the older one back since.
 never_written() {
   record="$last_record"
   [ "$(recorded to)" = "$1" ] || return 1
-  case "$record" in *'"set_aside":true'*) return 0 ;; esac
+  case "$record" in *'"applying":"'*) return 1 ;; *'"set_aside":true'*) return 0 ;; esac
   case "$(recorded state)" in
     succeeded) [ -n "$(recorded reason)" ] ;;
-    running | rollback_failed | needs_attention) return 0 ;;
+    needs_attention)
+      [ "$(recorded step)" = online ] || return 0
+      case "$record" in *compose.yaml*) return 0 ;; *) return 1 ;; esac ;;
+    running | rollback_failed) return 0 ;;
     *) return 1 ;;
   esac
 }

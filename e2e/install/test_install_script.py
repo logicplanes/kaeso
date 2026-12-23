@@ -1585,8 +1585,12 @@ def test_going_on_says_only_what_is_known(why, put_back, tmp_path):
 
 @pytest.mark.parametrize(
     "job",
-    [record("succeeded", "online", migrates=False).replace('"reason": null', '"reason": "compose_unwritable"'), record("rollback_failed", "online", migrates=False)],
-    ids=["unwritten", "broke-off"],
+    [
+        record("succeeded", "online", migrates=False).replace('"reason": null', '"reason": "compose_unwritable"'),
+        record("needs_attention", "online", detail="40.7.0 runs, but compose.yaml changed during the update", migrates=False),
+        record("rollback_failed", "online", migrates=False),
+    ],
+    ids=["unwritten", "unwritten-and-more", "broke-off"],
 )
 def test_an_update_that_never_wrote_compose_yaml_is_no_way_back(job, put_back):
     (put_back.state / "job.json").write_text(job)
@@ -1594,6 +1598,21 @@ def test_an_update_that_never_wrote_compose_yaml_is_no_way_back(job, put_back):
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert "The update to Kaeso 40.7.0 runs here but didn't get into compose.yaml, which still names 40.6.0, so it goes on with 40.7.0." in ran.stderr
     assert (put_back.work / "compose.yaml").read_text() == compose_with_console("40.7.0")
+
+
+@pytest.mark.parametrize(
+    "job",
+    [
+        record("needs_attention", migrates=False, applying="starting"),
+        record("needs_attention", "online", detail="kaeso-gateway-1-previous could not be removed", migrates=False),
+    ],
+    ids=["applied-a-file", "left-a-container"],
+)
+def test_an_update_that_wrote_compose_yaml_before_it_failed_does_not_hold_a_person_back(job, put_back):
+    (put_back.state / "job.json").write_text(job)
+    ran = put_back.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "so it goes back to 40.6.0." in ran.stderr
 
 
 def test_a_release_that_changed_only_clickhouse_counts_there(gone_on, tmp_path):
