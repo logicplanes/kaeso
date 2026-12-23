@@ -176,6 +176,7 @@ services:
     user: "999:1000"
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
+    read_only: true
     mem_limit: 1g
     pids_limit: 128
     # Never evict, so a full Valkey refuses writes instead of dropping limit counters.

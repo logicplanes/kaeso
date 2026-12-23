@@ -112,7 +112,7 @@ Prometheus 指标的地址。切勿公开转发。网关镜像设置为 `0.0.0.0
 
 `shutdown_grace` · 文本 · 默认值 `30s`
 
-收到关闭信号后，进行中的请求和流还能运行多久。届时仍未结束的以 503 结束，并照常计费和记录。Compose 给网关 75 秒时间停止；调高此值时，请在 `compose.override.yaml` 中把 `gateway` 服务的 `stop_grace_period` 调高同样的幅度。网关如果在启动过程中收到该信号，会先完成正在运行的 PostgreSQL 迁移，然后退出。
+收到关闭信号后，进行中的请求和流还能运行多久。届时仍未结束的以 503 结束，并照常计费和记录。Compose 给网关 75 秒时间停止；调高此值时，请在 `compose.override.yaml` 中把 `gateway` 服务的 `stop_grace_period` 调高同样的幅度。在自己的平台上运行时，停止时间至少要比此值多 45 秒：过早被强制结束的网关无法记录被中断的请求花费了多少。网关如果在启动过程中收到该信号，会先完成正在运行的 PostgreSQL 迁移，然后退出。
 
 #### `KAESO_SERVER_HEADER_READ_TIMEOUT`
 

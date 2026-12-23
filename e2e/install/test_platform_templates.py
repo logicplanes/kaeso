@@ -359,6 +359,7 @@ def test_coolify_and_dokploy_run_the_compose_packages_services_behind_a_private_
     for name in ["edge", "gateway", "console"]:
         assert services[name]["read_only"] is True, name
     assert services["valkey"]["user"] == "999:1000"
+    assert services["valkey"]["read_only"] is True, "it writes only /data, as the Helm chart's does"
     assert "noeviction" in services["valkey"]["command"] and "--requirepass" in services["valkey"]["command"]
     init = services["postgres"]["command"][2].replace("$$", "$")
     for line in compose_postgres_init().replace("$$", "$").strip().splitlines():
@@ -409,6 +410,13 @@ def test_dokploy_fills_every_required_variable_from_its_template(dokploy_templat
     for name in ["postgres_password", "postgres_superuser_password", "clickhouse_password", "valkey_password"]:
         assert dokploy_template["variables"][name] == "${hash:48}", f"{name}: Dokploy's password helper isn't cryptographically random"
     assert env["KAESO_MAIL_TRANSPORT"] == "log"
+
+
+def test_dokploy_keeps_as_much_of_a_containers_log_as_the_compose_package():
+    services = yaml.safe_load((ROOT / "deploy/dokploy/docker-compose.yml").read_text())["services"]
+    compose = yaml.safe_load((ROOT / "deploy/compose.yaml").read_text())["services"]["gateway"]["logging"]
+    for name, service in services.items():
+        assert service["logging"] == compose, f"{name}: Dokploy sets no limit, so Docker keeps every line"
 
 
 def test_the_coolify_and_dokploy_compose_files_are_valid(dokploy_template, tmp_path):
@@ -608,6 +616,31 @@ def test_the_gateway_keeps_its_usage_spool_on_a_volume_or_turns_it_off_where_no_
     gcp = (ROOT / "deploy/gcp/managed/main.tf").read_text()
     block = gcp[gcp.index('resource "google_cloud_run_v2_service" "gateway"') : gcp.index('resource "google_cloud_run_v2_service" "console"')]
     assert 'name  = "KAESO_USAGE_SPOOL_DIR"\n        value = "off"' in block
+
+
+def test_every_template_gives_a_stopping_gateway_the_time_the_compose_package_gives_it(app_spec, deploy_template, render, fly):
+    compose = yaml.safe_load((ROOT / "deploy/compose.yaml").read_text())["services"]["gateway"]["stop_grace_period"]
+    seconds = int(compose.removesuffix("s"))
+    for file in ("deploy/coolify/compose.yaml", "deploy/dokploy/docker-compose.yml"):
+        assert yaml.safe_load((ROOT / file).read_text())["services"]["gateway"]["stop_grace_period"] == compose, file
+    assert fly["gateway"]["kill_timeout"] == seconds
+    assert f"StopTimeout: {seconds}\n" in (ROOT / "deploy/aws/managed.yaml").read_text()
+    assert f"terminationGracePeriodSeconds: {seconds}\n" in (ROOT / "deploy/helm/kaeso/values.yaml").read_text()
+    [gateway] = [s for s in render["services"] if s["name"] == "kaeso-gateway"]
+    assert gateway["maxShutdownDelaySeconds"] == seconds, "Render waits 30 seconds unless told"
+    railway = (ROOT / ".railway/railway.ts").read_text()
+    gateway = railway[railway.index('service("kaeso-gateway"') : railway.index('service("kaeso-console"')]
+    assert f'RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "{seconds}"' in gateway, "Railway kills a service at once unless told"
+    for spec in (app_spec, deploy_template["spec"]):
+        [gateway] = [s for s in spec["services"] if s["name"] == "kaeso-gateway"]
+        assert "termination" not in gateway, "App Platform waits 120 seconds unless told"
+
+
+def test_google_cloud_run_leaves_the_gateway_time_to_record_what_it_cuts_off():
+    gcp = (ROOT / "deploy/gcp/managed/main.tf").read_text()
+    block = gcp[gcp.index('resource "google_cloud_run_v2_service" "gateway"') : gcp.index('resource "google_cloud_run_v2_service" "console"')]
+    grace = re.search(r'name  = "KAESO_SHUTDOWN_GRACE"\n        value = "(\d+)s"', block)
+    assert grace and int(grace[1]) <= 5, "Cloud Run kills an instance 10 seconds after its signal, and no setting changes that"
 
 
 def test_the_quick_server_setup_link_outputs_work_for_an_ssh_user_who_cant_enter_the_install():
