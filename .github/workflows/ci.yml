@@ -446,7 +446,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # An Intel Mac: GitHub has enough of them, while jobs for the arm64 ones often end without ever getting a machine.
+        # An Intel Mac: jobs for GitHub's arm64 ones end without ever getting a machine far more often.
         os: [macos-15-intel, windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
