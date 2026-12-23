@@ -232,8 +232,12 @@ describe("webhooks", () => {
     await user.click(within(dialog).getByRole("button", { name: "Rotate secret" }));
     const reveal = await screen.findByRole("dialog", { name: "New signing secret" });
     expect(reveal).toHaveTextContent("whsec_bmV3");
+    await user.keyboard("{Escape}");
+    let question = await screen.findByRole("alertdialog", { name: "Did you copy the signing secret?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(within(reveal).getByRole("button", { name: "Finish" }));
-    const question = await screen.findByRole("alertdialog", { name: "Did you copy the signing secret?" });
+    question = await screen.findByRole("alertdialog", { name: "Did you copy the signing secret?" });
     await user.click(within(question).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });

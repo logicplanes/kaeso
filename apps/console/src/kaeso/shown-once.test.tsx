@@ -25,9 +25,16 @@ async function withKeyShown() {
 const question = () => screen.findByRole("alertdialog", { name: "Did you copy the key?" });
 const path = (app: { router: { state: { location: { pathname: string } } } }) => app.router.state.location.pathname;
 
+function reloadAsks(): boolean {
+  const leaving = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(leaving);
+  return leaving.defaultPrevented;
+}
+
 describe("a secret that is shown once", () => {
   it("asks before another page takes its place, and stays when the person goes back to it", async () => {
     const app = await withKeyShown();
+    expect(reloadAsks()).toBe(true);
     act(() => void app.router.navigate({ href: projectPath("limits") }));
     await app.user.click(within(await question()).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -42,6 +49,7 @@ describe("a secret that is shown once", () => {
   it("lets another page take its place once it was copied", async () => {
     const app = await withKeyShown();
     await app.user.click(screen.getByRole("button", { name: "Copy key" }));
+    expect(reloadAsks()).toBe(false);
     act(() => void app.router.navigate({ href: projectPath("limits") }));
     await waitFor(() => expect(path(app)).toBe(projectPath("limits")));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

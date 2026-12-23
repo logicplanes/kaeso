@@ -29,9 +29,9 @@ export function useShownOnce(shown: boolean, onDone: () => void, question: { tit
     confirm: (
       <AlertDialog
         open={asking || blocker.status === "blocked"}
-        onOpenChange={(open) => {
-          setAsking(open);
-          if (!open) blocker.reset?.();
+        onOpenChange={() => {
+          setAsking(false);
+          blocker.reset?.();
         }}
         tone="warning"
         title={question.title}
