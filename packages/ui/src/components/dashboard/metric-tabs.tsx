@@ -56,7 +56,7 @@ export const MetricTabs = forwardRef<
           role="tablist"
           aria-label={ariaLabel}
           aria-orientation="horizontal"
-          className="-mx-12 flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain scrollbar-none"
+          className="-mx-12 flex min-w-0 gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain tap-room scrollbar-none"
         >
           {items.map((item, i) => {
             const selected = item.id === value;
@@ -75,7 +75,7 @@ export const MetricTabs = forwardRef<
                 onClick={() => onValueChange(item.id)}
                 onKeyDown={(e) => onKey(e, i)}
                 className={cn(
-                  "flex h-32 shrink-0 cursor-pointer items-center rounded-pill px-12 text-small font-medium whitespace-nowrap transition-control focus-ring-inset",
+                  "relative flex h-32 shrink-0 cursor-pointer items-center rounded-pill px-12 tap-target text-small font-medium whitespace-nowrap transition-control focus-ring-inset",
                   selected ? "bg-fill-2 text-fg" : "text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2",
                 )}
               >

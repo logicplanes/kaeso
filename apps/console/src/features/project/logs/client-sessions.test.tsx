@@ -161,6 +161,17 @@ describe("client sessions", () => {
     ]);
   });
 
+  it("keeps a second group without an agent beside the main one", () => {
+    expect(agentRows([clientGroup({ id: null }), clientGroup({ id: null })], 0).map((r) => [r.label, r.depth])).toEqual([
+      ["Main agent", 0],
+      ["Main agent", 0],
+    ]);
+  });
+
+  it("leaves the models out of an agent whose requests reached none", () => {
+    expect(agentRows([clientGroup({ id: null, models: [] })], 0)[0]?.detail).not.toContain("claude-opus-4-1");
+  });
+
   it("numbers prompts in the order they were typed and puts the requests of no prompt last, faint and unnumbered", () => {
     const rows = promptRows([clientGroup({ id: "p1" }), clientGroup({ id: null, request_classes: [] }), clientGroup({ id: "p2" })], 1.284);
     expect(rows.map((r) => [r.id, r.label, r.detail, r.quiet])).toEqual([
@@ -193,6 +204,20 @@ describe("client sessions", () => {
     expect(two[0]?.detail).toBe("12 requests · 272.6K tokens · claude-opus-4-1 · Claude Code and Codex");
     const unknown = agentRows([clientGroup({ id: null, clients: [] })], 1.284);
     expect(unknown[0]?.detail).toBe("12 requests · 272.6K tokens · claude-opus-4-1");
+  });
+
+  it("counts a session's failed and unpriced requests, and names the hours of one that ran for days", async () => {
+    signedIn();
+    projectData();
+    const days = { first_at: "2026-10-12T09:00:00Z", last_at: "2026-10-15T11:30:00Z" };
+    logsData({
+      rows: [logRow({ client_session: session })],
+      sessions: { session: [clientGroup({ ...days, failed: 3, cost_unknown: 2 })], prompt: [clientGroup({ ...days, id: PROMPT })] },
+    });
+    await renderApp(projectPath(`logs?client_session=${SESSION}`));
+    const facts = await screen.findByLabelText("The session in numbers");
+    await waitFor(() => expect(facts).toHaveTextContent(/2 requests have no price/));
+    expect(facts).toHaveTextContent(/3 failed/);
   });
 
   it("says when a session's breakdown couldn't load, and keeps the list of its requests", async () => {

@@ -676,6 +676,20 @@ describe("the analytics views", () => {
     expect(router.state.location.search).toMatchObject({ failed: true, model: "gpt-5.4-mini" });
   });
 
+  it("puts the highest error rate first, not the most failures", async () => {
+    signedIn();
+    projectData();
+    usage(
+      USAGE,
+      {
+        model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 100, errors: 5 }), usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 20, errors: 4 })],
+      },
+      {},
+    );
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await waitFor(() => expect(cell("Highest error rate")).toHaveTextContent(/4 of 20.*20%.*5 of 100.*5%/));
+  });
+
   it("doesn't say nothing failed when too little ran to rank the failures", async () => {
     signedIn();
     projectData();

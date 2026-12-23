@@ -109,6 +109,22 @@ describe("the project overview", () => {
     await waitFor(() => expect(headline()).toHaveTextContent(/\$1\.50.*2 requests unknown/));
   });
 
+  it("loads the days again after their chart failed", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    let fail = true;
+    on("GET", USAGE, () => (fail ? apiError(500, "api_error", "ClickHouse is down.") : { data: [usageRow({ key: "2026-10-14", requests: 40 })] }));
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    const { user } = await renderApp(projectPath());
+
+    const chart = await waitFor(() => cell("Requests per day"));
+    expect(await within(chart).findByText("Couldn't load this chart")).toBeInTheDocument();
+    fail = false;
+    await user.click(within(chart).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+  });
+
   it("lists the latest requests with their models and keys, and opens one in the request logs", async () => {
     signedIn();
     projectData({ keys: [apiKey()] });

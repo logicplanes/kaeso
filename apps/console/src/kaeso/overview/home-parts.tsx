@@ -25,7 +25,6 @@ function TrendCell({
   title,
   href,
   value,
-  detail,
   trend,
   labels,
   format,
@@ -36,7 +35,6 @@ function TrendCell({
   title: string;
   href: string;
   value: string;
-  detail?: string | undefined;
   trend: number[];
   labels: string[];
   format: (v: number) => string;
@@ -45,7 +43,7 @@ function TrendCell({
 }) {
   return (
     <DashboardCell className={className} title={title} href={href}>
-      <Readout value={value} {...(detail ? { detail } : {})} loading={loading} />
+      <Readout value={value} loading={loading} />
       {/* The line sits under its number rather than at the cell's foot: the month cell's extra often comes after the first
           frame and grows the row, which would slide every line in it down. The plate keeps the line's height meanwhile. */}
       <CellInset>
@@ -74,6 +72,8 @@ function TrendCell({
   );
 }
 
+type HomeMetric = Extract<MetricId, "requests" | "tokens" | "cost" | "errors">;
+
 export function HomeMetrics({
   org,
   project,
@@ -90,7 +90,7 @@ export function HomeMetrics({
   monthExtra?: ReactNode;
 }) {
   const [range, setRange] = useState<Window>("14d");
-  const [metric, setMetric] = useState<MetricId>("requests");
+  const [metric, setMetric] = useState<HomeMetric>("requests");
   const today = utcDay(new Date());
   const days = WINDOW_DAYS[range];
   const from = shiftDay(today, -(days - 1));
@@ -118,8 +118,8 @@ export function HomeMetrics({
   const ahead = month.data ? forecast(month.data, monthFrom, today) : undefined;
   const m = METRICS[metric];
   const compared = was.some((r) => r.requests > 0);
-  const ids: MetricId[] = ["requests", "tokens", ...(showCost ? (["cost"] as const) : []), "errors"];
-  const amounts: Partial<Record<MetricId, { label: string; value: string; detail?: string }>> = {
+  const ids: HomeMetric[] = ["requests", "tokens", ...(showCost ? (["cost"] as const) : []), "errors"];
+  const amounts: Record<HomeMetric, { label: string; value: string; detail?: string }> = {
     requests: { label: METRICS.requests.label(), value: formatNumber(s.requests) },
     tokens: { label: METRICS.tokens.label(), value: METRICS.tokens.format(s.tokens, money) },
     cost: {
@@ -175,11 +175,8 @@ export function HomeMetrics({
           controls="home-chart"
           loading={loading}
           value={metric}
-          onValueChange={(v) => setMetric(v as MetricId)}
-          items={ids.map((id) => {
-            const { label = "", value = "", detail } = amounts[id] ?? {};
-            return { id, label, value, detail };
-          })}
+          onValueChange={(v) => setMetric(v as HomeMetric)}
+          items={ids.map((id) => ({ id, ...amounts[id] }))}
         />
         <DashboardCell className="col-span-full" title={t("kaeso.home.perDay", "{metric} per day", { metric: m.label() })} href={link(metric)}>
           <CellInset grow>

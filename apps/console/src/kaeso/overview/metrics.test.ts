@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { usageRow } from "~/test/fixtures/org";
 import { moneyIn } from "~/format/currency";
-import { forecast, forecastFrom, formatWith } from "./metrics";
+import { forecast, forecastFrom, formatWith, METRICS, metricTotal } from "./metrics";
 
 describe("the month's spend forecast", () => {
   it("adds the month so far and projects the last seven days' pace, counting a day without a known cost as nothing", () => {
@@ -44,6 +44,13 @@ describe("the month's spend forecast", () => {
     expect(forecastFrom("2026-11-03")).toBe("2026-10-27");
     expect(forecastFrom("2026-11-08")).toBe("2026-11-01");
     expect(forecastFrom("2026-11-20")).toBe("2026-11-01");
+  });
+});
+
+describe("the cache hit", () => {
+  it("is nothing without input tokens, and ranks by the tokens read from the cache", () => {
+    expect(metricTotal("cache", [])).toBe(0);
+    expect(METRICS.cache.rank(usageRow("2026-11-01", { cache_read_tokens: 400 }))).toBe(400);
   });
 });
 
