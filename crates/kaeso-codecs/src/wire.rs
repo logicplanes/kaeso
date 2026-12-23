@@ -247,15 +247,15 @@ mod one_pass {
     }
 
     impl<'de> Seen<'de> {
-        fn add(&mut self, key: &Cow<'de, str>) -> Result<(), Unsettled> {
+        fn add(&mut self, key: Cow<'de, str>) -> Result<(), Unsettled> {
             let new = match &mut self.names {
                 Some(names) => names.insert(key.clone()),
-                None => !self.fields.iter().any(|(k, _, _)| k == key),
+                None => !self.fields.iter().any(|(k, _, _)| *k == key),
             };
             if !new {
                 return Err(Unsettled);
             }
-            self.fields.push((key.clone(), None, false));
+            self.fields.push((key, None, false));
             if self.names.is_none() && self.fields.len() > LINEAR_KEYS {
                 self.names = Some(self.fields.iter().map(|(k, _, _)| k.clone()).collect());
             }
@@ -404,7 +404,7 @@ mod one_pass {
             let Some(Key(key)) = self.map.next_key::<Key<'de>>().map_err(unsettled)? else {
                 return Ok(None);
             };
-            self.seen.add(&key)?;
+            self.seen.add(key.clone())?;
             seed.deserialize(CowStrDeserializer::<Unsettled>::new(key))
                 .map(Some)
         }
