@@ -65,6 +65,7 @@ jobs:
           filters: |
             advisories:
               - '**/Cargo.lock'
+              - '**/go.mod'
               - pnpm-lock.yaml
               - '**/requirements.txt'
               - '**/osv-scanner.toml'

@@ -27,6 +27,9 @@ CONTEXT = [
     "deploy/console/serve.sh",
     "deploy/console/edge.sh",
     "deploy/console/caddy-notices.sh",
+    "deploy/console/caddy/go.mod",
+    "deploy/console/caddy/go.sum",
+    "deploy/console/caddy/main.go",
 ]
 ROBOTS_META = '<!--{{with .RespHeader.Get "X-Robots-Tag"}}--><meta name="robots" content="{{html .}}" /><!--{{end}}-->'
 NOINDEX = "noindex, nofollow"
@@ -279,21 +282,19 @@ def test_the_front_door_settles_on_a_post_quantum_key_exchange_and_still_takes_c
         subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
 
 
-def version(text: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in text.removeprefix("go").removeprefix("v").split("."))
+def modules() -> dict[str, str]:
+    lines = (ROOT / "deploy" / "console" / "caddy" / "go.mod").read_text().splitlines()
+    fields = [line.removeprefix("require ").split() for line in lines]
+    return {f[0]: f[1] for f in fields if len(f) >= 2 and f[1].startswith("v")}
 
 
-def test_caddy_is_built_with_the_go_and_x_net_releases_that_fix_the_http2_advisories(image):
+def test_caddy_is_built_from_the_committed_module_versions(image):
     info = subprocess.run(
         ["docker", "run", "--rm", "--entrypoint", "caddy", image, "build-info"], check=True, capture_output=True, text=True
     ).stdout.splitlines()
-    fields = [line.split("\t") for line in info]
-    go = next(f[1] for f in fields if f[0] == "go")
-    net = [f[2] for f in fields if len(f) > 2 and f[0] in ("dep", "=>") and f[1] == "golang.org/x/net"][-1]
-    caddy = next(f[2] for f in fields if len(f) > 2 and f[0] == "dep" and f[1] == "github.com/caddyserver/caddy/v2")
-    assert version(go) >= (1, 26, 9), go
-    assert version(net) >= (0, 60, 0), net
-    assert version(caddy) >= (2, 11, 7), caddy
+    built = {f[1]: f[2] for f in (line.split("\t") for line in info) if len(f) > 2 and f[0] == "dep"}
+    assert "github.com/caddyserver/caddy/v2" in built and "golang.org/x/net" in built
+    assert {name: committed for name, committed in modules().items() if name in built} == built
 
 
 def test_the_image_carries_the_licences_of_the_npm_packages_and_go_modules_it_is_built_from(image):
@@ -304,7 +305,7 @@ def test_the_image_carries_the_licences_of_the_npm_packages_and_go_modules_it_is
     caddy = read("/usr/share/doc/kaeso-console/THIRD-PARTY-NOTICES-caddy.txt")
     assert caddy.startswith("Caddy and the Go modules it is built from: third-party notices")
     assert "\n=== github.com/caddyserver/caddy/v2@v" in caddy
-    assert "\n=== golang.org/x/net@v0.60.0\n--- LICENSE\n" in caddy
+    assert f"\n=== golang.org/x/net@{modules()['golang.org/x/net']}\n--- LICENSE\n" in caddy
     assert "Copyright 2009 The Go Authors" in caddy
 
 
