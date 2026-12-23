@@ -116,9 +116,65 @@ describe("AnalyticsPage", () => {
         .map((h) => h.textContent),
     ).toEqual(["Model", "Requests", "Cost"]);
     expect(bodyRows(table)[0]).toHaveTextContent("+3 unknown");
-    const actions = screen.getByRole("button", { name: "Download CSV" }).parentElement;
-    expect(actions).toHaveClass("max-w-full", "min-w-0", "flex-wrap");
-    expect(within(actions as HTMLElement).getByRole("combobox", { name: "Group by" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Group by" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download CSV" })).toBeEnabled();
+  });
+
+  it("leads with the period's figure and the largest rows in the metric chosen, which the table follows", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    const rows: Record<string, UsageRow[]> = {
+      day: [usageRow({ key: "2026-10-13", requests: 160, errors: 8, cost: "9.5", converted_cost: "9.5" })],
+      model: [
+        usageRow({ key: "openai/gpt-5.4-mini", requests: 40, errors: 8, cost: "7", converted_cost: "7" }),
+        usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 120, errors: 0, cost: "2.5", converted_cost: "2.5" }),
+      ],
+    };
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+      const by = query.get("group_by") ?? "day";
+      if (query.get("from") !== "2026-10-01") return { data: by === "model" ? [usageRow({ key: "openai/gpt-5.4-mini", requests: 20 })] : [] };
+      return { data: rows[by] ?? [] };
+    });
+    const { user, router } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model`));
+    const table = await breakdown();
+    const items = async (name: string) => within(await screen.findByRole("list", { name })).findAllByRole("listitem");
+
+    await waitFor(async () => expect((await items("Requests by model"))[1]).toHaveTextContent(/gpt-5\.4-mini.*25%.*100%.*40$/));
+    expect((await items("Requests by model"))[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%New120$/);
+    expect(bodyRows(table)[0]).toHaveTextContent("Claude Sonnet 4.5");
+
+    await user.click(screen.getByRole("tab", { name: "Cost" }));
+    expect(screen.getByText("$9.50")).toBeInTheDocument();
+    expect((await items("Cost by model"))[0]).toHaveTextContent("gpt-5.4-mini");
+    expect(bodyRows(table)[0]).toHaveTextContent("gpt-5.4-mini");
+
+    await user.click(screen.getByRole("tab", { name: "Error rate" }));
+    const failed = await items("Failed requests by model");
+    expect(failed).toHaveLength(1);
+    await user.click(within(failed[0] as HTMLElement).getByRole("button"));
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
+    expect(router.state.location.search).toMatchObject({ model: "gpt-5.4-mini", provider: "openai" });
+    expect(router.state.location.searchStr).toContain("failed=true");
+  });
+
+  it("leads a grouping by day with the period's chart, and keeps the metric when the grouping changes", async () => {
+    signedIn();
+    projectData();
+    usage({
+      day: [usageRow({ key: "2026-10-12" })],
+      route: [usageRow({ key: "openai_chat:anthropic_messages:anthropic" }), usageRow({ key: "", requests: 1 })],
+    });
+    const { user } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&metric=tokens`));
+    await breakdown();
+    expect(await screen.findByRole("heading", { name: "Tokens per day, UTC" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Tokens" })).toHaveAttribute("aria-selected", "true");
+
+    await user.click(screen.getByRole("radio", { name: "By route" }));
+    const list = await screen.findByRole("list", { name: "Tokens by route" });
+    expect(await within(list).findByText("Chat → Messages")).toBeInTheDocument();
+    expect(within(list).getByText("Route not recorded")).toBeInTheDocument();
+    expect(within(list).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("groups from a menu on a phone, where six segments would scroll out of sight", async () => {
@@ -509,11 +565,13 @@ describe("AnalyticsPage", () => {
     let calls = 0;
     on("GET", `${USAGE}/span`, { first_day: null, last_day: null });
     on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
-      query.get("group_by") === "key" && ++calls === 1 ? apiError(403, "permission_denied", "Usage by key is hidden.") : { data: [] },
+      query.get("group_by") === "key" && query.get("from") === "2026-10-01" && ++calls === 1
+        ? apiError(403, "permission_denied", "Usage by key is hidden.")
+        : { data: [] },
     );
     const { user } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=key`));
 
-    expect(await screen.findByText("Couldn't load these rows")).toBeInTheDocument();
+    expect(await within(await breakdown()).findByText("Couldn't load these rows")).toBeInTheDocument();
     await user.click(within(await breakdown()).getByRole("button", { name: "Try again" }));
     expect(await within(await breakdown()).findByText("No requests in this period")).toBeInTheDocument();
   });

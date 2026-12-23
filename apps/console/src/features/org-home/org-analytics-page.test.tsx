@@ -69,6 +69,33 @@ describe("organization analytics", () => {
     expect(within(table).getAllByRole("row")[1]).toHaveTextContent("$2.00");
   });
 
+  it("ranks the projects by the metric chosen, and opens one from the ranking", async () => {
+    signedIn();
+    usage({
+      project: wrap([
+        usageRow(PROJECT, { requests: 30, cost: "2.00", converted_cost: "2.00" }),
+        usageRow(OTHER_PROJECT, { requests: 10, cost: "6.00", converted_cost: "6.00" }),
+      ]),
+      member: wrap([usageRow("user:usr_gone", { requests: 4 })]),
+    });
+    const { user, router } = await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}`);
+    const items = async (name: string) => within(await screen.findByRole("list", { name })).findAllByRole("listitem");
+    await waitFor(async () => expect((await items("Requests by project"))[0]).toHaveTextContent(/Checkout assistant.*75%.*30$/));
+    await user.click(screen.getByRole("tab", { name: "Cost" }));
+    expect((await items("Cost by project"))[1]).toHaveTextContent(/Checkout assistant.*25%.*\$2\.00$/);
+
+    await user.click(screen.getByRole("radio", { name: "By member" }));
+    await user.click(screen.getByRole("tab", { name: "Requests" }));
+    const members = await items("Requests by member");
+    expect(members[0]).toHaveTextContent("Former member");
+    expect(within(members[0] as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "By project" }));
+    const [first] = await items("Requests by project");
+    await user.click(within(first as HTMLElement).getByRole("button"));
+    await waitFor(() => expect(router.state.location.pathname).toContain(`/projects/${PROJECT}`));
+  });
+
   it("keeps requests on a 360px phone beside a cost with a second line, and opens a project from anywhere on its row", async () => {
     onPhone(312);
     signedIn();
