@@ -10,7 +10,6 @@ export const docs = {
       start:
         "Before everything: AppFrame.MenuButton, which shows while a wide screen's sidebar is collapsed (on a phone the frame's phone bar opens the navigation).",
       tabs: "Pill tabs after the title.",
-      wideTabs: "For a title people choose themselves, which can be any length: it is cut short once it would leave the tabs less than 260px.",
       title: "The page's title (17/600), alone: no label above it.",
     },
   },

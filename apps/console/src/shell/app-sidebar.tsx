@@ -37,14 +37,13 @@ export function BackToApp({ org }: { org: string | undefined }) {
 
 export function PlaceLead({ settings }: { settings: boolean }) {
   const org = useShellOrg();
-  const project = useShellParams().project;
   const menus = useSidebarMenus();
   if (settings) return <BackToApp org={org} />;
   if (!org) return null;
   return (
     <>
       <OrgSwitcher org={org} />
-      {project && menus && <menus.ProjectName org={org} project={project} />}
+      {menus && <menus.PhoneProject />}
     </>
   );
 }

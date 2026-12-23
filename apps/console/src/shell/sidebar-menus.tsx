@@ -13,6 +13,7 @@ import { forgetUserData } from "~/auth/user-data";
 import { anyLegalLink } from "./legal-links";
 import { docsPage } from "~/format/docs";
 import { desktopShell, switchInstance } from "./desktop";
+import { useShellParams } from "./params";
 
 // This file loads right after the shell, so the loading page is in before a page is slow enough to need it, and costs the
 // first load nothing.
@@ -140,7 +141,12 @@ function LegalMenuItems({ legal }: { legal: LegalLinksView }) {
 }
 
 // On a phone the sidebar that heads a project's pages with its name is closed, so the bar says which project they are in.
-export function ProjectName({ org, project }: { org: string; project: string }) {
+export function PhoneProject() {
+  const { org, project } = useShellParams();
+  return org && project ? <ProjectName org={org} project={project} /> : null;
+}
+
+function ProjectName({ org, project }: { org: string; project: string }) {
   const name = useQuery(projectQuery(org, project)).data?.name;
   if (!name) return null;
   return (

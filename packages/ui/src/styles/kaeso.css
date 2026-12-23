@@ -617,6 +617,15 @@
   forced-color-adjust: none;
 }
 
+/* The least a page header leaves its tabs before the title gives way. A page whose title people choose, of any length, gives
+   the header `wide-tabs`, so its tabs stay readable beside it. */
+@utility tabs-room {
+  min-width: 160px;
+  .wide-tabs > & {
+    min-width: 260px;
+  }
+}
+
 /* A list row's subtitle beside its title: a container, so what it shows can follow the room it gets. */
 @utility subtitle-room {
   container: subtitle / inline-size;

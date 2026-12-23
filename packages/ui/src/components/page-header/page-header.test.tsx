@@ -25,7 +25,7 @@ describe("PageHeader", () => {
   });
 
   it("keeps a page's whole title beside its tabs, which take the room that's left and scroll", () => {
-    const { rerender } = render(
+    render(
       <PageHeader
         title="checkout-assistant-primary-reply-with-fallbacks-for-peak-traffic"
         tabs={
@@ -44,9 +44,7 @@ describe("PageHeader", () => {
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading).toHaveClass("sm:flex-initial");
     expect(heading.className).not.toMatch(/shrink-/);
-    expect(screen.getByRole("tablist").parentElement!.parentElement).toHaveClass("sm:flex-1", "min-w-160");
-    rerender(<PageHeader title="checkout" wideTabs tabs={<div role="tablist" />} />);
-    expect(screen.getByRole("tablist").parentElement).toHaveClass("min-w-260");
+    expect(screen.getByRole("tablist").parentElement!.parentElement).toHaveClass("sm:flex-1", "tabs-room");
     // The box around a back button and the title steps aside, so the back button never shrinks under the tabs.
     expect(heading.parentElement).toHaveClass("sm:contents");
   });
