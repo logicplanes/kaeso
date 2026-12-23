@@ -136,7 +136,7 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 
 如果更新尚未结束而更新器没有运行，命令会启动更新器，由它完成或回滚该更新，并等待其结束。如果这不成功、更新器在两分钟内未变为健康，或某一步骤超过一个半小时，命令会放弃该更新：停止更新器及其运行器，在该文件中将更新标记为失败并写入 `set_aside`，并删除维护标志。该标记表示新网关可能已经运行过，因此下次启动会先查询数据库，再决定是否启动较旧的版本。如果更新已写入新的 `compose.yaml` 但尚未启动其中的服务，旧文件也会恢复。否则更新器会在下次启动时继续该更新。
 
-当 `compose.yaml` 写的版本比正在运行的网关旧时，`kaeso up`、`kaeso restart` 和安装脚本会将 PostgreSQL 与 ClickHouse 中的最后一次迁移，与较旧版本 `release.json` 中的迁移进行比较。如果数据库已超出该迁移，或较新的网关不健康且两个版本之间有迁移，则继续使用较新版本。无法查明时，或更新器的记录写明已安装较新版本但从未写入 `compose.yaml` 时，也是如此。否则启动较旧的版本（`crates/kaeso-cli/src/local/forward.rs`）。
+当 `compose.yaml` 写的版本比正在运行的网关旧时，`kaeso up`、`kaeso restart` 和安装脚本会将 PostgreSQL 与 ClickHouse 中的最后一次迁移，与较旧版本 `release.json` 中的迁移进行比较。如果数据库已超出该迁移，则继续使用较新版本。如果两个版本之间有迁移，但数据库中尚未体现，也是如此，因为 ClickHouse 在网关健康之后才会迁移。无法查明时，或更新器的记录写明已安装较新版本但从未写入 `compose.yaml` 时，也是如此。否则启动较旧的版本（`crates/kaeso-cli/src/local/forward.rs`）。
 
 安装脚本的做法相同（`deploy/install.sh`）。两者在启动服务之前，都会先清理中断的更新留下的容器：Compose 以临时名称创建的新容器，例如 `499506a0bbcd_kaeso-console-1`，以及更新器的 `…-previous` 容器。它们都带有服务的标签，否则 Compose 会把它们当作该服务而失败。如果服务另有使用正式名称的容器，就删除遗留的容器；如果它是服务唯一的容器，则改为重命名，因为它可能在未命名的数据卷中保存着数据。不健康或失去 `docker-filter` 的 `docker-proxy` 也会被停止，以便在 `docker-filter` 之后重新启动。不会触及任何数据卷。
 

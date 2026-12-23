@@ -83,7 +83,7 @@ main() {
       update_compose
     else
       stays="$(running_version)"
-      [ "$version" = latest ] || [ "${version#v}" = "$stays" ] ||
+      [ "$version" = latest ] || [ -z "$stays" ] || [ "${version#v}" = "$stays" ] ||
         note "This install stays on $stays. To update it, add --update to --version ${version#v}."
       unfinished_update || say "Kaeso is installed in $here; starting it"
     fi
@@ -174,7 +174,7 @@ main() {
     explain_unreached
   elif [ -n "$untrusted" ]; then
     note "This machine doesn't trust the certificate Caddy has for $domain. Browsers that don't trust it either warn before they open Kaeso."
-  elif ! own_certificate "$domain" && ! own_address && ! resolves "$domain"; then
+  elif browsers_come_here && ! resolves "$domain"; then
     note "This machine finds no DNS record for $domain. If https://$domain doesn't open in your browser either, point an A or AAAA record at this server's public address."
   fi
 
@@ -403,13 +403,24 @@ get_docker() {
 # Compose reads the project's name from .env, too, so one that was only in the first run's environment is kept there.
 find_project() {
   project="${COMPOSE_PROJECT_NAME:-}"
-  [ -n "$project" ] || project="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | head -n 1)"
+  [ -n "$project" ] || [ ! -f .env ] || project="$(setting COMPOSE_PROJECT_NAME)"
   [ -n "$project" ] || project=kaeso
 }
 
 keep_project() {
-  [ -n "$fresh" ] && [ -n "${COMPOSE_PROJECT_NAME:-}" ] || return 0
-  grep -q '^COMPOSE_PROJECT_NAME=' .env || echo "COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME" >>.env
+  [ -n "${COMPOSE_PROJECT_NAME:-}" ] && ! grep -q '^COMPOSE_PROJECT_NAME=' .env || return 0
+  # In an install that ran already, the variable may as well belong to something else.
+  [ -n "$fresh" ] || [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" </dev/null)" ] || return 0
+  add_setting "COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME"
+}
+
+# A value in .env, without quotes around it.
+setting() { sed -n "s/^$1=//p" .env | head -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"; }
+
+# The last line of a file somebody edited may lack its end.
+add_setting() {
+  [ -z "$(tail -c 1 .env)" ] || echo >>.env
+  printf '%s\n' "$1" >>.env
 }
 
 # One Kaeso per Docker host: its Compose project has a fixed name, so a second install would take over the first one.
@@ -451,7 +462,7 @@ pin_subnet() {
   grep -q '^EDGE_SUBNET=' .env && return 0
   docker network inspect "$1_edge" >/dev/null 2>&1 </dev/null && return 0
   subnet="$(free_subnet)" || return 0
-  [ "$subnet" = "$DEFAULT_SUBNET" ] || echo "EDGE_SUBNET=$subnet" >>.env
+  [ "$subnet" = "$DEFAULT_SUBNET" ] || add_setting "EDGE_SUBNET=$subnet"
 }
 
 clean_domain() {
@@ -490,8 +501,8 @@ clean_public_url() {
 # compose.yaml builds from it; without them the gateway doesn't start.
 public_address() {
   current="$(sed -n 's/^KAESO_DOMAIN=//p' .env | head -n 1)"
-  if own_address; then
-    kept="$(sed -n 's/^KAESO_PUBLIC_URL=//p' .env | head -n 1)"
+  kept="$(setting KAESO_PUBLIC_URL)"
+  if [ -n "$kept" ]; then
     [ -z "$public_url" ] || [ "$public_url" = "$kept" ] ||
       note "This install keeps its address $kept. To change it, set KAESO_PUBLIC_URL in .env and run docker compose up -d."
     return 0
@@ -503,12 +514,13 @@ public_address() {
       *) return 0 ;;
     esac
   fi
-  echo "KAESO_PUBLIC_URL=$public_url" >>.env
+  rewrite_env '!/^KAESO_PUBLIC_URL=/'
+  add_setting "KAESO_PUBLIC_URL=$public_url"
   case "$current" in
     :*)
       grep -q '^KAESO_SMTP_FROM=' .env || {
         host="${public_url#*://}"
-        echo "KAESO_SMTP_FROM=\"Kaeso <kaeso@${host%%:*}>\"" >>.env
+        add_setting "KAESO_SMTP_FROM=\"Kaeso <kaeso@${host%%:*}>\""
       }
       ;;
   esac
@@ -797,8 +809,8 @@ go_on() {
   past=0
   if [ -n "$later_runs" ]; then
     migrated_past "$named" "$later" || past=$?
-    # One that isn't healthy yet may be migrating right now.
-    if [ "$past" = 1 ] && [ -z "$later_well" ] && { [ "$pg" -gt "$known_pg" ] || [ "$ch" -gt "$known_ch" ]; }; then past=2; fi
+    # It may be migrating right now, ClickHouse also once it is healthy, or have its databases elsewhere.
+    if [ "$past" = 1 ] && { [ "$pg" -gt "$known_pg" ] || [ "$ch" -gt "$known_ch" ]; }; then past=2; fi
   fi
   if [ "$past" = 0 ]; then
     note "Kaeso went on to $later already, and $named can't take over its data any more, so it goes on with $later."
@@ -836,7 +848,6 @@ never_written() {
 beyond() {
   later=
   later_runs=
-  later_well=
   candidate=
   listed="$(docker ps -a --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=gateway --format '{{.State}}|{{.Image}}|{{.Label "org.opencontainers.image.version"}}|{{.Status}}' </dev/null)" ||
     fail "Docker didn't answer. Run the installer again."
@@ -850,11 +861,7 @@ beyond() {
     case "$state $status" in "running "*"(healthy)"*) serves=yes ;; esac
     [ "$state" != running ] || runs="$ran"
     if [ "$state" = created ] || [ -z "$ran" ] || ! newer "$ran" "$1"; then continue; fi
-    if [ "$state" = running ]; then
-      later="$ran"
-      later_runs=yes
-      case "$status" in *"(healthy)"*) later_well=yes ;; esac
-    fi
+    if [ "$state" = running ]; then later="$ran" later_runs=yes; fi
     if [ -z "$candidate" ] || newer "$ran" "$candidate"; then candidate="$ran"; fi
   done <<EOF
 $listed
@@ -1124,15 +1131,17 @@ is_install() {
   [ -f "$1/compose.yaml" ] && [ -f "$1/.env" ] && grep -q '^KAESO_DOMAIN=' "$1/.env" 2>/dev/null
 }
 
-updater_on() { grep -qE '^COMPOSE_PROFILES=(.*,)?updater(,.*)?$' .env; }
+updater_on() { docker compose config --services </dev/null 2>/dev/null | grep -qx updater; }
 
-has_token() { grep -q '^KAESO_UPDATER_TOKEN' .env || grep -qs 'KAESO_UPDATER_TOKEN_FILE' compose.override.yaml; }
+token_in_a_file() { grep -qs 'KAESO_UPDATER_TOKEN_FILE' compose.override.yaml; }
+
+has_token() { grep -q '^KAESO_UPDATER_TOKEN' .env || token_in_a_file; }
 
 # What this run asks for counts, then what an earlier one chose. One that somebody turned on in .env since is on.
 choose_updater() {
   if [ "$updater" = no ]; then
-    ! updater_on || turn_off_updater
-    grep -q '^KAESO_NO_UPDATER=yes$' .env || echo "KAESO_NO_UPDATER=yes" >>.env
+    if updater_on || [ -n "${updater_id:-}" ]; then turn_off_updater; fi
+    grep -q '^KAESO_NO_UPDATER=yes$' .env || add_setting "KAESO_NO_UPDATER=yes"
   elif [ "$updater" = yes ] || updater_on || ! grep -q '^KAESO_NO_UPDATER=yes$' .env; then
     turn_on_updater
     return
@@ -1142,24 +1151,34 @@ choose_updater() {
 
 turn_off_updater() {
   say "Turning off the updater"
-  docker compose --profile updater rm --stop --force updater updater-init docker-proxy docker-filter </dev/null >/dev/null 2>&1 ||
-    fail "The updater couldn't be removed, so it stays on. Run the installer again."
+  # Releases before 0.9.0 have no docker-filter, and Compose refuses a name it doesn't know. Without any name it would
+  # remove every service.
+  its_own="$(docker compose --profile updater config --services </dev/null 2>/dev/null | grep -xE 'updater|updater-init|docker-proxy|docker-filter')" || its_own=
+  # shellcheck disable=SC2086
+  if [ -z "$its_own" ] || ! docker compose --profile updater rm --stop --force $its_own </dev/null >/dev/null 2>&1; then
+    fail "The updater couldn't be removed, so it stays on. docker compose config in $here shows whether Docker Compose can read this install's files."
+  fi
   held=
   # shellcheck disable=SC2016
   rewrite_env '
     /^(KAESO_UPDATER_TOKEN|KAESO_DIR)=/ { next }
     /^COMPOSE_PROFILES=/ {
-      n = split(substr($0, 18), on, ","); left = ""
+      n = split(plain(substr($0, 18)), on, ","); left = ""
       for (i = 1; i <= n; i++) if (on[i] != "updater" && on[i] != "") left = left (left == "" ? "" : ",") on[i]
       if (left == "") next
       $0 = "COMPOSE_PROFILES=" left
     }
     { print }'
+  ! token_in_a_file ||
+    note "The updater's token is in a file that compose.override.yaml names; take it out there, too, or the console says that the updater doesn't answer."
 }
 
-# Written in place, so the file keeps its owner and mode.
+# Written in place, so the file keeps its owner and mode. plain() is a list as Compose reads it: without quotes, spaces
+# and what follows a #.
 rewrite_env() {
-  awk "$1" .env >.env.part && cat .env.part >.env
+  # shellcheck disable=SC2016
+  awk "$1"'
+    function plain(value) { sub(/[ \t]#.*/, "", value); gsub(/["\047 \t]/, "", value); return value }' .env >.env.part && cat .env.part >.env
   rm -f .env.part
 }
 
@@ -1173,14 +1192,18 @@ turn_on_updater() {
   fi
   [ -n "$fresh" ] || say "Turning on the updater, so Kaeso can install new releases. To keep it off, run the installer with --no-updater."
   rewrite_env '!/^KAESO_NO_UPDATER=/'
-  has_token || echo "KAESO_UPDATER_TOKEN=$(secret)$(secret)" >>.env
-  grep -q '^KAESO_DIR=' .env || echo "KAESO_DIR=$here" >>.env
-  if ! grep -q '^DOCKER_SOCKET=' .env && socket="$(rootless_socket)"; then echo "DOCKER_SOCKET=$socket" >>.env; fi
+  has_token || add_setting "KAESO_UPDATER_TOKEN=$(secret)$(secret)"
+  grep -q '^KAESO_DIR=' .env || add_setting "KAESO_DIR=$here"
+  if ! grep -q '^DOCKER_SOCKET=' .env && socket="$(rootless_socket)"; then add_setting "DOCKER_SOCKET=$socket"; fi
   if grep -q '^COMPOSE_PROFILES=' .env; then
     # shellcheck disable=SC2016
-    rewrite_env '/^COMPOSE_PROFILES=/ && $0 !~ /[=,]updater(,|$)/ { $0 = $0 (/=$/ ? "" : ",") "updater" } { print }'
+    rewrite_env '
+    /^COMPOSE_PROFILES=/ && ("," plain(substr($0, 18)) ",") !~ /,updater,/ {
+      on = plain(substr($0, 18)); $0 = "COMPOSE_PROFILES=" on (on == "" ? "" : ",") "updater"
+    }
+    { print }'
   else
-    echo "COMPOSE_PROFILES=updater" >>.env
+    add_setting "COMPOSE_PROFILES=updater"
   fi
 }
 
@@ -1228,7 +1251,11 @@ check_dns() {
   note "$1 has no DNS record yet, so Caddy can't get its certificate. Point an A or AAAA record at this server; Caddy keeps trying until it resolves."
 }
 
-own_address() { [ -n "$(sed -n 's/^KAESO_PUBLIC_URL=//p' .env | head -n 1)" ]; }
+# Whether people open Kaeso at the domain itself, with a certificate from a public authority.
+browsers_come_here() {
+  own_certificate "$domain" && return 1
+  case "$(setting KAESO_PUBLIC_URL)" in "" | "https://$domain") return 0 ;; *) return 1 ;; esac
+}
 
 # Asked in Caddy's container, so nothing between here and Kaeso matters, such as a certificate or a firewall. An install
 # with a proxy in Caddy's place, or without wget there, can't be asked, and that is no failure.
@@ -1265,7 +1292,7 @@ answers() {
   name="$domain" inside=443 scheme=https insecure=k
   case "$domain" in
     :*) name=localhost inside="${domain#:}" scheme=http ;;
-    *) own_certificate "$domain" || own_address || insecure= ;;
+    *) ! browsers_come_here || insecure= ;;
   esac
   said=
   untrusted=
@@ -1281,7 +1308,7 @@ answers() {
       case "$name$insecure" in
         localhostk) ;;
         *k)
-          [ "$said" = 22 ] || gateway_silent || return 0 ;;
+          case "$said" in 7 | 22 | 28) ;; *) gateway_silent || return 0 ;; esac ;;
         *)
           case "$said" in 51 | 60) untrusted=yes; ! ask_caddy k || return 0; untrusted= ;; esac ;;
       esac
@@ -1295,22 +1322,28 @@ answers() {
     fi
     sleep 2
   done
-  [ -z "$insecure" ] || return 1
-  if [ "$said" = 22 ] || gateway_silent; then return 1; fi
+  if [ -z "$places" ] || [ "$name" = localhost ] || [ "$said" = 22 ] || gateway_silent; then return 1; fi
   return 2
 }
 
 # What keeps the domain from reaching Kaeso, as far as it can be told from here and from what the certificate authority
 # answered Caddy, which names the kind of problem: https://datatracker.ietf.org/doc/html/rfc8555#section-6.7
 explain_unreached() {
-  refusals="$(docker compose logs --no-log-prefix --tail 200 caddy </dev/null 2>/dev/null | grep 'could not get certificate' | sed -n -e "s/\\\\\"/'/g" -e 's/.*"error":"\([^"]*\)".*/\1/p')"
+  now="$(date +%s)"
+  refusals="$(docker compose logs --no-log-prefix --tail 200 caddy </dev/null 2>/dev/null | grep 'could not get certificate' | sed -n -e "s/\\\\\"/'/g" -e 's/.*"ts":\([0-9]*\).*"error":"\([^"]*\)".*/\1 \2/p')"
   answer="$(printf '%s\n' "$refusals" | grep 'acme:error:' | tail -n 1)"
   [ -n "$answer" ] || answer="$(printf '%s\n' "$refusals" | tail -n 1)"
+  ago=
+  if [ -n "$answer" ]; then
+    ago="$(((now - ${answer%% *}) / 60)) min ago"
+    answer="${answer#* }"
+  fi
   look="Point an A or AAAA record at this server's public address. nslookup $domain shows where it points."
   why="Caddy has no certificate for it."
   how="docker compose logs caddy in $here shows how far it is."
   case "$answer" in
-    *:error:dns*) why="it has no DNS record." how="$look" ;;
+    *:error:dns*NXDOMAIN* | *:error:dns*"o valid "*) why="it has no DNS record." how="$look" ;;
+    *:error:dns*) why="the certificate authority couldn't look up its DNS record." how="nslookup $domain shows whether its name servers answer; whoever hosts its DNS can tell why they don't." ;;
     *:error:connection*)
       why="a firewall blocks port 80 or 443, or its DNS record points at another server."
       how="Open both ports on this machine and at your hosting provider. From another network, curl -I http://$domain has to answer, and nslookup $domain has to show this server's public address." ;;
@@ -1323,12 +1356,12 @@ explain_unreached() {
         7 | 28) why="port 443 doesn't answer on this machine." how="Check this machine's firewall. docker compose ps caddy in $here shows whether Caddy runs and on which ports." ;;
       esac ;;
   esac
-  resolves "$domain" || why="this machine finds no DNS record for it." how="$look"
-  note "https://$domain doesn't reach Kaeso yet: $why $how"
+  ! browsers_come_here || resolves "$domain" || why="this machine finds no DNS record for it." how="$look"
+  note "$(address) doesn't reach Kaeso yet: $why $how"
   case "$answer" in
     "") ;;
-    *acme:error:*) note "The certificate authority answered: $answer" ;;
-    *) note "Caddy says: $answer" ;;
+    *acme:error:*) note "The certificate authority answered $ago: $answer" ;;
+    *) note "Caddy said $ago: $answer" ;;
   esac
   [ "$said" = 7 ] || [ "$said" = 28 ] || note "Caddy keeps trying by itself. After you changed something, docker compose restart caddy in $here tries again at once."
 }
@@ -1412,7 +1445,7 @@ print_setup_link() {
 }
 
 address() {
-  url="$(sed -n 's/^KAESO_PUBLIC_URL=//p' .env | head -n 1)"
+  url="$(setting KAESO_PUBLIC_URL)"
   if [ -n "$url" ]; then
     echo "$url"
   else

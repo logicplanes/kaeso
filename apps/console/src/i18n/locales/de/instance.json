@@ -339,7 +339,7 @@
   "instance.updates.noHistory": "Noch keine Updates",
   "instance.updates.noHistoryHint": "Jedes Update, das der Updater installiert, erscheint hier mit seinem Ergebnis.",
   "instance.updates.noNotes": "Dieses Release hat keine Notizen.",
-  "instance.updates.noUpdater": "Der Updater ist aus; führen Sie das Installationsskript erneut aus, um ihn einzuschalten.",
+  "instance.updates.noUpdater": "Der Updater ist aus; führen Sie das Installationsskript mit --updater aus, um ihn einzuschalten.",
   "instance.updates.notesOf": "Release-Notizen zu {version}",
   "instance.updates.onGitHub": "Auf GitHub",
   "instance.updates.prerelease": "Vorabversion",

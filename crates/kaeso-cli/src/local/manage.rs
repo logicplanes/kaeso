@@ -339,19 +339,12 @@ pub(super) async fn lacks_something(install: &Install) -> Outcome<bool> {
             .any(|s| !s.off && !s.running() && !s.finished()))
 }
 
-fn running_gateway(services: &[Service]) -> Option<&Service> {
+pub(super) fn running_version(services: &[Service]) -> Option<String> {
     services
         .iter()
         .filter(|s| s.name == GATEWAY && s.running())
         .min_by_key(|s| s.stands_in_for().is_some())
-}
-
-pub(super) fn running_version(services: &[Service]) -> Option<String> {
-    running_gateway(services).and_then(release_of)
-}
-
-pub(super) fn running_is_healthy(services: &[Service]) -> bool {
-    running_gateway(services).is_some_and(|s| s.health == Some("healthy"))
+        .and_then(release_of)
 }
 
 fn release_of(service: &Service) -> Option<String> {

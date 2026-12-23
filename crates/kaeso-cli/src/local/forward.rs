@@ -95,19 +95,12 @@ async fn migrated_past(install: &Install, known: &Migrations, later: &Version) -
 }
 
 // Whether the databases are past `named` while a gateway of the later release `runs` runs. None
-// when that can't be told: one that isn't healthy yet may be migrating right now.
-async fn migrated_beside(
-    install: &Install,
-    named: &Version,
-    runs: &Version,
-    healthy: bool,
-) -> Option<bool> {
+// when that can't be told: with a migration between the two, it may be migrating right now,
+// ClickHouse also once it is healthy, or have its databases elsewhere.
+async fn migrated_beside(install: &Install, named: &Version, runs: &Version) -> Option<bool> {
     let known = release::fetch(Some(named)).await.ok()?.manifest.migrations;
     if migrated_past(install, &known, runs).await.ok()? {
         return Some(true);
-    }
-    if healthy {
-        return Some(false);
     }
     let later = release::fetch(Some(runs)).await.ok()?.manifest.migrations;
     let same = number(&later.postgres) <= number(&known.postgres)
@@ -122,10 +115,9 @@ async fn stays_ahead(
     job: Option<&Job>,
     named: &Version,
     runs: &Version,
-    healthy: bool,
 ) -> (bool, String) {
     let name = &install.name;
-    let migrated = migrated_beside(install, named, runs, healthy).await;
+    let migrated = migrated_beside(install, named, runs).await;
     if migrated == Some(true) {
         (true, went_on(name, named, runs))
     } else if job.is_some_and(|job| job.never_wrote(runs)) {
@@ -230,9 +222,8 @@ pub(super) async fn ahead(
     };
     let services = manage::services(install).await?;
     let runs = parsed(manage::running_version(&services)).as_ref() == Some(&to);
-    let healthy = manage::running_is_healthy(&services);
     let (stays, why) = if runs {
-        stays_ahead(install, job, &named, &to, healthy).await
+        stays_ahead(install, job, &named, &to).await
     } else {
         (true, went_on(name, &named, &to))
     };

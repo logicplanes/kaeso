@@ -2067,13 +2067,22 @@ mod after_an_update_that_migrated {
         assert!(ran.err.contains(&unsure("1.3.1")), "{}", ran.err);
         assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.1"));
 
-        // It may be migrating right now.
-        let machine = put_back("unsure-starting", "1.4.0").await;
-        machine.set("by-updater", "running\tUp 3 seconds (health: starting)");
-        let ran = machine.run(&["up"]).await;
-        assert_eq!(ran.code, 0, "{}", ran.err);
-        assert!(ran.err.contains(&unsure("1.4.0")), "{}", ran.err);
-        assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
+        // It may be migrating right now, ClickHouse also once it is healthy.
+        for (name, gateway, runs) in [
+            (
+                "unsure-starting",
+                "running\tUp 3 seconds (health: starting)",
+                "1.4.0",
+            ),
+            ("unsure-clickhouse", HEALTHY, "1.3.5"),
+        ] {
+            let machine = put_back(name, runs).await;
+            machine.set("by-updater", gateway);
+            let ran = machine.run(&["up"]).await;
+            assert_eq!(ran.code, 0, "{}", ran.err);
+            assert!(ran.err.contains(&unsure(runs)), "{}", ran.err);
+            assert_eq!(machine.file("local", "compose.yaml"), compose(runs));
+        }
     }
 
     #[tokio::test]
