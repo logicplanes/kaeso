@@ -1,0 +1,25 @@
+{
+  "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+  "type": "message",
+  "role": "assistant",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 31,
+    "output_tokens": 27,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "No. 91 = 7 × 13.\n\nThe user wants one word. \"No.\"",
+      "signature": "00000000000000000000000000000000"
+    },
+    {
+      "text": "No.",
+      "type": "text"
+    }
+  ]
+}

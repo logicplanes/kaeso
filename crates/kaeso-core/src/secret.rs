@@ -45,6 +45,19 @@ fn redacts(word: &str) -> Option<&'static str> {
         .copied()
         .find(|p| word.len() >= p.len() + 4 && word.starts_with(p))
         .or_else(|| perplexity_key(word).then_some(PERPLEXITY_KEY))
+        .or_else(|| hetzner_token(word).then_some(HETZNER_TOKEN))
+}
+
+const HETZNER_TOKEN: &str = "hit_";
+
+// Hetzner's inference tokens are `hit_` and 48 letters and digits, and its console shows the
+// first eight of them; words such as `hit_rate` must stay readable.
+fn hetzner_token(word: &str) -> bool {
+    word.strip_prefix(HETZNER_TOKEN).is_some_and(|rest| {
+        rest.len() >= 4
+            && rest.chars().all(|c| c.is_ascii_alphanumeric())
+            && (rest.len() >= 20 || rest.chars().any(|c| c.is_ascii_digit()))
+    })
 }
 
 const PERPLEXITY_KEY: &str = "pplx-";
@@ -212,6 +225,16 @@ mod tests {
             redact_tokens("Invalid API key jina_0AbCdEf123456 for jina-embeddings-v3."),
             "Invalid API key jina_[redacted] for jina-embeddings-v3."
         );
+    }
+
+    #[test]
+    fn a_hetzner_token_is_redacted_and_words_that_only_start_like_one_stay() {
+        assert_eq!(
+            redact_tokens("Token hit_a1b2c3d4 of hit_abcdefghijklmnopqrstuvwxyz is gone."),
+            "Token hit_[redacted] of hit_[redacted] is gone."
+        );
+        let plain = "The hit_rate is 0.4, hit_count 12 and hit_x1.";
+        assert_eq!(redact_tokens(plain), plain);
     }
 
     #[test]

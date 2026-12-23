@@ -1,0 +1,8 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "input": "Is 91 prime? One word.",
+  "reasoning": {
+    "effort": "low"
+  },
+  "max_output_tokens": 200
+}

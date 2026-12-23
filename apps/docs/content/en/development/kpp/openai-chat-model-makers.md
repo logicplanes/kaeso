@@ -128,3 +128,47 @@ Sources: Upstage's [API reference](https://console.upstage.ai/api/chat) and its 
 | `GET /v1/models` | `ModelList` | Needs a key and isn't in the reference, so the listing is partial; there is no `GET /v1/models/{model}` (404 `text/plain`). |
 
 Upstage also serves a stateless Responses API and an Anthropic Messages endpoint, which Kaeso doesn't use: Responses and Anthropic apps reach Upstage through Chat Completions. It has no token count, so Kaeso estimates token counts itself. Its embeddings use OpenAI's form ([OpenAI Embeddings](openai-embeddings.md#upstage)); its document parsing and OCR APIs aren't OpenAI formats.
+
+## StepFun
+
+Sources: StepFun's [Chat Completions reference](https://platform.stepfun.ai/docs/en/api-reference/chat/chat-completion-create), its [reasoning](https://platform.stepfun.ai/docs/en/guides/developer/reasoning), [prompt cache](https://platform.stepfun.ai/docs/en/guides/developer/prompt-cache), [tool call](https://platform.stepfun.ai/docs/en/guides/developer/tool-call) and [video](https://platform.stepfun.ai/docs/en/guides/developer/video-chat) guides and its [error codes](https://platform.stepfun.ai/docs/en/api-reference/error-codes), and the [reference](https://platform.stepfun.com/docs/zh/api-reference/chat/chat-completion-create) and [error codes](https://platform.stepfun.com/docs/zh/api-reference/error-codes) of its China service, read 2026-11-14. No key was available: the replies and the text stream in `fixtures/openai_chat/providers/stepfun-ai/` are the reference's and the guides' examples, the replies and the stream with reasoning are built from the reference, and the key errors were answered live, without a valid key. Kaeso's base URL is `https://api.stepfun.ai` (`https://api.stepfun.com` for the China service), which takes `Authorization: Bearer`.
+
+| StepFun field | KPP | Notes |
+|---|---|---|
+| `message.reasoning`, `delta.reasoning`, and `reasoning_content` with `reasoning_format: "deepseek-style"` | `Block::Reasoning` | Through the profile's `reasoning_fields`. The China service's reference sends both fields with the same text: the first is read and the other stays an extra (`responses/both-reasoning-fields-schema`). |
+| `reasoning_format` (request) | extras | Refused when the request goes to another dialect, like other Chat-only fields. |
+| `usage.cached_tokens` beside the counts | `cache_read_tokens` | Read when `prompt_tokens_details.cached_tokens`, which the China service's reference names, is absent (`responses/cached-doc`); `prompt_tokens` includes the cached tokens. |
+| `max_completion_tokens`, the `developer` role | `max_tokens`, `Role::System` | The reference has only `max_tokens` and the roles `system`, `user`, `assistant` and `tool` (`max_tokens()`, `system_role()`). |
+| `video_url` parts | `Block::Video` | `with_video_url()`. |
+| `user`, `safety_identifier`, a Responses app's `prompt_cache_key` | left out | The reference has no end-user or cache-key field, and StepFun caches prompts by itself (`without_end_user()`, `without_cache_key()`). |
+| `stream_options` | left out | Every chunk carries the running usage without being asked (`without_stream_options()`, `streams/text-doc`). |
+| `presence_penalty`, `seed`, `logprobs`, `logit_bias`, `parallel_tool_calls`, `prompt_cache_key`, `store` and the other fields the reference leaves out | refused | Whether StepFun refuses or drops undeclared fields isn't documented, so the profile refuses them before sending; `parallel_tool_calls: true` only allows parallel calls and is left out, as are a [neutral value](sampling.md#neutral-values) such as `store: false` and `name` on messages ([participant names](openai-chat.md#participant-names)). `tool_choice`, which StepFun's guides send, is sent. |
+| `finish_reason: ""` and `role: ""` before the last chunk | none | Read as no value, as for other providers. |
+| a tool call with `finish_reason: "stop"` | `StopReason::EndTurn` | Both documented tool-call replies end this way (`responses/tools-doc`). The Chat mapping reads `stop` as the end of a turn, so an Anthropic app gets the `tool_use` block with `stop_reason: "end_turn"`. |
+| errors as `{"error": {"message", "type"}}` without `code` | `KppError` | The kind follows the status, and StepFun's identifier is in `type`. The China service's 429s `project_credit_limit_exceeded` and `member_project_credit_limit_exceeded` are billing refusals, not rate limits. |
+| `GET /v1/models` | `ModelList` | Needs a key and lists chat and speech models alike (`models/list-doc`), so a model check spots a wrong key. |
+
+StepFun's Anthropic Messages endpoint, its Responses API and its token count (`/v1/token/count`) aren't used: every app reaches StepFun through Chat Completions, and Kaeso estimates token counts itself. `input_audio` takes a data URL without `format`, for StepFun's audio chat models, which KPMR doesn't list; its speech, transcription and realtime APIs aren't used either.
+
+## Volcengine Ark
+
+Sources: Ark's [base URL and authentication](https://docs.volcengine.com/docs/zh/ark/base-url-and-authentication.md) page, its [Chat API](https://docs.volcengine.com/docs/zh/ark/chat-api.md) reference (updated 2026-11-12), its [deep thinking](https://docs.volcengine.com/docs/zh/ark/deep-thinking.md) guide, its [model listing](https://docs.volcengine.com/docs/zh/ark/models-api.md) and [error codes](https://docs.volcengine.com/docs/zh/ark/error-codes.md), read 2026-11-14. Not tested with a successful call: the replies, the stream and the listing in `fixtures/openai_chat/providers/volcengine/` are the reference's and the guide's samples, one stream was published in another project's issue, and the key errors were answered live, without a valid key. Kaeso's base URL is `https://ark.cn-beijing.volces.com/api/v3`, with `Authorization: Bearer`.
+
+| Volcengine Ark field | KPP | Notes |
+|---|---|---|
+| `<base>/chat/completions`, `<base>/models` | the provider's API root | Ark's API sits at `/api/v3`, not `/v1`; the base URL ends there and the root is empty ([API roots](openai-chat-inference-clouds.md#api-roots)). |
+| `thinking: {"type": "enabled" \| "disabled"}` | `reasoning` | `thinking_type()`: the models think by default, and `minimal` turns Seed's thinking off but is `low` on DeepSeek V4.1 Flash, so thinking turned off goes as the switch alone. |
+| `reasoning_effort` (`none` to `max`) | `reasoning.effort` | Every model that grades thinking takes all seven values and maps them to its own levels. |
+| `message.reasoning_content`, `delta.reasoning_content` | `Block::Reasoning` | Through the profile's `reasoning_fields`; assistant messages take it back. |
+| `message.encrypted_content`, `delta.encrypted_content` | extras, and an opaque of the reasoning block | `encrypted_reasoning_field`: a Chat app gets and sends it as written; other apps carry it in their reasoning carrier, and Kaeso writes it back on the assistant message, as Ark requires in multi-turn tool calls (`responses/tools-encrypted-content-doc`, `requests/tools-encrypted-content-replay-doc`). |
+| `max_completion_tokens`, `max_tokens` | `max_output_tokens` | `max_completion_tokens` counts thinking and answer, up to 65536; `max_tokens` only the answer on most models. Sent as the app wrote them, Kaeso's own limit as `max_completion_tokens`; the provider has `reasoning_beyond_output_limit`. |
+| an end user's id | left out | No `user` or `safety_identifier` (`without_end_user()`). |
+| `service_tier` (`auto`, `default`, `fast`, `flex`) | extras | Sent as written; OpenAI's `priority` and `scale` are refused (`refusing_values`). |
+| `web_search_options` | extras | Doubao Search only; `{}` turns it on. `search_context_size` and `user_location` have no effect and are refused. Replies carry `url_citation` annotations without offsets and `usage.tool_usage.web_search` (`responses/web-search-doc`). |
+| `seed`, `n`, `metadata`, `store`, `modalities`, `audio`, `prediction`, `prompt_cache_retention`, `functions`, `function_call` | refused | Not in the schema, and Ark doesn't document whether it refuses undeclared fields. |
+| `prompt_cache_key`, `video_url` parts, `logprobs`, `logit_bias`, `parallel_tool_calls` | sent as written | In the schema; reasoning models refuse some of them themselves. |
+| ids without `chatcmpl-`, `service_tier` on replies, `usage.prompt_tokens_details.audio_tokens` | extras and raw usage | Round-trip for Chat apps. |
+| errors in OpenAI's envelope with Ark's `code` and an HTTP-like `type`, the request id at the end of the message | `KppError` | The kind follows the status: 401 is a refused key (`errors/recorded-*-api-key`). |
+| `GET /models` with Ark's `name`, `version`, `domain`, `token_limits`, `modalities` and `features`, no `owned_by` | `ModelList` | Needs a key. It lists base model versions, not the account's endpoints (`ep-…`), so the listing is partial (`models/list-doc`). |
+
+Ark's embeddings serve only `/embeddings/multimodal`, which returns one vector for the whole input, so the provider has no embeddings dialect. Its Responses and Anthropic Messages endpoints aren't used, and there are no token counts. BytePlus ModelArk serves the same API at `https://ark.ap-southeast.bytepluses.com/api/v3`, with its own keys and model ids, through the base URL.

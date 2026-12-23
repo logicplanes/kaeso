@@ -23,6 +23,7 @@ pub(super) const REJECTED_REQUESTS: &[(&str, &str)] = &[
 const PROFILE_ONLY_REQUESTS: &[&str] = &[
     "openrouter-reasoning",
     "providers/fireworks-ai/video-url",
+    "providers/hetzner/recorded-video",
     "providers/nebius/video-url",
     "providers/ollama-cloud/reasoning-object",
     "providers/openrouter/free-reasoning",

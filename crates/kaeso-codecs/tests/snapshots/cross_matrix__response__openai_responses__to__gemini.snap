@@ -269,6 +269,59 @@ expression: outcomes
       "totalTokenCount": 209
     }
   },
+  "providers/hetzner/recorded-function-call": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "city": "Berlin"
+                },
+                "id": "chatcmpl-tool-0000000000000001",
+                "name": "get_weather"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "zai-org/GLM-5.3-Flash",
+    "responseId": "resp_0000000000000001",
+    "usageMetadata": {
+      "candidatesTokenCount": 12,
+      "promptTokenCount": 161,
+      "totalTokenCount": 173
+    }
+  },
+  "providers/hetzner/recorded-reasoning": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "No."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Qwen/Qwen4-35B-A3B",
+    "responseId": "resp_0000000000000001",
+    "usageMetadata": {
+      "candidatesTokenCount": 4,
+      "promptTokenCount": 31,
+      "thoughtsTokenCount": 13,
+      "totalTokenCount": 48
+    }
+  },
   "providers/vercel/recorded-gpt-reasoning-encrypted": {
     "candidates": [
       {

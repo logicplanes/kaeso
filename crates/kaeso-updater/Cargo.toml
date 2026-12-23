@@ -33,6 +33,7 @@ time.workspace = true
 toml.workspace = true
 futures.workspace = true
 sigstore.workspace = true
+snap.workspace = true
 rustls-pki-types.workspace = true
 aws-lc-rs.workspace = true
 
