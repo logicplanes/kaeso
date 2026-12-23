@@ -1412,6 +1412,10 @@ mod tests {
             assert!(c.api_url.is_none(), "{same}");
             assert_eq!(c.api_origin(), "https://kaeso.example.com");
         }
+        let file = Map::minimal()
+            .set("KAESO_CONFIG", "/etc/kaeso/kaeso.toml")
+            .file("/etc/kaeso/kaeso.toml", "api_url = \"\"");
+        assert!(load(&file).unwrap().api_url.is_none());
     }
 
     #[test]

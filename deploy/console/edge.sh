@@ -20,8 +20,8 @@ KAESO_EDGE_API_HOST="$(host "${KAESO_API_URL:-}")"
 KAESO_EDGE_API_HOST_SITE=none
 case "$KAESO_EDGE_API_HOST" in
   '' | "$(host "${KAESO_PUBLIC_URL:-}")") ;;
-  *[!a-z0-9.-]*)
-    echo "kaeso-edge: KAESO_API_URL must be an address such as https://llm.example.com, not \"$KAESO_API_URL\"" >&2
+  *[!a-z0-9._-]*)
+    echo "kaeso-edge: KAESO_API_URL must be an address such as https://llm.example.com, other letters in their xn-- form, not \"$KAESO_API_URL\"" >&2
     exit 1
     ;;
   *) KAESO_EDGE_API_HOST_SITE=own ;;

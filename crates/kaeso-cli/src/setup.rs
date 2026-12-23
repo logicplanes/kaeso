@@ -1206,6 +1206,9 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         .map(|v| v.cloned().collect::<Vec<_>>());
     let (models, narrowed) = project_models(&api, &org, &project, wanted_models).await?;
     let origin = crate::api::model_api_origin(&ctx.http, &instance).await?;
+    if origin != instance.origin() && !m.get_flag("dry-run") {
+        crate::api::answers_as_model_api(&ctx.http, &instance, &origin).await?;
+    }
     let run = Run {
         api: &api,
         instance: &instance,
@@ -1408,7 +1411,7 @@ impl Run<'_> {
             tool,
             self.layout,
             self.here.as_deref(),
-            &[&self.common.origin, &self.common.instance_origin],
+            &self.common.origin,
         )
     }
 }

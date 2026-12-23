@@ -43,6 +43,7 @@ pub struct Config {
     pub metrics_listen: SocketAddr,
     pub public_url: Url,
     // `None` also when it names `public_url` itself, which `load` takes as unset.
+    #[serde(default, deserialize_with = "optional_url")]
     pub api_url: Option<Url>,
     pub public_url_serves_api: bool,
     #[serde(deserialize_with = "networks")]

@@ -79,7 +79,8 @@
 }
 
 (api-host-own) {
-	http://{$KAESO_EDGE_API_HOST}:{$PORT:8080} {
+	# Caddy takes the hostname with its final dot for another one, which the site below would serve.
+	http://{$KAESO_EDGE_API_HOST}:{$PORT:8080}, http://{$KAESO_EDGE_API_HOST}.:{$PORT:8080} {
 		header {
 			Strict-Transport-Security "max-age=31536000"
 			-Server

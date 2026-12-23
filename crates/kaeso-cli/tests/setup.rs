@@ -110,6 +110,9 @@ async fn answer(
             .unwrap_or_default()
             .trim_start_matches("Bearer ")
             .to_owned();
+        if key.is_empty() {
+            return (StatusCode::UNAUTHORIZED, "{}").into_response();
+        }
         mock.checks.lock().unwrap().push(format!("{path} {key}"));
         tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
         let id = key.replace("sk-kso-secret-", "key_");
@@ -745,6 +748,13 @@ async fn the_administrators_settings_need_no_sign_in_or_project() {
     );
 }
 
+async fn not_kaeso() -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, Router::new()).await });
+    address
+}
+
 const FILES: [&str; 4] = [
     ".claude/settings.json",
     ".codex/config.toml",
@@ -779,6 +789,23 @@ async fn tools_move_to_the_model_apis_own_address_and_keep_their_keys() {
     let with_another = s.read(".codex/config.toml").unwrap() + elsewhere;
     std::fs::write(&codex, with_another).unwrap();
 
+    // An address that isn't ready yet moves no tool.
+    for (named, said) in [
+        ("http://127.0.0.1:1".to_owned(), "127.0.0.1:1"),
+        (
+            format!("{}/", not_kaeso().await),
+            "doesn't answer as one (404)",
+        ),
+    ] {
+        *s.mock.api_url.lock().unwrap() = Some(json!(named));
+        let ran = s.run(&[&tools[..], &["--force"]].concat()).await;
+        assert_ne!(ran.code, 0, "{}", ran.out);
+        assert!(ran.err.contains(said), "{}", ran.err);
+        for file in FILES {
+            assert!(s.read(file).unwrap().contains(&s.origin), "{file}");
+        }
+    }
+
     *s.mock.api_url.lock().unwrap() = Some(json!(address));
     let asked_here = s.mock.checks.lock().unwrap().len();
     let planned = s.run(&["setup", "claude-code", "--dry-run"]).await;
@@ -805,9 +832,24 @@ async fn tools_move_to_the_model_apis_own_address_and_keep_their_keys() {
         "the keys are checked at the model API's address"
     );
     assert_eq!(api.checks.lock().unwrap().len(), 4);
-    let again = s.run(&tools).await;
+    // A repository's own settings at the address before it still win, so they are named.
+    let repo = s.home.join("src/shop");
+    std::fs::create_dir_all(repo.join(".claude")).unwrap();
+    std::fs::write(
+        repo.join(".claude/settings.json"),
+        format!(r#"{{"env": {{"ANTHROPIC_BASE_URL": "{}"}}}}"#, s.origin),
+    )
+    .unwrap();
+    let again = s.run_in(&repo, &tools).await;
     assert!(
         again.out.contains("already uses Checkout assistant"),
+        "{}",
+        again.out
+    );
+    assert!(
+        again
+            .out
+            .contains("settings.json sets env.ANTHROPIC_BASE_URL"),
         "{}",
         again.out
     );

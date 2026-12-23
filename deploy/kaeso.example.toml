@@ -1,8 +1,8 @@
 listen = "0.0.0.0:8080"
 metrics_listen = "127.0.0.1:9100"
 public_url = "https://kaeso.example.com"
-# Another hostname here, such as https://llm.example.com, gets the model API alone; the same one changes nothing.
-api_url = "https://kaeso.example.com"
+# Where apps reach the model API when it has a hostname of its own, such as https://llm.example.com.
+api_url = ""
 public_url_serves_api = true
 trusted_proxies = "127.0.0.0/8,::1/128"
 shutdown_grace = "30s"

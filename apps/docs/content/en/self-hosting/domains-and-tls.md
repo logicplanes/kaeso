@@ -14,7 +14,7 @@ Set the domain in `.env` before the first start:
 KAESO_DOMAIN=kaeso.example.com
 ```
 
-The public URL is `https://` and the domain. Setup links, emails and the console's code samples use it.
+The public URL is `https://` and the domain. Setup links and emails use it, and so do the console's code samples while the model API has no hostname of its own.
 
 Because the console and the APIs share one origin, there is no cross-origin traffic to set up. Only web apps on other origins that call the model API from a browser need [`KAESO_CORS_ALLOWED_ORIGINS`](configuration.md#browser-apps).
 
@@ -145,7 +145,7 @@ Caddy gets a certificate of its own for the hostname and serves the three paths 
 
 `apiUrl` adds a second Ingress, and a second HTTPRoute when you use one, for the three paths:
 
-```yaml
+```yaml title="values.yaml"
 publicUrl: https://kaeso.example.com
 apiUrl: https://llm.example.com
 ingress:
@@ -181,6 +181,7 @@ server {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
     proxy_buffering off;
+    proxy_read_timeout 1h;
   }
 
   location / {
@@ -198,6 +199,8 @@ Then put the identity-aware proxy in front of `kaeso.example.com` alone. These c
 | `/ingest/` | Coding tools that report to a source |
 
 Let nothing but the identity-aware proxy reach the console's hostname, with a tunnel or a firewall. Whoever reaches your server directly can put that hostname into a request themselves.
+
+The [platform templates](platforms/index.md#settings-of-the-edge) that run `kaeso-edge` need `KAESO_API_URL` and `KAESO_PUBLIC_URL` on the edge too, and the new hostname as a second domain of the edge. Without them, the edge shows the console's pages at that hostname.
 
 ### Move your apps
 

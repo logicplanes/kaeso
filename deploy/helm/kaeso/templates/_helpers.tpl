@@ -186,6 +186,9 @@ key: {{ $store.key }}
 {{- if or (hasKey .Values.gateway.env "KAESO_API_URL") (hasKey .Values.gateway.config "api_url") (has "KAESO_API_URL" $extra) }}
 {{- fail "set apiUrl instead: the Ingress and the HTTPRoute read it too" }}
 {{- end }}
+{{- if or (hasKey .Values.gateway.env "KAESO_PUBLIC_URL_SERVES_API") (hasKey .Values.gateway.config "public_url_serves_api") (has "KAESO_PUBLIC_URL_SERVES_API" $extra) }}
+{{- fail "set publicUrlServesApi instead: the chart checks it with apiUrl" }}
+{{- end }}
 - name: KAESO_SEARCH_ENGINES
   value: {{ .Values.searchEngines | quote }}
 {{- if .Values.gateway.metrics.enabled }}

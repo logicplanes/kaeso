@@ -14,7 +14,7 @@ order: 5
 KAESO_DOMAIN=kaeso.example.com
 ```
 
-公开 URL 为 `https://` 加该域名。设置链接、邮件和控制台中的代码示例都使用它。
+公开 URL 为 `https://` 加该域名。设置链接和邮件都使用它；在模型 API 没有独立主机名时，控制台中的代码示例也使用它。
 
 由于控制台和 API 共用同一个源，不需要配置任何跨域访问。只有在其他源上、从浏览器调用模型 API 的 Web 应用才需要 [`KAESO_CORS_ALLOWED_ORIGINS`](configuration.md#浏览器应用)。
 
@@ -145,7 +145,7 @@ Caddy 会为该主机名单独获取证书，并在那里响应这三个路径�
 
 `apiUrl` 会为这三个路径增加第二个 Ingress；如果您使用 HTTPRoute，也会增加第二个 HTTPRoute：
 
-```yaml
+```yaml title="values.yaml"
 publicUrl: https://kaeso.example.com
 apiUrl: https://llm.example.com
 ingress:
@@ -181,6 +181,7 @@ server {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
     proxy_buffering off;
+    proxy_read_timeout 1h;
   }
 
   location / {
@@ -198,6 +199,8 @@ server {
 | `/ingest/` | 向来源上报数据的编程工具 |
 
 请用隧道或防火墙确保只有身份感知代理能访问控制台的主机名。能直接访问您服务器的人，可以自己在请求中写入这个主机名。
+
+使用 `kaeso-edge` 的[平台模板](platforms/index.md#边缘服务的设置)还需要在边缘服务上设置 `KAESO_API_URL` 和 `KAESO_PUBLIC_URL`，并把新主机名添加为边缘服务的第二个域名。否则，边缘服务会在该主机名上显示控制台页面。
 
 ### 迁移应用
 

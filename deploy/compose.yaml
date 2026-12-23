@@ -36,15 +36,17 @@ services:
         : > /site/api.caddy
         if [ -n "$$api" ] && [ "$$api" != "$$(host "$${KAESO_PUBLIC_URL:-$$first}")" ]; then
           case "$$api" in
-            *[!a-z0-9.-]*) echo "KAESO_API_URL must be an address such as https://llm.example.com, not $$KAESO_API_URL" >&2; exit 1 ;;
+            *[!a-z0-9._-]*) echo "KAESO_API_URL must be an address such as https://llm.example.com, other letters in their xn-- form, not $$KAESO_API_URL" >&2; exit 1 ;;
           esac
           for name in $$(printf %s "$$KAESO_DOMAIN" | tr , ' '); do
             [ "$$(host "$$name")" != "$$api" ] || { echo "Take $$api out of KAESO_DOMAIN: Kaeso serves KAESO_API_URL by itself" >&2; exit 1; }
           done
           port="$$(printf %s "$$first" | sed -nE 's#.*:([0-9]+)$$#\1#p')"
-          scheme=https
-          [ -s /site/tls.caddy ] || scheme=http
-          printf '%s://%s%s {\n\timport model-api\n}\n' "$$scheme" "$$api" "$${port:+:$$port}" > /site/api.caddy
+          # A site for plain HTTP may serve every name, the hostname with its final dot too, which
+          # Caddy takes for another one.
+          site="https://$$api$${port:+:$$port}"
+          [ -s /site/tls.caddy ] || site="http://$$api$${port:+:$$port}, http://$$api.$${port:+:$$port}"
+          printf '%s {\n\timport model-api\n}\n' "$$site" > /site/api.caddy
         fi
         exec chown -R 65532:65532 /data /config
     environment:
@@ -123,7 +125,7 @@ services:
     environment:
       KAESO_PUBLIC_URL: ${KAESO_PUBLIC_URL:-https://${KAESO_DOMAIN:?set KAESO_DOMAIN in .env}}
       KAESO_API_URL: ${KAESO_API_URL:-}
-      KAESO_PUBLIC_URL_SERVES_API: ${KAESO_PUBLIC_URL_SERVES_API:-true}
+      KAESO_PUBLIC_URL_SERVES_API: ${KAESO_PUBLIC_URL_SERVES_API:-}
       KAESO_POSTGRES_URL: postgres://kaeso:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/kaeso
       KAESO_CLICKHOUSE_URL: ${KAESO_CLICKHOUSE_URL-http://kaeso:${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env}@clickhouse:8123}
       KAESO_VALKEY_URL: redis://:${VALKEY_PASSWORD:?set VALKEY_PASSWORD in .env}@valkey:6379

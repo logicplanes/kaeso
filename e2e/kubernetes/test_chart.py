@@ -218,6 +218,17 @@ def test_the_api_host_has_annotations_and_a_certificate_of_its_own():
     assert route["spec"]["parentRefs"] == [{"name": "apps"}]
 
 
+@pytest.mark.parametrize("language", ["en", "de", "zh-CN"])
+def test_the_chart_takes_the_values_the_docs_show_for_a_separate_hostname(language, tmp_path):
+    page = (ROOT / "apps" / "docs" / "content" / language / "self-hosting" / "domains-and-tls.md").read_text()
+    [shown] = re.findall(r'```yaml title="values.yaml"\n(.*?)```', page, re.S)
+    (tmp_path / "values.yaml").write_text(shown)
+    docs = render(*STORES, "--values", str(tmp_path / "values.yaml"))
+    assert one(docs, "Ingress", "kaeso-api")["spec"]["tls"][0]["secretName"] == "llm-example-com-tls"
+    assert any("auth-url" in name for name in one(docs, "Ingress", "kaeso")["metadata"]["annotations"])
+    assert not one(docs, "Ingress", "kaeso-api")["metadata"]["annotations"]
+
+
 def test_without_an_api_url_nothing_changes(default):
     names = [(d["kind"], d["metadata"]["name"]) for d in default]
     assert ("Ingress", "kaeso-api") not in names
@@ -235,6 +246,8 @@ def test_public_url_stops_serving_the_model_api_only_beside_an_api_url():
     assert "set apiUrl, such as https://llm.example.com" in refused(*base, "--set", "publicUrlServesApi=false")
     for where in ("gateway.env.KAESO_API_URL=https://llm.example.com", "gateway.config.api_url=https://llm.example.com"):
         assert "set apiUrl instead" in refused(*base, "--set", where)
+    for where in ("gateway.env.KAESO_PUBLIC_URL_SERVES_API=false", "gateway.config.public_url_serves_api=false"):
+        assert "set publicUrlServesApi instead" in refused(*base, "--set", where)
     for url in ("http://llm.example.com", "https://llm.example.com/v1", "https://ada@llm.example.com", "llm.example.com"):
         assert "apiUrl" in refused(*base, "--set", f"apiUrl={url}"), url
 

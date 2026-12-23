@@ -14,12 +14,7 @@ pub struct Override {
 // What would win over the user's settings for `tool` when it runs in `here`, the repository or
 // folder the command runs in. Settings that point at this same instance aren't named, nor files
 // kaeso can't read, which are the tool's to complain about.
-pub fn overrides(
-    tool: Tool,
-    layout: &Layout,
-    here: Option<&Path>,
-    origins: &[&str],
-) -> Vec<Override> {
+pub fn overrides(tool: Tool, layout: &Layout, here: Option<&Path>, origin: &str) -> Vec<Override> {
     let mut found = Vec::new();
     match tool {
         Tool::ClaudeCode => {
@@ -33,7 +28,7 @@ pub fn overrides(
                 .unwrap_or_default();
             files.extend(layout.managed_file(Tool::ClaudeCode));
             for file in files {
-                claude(&file, origins, &mut found);
+                claude(&file, origin, &mut found);
             }
         }
         Tool::Codex => {
@@ -41,7 +36,7 @@ pub fn overrides(
             if let Some(r) = here {
                 let path = r.join(".codex").join("config.toml");
                 if let Some(repo) = toml(&path) {
-                    codex(&path, &repo, user.as_ref(), origins, &mut found);
+                    codex(&path, &repo, user.as_ref(), origin, &mut found);
                 }
             }
         }
@@ -56,7 +51,7 @@ pub fn overrides(
                     r.join(".opencode").join("opencode.json"),
                     r.join(".opencode").join("opencode.jsonc"),
                 ] {
-                    opencode(&file, user.as_ref(), origins, &mut found);
+                    opencode(&file, user.as_ref(), origin, &mut found);
                 }
             }
         }
@@ -82,7 +77,7 @@ pub fn overrides(
         codex_profile(
             &layout.codex_dir().join("config.toml"),
             &user,
-            origins,
+            origin,
             &mut profile,
         );
         found.splice(0..0, profile);
@@ -102,14 +97,14 @@ fn note(found: &mut Vec<Override>, file: &Path, setting: &str) {
     });
 }
 
-fn claude(path: &Path, origins: &[&str], found: &mut Vec<Override>) {
+fn claude(path: &Path, origin: &str, found: &mut Vec<Override>) {
     let Some(file) = json(path) else {
         return;
     };
     let root = file.root();
     if let Ok(Some(env)) = root.existing_object("env") {
         if let Ok(Some(url)) = env.string("ANTHROPIC_BASE_URL")
-            && !crate::same_instance(&url, origins)
+            && !crate::same_instance(&url, &[origin])
         {
             note(found, path, "env.ANTHROPIC_BASE_URL");
         }
@@ -139,11 +134,7 @@ fn toml(path: &Path) -> Option<toml_edit::DocumentMut> {
 
 // Whether Codex's provider `name` sends to this instance: its `base_url` in the first file
 // that defines it, or, defined nowhere, the `kaeso` provider kaeso setup writes.
-fn codex_points_here(
-    name: &str,
-    docs: &[Option<&toml_edit::DocumentMut>],
-    origins: &[&str],
-) -> bool {
+fn codex_points_here(name: &str, docs: &[Option<&toml_edit::DocumentMut>], origin: &str) -> bool {
     let defined = docs.iter().flatten().find_map(|d| {
         d.get("model_providers").and_then(|p| p.get(name)).map(|p| {
             p.get("base_url")
@@ -152,7 +143,7 @@ fn codex_points_here(
         })
     });
     match defined {
-        Some(url) => url.is_some_and(|u| crate::same_instance(&u, origins)),
+        Some(url) => url.is_some_and(|u| crate::same_instance(&u, &[origin])),
         None => name == crate::codex::PROVIDER,
     }
 }
@@ -161,18 +152,18 @@ fn codex(
     path: &Path,
     repo: &toml_edit::DocumentMut,
     user: Option<&toml_edit::DocumentMut>,
-    origins: &[&str],
+    origin: &str,
     found: &mut Vec<Override>,
 ) {
     if let Some(p) = repo.get("model_provider").and_then(toml_edit::Item::as_str)
-        && !codex_points_here(p, &[Some(repo), user], origins)
+        && !codex_points_here(p, &[Some(repo), user], origin)
     {
         note(found, path, "model_provider");
     }
     let ours = repo
         .get("model_providers")
         .and_then(|p| p.get(crate::codex::PROVIDER));
-    if ours.is_some() && !codex_points_here(crate::codex::PROVIDER, &[Some(repo)], origins) {
+    if ours.is_some() && !codex_points_here(crate::codex::PROVIDER, &[Some(repo)], origin) {
         note(found, path, "model_providers.kaeso");
     }
 }
@@ -181,7 +172,7 @@ fn codex(
 fn codex_profile(
     path: &Path,
     doc: &toml_edit::DocumentMut,
-    origins: &[&str],
+    origin: &str,
     found: &mut Vec<Override>,
 ) {
     let Some(profile) = doc.get("profile").and_then(toml_edit::Item::as_str) else {
@@ -192,13 +183,13 @@ fn codex_profile(
         .and_then(|p| p.get(profile))
         .and_then(|p| p.get("model_provider"))
         .and_then(toml_edit::Item::as_str)
-        && !codex_points_here(p, &[Some(doc)], origins)
+        && !codex_points_here(p, &[Some(doc)], origin)
     {
         note(found, path, &format!("profiles.{profile}.model_provider"));
     }
 }
 
-fn opencode_points_here(name: &str, files: &[Option<&JsonFile>], origins: &[&str]) -> bool {
+fn opencode_points_here(name: &str, files: &[Option<&JsonFile>], origin: &str) -> bool {
     let defined = files.iter().flatten().find_map(|f| {
         let provider = f
             .root()
@@ -217,12 +208,12 @@ fn opencode_points_here(name: &str, files: &[Option<&JsonFile>], origins: &[&str
         )
     });
     match defined {
-        Some(url) => url.is_some_and(|u| crate::same_instance(&u, origins)),
+        Some(url) => url.is_some_and(|u| crate::same_instance(&u, &[origin])),
         None => name == crate::opencode::PROVIDER,
     }
 }
 
-fn opencode(path: &Path, user: Option<&JsonFile>, origins: &[&str], found: &mut Vec<Override>) {
+fn opencode(path: &Path, user: Option<&JsonFile>, origin: &str, found: &mut Vec<Override>) {
     let Some(file) = json(path) else {
         return;
     };
@@ -230,7 +221,7 @@ fn opencode(path: &Path, user: Option<&JsonFile>, origins: &[&str], found: &mut 
     if let Ok(Some(model)) = file.root().string("model")
         && !model
             .split_once('/')
-            .is_some_and(|(p, _)| opencode_points_here(p, &files, origins))
+            .is_some_and(|(p, _)| opencode_points_here(p, &files, origin))
     {
         note(found, path, "model");
     }
@@ -241,7 +232,7 @@ fn opencode(path: &Path, user: Option<&JsonFile>, origins: &[&str], found: &mut 
         .flatten()
         .and_then(|p| p.existing_object(crate::opencode::PROVIDER).ok().flatten())
         .is_some();
-    if ours && !opencode_points_here(crate::opencode::PROVIDER, &[Some(&file)], origins) {
+    if ours && !opencode_points_here(crate::opencode::PROVIDER, &[Some(&file)], origin) {
         note(found, path, "provider.kaeso");
     }
 }
@@ -286,7 +277,7 @@ mod tests {
     use crate::Os;
     use crate::tests_support::temp_home;
 
-    const ORIGIN: &[&str] = &["https://kaeso.example.com"];
+    const ORIGIN: &str = "https://kaeso.example.com";
 
     fn put(path: PathBuf, text: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -374,43 +365,6 @@ mod tests {
             "profile = \"work\"\n[profiles.work]\nmodel_provider = \"mygw\"\n[model_providers.mygw]\nbase_url = \"https://kaeso.example.com/v1\"\n",
         );
         assert!(overrides(Tool::Codex, &layout, None, ORIGIN).is_empty());
-    }
-
-    #[test]
-    fn settings_at_either_address_of_the_instance_are_no_override() {
-        let home = temp_home();
-        let layout = Layout::plain(Os::Linux, &home);
-        let repo = home.join("src/shop");
-        let both = &["https://llm.example.com", "https://kaeso.example.com"][..];
-        for address in ["https://llm.example.com", "https://kaeso.example.com"] {
-            put(
-                repo.join(".codex/config.toml"),
-                &format!(
-                    "model_provider = \"gw\"\n[model_providers.gw]\nbase_url = \"{address}/v1\"\n"
-                ),
-            );
-            put(
-                repo.join("opencode.json"),
-                &format!(
-                    r#"{{"model": "gw/gpt-5.6", "provider": {{"gw": {{"options": {{"baseURL": "{address}/v1"}}}}}}}}"#
-                ),
-            );
-            put(
-                repo.join(".claude/settings.json"),
-                &format!(r#"{{"env": {{"ANTHROPIC_BASE_URL": "{address}"}}}}"#),
-            );
-            for tool in [Tool::Codex, Tool::OpenCode, Tool::ClaudeCode] {
-                assert!(
-                    overrides(tool, &layout, Some(&repo), both).is_empty(),
-                    "{tool:?} {address}"
-                );
-                assert_eq!(
-                    overrides(tool, &layout, Some(&repo), &["https://other.example.com"]).len(),
-                    1,
-                    "{tool:?} {address}"
-                );
-            }
-        }
     }
 
     #[test]

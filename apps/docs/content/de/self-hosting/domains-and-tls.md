@@ -14,7 +14,7 @@ Legen Sie die Domain vor dem ersten Start in der `.env` fest:
 KAESO_DOMAIN=kaeso.example.com
 ```
 
-Die öffentliche URL ist `https://` und die Domain. Einrichtungslinks, E-Mails und die Codebeispiele der Konsole verwenden sie.
+Die öffentliche URL ist `https://` und die Domain. Einrichtungslinks und E-Mails verwenden sie, ebenso die Codebeispiele der Konsole, solange die Modell-API keinen eigenen Hostnamen hat.
 
 Weil Konsole und APIs denselben Origin teilen, gibt es keinen Cross-Origin-Verkehr einzurichten. Nur Web-Apps auf anderen Origins, die die Modell-API aus dem Browser aufrufen, brauchen [`KAESO_CORS_ALLOWED_ORIGINS`](configuration.md#browser-apps).
 
@@ -145,7 +145,7 @@ Caddy bezieht für den Hostnamen ein eigenes Zertifikat und beantwortet dort die
 
 `apiUrl` legt für die drei Pfade ein zweites Ingress an, und eine zweite HTTPRoute, wenn Sie eine nutzen:
 
-```yaml
+```yaml title="values.yaml"
 publicUrl: https://kaeso.example.com
 apiUrl: https://llm.example.com
 ingress:
@@ -181,6 +181,7 @@ server {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
     proxy_buffering off;
+    proxy_read_timeout 1h;
   }
 
   location / {
@@ -198,6 +199,8 @@ Stellen Sie den Proxy mit Anmeldung dann nur vor `kaeso.example.com`. Diese Aufr
 | `/ingest/` | Coding-Tools, die an eine Quelle melden |
 
 Lassen Sie nur den Proxy mit Anmeldung den Hostnamen der Konsole erreichen, mit einem Tunnel oder einer Firewall. Wer Ihren Server direkt erreicht, kann diesen Hostnamen selbst in eine Anfrage schreiben.
+
+Die [Plattformvorlagen](platforms/index.md#einstellungen-des-edge) mit `kaeso-edge` brauchen `KAESO_API_URL` und `KAESO_PUBLIC_URL` auch am Edge und den neuen Hostnamen als zweite Domain des Edge. Ohne sie zeigt der Edge dort die Seiten der Konsole.
 
 ### Apps umziehen
 

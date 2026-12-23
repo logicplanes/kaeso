@@ -88,7 +88,7 @@ def test_the_model_apis_own_address_reaches_the_gateway_and_caddy():
     for service in ("caddy-init", "caddy", "gateway"):
         assert unset[service]["environment"]["KAESO_API_URL"] == "", service
         assert set_up[service]["environment"]["KAESO_API_URL"] == "https://llm.example.com", f"a change of it starts {service} again"
-    assert unset["gateway"]["environment"]["KAESO_PUBLIC_URL_SERVES_API"] == "true"
+    assert unset["gateway"]["environment"]["KAESO_PUBLIC_URL_SERVES_API"] == "", "empty leaves it to the configuration file"
     assert set_up["gateway"]["environment"]["KAESO_PUBLIC_URL_SERVES_API"] == "false"
 
 
