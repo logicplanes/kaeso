@@ -18,6 +18,22 @@ use super::updater::{self, Job};
 const POSTGRES: &str = "SELECT max(version) FROM _sqlx_migrations";
 const CLICKHOUSE: &str = r#"clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --database "$CLICKHOUSE_DB" --query "SELECT max(version) FROM kaeso_migrations""#;
 const ANSWERS_WITHIN: u32 = 60;
+// What a gateway says that stops on data of a later release.
+const NEWER_DATA: &str = "migrated by a newer version of Kaeso";
+
+pub(super) async fn refuses_its_data(install: &Install) -> bool {
+    let log = [
+        "compose",
+        "logs",
+        "--no-log-prefix",
+        "--tail",
+        "15",
+        manage::GATEWAY,
+    ];
+    docker::run(Some(&install.dir), log)
+        .await
+        .is_ok_and(|ran| ran.all().contains(NEWER_DATA))
+}
 
 fn parsed(version: Option<String>) -> Option<Version> {
     Version::parse(&version?).ok()
@@ -174,9 +190,18 @@ pub(super) async fn beyond(
         return Ok(None);
     }
     let started = parsed(manage::started_version(&services));
-    let recorded = job
-        .filter(|job| job.may_have_migrated())
-        .and_then(|job| Version::parse(&job.to).ok());
+    // An update that something cut short may have ended at a step before its gateway ran, while
+    // the gateway that is left says that it did.
+    let recorded = match job.and_then(|job| Some((job, Version::parse(&job.to).ok()?))) {
+        Some((job, to))
+            if to > *than
+                && (job.may_have_migrated()
+                    || (started.is_some() && refuses_its_data(install).await)) =>
+        {
+            Some(to)
+        }
+        _ => None,
+    };
     let Some(later) = started
         .into_iter()
         .chain(recorded)

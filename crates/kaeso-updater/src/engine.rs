@@ -25,6 +25,8 @@ const PREVIOUS_SUFFIX: &str = "-previous";
 const STEADY_POLLS: u32 = 3;
 const MAINTENANCE_TRIES: u32 = 10;
 const CLEANUP_TRIES: u32 = 3;
+const REMOVED_TRIES: u32 = 3;
+const REMOVED: &str = "was removed by another command, such as `docker compose up -d`";
 const DETAIL_LINES: usize = 4;
 const NEVER_STARTED: &str = "0001-01-01";
 
@@ -84,6 +86,21 @@ struct Settled {
     job: String,
     task: String,
     code: Option<i64>,
+}
+
+// The release the gateway runs.
+fn running(targets: &[Target]) -> Result<Version, Failure> {
+    targets
+        .iter()
+        .find(|t| t.service == Service::Gateway)
+        .and_then(|t| clone::version_of(&t.old_image))
+        .and_then(|v| Version::parse(v).ok())
+        .ok_or_else(|| {
+            fail(
+                Reason::ServicesNotFound,
+                "the running gateway's image names no version",
+            )
+        })
 }
 
 fn docker_error(e: crate::docker::DockerError) -> Failure {
@@ -289,34 +306,105 @@ impl Engine {
                     return self.roll_back(f).await;
                 }
             }
-            let (timeout, patient) = match service {
-                Service::Gateway => {
-                    self.step(Step::Migrating);
-                    (self.settings.gateway_timeout, true)
-                }
-                _ => (self.settings.console_timeout, false),
-            };
+            if service == Service::Gateway {
+                self.step(Step::Migrating);
+            }
             for target in &group {
-                let new_id = match self.launch(target).await {
-                    Ok(id) => id,
-                    Err(f) => return self.roll_back(f).await,
-                };
-                if let Err(why) = self.healthy(&new_id, timeout, patient, 0).await {
-                    let which = if group.len() > 1 {
-                        format!(" ({})", target.name)
-                    } else {
-                        String::new()
-                    };
-                    let f = fail(
-                        Reason::Unhealthy,
-                        format!("the new {} {why}{which}", service.as_str()),
-                    );
+                if let Err(f) = self.bring_up(target, group.len() > 1).await {
                     return self.roll_back(f).await;
                 }
             }
         }
+        if let Err(f) = self.put_back(&prepared.targets).await {
+            return self.roll_back(f).await;
+        }
         self.step(Step::Online);
         self.finish(&prepared.from, &to, false).await;
+    }
+
+    async fn is_gone(&self, id: &str) -> bool {
+        self.docker.inspect(id).await.is_err_and(|e| e.is_missing())
+    }
+
+    async fn new_is_gone(&self, name: &str) -> bool {
+        let saved = self.snapshot().map(|s| s.switched).unwrap_or_default();
+        let new_id = saved.into_iter().find(|w| w.name == name);
+        match new_id.and_then(|w| w.new_id) {
+            Some(id) => self.is_gone(&id).await,
+            None => false,
+        }
+    }
+
+    // One that another command removed meanwhile is left to `put_back`.
+    async fn bring_up(&self, t: &Target, several: bool) -> Result<(), Failure> {
+        let (timeout, patient) = match t.service {
+            Service::Gateway => (self.settings.gateway_timeout, true),
+            _ => (self.settings.console_timeout, false),
+        };
+        let ended = match self.launch(t).await {
+            Ok(new_id) => self
+                .healthy(&new_id, timeout, patient, 0)
+                .await
+                .map_err(|why| {
+                    let which = if several {
+                        format!(" ({})", t.name)
+                    } else {
+                        String::new()
+                    };
+                    let service = t.service.as_str();
+                    fail(Reason::Unhealthy, format!("the new {service} {why}{which}"))
+                }),
+            Err(f) => Err(f),
+        };
+        match ended {
+            Err(_) if self.new_is_gone(&t.name).await => Ok(()),
+            ended => ended,
+        }
+    }
+
+    // `docker compose up -d` by hand still reads the compose.yaml from before the update. Of a
+    // service's two containers it keeps and starts the previous one, which fits that file, and
+    // removes the new one. Going on would then remove the last container of the service.
+    async fn put_back(&self, targets: &[Target]) -> Result<(), Failure> {
+        for tries in 0..=REMOVED_TRIES {
+            let mut gone = Vec::new();
+            let saved = self.snapshot().map(|s| s.switched).unwrap_or_default();
+            for t in targets {
+                if self.new_is_gone(&t.name).await
+                    && let Some(w) = saved.iter().find(|w| w.name == t.name)
+                {
+                    gone.push((t, w));
+                }
+            }
+            let Some((first, _)) = gone.first() else {
+                return Ok(());
+            };
+            if tries == REMOVED_TRIES {
+                let service = first.service.as_str();
+                return Err(fail(
+                    Reason::Unhealthy,
+                    format!("the new {service} {REMOVED}, {REMOVED_TRIES} times"),
+                ));
+            }
+            for (t, w) in &gone {
+                tracing::warn!(container = %t.name, "the new container {REMOVED}; it is put back");
+                let seconds = w.stop_seconds.unwrap_or(self.settings.stop_seconds);
+                match self.docker.stop(&t.id, seconds).await {
+                    Err(e) if !e.is_missing() => return Err(docker_error(e)),
+                    _ => {}
+                }
+                if let Some(project) = self.snapshot().and_then(|s| s.project) {
+                    self.remove_strays(&project, w)
+                        .await
+                        .map_err(|why| fail(Reason::DockerUnavailable, why))?;
+                }
+                self.set_phase(&t.name, Phase::Creating, None)?;
+            }
+            for (t, _) in &gone {
+                self.bring_up(t, gone.len() > 1).await?;
+            }
+        }
+        Ok(())
     }
 
     fn write_compose(
@@ -486,21 +574,7 @@ impl Engine {
         }
         let project = self.project().await?;
         self.update(|s| s.project = Some(project.clone()));
-        let mut targets = Vec::new();
-        for service in ORDER {
-            targets.extend(self.targets(&project, service, &manifest).await?);
-        }
-        let from = targets
-            .iter()
-            .find(|t| t.service == Service::Gateway)
-            .and_then(|t| clone::version_of(&t.old_image))
-            .and_then(|v| Version::parse(v).ok())
-            .ok_or_else(|| {
-                fail(
-                    Reason::ServicesNotFound,
-                    "the running gateway's image names no version",
-                )
-            })?;
+        let from = running(&self.all_targets(&project, &manifest).await?)?;
         self.update(|s| s.job.from = from.to_string());
         if *to <= from {
             return Err(fail(Reason::NotNewer, format!("{from} runs already")));
@@ -539,6 +613,7 @@ impl Engine {
         }
         self.update(|s| s.images = images.clone());
         self.step(Step::Downloading);
+        let mut pulled = Vec::new();
         for image in &images {
             self.docker
                 .pull(image)
@@ -562,7 +637,20 @@ impl Engine {
                     format!("{} says it is {says}, not {to}", image.reference()),
                 ));
             }
-            for t in targets.iter_mut().filter(|t| t.image == *image) {
+            pulled.push((image, local));
+        }
+        // They may have been recreated while the images came, as `docker compose up -d` does after
+        // a change in .env.
+        let mut targets = self.all_targets(&project, &manifest).await?;
+        let still = running(&targets)?;
+        if still != from {
+            return Err(fail(
+                Reason::ServicesNotFound,
+                format!("{still} took the place of {from} while the images were downloaded"),
+            ));
+        }
+        for t in &mut targets {
+            if let Some((_, local)) = pulled.iter().find(|(image, _)| **image == t.image) {
                 t.new_image = local.clone();
             }
         }
@@ -607,6 +695,18 @@ impl Engine {
                     "the updater does not run in a Compose project",
                 )
             })
+    }
+
+    async fn all_targets(
+        &self,
+        project: &str,
+        manifest: &Manifest,
+    ) -> Result<Vec<Target>, Failure> {
+        let mut targets = Vec::new();
+        for service in ORDER {
+            targets.extend(self.targets(project, service, manifest).await?);
+        }
+        Ok(targets)
     }
 
     async fn targets(
@@ -894,6 +994,7 @@ impl Engine {
                         }
                     }
                 }
+                Err(e) if e.is_missing() => return Err(REMOVED.into()),
                 Err(e) => tracing::debug!(error = %e, "cannot inspect the new container yet"),
             }
             tokio::time::sleep(self.settings.poll).await;
@@ -1084,6 +1185,18 @@ impl Engine {
         } else {
             None
         };
+        if let Some(w) = &gateway
+            && self.new_is_gone(&w.name).await
+        {
+            let detail = format!(
+                "{}; the new gateway may have migrated the database, so the previous release wasn't put back: run the installer again, or `kaeso up`",
+                failure.detail
+            );
+            let reason = Reason::Migrated;
+            return self
+                .end(JobState::NeedsAttention, Some(Failure { reason, detail }))
+                .await;
+        }
         if let Some(w) = gateway {
             let kept: Vec<String> = saved
                 .switched

@@ -709,19 +709,24 @@ wait_for_update() {
     waited_to="$job_to"
     waited_step=
     well_at="$now"
-    say "The updater is installing Kaeso $job_to right now, which takes a minute or two; waiting until it is done"
+    say "The updater is installing Kaeso $job_to right now; waiting until it is done"
   fi
   if [ "$waited_step" != "$step" ]; then
     waited_step="$step"
     step_at="$now"
+    told_at="$now"
     case "$step" in
-      verifying) echo "Updater: checking the release" ;;
-      downloading) echo "Updater: downloading the images" ;;
-      switching) echo "Updater: switching to the new version" ;;
-      migrating) echo "Updater: updating the database" ;;
-      replacing) echo "Updater: replacing itself" ;;
-      *) echo "Updater: finishing" ;;
+      verifying) doing="checking the release" ;;
+      downloading) doing="downloading the images" ;;
+      switching) doing="switching to the new version" ;;
+      migrating) doing="updating the database" ;;
+      replacing) doing="replacing itself" ;;
+      *) doing=finishing ;;
     esac
+    echo "Updater: $doing"
+  elif [ $((now - told_at)) -ge 60 ]; then
+    told_at="$now"
+    echo "Updater: $doing, for $(((now - step_at) / 60)) min now"
   fi
   if [ -n "$updater_well" ] || [ "$step" = replacing ]; then well_at="$now"; fi
   [ $((now - step_at)) -lt 5400 ] && [ $((now - well_at)) -lt 120 ] || return 1
@@ -872,14 +877,18 @@ EOF
   # Its new gateway may have run: that is the step it starts in. One the updater rolled back never did.
   recorded_state="$(recorded state)"
   case "$record" in *'"set_aside":true'*) recorded_state=set_aside ;; esac
-  # One that succeeded wrote compose.yaml, too, unless it gives a reason: a person put an older one back since.
-  [ "$recorded_state" != succeeded ] || [ -n "$(recorded reason)" ] || recorded_to=
+  may_be="$recorded_to"
   case "$(recorded step) $recorded_state" in
     *" failed" | *" rolled_back") recorded_to= ;;
     "migrating "* | "online "*) ;;
     *) recorded_to= ;;
   esac
   case "$record" in *'"migrates":false'*) recorded_to= ;; esac
+  # One that succeeded wrote compose.yaml, too, unless it gives a reason: a person put an older one back since.
+  [ "$recorded_state" != succeeded ] || [ -n "$(recorded reason)" ] || recorded_to=
+  # An update that something cut short may have ended at a step before its gateway ran, while the gateway that is left
+  # says that it did.
+  if [ -z "$recorded_to" ] && [ -n "$listed" ] && refuses_its_data; then recorded_to="$may_be"; fi
   if [ -n "$recorded_to" ] && newer "$recorded_to" "$1" && { [ -z "$candidate" ] || newer "$recorded_to" "$candidate"; }; then
     candidate="$recorded_to"
   fi
@@ -894,6 +903,8 @@ EOF
     in_updater_files 'cd /state && sed "s/\"set_aside\": true, //" job.json >set-aside.json && mv set-aside.json job.json' >/dev/null || true
   fi
 }
+
+refuses_its_data() { docker compose logs --no-log-prefix --tail 15 gateway </dev/null 2>&1 | grep -q 'migrated by a newer version of Kaeso'; }
 
 # Whether $2, a later release than $1, changed the databases: the last migration they ran, and the last one $1 knows.
 # PostgreSQL decides, since a gateway doesn't start on newer data there. On newer data in ClickHouse it runs without
@@ -1524,7 +1535,7 @@ explain_failure() {
     printf '\n%s, the last lines of its log:\n' "$service" >&2
     docker compose logs --no-log-prefix --tail 15 "$service" </dev/null >&2 || true
   done
-  if docker compose logs --no-log-prefix --tail 15 gateway </dev/null 2>&1 | grep -q 'migrated by a newer version of Kaeso'; then
+  if refuses_its_data; then
     fail "Kaeso didn't start: a newer release changed its database already, and an older one can't run on it. Run the installer again with --update, which brings Kaeso to the newest release."
   fi
   [ -z "$updated" ] || note "The compose.yaml of $updated is in compose.yaml.previous. Going back to it needs the database backup from before the update: https://docs.kaeso.app/self-hosting/upgrades#downgrade"

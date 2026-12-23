@@ -21,7 +21,7 @@ For a server that others reach under a domain, use [the installer](../self-hosti
 
 ## Start Kaeso
 
-1. Run `kaeso up`. The first run downloads Kaeso's images and takes a few minutes.
+1. Run `kaeso up`. The first run downloads Kaeso's images and takes a few minutes. When the start takes longer, the command says what it waits for, such as the databases or the gateway, and for how long already.
 2. The command prints `Kaeso "local" runs at http://localhost:8080.` and opens the setup link in your browser.
 3. Create the first user on the page that opens.
 

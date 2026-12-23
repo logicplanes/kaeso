@@ -114,6 +114,103 @@ async fn a_gateway_unhealthy_while_it_migrates_is_waited_for() {
     assert_eq!(world.running("kaeso-gateway-1").image, "sha256:new-gateway");
 }
 
+// The gateway stops before the new one starts, so none of an earlier release runs on a database
+// that is being migrated for longer than it takes to notice.
+#[tokio::test]
+async fn an_update_puts_back_what_docker_compose_up_by_hand_removed() {
+    for (name, by_hand) in [
+        ("hand-console", vec![("console", 1)]),
+        ("hand-gateway", vec![("gateway", 1)]),
+        ("hand-twice", vec![("console", 1), ("gateway", 2)]),
+    ] {
+        let mut daemon = Daemon::install();
+        daemon.up_by_hand = by_hand.into_iter().collect();
+        let started = std::time::Instant::now();
+        let world = World::with(
+            fresh(name),
+            daemon,
+            migrating_releases(),
+            Verifier::default(),
+        )
+        .await;
+        let job = update(&world, TO).await;
+        assert_eq!(job.state, JobState::Succeeded, "{name}: {job:?}");
+        assert_eq!(
+            world.names(),
+            ["kaeso-console-1", "kaeso-gateway-1", "kaeso-updater-1"],
+            "{name}"
+        );
+        for service in ["gateway", "console"] {
+            let c = world.running(&format!("kaeso-{service}-1"));
+            assert_eq!(c.image, format!("sha256:new-{service}"), "{name}");
+        }
+        assert_eq!(world.compose(), release_compose(TO));
+        assert!(!world.maintenance());
+        assert!(
+            started.elapsed().as_secs() < 5,
+            "it doesn't wait for what is gone"
+        );
+    }
+}
+
+#[tokio::test]
+async fn containers_that_keep_being_removed_end_the_update_with_the_reason() {
+    let mut daemon = Daemon::install();
+    daemon.up_by_hand = [("console", 50)].into_iter().collect();
+    let world = World::new("hand-forever", daemon, Verifier::default()).await;
+    let job = update(&world, TO).await;
+    assert_eq!(job.state, JobState::RolledBack, "{job:?}");
+    let detail = job.detail.unwrap();
+    assert!(
+        detail.contains(
+            "the new console was removed by another command, such as `docker compose up -d`"
+        ),
+        "{detail}"
+    );
+    assert_eq!(world.running("kaeso-console-1").image, "sha256:old-console");
+    assert_eq!(world.running("kaeso-gateway-1").image, "sha256:old-gateway");
+}
+
+#[tokio::test]
+async fn a_gateway_that_keeps_being_removed_after_it_may_have_migrated_is_left_for_a_person() {
+    let mut daemon = Daemon::install();
+    daemon.up_by_hand = [("gateway", 50)].into_iter().collect();
+    let dir = fresh("hand-migrated");
+    let world = World::with(dir, daemon, migrating_releases(), Verifier::default()).await;
+    let job = update(&world, TO).await;
+    assert_eq!(job.state, JobState::NeedsAttention, "{job:?}");
+    assert_eq!(job.reason, Some(Reason::Migrated));
+    let detail = job.detail.unwrap();
+    assert!(
+        detail.contains("the new gateway was removed by another command")
+            && detail.contains("run the installer again, or `kaeso up`"),
+        "{detail}"
+    );
+    assert!(
+        !detail.contains("left in place"),
+        "it isn't there: {detail}"
+    );
+}
+
+#[tokio::test]
+async fn containers_recreated_while_the_images_come_are_the_ones_switched() {
+    for service in ["console", "gateway"] {
+        let mut daemon = Daemon::install();
+        daemon.recreated_in_pull = Some(service);
+        let world = World::new(&format!("recreated-{service}"), daemon, Verifier::default()).await;
+        let job = update(&world, TO).await;
+        assert_eq!(job.state, JobState::Succeeded, "{service}: {job:?}");
+        assert_eq!(
+            world.names(),
+            ["kaeso-console-1", "kaeso-gateway-1", "kaeso-updater-1"]
+        );
+        for service in ["gateway", "console"] {
+            let c = world.running(&format!("kaeso-{service}-1"));
+            assert_eq!(c.image, format!("sha256:new-{service}"));
+        }
+    }
+}
+
 fn with_stop_timeout(seconds: u32) -> Daemon {
     let mut daemon = Daemon::install();
     daemon

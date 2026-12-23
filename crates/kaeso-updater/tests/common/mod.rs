@@ -115,6 +115,11 @@ pub struct Daemon {
     pub ran: Vec<(String, String)>,
     pub replace_saw: Option<String>,
     pub next_runner: u32,
+    // How often somebody runs `docker compose up -d` right after a new container of the service
+    // started.
+    pub up_by_hand: HashMap<&'static str, u32>,
+    // Somebody does so after a change in .env, while the images are pulled.
+    pub recreated_in_pull: Option<&'static str>,
 }
 
 pub fn runner(job: &str, task: &str, code: Option<i64>) -> Container {
@@ -240,6 +245,33 @@ impl Daemon {
         proxy.mounts = json!([]);
         d.containers.push(proxy);
         d
+    }
+
+    // What Docker Compose does with the compose.yaml from before the update: of a service's
+    // containers it keeps the one that fits the file, `…-previous`, starts it and removes the
+    // other one as one too many.
+    fn compose_up_by_hand(&mut self) {
+        for service in ["gateway", "console"] {
+            let previous = format!("kaeso-{service}-1-previous");
+            if self.container(&previous).is_none() {
+                continue;
+            }
+            self.containers
+                .retain(|c| c.name != format!("kaeso-{service}-1"));
+            for c in &mut self.containers {
+                if c.name == previous {
+                    c.running = true;
+                }
+            }
+        }
+    }
+
+    fn recreate_by_hand(&mut self, service: &str) {
+        for c in &mut self.containers {
+            if c.name == format!("kaeso-{service}-1") {
+                c.id = format!("{:0<64}", format!("{service}oldagain"));
+            }
+        }
     }
 
     pub fn runners(&self) -> Vec<Container> {
@@ -449,6 +481,9 @@ async fn daemon(
                 )
                     .into_response();
             }
+            if let Some(service) = d.recreated_in_pull.take() {
+                d.recreate_by_hand(service);
+            }
             let name = q["fromImage"].clone();
             let digest = q["tag"].clone();
             let reference = format!("{name}@{digest}");
@@ -645,7 +680,21 @@ async fn daemon(
                     c.running = c.health != Health::Crash;
                     c.started = true;
                     c.inspected = 0;
-                    if c.id.starts_with("new")
+                    let service = c.labels.get("com.docker.compose.service").cloned();
+                    let new = c.id.starts_with("new");
+                    if new
+                        && let Some(left) =
+                            d.up_by_hand.get_mut(service.unwrap_or_default().as_str())
+                        && *left > 0
+                    {
+                        *left -= 1;
+                        d.compose_up_by_hand();
+                        return StatusCode::NO_CONTENT.into_response();
+                    }
+                    let Some(c) = d.find(key) else {
+                        return not_found();
+                    };
+                    if new
                         && fail_start.as_deref()
                             == c.labels
                                 .get("com.docker.compose.service")
