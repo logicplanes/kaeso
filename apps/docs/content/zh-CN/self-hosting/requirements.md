@@ -51,6 +51,7 @@ ClickHouse 于 2026-11-16 重新测量，分别在空闲时以及运行基准测
 | 出站 | `registry-1.docker.io`、`auth.docker.io`、`production.cloudflare.docker.com` | Docker 拉取 PostgreSQL、ClickHouse、Valkey 和更新器套接字代理的镜像 |
 | 出站 | `github.com`、`release-assets.githubusercontent.com` | 手动或由更新器下载版本的 `compose.yaml` 和 `release.json` |
 | 出站 | `api.github.com` | 更新器和 `gh attestation verify` 获取版本的证明 |
+| 出站 | `tmaproduction.blob.core.windows.net` | 更新器和 `gh attestation verify` 获取证明的内容，GitHub 把它们存放在那里。`gh` 必须能访问该主机。如果防火墙阻止访问该主机，更新器会改为就每份证明再向 `api.github.com` 请求一次，GitHub 在 2028 年 3 月 10 日之前支持这种方式 |
 | 出站 | 您的 SMTP 服务器 | 登录链接、邀请、提醒和安全通知（[邮件](email.md)） |
 | 出站 | 您各组织的身份提供商 | 组织连接身份提供商后的单点登录（[登录](sign-in.md)） |
 | 出站 | 您各组织的自定义服务商的基础 URL | 发往它们的请求，直接连接，绝不经过代理（[自定义服务商](configuration.md#自定义服务商)） |
