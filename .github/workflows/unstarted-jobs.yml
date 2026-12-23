@@ -1,0 +1,42 @@
+name: Unstarted jobs
+
+# GitHub ends a job that no machine took within about 15 minutes as cancelled, mostly one for an arm64 Mac, and the run
+# fails although nothing in it did. This starts such jobs again.
+on:
+  # Runs dev's version of this file and of the script, and reads nothing of the run but its number and what GitHub says about it.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: unstarted-jobs-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  start-again:
+    name: Start them again
+    # The queue drops a merge group whose run failed, so starting that again would help nobody.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event != 'merge_group'
+    runs-on: ubuntu-24.04
+    # Longer than the script waits.
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      actions: write # starts the jobs again
+      checks: read # GitHub's reason for ending a job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -o pipefail
+          node scripts/unstarted-jobs.mjs "$RUN" | tee -a "$GITHUB_STEP_SUMMARY"
