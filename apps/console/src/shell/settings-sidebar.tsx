@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Badge, Sidebar, Text } from "@logicplanes/kaeso-ui";
@@ -11,8 +11,11 @@ import { readLast } from "./last";
 import { BackToApp } from "./app-sidebar";
 import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages, type SettingsPage } from "./settings-pages";
 import { useShellParams } from "./params";
+import { useRevealCurrent } from "./reveal-current";
 
 export function SettingsSidebar() {
+  const rows = useRef<HTMLDivElement>(null);
+  useRevealCurrent(rows);
   const params = useShellParams();
   const session = useSession();
   const memberships = useMemberships();
@@ -72,7 +75,7 @@ export function SettingsSidebar() {
         onClear={() => setQuery("")}
         onKeyDown={(e) => e.key === "Enter" && query.trim() && matches[0] && void navigate({ href: matches[0] })}
       />
-      <Sidebar.Content onPointerOver={prefetch} onFocus={prefetch}>
+      <Sidebar.Content ref={rows} onPointerOver={prefetch} onFocus={prefetch}>
         {group(t("shell.account", "Account"), "/settings/account", ownPages)}
         {org && group(orgName, `/settings/orgs/${org}`, orgPages)}
         {session.user.is_instance_admin && group(t("shell.instance", "Instance"), "/settings/instance", INSTANCE_PAGES, trailing)}

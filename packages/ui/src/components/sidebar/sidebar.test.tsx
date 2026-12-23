@@ -45,36 +45,6 @@ describe("Sidebar", () => {
     fireEvent.scroll(content);
     expect(footer).not.toHaveAttribute("data-rows-under");
   });
-  it("brings the current page's row into view when it becomes the current one, and leaves the list where the person scrolls it", async () => {
-    const view = (current: string) => (
-      <Sidebar.Provider>
-        <Sidebar aria-label="Console">
-          <Sidebar.Content data-testid="content">
-            {["Profile", "Updates"].map((name) => (
-              <Sidebar.Item key={name} href={`/${name}`} active={name === current}>
-                {name}
-              </Sidebar.Item>
-            ))}
-          </Sidebar.Content>
-        </Sidebar>
-      </Sidebar.Provider>
-    );
-    const at: Record<string, number> = { Profile: 100, Updates: 900 };
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-      const top = this.matches("[data-testid=content]") ? 60 : (at[this.textContent ?? ""] ?? 0);
-      return new DOMRect(0, top, 200, this.matches("[data-testid=content]") ? 600 : 32);
-    });
-    const { rerender } = render(view("Profile"));
-    const content = screen.getByTestId("content");
-    expect(content.scrollTop).toBe(0);
-    rerender(view("Updates"));
-    await waitFor(() => expect(content.scrollTop).toBe(556));
-    content.scrollTop = 20;
-    rerender(view("Updates"));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(content.scrollTop).toBe(20);
-    vi.restoreAllMocks();
-  });
   it("draws the line under the top at the foot of the search, not under the switcher above it", () => {
     render(
       <Sidebar.Provider shortcut={false}>
