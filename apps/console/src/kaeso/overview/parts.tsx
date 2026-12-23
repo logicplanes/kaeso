@@ -168,7 +168,9 @@ export function useOpenRow(o: Overview, dim: Ranked, failed: boolean): ((id: str
   if (dim === "project") return (id) => void navigate({ href: projectPath(o.org, id) });
   if (!o.project || !o.showErrors) return undefined;
   const logs = `${projectPath(o.org, o.project)}/logs`;
-  const filter = (id: string) =>
-    dim === "model" ? `model=${encodeURIComponent(id.split("/").slice(1).join("/"))}` : new URLSearchParams(keyLogFilter(id)).toString();
+  const filter = (id: string) => {
+    const [provider = "", ...model] = id.split("/");
+    return new URLSearchParams(dim === "model" ? { model: model.join("/"), provider } : keyLogFilter(id)).toString();
+  };
   return (id) => void navigate({ href: `${logs}?${filter(id)}${failed ? "&failed=true" : ""}&${logsRange(o)}` });
 }

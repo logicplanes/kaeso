@@ -198,7 +198,7 @@ describe("the analytics control room", () => {
 
     await user.click(within(cell("Models by tool calls")).getByRole("button", { name: /gpt-5\.4-mini/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-    expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&from=2026-10-01&to=2026-10-14&utc=true");
+    expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&from=2026-10-01&to=2026-10-14&utc=true");
   });
 
   it("names a model by the project's name for it, else by KPMR's, else by its id", async () => {
@@ -299,7 +299,7 @@ describe("the analytics control room", () => {
     expect(within(failing).getAllByRole("button")).toHaveLength(2);
     expect(within(cell("Models by failed requests")).getByRole("link", { name: "Show all 3" })).toBeInTheDocument();
     await user.click(await within(failing).findByRole("button", { name: /gpt-5\.4-mini/ }));
-    await waitFor(() => expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&failed=true&from=2026-10-01&to=2026-10-14&utc=true"));
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&failed=true&from=2026-10-01&to=2026-10-14&utc=true"));
   });
 
   it("says what failed and when answers were slowest, and opens the request logs for each", async () => {
