@@ -4,6 +4,7 @@ import { membershipsQuery, sessionQuery } from "~/auth/session-queries";
 import { loadRouteGates } from "~/auth/route-gates-load";
 import { AppShell } from "~/shell/app-shell";
 import { GatewayUnreachable } from "~/shell/gateway-unreachable";
+import { PagePending } from "~/shell/page-pending-load";
 import { SessionPending } from "~/shell/session-pending-load";
 
 export const Route = createFileRoute("/_app")({
@@ -17,6 +18,8 @@ export const Route = createFileRoute("/_app")({
       const ended = session?.status === "error" && isApiError(session.error) && session.error.type === "authentication";
       await (ended ? context.queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 }) : context.queryClient.ensureQueryData(sessionQuery));
       await memberships;
+      // In before a slow page needs it, and out of the way of the session every page waits for.
+      PagePending.preload().catch(() => undefined);
     } catch (error) {
       if (isApiError(error) && error.type === "authentication") {
         void import("~/auth/user-data").then((m) => m.forgetUserData());

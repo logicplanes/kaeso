@@ -10,11 +10,8 @@ function RoutePending() {
   return useRouterState({ select: (s) => inConsole(s.matches) }) ? <PagePending /> : <SessionPending />;
 }
 
-// The loading page shows after a second; only a page that is slow by then asks for its code, so a quick one doesn't pay for it.
-const SLOW_MS = 400;
-
 export function createAppRouter({ history }: { history?: RouterHistory } = {}) {
-  const router = createRouter({
+  return createRouter({
     routeTree,
     ...(history ? { history } : {}),
     context: { queryClient },
@@ -25,15 +22,6 @@ export function createAppRouter({ history }: { history?: RouterHistory } = {}) {
     scrollRestoration: () => false,
     defaultRemountDeps: ({ params }) => params,
   });
-  let slow: ReturnType<typeof setTimeout> | undefined;
-  router.subscribe("onBeforeLoad", () => {
-    clearTimeout(slow);
-    slow = setTimeout(() => {
-      if (router.state.status === "pending") (inConsole(router.state.matches) ? PagePending : SessionPending).preload().catch(() => undefined);
-    }, SLOW_MS);
-  });
-  router.subscribe("onResolved", () => clearTimeout(slow));
-  return router;
 }
 
 export type AppRouter = ReturnType<typeof createAppRouter>;
