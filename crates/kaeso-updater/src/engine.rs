@@ -269,8 +269,8 @@ impl Engine {
                 );
                 let failure = match failure {
                     Some(f) => Failure {
-                        reason: f.reason,
                         detail: format!("{}; {left}", f.detail),
+                        ..f
                     },
                     None => fail(Reason::StateUnwritable, left),
                 };
@@ -1126,6 +1126,9 @@ impl Engine {
             Err(e) if e.is_missing() => None,
             Err(e) => return Err(e.to_string()),
         };
+        let Some(before) = before else {
+            return self.keep_what_is_there(w, project).await;
+        };
         if let Some(new_id) = &w.new_id {
             let seconds = w.stop_seconds.unwrap_or(self.settings.stop_seconds);
             if let Err(e) = self.docker.stop(new_id, seconds).await {
@@ -1136,9 +1139,6 @@ impl Engine {
                 .await
                 .map_err(|e| e.to_string())?;
         }
-        let Some(before) = before else {
-            return self.keep_recreated(w, project).await;
-        };
         if let Some(project) = project {
             self.remove_strays(project, w).await?;
         }
@@ -1169,24 +1169,31 @@ impl Engine {
         .map_err(|why| format!("the previous {} {why}", w.service.as_str()))
     }
 
-    // `docker compose up -d` made another one of the same release in place of the previous one.
-    async fn keep_recreated(&self, w: &Switched, project: Option<&str>) -> Result<(), String> {
+    // The previous container is gone. `docker compose up -d` may have made another one of its
+    // release in its place; otherwise the new one is the last of its service and stays.
+    async fn keep_what_is_there(&self, w: &Switched, project: Option<&str>) -> Result<(), String> {
         let service = w.service.as_str();
         let listed = match project {
             Some(project) => self.docker.containers(project, service).await,
             None => Ok(Vec::new()),
         };
-        let Some(c) = listed
+        let there = listed
             .map_err(|e| e.to_string())?
             .into_iter()
-            .find(|c| c.name == w.name)
-        else {
+            .find(|c| c.name == w.name);
+        let Some(c) = there else {
             return Err(format!("the previous {service} is gone"));
         };
         self.docker.start(&c.id).await.map_err(|e| e.to_string())?;
         self.healthy(&c.id, self.settings.rollback_timeout, false, u64::MAX)
             .await
-            .map_err(|why| format!("the previous {service} {why}"))
+            .map_err(|why| format!("the previous {service} is gone, and its successor {why}"))?;
+        if w.new_id.as_ref() == Some(&c.id) {
+            return Err(format!(
+                "the previous {service} is gone, so the new one stays"
+            ));
+        }
+        Ok(())
     }
 
     async fn started_gateway(&self, saved: &Saved) -> Option<Switched> {
@@ -1337,10 +1344,7 @@ impl Engine {
             return self
                 .end(
                     JobState::NeedsAttention,
-                    Some(Failure {
-                        reason: Reason::Migrated,
-                        detail,
-                    }),
+                    Some(fail(Reason::Migrated, detail)),
                 )
                 .await;
         }
@@ -1360,10 +1364,10 @@ impl Engine {
         } else {
             self.end(
                 JobState::RollbackFailed,
-                Some(Failure {
-                    reason: failure.reason,
-                    detail: format!("{}{problems}", failure.detail),
-                }),
+                Some(fail(
+                    failure.reason,
+                    format!("{}{problems}", failure.detail),
+                )),
             )
             .await;
         }
@@ -1726,14 +1730,8 @@ impl Engine {
             failure.detail,
             problems.join("; ")
         );
-        self.end(
-            JobState::RollbackFailed,
-            Some(Failure {
-                reason: failure.reason,
-                detail,
-            }),
-        )
-        .await;
+        self.end(JobState::RollbackFailed, Some(fail(failure.reason, detail)))
+            .await;
     }
 
     async fn recover_apply(
@@ -1876,7 +1874,7 @@ impl Engine {
             {
                 return self.roll_back(f).await;
             }
-            let saved = self.snapshot().unwrap_or(saved);
+            let saved = self.snapshot().unwrap_or_else(|| saved.clone());
             let started = self.started_gateway(&saved).await;
             if let Some(new_id) = started.as_ref().and_then(|w| w.new_id.as_deref())
                 && self.healthy_alone(Service::Gateway, new_id).await.is_ok()

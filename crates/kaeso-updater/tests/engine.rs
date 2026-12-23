@@ -185,14 +185,22 @@ async fn containers_that_keep_being_removed_end_the_update_with_the_reason() {
         let name = format!("hand-forever-{how:?}");
         let world = World::new(&name, daemon, Verifier::default()).await;
         let job = update(&world, TO).await;
-        assert_eq!(job.state, JobState::RolledBack, "{job:?}");
-        let detail = job.detail.unwrap();
+        let detail = job.detail.clone().unwrap();
         assert!(
             detail.contains("was removed by another command, such as `docker compose up -d`"),
             "{detail}"
         );
         assert_eq!(world.running("kaeso-console-1").image, "sha256:old-console");
-        assert_eq!(world.running("kaeso-gateway-1").image, "sha256:old-gateway");
+        let gateway = world.running("kaeso-gateway-1").image;
+        if how == ByHand::MakesAnother {
+            // Nothing of the earlier release is left for the gateway.
+            assert_eq!(job.state, JobState::RollbackFailed, "{job:?}");
+            assert!(detail.contains("so the new one stays"), "{detail}");
+            assert_eq!(gateway, "sha256:new-gateway");
+        } else {
+            assert_eq!(job.state, JobState::RolledBack, "{job:?}");
+            assert_eq!(gateway, "sha256:old-gateway");
+        }
     }
 }
 

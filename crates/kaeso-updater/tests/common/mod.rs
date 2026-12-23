@@ -273,6 +273,16 @@ impl Daemon {
             };
             let old = |c: &Container| of(c) && c.name.ends_with("-previous");
             if !self.containers.iter().any(old) {
+                // Only the new one is there, which doesn't fit the file either.
+                if how == ByHand::MakesAnother {
+                    for c in self.containers.iter_mut().filter(|c| of(c)) {
+                        if c.id.starts_with("new") {
+                            c.id = format!("{:0<64}", format!("{service}oldhand"));
+                            c.image = format!("sha256:old-{service}");
+                            c.running = true;
+                        }
+                    }
+                }
                 continue;
             }
             self.containers.retain(|c| !of(c) || old(c));
