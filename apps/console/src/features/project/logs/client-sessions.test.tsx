@@ -159,6 +159,10 @@ describe("client sessions", () => {
       ["a", 0, undefined],
       ["c", 1, undefined],
     ]);
+    expect(agentRows([clientGroup({ id: null }), clientGroup({ id: null })], 0).map((r) => [r.label, r.depth])).toEqual([
+      ["Main agent", 0],
+      ["Main agent", 0],
+    ]);
   });
 
   it("numbers prompts in the order they were typed and puts the requests of no prompt last, faint and unnumbered", () => {

@@ -5,7 +5,7 @@ import { notifications } from "~/test/fixtures/org";
 import { on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { eventStream, playgroundModel, sse } from "~/test/fixtures/project-logs";
-import { fileRules, userContent } from "./attachments";
+import { fileRules, typesOf, userContent } from "./attachments";
 
 const MODELS = "orgs/:org/projects/:project/playground/models";
 const RESPONSES = "orgs/:org/projects/:project/playground/responses";
@@ -24,6 +24,10 @@ const picker = () => document.querySelector("input[type=file]") as HTMLInputElem
 const png = (name = "dock.png", bytes = 8) => new File([new Uint8Array(bytes)], name, { type: "image/png" });
 
 describe("Playground attachments", () => {
+  it("takes no files for a decision model that reads no images", () => {
+    expect(typesOf(playgroundModel({ mode: "decision" }))).toEqual([]);
+  });
+
   it("sends an image with the prompt, shows it above the prompt and sends it again with the next turn", async () => {
     signedIn();
     on("GET", MODELS, page([vision]));

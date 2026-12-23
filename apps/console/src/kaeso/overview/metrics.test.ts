@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { usageRow } from "~/test/fixtures/org";
 import { moneyIn } from "~/format/currency";
-import { forecast, forecastFrom, formatWith } from "./metrics";
+import { forecast, forecastFrom, formatWith, metricTotal } from "./metrics";
 
 describe("the month's spend forecast", () => {
   it("adds the month so far and projects the last seven days' pace, counting a day without a known cost as nothing", () => {
@@ -51,5 +51,11 @@ describe("a chart's formatter", () => {
   it("writes spend in the organization's currency and counts as numbers", () => {
     expect(formatWith("cost", moneyIn("EUR"))(12.4)).toBe("€12.40");
     expect(formatWith("requests", moneyIn("EUR"))(1200)).toBe("1,200");
+  });
+});
+
+describe("a period's cache hits", () => {
+  it("are zero for a period without requests", () => {
+    expect(metricTotal("cache", [])).toBe(0);
   });
 });

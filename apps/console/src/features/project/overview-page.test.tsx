@@ -88,6 +88,21 @@ describe("the project overview", () => {
     expect(screen.getByRole("link", { name: "Requests per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=7d&metric=requests`);
   });
 
+  it("loads the daily chart again after it failed", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    let fail = true;
+    on("GET", USAGE, () => (fail ? apiError(500, "api_error", "ClickHouse is down.") : { data: [usageRow({ key: "2026-10-14", requests: 40 })] }));
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    const { user } = await renderApp(projectPath());
+    const chart = (await screen.findByText("Couldn't load this chart")).closest("section") as HTMLElement;
+    fail = false;
+    await user.click(within(chart).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText("Couldn't load this chart")).not.toBeInTheDocument());
+    expect(headline()).toHaveTextContent(/^40$/);
+  });
+
   it("still charts the days before when the period itself had no requests", async () => {
     signedIn();
     projectData();

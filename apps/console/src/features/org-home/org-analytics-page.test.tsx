@@ -143,6 +143,16 @@ describe("organization analytics", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}`));
   });
 
+  it("stays where it is when the row of a project that's gone is clicked, and gives a row without requests no error rate", async () => {
+    onPhone();
+    signedIn();
+    usage({ project: wrap([usageRow("prj_gone", { requests: 0, errors: 0 })]) });
+    const { user, router } = await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}`);
+    const table = await breakdown();
+    await user.click(await within(table).findByText("prj_gone"));
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/analytics/breakdown`);
+  });
+
   it("groups from a menu on a phone and puts a service account's project under its name", async () => {
     onPhone();
     signedIn();

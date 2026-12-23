@@ -180,9 +180,10 @@ describe("AnalyticsPage", () => {
   it("falls back to requests when the address asks for a cost the person can't see", async () => {
     signedIn({ projectRights: without("costs.view") });
     projectData();
-    usage({ route: [usageRow({ key: "openai_images::", requests: 2 })] });
+    usage({ route: [usageRow({ key: "openai_images::", requests: 2 }), usageRow({ key: "new_format:new_format:openai", requests: 1 })] });
     await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=route&metric=cost`));
     await waitFor(() => expect(screen.getByRole("list", { name: "Requests by route" })).toHaveTextContent("Images"));
+    expect(screen.getByRole("list", { name: "Requests by route" })).toHaveTextContent("new_format");
     expect(screen.queryByRole("tab", { name: "Cost" })).not.toBeInTheDocument();
   });
 

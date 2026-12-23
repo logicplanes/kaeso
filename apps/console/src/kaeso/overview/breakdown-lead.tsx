@@ -81,7 +81,7 @@ function RankingCell({ o, by, metric, rows }: { o: Overview; by: BreakdownBy; me
           onRetry={rows.onRetry}
           rows={room}
           empty={metric === "errors" ? t("project.overview.noErrors", "No failed requests") : t("kaeso.overview.nothing", "Nothing in this period")}
-          {...(opens ? { onOpen: (key: string) => void navigate({ href: hrefs.get(key) ?? "." }) } : {})}
+          {...(opens ? { onOpen: (key: string) => void navigate({ href: hrefs.get(key) as string }) } : {})}
         />
       </div>
     </DashboardCell>
