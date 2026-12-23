@@ -118,7 +118,7 @@ How long requests and streams in flight may run after a shutdown signal. Those s
 
 `server.header_read_timeout` · text · default `30s`
 
-How long a client may take to send a request's headers, or leave a connection idle between requests; 1s to 10m. It never cuts off a reply in progress.
+How long a client may take to send a request's headers, or leave a connection idle between requests; 1s to 10m. It never cuts off a reply in progress. A proxy or load balancer in front must give up its idle connections first, or it answers a request it just sent on one with 502: keep its idle timeout for the gateway shorter, or raise this above it. The bundled Caddy, `kaeso-edge` and the AWS template are set up that way.
 
 #### `KAESO_SERVER_BODY_READ_TIMEOUT`
 

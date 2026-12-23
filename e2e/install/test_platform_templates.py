@@ -636,6 +636,13 @@ def test_every_template_gives_a_stopping_gateway_the_time_the_compose_package_gi
         assert "termination" not in gateway, "App Platform waits 120 seconds unless told"
 
 
+def test_the_aws_load_balancer_gives_up_an_idle_connection_before_the_gateway_does():
+    aws = (ROOT / "deploy/aws/managed.yaml").read_text()
+    balancer = re.search(r'Key: idle_timeout\.timeout_seconds, Value: "(\d+)"', aws)
+    gateway = re.search(r"Name: KAESO_SERVER_HEADER_READ_TIMEOUT, Value: (\d+)s ", aws)
+    assert balancer and gateway and int(gateway[1]) > int(balancer[1])
+
+
 def test_google_cloud_run_leaves_the_gateway_time_to_record_what_it_cuts_off():
     gcp = (ROOT / "deploy/gcp/managed/main.tf").read_text()
     block = gcp[gcp.index('resource "google_cloud_run_v2_service" "gateway"') : gcp.index('resource "google_cloud_run_v2_service" "console"')]
