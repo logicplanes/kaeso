@@ -6,6 +6,7 @@ import { api, data } from "~/api/client";
 import type { ScimStatus } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
+import { useShownOnce } from "~/kaeso/shown-once";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
@@ -96,15 +97,7 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
         )}
       </SettingsGroup>
       <DialogScope open={!!token}>
-        <Dialog
-          open={!!token}
-          onOpenChange={(o) => !o && setToken(null)}
-          title={t("org.scim.created", "SCIM token created")}
-          description={t("org.scim.createdHint", "Copy it into your identity provider; a replaced token works 24 more hours.")}
-          footer={<Button onClick={() => setToken(null)}>{common.finish()}</Button>}
-        >
-          {token && <SecretReveal secret={token} snippets={false} baseUrl={window.location.origin} />}
-        </Dialog>
+        <TokenDialog token={token} onClose={() => setToken(null)} />
       </DialogScope>
       <AlertDialog
         open={deleting}
@@ -117,5 +110,26 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
         onConfirm={() => remove.mutateAsync()}
       />
     </Section>
+  );
+}
+
+function TokenDialog({ token, onClose }: { token: string | null; onClose: () => void }) {
+  const once = useShownOnce(onClose, {
+    title: t("org.scim.copiedConfirm", "Did you copy the token?"),
+    description: t("org.scim.copiedConfirmHint", "It can't be shown again; without it, replace the token."),
+  });
+  return (
+    <>
+      <Dialog
+        open={!!token}
+        onOpenChange={(o) => !o && once.done()}
+        title={t("org.scim.created", "SCIM token created")}
+        description={t("org.scim.createdHint", "Copy it into your identity provider; a replaced token works 24 more hours.")}
+        footer={<Button onClick={once.done}>{common.finish()}</Button>}
+      >
+        {token && <SecretReveal secret={token} snippets={false} baseUrl={window.location.origin} onCopied={once.onCopied} />}
+      </Dialog>
+      {once.confirm}
+    </>
   );
 }

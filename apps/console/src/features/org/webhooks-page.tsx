@@ -31,6 +31,7 @@ import { webhooksKey, webhooksQuery } from "~/api/queries/webhooks";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { joinList } from "~/format/labels";
+import { useShownOnce } from "~/kaeso/shown-once";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { kindName } from "~/kaeso/notification-kinds";
@@ -265,6 +266,11 @@ function Deliveries({ org, webhook }: { org: string; webhook: string }) {
   );
 }
 
+const secretQuestion = () => ({
+  title: t("org.webhooks.copied", "Did you copy the signing secret?"),
+  description: t("org.webhooks.copiedHint", "It can't be shown again; without it, rotate the webhook's secret."),
+});
+
 function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => void }) {
   const projects = useQuery(orgProjectsQuery(org));
   const [name, setName] = useState("");
@@ -273,6 +279,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
   const [kinds, setKinds] = useState<string[]>(["budget_alerts", "provider_keys"]);
   const [project, setProject] = useState("");
   const [secret, setSecret] = useState<{ name: string; secret: string } | null>(null);
+  const once = useShownOnce(onClose, secretQuestion());
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -291,125 +298,132 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
         description: t("org.webhooks.createdHint", "Copy the signing secret for {name} now; it's shown only once.", {
           name: secret.name,
         }),
-        footer: <Button onClick={onClose}>{common.finish()}</Button>,
-        content: <SecretReveal secret={secret.secret} name={secret.name} snippets={false} baseUrl={window.location.origin} />,
+        footer: <Button onClick={once.done}>{common.finish()}</Button>,
+        content: <SecretReveal secret={secret.secret} name={secret.name} snippets={false} baseUrl={window.location.origin} onCopied={once.onCopied} />,
       }
     : undefined;
   return (
-    <StepDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      result={result}
-      title={t("org.webhooks.add", "Add webhook")}
-      submitLabel={t("org.webhooks.addWebhook", "Add webhook")}
-      submitting={create.isPending}
-      onSubmit={() => name.trim() && url.trim() && kinds.length > 0 && create.mutate()}
-      steps={[
-        {
-          id: "where",
-          title: t("org.webhooks.where", "Where do events go?"),
-          description: t("org.webhooks.whereHint", "An https address, or http to a network this install allows."),
-          blockedReason: !name.trim()
-            ? t("org.webhooks.nameIt", "Give the webhook a name")
-            : !url.trim()
-              ? t("org.webhooks.urlNeeded", "Enter the receiver's URL")
-              : undefined,
-          content: (
-            <div className="flex flex-col gap-16">
-              <Input
-                label={common.name()}
-                placeholder={t("org.webhooks.namePlaceholder", "On-call")}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={100}
-                autoFocus
-              />
-              <Input
-                label={t("org.webhooks.url", "URL")}
-                placeholder={t("org.webhooks.urlPlaceholder", "https://hooks.example.com/kaeso")}
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-              <Select
-                label={t("org.webhooks.format", "Format")}
-                fullWidth
-                value={format}
-                onValueChange={(v) => setFormat(v as WebhookFormat)}
-                options={[
-                  { value: "json", label: t("org.webhooks.formatJsonHint", "JSON: Kaeso's event, for scripts and on-call tools") },
-                  { value: "slack", label: t("org.webhooks.formatSlackHint", "Slack: one line of text, for chat") },
-                ]}
-              />
-            </div>
-          ),
-        },
-        {
-          id: "what",
-          title: t("org.webhooks.what", "What does it receive?"),
-          description: t("org.webhooks.whatHint", "Whatever people chose for their own emails, the webhook gets these."),
-          blockedReason: kinds.length === 0 ? t("org.webhooks.chooseKinds", "Choose at least one notice") : undefined,
-          content: (
-            <div className="flex flex-col gap-16">
-              <Field label={t("org.webhooks.receives", "Receives")}>
-                <CheckboxGroup aria-label={t("org.webhooks.receives", "Receives")} value={kinds} onValueChange={setKinds}>
-                  {WEBHOOK_KINDS.map((k) => (
-                    <Checkbox key={k} value={k} label={kindName(k, k)} />
-                  ))}
-                </CheckboxGroup>
-              </Field>
-              <Select
-                label={t("org.webhooks.project", "Events of")}
-                fullWidth
-                value={project}
-                onValueChange={setProject}
-                options={[
-                  { value: "", label: t("org.webhooks.wholeOrg", "The whole organization") },
-                  ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name })),
-                ]}
-              />
-            </div>
-          ),
-        },
-      ]}
-    />
+    <>
+      <StepDialog
+        open
+        onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
+        result={result}
+        title={t("org.webhooks.add", "Add webhook")}
+        submitLabel={t("org.webhooks.addWebhook", "Add webhook")}
+        submitting={create.isPending}
+        onSubmit={() => name.trim() && url.trim() && kinds.length > 0 && create.mutate()}
+        steps={[
+          {
+            id: "where",
+            title: t("org.webhooks.where", "Where do events go?"),
+            description: t("org.webhooks.whereHint", "An https address, or http to a network this install allows."),
+            blockedReason: !name.trim()
+              ? t("org.webhooks.nameIt", "Give the webhook a name")
+              : !url.trim()
+                ? t("org.webhooks.urlNeeded", "Enter the receiver's URL")
+                : undefined,
+            content: (
+              <div className="flex flex-col gap-16">
+                <Input
+                  label={common.name()}
+                  placeholder={t("org.webhooks.namePlaceholder", "On-call")}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={100}
+                  autoFocus
+                />
+                <Input
+                  label={t("org.webhooks.url", "URL")}
+                  placeholder={t("org.webhooks.urlPlaceholder", "https://hooks.example.com/kaeso")}
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                />
+                <Select
+                  label={t("org.webhooks.format", "Format")}
+                  fullWidth
+                  value={format}
+                  onValueChange={(v) => setFormat(v as WebhookFormat)}
+                  options={[
+                    { value: "json", label: t("org.webhooks.formatJsonHint", "JSON: Kaeso's event, for scripts and on-call tools") },
+                    { value: "slack", label: t("org.webhooks.formatSlackHint", "Slack: one line of text, for chat") },
+                  ]}
+                />
+              </div>
+            ),
+          },
+          {
+            id: "what",
+            title: t("org.webhooks.what", "What does it receive?"),
+            description: t("org.webhooks.whatHint", "Whatever people chose for their own emails, the webhook gets these."),
+            blockedReason: kinds.length === 0 ? t("org.webhooks.chooseKinds", "Choose at least one notice") : undefined,
+            content: (
+              <div className="flex flex-col gap-16">
+                <Field label={t("org.webhooks.receives", "Receives")}>
+                  <CheckboxGroup aria-label={t("org.webhooks.receives", "Receives")} value={kinds} onValueChange={setKinds}>
+                    {WEBHOOK_KINDS.map((k) => (
+                      <Checkbox key={k} value={k} label={kindName(k, k)} />
+                    ))}
+                  </CheckboxGroup>
+                </Field>
+                <Select
+                  label={t("org.webhooks.project", "Events of")}
+                  fullWidth
+                  value={project}
+                  onValueChange={setProject}
+                  options={[
+                    { value: "", label: t("org.webhooks.wholeOrg", "The whole organization") },
+                    ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name })),
+                  ]}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
+      {once.confirm}
+    </>
   );
 }
 
 function RotateDialog({ org, webhook, onClose }: { org: string; webhook: WebhookView; onClose: () => void }) {
   const [secret, setSecret] = useState<string | null>(null);
+  const once = useShownOnce(onClose, secretQuestion());
   const rotate = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/webhooks/{webhook}/secret", { params: { path: { org, webhook: webhook.id } } })),
     invalidates: [webhooksKey(org)],
     onSuccess: (r) => setSecret(r.secret),
   });
   return (
-    <StepDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      result={
-        secret
-          ? {
-              size: "lg",
-              title: t("org.webhooks.rotated", "New signing secret"),
-              description: t("org.webhooks.rotatedHint", "Deliveries are signed with it from now on; update your receiver."),
-              footer: <Button onClick={onClose}>{common.finish()}</Button>,
-              content: <SecretReveal secret={secret} name={webhook.name} snippets={false} baseUrl={window.location.origin} />,
-            }
-          : undefined
-      }
-      title={t("org.webhooks.rotateTitle", "Rotate the secret of {name}", { name: webhook.name })}
-      submitLabel={t("org.webhooks.rotate", "Rotate secret")}
-      submitting={rotate.isPending}
-      onSubmit={() => rotate.mutate()}
-      steps={[
-        {
-          id: "confirm",
-          title: t("org.webhooks.rotateConfirm", "Replace the signing secret?"),
-          description: t("org.webhooks.rotateConfirmHint", "The old secret stops signing at once, so its receiver rejects deliveries until updated."),
-          content: null,
-        },
-      ]}
-    />
+    <>
+      <StepDialog
+        open
+        onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
+        result={
+          secret
+            ? {
+                size: "lg",
+                title: t("org.webhooks.rotated", "New signing secret"),
+                description: t("org.webhooks.rotatedHint", "Deliveries are signed with it from now on; update your receiver."),
+                footer: <Button onClick={once.done}>{common.finish()}</Button>,
+                content: <SecretReveal secret={secret} name={webhook.name} snippets={false} baseUrl={window.location.origin} onCopied={once.onCopied} />,
+              }
+            : undefined
+        }
+        title={t("org.webhooks.rotateTitle", "Rotate the secret of {name}", { name: webhook.name })}
+        submitLabel={t("org.webhooks.rotate", "Rotate secret")}
+        submitting={rotate.isPending}
+        onSubmit={() => rotate.mutate()}
+        steps={[
+          {
+            id: "confirm",
+            title: t("org.webhooks.rotateConfirm", "Replace the signing secret?"),
+            description: t("org.webhooks.rotateConfirmHint", "The old secret stops signing at once, so its receiver rejects deliveries until updated."),
+            content: null,
+          },
+        ]}
+      />
+      {once.confirm}
+    </>
   );
 }
 

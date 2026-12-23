@@ -38,6 +38,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { useSession } from "~/auth/session";
 import { compareNames } from "~/format/collate";
+import { useShownOnce } from "~/kaeso/shown-once";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { SheetLinks } from "~/kaeso/sheet-links";
@@ -45,7 +46,7 @@ import { dayLabel } from "~/format/period";
 import { toast } from "~/shell/toast";
 import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
-import { KEY_PLACEHOLDER, setupSnippets } from "./setup";
+import { KEY_PLACEHOLDER, setupSnippets, sourceKeyQuestion } from "./setup";
 
 const sourcesKey = (org: string, project: string) => ["orgs", org, "projects", project, "sources"];
 
@@ -359,6 +360,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
 
 function RotateDialog({ org, project, source, onClose }: { org: string; project: string; source: ExternalSourceView; onClose: () => void }) {
   const [secret, setSecret] = useState<string | null>(null);
+  const once = useShownOnce(onClose, sourceKeyQuestion());
   const rotate = useApiMutation({
     mutationFn: async () =>
       data(
@@ -370,40 +372,44 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
     onSuccess: (c) => setSecret(c.key),
   });
   return (
-    <StepDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={t("project.sources.rotateTitle", "Give {name} a new key?", { name: source.name })}
-      submitLabel={t("project.sources.rotate", "Give it a new key")}
-      submitting={rotate.isPending}
-      onSubmit={() => rotate.mutate()}
-      result={
-        secret
-          ? {
-              size: "lg",
-              title: t("project.sources.rotated", "New key for {name}", { name: source.name }),
-              description: t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client."),
-              footer: <Button onClick={onClose}>{common.finish()}</Button>,
-              content: (
-                <SecretReveal
-                  secret={secret}
-                  name={source.name}
-                  baseUrl={window.location.origin}
-                  snippets={setupSnippets({ kind: source.kind, ingestUrl: source.ingest_url, secret, content: source.content })}
-                />
-              ),
-            }
-          : undefined
-      }
-      steps={[
-        {
-          id: "confirm",
-          title: t("project.sources.rotateConfirm", "Replace the key"),
-          description: t("project.sources.rotateConfirmHint", "The old key stops at once; events the client sends with it are refused until you update it."),
-          content: <Text tone="secondary">{t("project.sources.rotateNote", "Its logged requests and settings stay as they are.")}</Text>,
-        },
-      ]}
-    />
+    <>
+      <StepDialog
+        open
+        onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
+        title={t("project.sources.rotateTitle", "Give {name} a new key?", { name: source.name })}
+        submitLabel={t("project.sources.rotate", "Give it a new key")}
+        submitting={rotate.isPending}
+        onSubmit={() => rotate.mutate()}
+        result={
+          secret
+            ? {
+                size: "lg",
+                title: t("project.sources.rotated", "New key for {name}", { name: source.name }),
+                description: t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client."),
+                footer: <Button onClick={once.done}>{common.finish()}</Button>,
+                content: (
+                  <SecretReveal
+                    secret={secret}
+                    name={source.name}
+                    baseUrl={window.location.origin}
+                    onCopied={once.onCopied}
+                    snippets={setupSnippets({ kind: source.kind, ingestUrl: source.ingest_url, secret, content: source.content })}
+                  />
+                ),
+              }
+            : undefined
+        }
+        steps={[
+          {
+            id: "confirm",
+            title: t("project.sources.rotateConfirm", "Replace the key"),
+            description: t("project.sources.rotateConfirmHint", "The old key stops at once; events the client sends with it are refused until you update it."),
+            content: <Text tone="secondary">{t("project.sources.rotateNote", "Its logged requests and settings stay as they are.")}</Text>,
+          },
+        ]}
+      />
+      {once.confirm}
+    </>
   );
 }
 

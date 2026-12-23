@@ -32,6 +32,7 @@ import { useOrgPartyName } from "./party";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { lazyReady } from "~/shell/lazy-ready";
+import { useShownOnce } from "~/kaeso/shown-once";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { asKeyState } from "~/features/project/keys/party";
@@ -329,9 +330,10 @@ function platformSnippets(org: string, secret: string): CodeTab[] {
 }
 
 function usePlatformKeyReveal(org: string, created: CreatedKey_OrgKeyView | null, onDone: () => void, heading?: { title: string; description: string }) {
-  const [copied, setCopied] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const done = () => (copied ? onDone() : setConfirm(true));
+  const once = useShownOnce(onDone, {
+    title: t("org.platformKeys.copiedConfirm", "Did you copy the key?"),
+    description: t("org.platformKeys.copiedConfirmHint", "It can't be shown again; without it, create a new key."),
+  });
   const result: StepDialogResult | undefined = created
     ? {
         size: "lg",
@@ -339,33 +341,22 @@ function usePlatformKeyReveal(org: string, created: CreatedKey_OrgKeyView | null
         description:
           heading?.description ??
           t("org.platformKeys.createdHint", "Copy the key for {name} now; it's shown once and Kaeso stores only a hash.", { name: created.name }),
-        footer: <Button onClick={done}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.finish()}</Button>,
         content: (
           <SecretReveal
             secret={created.secret}
             name={created.name}
             baseUrl={window.location.origin}
             snippets={platformSnippets(org, created.secret)}
-            onCopied={() => setCopied(true)}
+            onCopied={once.onCopied}
           />
         ),
       }
     : undefined;
   return {
     result,
-    done,
-    confirm: (
-      <AlertDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        tone="warning"
-        title={t("org.platformKeys.copiedConfirm", "Did you copy the key?")}
-        description={t("org.platformKeys.copiedConfirmHint", "It can't be shown again; without it, create a new key.")}
-        confirmLabel={t("org.platformKeys.closeWithoutCopying", "Close without copying")}
-        cancelLabel={t("org.platformKeys.goBack", "Go back")}
-        onConfirm={onDone}
-      />
-    ),
+    done: once.done,
+    confirm: once.confirm,
   };
 }
 

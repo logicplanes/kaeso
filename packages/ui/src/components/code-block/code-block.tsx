@@ -71,6 +71,7 @@ export interface CodeBlockProps {
   collapseAfter?: number | undefined;
   surface?: keyof typeof KAESO_CODE_BLOCK_VARIANTS.surface | undefined;
   copy?: boolean | undefined;
+  onCopy?: ((code: string) => void) | undefined;
   wrap?: boolean | "phone" | undefined;
   className?: string | undefined;
 }
@@ -88,6 +89,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
     collapseAfter = 24,
     surface = "well",
     copy = true,
+    onCopy,
     wrap = false,
     className,
   },
@@ -236,7 +238,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
             )}
             {copy && (
               <span className="ml-auto shrink-0">
-                <CopyButton value={text} label={t("codeBlock.copy", "Copy code")} />
+                <CopyButton value={text} label={t("codeBlock.copy", "Copy code")} {...(onCopy ? { onCopy } : {})} />
               </span>
             )}
           </div>
@@ -276,7 +278,7 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
       )}
       {copy && !header && (
         <div className="absolute top-10 right-10 opacity-0 transition-control group-hover/code:opacity-100 coarse:opacity-100 focus-within:opacity-100">
-          <CopyButton value={text} label={t("codeBlock.copy", "Copy code")} />
+          <CopyButton value={text} label={t("codeBlock.copy", "Copy code")} {...(onCopy ? { onCopy } : {})} />
         </div>
       )}
     </div>

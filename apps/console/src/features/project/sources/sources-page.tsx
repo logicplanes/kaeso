@@ -33,6 +33,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { compareNames } from "~/format/collate";
+import { useShownOnce } from "~/kaeso/shown-once";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { ScopeTabs } from "~/kaeso/scope-tabs";
@@ -41,7 +42,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { toast } from "~/shell/toast";
 import { SOURCE_KINDS, eventsByDay, kindHint, kindName, statusLabel, statusTone, totals } from "./labels";
-import { setupSnippets } from "./setup";
+import { setupSnippets, sourceKeyQuestion } from "./setup";
 import { SourceSheet } from "./source-sheet";
 import { Connection } from "./connection";
 
@@ -188,6 +189,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
   const [content, setContent] = useState(false);
   const [created, setCreated] = useState<SourceCreated | null>(null);
   const shownName = name ?? kindName(kind);
+  const once = useShownOnce(onClose, sourceKeyQuestion());
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -219,7 +221,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
         size: "lg",
         title: t("project.sources.connect", "Connect {name}", { name: created.source.name }),
         description: t("project.sources.connectHint", "Copy the key now, it's shown once; put these lines where they go, then use the client."),
-        footer: <Button onClick={onClose}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.finish()}</Button>,
         content: (
           <div className="flex flex-col gap-24">
             <Connection org={org} project={project} source={created.source} />
@@ -227,6 +229,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
               secret={created.key}
               name={created.source.name}
               baseUrl={window.location.origin}
+              onCopied={once.onCopied}
               snippets={setupSnippets({
                 kind: created.source.kind,
                 ingestUrl: created.source.ingest_url,
@@ -239,81 +242,84 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
       }
     : undefined;
   return (
-    <StepDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      result={result}
-      title={t("project.sources.add", "Add source")}
-      submitLabel={t("project.sources.add", "Add source")}
-      submitting={create.isPending}
-      onSubmit={() => shownName.trim() && create.mutate()}
-      refusedStep={create.error?.param === "name" ? "details" : undefined}
-      size="md"
-      steps={[
-        {
-          id: "kind",
-          title: t("project.sources.whatReports", "What reports to Kaeso?"),
-          description: t("project.sources.whatReportsHint", "Its requests still go straight to their provider; Kaeso only counts and logs them."),
-          content: (
-            <RadioGroup
-              variant="cards"
-              aria-label={t("project.sources.kindLabel", "Kind of source")}
-              value={kind}
-              onValueChange={(v) => setKind(v as SourceKindView)}
-            >
-              {SOURCE_KINDS.map((k) => (
-                <Radio key={k} value={k} label={<SourceBadge kind={k} withName />} description={kindHint(k)} />
-              ))}
-            </RadioGroup>
-          ),
-        },
-        {
-          id: "details",
-          title: t("project.sources.whose", "Whose requests are they?"),
-          description: t("project.sources.whoseHint", "An event's email address finds the member; the rest count for whom you choose here."),
-          blockedReason: shownName.trim() ? undefined : t("project.sources.giveName", "Give it a name"),
-          content: (
-            <div className="flex flex-col gap-16">
-              <Input
-                label={common.name()}
-                placeholder={t("project.sources.nameExample", "Claude Code, Ada's laptop")}
-                value={shownName}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (create.isError) create.reset();
-                }}
-                error={fieldError(create.error, "name")}
-                autoFocus
-                maxLength={100}
-              />
-              <Select
-                label={t("project.sources.countsFor", "Counts for")}
-                description={t("project.sources.countsForHint", "Whom requests count for when an event names nobody Kaeso knows.")}
-                options={owners}
-                value={owner}
-                onValueChange={(v: string) => setOwner(v)}
-                fullWidth
-              />
-              <SettingsGroup aria-label={t("project.sources.options", "Options")}>
-                <Checkbox
-                  variant="card"
-                  label={t("project.sources.matchMembers", "Match members by email")}
-                  description={t("project.sources.matchMembersHint", "An event with a member's email address counts for that member.")}
-                  checked={matchMembers}
-                  onCheckedChange={setMatchMembers}
+    <>
+      <StepDialog
+        open
+        onOpenChange={(o) => !o && (created ? once.done() : onClose())}
+        result={result}
+        title={t("project.sources.add", "Add source")}
+        submitLabel={t("project.sources.add", "Add source")}
+        submitting={create.isPending}
+        onSubmit={() => shownName.trim() && create.mutate()}
+        refusedStep={create.error?.param === "name" ? "details" : undefined}
+        size="md"
+        steps={[
+          {
+            id: "kind",
+            title: t("project.sources.whatReports", "What reports to Kaeso?"),
+            description: t("project.sources.whatReportsHint", "Its requests still go straight to their provider; Kaeso only counts and logs them."),
+            content: (
+              <RadioGroup
+                variant="cards"
+                aria-label={t("project.sources.kindLabel", "Kind of source")}
+                value={kind}
+                onValueChange={(v) => setKind(v as SourceKindView)}
+              >
+                {SOURCE_KINDS.map((k) => (
+                  <Radio key={k} value={k} label={<SourceBadge kind={k} withName />} description={kindHint(k)} />
+                ))}
+              </RadioGroup>
+            ),
+          },
+          {
+            id: "details",
+            title: t("project.sources.whose", "Whose requests are they?"),
+            description: t("project.sources.whoseHint", "An event's email address finds the member; the rest count for whom you choose here."),
+            blockedReason: shownName.trim() ? undefined : t("project.sources.giveName", "Give it a name"),
+            content: (
+              <div className="flex flex-col gap-16">
+                <Input
+                  label={common.name()}
+                  placeholder={t("project.sources.nameExample", "Claude Code, Ada's laptop")}
+                  value={shownName}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (create.isError) create.reset();
+                  }}
+                  error={fieldError(create.error, "name")}
+                  autoFocus
+                  maxLength={100}
                 />
-                <Checkbox
-                  variant="card"
-                  label={t("project.sources.content", "Keep prompts and replies")}
-                  description={t("project.sources.contentHint", "Only what the client sends, and only where the project keeps content.")}
-                  checked={content}
-                  onCheckedChange={setContent}
+                <Select
+                  label={t("project.sources.countsFor", "Counts for")}
+                  description={t("project.sources.countsForHint", "Whom requests count for when an event names nobody Kaeso knows.")}
+                  options={owners}
+                  value={owner}
+                  onValueChange={(v: string) => setOwner(v)}
+                  fullWidth
                 />
-              </SettingsGroup>
-            </div>
-          ),
-        },
-      ]}
-    />
+                <SettingsGroup aria-label={t("project.sources.options", "Options")}>
+                  <Checkbox
+                    variant="card"
+                    label={t("project.sources.matchMembers", "Match members by email")}
+                    description={t("project.sources.matchMembersHint", "An event with a member's email address counts for that member.")}
+                    checked={matchMembers}
+                    onCheckedChange={setMatchMembers}
+                  />
+                  <Checkbox
+                    variant="card"
+                    label={t("project.sources.content", "Keep prompts and replies")}
+                    description={t("project.sources.contentHint", "Only what the client sends, and only where the project keeps content.")}
+                    checked={content}
+                    onCheckedChange={setContent}
+                  />
+                </SettingsGroup>
+              </div>
+            ),
+          },
+        ]}
+      />
+      {once.confirm}
+    </>
   );
 }
