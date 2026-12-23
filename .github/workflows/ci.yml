@@ -725,6 +725,10 @@ jobs:
       - name: The gateway answers every request its profile is recorded with
         if: ${{ !cancelled() }}
         run: cargo run --locked -p kaeso-bench --no-default-features -- record --gateway target/debug/kaeso-instance --requests 32 --out "$RUNNER_TEMP/recording"
+      # The release benchmark measures published images this way, and nothing else would notice before a release's run.
+      - name: The benchmark measures a gateway that is built already
+        if: ${{ !cancelled() }}
+        run: cargo run --locked -p kaeso-bench --no-default-features -- --smoke --gateway target/debug/kaeso-instance --out "$RUNNER_TEMP/bench"
       - if: ${{ !cancelled() }}
         run: pytest -q --durations=15 e2e/sdk
       - if: ${{ !cancelled() }}

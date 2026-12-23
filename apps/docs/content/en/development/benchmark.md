@@ -173,7 +173,7 @@ sequenceDiagram
 sudo scripts/benchmark/run.sh --version 1.4.0 --baseline 1.3.2 --out /var/tmp/bench-out
 ```
 
-It writes `benchmark.json`, `benchmark.md`, the plan, the machine and every run's report into the out directory. Before the first round, it tries each release at small sizes and stops with the reason when one can't be measured. Releases from 0.7.0 on can; older ones lack the built-in rules the benchmark sets up. It exits with an error when either release has no run that counts. Leave out `--baseline` to compare with the release before. `--smoke` checks the harness in minutes, with the sizes CI uses; `--rounds` sets the runs per release, 3 by default.
+It writes `benchmark.json`, `benchmark.md`, the plan, the machine and every run's report into the out directory. Before the first round, it tries each release at small sizes and stops with the end of its logs when one can't be measured or fails a check. Releases from 0.7.0 on can; older ones lack the built-in rules the benchmark sets up. It exits with an error when either release has no run that counts. Leave out `--baseline` to compare with the release before. `--smoke` checks the harness in minutes, with the sizes CI uses; `--rounds` sets the runs per release, 3 by default.
 
 ### Read the report
 
@@ -183,7 +183,7 @@ Absolute numbers depend on the host a droplet lands on. Compare the two releases
 
 **Reports from 0.10.7 on measure the published images.** Earlier reports measured a gateway that was built into `kaeso-bench` from each tag, with other compiler settings than the image, and scanned the built-in rules' text without the gateway. Compare the two releases within a report, and don't read the step from an earlier report to a later one as a change in Kaeso. The report names both images and the commit of `kaeso-bench`.
 
-A run whose report names another version or commit than its tag doesn't count. A run that fails a check keeps its numbers, and the report lists the check under **Runs with problems**.
+A run whose gateway names another version than its release doesn't count. A run that fails a check keeps its numbers, and the report lists the check under **Runs with problems**.
 
 ## Next steps
 

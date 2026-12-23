@@ -47,10 +47,20 @@ pub(crate) fn build() -> Build {
 
 // The version a built gateway names itself, so a report can't claim another.
 pub(crate) fn built(gateway: &Path, commit: String, profile: String) -> Result<Build> {
-    let program = gateway.to_string_lossy();
-    let version = output(&program, &["--version"])
-        .and_then(|line| line.split_whitespace().last().map(str::to_owned))
-        .ok_or_else(|| fail(&format!("{program} doesn't start or names no version")))?;
+    let out = Command::new(gateway).arg("--version").output()?;
+    let said = String::from_utf8_lossy(&out.stdout);
+    let version = said
+        .split_whitespace()
+        .last()
+        .filter(|_| out.status.success())
+        .map(str::to_owned)
+        .ok_or_else(|| {
+            fail(&format!(
+                "{} names no version: {}",
+                gateway.display(),
+                String::from_utf8_lossy(&out.stderr).trim()
+            ))
+        })?;
     Ok(Build {
         version,
         commit,

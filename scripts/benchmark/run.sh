@@ -42,7 +42,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 report="$root/scripts/benchmark.mjs"
 mkdir -p "$out" "$work"
 out="$(cd "$out" && pwd)"
-rm -rf "$out/runs" "$out/plan.json" "$out/machine.json" "$out/benchmark.json" "$out/benchmark.md" "$out/run.log"
+rm -rf "$out/runs" "$out/try-version" "$out/try-baseline" "$out/plan.json" "$out/machine.json" "$out/benchmark.json" "$out/benchmark.md" "$out/run.log"
 work="$(cd "$work" && pwd)"
 exec > >(tee -a "$out/run.log") 2>&1
 say() { echo "run.sh: $*"; }
@@ -108,18 +108,22 @@ bench=kaeso-bench:release-benchmark
 docker build --quiet -f "$root/deploy/gateway.Dockerfile" --target bench -t "$bench" "$root"
 
 # The images' programs need a C library as new as the images' own, so they run in the bench image, on the host's network.
+load=kaeso-bench-load
+trap 'docker rm --force "$load" >/dev/null 2>&1 || true' EXIT
 measure() {
   local side="$1" run="$2"
   shift 2
-  mkdir -p "$run"
+  docker rm --force "$load" >/dev/null 2>&1 || true
+  rm -rf "$work/state"
+  mkdir -p "$run" "$work/state"
   "${compose[@]}" down --volumes --remove-orphans
   "${compose[@]}" up --detach --wait "${services[@]}"
   # Both releases run from one path and one folder, freshly copied, so neither tells them apart.
   cp "$work/gateways/$side" "$work/gateway/kaeso-instance.next"
   mv -f "$work/gateway/kaeso-instance.next" "$work/gateway/kaeso-instance"
   set +e
-  docker run --rm --network host --ulimit nofile=65536:65536 --user "$(id -u):$(id -g)" \
-    --volume "$work/gateway:/gateway:ro" --volume "$run:/out" "$bench" \
+  docker run --rm --init --name "$load" --network host --ulimit nofile=65536:65536 --user "$(id -u):$(id -g)" \
+    --volume "$work/gateway:/gateway:ro" --volume "$run:/out" --volume "$work/state:/var/lib/kaeso" "$bench" \
     --gateway /gateway/kaeso-instance --gateway-commit "${commit[$side]}" --gateway-profile dist --out /out "$@" >"$run/stdout.log" 2>&1
   echo "$?" >"$run/exit"
   set -e
@@ -134,11 +138,13 @@ if [[ "$mode" == smoke ]]; then options=(--smoke); fi
 for side in baseline version; do
   if [[ "$side" == version ]]; then v="$version"; else v="$baseline"; fi
   say "trying $v"
-  rm -rf "$work/try"
-  measure "$side" "$work/try" --smoke
-  if ! jq -e --arg v "$v" '.kaeso.version == $v and ([.results[]] | all(. != null))' "$work/try/report.json" >/dev/null 2>&1; then
-    grep "^kaeso-bench: " "$work/try/stdout.log" || cat "$work/try/stdout.log"
-    say "$v can't be measured; what kaeso-bench said is above"
+  try="$out/try-$side"
+  measure "$side" "$try" --smoke
+  if ! jq -e --arg v "$v" '.kaeso.version == $v and all(.results[]; . != null) and all(.results.checks[]; .passed)' "$try/report.json" >/dev/null 2>&1; then
+    for log in "$try/gateway.log" "$try/stdout.log"; do
+      if [[ -f "$log" ]]; then echo "--- the end of $log" && tail -n 40 "$log"; fi
+    done
+    say "$v can't be measured; the end of its logs above says why"
     "${compose[@]}" down --volumes --remove-orphans
     exit 1
   fi

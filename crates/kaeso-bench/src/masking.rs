@@ -85,6 +85,9 @@ pub(crate) async fn run(install: &Install, megabytes: usize) -> Result<MaskingRe
         percentile(&values, 50.0).unwrap_or(f64::NAN)
     };
     let seconds = (median(with) - median(without)) / 1000.0;
+    if seconds.is_nan() || seconds <= 0.0 {
+        return Err(fail("the rules took no measurable time"));
+    }
     Ok(MaskingResult {
         megabytes,
         seconds,

@@ -173,7 +173,7 @@ sequenceDiagram
 sudo scripts/benchmark/run.sh --version 1.4.0 --baseline 1.3.2 --out /var/tmp/bench-out
 ```
 
-Es schreibt `benchmark.json`, `benchmark.md`, den Plan, die Maschine und den Bericht jedes Laufs ins Ausgabeverzeichnis. Vor der ersten Runde probiert es jedes Release in kleiner Größe aus und bricht mit der Begründung ab, wenn sich eines nicht messen lässt. Das geht mit Releases ab 0.7.0; älteren fehlen die eingebauten Regeln, die der Benchmark einrichtet. Es endet mit einem Fehler, wenn eines der beiden Releases keinen Lauf hat, der zählt. Lassen Sie `--baseline` weg, um mit dem Release davor zu vergleichen. `--smoke` prüft das Werkzeug in Minuten, mit den Größen, die CI nutzt; `--rounds` legt die Läufe pro Release fest, standardmäßig 3.
+Es schreibt `benchmark.json`, `benchmark.md`, den Plan, die Maschine und den Bericht jedes Laufs ins Ausgabeverzeichnis. Vor der ersten Runde probiert es jedes Release in kleiner Größe aus und bricht mit dem Ende seiner Logs ab, wenn sich eines nicht messen lässt oder eine Prüfung nicht besteht. Das geht mit Releases ab 0.7.0; älteren fehlen die eingebauten Regeln, die der Benchmark einrichtet. Es endet mit einem Fehler, wenn eines der beiden Releases keinen Lauf hat, der zählt. Lassen Sie `--baseline` weg, um mit dem Release davor zu vergleichen. `--smoke` prüft das Werkzeug in Minuten, mit den Größen, die CI nutzt; `--rounds` legt die Läufe pro Release fest, standardmäßig 3.
 
 ### Den Bericht lesen
 
@@ -183,7 +183,7 @@ Absolute Zahlen hängen vom Host ab, auf dem ein Droplet landet. Vergleichen Sie
 
 **Berichte ab 0.10.7 messen die veröffentlichten Images.** Frühere Berichte maßen ein Gateway, das aus jedem Tag in `kaeso-bench` eingebaut war, mit anderen Compiler-Einstellungen als das Image, und durchsuchten den Text der eingebauten Regeln ohne das Gateway. Vergleichen Sie die beiden Releases innerhalb eines Berichts, und lesen Sie den Schritt von einem früheren zu einem späteren Bericht nicht als Änderung an Kaeso. Der Bericht nennt beide Images und den Commit von `kaeso-bench`.
 
-Ein Lauf, dessen Bericht eine andere Version oder einen anderen Commit als sein Tag nennt, zählt nicht. Ein Lauf, der eine Prüfung nicht besteht, behält seine Zahlen, und der Bericht nennt die Prüfung unter **Runs with problems**.
+Ein Lauf, dessen Gateway eine andere Version nennt als sein Release, zählt nicht. Ein Lauf, der eine Prüfung nicht besteht, behält seine Zahlen, und der Bericht nennt die Prüfung unter **Runs with problems**.
 
 ## Nächste Schritte
 

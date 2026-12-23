@@ -334,7 +334,7 @@ case "$1 $2" in
       case "$arg" in *:/out) out="\${arg%:/out}" ;; *:/gateway:ro) gateway="\${arg%:/gateway:ro}" ;; esac
     done
     if grep -q sha256:aaaa "$gateway/kaeso-instance"; then v=3.4.6; else v=3.4.5; fi
-    if [[ "$v" == "$BROKEN" ]]; then echo "kaeso-bench: aliases answered 400"; exit 1; fi
+    if [[ "$v" == "$BROKEN" ]]; then echo "kaeso-bench: starting"; echo "thread panicked: no route"; echo "refused KAESO_X" > "$out/gateway.log"; exit 101; fi
     echo "measured $v $*" >> "$STUBS/log"
     jq --arg v "$v" '.[$v]' "$STUBS/reports.json" > "$out/report.json" ;;
 esac
@@ -346,7 +346,7 @@ const CURL = `#!/usr/bin/env bash
 [[ "\${@: -1}" =~ /v([0-9.]+)/release.json$ ]] && cp "$STUBS/\${BASH_REMATCH[1]}.json" "$5"
 `;
 
-function measured(broken = "") {
+function measured(broken = "", checks = []) {
   const dir = mkdtempSync(join(tmpdir(), "bench-run-"));
   try {
     const realGit = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).trim();
@@ -364,7 +364,7 @@ function measured(broken = "") {
       const source = git(repo, "rev-parse", "HEAD");
       git(repo, "commit", "--quiet", "--allow-empty", "-m", `Release ${version}`);
       writeFileSync(join(dir, `${version}.json`), JSON.stringify(manifest(version, source, c)));
-      reports[version] = report({ version, commit: git(repo, "rev-parse", "HEAD"), rps: 5000, overhead: 0.05 });
+      reports[version] = report({ version, commit: git(repo, "rev-parse", "HEAD"), rps: 5000, overhead: 0.05, checks: version === "3.4.5" ? checks : [] });
     }
     writeFileSync(join(dir, "reports.json"), JSON.stringify(reports));
     const bin = join(dir, "bin");
@@ -420,9 +420,13 @@ test("run.sh measures the published image of each release with one build of the 
 test("run.sh stops before the first round when a release can't be measured, and says why", linux, () => {
   const { code, said, log, benchmark } = measured("3.4.5");
   assert.equal(code, 1);
-  assert.match(said, /kaeso-bench: aliases answered 400\nrun\.sh: 3\.4\.5 can't be measured/);
+  assert.match(said, /refused KAESO_X[^]*thread panicked: no route\nrun\.sh: 3\.4\.5 can't be measured/);
   assert.equal(log.filter((line) => line.startsWith("docker run ")).length, 1);
   assert.equal(benchmark, null);
+  const failing = measured("", [{ scenario: "portal", name: "every tool call reached the MCP server", passed: false, detail: "90 of 90 failed" }]);
+  assert.equal(failing.code, 1);
+  assert.match(failing.said, /3\.4\.5 can't be measured/);
+  assert.equal(failing.benchmark, null);
 });
 
 test("each round starts with the release the round before ended with", () => {
