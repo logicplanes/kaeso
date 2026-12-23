@@ -140,6 +140,7 @@ const FAMILY_MAKERS: readonly (readonly [RegExp, string])[] = [
 // Models whose catalogue family names a maker that didn't make them: another company's model of the same name, and
 // fine-tunes of another maker's model by a group whose namespace the id names.
 const NOT_THE_FAMILY_MAKER = new Set([
+  "deepgram/nova-2",
   "deepgram/nova-3",
   "openrouter/aion-labs/aion-rp-llama-3.1-8b",
   "openrouter/sao10k/l3-lunaris-8b",
