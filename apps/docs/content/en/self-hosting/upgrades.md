@@ -44,11 +44,13 @@ The updater is an optional service in `compose.yaml`, with its own Docker socket
 
 ### Turn on the updater
 
-The updater needs Docker Engine 25 or newer. The installer turns it on unless you pass `--no-updater`. To turn it on for an install that runs without it, run the installer again in the install's folder:
+The updater needs Docker Engine 25 or newer. The installer turns it on unless you pass `--no-updater`, and later runs keep that choice. To turn it on for an install that runs without it, run the installer again in the install's folder with `--updater`:
 
 ```bash
-curl -fsSL https://kaeso.app/install.sh | sh
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater
 ```
+
+To turn it off, run the installer with `--no-updater` instead. It removes the updater's containers, and Kaeso then updates only [by hand](#update-by-hand).
 
 To turn it on by hand instead:
 
@@ -266,6 +268,8 @@ To go back to an older release:
 1. Restore the PostgreSQL backup taken before the upgrade ([backups](backups.md#restore-postgresql)).
 2. If the newer release migrated ClickHouse, restore ClickHouse too.
 3. Download the older release's `compose.yaml` and start it with `docker compose up -d --wait`.
+
+Without a migration between the two releases, step 3 alone is enough. The installer and `kaeso up` ask the databases when they find an older `compose.yaml` beside a newer gateway. They start the older release when its data still fits, and otherwise go on with the newer one. While updates install automatically, the next update window installs the newest release again, so [choose **Manually**](#choose-how-updates-install) first.
 
 ## Upgrading to 0.9.0
 

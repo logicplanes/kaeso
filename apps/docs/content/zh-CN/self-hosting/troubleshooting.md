@@ -62,7 +62,7 @@ PostgreSQL 的卷创建之后，`.env` 中的 `POSTGRES_PASSWORD` 被修改了�
 
 Caddy 无法为 `KAESO_DOMAIN` 获取证书，通常是 DNS 或防火墙的原因。
 
-1. 运行 `docker compose logs caddy`，查看证书颁发机构的回应。
+1. 在实例文件夹中再次运行安装脚本。它会说明原因，并显示证书颁发机构的回应；该回应也在 `docker compose logs caddy` 中。
 2. 确认域名的 DNS 记录指向服务器，且端口 80 和 443 已向互联网开放。
 3. 运行 `docker compose restart caddy`。
 
