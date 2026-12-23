@@ -13,7 +13,7 @@ The gateway reports its health on two endpoints, serves Prometheus metrics on a 
 | `GET /healthz` | `{"status": "ok"}` while the process runs |
 | `GET /readyz` | `ready`, `degraded` or `not_ready`, with the state of `postgres`, `valkey` and `clickhouse`, each `ok` or `down`, and `clickhouse` `off` while request logs are off |
 
-`/readyz` answers 503 with `not_ready` when PostgreSQL or Valkey can't be reached. When ClickHouse is down, not yet migrated or refused the last write of request logs, it answers 200 with `degraded`, because request logs never hold requests up. The logs wait in memory until the migrations have run. With [request logs off](installation.md#choose-how-to-keep-request-logs), ClickHouse is `off` and the install `ready`.
+`/readyz` answers 503 with `not_ready` when PostgreSQL or Valkey can't be reached. When ClickHouse is down, not yet migrated or refused the last write of request logs, it answers 200 with `degraded`, because request logs never hold requests up. The logs wait in memory until the migrations have run. When a proxy or a service mesh answers in ClickHouse's place, `clickhouse_reason` gives the status it answered with ([something else answers for ClickHouse](troubleshooting.md#something-else-answers-for-clickhouse)). With [request logs off](installation.md#choose-how-to-keep-request-logs), ClickHouse is `off` and the install `ready`.
 
 Both endpoints are on the gateway's port 8080. Caddy routes only `/v1/`, `/v1beta/`, `/v2/`, `/platform/`, `/mcp`, `/mcp/`, `/oauth/`, `/ingest/` and `/.well-known/oauth-` there, so on your domain these paths reach the console. The gateway's container health check calls `/healthz`, and `docker compose ps` shows the result. To read `/readyz` on the server:
 

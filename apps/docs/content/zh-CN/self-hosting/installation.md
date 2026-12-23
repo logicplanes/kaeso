@@ -219,6 +219,14 @@ services:
 KAESO_CLICKHOUSE_URL=https://kaeso:secret@clickhouse.example.com:8443
 ```
 
+以下语句由 ClickHouse 管理员执行，会创建一个只拥有 Kaeso 所用权限的用户。如果不授予 `CREATE DATABASE`，请先自行创建数据库。`system.parts` 上的权限让控制台能显示请求日志占用的空间。
+
+```sql
+CREATE USER kaeso IDENTIFIED BY '<password>';
+GRANT SELECT, INSERT, ALTER, CREATE DATABASE, CREATE TABLE, CREATE VIEW, DROP TABLE, DROP VIEW ON kaeso.* TO kaeso;
+GRANT SELECT ON system.parts TO kaeso;
+```
+
 然后用与[上面](#关闭请求日志)相同的 `compose.override.yaml` 和命令关闭自带的 ClickHouse。网关会创建数据库 `KAESO_CLICKHOUSE_DATABASE`（默认为 `kaeso`），并在其中运行迁移。请像备份您的其他数据一样备份这个 ClickHouse。
 
 ## 运行 Kaeso 的命令

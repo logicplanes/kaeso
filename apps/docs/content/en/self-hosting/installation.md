@@ -219,6 +219,14 @@ The gateway needs only ClickHouse's HTTP interface, plain or with TLS, and a use
 KAESO_CLICKHOUSE_URL=https://kaeso:secret@clickhouse.example.com:8443
 ```
 
+These statements, run by a ClickHouse admin, make a user with every right Kaeso uses and no more. Without `CREATE DATABASE`, create the database yourself first. The right on `system.parts` lets the console show how much space the request logs take.
+
+```sql
+CREATE USER kaeso IDENTIFIED BY '<password>';
+GRANT SELECT, INSERT, ALTER, CREATE DATABASE, CREATE TABLE, CREATE VIEW, DROP TABLE, DROP VIEW ON kaeso.* TO kaeso;
+GRANT SELECT ON system.parts TO kaeso;
+```
+
 Then turn off the bundled ClickHouse with the same `compose.override.yaml` and commands as [above](#turn-request-logs-off). The gateway creates the database `KAESO_CLICKHOUSE_DATABASE`, `kaeso` by default, and runs its migrations there. Back up that ClickHouse as you back up the rest of it.
 
 ## Run Kaeso's commands
