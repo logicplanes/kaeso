@@ -95,7 +95,7 @@ pub struct Job {
     pub step: Step,
     #[serde(default, deserialize_with = "known")]
     pub reason: Option<Reason>,
-    /// Set beside `manifest_unavailable`: a gateway up to 0.10.7 reads no answer that names a reason it doesn't know.
+    /// Set beside `manifest_unavailable`: an older gateway reads no answer that names a reason it doesn't know.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rate_limited: bool,
     pub detail: Option<String>,
