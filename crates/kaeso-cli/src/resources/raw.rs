@@ -154,12 +154,12 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     }
     match serde_json::from_slice::<Value>(&bytes) {
         Ok(data) => Ok(Reply {
-            text: format!("{data:#}"),
+            text: crate::output::json_text(&format!("{data:#}")).into_owned(),
             data,
         }),
         // Exports are JSON Lines or CSV; they go out as they came, in --json too.
         Err(_) => {
-            let mut stdout = std::io::stdout();
+            let mut stdout = crate::output::raw_stdout();
             stdout
                 .write_all(&bytes)
                 .and_then(|()| stdout.flush())

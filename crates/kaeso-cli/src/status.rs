@@ -221,7 +221,9 @@ async fn print_line(ctx: &Ctx, tool: Tool, slot: &str, then: Option<&String>) {
         let _ = std::io::stdin().take(STDIN_MAX).read_to_end(&mut stdin);
     }
     let theirs = then.and_then(|command| run_theirs(command, &stdin));
-    let ours = cached(ctx, tool, slot).await;
+    let ours = cached(ctx, tool, slot)
+        .await
+        .map(|line| crate::output::visible(&line).into_owned());
     let line = match (theirs, ours) {
         (Some(t), Some(o)) => format!("{t} · {o}"),
         (Some(t), None) => t,

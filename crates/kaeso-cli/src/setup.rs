@@ -745,7 +745,7 @@ async fn chosen_org(api: &Api) -> Outcome<String> {
 fn choose(question: &str, names: &[String]) -> Outcome<usize> {
     let mut stderr = std::io::stderr();
     for (i, name) in names.iter().enumerate() {
-        let _ = writeln!(stderr, "  {}  {name}", i + 1);
+        let _ = writeln!(stderr, "  {}  {}", i + 1, crate::output::visible(name));
     }
     let last = names.len();
     loop {
