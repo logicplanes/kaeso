@@ -11,6 +11,7 @@ use common::v1::{Capture, Env, messages};
 use futures::StreamExt;
 use kaeso_testkit::services::TestServices;
 use reqwest::Client;
+use reqwest::redirect::Policy;
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Error as WsError;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -40,7 +41,7 @@ const REST: &[(&str, StatusCode)] = &[
         StatusCode::UNAUTHORIZED,
     ),
     ("/mcp", StatusCode::METHOD_NOT_ALLOWED),
-    ("/oauth/authorize", StatusCode::BAD_REQUEST),
+    ("/oauth/authorize", StatusCode::SEE_OTHER),
     ("/oauth/client.json", StatusCode::OK),
     ("/ingest/v1/events", StatusCode::METHOD_NOT_ALLOWED),
     ("/.well-known/oauth-authorization-server", StatusCode::OK),
@@ -59,11 +60,10 @@ async fn listen(router: axum::Router) -> SocketAddr {
 // Every name reaches the gateway's one port, as behind a tunnel or a proxy that passes both on.
 fn clients(addr: SocketAddr) -> [(&'static str, Client); 2] {
     let new = || {
-        [PUBLIC, API, "gateway"]
-            .into_iter()
-            .fold(Client::builder().no_proxy(), |c, name| {
-                c.resolve(name, addr)
-            })
+        [PUBLIC, API, "gateway"].into_iter().fold(
+            Client::builder().no_proxy().redirect(Policy::none()),
+            |c, name| c.resolve(name, addr),
+        )
     };
     [
         ("HTTP/1.1", new().http1_only().build().unwrap()),
