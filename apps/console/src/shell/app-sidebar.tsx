@@ -42,10 +42,10 @@ export function PlaceLead({ settings }: { settings: boolean }) {
   if (settings) return <BackToApp org={org} />;
   if (!org) return null;
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-4">
+    <>
       <OrgSwitcher org={org} />
       {project && menus && <menus.ProjectName org={org} project={project} />}
-    </span>
+    </>
   );
 }
 
