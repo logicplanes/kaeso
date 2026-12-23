@@ -148,6 +148,7 @@ describe("target names in snapshots", () => {
     expect(snapshotName({ target_kind: "prompt", after: { prompt: { name: "support-reply" }, version: null } })).toBe("support-reply");
     expect(snapshotName({ target_kind: "prompt", after: { name: "support-reply" } })).toBe("support-reply");
     expect(snapshotName({ target_kind: "project_price", after: { provider: "anthropic", model_id: "claude-haiku-5-5" } })).toBe("anthropic/claude-haiku-5-5");
+    expect(snapshotName({ target_kind: "shared_link", after: { title: "Checkout assistant usage" } })).toBe("Checkout assistant usage");
     expect(snapshotName({ target_kind: "project_price", before: { provider: "anthropic", model_id: null } })).toBe("anthropic");
   });
 
