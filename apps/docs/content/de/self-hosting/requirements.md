@@ -51,6 +51,7 @@ Die Installation braucht eine Domain, deren DNS-Eintrag auf den Server zeigt, un
 | Ausgehend | `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com` | Docker, um die Images von PostgreSQL, ClickHouse, Valkey und dem Socket-Proxy des Updaters zu laden |
 | Ausgehend | `github.com`, `release-assets.githubusercontent.com` | Der Download von `compose.yaml` und `release.json` eines Releases, von Hand oder durch den Updater |
 | Ausgehend | `api.github.com` | Der Updater und `gh attestation verify`, um die Attestierungen eines Releases zu holen |
+| Ausgehend | `tmaproduction.blob.core.windows.net` | Der Updater, um den Inhalt der Attestierungen zu holen, den GitHub dort aufbewahrt. Solange eine Firewall den Host sperrt, fragt der Updater stattdessen für jede ein weiteres Mal bei `api.github.com` nach, was GitHub bis zum 10. März 2028 zulässt |
 | Ausgehend | Ihr SMTP-Server | Anmeldelinks, Einladungen, Warnungen und Sicherheitshinweise ([E-Mail](email.md)) |
 | Ausgehend | Die Identitätsanbieter Ihrer Organisationen | Single Sign-on, wenn eine Organisation einen verbindet ([Anmeldung](sign-in.md)) |
 | Ausgehend | Die Basis-URLs der eigenen Anbieter Ihrer Organisationen | Ihre Anfragen, direkt und nie über einen Proxy ([Eigene Anbieter](configuration.md#eigene-anbieter)) |

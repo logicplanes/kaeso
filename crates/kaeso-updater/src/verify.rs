@@ -43,12 +43,30 @@ impl Subject<'_> {
     }
 }
 
+/// GitHub answers no more requests from the install's address for now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limit {
+    pub until: Option<OffsetDateTime>,
+}
+
+impl std::fmt::Display for Limit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("GitHub answers no more requests from this address for now")?;
+        match self.until.and_then(|at| at.format(&Rfc3339).ok()) {
+            Some(at) => write!(f, "; it answers again at {at}"),
+            None => Ok(()),
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum VerifyError {
     #[error("{0} has no attestation")]
     Missing(String),
     #[error("the attestations of {0} cannot be fetched: {1}")]
     Fetch(String, String),
+    #[error("{0}")]
+    Limited(Limit),
     #[error("no attestation of {name} comes from Kaeso's release workflow: {why}")]
     Untrusted { name: String, why: String },
     #[error("the trust root does not parse: {0}")]

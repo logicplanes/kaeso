@@ -20,7 +20,7 @@ use crate::docker::{Docker, Listed, PROJECT_LABEL};
 use crate::files::{Applying, MaintenanceFlag, Phase, Saved, StateFile, Switched};
 use crate::runner::{self, Place, Task};
 use crate::source::{Source, SourceError};
-use crate::verify::{Subject, Verify, hex};
+use crate::verify::{Subject, Verify, VerifyError, hex};
 
 const ORDER: [Service; 2] = [Service::Console, Service::Gateway];
 const PULLED: [Service; 3] = [Service::Gateway, Service::Console, Service::Updater];
@@ -872,7 +872,14 @@ impl Engine {
                 commit,
             })
             .await
-            .map_err(|e| fail(Reason::Unverified, e))
+            .map_err(|e| {
+                let reason = match e {
+                    VerifyError::Limited(_) => Reason::RateLimited,
+                    VerifyError::Fetch(..) => Reason::ManifestUnavailable,
+                    _ => Reason::Unverified,
+                };
+                fail(reason, e)
+            })
     }
 
     // The release's own Ed25519 and ML-DSA-87 signatures, checked besides GitHub's attestation,
@@ -953,11 +960,13 @@ impl Engine {
         };
         let images: Vec<Image> = PULLED.iter().map(|s| manifest.image(*s).clone()).collect();
         for image in &images {
-            let index = self
-                .source
-                .index(image)
-                .await
-                .map_err(|e| fail(Reason::Unverified, e))?;
+            let index = self.source.index(image).await.map_err(|e| {
+                let reason = match e {
+                    SourceError::Mismatch(_) => Reason::Unverified,
+                    _ => Reason::PullFailed,
+                };
+                fail(reason, e)
+            })?;
             self.verified(&image.name, &index, &manifest.commit).await?;
         }
         self.update(|s| s.images = images.clone());
@@ -1174,6 +1183,9 @@ impl Engine {
     async fn published(&self, local: &[u8], from: &Version) -> Result<Manifest, Failure> {
         let own = "compose.yaml differs from the running release's; move your own changes to compose.override.yaml";
         let (_, running) = self.release(from).await.map_err(|f| {
+            if f.reason == Reason::RateLimited {
+                return f;
+            }
             fail(
                 Reason::ComposeChanged,
                 format!(

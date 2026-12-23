@@ -929,14 +929,23 @@ async fn release_server(
 #[derive(Default)]
 pub struct Verifier {
     pub reject: Option<String>,
+    /// What the check answers once it has answered this many subjects.
+    pub fails_after: Option<(usize, fn() -> VerifyError)>,
     pub seen: Mutex<Vec<String>>,
 }
 
 impl Verify for Verifier {
     fn verify<'a>(&'a self, subject: Subject<'a>) -> BoxFuture<'a, Result<(), VerifyError>> {
         Box::pin(async move {
-            self.seen.lock().unwrap().push(subject.name.to_owned());
+            let before = {
+                let mut seen = self.seen.lock().unwrap();
+                seen.push(subject.name.to_owned());
+                seen.len() - 1
+            };
             assert_eq!(subject.commit, COMMIT);
+            if let Some((_, error)) = self.fails_after.filter(|(after, _)| before >= *after) {
+                return Err(error());
+            }
             if self.reject.as_deref() == Some(subject.name) {
                 return Err(VerifyError::Untrusted {
                     name: subject.name.to_owned(),

@@ -13,6 +13,8 @@ use kaeso_update::protocol::{Job, JobState, Reason, Step};
 use kaeso_updater::docker::{Docker, Timeouts};
 use kaeso_updater::engine::{BeginError, Settings};
 use kaeso_updater::files::{Applying, Phase, Saved, StateFile, Switched};
+use kaeso_updater::verify::{Limit, VerifyError};
+use time::OffsetDateTime;
 
 fn v(s: &str) -> Version {
     Version::parse(s).unwrap()
@@ -1016,6 +1018,70 @@ async fn an_image_without_the_release_workflows_signature_is_never_pulled() {
         assert!(world.calls("POST images/create").is_empty(), "{rejected}");
         assert!(world.calls("POST containers/").is_empty());
     }
+}
+
+fn used_up() -> VerifyError {
+    VerifyError::Limited(Limit {
+        until: OffsetDateTime::from_unix_timestamp(1_798_043_100).ok(),
+    })
+}
+
+fn no_answer() -> VerifyError {
+    VerifyError::Fetch("sha256:ebafa65".into(), "it timed out".into())
+}
+
+// Every check asks GitHub, so the limit or an outage can come at any of them. Neither says anything about the signatures.
+#[tokio::test]
+async fn attestations_github_does_not_hand_out_are_no_bad_signature() {
+    type Error = fn() -> VerifyError;
+    let cases: [(Error, Reason, &str); 2] = [
+        (
+            used_up,
+            Reason::RateLimited,
+            "GitHub answers no more requests from this address for now; it answers again at 2026-12-23T16:25:00Z",
+        ),
+        (
+            no_answer,
+            Reason::ManifestUnavailable,
+            "the attestations of sha256:ebafa65 cannot be fetched: it timed out",
+        ),
+    ];
+    for (error, reason, says) in cases {
+        for after in 0..3 {
+            let verifier = Verifier {
+                fails_after: Some((after, error)),
+                ..Verifier::default()
+            };
+            let name = format!("no-attestations-{reason:?}-{after}");
+            let world = World::new(&name, Daemon::install(), verifier).await;
+            let job = update(&world, TO).await;
+            assert_eq!(job.state, JobState::Failed, "{name}: {job:?}");
+            assert_eq!(job.reason, Some(reason), "{name}: {job:?}");
+            assert_eq!(job.detail.as_deref(), Some(says), "{name}");
+            assert!(world.calls("POST images/create").is_empty(), "{name}");
+            assert!(world.calls("POST containers/").is_empty(), "{name}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn github_s_limit_is_said_while_the_running_releases_compose_file_is_checked_too() {
+    let verifier = Verifier {
+        fails_after: Some((1, used_up)),
+        ..Verifier::default()
+    };
+    let world = World::with(
+        fresh("limited-compose"),
+        Daemon::install(),
+        changing_releases(FROM_MIGRATIONS),
+        verifier,
+    )
+    .await;
+    let job = update(&world, TO).await;
+    assert_eq!(job.state, JobState::Failed, "{job:?}");
+    assert_eq!(job.reason, Some(Reason::RateLimited), "{job:?}");
+    assert_eq!(world.compose(), compose_text(FROM));
+    assert!(world.ran().is_empty());
 }
 
 #[tokio::test]

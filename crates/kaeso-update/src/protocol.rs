@@ -63,6 +63,7 @@ names!(Reason {
     ServicesNotFound => "services_not_found",
     PullFailed => "pull_failed",
     Unverified => "unverified",
+    RateLimited => "rate_limited",
     DockerUnavailable => "docker_unavailable",
     Unhealthy => "unhealthy",
     Interrupted => "interrupted",
