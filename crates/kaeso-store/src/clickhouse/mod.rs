@@ -1,3 +1,4 @@
+mod answer;
 pub mod feedback;
 pub mod logs;
 pub mod parts;
@@ -8,6 +9,8 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use sqlx::PgPool;
 use url::Url;
+
+pub use answer::{MissingRight, OtherAnswer};
 
 use crate::StoreError;
 use crate::pg::{locks, with_advisory_lock};
@@ -238,9 +241,18 @@ const MIGRATIONS: &[Migration] = &[
 // request waiting on it, until the kernel gives the connection up, or for good.
 pub const READ_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
 
+// The migrations' first query. A network that drops its packets answers nothing for minutes, and
+// the wait for ClickHouse to start only says so after an attempt ends.
+const FIRST_ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
 #[derive(Clone)]
 pub struct ClickHouse {
     client: clickhouse::Client,
+    address: Url,
+    user: String,
+    password: Option<SecretString>,
+    // Made on first use, as a gateway whose ClickHouse answers never needs it.
+    asking: std::sync::Arc<std::sync::OnceLock<Option<reqwest::Client>>>,
     database: String,
     read_wait: std::time::Duration,
 }
@@ -292,13 +304,18 @@ impl ClickHouse {
             .with_database(database)
             .with_setting("wait_end_of_query", "1");
         if !user.is_empty() {
-            client = client.with_user(user);
+            client = client.with_user(user.as_str());
         }
-        if let Some(password) = password {
-            client = client.with_password(password);
+        if let Some(password) = &password {
+            client = client.with_password(password.as_str());
         }
+        parsed.set_query(None);
         Ok(ClickHouse {
             client,
+            address: parsed,
+            user,
+            password: password.map(SecretString::from),
+            asking: std::sync::Arc::default(),
             database: database.to_owned(),
             read_wait: READ_WAIT,
         })
@@ -320,21 +337,46 @@ impl ClickHouse {
     }
 
     pub async fn ping(&self) -> Result<(), StoreError> {
-        self.client.query("SELECT 1").execute().await?;
-        Ok(())
+        // Reads the 1, as a sign-in page in ClickHouse's place answers 200 too.
+        match self.client.query("SELECT 1").fetch_one::<u8>().await {
+            Ok(_) => Ok(()),
+            Err(e) => Err(self.explain(e.into()).await),
+        }
     }
 
+    /// Migrates the database, and says who refused when something did ([`ClickHouse::explain`]).
     pub async fn migrate(&self, pg: &PgPool) -> Result<(), StoreError> {
-        with_advisory_lock(pg, locks::CLICKHOUSE_MIGRATIONS, || self.migrate_locked()).await
+        with_advisory_lock(pg, locks::CLICKHOUSE_MIGRATIONS, || async {
+            match self.migrate_locked().await {
+                Ok(()) => Ok(()),
+                Err(e) => Err(self.explain(e).await),
+            }
+        })
+        .await
+    }
+
+    // `CREATE DATABASE IF NOT EXISTS` needs the right to create one even when it is there, which a
+    // user whose admin made the database may not have.
+    async fn database_exists(&self, server: &clickhouse::Client) -> Result<bool, StoreError> {
+        let found = server
+            .query("SELECT count() FROM system.databases WHERE name = ?")
+            .bind(&self.database)
+            .fetch_one::<u64>();
+        match tokio::time::timeout(FIRST_ANSWER_WAIT, found).await {
+            Ok(count) => Ok(count? > 0),
+            Err(_) => Err(clickhouse::error::Error::TimedOut.into()),
+        }
     }
 
     async fn migrate_locked(&self) -> Result<(), StoreError> {
         let server = self.client.clone().with_database("default");
-        server
-            .query("CREATE DATABASE IF NOT EXISTS ?")
-            .bind(clickhouse::sql::Identifier(&self.database))
-            .execute()
-            .await?;
+        if !self.database_exists(&server).await? {
+            server
+                .query("CREATE DATABASE IF NOT EXISTS ?")
+                .bind(clickhouse::sql::Identifier(&self.database))
+                .execute()
+                .await?;
+        }
         self.client
             .query(
                 "CREATE TABLE IF NOT EXISTS kaeso_migrations \
@@ -365,12 +407,17 @@ impl ClickHouse {
         }
         for migration in MIGRATIONS.iter().filter(|m| !applied.contains(&m.version)) {
             for statement in statements(migration.sql) {
-                self.client.query(&statement).execute().await.map_err(|e| {
-                    StoreError::ClickHouseMigrate(format!(
+                let Err(e) = self.client.query(&statement).execute().await else {
+                    continue;
+                };
+                return Err(match self.explain(e.into()).await {
+                    e if e.is_unavailable() => e,
+                    StoreError::ClickHouse(e) => StoreError::ClickHouseMigrate(format!(
                         "migration {} ({}) failed: {e}",
                         migration.version, migration.name
-                    ))
-                })?;
+                    )),
+                    e => e,
+                });
             }
             self.client
                 .query("INSERT INTO kaeso_migrations (version, name) VALUES (?, ?)")

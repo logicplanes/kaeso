@@ -62,7 +62,7 @@ An older gateway is starting against a database that a newer release migrated, a
 
 Caddy couldn't get a certificate for `KAESO_DOMAIN`, usually because of DNS or a firewall.
 
-1. Run `docker compose logs caddy` and read the certificate authority's answer.
+1. Run the installer again in the install's folder. It names the reason and shows the certificate authority's answer, which is also in `docker compose logs caddy`.
 2. Check that the domain's DNS record points at the server, and that ports 80 and 443 are open to the internet.
 3. Run `docker compose restart caddy`.
 
@@ -118,6 +118,16 @@ Entries appear a few seconds after the request. When none appear, ClickHouse isn
 2. Search the gateway's log for `ClickHouse migrations failed`.
 
 Rows wait in the gateway's memory up to `KAESO_LOGS_BUFFER_SIZE`, then Kaeso drops the oldest.
+
+## Something else answers for ClickHouse
+
+`kaeso-instance migrate` or the gateway's log says `something between Kaeso and ClickHouse answered in its place`, with the status, the `server` header and the first words of the answer. [`/readyz`](monitoring.md#health-checks) gives the status as `clickhouse_reason`. That is a proxy, a load balancer or a service mesh, or a port of ClickHouse other than its HTTP interface. ClickHouse didn't run the query, so its users and rights aren't the cause.
+
+1. Check that `KAESO_CLICKHOUSE_URL` is the address of ClickHouse's HTTP interface, port 8123 or, with TLS, 8443.
+2. With `RBAC: access denied` and a server such as `envoy` or `istio-envoy`, a service mesh policy refused the pod. Allow the gateway's and the migration Job's service accounts ([service mesh](platforms/kubernetes.md#service-mesh)).
+3. With 502, 503 or 504, the proxy doesn't reach ClickHouse. Kaeso keeps trying; check that ClickHouse runs.
+
+When ClickHouse itself refuses for want of a right, the message names the right and the `GRANT` statement to run instead ([use your own ClickHouse](installation.md#use-your-own-clickhouse)).
 
 ## Kaeso cannot reach its database
 

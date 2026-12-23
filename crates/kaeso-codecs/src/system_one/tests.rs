@@ -651,6 +651,39 @@ fn state_parts_from_an_app_become_assets_and_go_back_as_parts() {
 }
 
 #[test]
+fn an_asset_named_with_a_common_word_stands_beside_an_image_part() {
+    let png = base64::engine::general_purpose::STANDARD.encode(png(300, 300));
+    let part =
+        json!({"type": "image_url", "image_url": {"url": format!("data:image/png;base64,{png}")}});
+    let body = |keys: &[&str]| {
+        let asset = json!({"type": "image", "format": "png", "data_base64": png});
+        let assets: serde_json::Map<String, Value> = keys
+            .iter()
+            .map(|k| ((*k).to_owned(), asset.clone()))
+            .collect();
+        json_body(&json!({
+            "model": "m",
+            "state": [keys[0], part],
+            "assets": assets,
+            "questions": {"a": {"type": "noul", "instructions": "Do both show a cat?"}}
+        }))
+    };
+    let req = decode(&body(&["image"]));
+    let references: Vec<&str> = req.assets.keys().map(String::as_str).collect();
+    assert_eq!(references, ["image", "KAESO_PICTURE_0_KEY"]);
+    let (enc, _) = encode(&req, SystemOneProfile::OPENROUTER).unwrap();
+    let sent = body_of(&enc);
+    assert_eq!(sent["state"], json!(["image", part]));
+    assert_eq!(sent["assets"].as_object().unwrap().len(), 1);
+
+    let err =
+        SystemOne::decode_request(RequestKind::Decide, &body(&["a", "A"]), &HeaderList::new())
+            .unwrap_err();
+    assert_eq!(err.param.as_deref(), Some("assets"));
+    assert!(err.message.contains("use longer ones"), "{}", err.message);
+}
+
+#[test]
 fn image_headers_refuse_what_typesafe_refuses() {
     let cases: [(Vec<u8>, &str, &str); 5] = [
         (webp(300, 300), "image/webp", "image format"),
