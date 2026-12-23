@@ -40824,7 +40824,7 @@
           },
           "provider": {
             "$ref": "#/components/schemas/ProviderId",
-            "description": "The id of a provider Kaeso calls: `openai`, `anthropic`, `deepseek`, `xai`,\n`togetherai`, `groq`, `openrouter`, `mistral`, `vercel`, `cohere`,\n`ollama-cloud`, `moonshotai`, `alibaba`, `cerebras`, `zai`, `minimax`,\n`elevenlabs`, `google`, `gemini-agent-platform`, `fireworks-ai`, `nebius`,\n`sambanova`, `scaleway`, `huggingface`, `nvidia`, `baseten`, `siliconflow`,\n`standardcompute`, `cloudflare-ai-gateway`, `perplexity`, `typesafe`,\n`deepinfra`, `upstage`, `ionos`, `novita-ai`, `volcengine`, `ovhcloud`, `stepfun-ai`,\n`tencent-tokenhub`, `venice`, `amazon-bedrock`, `azure`, `voyage`, `jina`, `fal`,\n`replicate`, `deepgram`, `cartesia`, `qianfan`, `assemblyai`, `digitalocean`, or one\nof the organization's custom providers that takes a key."
+            "description": "The id of a provider Kaeso calls: `openai`, `anthropic`, `deepseek`, `xai`,\n`togetherai`, `groq`, `openrouter`, `mistral`, `vercel`, `cohere`,\n`ollama-cloud`, `moonshotai`, `alibaba`, `cerebras`, `zai`, `minimax`,\n`elevenlabs`, `google`, `gemini-agent-platform`, `fireworks-ai`, `nebius`,\n`sambanova`, `scaleway`, `huggingface`, `nvidia`, `baseten`, `siliconflow`,\n`standardcompute`, `cloudflare-ai-gateway`, `perplexity`, `typesafe`,\n`deepinfra`, `upstage`, `ionos`, `novita-ai`, `volcengine`, `ovhcloud`, `stepfun-ai`,\n`tencent-tokenhub`, `venice`, `amazon-bedrock`, `azure`, `voyage`, `jina`, `fal`,\n`replicate`, `deepgram`, `cartesia`, `qianfan`, `assemblyai`, `digitalocean`,\n`hetzner`, or one of the organization's custom providers that takes a key."
           },
           "secret": {
             "type": "string",
@@ -54311,7 +54311,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Why it did not succeed, or what is left to do after it did, as a code: `manifest_unavailable`, `manifest_invalid`, `manual_steps`, `major`, `not_newer`, `updater_outdated`, `compose_changed`, `compose_unwritable`, `services_not_found`, `pull_failed`, `unverified`, `docker_unavailable`, `unhealthy`, `interrupted`, `updater_unreachable`, `updater_refused`, `state_unwritable`, `migrated` (the new gateway didn't start and may have migrated the database) or `install_unknown` (the updater doesn't know the install's folder, `KAESO_DIR`)."
+                  "description": "Why it did not succeed, or what is left to do after it did, as a code: `manifest_unavailable`, `manifest_invalid`, `manual_steps`, `major`, `not_newer`, `updater_outdated`, `compose_changed`, `compose_unwritable`, `services_not_found`, `pull_failed`, `unverified`, `rate_limited` (GitHub answers no more requests from the install's address for now; `detail` says until when, if GitHub does), `docker_unavailable`, `unhealthy`, `interrupted`, `updater_unreachable`, `updater_refused`, `state_unwritable`, `migrated` (the new gateway didn't start and may have migrated the database) or `install_unknown` (the updater doesn't know the install's folder, `KAESO_DIR`)."
                 },
                 "started_at": {
                   "type": "string",
@@ -68144,7 +68144,7 @@
               "string",
               "null"
             ],
-            "description": "Why it did not succeed, or what is left to do after it did, as a code: `manifest_unavailable`, `manifest_invalid`, `manual_steps`, `major`, `not_newer`, `updater_outdated`, `compose_changed`, `compose_unwritable`, `services_not_found`, `pull_failed`, `unverified`, `docker_unavailable`, `unhealthy`, `interrupted`, `updater_unreachable`, `updater_refused`, `state_unwritable`, `migrated` (the new gateway didn't start and may have migrated the database) or `install_unknown` (the updater doesn't know the install's folder, `KAESO_DIR`)."
+            "description": "Why it did not succeed, or what is left to do after it did, as a code: `manifest_unavailable`, `manifest_invalid`, `manual_steps`, `major`, `not_newer`, `updater_outdated`, `compose_changed`, `compose_unwritable`, `services_not_found`, `pull_failed`, `unverified`, `rate_limited` (GitHub answers no more requests from the install's address for now; `detail` says until when, if GitHub does), `docker_unavailable`, `unhealthy`, `interrupted`, `updater_unreachable`, `updater_refused`, `state_unwritable`, `migrated` (the new gateway didn't start and may have migrated the database) or `install_unknown` (the updater doesn't know the install's folder, `KAESO_DIR`)."
           },
           "started_at": {
             "type": "string",

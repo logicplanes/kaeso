@@ -1486,6 +1486,27 @@ describe("ProviderKeyDialog", () => {
     ]);
   });
 
+  it("adds a Hetzner inference token with Hetzner's page for it and the token's prefix as its hint", async () => {
+    on("POST", CREDENTIALS, credential({ provider: "hetzner", name: "Hetzner prod", is_default: true }));
+    const { user, dialog } = await open();
+
+    await choose(user, dialog, "Hetzner");
+
+    expect(await within(dialog).findByRole("heading", { name: "Paste your Hetzner API key" })).toBeVisible();
+    const link = within(dialog).getByRole("link", { name: "console.hetzner.com (opens in a new tab)" });
+    expect(link).toHaveAttribute("href", "https://console.hetzner.com/create/inference-token");
+    expect(readable(link.closest("p"))).toBe("Create one at console.hetzner.com under Project → Inference → Create Inference Token; it starts with hit_.");
+    expect(within(dialog).getByLabelText("Hetzner API key")).toHaveAttribute("placeholder", "hit_…");
+    await user.type(within(dialog).getByLabelText("Hetzner API key"), "hit_example0001");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Hetzner prod");
+    await user.click(within(dialog).getByRole("button", { name: "Add key" }));
+
+    expect(await notifications().findByText("Hetzner prod is the Hetzner default")).toBeInTheDocument();
+    expect(requests("POST", CREDENTIALS).map((r) => r.body)).toEqual([
+      { provider: "hetzner", name: "Hetzner prod", secret: "hit_example0001", make_default: false },
+    ]);
+  });
+
   it("adds a Cohere key, which has no fixed prefix, with Cohere's dashboard as its key hint", async () => {
     on("POST", CREDENTIALS, credential({ provider: "cohere", name: "Cohere prod", is_default: true }));
     const { user, dialog } = await open();

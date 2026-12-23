@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "unsupported reasoning_effort value: 'medium', expected one of ('xhigh', 'high', 'low', 'off')",
+    "type": "BadRequestError",
+    "param": null,
+    "code": 400
+  }
+}

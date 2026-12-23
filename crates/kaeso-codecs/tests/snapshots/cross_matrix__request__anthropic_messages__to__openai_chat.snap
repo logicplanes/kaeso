@@ -1261,6 +1261,171 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "providers/hetzner/recorded-cache-read": {
+    "body": {
+      "max_completion_tokens": 20,
+      "messages": [
+        {
+          "content": "You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. ",
+          "role": "system"
+        },
+        {
+          "content": "Say hi.",
+          "role": "user"
+        }
+      ],
+      "model": "Aleph-Alpha/Bienenelfe-1",
+      "reasoning_effort": "none"
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/hetzner/recorded-cache-write": {
+    "body": {
+      "max_completion_tokens": 20,
+      "messages": [
+        {
+          "content": "You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. ",
+          "role": "system"
+        },
+        {
+          "content": "Say hi.",
+          "role": "user"
+        }
+      ],
+      "model": "Aleph-Alpha/Bienenelfe-1",
+      "reasoning_effort": "none"
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/hetzner/recorded-image": {
+    "body": {
+      "max_completion_tokens": 60,
+      "messages": [
+        {
+          "content": [
+            {
+              "image_url": {
+                "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeUlEQVR4nO3PQQkAMAzAwIqof2UTMxF7HINABFzm7H7dcEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFj12qxUDxeFqrFAAAAABJRU5ErkJggg=="
+              },
+              "type": "image_url"
+            },
+            {
+              "text": "Colour? One word.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning_effort": "low"
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/hetzner/recorded-thinking": {
+    "body": {
+      "max_completion_tokens": 200,
+      "messages": [
+        {
+          "content": "Is 91 prime? One word.",
+          "role": "user"
+        }
+      ],
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning_effort": "low"
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/hetzner/recorded-thinking-stream": {
+    "body": {
+      "max_completion_tokens": 80,
+      "messages": [
+        {
+          "content": "Say hi in three words.",
+          "role": "user"
+        }
+      ],
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning_effort": "low",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/hetzner/recorded-tool-use": {
+    "body": {
+      "max_completion_tokens": 80,
+      "messages": [
+        {
+          "content": "What's the weather in Berlin?",
+          "role": "user"
+        }
+      ],
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning_effort": "low",
+      "tools": [
+        {
+          "function": {
+            "description": "Current weather in a city",
+            "name": "get_weather",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/hetzner/recorded-tool-use-stream": {
+    "body": {
+      "max_completion_tokens": 80,
+      "messages": [
+        {
+          "content": "What's the weather in Berlin?",
+          "role": "user"
+        }
+      ],
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning_effort": "low",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tools": [
+        {
+          "function": {
+            "description": "Current weather in a city",
+            "name": "get_weather",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
   "providers/huggingface/count-stream": {
     "body": {
       "max_completion_tokens": 1024,

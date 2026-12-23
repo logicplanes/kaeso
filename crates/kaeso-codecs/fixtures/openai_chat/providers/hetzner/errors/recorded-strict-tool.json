@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "response_template parsing cannot guarantee strict tools without a format-compatible structural grammar (parameter=tools)",
+    "type": "BadRequestError",
+    "param": "tools",
+    "code": 400
+  }
+}

@@ -17,6 +17,8 @@ Each provider in `PROVIDERS` names a `kaeso_codecs::openai_responses::ResponsesP
 | `without_null_reasoning_content()` | Leaves out an explicit `content: null` of a reasoning item the app sends back. |
 | `tool_schema_root(root)` | Merges a function tool's root union that the provider can't take into one object schema; `ToolSchemaRoot::ObjectUnions` keeps a union of inline objects ([union tool schemas](cross-format.md#union-tool-schemas)). |
 | `without_openai_encrypted_reasoning()` | Leaves out reasoning items the app sends back with OpenAI's `encrypted_content`. It is a Fernet token ([Fernet spec](https://github.com/fernet/spec/blob/master/Spec.md)), so it starts with `gAAAAA`, as in every OpenAI recording in `fixtures/openai_responses/`. |
+| `without_hosted_tools()` | Leaves a hosted `web_search` out, as for Chat Completions ([tools left out](cross-format.md#tools-left-out)), and refuses any other hosted tool, such as `file_search`, before sending. For a provider that ignores them without a word. |
+| `loose_tools(prefixes)` | Sends the function tools of a model whose id starts with one of these with `strict: false`, and names each in `kaeso-adapted`. For a model that refuses strict tools. |
 
 ## SpaceX
 
@@ -37,6 +39,18 @@ Sources: xAI's [Responses reference](https://docs.x.ai/developers/rest-api-refer
 | `presence_penalty` (request) | extras | SpaceX ignores it and echoes `0.0`. |
 | `max_output_tokens` (request) | `sampling.max_output_tokens` | SpaceX applies it only to visible output, not to reasoning tokens (Responses reference), as for [Chat Completions](openai-chat-model-makers.md#spacex). |
 | `{"error": "<message>"}` | `KppError` | See the [error table](openai-responses.md#errors-errorresponse). |
+
+## Hetzner
+
+Sources: Hetzner's [compatibility](https://docs.hetzner.com/ai/inference-api/api-usage/compatibility/) page, read 2026-12-23, and the live recordings in `fixtures/openai_responses/providers/hetzner/`. A Hetzner model is sent as Responses when its **Sends as** value says so; Hetzner's `generation` dialect is Chat Completions ([why](openai-chat-inference-clouds.md#hetzner)). Its profile is `compatible` with `without_hosted_tools()`, `without_openai_encrypted_reasoning()` and `loose_tools(["Aleph-Alpha/"])`.
+
+| Hetzner field | KPP | Notes |
+|---|---|---|
+| `reasoning` items with `content` (`reasoning_text`), an empty `summary` and no `encrypted_content` | as OpenAI's | Hetzner reads `content` and `summary` of an item sent back, and answers 400 to `encrypted_content` (`errors/recorded-encrypted-reasoning`). |
+| hosted tools (request) | left out or refused (`without_hosted_tools()`) | Hetzner answers 200 and ignores them. |
+| `previous_response_id` (request) | — | Hetzner stores nothing and answers 404 (`errors/recorded-previous-response`). |
+| `background: true` (request) | extras | Hetzner answers 400. |
+| `POST /v1/responses/input_tokens` | — | Hetzner answers 404; Kaeso counts at `/v1/messages/count_tokens`. |
 
 ## Vercel
 
