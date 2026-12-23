@@ -287,18 +287,22 @@ fn details(err: &KppError) -> Option<Value> {
     })
 }
 
+// Claude Code compacts a conversation when the message begins as Anthropic's does.
+fn misses_context_words(err: &KppError) -> bool {
+    err.kind == ErrorKind::ContextTooLong && !err.message.starts_with(CONTEXT_TOO_LONG)
+}
+
 fn error_object(err: &KppError) -> ErrorObjectW {
     let ty = if crate::codec::is_own_conflict(err) {
         "conflict_error"
     } else {
         wire_for_kind(&err.kind).1
     };
-    let message =
-        if err.kind == ErrorKind::ContextTooLong && !err.message.starts_with(CONTEXT_TOO_LONG) {
-            format!("{CONTEXT_TOO_LONG}: {}", err.message)
-        } else {
-            err.message.clone()
-        };
+    let message = if misses_context_words(err) {
+        format!("{CONTEXT_TOO_LONG}: {}", err.message)
+    } else {
+        err.message.clone()
+    };
     ErrorObjectW {
         ty: ty.into(),
         message,
@@ -307,7 +311,7 @@ fn error_object(err: &KppError) -> ErrorObjectW {
 }
 
 fn body_value(err: &KppError, request_id: Option<&str>) -> Value {
-    match own_body(err) {
+    match own_body(err).filter(|_| !misses_context_words(err)) {
         Some(map) => {
             let mut map = map.clone();
             if let Some(id) = request_id {

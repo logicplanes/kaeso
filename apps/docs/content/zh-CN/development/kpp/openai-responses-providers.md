@@ -17,6 +17,8 @@ OpenAI 以外的服务商使用 [OpenAI Responses](openai-responses.md) 时各�
 | `without_null_reasoning_content()` | 省略应用发回的推理项上显式的 `content: null`。 |
 | `tool_schema_root(root)` | 把服务商不接受的函数工具根部联合合并为一个对象 schema；`ToolSchemaRoot::ObjectUnions` 保留由内联对象组成的联合（[联合类型的工具 schema](cross-format.md#联合类型的工具-schema)）。 |
 | `without_openai_encrypted_reasoning()` | 省略应用发回的、带 OpenAI 的 `encrypted_content` 的推理项。它是一个 Fernet 令牌（[Fernet 规范](https://github.com/fernet/spec/blob/master/Spec.md)），因此以 `gAAAAA` 开头，`fixtures/openai_responses/` 中 OpenAI 的每份录制都是如此。 |
+| `without_hosted_tools()` | 与 Chat Completions 一样省略托管的 `web_search`（[省略的工具](cross-format.md#省略的工具)），并在发送前拒绝其他任何托管工具，例如 `file_search`。用于会默默忽略它们的服务商。 |
+| `loose_tools(prefixes)` | 对 ID 以其中之一开头的模型，以 `strict: false` 发送函数工具，并在 `kaeso-adapted` 中逐一列出。用于拒绝严格工具的模型。 |
 
 ## SpaceX
 
@@ -37,6 +39,18 @@ OpenAI 以外的服务商使用 [OpenAI Responses](openai-responses.md) 时各�
 | `presence_penalty`（请求） | extras | SpaceX 会忽略它，并回显 `0.0`。 |
 | `max_output_tokens`（请求） | `sampling.max_output_tokens` | SpaceX 只把它用于可见输出，不用于推理 token（Responses 参考），与 [Chat Completions](openai-chat-model-makers.md#spacex) 相同。 |
 | `{"error": "<message>"}` | `KppError` | 见[错误表](openai-responses.md#错误errorresponse)。 |
+
+## Hetzner
+
+来源：Hetzner 的[兼容性](https://docs.hetzner.com/ai/inference-api/api-usage/compatibility/)页面，2026-12-23 阅读，以及 `fixtures/openai_responses/providers/hetzner/` 中的实时录制。当 Hetzner 模型的**发送格式**为 Responses 时，它以 Responses 发送；Hetzner 的 `generation` 方言是 Chat Completions（[原因](openai-chat-inference-clouds.md#hetzner)）。它的配置为 `compatible`，并带有 `without_hosted_tools()`、`without_openai_encrypted_reasoning()` 和 `loose_tools(["Aleph-Alpha/"])`。
+
+| Hetzner 字段 | KPP | 说明 |
+|---|---|---|
+| 带有 `content`（`reasoning_text`）、`summary` 为空且没有 `encrypted_content` 的 `reasoning` 项 | 与 OpenAI 的相同 | Hetzner 会读取发回项的 `content` 和 `summary`，对 `encrypted_content` 返回 400（`errors/recorded-encrypted-reasoning`）。 |
+| 托管工具（请求） | 省略或拒绝（`without_hosted_tools()`） | Hetzner 返回 200 并忽略它们。 |
+| `previous_response_id`（请求） | — | Hetzner 不存储任何内容，返回 404（`errors/recorded-previous-response`）。 |
+| `background: true`（请求） | extras | Hetzner 返回 400。 |
+| `POST /v1/responses/input_tokens` | — | Hetzner 返回 404；Kaeso 在 `/v1/messages/count_tokens` 计数。 |
 
 ## Vercel
 

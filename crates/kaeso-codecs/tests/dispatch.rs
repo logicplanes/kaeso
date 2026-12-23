@@ -191,7 +191,11 @@ fn every_dialect_writes_a_gateways_own_conflict_as_409() {
     let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(body["error"]["type"], "conflict_error");
 
-    // A provider's conflict reaches an app of another format as its kind says.
+    // A provider's conflict names its format, and reaches an app of another as its kind says.
+    for dialect in DialectId::ALL {
+        let theirs = dispatch::decode_error(dialect, 409, &HeaderList::new(), b"{}");
+        assert!(theirs.origin.is_some(), "{dialect:?}");
+    }
     let theirs = busy.with_origin(DialectId::OpenAiChat);
     assert_eq!(
         dispatch::encode_error(DialectId::AnthropicMessages, &theirs).status,

@@ -15,7 +15,7 @@ export async function githubStars({ fetch: get = fetch, token, timeoutMs = 10_00
     const res = await get(REPOSITORY_API, {
       headers: {
         accept: "application/vnd.github+json",
-        "x-github-api-version": "2022-11-28",
+        "x-github-api-version": "2026-03-10",
         "user-agent": "kaeso-docs",
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },

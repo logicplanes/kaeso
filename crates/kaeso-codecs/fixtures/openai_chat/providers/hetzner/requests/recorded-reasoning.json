@@ -1,0 +1,10 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Is 91 prime? Answer yes or no."
+    }
+  ],
+  "max_tokens": 60
+}

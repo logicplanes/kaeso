@@ -49,6 +49,7 @@ const providers: ProviderPickerOption[] = [
   { id: "jina", name: "Jina AI" },
   { id: "assemblyai", name: "AssemblyAI" },
   { id: "digitalocean", name: "DigitalOcean" },
+  { id: "hetzner", name: "Hetzner" },
   { id: "vercel", name: "Vercel" },
   { id: "xai", name: "SpaceX" },
   { id: "zai", name: "Z.ai" },

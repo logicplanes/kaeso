@@ -496,8 +496,18 @@ pub fn decode_provider_error(
     body: &[u8],
     ctx: &EgressCtx,
 ) -> KppError {
-    dispatch!(dialect, decode_provider_error(status, headers, body, ctx))
-        .unwrap_or_else(|e| KppError::new(ErrorKind::ProviderError, e.message).with_status(status))
+    let mut err = dispatch!(dialect, decode_provider_error(status, headers, body, ctx))
+        .unwrap_or_else(|e| KppError::new(ErrorKind::ProviderError, e.message).with_status(status));
+    read_own_errors(&mut err, status, body, ctx);
+    err
+}
+
+/// Puts the provider's words, and what they mean, into an error that its profile says reads
+/// differently from the format's.
+pub fn read_own_errors(err: &mut KppError, status: u16, body: &[u8], ctx: &EgressCtx) {
+    if ctx.chat_profile.reply.hetzner_errors {
+        crate::hetzner::read_error(err, status, body);
+    }
 }
 
 pub fn finished_item(dialect: DialectId, start: &RawItem, deltas: &[RawItem]) -> Option<RawItem> {

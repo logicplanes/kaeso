@@ -37,6 +37,7 @@ export const providers = [
   { id: "jina", name: "Jina AI" },
   { id: "assemblyai", name: "AssemblyAI" },
   { id: "digitalocean", name: "DigitalOcean" },
+  { id: "hetzner", name: "Hetzner" },
   { id: "vercel", name: "Vercel" },
   { id: "ollama-cloud", name: "Ollama Cloud" },
   { id: "moonshotai", name: "Moonshot" },

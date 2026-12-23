@@ -1,4 +1,4 @@
-import { formatNumber } from "@logicplanes/kaeso-ui/format";
+import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { UpdateJobView } from "~/api/generated/types";
 import { t } from "~/i18n";
 
@@ -32,7 +32,9 @@ export function stepLabel(step: string): string {
   }
 }
 
-export function reasonText(reason: string | null | undefined): string | null {
+const ANSWERS_AGAIN = /it answers again at (\d{4}-\d{2}-\d{2}T\S+)$/;
+
+export function reasonText(reason: string | null | undefined, detail?: string | null): string | null {
   switch (reason) {
     case null:
     case undefined:
@@ -59,6 +61,14 @@ export function reasonText(reason: string | null | undefined): string | null {
       return t("instance.updates.whyPull", "The new images couldn't be downloaded.");
     case "unverified":
       return t("instance.updates.whyUnverified", "The release's signatures didn't check out, so nothing was installed.");
+    case "rate_limited": {
+      const again = ANSWERS_AGAIN.exec(detail ?? "")?.[1];
+      return again
+        ? t("instance.updates.whyLimitedUntil", "GitHub takes no more requests from this server until {time}, so the release couldn't be checked.", {
+            time: formatDate(again, { time: true }),
+          })
+        : t("instance.updates.whyLimited", "GitHub takes no more requests from this server for now, so the release couldn't be checked.");
+    }
     case "docker_unavailable":
       return t("instance.updates.whyDocker", "The updater couldn't reach Docker.");
     case "unhealthy":
@@ -81,7 +91,7 @@ export function reasonText(reason: string | null | undefined): string | null {
 }
 
 export function jobResult(job: UpdateJobView): { tone: Tone; label: string; detail: string | null } {
-  const detail = reasonText(job.reason);
+  const detail = reasonText(job.reason, job.detail);
   switch (job.state) {
     case "running":
       return { tone: "info", label: t("instance.updates.stateRunning", "Running"), detail: null };
