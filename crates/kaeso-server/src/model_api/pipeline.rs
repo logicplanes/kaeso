@@ -3258,7 +3258,7 @@ async fn attempt(
             ModelFlags::of(&plan),
         );
         if let Some(family) = &eff.family {
-            ectx = ectx.with_family(family.clone());
+            ectx.family = Some(family.clone());
         }
         let mut generate = g.clone();
         // Anthropic's format needs an output limit, and OpenAI Responses refuses one below 16.
@@ -3349,7 +3349,7 @@ async fn attempt(
         ModelFlags::of(&plan),
     );
     if let Some(family) = &eff.family {
-        ectx = ectx.with_family(family.clone());
+        ectx.family = Some(family.clone());
     }
     let unbound = (plan.thinking_binding == Some(true))
         .then(|| unbound_thinking::of(caller.project_id, plan.dialect, &app_req))
@@ -5155,30 +5155,30 @@ pub(super) fn egress_ctx(
     model: &str,
     flags: ModelFlags,
 ) -> EgressCtx {
-    let mut ctx = EgressCtx::new(app_req)
-        .with_provider(provider.id())
-        .with_chat_profile(provider.chat())
-        .with_responses_profile(provider.responses())
-        .with_messages_profile(provider.messages())
-        .with_gemini_profile(provider.gemini())
-        .with_embeddings_profile(provider.embeddings_profile());
+    // Set in place: each of its `with_` functions moves all 1.7 KB of it.
+    let mut ctx = EgressCtx::new(app_req);
+    ctx.provider = Some(provider.id().to_owned());
+    ctx.chat_profile = provider.chat();
+    ctx.responses_profile = provider.responses();
+    ctx.messages_profile = provider.messages();
+    ctx.gemini_profile = provider.gemini();
+    ctx.embeddings_profile = provider.embeddings_profile();
     // A key's account scope, applied later, takes the place of this root.
     if let Some(root) = provider.api_root_for(dialect) {
         ctx = ctx.with_api_root(root);
     }
     if let Some(images) = provider.images(model) {
-        ctx = ctx.with_images_profile(images.profile);
+        ctx.images_profile = images.profile;
     }
     if let Some(speech) = provider.speech(model) {
-        ctx = ctx.with_speech_profile(speech.profile);
+        ctx.speech_profile = speech.profile;
     }
     if let Some(transcriptions) = provider.transcriptions(model) {
-        ctx = ctx.with_transcriptions_profile(transcriptions.profile);
+        ctx.transcriptions_profile = transcriptions.profile;
     }
     if let Some(decisions) = provider.decisions(model) {
-        ctx = ctx
-            .with_system_one_profile(decisions.system_one)
-            .with_decisions_profile(decisions.openai);
+        ctx.system_one_profile = decisions.system_one;
+        ctx.decisions_profile = decisions.openai;
         if let Some(path) = provider
             .decisions_path()
             .filter(|_| app_req.kind() == RequestKind::Decide)
@@ -5186,15 +5186,9 @@ pub(super) fn egress_ctx(
             ctx = ctx.with_base_path(path);
         }
     }
-    if let Some(a) = flags.adaptive_thinking {
-        ctx = ctx.with_adaptive_thinking(a);
-    }
-    if let Some(b) = flags.thinking_binding {
-        ctx = ctx.with_thinking_binding(b);
-    }
-    if let Some(r) = flags.reasoning {
-        ctx = ctx.with_reasoning(r);
-    }
+    ctx.adaptive_thinking = flags.adaptive_thinking;
+    ctx.thinking_binding = flags.thinking_binding;
+    ctx.reasoning = flags.reasoning;
     ctx
 }
 
