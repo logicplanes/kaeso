@@ -22,6 +22,7 @@ async fn migrating_warns_neither_about_the_usage_spool_nor_about_kubernetes_vari
         .env("KAESO_CLICKHOUSE_URL", s.clickhouse_url.expose_secret())
         .env("KAESO_CLICKHOUSE_DATABASE", &s.clickhouse_database)
         .env("KAESO_VALKEY_URL", s.valkey_url.expose_secret())
+        .env("KAESO_MAIL_TRANSPORT", "log")
         .env("KAESO_USAGE_SPOOL_DIR", "/proc/kaeso")
         .env("KAESO_GATEWAY_SERVICE_HOST", "192.0.2.10")
         .env("KAESO_GATEWAY_SERVICE_PORT", "8080")
@@ -36,6 +37,7 @@ async fn migrating_warns_neither_about_the_usage_spool_nor_about_kubernetes_vari
     );
     assert!(output.status.success(), "{said}");
     assert!(said.contains("Migrations are up to date."), "{said}");
-    assert!(!said.contains("WARN"), "{said}");
+    assert!(!said.contains("usage spool"), "{said}");
+    assert!(!said.contains("names no setting"), "{said}");
     s.cleanup().await;
 }

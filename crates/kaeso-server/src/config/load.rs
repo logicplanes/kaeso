@@ -196,14 +196,14 @@ pub fn unknown_variables(source: &dyn Source) -> Vec<String> {
     let mut names: Vec<String> = all
         .iter()
         .filter(|n| !linked.iter().any(|service| is_service_link(n, service)))
-        .cloned()
-        .filter(|n| n.starts_with("KAESO_") && n != "KAESO_CONFIG")
+        .filter(|n| n.starts_with("KAESO_") && *n != "KAESO_CONFIG")
         .filter(|n| !n.starts_with(PROVIDER_ENV_PREFIX))
         .filter(|n| {
             !settings().iter().any(|s| {
                 s.env == n.as_str() || (s.secret && n.strip_suffix("_FILE") == Some(&s.env))
             })
         })
+        .cloned()
         .collect();
     names.sort();
     names

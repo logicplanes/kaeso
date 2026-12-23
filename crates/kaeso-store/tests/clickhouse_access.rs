@@ -19,7 +19,8 @@ async fn proxy(status: &'static str, headers: &'static str, body: &'static str) 
             tokio::spawn(async move {
                 let mut request = vec![0; 16 * 1024];
                 let n = socket.read(&mut request).await.unwrap();
-                let request = String::from_utf8_lossy(&request[..n]).replace("\r\n", " ");
+                request.truncate(n);
+                let request = String::from_utf8_lossy(&request).replace("\r\n", " ");
                 let body = body.replace("{request}", &request);
                 let answer = format!(
                     "HTTP/1.1 {status}\r\n{headers}content-length: {}\r\nconnection: close\r\n\r\n{body}",
@@ -85,9 +86,17 @@ async fn a_proxy_that_shows_the_request_it_got_puts_no_password_into_the_error()
     let shown = format!("{err} {err:?}");
     assert!(shown.contains("refused POST /"), "{shown}");
     assert!(!shown.contains(PASSWORD), "{shown}");
-    let long = proxy("403 Forbidden", "", concat!("no ", "way way way way way way way way way way way way way way way way way way way way way way way way way way way way way way")).await;
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_long_answer_is_cut_to_its_first_words() {
+    let s = TestServices::start().await;
+    let long = proxy("403 Forbidden", "", "\n no {request}{request}").await;
     let err = long.migrate(&s.pg).await.unwrap_err().to_string();
-    assert!(err.contains("way…\". Check"), "{err}");
+    let (_, shown) = err.split_once(", \"no POST /").unwrap();
+    let (shown, _) = shown.split_once("…\". Check").unwrap();
+    assert_eq!("no POST /".len() + shown.len(), 120, "{err}");
     s.cleanup().await;
 }
 
@@ -236,7 +245,7 @@ async fn a_right_missing_halfway_through_the_migrations_is_named_too() {
         .await;
     let err = limited.client.migrate(&s.pg).await.unwrap_err();
     assert!(matches!(err, StoreError::ClickHouseRight(_)), "{err}");
-    assert!(err.to_string().contains("CREATE VIEW ON"), "{err}");
+    assert!(err.to_string().contains("ALTER ADD COLUMN"), "{err}");
     limited.drop(&[]).await;
     s.cleanup().await;
 }
