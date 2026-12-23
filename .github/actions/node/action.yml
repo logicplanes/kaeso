@@ -71,13 +71,19 @@ runs:
         pnpm --filter "$PACKAGE" exec playwright install "${browsers[@]}"
         for browser in "${browsers[@]}"; do
           if ! BROWSER=$browser pnpm --filter "$PACKAGE" exec node -e 'require("@playwright/test")[process.env.BROWSER].launch().then((browser) => browser.close())'; then
-            # apt-get update fails the whole install when one of the runner image's package sources answers with an error for a moment.
-            for attempt in 1 2 3; do
-              status=0
-              pnpm --filter "$PACKAGE" exec playwright install-deps "$browser" || status=$?
-              if [ "$status" = 0 ]; then break; fi
-              if [ "$attempt" = 3 ]; then exit "$status"; fi
-              sleep 20
+            # The runner's first package mirror now and then hands out 100 kB/s for half an hour, so the packages are only
+            # downloaded first, and that can be cut short and go on from the next mirror; root's apt only root can end.
+            playwright="$(pnpm --filter "$PACKAGE" exec pwd)/node_modules/.bin/playwright"
+            dependencies() { sudo env "PATH=$PATH" "$@" "$playwright" install-deps "$browser"; }
+            download_only=/etc/apt/apt.conf.d/99-download-only
+            echo 'APT::Get::Download-Only "true";' | sudo tee "$download_only" > /dev/null
+            for limit in 3m 5m 8m; do
+              if dependencies timeout --kill-after=10s "$limit"; then break; fi
+              sudo sed -i '/priority:1$/d' /etc/apt/apt-mirrors.txt
+              sleep 5
             done
+            sudo rm "$download_only"
+            # apt-get update fails the whole install when one of the image's package sources answers with an error for a moment.
+            dependencies || { sleep 20; dependencies; }
           fi
         done
