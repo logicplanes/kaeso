@@ -62,7 +62,7 @@ Ein älteres Gateway startet mit einer Datenbank, die ein neueres Release migrie
 
 Caddy konnte kein Zertifikat für `KAESO_DOMAIN` beziehen, meist wegen DNS oder einer Firewall.
 
-1. Führen Sie `docker compose logs caddy` aus und lesen Sie die Antwort der Zertifizierungsstelle.
+1. Führen Sie das Installationsskript im Ordner der Installation erneut aus. Es nennt den Grund und zeigt die Antwort der Zertifizierungsstelle, die auch in `docker compose logs caddy` steht.
 2. Prüfen Sie, dass der DNS-Eintrag der Domain auf den Server zeigt und die Ports 80 und 443 zum Internet offen sind.
 3. Führen Sie `docker compose restart caddy` aus.
 

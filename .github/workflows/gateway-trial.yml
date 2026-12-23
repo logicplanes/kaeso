@@ -18,6 +18,8 @@ on:
       - deploy/gateway.Dockerfile
       - deploy/gateway.Dockerfile.dockerignore
       - rust-toolchain.toml
+      - scripts/benchmark/copies.c
+      - scripts/benchmark/count-copies.sh
       - scripts/record-gateway-profile.sh
 
 permissions: {}
@@ -171,6 +173,11 @@ jobs:
           docker run --rm --network host --user "$(id -u):$(id -g)" --volume "$RUNNER_TEMP:/trial" --entrypoint taskset kaeso-bench:trial \
             -c 2,3 kaeso-bench compare --baseline /trial/gateways/plain --candidate /trial/gateways/profiled \
             --gateway-cpus 0,1 --rounds 10 --expect-faster --out /trial/compared
+      - name: No request copies its future
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --rm --network host --user "$(id -u):$(id -g)" --volume "$RUNNER_TEMP:/trial:ro" --volume "$PWD/scripts/benchmark:/scripts:ro" \
+            --entrypoint /scripts/count-copies.sh kaeso-bench:trial /trial/gateways/profiled
       - name: Show the comparison
         if: ${{ !cancelled() }}
         run: |
