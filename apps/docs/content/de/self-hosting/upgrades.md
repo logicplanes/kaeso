@@ -142,7 +142,7 @@ Ist das Update gelungen, ersetzt der Updater sich selbst sowie Caddy und jeden w
 
 ### Docker Compose von Hand während eines Updates
 
-Führen Sie im Ordner der Installation kein `docker compose up -d` aus, während ein Update läuft. Docker Compose weiß nichts vom Update und startet wieder die vorige Version. Um Kaeso zu starten, führen Sie das Installationsskript erneut aus oder bei einer [lokalen Installation](../cli/local.md) `kaeso up`: Beide warten auf den Updater.
+Führen Sie im Ordner der Installation kein `docker compose up -d` aus, während ein Update läuft. Docker Compose weiß nichts vom Update und macht Teile davon rückgängig. Um Kaeso zu starten, führen Sie das Installationsskript erneut aus oder bei einer [lokalen Installation](../cli/local.md) `kaeso up`: Beide warten auf den Updater.
 
 Ist es doch passiert, stellt der Updater seine neuen Container bis zu dreimal wieder her, und das Update geht weiter. Läuft Kaeso danach nicht vollständig, führen Sie das Installationsskript erneut aus oder `kaeso up`. Beide räumen die zurückgelassenen Container auf und starten, was fehlt. Hat das neue Release die Datenbanken schon umgestellt, machen sie mit diesem Release weiter. Die Daten bleiben.
 

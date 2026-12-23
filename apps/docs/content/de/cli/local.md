@@ -21,7 +21,7 @@ Für einen Server, den andere unter einer Domain erreichen, nutzen Sie stattdess
 
 ## Kaeso starten
 
-1. Führen Sie `kaeso up` aus. Der erste Lauf lädt die Images von Kaeso herunter und dauert einige Minuten. Dauert der Start länger, sagt der Befehl, worauf er wartet, etwa auf die Datenbanken oder das Gateway, und wie lange schon.
+1. Führen Sie `kaeso up` aus. Der erste Lauf lädt die Images von Kaeso herunter und dauert einige Minuten. Dauert der Start länger, sagt der Befehl, worauf er wartet, etwa auf die Datenbanken oder das Gateway, und wie lange der Start schon dauert.
 2. Der Befehl gibt `Kaeso „local“ läuft unter http://localhost:8080.` aus und öffnet den Einrichtungslink in Ihrem Browser.
 3. Legen Sie auf der geöffneten Seite den ersten Benutzer an.
 

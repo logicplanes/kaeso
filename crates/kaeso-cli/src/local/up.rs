@@ -287,8 +287,12 @@ async fn didnt_start(ctx: &Ctx, install: &Install, progress: &Progress<'_>, said
     }
     let newer_data = failing.iter().any(|service| service == manage::GATEWAY)
         && forward::refuses_its_data(install).await;
+    // What Compose says when its --wait-timeout is over.
+    let timed_out = ["not healthy after", "deadline exceeded"]
+        .iter()
+        .any(|sign| said.contains(sign));
     let failure = Failure::failed(if failing.is_empty() {
-        match progress.gave_up_on() {
+        match progress.gave_up_on().filter(|_| timed_out) {
             Some((what, lasted)) => tr!(
                 "Kaeso \"{name}\" didn't start: after {lasted}, it still waited for {what}.",
                 "Kaeso „{name}“ ist nicht gestartet: Nach {lasted} wartete es noch auf {what}.",
@@ -478,7 +482,7 @@ pub(super) async fn start(
     clear_away(ctx, &install).await?;
     ctx.out.event(&json!({ "event": "starting" }));
     let mut moved = false;
-    let progress = Progress::new(&ctx.out, database);
+    let progress = Progress::new(&ctx.out, &install.name, database);
     loop {
         let ran = all_up(&install, &progress).await?;
         if ran.ok() {

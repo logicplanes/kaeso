@@ -80,6 +80,11 @@ impl Job {
             && !self.whole
     }
 
+    // Its containers were being switched by then, so a gateway of its release may have run here.
+    pub(super) fn got_to_switch(&self) -> bool {
+        matches!(self.step.as_str(), "switching" | "migrating" | "online")
+    }
+
     // It installed that release and didn't get to write compose.yaml, which it does last. One
     // that applied a new file wrote it first, so a person put the older one back since.
     pub(super) fn never_wrote(&self, release: &Version) -> bool {
@@ -370,9 +375,9 @@ impl Watch {
         if told.is_some_and(|told| told.id == job.id && told.step() == job.step()) {
             if let Some(lasted) = self.lasted(Instant::now()) {
                 ctx.out.progress(&tr!(
-                    "Updater: {doing}… ({lasted} so far)",
-                    "Updater: {doing} … (bisher {lasted})",
-                    "更新器：{doing}…（已用 {lasted}）"
+                    "Updater: {doing}… (waiting for {lasted} now)",
+                    "Updater: {doing} … (wartet seit {lasted})",
+                    "更新器：{doing}…（已等待 {lasted}）"
                 ));
             }
             return;

@@ -142,16 +142,19 @@ Das Installationsskript macht dasselbe (`deploy/install.sh`). Bevor eines von be
 
 ### `docker compose up -d` während eines Updates
 
-In einem einfachen `docker compose up -d` läuft nichts von Kaeso, es kann also nicht warten. Was es tut, hängt vom Schritt ab (Compose 2.24 bis 5):
+In einem einfachen `docker compose up -d` läuft nichts von Kaeso, es kann also nicht warten. Es liest die vorhandene `compose.yaml` und vergleicht sie mit den Containern des Dienstes:
 
 | Schritt | Was Compose tut | Was dann geschieht |
 | --- | --- | --- |
-| **Prüfen**, **Herunterladen** | Nichts, oder es erstellt Container nach einer Änderung in der `.env` neu | Der Updater liest die Container nach dem Herunterladen erneut und stellt die vorhandenen um. Laufen sie inzwischen auf einem anderen Release, endet er mit `failed` |
-| **Umstellen**, **Migrieren** | Behält den Container des Dienstes, der zur alten `compose.yaml` passt, `…-previous`, startet ihn und entfernt den neuen | Der Updater merkt es bei der nächsten Abfrage, hält den vorigen Container an, erstellt den neuen erneut und wartet auf ihn, bis zu dreimal |
-| **Online** | Erstellt den Dienst aus der zuvor gelesenen Datei neu | Im Protokoll steht `succeeded`, und die `compose.yaml` nennt das neue Release; der nächste Start bringt es also zurück |
+| **Prüfen**, **Herunterladen** | Nichts, oder es erstellt Container nach einer Änderung in der `.env` neu | Der Updater liest die Container eines Dienstes erst, unmittelbar bevor er sie anhält, und tauscht so die neuen aus. Er bricht ab, wenn sie inzwischen auf einem anderen Release laufen |
+| **Austauschen**, **Migrieren** | Behält `…-previous`, das zur Datei passt, und entfernt den neuen Container. Bis Compose 5.5 startet es den vorigen auch. Nach einer Änderung in der `.env` passt keiner, daher erstellt es einen weiteren des früheren Releases | Der Updater stellt den neuen Container wieder her, bis zu dreimal |
 | Anwenden einer neuen Datei | Startet das neue Release neben dem Compose-Runner; einer von beiden scheitert am Namen eines Containers | Das Update endet mit `needs_attention`, `rollback_failed` oder `failed`, und das Installationsskript oder `kaeso up` repariert die Installation |
 
-Der Updater prüft ein letztes Mal, bevor er `online` geht, denn danach entfernt er die `…-previous`-Container, und das könnten die einzigen sein. Ein abgebrochenes Update kann bei einem Schritt enden, der vor dem Start seines Gateways liegt. Deshalb übernehmen `kaeso up` und das Installationsskript das Release auch dann aus dem Protokoll, wenn das übrige Gateway meldet, dass eine neuere Version seine Datenbank migriert hat; entscheiden müssen weiterhin die Datenbanken.
+Während ein neuer Container startet, prüft der Updater bei jeder Abfrage, ob ein anderer Container der ausgetauschten Dienste läuft, und hält ihn an. Länger arbeitet also kein früheres Gateway auf einer Datenbank, die gerade migriert wird. Was fehlt, stellt er wieder her, bevor er `online` geht, noch einmal, nachdem er die `…-previous`-Container entfernt hat, und auch, wenn er dazwischen neu gestartet ist. Wird das neue Gateway immer wieder entfernt und hat es die Datenbank möglicherweise migriert, endet das Update mit `needs_attention`. Andernfalls kommen die vorigen Container zurück oder die, die Compose an ihrer Stelle erstellt hat.
+
+Eine Lücke bleibt: Compose hält vielleicht noch einen neuen Container an, während der Updater zum letzten Mal nachsieht. Das Update endet dann mit `succeeded` ohne diesen Container, und das Installationsskript oder `kaeso up` startet ihn.
+
+Ein abgebrochenes Update kann laut seinem Protokoll enden, bevor sein Gateway lief. Deshalb übernehmen `kaeso up` und das Installationsskript das Release auch dann aus dem Protokoll, wenn das Update bis zum Austauschen kam und das übrige Gateway meldet, dass eine neuere Version seine Datenbank migriert hat; entscheiden müssen weiterhin die Datenbanken.
 
 Eine Sperre in der `compose.yaml`, etwa ein Dienst, von dem das Gateway abhängt und der während eines Updates scheitert, würde nicht helfen. Compose erstellt und entfernt Container, bevor es einen startet; die Sperre liefe also zu spät.
 

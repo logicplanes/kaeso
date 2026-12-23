@@ -142,7 +142,7 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}
 
 ### 更新期间手动运行 Docker Compose
 
-更新运行时，请勿在实例文件夹中运行 `docker compose up -d`。Docker Compose 不知道更新正在进行，会重新启动旧版本。要启动 Kaeso，请再次运行安装脚本；对于[本地安装](../cli/local.md)，请运行 `kaeso up`。两者都会等待更新器完成。
+更新运行时，请勿在实例文件夹中运行 `docker compose up -d`。Docker Compose 不知道更新正在进行，会撤销其中的一部分。要启动 Kaeso，请再次运行安装脚本；对于[本地安装](../cli/local.md)，请运行 `kaeso up`。两者都会等待更新器完成。
 
 如果已经运行了该命令，更新器会恢复它的新容器，最多三次，然后继续更新。如果之后 Kaeso 不完整，请再次运行安装脚本或 `kaeso up`。它们会清理留下的容器，并启动缺少的服务。如果新版本已迁移数据库，则继续使用该版本。数据会保留。
 

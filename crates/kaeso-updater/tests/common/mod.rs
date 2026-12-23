@@ -88,6 +88,15 @@ pub enum Outcome {
     Hang,
 }
 
+// Compose up to 5.5 starts the container it keeps, later releases don't, and after a change in
+// .env neither container fits, so it makes another one of the earlier release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ByHand {
+    StartsPrevious,
+    KeepsPrevious,
+    MakesAnother,
+}
+
 pub type Hook = Box<dyn Fn() + Send>;
 
 #[derive(Default)]
@@ -117,9 +126,14 @@ pub struct Daemon {
     pub next_runner: u32,
     // How often somebody runs `docker compose up -d` right after a new container of the service
     // started.
-    pub up_by_hand: HashMap<&'static str, u32>,
+    pub up_by_hand: HashMap<&'static str, (u32, ByHand)>,
     // Somebody does so after a change in .env, while the images are pulled.
     pub recreated_in_pull: Option<&'static str>,
+    // The same when the first new container starts, and right before the service is stopped.
+    pub recreated_at_start: Option<&'static str>,
+    pub recreated_at_stop: Option<&'static str>,
+    // How many gateways of the earlier release ran each time a new one started.
+    pub beside: Vec<usize>,
 }
 
 pub fn runner(job: &str, task: &str, code: Option<i64>) -> Container {
@@ -247,23 +261,41 @@ impl Daemon {
         d
     }
 
-    // What Docker Compose does with the compose.yaml from before the update: of a service's
-    // containers it keeps the one that fits the file, `…-previous`, starts it and removes the
-    // other one as one too many.
-    fn compose_up_by_hand(&mut self) {
+    // What Docker Compose does with the compose.yaml from before the update and a service's
+    // previous and new containers.
+    fn compose_up_by_hand(&mut self, how: ByHand) {
         for service in ["gateway", "console"] {
-            let previous = format!("kaeso-{service}-1-previous");
-            if self.container(&previous).is_none() {
+            let of = |c: &Container| {
+                c.task().is_none()
+                    && c.labels
+                        .get("com.docker.compose.service")
+                        .is_some_and(|s| s == service)
+            };
+            let old = |c: &Container| of(c) && c.name.ends_with("-previous");
+            if !self.containers.iter().any(old) {
                 continue;
             }
-            self.containers
-                .retain(|c| c.name != format!("kaeso-{service}-1"));
-            for c in &mut self.containers {
-                if c.name == previous {
-                    c.running = true;
+            self.containers.retain(|c| !of(c) || old(c));
+            for c in self.containers.iter_mut().filter(|c| old(c)) {
+                match how {
+                    ByHand::StartsPrevious => c.running = true,
+                    ByHand::KeepsPrevious => {}
+                    ByHand::MakesAnother => {
+                        c.id = format!("{:0<64}", format!("{service}oldhand"));
+                        c.name = c.name.trim_end_matches("-previous").to_owned();
+                        c.running = true;
+                    }
                 }
             }
         }
+    }
+
+    fn running_beside(&self, service: &str) -> usize {
+        self.containers
+            .iter()
+            .filter(|c| switched(c) && c.running && !c.id.starts_with("new"))
+            .filter(|c| c.labels["com.docker.compose.service"] == service)
+            .count()
     }
 
     fn recreate_by_hand(&mut self, service: &str) {
@@ -434,6 +466,12 @@ async fn daemon(
     if path.ends_with("/stop") {
         let seconds = q.get("t").cloned().unwrap_or_default();
         d.stops.push((path.clone(), seconds));
+        if let Some(service) = d.recreated_at_stop
+            && path.contains(&format!("{service}old"))
+        {
+            d.recreated_at_stop = None;
+            d.recreate_by_hand(service);
+        }
     }
     let not_found = || {
         (
@@ -681,14 +719,22 @@ async fn daemon(
                     c.started = true;
                     c.inspected = 0;
                     let service = c.labels.get("com.docker.compose.service").cloned();
+                    let service = service.unwrap_or_default();
                     let new = c.id.starts_with("new");
+                    if new && service == "gateway" {
+                        let beside = d.running_beside("gateway");
+                        d.beside.push(beside);
+                    }
+                    if new && let Some(service) = d.recreated_at_start.take() {
+                        d.recreate_by_hand(service);
+                    }
                     if new
-                        && let Some(left) =
-                            d.up_by_hand.get_mut(service.unwrap_or_default().as_str())
+                        && let Some((left, how)) = d.up_by_hand.get_mut(service.as_str())
                         && *left > 0
                     {
                         *left -= 1;
-                        d.compose_up_by_hand();
+                        let how = *how;
+                        d.compose_up_by_hand(how);
                         return StatusCode::NO_CONTENT.into_response();
                     }
                     let Some(c) = d.find(key) else {

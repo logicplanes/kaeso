@@ -224,8 +224,9 @@ def test_a_plain_compose_up_in_the_middle_of_a_switch_is_repaired(installed):
     new = subprocess.check_output(["docker", "create", "--name", gateway, *marks, described["Config"]["Image"]], text=True).strip()
 
     by_hand = subprocess.run(["docker", "compose", "up", "-d"], cwd=work, env=install.env, capture_output=True, text=True, timeout=300)
-    states = json.loads(subprocess.check_output(["docker", "inspect", f"{gateway}-previous"], text=True))
-    assert states[0]["Id"] == described["Id"] and states[0]["State"]["Running"], by_hand.stderr
+    # Compose up to 5.5 starts it again, too.
+    kept = json.loads(subprocess.check_output(["docker", "inspect", f"{gateway}-previous"], text=True))
+    assert kept[0]["Id"] == described["Id"], by_hand.stderr
     assert subprocess.run(["docker", "inspect", new], capture_output=True).returncode != 0, "Compose removed the new one"
 
     again = install()
@@ -1476,7 +1477,7 @@ def test_an_update_that_never_ends_is_set_aside(health, ticks, with_updater):
     stood_still(with_updater, OTHERS_UP)
     if ticks == 1300:
         told = [line for line in ran.stdout.splitlines() if line.startswith("Updater: ")]
-        assert told[:3] == ["Updater: updating the database", "Updater: updating the database, for 21 min now", "Updater: updating the database, for 43 min now"]
+        assert told[:3] == ["Updater: updating the database", "Updater: updating the database; waiting for 21 min now", "Updater: updating the database; waiting for 43 min now"]
 
 
 @pytest.mark.parametrize("file", ["offline", "up-fails"])
@@ -1748,6 +1749,15 @@ def test_a_gateway_that_says_its_data_is_newer_counts_when_the_record_ended_earl
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert (ON in ran.stderr) is goes_on
     assert (gone_on.work / "compose.yaml").read_text() == compose_with_console("40.7.0" if goes_on else "40.6.0")
+
+
+def test_a_release_that_never_got_to_run_here_is_not_gone_on_with(gone_on):
+    (gone_on.state / "job.json").write_text(record("failed", "verifying", migrates=True))
+    (gone_on.state / "gateways").write_text(f"restarting|{gateway_image('40.6.0')}|40.6.0|Restarting (1) 5 seconds ago\n")
+    (gone_on.state / "gateway-log").write_text("Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration 1 is unknown to this version)\n")
+    ran = gone_on.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "went on" not in ran.stderr
 
 
 def test_a_downgrade_after_an_update_that_ended_well_needs_no_network(gone_on, tmp_path):

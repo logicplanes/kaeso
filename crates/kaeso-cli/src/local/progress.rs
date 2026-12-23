@@ -83,6 +83,7 @@ struct Told {
 // Says what a start waits for, each time that changes and once a minute.
 pub(super) struct Progress<'a> {
     out: &'a Out,
+    install: String,
     database: Database,
     begun: Instant,
     told: RefCell<Option<Told>>,
@@ -90,9 +91,10 @@ pub(super) struct Progress<'a> {
 }
 
 impl<'a> Progress<'a> {
-    pub(super) fn new(out: &'a Out, database: Database) -> Progress<'a> {
+    pub(super) fn new(out: &'a Out, install: &str, database: Database) -> Progress<'a> {
         Progress {
             out,
+            install: install.to_owned(),
             database,
             begun: Instant::now(),
             told: RefCell::default(),
@@ -138,11 +140,14 @@ impl<'a> Progress<'a> {
                     "网关（如果该版本更改了数据库，它会先更新数据库）"
                 ),
             },
-            For::Restarting(name) => tr!(
-                "{name}, which keeps restarting; `kaeso logs {name}` shows why",
-                "{name}, das immer wieder neu startet; `kaeso logs {name}` zeigt, warum",
-                " {name}，它在反复重启；可用 `kaeso logs {name}` 查看原因"
-            ),
+            For::Restarting(name) => {
+                let install = &self.install;
+                tr!(
+                    "{name}, which keeps restarting; `kaeso logs -i {install} {name}` shows why",
+                    "{name}, das immer wieder neu startet; `kaeso logs -i {install} {name}` zeigt, warum",
+                    " {name}，它在反复重启；可用 `kaeso logs -i {install} {name}` 查看原因"
+                )
+            }
             For::Others(names) => {
                 let names = names.join(&super::comma());
                 tr!("{names}", "{names}", " {names}")
@@ -302,7 +307,7 @@ mod tests {
     #[test]
     fn what_a_start_waits_for_is_said_when_it_changes_and_once_a_minute() {
         let out = Out::plain();
-        let progress = Progress::new(&out, Database::SetUp);
+        let progress = Progress::new(&out, "work", Database::SetUp);
         let at = |seconds| progress.begun + Duration::from_secs(seconds);
         let postgres = || For::Databases(vec!["postgres".to_owned()]);
         let line = |waits, seconds| progress.line(waits, at(seconds));
@@ -324,7 +329,7 @@ mod tests {
         assert_eq!(
             line(For::Restarting("gateway".to_owned()), 725).as_deref(),
             Some(
-                "Waiting for gateway, which keeps restarting; `kaeso logs gateway` shows why… (12 min so far)"
+                "Waiting for gateway, which keeps restarting; `kaeso logs -i work gateway` shows why… (12 min so far)"
             )
         );
     }
@@ -332,7 +337,7 @@ mod tests {
     #[test]
     fn an_image_is_waited_for_from_its_pull_to_its_end() {
         let out = Out::plain();
-        let progress = Progress::new(&out, Database::Kept);
+        let progress = Progress::new(&out, "work", Database::Kept);
         for line in [
             " postgres Pulling ",
             " 4f4fb700ef54 Pulling fs layer ",

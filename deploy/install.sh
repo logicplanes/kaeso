@@ -726,7 +726,7 @@ wait_for_update() {
     echo "Updater: $doing"
   elif [ $((now - told_at)) -ge 60 ]; then
     told_at="$now"
-    echo "Updater: $doing, for $(((now - step_at) / 60)) min now"
+    echo "Updater: $doing; waiting for $(((now - step_at) / 60)) min now"
   fi
   if [ -n "$updater_well" ] || [ "$step" = replacing ]; then well_at="$now"; fi
   [ $((now - step_at)) -lt 5400 ] && [ $((now - well_at)) -lt 120 ] || return 1
@@ -888,7 +888,9 @@ EOF
   [ "$recorded_state" != succeeded ] || [ -n "$(recorded reason)" ] || recorded_to=
   # An update that something cut short may have ended at a step before its gateway ran, while the gateway that is left
   # says that it did.
-  if [ -z "$recorded_to" ] && [ -n "$listed" ] && refuses_its_data; then recorded_to="$may_be"; fi
+  case "$(recorded step)" in
+    switching | migrating | online) if [ -z "$recorded_to" ] && [ -n "$listed" ] && refuses_its_data; then recorded_to="$may_be"; fi ;;
+  esac
   if [ -n "$recorded_to" ] && newer "$recorded_to" "$1" && { [ -z "$candidate" ] || newer "$recorded_to" "$candidate"; }; then
     candidate="$recorded_to"
   fi

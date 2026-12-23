@@ -196,7 +196,9 @@ pub(super) async fn beyond(
         Some((job, to))
             if to > *than
                 && (job.may_have_migrated()
-                    || (started.is_some() && refuses_its_data(install).await)) =>
+                    || (job.got_to_switch()
+                        && started.is_some()
+                        && refuses_its_data(install).await)) =>
         {
             Some(to)
         }
