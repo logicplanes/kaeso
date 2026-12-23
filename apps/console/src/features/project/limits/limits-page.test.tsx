@@ -100,12 +100,12 @@ describe("LimitsPage", () => {
       addListener() {},
       removeListener() {},
     }));
-    onTestFinished(() => vi.unstubAllGlobals());
+    onTestFinished(() => void vi.unstubAllGlobals());
     signedIn();
     stubProject();
     await renderApp(projectPath("limits"));
-    const meter = (await screen.findAllByRole("meter", { name: "Spend budget use" }))[0]!;
-    expect(meter.parentElement?.previousElementSibling).toHaveTextContent("$12.50 of $50.0025%");
+    const [meter] = await screen.findAllByRole("meter", { name: "Spend budget use" });
+    expect(meter?.parentElement?.previousElementSibling).toHaveTextContent("$12.50 of $50.0025%");
     expect(screen.getByRole("button", { name: "Agent protection" })).not.toHaveTextContent("Agent protection");
   });
 

@@ -89,7 +89,7 @@ describe("Running requests in the request log", () => {
       addListener() {},
       removeListener() {},
     }));
-    onTestFinished(() => vi.unstubAllGlobals());
+    onTestFinished(() => void vi.unstubAllGlobals());
     signedIn();
     projectData();
     on("GET", LOGS, listPage([logRow()]));

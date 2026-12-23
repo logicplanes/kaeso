@@ -533,7 +533,7 @@ describe("LogsPage", () => {
       addListener() {},
       removeListener() {},
     }));
-    onTestFinished(() => vi.unstubAllGlobals());
+    onTestFinished(() => void vi.unstubAllGlobals());
     signedIn();
     projectData();
     logsData({ rows: [logRow({ status: 429 })], errors: [errorGroup()] });
@@ -574,7 +574,7 @@ describe("LogsPage", () => {
     signedIn();
     projectData();
     logsData({ rows: [logRow()] });
-    const { router } = await renderApp(projectPath("logs?failed=true"));
+    const { user, router } = await renderApp(projectPath("logs?failed=true"));
     await screen.findByRole("grid", { name: "Requests" });
     await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/logs/errors")).toHaveLength(1));
     expect(await screen.findByText("No failures to group.")).toBeInTheDocument();
@@ -582,6 +582,9 @@ describe("LogsPage", () => {
     on("GET", "orgs/:org/projects/:project/logs/errors", apiError(503, "unavailable", "The request log is unavailable."));
     await router.navigate({ to: projectPath("logs"), search: { failed: true, status: 500 } } as never);
     expect(await screen.findByText("The most common errors couldn't load.")).toBeInTheDocument();
+    on("GET", "orgs/:org/projects/:project/logs/errors", page([errorGroup()]));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/^Rate limit reached for/)).toBeInTheDocument();
   });
 
   it("filters by text the error message contains, typed or chosen", async () => {

@@ -88,12 +88,17 @@ describe("what a key or a model did", () => {
     windowOf(1440);
     signedIn();
     projectData({ keys: [apiKey()] });
-    let answer = (_: unknown) => {};
-    on("GET", USAGE, () => new Promise((resolve) => (answer = resolve as typeof answer)));
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    on("GET", USAGE, async () => {
+      await arrived;
+      return page([]);
+    });
     await renderApp(projectPath("keys"));
     const row = await screen.findByRole("gridcell", { name: /checkout-web/ });
     expect(row).not.toHaveTextContent("$");
-    answer(page([]));
+    arrive();
+    await waitFor(() => expect(row).toHaveTextContent("0$0.00"));
   });
 
   it("keeps the list when usage can't load", async () => {

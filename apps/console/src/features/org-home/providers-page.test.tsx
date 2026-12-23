@@ -119,7 +119,7 @@ describe("organization providers", () => {
       addListener() {},
       removeListener() {},
     }));
-    onTestFinished(() => vi.unstubAllGlobals());
+    onTestFinished(() => void vi.unstubAllGlobals());
     signedIn();
     keys([production, staging, credential({ id: "cred_mistral", name: "Mistral main", provider: "mistral" })]);
     on(

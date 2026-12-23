@@ -431,6 +431,11 @@ describe("a phone's row", () => {
     expect(request).not.toContain("1.3 s");
   });
 
+  it("marks a request that tripped an agent rule", () => {
+    const plain = phone(logRow(), ["model"]).cells[0];
+    expect(phone(logRow({ agent_tripped: [{ rule: "repeats", count: 8, action: "stop" }] }), ["model"]).cells[0]).not.toBe(plain);
+  });
+
   it("names what was asked for when no model was chosen, and a dash for a duration the source didn't send", () => {
     expect(phone(logRow({ model: "", requested_model: "old-name" }), ["model"]).cells).toEqual(["old-name"]);
     expect(phone(logRow({ model: "", requested_model: "" }), ["model"]).cells).toEqual(["/v1/chat/completions"]);
