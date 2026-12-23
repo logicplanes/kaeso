@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { mcpServersQuery } from "~/api/queries/mcp-servers";
 import { projectServersQuery } from "~/api/queries/tools";
 import { queryClient } from "~/query";
 import { ORG, OTHER_PROJECT, PROJECT, myMembership, signedIn, whoAmI, membership } from "~/test/fixtures";
@@ -151,20 +152,31 @@ describe("moving around the console", () => {
     expect(await screen.findByText("No keys yet", undefined, { timeout: 4000 })).toBeInTheDocument();
   });
 
-  it("keeps the analytics page while its server list is asked for again with another period", async () => {
+  it.each([
+    ["a project's", projectPath("analytics"), "orgs/:org/projects/:project/mcp-servers", projectServersQuery(ORG, PROJECT).queryKey],
+    ["the organization's", `/orgs/${ORG}/analytics`, "orgs/:org/mcp-servers", mcpServersQuery(ORG).queryKey],
+  ])("keeps %s analytics while its server list is asked for again with another period", async (_whose, path, servers, queryKey) => {
     project();
-    on("GET", "orgs/:org/projects/:project/mcp-servers", page([]));
-    const app = await renderApp(projectPath("analytics"));
+    on("GET", servers, page([]));
+    const app = await renderApp(path);
     const title = await screen.findByRole("heading", { name: "Analytics", level: 1 });
-    const servers = queryClient.getQueryCache().find({ queryKey: projectServersQuery(ORG, PROJECT).queryKey });
-    expect(servers?.state.data).toBeDefined();
-    servers?.setState({ dataUpdatedAt: 0 });
+    const known = queryClient.getQueryCache().find({ queryKey });
+    expect(known?.state.data).toBeDefined();
+    known?.setState({ dataUpdatedAt: 0 });
     let asked = 0;
-    on("GET", "orgs/:org/projects/:project/mcp-servers", () => new Promise(() => void asked++));
-    act(() => void app.router.navigate({ href: projectPath("analytics?period=30d") }));
+    on("GET", servers, () => new Promise(() => void asked++));
+    act(() => void app.router.navigate({ href: `${path}?period=30d` }));
     await new Promise((resolve) => setTimeout(resolve, 1300));
     expect(asked).toBe(1);
     expect(title).toBeVisible();
+  });
+
+  it("opens analytics without asking for servers someone may not see", async () => {
+    signedIn({ projectRights: ["project.view", "usage.view"] });
+    projectData();
+    await renderApp(projectPath("analytics"));
+    expect(await screen.findByRole("heading", { name: "Analytics", level: 1 })).toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/projects/:project/mcp-servers")).toHaveLength(0);
   });
 
   it("starts a page's data when a pointer reaches its link in the sidebar, before the click", async () => {

@@ -113,6 +113,9 @@ describe("AddModelsDialog", () => {
     expect(within(dialog).getByRole("button", { name: "Add 1 model" })).toBeInTheDocument();
     await user.keyboard("{ArrowDown} ");
     expect(within(dialog).getByRole("button", { name: "Add 2 models" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Clear selection" }));
+    expect(within(dialog).queryByRole("button", { name: "Clear selection" })).not.toBeInTheDocument();
+    act(() => rowOf(dialog, "gpt-5").focus());
     await user.keyboard(" ");
     expect(within(dialog).getByRole("button", { name: "Add 1 model" })).toBeInTheDocument();
     await user.keyboard("{Meta>}{Enter}{/Meta}");

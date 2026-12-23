@@ -73,13 +73,18 @@ describe("KeysPage", () => {
   it("keeps the header's other two buttons in a menu below 1280px, where they pushed the title out", async () => {
     signedIn();
     projectData({ keys: [apiKey()] });
-    const { user } = await renderApp(projectPath("keys"));
+    const { user, router } = await renderApp(projectPath("keys"));
     await screen.findByRole("gridcell", { name: /checkout-web/ });
     expect(screen.queryByRole("button", { name: "Identity provider tokens" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "More actions" }));
     expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Identity provider tokens", "Connect a coding tool"]);
     await user.click(screen.getByRole("menuitem", { name: "Connect a coding tool" }));
     expect(await screen.findByRole("dialog", { name: "Connect a coding tool" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Identity provider tokens" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tokenEntry: "all" }));
   });
 
   it("shows only active keys under Active", async () => {

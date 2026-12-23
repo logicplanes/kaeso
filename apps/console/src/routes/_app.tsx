@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_app")({
       await (ended ? context.queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 }) : context.queryClient.ensureQueryData(sessionQuery));
       await memberships;
       // In before a slow page needs it, and out of the way of the session every page waits for.
-      PagePending.preload().catch(() => undefined);
+      void Promise.allSettled([PagePending.preload()]);
     } catch (error) {
       if (isApiError(error) && error.type === "authentication") {
         void import("~/auth/user-data").then((m) => m.forgetUserData());
