@@ -87,6 +87,7 @@
   "scripts": {
     "build": "vite build && tsc -p tsconfig.build.json && node scripts/build-css.mjs && node scripts/registry.mjs && node scripts/references.mjs && node scripts/budgets.mjs",
     "lint": "oxlint --deny-warnings . && node scripts/lint.mjs",
+    "icons:svg": "node scripts/icons-svg.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.build.json --noEmit",
     "test": "vitest run --coverage"
   },
