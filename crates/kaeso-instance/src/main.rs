@@ -344,7 +344,12 @@ fn main() -> Result<()> {
             ca,
             require_post_quantum,
         }) => runtime()?.block_on(tls_check(&addresses, ca.as_deref(), require_post_quantum)),
-        other => runtime()?.block_on(run(other)),
+        other => {
+            let runtime = runtime()?;
+            let ran = runtime.block_on(run(other));
+            runtime.shutdown_timeout(BLOCKING_WORK_WAIT);
+            ran
+        }
     }
 }
 
@@ -371,6 +376,10 @@ async fn tls_check(
     );
     Ok(())
 }
+
+// A name lookup that nobody answers runs on a thread that can't be stopped, and the runtime would
+// wait for it at the end.
+const BLOCKING_WORK_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 fn runtime() -> Result<tokio::runtime::Runtime> {
     tokio::runtime::Builder::new_multi_thread()
@@ -428,12 +437,15 @@ fn load_config(source: &dyn Source) -> Result<Config> {
 }
 
 async fn run(command: Command) -> Result<()> {
-    let stop = match command {
+    let (stop, deaf) = match command {
         Command::Serve => stop_signal(),
-        _ => CancellationToken::new(),
+        _ => (CancellationToken::new(), Vec::new()),
     };
     let config = load_config(&ProcessSource)?;
     kaeso_server::telemetry::init_logging(&config.log)?;
+    for why in deaf {
+        tracing::warn!("{why}");
+    }
     for variable in config::unknown_variables(&ProcessSource) {
         tracing::warn!(
             %variable,
@@ -724,8 +736,11 @@ async fn healthcheck(source: &dyn Source, ready: bool) -> Result<()> {
 
 // Listens from the call on, not from the first poll: as process 1 of a container, the gateway
 // would lose a signal that comes while it migrates, and run on until Docker kills it.
-fn stop_signal() -> CancellationToken {
+// The logs aren't set up yet, so what it can't listen for is given back.
+fn stop_signal() -> (CancellationToken, Vec<String>) {
     let stop = CancellationToken::new();
+    #[cfg_attr(not(unix), expect(unused_mut))]
+    let mut deaf = Vec::new();
     #[cfg(unix)]
     {
         use tokio::signal::unix::{SignalKind, signal};
@@ -738,11 +753,12 @@ fn stop_signal() -> CancellationToken {
                     let stop = stop.clone();
                     tokio::spawn(async move {
                         if signals.recv().await.is_some() {
+                            tracing::info!(signal = name, "told to stop");
                             stop.cancel();
                         }
                     });
                 }
-                Err(e) => tracing::warn!(error = %e, "cannot listen for {name}"),
+                Err(e) => deaf.push(format!("cannot listen for {name}: {e}")),
             }
         }
     }
@@ -756,7 +772,7 @@ fn stop_signal() -> CancellationToken {
             }
         });
     }
-    stop
+    (stop, deaf)
 }
 
 #[cfg(test)]

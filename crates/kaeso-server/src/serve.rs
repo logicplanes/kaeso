@@ -205,15 +205,16 @@ fn mail_transport(config: &Config) -> Transport {
 async fn migrate_postgres(pool: &sqlx::PgPool, stop: &CancellationToken) -> Result<(), ServeError> {
     let deadline = tokio::time::Instant::now() + POSTGRES_STARTUP_WAIT;
     loop {
-        // The wait for a connection may be cut short, the migrations may not.
-        let connected = tokio::select! {
+        // The wait for PostgreSQL and for other gateways' migrations may be cut short, this
+        // gateway's own migrations may not.
+        let turn = tokio::select! {
             biased;
             () = stop.cancelled() => return Err(ServeError::Stopped),
-            connected = pool.acquire() => connected.map(drop),
+            turn = pg::migration_turn(pool) => turn,
         };
-        let migrated = match connected {
-            Ok(()) => pg::migrate(pool).await,
-            Err(e) => Err(e.into()),
+        let migrated = match turn {
+            Ok(connection) => pg::migrate_in_turn(connection).await,
+            Err(e) => Err(e),
         };
         match migrated {
             Ok(()) => return Ok(()),

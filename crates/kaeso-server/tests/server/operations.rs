@@ -359,48 +359,92 @@ async fn shutdown_sends_the_emails_still_queued() {
 }
 
 #[tokio::test]
-async fn a_start_told_to_stop_finishes_its_migrations_first() {
+async fn a_start_told_to_stop_finishes_its_migrations_but_waits_for_nobody_elses() {
     use kaeso_server::serve::{Overrides, ServeError, prepare_until};
+    use kaeso_store::pg;
+    use secrecy::ExposeSecret as _;
     let s = TestServices::start().await;
-    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations")
-        .fetch_one(&s.pg)
+    let empty = format!("{}_empty", s.name());
+    let url = s.pg_url.expose_secret().replace(s.name(), &empty);
+    assert_ne!(url, s.pg_url.expose_secret());
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE \"{empty}\"")))
+        .execute(&s.pg)
         .await
         .unwrap();
-    // The start waits for this lock in the middle of its migrations.
-    let mut held = s.pg.begin().await.unwrap();
+    let pool = sqlx::PgPool::connect(&url).await.unwrap();
+    let start = |stop: &tokio_util::sync::CancellationToken| {
+        let config = common::config(&s, &[("KAESO_POSTGRES_URL", &url)]);
+        let stop = stop.clone();
+        tokio::spawn(async move { prepare_until(config, Overrides::default(), &stop).await })
+    };
+    let waits = async |kind: &'static str| {
+        common::eventually("the start waits for a lock", || async {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype = $1 \
+                 AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+            )
+            .bind(kind)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            waiting > 0
+        })
+        .await;
+    };
+    let soon = std::time::Duration::from_secs(10);
+
+    // Another gateway migrates.
+    let other = pg::migration_turn(&pool).await.unwrap();
+    let stop = tokio_util::sync::CancellationToken::new();
+    let started = start(&stop);
+    waits("advisory").await;
+    stop.cancel();
+    let ended = tokio::time::timeout(soon, started)
+        .await
+        .expect("it doesn't wait for the other gateway")
+        .unwrap();
+    assert!(matches!(ended, Err(ServeError::Stopped)));
+    drop(other);
+
+    // It migrates itself: every migration waits for this table.
+    sqlx::query(
+        "CREATE TABLE _sqlx_migrations (version BIGINT PRIMARY KEY, description TEXT NOT NULL, \
+         installed_on TIMESTAMPTZ NOT NULL DEFAULT now(), success BOOLEAN NOT NULL, \
+         checksum BYTEA NOT NULL, execution_time BIGINT NOT NULL)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut held = pool.begin().await.unwrap();
     sqlx::query("LOCK TABLE _sqlx_migrations IN ACCESS EXCLUSIVE MODE")
         .execute(&mut *held)
         .await
         .unwrap();
     let stop = tokio_util::sync::CancellationToken::new();
-    let start = tokio::spawn({
-        let (config, stop) = (common::config(&s, &[]), stop.clone());
-        async move { prepare_until(config, Overrides::default(), &stop).await }
-    });
-    common::eventually("the start waits for the lock", || async {
-        let waiting: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = '_sqlx_migrations'::regclass",
-        )
-        .fetch_one(&s.pg)
-        .await
-        .unwrap();
-        waiting > 0
-    })
-    .await;
+    let started = start(&stop);
+    waits("relation").await;
     stop.cancel();
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    assert!(!start.is_finished(), "a migration is never cut in half");
+    assert!(!started.is_finished(), "its migrations are never cut short");
     held.commit().await.unwrap();
-    let ended = tokio::time::timeout(std::time::Duration::from_secs(10), start)
+    let ended = tokio::time::timeout(soon, started)
         .await
-        .expect("it ends right after the migrations")
+        .expect("it ends right after its migrations")
         .unwrap();
     assert!(matches!(ended, Err(ServeError::Stopped)));
-    let after: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations")
-        .fetch_one(&s.pg)
+    let ran: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations WHERE success")
+        .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(after, before);
+    assert_eq!(usize::try_from(ran).unwrap(), pg::MIGRATOR.iter().count());
+
+    pool.close().await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE \"{empty}\" WITH (FORCE)"
+    )))
+    .execute(&s.pg)
+    .await
+    .unwrap();
     s.cleanup().await;
 }
 
