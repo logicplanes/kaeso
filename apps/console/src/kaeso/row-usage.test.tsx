@@ -1,0 +1,86 @@
+import { screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { signedIn, without } from "~/test/fixtures";
+import { apiKey, catalogueModel, modelsApi, projectData, projectPath, usageRow } from "~/test/fixtures/project";
+import { apiError, on, page, requests } from "~/test/network";
+import { queryClient } from "~/query";
+import { renderApp } from "~/test/render";
+
+const USAGE = "orgs/:org/projects/:project/usage";
+
+function windowOf(width: number) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: width <= Number(/max-width: (\d+)px/.exec(query)?.[1] ?? 0),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+}
+
+const answers = (key: string) =>
+  on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
+    page(query.get("group_by") === "day" ? [usageRow({ requests: 7 })] : [usageRow({ key, requests: 1200, cost: "4.32" })]),
+  );
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("what a key or a model did", () => {
+  it("shows a key's owner, last two weeks, requests and cost beside it in a wide window", async () => {
+    windowOf(1440);
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    answers("key_web");
+    await renderApp(projectPath("keys"));
+
+    const row = await screen.findByRole("gridcell", { name: /checkout-web/ });
+    await waitFor(() => expect(row).toHaveTextContent("Ada Okafor1,200$4.32"));
+    expect(await screen.findByRole("img", { name: "checkout-web: requests per day, the last 14 days" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Cost, 30 d/ })).toBeInTheDocument();
+    expect(requests("GET", USAGE).map((r) => r.query.get("key"))).toContain("key_web");
+  });
+
+  it("writes them under a model on a phone, without asking for its days", async () => {
+    windowOf(390);
+    signedIn();
+    projectData();
+    modelsApi({ models: [catalogueModel()] });
+    answers("anthropic/claude-sonnet-4-5");
+    await renderApp(projectPath("models"));
+
+    expect(await screen.findByText("1,200 requests in 30 days")).toBeInTheDocument();
+    expect(screen.getByRole("gridcell", { name: /claude-sonnet-4-5/ })).toHaveTextContent("$4.32");
+    expect(requests("GET", USAGE).map((r) => r.query.get("group_by"))).not.toContain("day");
+  });
+
+  it("leaves the cost out without the right to see it, and everything without the right to see usage", async () => {
+    windowOf(1440);
+    signedIn({ projectRights: without("costs.view") });
+    projectData({ keys: [apiKey()] });
+    answers("key_web");
+    const { unmount } = await renderApp(projectPath("keys"));
+    expect(await screen.findByText("1,200")).toBeInTheDocument();
+    expect(screen.queryByText("$4.32")).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /Cost/ })).not.toBeInTheDocument();
+    unmount();
+    queryClient.clear();
+
+    const before = requests("GET", USAGE).length;
+    signedIn({ projectRights: without("usage.view", "costs.view") });
+    await renderApp(projectPath("keys"));
+    expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /Requests/ })).not.toBeInTheDocument();
+    expect(requests("GET", USAGE)).toHaveLength(before);
+  });
+
+  it("keeps the list when usage can't load", async () => {
+    windowOf(390);
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", USAGE, apiError(400, "invalid_request", "No usage."));
+    await renderApp(projectPath("keys"));
+    expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
+    expect(screen.queryByText(/in 30 days/)).not.toBeInTheDocument();
+  });
+});

@@ -501,5 +501,10 @@
   "logs.tripped.stopped": "Kaeso stopped the session",
   "logs.unavailable": "Request logs are unavailable for now",
   "logs.unavailableHint": "Usage and limits still work.",
-  "logs.utcDays": "Days in UTC"
+  "logs.utcDays": "Days in UTC",
+  "logs.volume.failed": "Failed",
+  "logs.volume.failedShare": "{count} failed · {share}",
+  "logs.volume.requests": "{count, plural, one {# request} other {{formatted} requests}}",
+  "logs.volume.succeeded": "Succeeded",
+  "logs.volume.title": "Requests over time"
 }

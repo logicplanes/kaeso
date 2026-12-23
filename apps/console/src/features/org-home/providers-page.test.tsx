@@ -3,7 +3,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CredentialView } from "~/api/generated/types";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
-import { OTHER_USER, credential, hoverReason, member, notifications } from "~/test/fixtures/org";
+import { OTHER_USER, credential, hoverReason, member, notifications, usageRow } from "~/test/fixtures/org";
 import { showTooltipsAtOnce } from "~/test/tooltip-delay";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -92,6 +92,22 @@ describe("organization providers", () => {
     const mistral = await row("Mistral main");
     expect(mistral).toHaveTextContent("Mistral");
     expect(mistral).toHaveTextContent("Every unassigned project");
+  });
+
+  it("shows what each key paid for in 30 days, and nothing of it without the right to see costs", async () => {
+    signedIn();
+    keys([production, staging]);
+    on("GET", "orgs/:org/usage", page([usageRow(production.id, { cost: "12.5", converted_cost: "12.5" })]));
+    const { unmount } = await renderApp(PATH);
+    await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50"));
+    expect(await row("Staging")).toHaveTextContent("$0.00");
+    expect(requests("GET", "orgs/:org/usage").at(-1)?.query.get("group_by")).toBe("billed_to");
+    unmount();
+    queryClient.clear();
+
+    withRights(["org.view", "provider_credentials.view", "usage.org.view"]);
+    await renderApp(PATH);
+    expect(await row(production.name)).not.toHaveTextContent("$");
   });
 
   it("explains provider keys to a new organization and offers to add one", async () => {

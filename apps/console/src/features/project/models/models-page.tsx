@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LoadFailed } from "~/features/org/load-failed";
 import { useNavigate } from "@tanstack/react-router";
@@ -35,13 +35,14 @@ import { useProviderOptions, useProviders } from "~/kaeso/providers";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import type { Prices } from "~/format/prices";
 import { usePhone } from "~/shell/use-phone";
+import { useRowUsage } from "~/kaeso/row-usage";
 import { monthLabel } from "~/format/period";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { AddModelsDialog } from "./add-models-dialog";
 import { AliasesTab } from "./aliases-tab";
 import { PricesTab } from "./prices-tab";
-import { capabilities, capabilityOptions, contextLabel, dialectPill, overriddenFields, priceLabel } from "./model-fields";
+import { capabilities, capabilityOptions, contextLabel, overriddenFields, priceLabel } from "./model-fields";
 import { ModelSheet } from "./model-sheet";
 import { RetiringBanner, RetiringTab, shutdownLabel } from "./retiring";
 import { checkFailureLabel } from "./availability";
@@ -92,6 +93,9 @@ function sorted(list: CatalogueModelView[], sort: ModelsSort): CatalogueModelVie
   return [...list].sort(by);
 }
 
+/** A model as the usage groups name it. */
+const usageKey = (m: CatalogueModelView) => `${m.provider}/${m.model_id}`;
+
 export function ModelsPage({ org, project, search }: { org: string; project: string; search: ModelsSearch }) {
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
@@ -135,39 +139,51 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
       ),
     [all, search.provider, search.cap, search.status, search.overridden],
   );
-  const groups: ListGroup[] = useMemo(() => {
-    const providers = [...new Set(filtered.map((m) => m.provider))].sort();
-    return providers.map((p) => {
-      const items = sorted(
-        filtered.filter((m) => m.provider === p),
-        sort,
-      );
-      return {
-        id: p,
-        title: catalog.name(p),
-        glyph: <ProviderBadge provider={p} name={catalog.name(p)} size="sm" />,
-        count: items.length,
-        items: items.map((m) => ({
-          id: m.id,
-          textValue: m.model_id,
-          title: (
-            <ModelLabel
-              provider={m.provider}
-              providerName={catalog.name(m.provider)}
-              model={m.model_id}
-              mark={false}
-              capabilities={capabilities(m.effective)}
-              {...(m.effective.display_name && m.effective.display_name !== m.model_id ? { name: m.effective.display_name } : {})}
-            />
-          ),
-          ...(phone && !MODEL_STATUSES.some((status) => hasStatus(m, status))
-            ? {}
-            : { meta: <ModelMeta m={m} prices={prices} shutdown={retiringById.get(m.id)} /> }),
-          date: m.effective.release_date ? monthLabel(m.effective.release_date) : undefined,
-        })),
-      };
-    });
-  }, [filtered, sort, catalog, retiringById, phone, prices]);
+  const grouped = useMemo(
+    () =>
+      [...new Set(filtered.map((m) => m.provider))].sort().map((provider) => ({
+        provider,
+        items: sorted(
+          filtered.filter((m) => m.provider === provider),
+          sort,
+        ),
+      })),
+    [filtered, sort],
+  );
+  const usage = useRowUsage(
+    org,
+    project,
+    "model",
+    grouped.flatMap((g) => g.items.map(usageKey)),
+  );
+  const groups: ListGroup[] = grouped.map(({ provider: p, items }) => {
+    return {
+      id: p,
+      title: catalog.name(p),
+      glyph: <ProviderBadge provider={p} name={catalog.name(p)} size="sm" />,
+      count: items.length,
+      items: items.map((m) => ({
+        id: m.id,
+        textValue: m.model_id,
+        title: (
+          <ModelLabel
+            provider={m.provider}
+            providerName={catalog.name(m.provider)}
+            model={m.model_id}
+            mark={false}
+            capabilities={capabilities(m.effective)}
+            {...(m.effective.display_name && m.effective.display_name !== m.model_id ? { name: m.effective.display_name } : {})}
+          />
+        ),
+        meta: phone ? (
+          <PhoneMeta m={m} prices={prices} shutdown={retiringById.get(m.id)} usage={usage.cells(usageKey(m), m.effective.display_name ?? m.model_id)} />
+        ) : (
+          <ModelMeta m={m} prices={prices} shutdown={retiringById.get(m.id)} usage={usage.cells(usageKey(m), m.effective.display_name ?? m.model_id)} />
+        ),
+        date: !phone && m.effective.release_date ? monthLabel(m.effective.release_date) : undefined,
+      })),
+    };
+  });
 
   const check = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/projects/{project}/models/check", { params: { path: { org, project } } })),
@@ -296,14 +312,14 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
               {canManage && (
                 <Button
                   size="sm"
-                  leadingIcon={icons.refresh}
+                  {...(phone
+                    ? { icon: icons.refresh, "aria-label": t("models.checkAvailability", "Check availability") }
+                    : { leadingIcon: icons.refresh, children: t("models.checkAvailability", "Check availability") })}
                   loading={check.isPending}
                   disabled={all.length === 0}
                   {...(all.length === 0 ? { disabledReason: t("models.checkNothing", "Add a model first; there is nothing to check yet.") } : {})}
                   onClick={() => check.mutate()}
-                >
-                  {t("models.checkAvailability", "Check availability")}
-                </Button>
+                />
               )}
               <Select
                 aria-label={t("models.sort", "Sort")}
@@ -331,9 +347,12 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                 headings={{
                   title: t("models.heading.model", "Model"),
                   meta: (
-                    <span className="hidden items-center gap-8 md:flex">
-                      <span className="min-w-48 text-right">{t("models.field.context", "Context")}</span>
-                      <span className="min-w-120 text-right">{t("models.heading.price", "Price per 1M")}</span>
+                    <span className="flex items-center gap-24">
+                      {usage.headings}
+                      <span className="hidden items-center gap-8 md:flex">
+                        <span className="min-w-48 text-right">{t("models.field.context", "Context")}</span>
+                        <span className="min-w-120 text-right">{t("models.heading.price", "Price per 1M")}</span>
+                      </span>
                     </span>
                   ),
                   date: t("models.field.released", "Released"),
@@ -407,7 +426,27 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
   );
 }
 
-function ModelMeta({ m, prices, shutdown }: { m: CatalogueModelView; prices: Prices; shutdown?: RetiringModelView | undefined }) {
+function PhoneMeta({ m, prices, shutdown, usage }: { m: CatalogueModelView; prices: Prices; shutdown?: RetiringModelView | undefined; usage: ReactNode }) {
+  const f = m.effective;
+  const facts = [
+    ...(f.input_price || f.output_price ? [t("models.pricePer1M", "{price} per 1M", { price: priceLabel(f, prices) })] : []),
+    ...(f.context_limit ? [t("models.contextOf", "{tokens} context", { tokens: contextLabel(f.context_limit) })] : []),
+    ...(f.release_date ? [monthLabel(f.release_date)] : []),
+  ];
+  return (
+    <span className="flex w-480 min-w-0 flex-col items-start gap-4">
+      {facts.length > 0 && (
+        <Text variant="small" tone="secondary" tabular truncate className="max-w-full">
+          {facts.join(" · ")}
+        </Text>
+      )}
+      {usage}
+      {MODEL_STATUSES.some((status) => hasStatus(m, status)) || shutdown ? <StatusBadges m={m} shutdown={shutdown} /> : null}
+    </span>
+  );
+}
+
+function ModelMeta({ m, prices, shutdown, usage }: { m: CatalogueModelView; prices: Prices; shutdown?: RetiringModelView | undefined; usage: ReactNode }) {
   const f = m.effective;
   const overridden = overriddenFields(m).length;
   const unit =
@@ -424,54 +463,39 @@ function ModelMeta({ m, prices, shutdown }: { m: CatalogueModelView; prices: Pri
         : write
           ? t("models.cacheWrite", "cache write {write}", { write })
           : null;
-  const unavailable = m.availability === "unavailable" && <Badge tone="danger">{t("models.unavailable", "Unavailable")}</Badge>;
   return (
-    <span className="flex items-center gap-8">
-      {unavailable}
-      {m.line_target && (
-        <span className="hidden md:contents">
-          <Tooltip content={t("models.lines.badgeHint", "A model line; requests go to {model}", { model: m.line_target })}>
-            <Badge tabIndex={0}>{t("models.lines.badge", "Line → {model}", { model: m.line_target })}</Badge>
-          </Tooltip>
-        </span>
-      )}
-      {shutdown && shutdownLabel(shutdown) ? (
-        <Tooltip
-          content={
-            shutdown.lifecycle.replacement
-              ? t("models.retiring.replaceWith", "Replace with {model}", { model: shutdown.lifecycle.replacement })
-              : t("models.retiring.noReplacement", "No replacement named")
-          }
-        >
-          <Badge tone={shutdown.state === "retired" ? "danger" : "warning"} tabIndex={0}>
-            {shutdownLabel(shutdown)}
-          </Badge>
-        </Tooltip>
-      ) : (
-        m.deprecated && <Badge tone="warning">{t("models.deprecated", "Deprecated")}</Badge>
-      )}
-      {!m.listed && !m.custom && <Badge tone="warning">{t("models.delisted", "No longer listed")}</Badge>}
-      <span className="hidden md:contents">
-        {m.custom ? (
-          <Badge>{t("models.custom", "Custom")}</Badge>
-        ) : (
-          overridden > 0 && <Badge>{t("models.overriddenCount", "Overridden {count}", { count: overridden })}</Badge>
+    <span className="flex items-center gap-24">
+      <span className="flex items-center gap-8">
+        {m.line_target && (
+          <span className="hidden md:contents">
+            <Tooltip content={t("models.lines.badgeHint", "A model line; requests go to {model}", { model: m.line_target })}>
+              <Badge tabIndex={0}>{t("models.lines.badge", "Line → {model}", { model: m.line_target })}</Badge>
+            </Tooltip>
+          </span>
         )}
-        <span className="hidden xl:contents">
-          {m.aliases.slice(0, 2).map((a) => (
-            <Tag key={a} size="sm" className="max-w-160">
-              {a}
-            </Tag>
-          ))}
-          {m.aliases.length > 2 && (
-            <Text variant="small" tone="secondary">
-              {t("models.moreAliases", "+{count}", { count: m.aliases.length - 2 })}
-            </Text>
+        <StatusBadges m={m} shutdown={shutdown} />
+        <span className="hidden md:contents">
+          {m.custom ? (
+            <Badge>{t("models.custom", "Custom")}</Badge>
+          ) : (
+            overridden > 0 && <Badge>{t("models.overriddenCount", "Overridden {count}", { count: overridden })}</Badge>
           )}
+          <span className="hidden 2xl:contents">
+            {m.aliases.slice(0, 1).map((a) => (
+              <Tag key={a} size="sm" className="max-w-160">
+                {a}
+              </Tag>
+            ))}
+            {m.aliases.length > 1 && (
+              <Text variant="small" tone="secondary">
+                {t("models.moreAliases", "+{count}", { count: m.aliases.length - 1 })}
+              </Text>
+            )}
+          </span>
         </span>
-        <Tag size="sm" variant="outline">
-          {dialectPill(m.egress_dialect, !!f.decisions?.only)}
-        </Tag>
+      </span>
+      {usage}
+      <span className="hidden items-center gap-8 md:flex">
         {f.context_limit ? (
           <Tooltip content={t("models.contextHint", "Context window: {tokens} tokens", { tokens: formatNumber(f.context_limit) })}>
             <Text variant="small" tone="secondary" tabular tabIndex={0} className="min-w-48 text-right">
@@ -489,6 +513,30 @@ function ModelMeta({ m, prices, shutdown }: { m: CatalogueModelView; prices: Pri
           </Text>
         </Tooltip>
       </span>
+    </span>
+  );
+}
+
+function StatusBadges({ m, shutdown }: { m: CatalogueModelView; shutdown?: RetiringModelView | undefined }) {
+  return (
+    <span className="flex items-center gap-8">
+      {m.availability === "unavailable" && <Badge tone="danger">{t("models.unavailable", "Unavailable")}</Badge>}
+      {shutdown && shutdownLabel(shutdown) ? (
+        <Tooltip
+          content={
+            shutdown.lifecycle.replacement
+              ? t("models.retiring.replaceWith", "Replace with {model}", { model: shutdown.lifecycle.replacement })
+              : t("models.retiring.noReplacement", "No replacement named")
+          }
+        >
+          <Badge tone={shutdown.state === "retired" ? "danger" : "warning"} tabIndex={0}>
+            {shutdownLabel(shutdown)}
+          </Badge>
+        </Tooltip>
+      ) : (
+        m.deprecated && <Badge tone="warning">{t("models.deprecated", "Deprecated")}</Badge>
+      )}
+      {!m.listed && !m.custom && <Badge tone="warning">{t("models.delisted", "No longer listed")}</Badge>}
     </span>
   );
 }

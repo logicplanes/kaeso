@@ -10,7 +10,6 @@ import {
   Link,
   List,
   Menu,
-  Meter,
   ProviderPicker,
   Tabs,
   Segmented,
@@ -24,7 +23,6 @@ import {
 } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
-import { alertMarks } from "~/format/alert-marks";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { LimitView } from "~/api/generated/types";
@@ -50,6 +48,7 @@ import {
 } from "~/kaeso/limits-section";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
+import { usePhone } from "~/shell/use-phone";
 import { AgentProtectionDialog } from "./agent-protection";
 import { serviceAccountName, usePartyName } from "../keys/party";
 import { useProjectRights } from "~/auth/rights";
@@ -59,7 +58,7 @@ import { locale, t, type Locale } from "~/i18n";
 import { LoadFailed } from "~/features/org/load-failed";
 import { common } from "~/i18n/common";
 import { Share, lastDays } from "~/kaeso/share";
-import { LimitFigure } from "~/kaeso/limit-figure";
+import { LimitUseCell } from "~/kaeso/limit-use-cell";
 import { ProjectScopeChips, namedModels, sameScope, scopeModels, useScopeNames } from "~/kaeso/limit-scope";
 import { providerOptions, useOrgProviderKeys, useProviders } from "~/kaeso/providers";
 
@@ -132,10 +131,15 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const [removeOpen, setRemoveOpen] = useState(false);
   const [copying, setCopying] = useState<LimitView>();
   const canManage = rights.has("limits.manage");
+  const phone = usePhone();
   const protectionButton = (
-    <Button size="sm" leadingIcon={icons.agent} onClick={() => setProtecting(true)}>
-      {t("limits.protection.title", "Agent protection")}
-    </Button>
+    <Button
+      size="sm"
+      {...(phone
+        ? { icon: icons.agent, "aria-label": t("limits.protection.title", "Agent protection") }
+        : { leadingIcon: icons.agent, children: t("limits.protection.title", "Agent protection") })}
+      onClick={() => setProtecting(true)}
+    />
   );
   usePageCreateAction(canManage ? { label: t("limits.add", "Add limit"), run: () => setAdding(true) } : null);
 
@@ -227,7 +231,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       items: (search.sort === "used" ? [...above].sort(byUse) : above).map((x) => ({
         id: x.id,
         textValue: limitDescription(x),
-        ...orgLimitCells(x, { org, models: named, providerName: (id) => providers.name(id) }),
+        ...orgLimitCells(x, { org, models: named, providerName: (id) => providers.name(id), wide: true }),
         actions: (
           <Button
             variant="ghost"
@@ -444,23 +448,7 @@ function LimitSubtitle({ org, project, limit, subject }: { org: string; project:
 }
 
 function LimitUse({ org, project, limit }: { org: string; project: string; limit: LimitView }) {
-  const text = useLimitText(org, project, limit);
-  const amount = Number(limit.amount);
-  return (
-    <span className="flex items-center gap-12">
-      <Text variant="small" tone="secondary" tabular className="md:text-right md:whitespace-nowrap">
-        <LimitFigure figure={text.value} />
-      </Text>
-      {limit.period !== "session" && (
-        <Meter
-          className="w-64 sm:w-120"
-          value={amount > 0 ? Number(limit.used ?? 0) / amount : 0}
-          thresholds={alertMarks(limit)}
-          aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}
-        />
-      )}
-    </span>
-  );
+  return <LimitUseCell limit={limit} figure={useLimitText(org, project, limit).value} wide />;
 }
 
 function LimitResets({ org, project, limit }: { org: string; project: string; limit: LimitView }) {

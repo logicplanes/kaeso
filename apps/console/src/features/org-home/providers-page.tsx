@@ -19,6 +19,7 @@ import {
   Menu,
   ProviderBadge,
   Select,
+  Skeleton,
   Tabs,
   Text,
   Tooltip,
@@ -46,6 +47,11 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { OrgHeader } from "~/shell/org-header";
 import { CustomProvidersTab } from "./custom-providers";
 import { toast } from "~/shell/toast";
+import { orgUsageQuery } from "~/api/queries/usage";
+import { resolvePeriod } from "~/format/presets";
+import { UsageCost, costUnknown } from "~/kaeso/media-usage";
+import { useOrgMoney } from "~/kaeso/org-money";
+import { usePhone } from "~/shell/use-phone";
 import { t } from "~/i18n";
 
 type Row = { id: string; provider: string; key: CredentialView; first: boolean };
@@ -207,7 +213,17 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
     },
   });
   const runTest = testKey.mutate;
+  const phone = usePhone();
+  const seesCost = canView && rights.has("usage.org.view") && rights.has("costs.org.view");
+  const last30 = resolvePeriod({});
+  const usage = useQuery({ ...orgUsageQuery(org, last30.from, last30.to, "billed_to"), enabled: seesCost, meta: { quiet: true } });
+  const money = useOrgMoney(org);
+  const costs = seesCost && !usage.isError;
   const columns = useMemo(() => {
+    const spent = (k: CredentialView) => {
+      const row = usage.data?.find((r) => r.key === k.id);
+      return row ? <UsageCost row={row} money={money} /> : <Text tone="tertiary">{money.period("0")}</Text>;
+    };
     const menu = (k: CredentialView) => {
       const signIn = signsIn(k) ? providers.get(k.provider)?.account : undefined;
       const usage = signIn?.usage_url;
@@ -277,7 +293,14 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
 
     const addedBy = (k: CredentialView) => t("orgHome.addedBy", "{name}, {date}", { name: partyName(k.created_by), date: formatDate(k.created_at) });
 
-    return [
+    const spentShort = (k: CredentialView) => {
+      const row = usage.data?.find((r) => r.key === k.id);
+      return row && costUnknown(row)
+        ? t("orgHome.costUnknown", "Cost unknown")
+        : t("orgHome.costIn30Days", "{cost} in 30 days", { cost: money.period(row?.converted_cost ?? "0") });
+    };
+
+    const all = [
       col.custom(
         { id: "provider", header: t("common.provider", "Provider"), size: 136, minWidth: 128, priority: 1, grow: true },
         (r: Row) => r,
@@ -315,51 +338,60 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             r.key.account_id
               ? { id: "gateway", label: t("orgHome.gateway", "Gateway"), value: r.key.gateway_id ?? t("orgHome.defaultGateway", "default") }
               : null,
+            costs && (phone || hidden.includes("cost")) && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
             hidden.includes("projects") ? { id: "projects", label: t("common.projects", "Projects"), value: assignment(r.key) } : null,
             hidden.includes("used") ? { id: "used", label: t("common.lastUsed", "Last used"), value: lastUsed(r.key) } : null,
             hidden.includes("added") ? { id: "added", label: t("orgHome.added", "Added"), value: addedBy(r.key) } : null,
           ].filter((part) => part !== null);
           return (
-            <span className="flex min-w-0 flex-col">
-              <span className="flex min-w-0 items-center gap-8">
-                <Text truncate>{r.key.name}</Text>
-                {signsIn(r.key) ? (
-                  <Badge tone="outline" className="hidden sm:inline-flex">
-                    {providers.product(r.provider)}
-                  </Badge>
-                ) : (
-                  <Tooltip content={t("orgHome.masterKeyId", "Encrypted with the master key {id}", { id: r.key.key_id })}>
-                    <Code className="hidden sm:inline">{`…${r.key.last4}`}</Code>
-                  </Tooltip>
-                )}
-                {r.key.auth_error === "signed_out" && <Badge tone="warning">{t("orgHome.signedOut", "Signed out")}</Badge>}
-                {r.key.auth_error === "no_api_access" && (
-                  <Tooltip content={t("orgHome.noApiAccessHint", "This {product} plan has no API access.", { product: providers.product(r.provider) })}>
-                    <Badge tone="warning">{t("orgHome.noApiAccess", "No API access")}</Badge>
-                  </Tooltip>
-                )}
-                {r.key.is_default && !defaultBelow && <Badge>{t("orgHome.default", "Default")}</Badge>}
+            <span className="flex min-w-0 items-center gap-12">
+              {phone && <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="lg" />}
+              <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 items-center gap-8">
+                  {phone && (
+                    <Text weight="medium" className="shrink-0">
+                      {providers.name(r.provider)}
+                    </Text>
+                  )}
+                  <Text truncate>{r.key.name}</Text>
+                  {signsIn(r.key) ? (
+                    <Badge tone="outline" className="hidden sm:inline-flex">
+                      {providers.product(r.provider)}
+                    </Badge>
+                  ) : (
+                    <Tooltip content={t("orgHome.masterKeyId", "Encrypted with the master key {id}", { id: r.key.key_id })}>
+                      <Code className="hidden sm:inline">{`…${r.key.last4}`}</Code>
+                    </Tooltip>
+                  )}
+                  {r.key.auth_error === "signed_out" && <Badge tone="warning">{t("orgHome.signedOut", "Signed out")}</Badge>}
+                  {r.key.auth_error === "no_api_access" && (
+                    <Tooltip content={t("orgHome.noApiAccessHint", "This {product} plan has no API access.", { product: providers.product(r.provider) })}>
+                      <Badge tone="warning">{t("orgHome.noApiAccess", "No API access")}</Badge>
+                    </Tooltip>
+                  )}
+                  {r.key.is_default && !defaultBelow && <Badge>{t("orgHome.default", "Default")}</Badge>}
+                </span>
+                {under.length > 0 &&
+                  withProjectNames(
+                    r.key,
+                    // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
+                    <Text variant="small" tone="secondary" truncate className="relative">
+                      {under.map((part, i) => (
+                        <span key={part.id}>
+                          {i > 0 && t("orgHome.partSeparator", " · ")}
+                          {part.label && <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: part.label })} </VisuallyHidden>}
+                          {part.id === "account-id" ? (
+                            <Tooltip content={r.key.account_id ?? ""}>
+                              <span>{part.value}</span>
+                            </Tooltip>
+                          ) : (
+                            part.value
+                          )}
+                        </span>
+                      ))}
+                    </Text>,
+                  )}
               </span>
-              {under.length > 0 &&
-                withProjectNames(
-                  r.key,
-                  // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
-                  <Text variant="small" tone="secondary" truncate className="relative">
-                    {under.map((part, i) => (
-                      <span key={part.id}>
-                        {i > 0 && t("orgHome.partSeparator", " · ")}
-                        {part.label && <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: part.label })} </VisuallyHidden>}
-                        {part.id === "account-id" ? (
-                          <Tooltip content={r.key.account_id ?? ""}>
-                            <span>{part.value}</span>
-                          </Tooltip>
-                        ) : (
-                          part.value
-                        )}
-                      </span>
-                    ))}
-                  </Text>,
-                )}
             </span>
           );
         },
@@ -375,6 +407,16 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             </Text>,
           ),
       ),
+      ...(costs && !phone
+        ? [
+            col.custom(
+              { id: "cost", header: t("kaeso.rowUsage.cost", "Cost, 30 d"), size: 112, priority: 2 },
+              (r: Row) => r.key,
+              (k: CredentialView) => (usage.isPending ? <Skeleton shape="word" className="w-48" /> : spent(k)),
+              { align: "end" as const },
+            ),
+          ]
+        : []),
       col.custom(
         { id: "added", header: t("orgHome.added", "Added"), size: 240, priority: 3 },
         (r: Row) => r.key,
@@ -400,7 +442,9 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         { align: "end" },
       ),
     ].map((c) => ({ ...c, enableSorting: false }));
-  }, [accounts, canChange, canDelete, hidden, partyName, providers, runTest, setDefault]);
+    // A phone names the provider in the key's own cell.
+    return phone ? all.slice(1) : all;
+  }, [accounts, canChange, canDelete, costs, hidden, money, partyName, phone, providers, runTest, setDefault, usage.data, usage.isPending]);
 
   return (
     <>

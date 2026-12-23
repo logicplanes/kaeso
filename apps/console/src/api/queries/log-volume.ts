@@ -1,0 +1,80 @@
+import { queryOptions } from "@tanstack/react-query";
+import { api, data } from "../client";
+import { fresh } from "../fresh";
+import { dayKey, dayStart } from "~/format/zone";
+import { logsParams, type LogFilters } from "./logs";
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+// The gateway counts by the hour for at most this many days.
+const MAX_DAYS = 62;
+
+export interface VolumeBucket {
+  start: number;
+  end: number;
+  requests: number;
+  errors: number;
+}
+export interface LogVolume {
+  buckets: VolumeBucket[];
+  size: number;
+  requests: number;
+  errors: number;
+}
+
+const COUNTED = ["range", "from", "to", "utc", "key", "member", "model", "provider", "source_id", "failed"];
+
+/** The filters the counts take, or null when the list is narrowed by one they can't follow, so the two never disagree. */
+export function volumeFilter(f: LogFilters) {
+  const others = Object.entries(f).some(([k, v]) => v !== undefined && !COUNTED.includes(k));
+  if (others || (f.model && !f.provider)) return null;
+  return {
+    ...(f.key ? { key: f.key } : {}),
+    ...(f.member ? { member: f.member.replace(/^sa:/, "service_account:") } : {}),
+    ...(f.model ? { model: `${f.provider}/${f.model}` } : f.provider ? { provider: f.provider } : {}),
+    ...(f.source_id ? { source: f.source_id } : {}),
+    ...(f.failed !== undefined ? { failed: f.failed } : {}),
+  };
+}
+
+export function bucketSize(from: number, to: number): number {
+  const span = to - from;
+  return span <= 2 * HOUR ? 2 * MINUTE : span <= 2 * DAY ? HOUR : span <= 8 * DAY ? 4 * HOUR : DAY;
+}
+
+export const logVolumeQuery = (org: string, project: string, filters: LogFilters) =>
+  queryOptions({
+    queryKey: ["orgs", org, "projects", project, "logs", "volume", filters],
+    staleTime: fresh.moving,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<LogVolume | null> => {
+      const filter = volumeFilter(filters);
+      const params = logsParams(filters);
+      const from = Date.parse(params.from);
+      const to = Math.min(Date.now(), params.to ? Date.parse(params.to) : Infinity);
+      if (!filter || to <= from || to - from > MAX_DAYS * DAY) return null;
+      const size = bucketSize(from, to);
+      const { data: rows } = data(
+        await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage/timeline", {
+          params: {
+            path: { org, project },
+            query: { ...filter, from: params.from, to: new Date(to).toISOString(), step: size < HOUR ? "minute" : "hour" },
+          },
+          signal,
+        }),
+      );
+      // Buckets start on the clock, as the counts do: at midnight and every four hours after it, on the hour, or on an even minute.
+      const first = size > HOUR && !filters.utc ? Date.parse(dayStart(dayKey(new Date(from)))) : from - (from % (size > HOUR ? DAY : size));
+      const starts: number[] = [];
+      for (let at = first; at < to; at += size) if (at + size > from) starts.push(at);
+      const buckets = starts.map((start): VolumeBucket => ({ start, end: start + size, requests: 0, errors: 0 }));
+      for (const r of rows) {
+        const b = buckets[Math.max(0, Math.floor((Date.parse(r.start) - (starts[0] ?? 0)) / size))];
+        if (!b) continue;
+        b.requests += r.requests;
+        b.errors += r.errors;
+      }
+      return { buckets, size, requests: buckets.reduce((a, b) => a + b.requests, 0), errors: buckets.reduce((a, b) => a + b.errors, 0) };
+    },
+  });

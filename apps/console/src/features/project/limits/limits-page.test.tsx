@@ -69,13 +69,13 @@ describe("LimitsPage", () => {
     expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
     expect(cells()).toEqual([
       "Project1",
-      expect.stringMatching(/^Spend budgetHardPer month · All models\$12\.50 of \$50\.00Resets /),
+      expect.stringMatching(/^Spend budgetHardPer month · All models\$12\.50 of \$50\.0025%Resets /),
       "Members and service accounts2",
-      "Grace HopperHardRequest rate · Per minute · All models3 of 60Last minute",
-      "ci-deploy (service account)SoftToken budget · In total · All models0 of 100K0 of 100,000Never resets",
+      "Grace HopperHardRequest rate · Per minute · All models3 of 605%Last minute",
+      "ci-deploy (service account)SoftToken budget · In total · All models0 of 100K0 of 100,0000%Never resets",
       "Keys2",
-      "checkout-webHardClaude Sonnet 4.5Token rate · Per minuteClaude Sonnet 4.50 of 1K0 of 1,000Last minute",
-      expect.stringMatching(/^key_goneHardSpend budget · Per month · All models\$12\.50 of \$0\.00Resets /),
+      "checkout-webHardClaude Sonnet 4.5Token rate · Per minuteClaude Sonnet 4.50 of 1K0 of 1,0000%Last minute",
+      expect.stringMatching(/^key_goneHardSpend budget · Per month · All models\$12\.50 of \$0\.000%Resets /),
     ]);
   });
 
@@ -126,7 +126,7 @@ describe("LimitsPage", () => {
         .find(Boolean);
       expect(figure).toHaveClass("md:text-right", "md:whitespace-nowrap");
       expect(figure?.className).not.toMatch(/(^|\s)(md:)?w-\d/);
-      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-64", "sm:w-120");
+      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-120", "xl:w-200");
       expect(
         within(row)
           .getByText(/^(Last minute|Never resets|Resets )/)
