@@ -111,7 +111,7 @@ function StarOnGitHub({ stars, loading }: { stars: number | null | undefined; lo
 function updaterText(u: UpdatesView): string | null {
   switch (u.updater.state) {
     case "not_installed":
-      return t("instance.updates.noUpdater", "The updater is off; run the installer again to turn it on.");
+      return t("instance.updates.noUpdater", "The updater is off; run the installer with --updater to turn it on.");
     case "unreachable":
       return t("instance.updates.updaterDown", "The updater doesn't answer; check that its container runs.");
     case "outdated":
@@ -217,7 +217,7 @@ function manualReason(u: UpdatesView, version: string): string {
 }
 
 const INSTALLER = "curl -fsSL https://kaeso.app/install.sh | sh";
-const TURN_ON_UPDATER = INSTALLER;
+const TURN_ON_UPDATER = `${INSTALLER} -s -- --updater`;
 const START_UPDATER = "docker compose up -d --wait";
 const HELM_CHART = "oci://ghcr.io/logicplanes/charts/kaeso";
 
