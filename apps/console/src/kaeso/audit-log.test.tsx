@@ -170,7 +170,7 @@ describe("AuditLog", () => {
     expect(header()).toMatch(/^144px 168px 264px minmax\(152px, 1fr\)/);
   });
 
-  it("on a phone, keeps who acted as a named picture and shortens the time", async () => {
+  it("on a phone, names who acted by their picture and puts a short time and the target under the action", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
@@ -193,13 +193,15 @@ describe("AuditLog", () => {
       expect(within(rows[0] as HTMLElement).getByRole("img", { name: "Ada Okafor (you)" })).toBeInTheDocument();
       expect(rows.map((r) => r.querySelector("time")?.textContent)).toEqual(["00:05", "1 Jan", "2 Mar 24"]);
       expect(rows[0]).toHaveTextContent("Key created");
+      expect(rows[0]).toHaveTextContent("key_web");
+      expect(within(rows[0] as HTMLElement).getAllByRole("gridcell")).toHaveLength(1);
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();
     }
   });
 
-  it("on a phone, widens the time to hold a Chinese date with its year", async () => {
+  it("on a phone, writes a Chinese date with its year whole", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
@@ -219,7 +221,6 @@ describe("AuditLog", () => {
         .getAllByRole("row")
         .slice(1);
       expect(rows.map((r) => r.querySelector("time")?.textContent)).toEqual(["00:05", "25年12月28日"]);
-      expect((rows[0] as HTMLElement).style.gridTemplateColumns.split(" ")[0]).toBe("128px");
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();

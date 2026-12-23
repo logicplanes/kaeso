@@ -126,7 +126,7 @@ describe("LimitsPage", () => {
         .find(Boolean);
       expect(figure).toHaveClass("md:text-right", "md:whitespace-nowrap");
       expect(figure?.className).not.toMatch(/(^|\s)(md:)?w-\d/);
-      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-64", "sm:w-120");
+      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-64", "xl:w-120");
       expect(
         within(row)
           .getByText(/^(Last minute|Never resets|Resets )/)
@@ -142,7 +142,7 @@ describe("LimitsPage", () => {
 
     const reset = await screen.findAllByText(/zurückgesetzt$/);
     expect(reset.length).toBeGreaterThan(0);
-    for (const text of reset) expect(text).toHaveClass("md:min-w-180");
+    for (const text of reset) expect(text).toHaveClass("xl:min-w-180");
   });
 
   it("writes large counts short, with the exact count in a tooltip and for screen readers, and keeps money exact", async () => {

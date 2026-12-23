@@ -382,7 +382,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
 }
 
 // Floors, not widths: the meters line up across rows, and a longer text pushes its meter over instead of running into it.
-const RESETS_WIDTH: Record<Locale, string> = { en: "md:min-w-120", de: "md:min-w-180", "zh-CN": "md:min-w-120" };
+// Until the page is wide, a German row leaves that room to its name.
+const RESETS_WIDTH: Record<Locale, string> = { en: "md:min-w-120", de: "md:min-w-120 xl:min-w-180", "zh-CN": "md:min-w-120" };
 
 function LimitGlyph({ org, project, limit }: { org: string; project: string; limit: LimitView }) {
   return <LimitKindGlyph kind={useLimitText(org, project, limit).kind} />;
@@ -454,7 +455,7 @@ function LimitUse({ org, project, limit }: { org: string; project: string; limit
       </Text>
       {limit.period !== "session" && (
         <Meter
-          className="w-64 sm:w-120"
+          className="w-64 xl:w-120"
           value={amount > 0 ? Number(limit.used ?? 0) / amount : 0}
           thresholds={alertMarks(limit)}
           aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}

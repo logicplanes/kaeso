@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
-import { Sidebar, icons } from "@logicplanes/kaeso-ui";
+import { Icon, Sidebar, Text, icons } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { useMemberships, useOrgRights } from "~/auth/session";
@@ -36,8 +36,29 @@ export function BackToApp({ org }: { org: string | undefined }) {
 
 export function PlaceLead({ settings }: { settings: boolean }) {
   const org = useShellOrg();
+  const project = useShellParams().project;
   if (settings) return <BackToApp org={org} />;
-  return org ? <OrgSwitcher org={org} /> : null;
+  if (!org) return null;
+  return (
+    <span className="flex min-w-0 items-center gap-4">
+      <OrgSwitcher org={org} />
+      {project && <ProjectName org={org} project={project} />}
+    </span>
+  );
+}
+
+// On a phone the sidebar that heads a project's pages with its name is closed, so the bar says which project they are in.
+function ProjectName({ org, project }: { org: string; project: string }) {
+  const name = useQuery(projectQuery(org, project)).data?.name;
+  if (!name) return null;
+  return (
+    <span className="flex max-w-[60%] shrink-0 items-center gap-4">
+      <Icon icon={icons.chevronRight} size="xs" className="shrink-0" />
+      <Text truncate className="min-w-0">
+        {name}
+      </Text>
+    </span>
+  );
 }
 
 export function AppSidebar() {
