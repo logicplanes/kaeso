@@ -337,6 +337,30 @@ describe("List", () => {
     rect.mockRestore();
     offset.mockRestore();
   });
+  it("comfortable: 64px rows with the subtitle under the title, also on the panel", () => {
+    render(<List aria-label="Members" density="comfortable" items={[{ id: "ada", title: "Ada Okafor", subtitle: "ada@example.com", date: "16 Jul 2026" }]} />);
+    const row = screen.getByRole("gridcell");
+    expect(row).toHaveClass("min-h-64");
+    expect(screen.getByText("Ada Okafor").parentElement).toHaveClass("flex-col");
+    expect(screen.getByText("Ada Okafor").parentElement).toContainElement(screen.getByText("ada@example.com"));
+  });
+
+  it("comfortable, on a phone: badges stand over the date at the row's end, and a wrapping subtitle puts both under it", () => {
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 390, height: 44 } as DOMRect);
+    const offset = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(390);
+    const client = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
+    const items = [{ id: "ada", title: "Ada Okafor", subtitle: "ada@example.com", meta: <span>Owner</span>, date: "16 Jul 2026" }];
+    const { rerender } = render(<List aria-label="Members" density="comfortable" items={items} />);
+    const end = screen.getByText("16 Jul 2026").parentElement;
+    expect(end).toHaveClass("items-end", "flex-col");
+    expect(end).toContainElement(screen.getByText("Owner"));
+    rerender(<List aria-label="Members" density="comfortable" wrapSubtitle items={items} />);
+    expect(screen.getByText("16 Jul 2026").parentElement).not.toHaveClass("flex-col");
+    rect.mockRestore();
+    offset.mockRestore();
+    client.mockRestore();
+  });
+
   it("narrow (a phone), puts a row's metadata and date on a line under its title, and grows to hold them", () => {
     const rows = [{ id: "a", title: "shell-invitee@example.com", subtitle: "Invited by Ada", meta: <span>Accepted</span>, date: "Sent 13 Oct 2026" }];
     const spy = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(360);

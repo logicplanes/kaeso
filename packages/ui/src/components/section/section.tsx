@@ -6,7 +6,10 @@ import { SectionHeader } from "./section-header.js";
 export const KAESO_SECTION_VARIANTS = {
   spacing: {
     default: { classes: "mt-48 first:mt-0", description: "48px between sections (default)" },
-    settings: { classes: "mt-48 first:mt-40", description: "A section of a settings page: 40px under the header, 48px between sections" },
+    settings: {
+      classes: "mt-48 first:mt-40",
+      description: "A section of a settings page: 40px under the header, 48px between sections, its heading beside its rows where the page is wide enough",
+    },
     none: { classes: "", description: "No outer spacing" },
   },
 } as const;
@@ -27,10 +30,12 @@ export const Section = forwardRef<HTMLElement, SectionProps>(function Section(
   { title, description, actions, rule, spacing = "default", children, className },
   ref,
 ) {
+  const headed = !!(title || actions);
+  const beside = headed && spacing === "settings";
   return (
-    <section ref={ref} className={cn(KAESO_SECTION_VARIANTS.spacing[spacing].classes, className)}>
-      {(title || actions) && <SectionHeader title={title} description={description} actions={actions} rule={rule} />}
-      {children}
+    <section ref={ref} className={cn(KAESO_SECTION_VARIANTS.spacing[spacing].classes, beside && "section-beside", className)}>
+      {headed && <SectionHeader title={title} description={description} actions={actions} rule={rule} />}
+      {beside ? <div className="min-w-0">{children}</div> : children}
     </section>
   );
 });
@@ -60,7 +65,7 @@ export const AuthLayout = forwardRef<
       <div className="absolute top-0 left-0 mt-8 flex h-52 items-center px-16 sm:px-28">
         <NavWordmark />
       </div>
-      <div className="flex w-full max-w-auth flex-1 flex-col justify-center">
+      <div className="my-auto flex w-full max-w-auth flex-col sm:box-content sm:rounded-panel sm:bg-raised sm:p-40 sm:shadow-xs">
         <h1 className="text-center text-title-lg font-semibold text-fg text-balance wrap-break-word">{title}</h1>
         {description && <p className="mt-8 text-center text-body-lg font-regular text-fg-secondary text-pretty wrap-break-word">{description}</p>}
         {Children.toArray(children).length > 0 && <div className="mt-24 flex flex-col gap-16">{children}</div>}

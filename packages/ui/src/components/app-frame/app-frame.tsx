@@ -424,16 +424,18 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
   return (
     <Body ref={ref} className="relative">
       <MenuButton className="absolute top-10 left-gutter z-10" />
-      <div className={cn("w-full px-gutter pt-16 pb-96 lg:mx-auto lg:max-w-settings lg:pt-64", className)} {...props}>
-        <header className="flex flex-wrap items-start justify-between gap-x-16 gap-y-8 pb-24 rule-b">
-          <h1 className="min-w-0 text-title-lg font-semibold text-fg text-balance sm:flex-1">{title}</h1>
-          {actions && <div className="order-last flex min-h-32 shrink-0 items-center gap-8 sm:order-none sm:ml-auto">{actions}</div>}
-          {description && <p className="basis-full text-body-lg font-regular text-fg-secondary">{description}</p>}
-        </header>
-        <div className="mt-8">
-          <InsetContent>
-            <GutterContent>{children}</GutterContent>
-          </InsetContent>
+      <div className="@container w-full">
+        <div className={cn("w-full px-gutter pt-16 pb-96 lg:mx-auto lg:max-w-settings lg:pt-64 @settings-split:max-w-settings-wide", className)} {...props}>
+          <header className="flex flex-wrap items-start justify-between gap-x-16 gap-y-8 pb-24 rule-b">
+            <h1 className="min-w-0 grow text-title-lg font-semibold text-fg text-balance sm:flex-1">{title}</h1>
+            {actions && <div className="flex min-h-32 shrink-0 items-center gap-8 sm:ml-auto">{actions}</div>}
+            {description && <p className="basis-full text-body-lg font-regular text-fg-secondary">{description}</p>}
+          </header>
+          <div className="mt-8">
+            <InsetContent>
+              <GutterContent>{children}</GutterContent>
+            </InsetContent>
+          </div>
         </div>
       </div>
     </Body>

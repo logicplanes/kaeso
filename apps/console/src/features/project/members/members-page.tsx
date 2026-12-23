@@ -61,7 +61,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
     textValue: m.user.name,
     title: partyText({ name: m.user.name, you: m.user.id === session.user.id }),
     subtitle: m.user.email ?? undefined,
-    leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={20} decorative />,
+    leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={32} decorative />,
     meta: (
       <span className="flex items-center gap-8">
         {m.user.state !== "active" && <Badge tone={m.user.state === "deleted" ? "neutral" : "warning"}>{userStateLabel(m.user.state)}</Badge>}
@@ -115,6 +115,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
           <LoadFailed query={members} title={t("project.members.listFailed", "The members couldn't load")} size="md" />
         ) : (
           <List
+            density="comfortable"
             aria-label={common.members()}
             items={items}
             loading={members.isPending}

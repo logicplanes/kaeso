@@ -112,7 +112,7 @@ export function AccountsSettings({ settings }: { settings: SettingsView }) {
           title={t("instance.accountCreation", "Account creation")}
           description={t("instance.accountCreationHint", "Invited people can always create their account.")}
           control={
-            <div className="w-240">
+            <div className="w-full sm:w-240">
               <Select
                 aria-label={t("instance.accountCreation", "Account creation")}
                 size="sm"
@@ -140,7 +140,7 @@ export function AccountsSettings({ settings }: { settings: SettingsView }) {
           title={t("instance.orgCreation", "Organization creation")}
           description={t("instance.orgCreationHint", "Instance admins can always create organizations.")}
           control={
-            <div className="w-240">
+            <div className="w-full sm:w-240">
               <Select
                 aria-label={t("instance.orgCreation", "Organization creation")}
                 size="sm"

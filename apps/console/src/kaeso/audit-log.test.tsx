@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ALL_ORG_RIGHTS, ORG, membership, signedIn, whoAmI } from "~/test/fixtures";
 import { OTHER_USER, member, notifications, paged } from "~/test/fixtures/org";
@@ -170,7 +170,7 @@ describe("AuditLog", () => {
     expect(header()).toMatch(/^144px 168px 264px minmax\(152px, 1fr\)/);
   });
 
-  it("on a phone, keeps who acted as a named picture and shortens the time", async () => {
+  it("on a phone, lists events by day with what happened, who did it and when", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
@@ -187,19 +187,23 @@ describe("AuditLog", () => {
         auditEvent({ id: "evt_old", action: "key.create", at: "2024-03-02T10:00:00Z", target_kind: "key", target_id: "key_web" }),
       ]);
       await renderApp(PATH);
-      const rows = within(await table())
-        .getAllByRole("row")
-        .slice(1);
-      expect(within(rows[0] as HTMLElement).getByRole("img", { name: "Ada Okafor (you)" })).toBeInTheDocument();
-      expect(rows.map((r) => r.querySelector("time")?.textContent)).toEqual(["00:05", "1 Jan", "2 Mar 24"]);
-      expect(rows[0]).toHaveTextContent("Key created");
+      const rows = within(await table()).getAllByRole("row");
+      expect(rows).toHaveLength(6);
+      expect([rows[0], rows[2], rows[4]].map((r) => r?.textContent)).toEqual([
+        expect.stringContaining("15 Oct 2026"),
+        expect.stringContaining("1 Jan 2026"),
+        expect.stringContaining("2 Mar 2024"),
+      ]);
+      expect(rows[1]).toHaveTextContent("Key created");
+      expect(rows[1]).toHaveTextContent("Ada Okafor (you)");
+      expect([rows[1], rows[3], rows[5]].map((r) => r?.querySelector("time")?.textContent)).toEqual(["00:05", "09:00", "10:00"]);
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();
     }
   });
 
-  it("on a phone, widens the time to hold a Chinese date with its year", async () => {
+  it("on a phone, heads each day in the reader's language and opens an event from its row", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
@@ -214,12 +218,11 @@ describe("AuditLog", () => {
         auditEvent({ id: "evt_today", action: "key.create", at: "2026-10-15T00:05:00Z", target_kind: "key", target_id: "key_web" }),
         auditEvent({ id: "evt_old", action: "key.create", at: "2025-12-28T10:00:00Z", target_kind: "key", target_id: "key_web" }),
       ]);
-      await renderApp(PATH, { locale: "zh-CN" });
-      const rows = within(await screen.findByRole("grid"))
-        .getAllByRole("row")
-        .slice(1);
-      expect(rows.map((r) => r.querySelector("time")?.textContent)).toEqual(["00:05", "25年12月28日"]);
-      expect((rows[0] as HTMLElement).style.gridTemplateColumns.split(" ")[0]).toBe("128px");
+      const { router } = await renderApp(PATH, { locale: "zh-CN" });
+      const rows = within(await screen.findByRole("grid")).getAllByRole("row");
+      expect(rows[2]).toHaveTextContent("2025年12月28日");
+      fireEvent.click(within(rows[3] as HTMLElement).getByRole("gridcell"));
+      await waitFor(() => expect(router.state.location.search).toMatchObject({ event: "evt_old" }));
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();

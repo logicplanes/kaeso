@@ -156,7 +156,7 @@ function MembersPanel({
     textValue: m.user.name,
     title: m.user.id === session.user.id ? t("org.nameYou", "{name} (you)", { name: m.user.name }) : m.user.name,
     subtitle: m.user.email ?? undefined,
-    leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={20} decorative />,
+    leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={32} decorative />,
     meta: (
       <>
         {m.user.state !== "active" && <Badge tone={m.user.state === "deleted" ? "neutral" : "warning"}>{userStateLabel(m.user.state)}</Badge>}
@@ -201,6 +201,7 @@ function MembersPanel({
         </div>
       </FilterRow>
       <List
+        density="comfortable"
         aria-label={common.members()}
         items={items}
         loading={members.isPending}

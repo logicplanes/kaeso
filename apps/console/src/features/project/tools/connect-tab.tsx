@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
   Button,
-  ClientButton,
   Code,
   CodeBlock,
   CopyButton,
@@ -12,6 +11,8 @@ import {
   Empty,
   List,
   Section,
+  SettingsGroup,
+  SettingsRow,
   Text,
   type ClientMark,
 } from "@logicplanes/kaeso-ui";
@@ -75,46 +76,50 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
   const [client, setClient] = useState<ClientMark | null>(null);
   const [shown, setShown] = useState<ClientMark>("claude");
   return (
-    <div className="flex flex-col gap-32">
+    <div className="@container w-full">
       <Section
-        spacing="none"
+        spacing="settings"
         title={t("project.tools.address", "Portal address")}
         description={t("project.tools.addressHint", "Clients add this address and sign in with a Kaeso account.")}
       >
-        <span className="flex min-w-0 items-center gap-8">
-          <Code>{url}</Code>
-          <CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />
-        </span>
+        <SettingsGroup>
+          <SettingsRow title={<Code>{url}</Code>} control={<CopyButton value={url} label={t("project.tools.copyAddress", "Copy portal address")} />} />
+        </SettingsGroup>
       </Section>
       <Section
-        spacing="none"
+        spacing="settings"
         title={t("project.tools.addToClient", "Add to a client")}
         description={t("project.tools.addToClientHint", "Each person signs in and allows the client in their browser.")}
       >
-        <div className="flex flex-col gap-16">
-          <span className="flex flex-wrap gap-8">
-            {CLIENTS.map((c) => (
-              <ClientButton
-                key={c}
-                client={c}
-                name={clientName(c)}
-                aria-label={t("account.connectClient", "Add to {client}", { client: clientName(c) })}
-                onClick={() => {
-                  setShown(c);
-                  setClient(c);
-                }}
-              />
-            ))}
-          </span>
-          <Text variant="small" tone="secondary">
-            {t("project.tools.ownAgent", "Your own agent calls the portal with an API key that may use tools.")}
-          </Text>
-          <span>
-            <Button size="sm" href={`/orgs/${org}/projects/${project}/keys?create=true`}>
-              {t("project.tools.createKey", "Create an API key")}
-            </Button>
-          </span>
-        </div>
+        <SettingsGroup>
+          {CLIENTS.map((c) => (
+            <SettingsRow
+              key={c}
+              title={clientName(c)}
+              control={
+                <Button
+                  size="sm"
+                  aria-label={t("account.connectClient", "Add to {client}", { client: clientName(c) })}
+                  onClick={() => {
+                    setShown(c);
+                    setClient(c);
+                  }}
+                >
+                  {t("project.tools.addClient", "Add")}
+                </Button>
+              }
+            />
+          ))}
+          <SettingsRow
+            title={t("project.tools.ownAgent", "Your own agent")}
+            description={t("project.tools.ownAgentHint", "Calls the portal with an API key that may use tools.")}
+            control={
+              <Button size="sm" href={`/orgs/${org}/projects/${project}/keys?create=true`}>
+                {t("project.tools.createKey", "Create an API key")}
+              </Button>
+            }
+          />
+        </SettingsGroup>
       </Section>
       <ConnectedClients org={org} project={project} />
       <Dialog
@@ -143,8 +148,10 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
   const [open, setOpen] = useState(false);
   const list = grants.data ?? [];
   return (
-    <Section title={t("project.tools.connected", "Connected clients")} spacing="none">
+    <Section title={t("project.tools.connected", "Connected clients")} spacing="settings">
       <List
+        inset
+        density="comfortable"
         aria-label={t("project.tools.connected", "Connected clients")}
         loading={grants.isPending}
         empty={

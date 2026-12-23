@@ -49,7 +49,7 @@ describe("project settings", () => {
     setUp();
     await renderApp(projectPath("settings"));
 
-    const column = (await screen.findByRole("textbox", { name: "Project name" })).closest("[data-frame-body] > div");
+    const column = (await screen.findByRole("textbox", { name: "Project name" })).closest("[data-frame-body] > div > div");
     expect(column).toHaveClass("w-full", "px-gutter", "lg:mx-auto", "lg:max-w-settings");
     expect(column).toContainElement(within(screen.getByRole("main")).getByRole("heading", { level: 1, name: "Settings" }));
     expect(document.title).toBe("Settings · Checkout assistant · Kaeso");

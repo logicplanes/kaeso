@@ -57,11 +57,12 @@ describe("AppFrame.Settings", () => {
     const line = screen.getByRole("heading", { level: 1, name: "Members" }).parentElement!;
     expect(line).toContainElement(screen.getByRole("button", { name: "Invite member" }));
   });
-  it("on a phone, follows the description with the actions at the start, and starts 16px under the bar", () => {
+  it("on a phone, keeps the actions beside the title and the description under both, and starts 16px under the bar", () => {
     render(<Page description="People in the organization and their rights in it." />);
     const actions = screen.getByRole("button", { name: "Invite member" }).parentElement!;
-    expect(actions).toHaveClass("order-last", "sm:order-none", "sm:ml-auto", "shrink-0");
-    expect(actions).not.toHaveClass("ml-auto");
+    expect(actions.previousElementSibling).toBe(screen.getByRole("heading", { level: 1 }));
+    expect(actions.nextElementSibling).toHaveTextContent("People in the organization and their rights in it.");
+    expect(actions).toHaveClass("sm:ml-auto", "shrink-0");
     expect(screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement).toHaveClass("pt-16", "lg:pt-64");
   });
   it("without the sidebar, spans the panel on the phone bar's gutter, and beside it centres a column of its own", () => {
@@ -69,6 +70,12 @@ describe("AppFrame.Settings", () => {
     const column = screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement!;
     expect(column).toHaveClass("w-full", "px-gutter", "lg:mx-auto", "lg:max-w-settings");
     expect(column).not.toHaveClass("mx-auto", "max-w-settings");
+  });
+  it("widens its column where a section's heading fits beside its rows", () => {
+    render(<Page />);
+    const column = screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement!;
+    expect(column).toHaveClass("@settings-split:max-w-settings-wide");
+    expect(column.parentElement).toHaveClass("@container");
   });
 });
 
