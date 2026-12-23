@@ -6,7 +6,8 @@ WORKDIR /src
 COPY deploy/console/caddy/go.mod deploy/console/caddy/go.sum ./
 RUN go mod download && go mod verify
 COPY deploy/console/caddy/main.go ./
-RUN go build -trimpath -ldflags="-s -w -buildid=" -o /caddy .
+# The tags Caddy's own releases are built with leave out database drivers of its certificate authority.
+RUN go build -tags nobadger,nomysql,nopgx -trimpath -ldflags="-s -w -buildid=" -o /caddy .
 COPY deploy/console/caddy-notices.sh /caddy-notices.sh
 RUN sh /caddy-notices.sh /caddy > /THIRD-PARTY-NOTICES-caddy.txt
 

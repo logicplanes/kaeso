@@ -47,6 +47,11 @@ updates:
       - docker
     commit-message:
       prefix: go
+    # Caddy, and the modules whose fixes it takes later than an install's front door should.
+    allow:
+      - dependency-type: direct
+      - dependency-name: golang.org/x/*
+        dependency-type: all
     groups:
       go-minor-and-patch:
         update-types:
