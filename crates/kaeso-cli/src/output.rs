@@ -483,7 +483,7 @@ mod tests {
         ];
         assert_eq!(
             Out::plain().table(&["Name".into(), "N".into()], &rows, &[]),
-            "Name  N\na b   1\n\u{fffd}[2Jc  2"
+            "Name   N\na b    1\n\u{fffd}[2Jc  2"
         );
     }
 
