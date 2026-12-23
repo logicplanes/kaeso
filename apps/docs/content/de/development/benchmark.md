@@ -48,6 +48,7 @@ Diese Optionen wählen die Szenarien und ihre Größen; ohne sie gelten alle Sze
 | `--opening` | 100 | Streams, die die Clients gleichzeitig öffnen |
 | `--agent-requests`, `--agent-paced-requests`, `--agent-every-ms` | 300, 300, 250 | Streams direkt nacheinander und im Takt im Agenten-Szenario und die Millisekunden von einem getakteten Stream zum nächsten |
 | `--agent-paused-requests`, `--agent-pause-ms` | 15, 31.000 | Streams, die das Agenten-Szenario jeweils nach einer Pause sendet, und diese Pause in Millisekunden |
+| `--gateway` | Das eingebaute Gateway | Ein gebautes `kaeso-instance`, das stattdessen gemessen wird; `--gateway-commit` und `--gateway-profile` sagen im Bericht, woraus es gebaut wurde |
 | `--smoke` | Aus | Kleine Größen, wie CI sie ausführt |
 | `--out` | `target/bench` | Wohin die Berichte und das Log kommen |
 
@@ -64,6 +65,13 @@ Jeder Stream belegt einen Socket im Client, zwei im Gateway und einen im Mock. E
 ulimit -n 65536
 ```
 
+Um statt des eingebauten ein schon gebautes Gateway zu messen, etwa das Programm aus dem Image eines Releases, nennen Sie es mit `--gateway`. `--no-default-features` lässt das eingebaute dann weg, was den Build stark verkürzt:
+
+```bash
+cargo run --release -p kaeso-bench --no-default-features -- \
+  --gateway ./kaeso-instance
+```
+
 ## Szenarien
 
 Jedes Szenario beginnt mit einem frischen Gateway:
@@ -75,7 +83,7 @@ Jedes Szenario beginnt mit einem frischen Gateway:
 - **Gemischt.** Streams, Abbrüche und langsame Clients zugleich, neben nicht gestreamten Anfragen, so schnell das Gateway sie beantwortet.
 - **MCP-Portal.** Nach 50 Aufwärmaufrufen rufen die Clients 10 Sekunden lang über 8 Verbindungen (mit `--smoke` 1 Sekunde über 2) ein lesendes Tool des Mock-MCP-Servers über das [MCP-Portal](../concepts/mcp-portal.md) eines Projekts auf. Es meldet Aufrufe pro Sekunde, Kaesos Zeit, die des MCP-Servers und die CPU des Gateways pro Aufruf.
 - **Agenten-Sitzung.** Ein Client sendet die Streams der Sitzung eines Coding-Agenten, einen nach dem anderen über eine Verbindung. Jede Anfrage hat etwa 50 KB im Format Anthropic Messages: einen System-Prompt, 24 Tool-Definitionen mit ihren Schemas und ein Gespräch aus Tool-Aufrufen und ihren Ergebnissen. Sie verlangt einen Alias, dessen Route einen Schritt hat, das OpenAI-Responses-Modell des Mocks, in einem Projekt, das Inhalte protokolliert. Die Streams laufen zuerst direkt nacheinander, dann einer alle 250 ms über mehr als die 30 Sekunden, nach denen Kaeso die Einstellungen eines Projekts neu lädt, dann jeder nach einer Pause, die länger ist. Zuletzt kommt eine späte Runde einer Codex-Sitzung, direkt nacheinander: etwa 3 MB im Format OpenAI Responses, mit Anweisungen, 24 Tools und 600 Runden aus Reasoning, einem Funktionsaufruf und seiner Ausgabe, für das Anthropic-Messages-Modell des Mocks.
-- **Eingebaute Regeln.** Die [eingebauten Regeln der Guardrails](../console/guardrails.md#eingebaute-regeln), jeder Detektor auf Maskieren, durchsuchen etwa 16 MiB (mit `--smoke` 1 MiB) agentenartigen Text mit einer E-Mail-Adresse, einer Telefonnummer, einem Schlüssel und einer IP-Adresse in jeder Zeile. Das läuft im Prozess des Benchmarks, ohne das Gateway, und meldet, wie lange die Suche dauerte und wie viele MiB pro Sekunde das sind.
+- **Eingebaute Regeln.** Die [eingebauten Regeln der Guardrails](../console/guardrails.md#eingebaute-regeln), jeder Detektor auf Maskieren, maskieren etwa 16 MiB (mit `--smoke` 1 MiB) agentenartigen Text mit einer E-Mail-Adresse, einer Telefonnummer, einem Schlüssel und einer IP-Adresse in jeder Zeile. Dieselbe Anfrage geht je dreimal durch ein Projekt mit den Regeln und durch eines ohne. Der Unterschied zwischen den Medianen von Kaesos eigener Zeit ist das, was die Regeln brauchen, angegeben als Zeit und in MiB pro Sekunde. Jeder Wert muss den Mock-Anbieter als Platzhalter erreichen.
 
 ## Zahlen lesen
 
@@ -90,7 +98,7 @@ Jede Zeit erscheint als Perzentile über alle Anfragen oder Chunks eines Laufs:
 | Gateway CPU per request | Die CPU-Zeit, User und System, die der Gateway-Prozess während der Baseline verbraucht hat, geteilt durch ihre Anfragen, seine Hintergrundarbeit eingeschlossen. Das kostet jede Anfrage den Rechner, auf dem Kaeso läuft, ohne die Clients und den Mock |
 | Added time to first byte | Die Zeit des Clients bis zum ersten Chunk minus die Zeit des Anbieters bis zur Antwort, den Eintrag `upstream` von `server-timing`. Sie enthält den Overhead, die Arbeit von Kaeso am ersten Chunk und die zusätzliche Verbindung |
 | Added chunk gap | Ein Perzentil der Abstände zwischen den Lesevorgängen des Clients über Kaeso, minus dasselbe Perzentil mit dem Mock allein. Werte um null bedeuten, dass Kaeso zwischen Chunks keine Verzögerung hinzufügt |
-| Gateway memory | Der residente Speicher des Gateway-Prozesses, mit `ps` gelesen: nach dem Aufwärmen, am Höchststand und als die meisten Streams offen waren |
+| Gateway memory | Der residente Speicher des Gateway-Prozesses, vom Betriebssystem gelesen: nach dem Aufwärmen, am Höchststand und als die meisten Streams offen waren |
 | Per open stream | Der Speicher mit den meisten offenen Streams, minus der Speicher nach dem Aufwärmen, geteilt durch die dann offenen Streams |
 | Disconnect to upstream closed | Vom Reset eines Clients, bis der Mock-Anbieter seinen Stream geschlossen sieht |
 | Ended after the last read | Vom letzten Lesen eines langsamen Clients, bis der Mock-Anbieter seinen Stream geschlossen sieht. Das ist das Leerlauf-Zeitlimit plus der Moment, den der Mock braucht, um die Sockets und die Warteschlange von Kaeso zu füllen |
@@ -152,7 +160,9 @@ sequenceDiagram
 ### Was wo läuft
 
 - **Der Lauf wird** von einem Server des Maintainers gesteuert, nicht aus GitHub Actions, sodass der Release-Lauf nie auf ihn wartet und kein Workflow ein DigitalOcean-Token erreicht. Jeder Lauf bekommt ein eigenes SSH-Schlüsselpaar und einen eigenen Host-Schlüssel; der Host-Schlüssel ist gepinnt, und per SSH kommt nur die Adresse dieses Servers an das Droplet.
-- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe; `benchmark.json` hält die Region fest, in der es lief. Es hält kein Secret. Es klont den Tag des neuen Releases und führt `scripts/benchmark/run.sh` aus, das `kaeso-bench` aus beiden Tags mit dem Release-Profil baut, jeweils mit der Rust-Toolchain, die sein Tag festlegt, und abwechselnd ausführt, je dreimal: A B B A A B, damit nicht immer dasselbe Release zuerst läuft. Releases mit dem Agenten-Szenario senden darin jeweils 15 Anfragen nach einer Pause. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
+- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe; `benchmark.json` hält die Region fest, in der es lief. Es hält kein Secret. Es klont den Tag des neuen Releases und führt `scripts/benchmark/run.sh` aus, das beide Releases abwechselnd misst, je dreimal: A B B A A B, damit nicht immer dasselbe Release zuerst läuft. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
+- **Gemessen wird** das Gateway, das Menschen installieren: das veröffentlichte Image `kaeso-gateway` jedes Releases für die Architektur der Maschine, mit dem Digest, den seine `release.json` nennt. Das Programm wird aus dem Image geholt und läuft in einem Container neben den Clients und dem Mock-Anbieter.
+- **Ein einziges `kaeso-bench` treibt beide an**, gebaut aus dem Tag des neuen Releases. Clients und Mock-Anbieter sind also für beide Releases dieselben.
 - **Aufräumen**: Das Droplet wird gelöscht, wenn der Lauf endet, wie auch immer er endet, und es wird geprüft, dass es weg ist. Ein Droplet, das seinen Lauf überdauert, schaltet sich nach 12 Stunden selbst aus.
 
 ### Selbst ausführen
@@ -163,13 +173,15 @@ sequenceDiagram
 sudo scripts/benchmark/run.sh --version 1.4.0 --baseline 1.3.2 --out /var/tmp/bench-out
 ```
 
-Es schreibt `benchmark.json`, `benchmark.md`, den Plan, die Maschine und den Bericht jedes Laufs ins Ausgabeverzeichnis. Es endet mit einem Fehler, wenn eines der beiden Releases keinen Lauf hat, der zählt. Lassen Sie `--baseline` weg, um mit dem Release davor zu vergleichen. `--smoke` prüft das Werkzeug in Minuten, mit Debug-Builds und den Größen, die CI nutzt; `--rounds` legt die Läufe pro Release fest, standardmäßig 3.
+Es schreibt `benchmark.json`, `benchmark.md`, den Plan, die Maschine und den Bericht jedes Laufs ins Ausgabeverzeichnis. Vor der ersten Runde probiert es jedes Release in kleiner Größe aus und bricht mit der Begründung ab, wenn sich eines nicht messen lässt. Das geht mit Releases ab 0.7.0; älteren fehlen die eingebauten Regeln, die der Benchmark einrichtet. Es endet mit einem Fehler, wenn eines der beiden Releases keinen Lauf hat, der zählt. Lassen Sie `--baseline` weg, um mit dem Release davor zu vergleichen. `--smoke` prüft das Werkzeug in Minuten, mit den Größen, die CI nutzt; `--rounds` legt die Läufe pro Release fest, standardmäßig 3.
 
 ### Den Bericht lesen
 
 Die Tabelle des Berichts zeigt für jedes Szenario den Median der drei Läufe jedes Releases und die Änderung. Eine Änderung ist eine Regression, wenn sie mehr als 10 % schlechter ist und jeder Lauf des neuen Releases schlechter ist als jeder Lauf des Releases davor. Der Bericht nennt jede Regression.
 
 Absolute Zahlen hängen vom Host ab, auf dem ein Droplet landet. Vergleichen Sie die beiden Releases innerhalb eines Berichts: Sie liefen auf derselben Maschine, in derselben Stunde, abwechselnd. Der Bericht nennt das CPU-Modell, den Kernel, die Docker-Version, Größe, Region und Image des Droplets und beide Commits.
+
+**Berichte ab 0.10.7 messen die veröffentlichten Images.** Frühere Berichte maßen ein Gateway, das aus jedem Tag in `kaeso-bench` eingebaut war, mit anderen Compiler-Einstellungen als das Image, und durchsuchten den Text der eingebauten Regeln ohne das Gateway. Vergleichen Sie die beiden Releases innerhalb eines Berichts, und lesen Sie den Schritt von einem früheren zu einem späteren Bericht nicht als Änderung an Kaeso. Der Bericht nennt beide Images und den Commit von `kaeso-bench`.
 
 Ein Lauf, dessen Bericht eine andere Version oder einen anderen Commit als sein Tag nennt, zählt nicht. Ein Lauf, der eine Prüfung nicht besteht, behält seine Zahlen, und der Bericht nennt die Prüfung unter **Runs with problems**.
 

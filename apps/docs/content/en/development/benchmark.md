@@ -48,6 +48,7 @@ These options choose the scenarios and their sizes; every scenario and default a
 | `--opening` | 100 | Streams the clients open at once |
 | `--agent-requests`, `--agent-paced-requests`, `--agent-every-ms` | 300, 300, 250 | Back-to-back and paced streams in the agent scenario, and the milliseconds from one paced stream to the next |
 | `--agent-paused-requests`, `--agent-pause-ms` | 15, 31,000 | Streams the agent scenario sends after a pause each, and that pause in milliseconds |
+| `--gateway` | The built-in gateway | A built `kaeso-instance` to measure instead; `--gateway-commit` and `--gateway-profile` say in the report what it was built from |
 | `--smoke` | Off | Small sizes, as CI runs them |
 | `--out` | `target/bench` | Where the reports and the log go |
 
@@ -64,6 +65,13 @@ Each stream takes a socket on the client, two in the gateway and one in the mock
 ulimit -n 65536
 ```
 
+To measure a gateway that is built already, such as the program of a release's image, instead of the one in the benchmark, name it with `--gateway`. `--no-default-features` then leaves the built-in one out, which makes the build much shorter:
+
+```bash
+cargo run --release -p kaeso-bench --no-default-features -- \
+  --gateway ./kaeso-instance
+```
+
 ## Scenarios
 
 Each scenario starts with a fresh gateway:
@@ -75,7 +83,7 @@ Each scenario starts with a fresh gateway:
 - **Mixed.** Streams, disconnects and slow clients at once, beside non-streamed requests as fast as the gateway answers them.
 - **MCP portal.** After 50 warm-up calls, the clients call a read-only tool of the mock MCP server through a project's [MCP portal](../concepts/mcp-portal.md) for 10 seconds over 8 connections (1 second over 2 with `--smoke`). It reports calls per second, Kaeso's time, the MCP server's and the gateway's CPU per call.
 - **Agent session.** One client sends the streams of a coding agent's session, one after another on one connection. Each request is about 50 KB in the Anthropic Messages format: a system prompt, 24 tool definitions with their schemas, and a conversation of tool calls and their results. It asks for an alias whose route has one step, the mock's OpenAI Responses model, in a project that logs content. The streams go back to back first, then one every 250 ms for longer than the 30 seconds after which Kaeso loads a project's settings again, then each after a pause longer than that. Last comes a late turn of a Codex session, back to back: about 3 MB in the OpenAI Responses format, with instructions, 24 tools and 600 turns of reasoning, a function call and its output, for the mock's Anthropic Messages model.
-- **Built-in rules.** The [built-in guardrail rules](../console/guardrails.md#built-in-rules), every detector set to mask, scan about 16 MiB (1 MiB with `--smoke`) of agent-like text with an email address, a phone number, a key and an IP address on every line. It runs in the benchmark's process, without the gateway, and reports how long the scan took and how many MiB a second that is.
+- **Built-in rules.** The [built-in guardrail rules](../console/guardrails.md#built-in-rules), every detector set to mask, mask about 16 MiB (1 MiB with `--smoke`) of agent-like text with an email address, a phone number, a key and an IP address on every line. The same request goes three times each through a project with the rules and through one without. The difference between the medians of Kaeso's own time is what the rules take, reported as a time and as MiB a second. Every value has to reach the mock provider as a placeholder.
 
 ## Read the numbers
 
@@ -90,7 +98,7 @@ Every time comes as percentiles over all requests or chunks of a run:
 | Gateway CPU per request | The CPU time, user and system, the gateway process used during the baseline divided by its requests, its background work included. It is what each request costs the machine that runs Kaeso, without the clients and the mock |
 | Added time to first byte | The client's time to the first chunk minus the provider's time to answer, the `upstream` entry of `server-timing`. It holds the overhead, Kaeso's work on the first chunk and the extra connection |
 | Added chunk gap | A percentile of the gaps between the client's reads through Kaeso, minus the same percentile with the mock alone. Values around zero mean Kaeso adds no delay between chunks |
-| Gateway memory | The gateway process's resident memory, read with `ps`: after the warm-up, at the peak, and when the most streams were open |
+| Gateway memory | The gateway process's resident memory, read from the operating system: after the warm-up, at the peak, and when the most streams were open |
 | Per open stream | The memory with the most streams open, minus the memory after the warm-up, divided by the streams open then |
 | Disconnect to upstream closed | From a client's reset until the mock provider sees its stream closed |
 | Ended after the last read | From a slow client's last read until the mock provider sees its stream closed. That is the idle timeout plus the moment the mock needs to fill the sockets and Kaeso's queue |
@@ -152,7 +160,9 @@ sequenceDiagram
 ### What runs where
 
 - **The run is driven** from a server of the maintainer's, not from GitHub Actions, so the Release run never waits for it and no workflow can reach a DigitalOcean token. Each run gets its own SSH key pair and host key; the host key is pinned, and only that server's address can reach the droplet over SSH.
-- **The droplet** is a `c-4`, 4 dedicated CPUs and 8 GB, on Ubuntu 24.04 (`ubuntu-24-04-x64`), the same for every release; `benchmark.json` records the region it ran in. It holds no secret. It clones the new release's tag and runs `scripts/benchmark/run.sh`, which builds `kaeso-bench` from both tags with the release profile, each with the Rust toolchain its tag pins, and runs them in turn, three times each: A B B A A B, so neither release always runs first. Releases that have the agent scenario each send 15 requests after a pause. Every run gets fresh databases on the development stack.
+- **The droplet** is a `c-4`, 4 dedicated CPUs and 8 GB, on Ubuntu 24.04 (`ubuntu-24-04-x64`), the same for every release; `benchmark.json` records the region it ran in. It holds no secret. It clones the new release's tag and runs `scripts/benchmark/run.sh`, which measures both releases in turn, three times each: A B B A A B, so neither release always runs first. Every run gets fresh databases on the development stack.
+- **What is measured** is the gateway people install: the published `kaeso-gateway` image of each release for the machine's architecture, by the digest its `release.json` names. The program is taken out of the image and runs in a container next to the clients and the mock provider.
+- **One `kaeso-bench` drives both**, built from the new release's tag, so the clients and the mock provider are the same for both releases.
 - **Cleanup**: the droplet is destroyed when the run ends, however it ends, and checked to be gone. A droplet that outlives its run powers itself off after 12 hours.
 
 ### Run it yourself
@@ -163,13 +173,15 @@ sequenceDiagram
 sudo scripts/benchmark/run.sh --version 1.4.0 --baseline 1.3.2 --out /var/tmp/bench-out
 ```
 
-It writes `benchmark.json`, `benchmark.md`, the plan, the machine and every run's report into the out directory. It exits with an error when either release has no run that counts. Leave out `--baseline` to compare with the release before. `--smoke` checks the harness in minutes, with debug builds and the sizes CI uses; `--rounds` sets the runs per release, 3 by default.
+It writes `benchmark.json`, `benchmark.md`, the plan, the machine and every run's report into the out directory. Before the first round, it tries each release at small sizes and stops with the reason when one can't be measured. Releases from 0.7.0 on can; older ones lack the built-in rules the benchmark sets up. It exits with an error when either release has no run that counts. Leave out `--baseline` to compare with the release before. `--smoke` checks the harness in minutes, with the sizes CI uses; `--rounds` sets the runs per release, 3 by default.
 
 ### Read the report
 
 The report's table shows, for each scenario, the median of each release's three runs and the change. A change is a regression when it is more than 10 % worse and every run of the new release is worse than every run of the release before. The report names each regression.
 
 Absolute numbers depend on the host a droplet lands on. Compare the two releases within one report: they ran on the same machine, in the same hour, in turns. The report names the CPU model, the kernel, the Docker version, the droplet's size, region and image, and both commits.
+
+**Reports from 0.10.7 on measure the published images.** Earlier reports measured a gateway that was built into `kaeso-bench` from each tag, with other compiler settings than the image, and scanned the built-in rules' text without the gateway. Compare the two releases within a report, and don't read the step from an earlier report to a later one as a change in Kaeso. The report names both images and the commit of `kaeso-bench`.
 
 A run whose report names another version or commit than its tag doesn't count. A run that fails a check keeps its numbers, and the report lists the check under **Runs with problems**.
 

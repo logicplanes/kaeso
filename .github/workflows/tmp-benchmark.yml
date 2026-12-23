@@ -10,10 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: same, args: "--version 0.10.6 --baseline 0.10.6" }
-          - { name: step, args: "--version 0.10.6 --baseline 0.10.5" }
-          - { name: oldest, args: "--version 0.10.6 --baseline 0.7.0 --smoke --rounds 1" }
-          - { name: too-old, args: "--version 0.10.6 --baseline 0.6.0 --smoke --rounds 1" }
           - { name: fresh, args: "--version 0.10.6 --smoke --rounds 1" }
     runs-on: ubuntu-24.04
     timeout-minutes: 350
@@ -32,7 +28,7 @@ jobs:
           ARGS: ${{ matrix.args }}
         run: |
           docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v "$RUNNER_TEMP:$RUNNER_TEMP" ubuntu:24.04 \
-            bash -c "\"$PWD\"/scripts/benchmark/run.sh $ARGS --work \"$RUNNER_TEMP/work\" --out \"$RUNNER_TEMP/bench-out\""
+            bash -c "apt-get update -q >/dev/null && apt-get install -yq ca-certificates >/dev/null && \"$PWD\"/scripts/benchmark/run.sh $ARGS --work \"$RUNNER_TEMP/work\" --out \"$RUNNER_TEMP/bench-out\""
       - if: ${{ !cancelled() }}
         run: cat "$RUNNER_TEMP/bench-out/benchmark.md" >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ !cancelled() }}
