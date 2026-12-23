@@ -64,7 +64,7 @@ test("GitHub not answering for a while doesn't end the wait", async () => {
 test("it gives up after a few times", async () => {
   const run = await play(Array(LIMIT + 1).fill([unstarted, verdict]));
   assert.equal(run.again, LIMIT);
-  assert.match(run.last, /started again 3 times/);
+  assert.match(run.last, new RegExp(`started again ${LIMIT} times`));
 });
 
 test("it doesn't wait for ever for a run that never ends", async () => {

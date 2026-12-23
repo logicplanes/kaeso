@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-export const LIMIT = 3;
+export const LIMIT = 6;
 export const PATIENCE = 210;
 const UNSTARTED = /not acquired by Runner/i;
 const FINE = new Set(["success", "skipped", "neutral"]);

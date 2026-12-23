@@ -415,6 +415,6 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 - **Audits** 每小时运行一次：对工作区和 KPP 运行 `cargo deny check`，并对每个锁文件运行 **Advisories** 的 OSV 检查。即使没有任何改动，`dev` 上某个依赖出现新的安全公告时，也会在发布后的一小时内让一次运行失败，大约与 GitHub 的 Dependabot 警报同时。
 - **Scorecard** 每周二以及每次推送到 `dev` 后运行。[OpenSSF Scorecard](https://scorecard.dev) 检查仓库的安全实践，例如固定版本的 Action、令牌权限和分支保护。它会发布评分，并在 **Security › Code scanning** 下显示其发现。
 
-**Unstarted jobs** 在 CI 或 Release 运行失败后运行。如果大约 15 分钟内没有机器接手某个作业（多半是需要 arm64 Mac 的作业），GitHub 会将其作为已取消结束，整个运行也随之失败。如果这是该运行唯一的问题，并且其分支没有更新的运行，该工作流会重新启动这些作业，最多三次。有其他失败的运行，或被人取消的运行，则保持原样。在发布中，受保护环境的作业会再次等待您批准，该工作流总共等待三个半小时。
+**Unstarted jobs** 在 CI 或 Release 运行失败后运行。如果大约 15 分钟内没有机器接手某个作业（多半是需要 arm64 Mac 的作业），GitHub 会将其作为已取消结束，整个运行也随之失败。如果这是该运行唯一的问题，并且其分支没有更新的运行，该工作流会重新启动这些作业，最多六次。有其他失败的运行，或被人取消的运行，则保持原样。在发布中，受保护环境的作业会再次等待您批准，该工作流总共等待三个半小时。
 
 **Claude Security** 在仓库变量 `CLAUDE_SECURITY` 为 `on` 时，在本仓库分支发起的每个非草稿拉取请求上运行，Dependabot 的拉取请求除外。[Claude Security 插件](https://code.claude.com/docs/en/claude-security)扫描改动中的漏洞并发布一条评审，有修复建议时一并附上。严重或高危的发现会使该作业失败；来自 fork 的拉取请求不经扫描即通过，因为它们的运行拿不到机密和变量。每次扫描都按机密 `ANTHROPIC_API_KEY` 中的 Claude API 密钥计费。
