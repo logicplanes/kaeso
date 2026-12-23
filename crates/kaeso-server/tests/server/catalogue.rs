@@ -297,7 +297,10 @@ async fn entries_store_only_overrides_and_merge_with_kpmr() {
     assert_eq!(after.body["not_in_catalogue"], 0, "{:?}", after.body);
 
     let audit = app
-        .get(&format!("/orgs/{}/audit-log", owner.org_id), &owner.cookie)
+        .get(
+            &format!("/orgs/{}/audit-log?limit=100", owner.org_id),
+            &owner.cookie,
+        )
         .await;
     let text = audit.body.to_string();
     assert!(text.contains("catalogue_model.create") && text.contains("catalogue_model.update"));
