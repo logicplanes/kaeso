@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Badge, Sidebar, Text } from "@logicplanes/kaeso-ui";
@@ -14,8 +14,7 @@ import { useShellParams } from "./params";
 import { useRevealCurrent } from "./reveal-current";
 
 export function SettingsSidebar() {
-  const rows = useRef<HTMLDivElement>(null);
-  useRevealCurrent(rows);
+  const rows = useRevealCurrent();
   const params = useShellParams();
   const session = useSession();
   const memberships = useMemberships();

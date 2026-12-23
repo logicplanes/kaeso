@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useRevealCurrent } from "./reveal-current";
@@ -6,8 +5,7 @@ import { useRevealCurrent } from "./reveal-current";
 const TOP: Record<string, number> = { Profile: 100, Updates: 900 };
 
 function Rows({ current }: { current: string | null }) {
-  const list = useRef<HTMLDivElement>(null);
-  useRevealCurrent(list);
+  const list = useRevealCurrent();
   return (
     <div ref={list} data-testid="list">
       {Object.keys(TOP).map((name) => (

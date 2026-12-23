@@ -1,10 +1,11 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 /**
- * Brings the current page's row into a long list's view once, when it becomes the current one: a link, a reload or the
+ * For a long list of pages: brings the current page's row into view once, when it becomes the current one: a link, a reload or the
  * palette can open a page whose row is outside it. A list the person scrolls afterwards stays where they left it.
  */
-export function useRevealCurrent(list: RefObject<HTMLElement | null>): void {
+export function useRevealCurrent(): RefObject<HTMLDivElement | null> {
+  const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = list.current;
     if (!el) return;
@@ -23,5 +24,6 @@ export function useRevealCurrent(list: RefObject<HTMLElement | null>): void {
     const rows = new MutationObserver(reveal);
     rows.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-current"] });
     return () => rows.disconnect();
-  }, [list]);
+  }, []);
+  return list;
 }
