@@ -1563,8 +1563,8 @@ async fn split_history(
     // rely on it until the next write, each expiring a little later, are covered too.
     let part_expires = expires_at
         + time::Duration::try_from(ch_parts::REWRITE_EVERY).unwrap_or(time::Duration::HOUR);
-    let mut unwritten = Vec::new();
-    for (hash, at) in split.parts {
+    let mut rows = Vec::new();
+    for (hash, part) in split.parts {
         let covered = state
             .caches
             .log_parts
@@ -1572,26 +1572,17 @@ async fn split_history(
             .await
             .is_some_and(|w| w.covers(o.started_at, expires_at));
         if !covered {
-            unwritten.push((hash, at));
+            rows.push(PartRow {
+                org_id: caller.org_id,
+                project_id: caller.project_id,
+                hash,
+                body: part,
+                first_at: o.started_at,
+                last_at: o.started_at,
+                expires_at: part_expires,
+            });
         }
     }
-    let bytes = unwritten.iter().map(|(_, at)| at.len()).sum();
-    let rows = crate::model_api::pipeline::in_place(bytes, || {
-        unwritten
-            .into_iter()
-            .filter_map(|(hash, at)| {
-                Some(PartRow {
-                    org_id: caller.org_id,
-                    project_id: caller.project_id,
-                    hash,
-                    body: body.get(at)?.to_owned(),
-                    first_at: o.started_at,
-                    last_at: o.started_at,
-                    expires_at: part_expires,
-                })
-            })
-            .collect()
-    });
     (split.skeleton, split.placeholders, rows)
 }
 
