@@ -71,7 +71,8 @@ pub(crate) fn split(body: &str, keys: &[&str]) -> Option<Split> {
 }
 
 // Where the values under `keys` are in a JSON object serde_json has already read whole, an array's
-// elements one by one, leaving out what is shorter than `least`. `None` for text that is no object.
+// elements one by one, leaving out what is shorter than `least`. `None` for text that is no object
+// and for a key serde_json can't read, such as half of a surrogate pair.
 fn history(json: &str, keys: &[&str], least: usize) -> Option<Vec<Range<usize>>> {
     let text = json.as_bytes();
     let mut at = after_whitespace(text, 0);
@@ -300,6 +301,16 @@ mod tests {
         assert_eq!(s.parts.len(), 1, "the same bytes are one part");
     }
 
+    // serde_json refuses this key inside a value it hands over as raw text.
+    #[test]
+    fn text_beside_a_cut_and_serde_jsons_own_key_come_back_byte_for_byte() {
+        let big = long(600);
+        let body = format!(
+            r#"{{"é":"ü","messages":[{{"text":"{big}…"}},"{big}日本",{{"$serde_json::private::RawValue":"{big}"}}],"ö":"é"}}"#
+        );
+        assert_eq!(round_trip(&body, DialectId::OpenAiChat).placeholders, 3);
+    }
+
     #[test]
     fn bodies_without_long_history_stay_whole() {
         let big = long(600);
@@ -317,6 +328,26 @@ mod tests {
             (format!(r#"["{big}"]"#), history_keys(DialectId::OpenAiChat)),
             (
                 format!(r#"{{"messages":[{{"content":"{big}"}}],"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
+                format!(r#"{{"messages":[{{"content":"{big}"}}]}} trailing"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
+                format!(r#"{{"messages":[{{"content":"{big}"}}],"x":tru}}"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
+                format!(r#"{{"messages":[{{"content":"{big}"]]}}"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
+                format!(r#"{{"messages":[{{"content":"{big}\x"}}]}}"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
+                format!(r#"{{"messages":[{{"content":"{big}"}}],"\ud800":1}}"#),
                 history_keys(DialectId::OpenAiChat),
             ),
             (
