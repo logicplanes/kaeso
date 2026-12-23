@@ -95,7 +95,7 @@ pub enum ByHand {
     StartsPrevious,
     KeepsPrevious,
     MakesAnother,
-    // The new one doesn't heed the signal, as a gateway that migrates: it stays up and healthy
+    // The new one takes its whole stop timeout, as a busy gateway may: it stays up and healthy
     // until Docker kills it after `grace`, and Compose removes it then.
     AsksInVain,
     // Ctrl-C after the new ones have stopped and before Compose removes them.

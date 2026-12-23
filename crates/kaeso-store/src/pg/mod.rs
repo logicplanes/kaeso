@@ -1,7 +1,7 @@
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use sqlx::migrate::{MigrateError, Migrator};
+use sqlx::migrate::{Migrate as _, MigrateError, Migrator};
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool, Postgres, Transaction};
 
 use crate::StoreError;
@@ -86,7 +86,30 @@ pub type Tx<'a> = Transaction<'a, Postgres>;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub async fn migrate(pool: &PgPool) -> Result<(), StoreError> {
-    MIGRATOR.run(pool).await.map_err(|e| match e {
+    migrate_in_turn(migration_turn(pool).await?).await
+}
+
+/// Waits until no other gateway migrates, and gives the connection that holds the lock. The wait
+/// may be dropped at any time: the connection isn't the pool's any more and closes with it.
+pub async fn migration_turn(pool: &PgPool) -> Result<PgConnection, StoreError> {
+    let mut connection = pool.acquire().await?.detach();
+    connection.lock().await.map_err(migrate_error)?;
+    Ok(connection)
+}
+
+pub async fn migrate_in_turn(mut connection: PgConnection) -> Result<(), StoreError> {
+    // What `run` calls; a future that calls `run` with a borrowed connection isn't `Send`.
+    let migrated = MIGRATOR.run_direct(None, &mut connection, false).await;
+    let migrated = migrated.map_err(migrate_error);
+    // The lock of `migration_turn` ends with the session.
+    if let Err(e) = connection.close().await {
+        tracing::debug!(error = %e, "the connection of the migrations did not close cleanly");
+    }
+    migrated
+}
+
+fn migrate_error(e: MigrateError) -> StoreError {
+    match e {
         MigrateError::VersionMissing(version) => StoreError::Migrate(format!(
             "the database was migrated by a newer version of Kaeso (migration {version} is unknown to this version); run that version or newer"
         )),
@@ -95,7 +118,7 @@ pub async fn migrate(pool: &PgPool) -> Result<(), StoreError> {
         )),
         MigrateError::Execute(e) => StoreError::from(e),
         other => StoreError::Migrate(other.to_string()),
-    })
+    }
 }
 
 // A new connection signs in with SCRAM (4,096 rounds of HMAC-SHA-256 here, a new backend

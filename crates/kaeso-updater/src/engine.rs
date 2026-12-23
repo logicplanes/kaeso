@@ -639,8 +639,8 @@ impl Engine {
     }
 
     // `docker compose up -d` from before the update's end may still be stopping a new container
-    // and removes it then. A gateway that migrates doesn't heed the signal, so Docker kills it
-    // only after its stop timeout, long after it was healthy and the update ended.
+    // and removes it then: a gateway finishes its requests first, and one of an earlier release
+    // that migrates doesn't heed the signal, so Docker kills it only after its stop timeout.
     async fn look_after(&self, known: &[Target]) {
         let Some(ended) = self.snapshot().filter(|s| !s.switched.is_empty()) else {
             return;
