@@ -551,14 +551,14 @@ impl Outcome {
 }
 
 pub trait Sink: Send + Sync + std::fmt::Debug {
-    fn finish<'a>(&'a self, state: &'a AppState, outcome: Outcome) -> BoxFuture<'a, ()>;
+    fn finish<'a>(&'a self, state: &'a AppState, outcome: Box<Outcome>) -> BoxFuture<'a, ()>;
 
     // A reply under a limit ends only once it is charged, so the app's next request sees the
     // charge; a sink that charges first can let the reply end before the rest of its work.
     fn finish_charged<'a>(
         &'a self,
         state: &'a AppState,
-        outcome: Outcome,
+        outcome: Box<Outcome>,
         charged: tokio::sync::oneshot::Sender<()>,
     ) -> BoxFuture<'a, ()> {
         Box::pin(async move {
@@ -572,7 +572,7 @@ pub trait Sink: Send + Sync + std::fmt::Debug {
 pub struct Discard;
 
 impl Sink for Discard {
-    fn finish<'a>(&'a self, _state: &'a AppState, _outcome: Outcome) -> BoxFuture<'a, ()> {
+    fn finish<'a>(&'a self, _state: &'a AppState, _outcome: Box<Outcome>) -> BoxFuture<'a, ()> {
         Box::pin(async {})
     }
 }

@@ -1176,7 +1176,7 @@ async fn give_up(state: &AppState, row: &VideoRow, gave_up: GaveUp) -> bool {
         o.error_kind = Some(ErrorKind::Timeout.as_str().to_owned());
         o.error_message = Some(message.to_owned());
         o.video = Some(VideoCall::Expired(gave_up));
-        state.sink.finish(state, o).await;
+        state.sink.finish(state, Box::new(o)).await;
         super::media::release_hold(state, row.request_id).await;
     }
     won
@@ -1347,7 +1347,7 @@ async fn record_completion(
     o.usage = job.usage.clone();
     o.media = Some(units);
     o.video = Some(VideoCall::Completed);
-    state.sink.finish(state, o).await;
+    state.sink.finish(state, Box::new(o)).await;
 }
 
 // The outcome of a job's end, logged under the request that started it and billed to its budget

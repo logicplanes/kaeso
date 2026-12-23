@@ -338,7 +338,7 @@ impl Recording {
                 }
             }
             crate::services::guardrails::rules::mask_logged(&mut o);
-            sink.finish_charged(&state, *o, done).await;
+            sink.finish_charged(&state, o, done).await;
             if let Some((at, sample)) = sample {
                 state
                     .measurements

@@ -722,7 +722,7 @@ async fn give_up(state: &AppState, row: &ImageGenerationRow, gave_up: GaveUp) ->
         o.error_kind = Some(ErrorKind::Timeout.as_str().to_owned());
         o.error_message = Some(message.to_owned());
         o.generation = Some(GenerationCall::Expired(gave_up));
-        state.sink.finish(state, o).await;
+        state.sink.finish(state, Box::new(o)).await;
         super::media::release_hold(state, row.request_id).await;
     }
     won
@@ -740,7 +740,7 @@ async fn record_completion(
     o.status = 200;
     o.media = Some(units);
     o.generation = Some(GenerationCall::Completed);
-    state.sink.finish(state, o).await;
+    state.sink.finish(state, Box::new(o)).await;
 }
 
 // The outcome of a generation's end, logged under the request that started it and billed to its

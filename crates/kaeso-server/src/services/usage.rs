@@ -1185,7 +1185,7 @@ fn charged_cost(outcome: &Outcome, usage: &Usage, c: Decimal) -> Decimal {
 pub struct Accounting;
 
 impl Sink for Accounting {
-    fn finish<'a>(&'a self, state: &'a AppState, outcome: Outcome) -> BoxFuture<'a, ()> {
+    fn finish<'a>(&'a self, state: &'a AppState, outcome: Box<Outcome>) -> BoxFuture<'a, ()> {
         Box::pin(async move { account(state, &outcome).await })
     }
 }

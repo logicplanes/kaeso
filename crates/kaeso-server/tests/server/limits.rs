@@ -2518,7 +2518,7 @@ impl kaeso_server::model_api::hooks::Sink for ChargesButNeverLogs {
     fn finish<'a>(
         &'a self,
         _state: &'a kaeso_server::state::AppState,
-        _outcome: kaeso_server::model_api::hooks::Outcome,
+        _outcome: Box<kaeso_server::model_api::hooks::Outcome>,
     ) -> futures::future::BoxFuture<'a, ()> {
         Box::pin(std::future::pending())
     }
@@ -2526,7 +2526,7 @@ impl kaeso_server::model_api::hooks::Sink for ChargesButNeverLogs {
     fn finish_charged<'a>(
         &'a self,
         state: &'a kaeso_server::state::AppState,
-        outcome: kaeso_server::model_api::hooks::Outcome,
+        outcome: Box<kaeso_server::model_api::hooks::Outcome>,
         charged: tokio::sync::oneshot::Sender<()>,
     ) -> futures::future::BoxFuture<'a, ()> {
         Box::pin(async move {

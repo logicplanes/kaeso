@@ -577,11 +577,16 @@ impl GatewayRequest {
 pub fn note_soon(state: &AppState, r: GatewayRequest) -> Noting {
     let (noted, rx) = tokio::sync::oneshot::channel();
     let st = state.clone();
-    state.in_flight.finish(async move {
-        note(&st, r).await;
-        let _ = noted.send(());
-    });
+    // Its future is four kilobytes, which spawning it would move about ten times.
+    state
+        .in_flight
+        .finish(crate::model_api::in_box(|| note_and_say(st, r, noted)));
     Noting(rx)
+}
+
+async fn note_and_say(state: AppState, r: GatewayRequest, noted: tokio::sync::oneshot::Sender<()>) {
+    note(&state, r).await;
+    let _ = noted.send(());
 }
 
 pub struct Noting(tokio::sync::oneshot::Receiver<()>);

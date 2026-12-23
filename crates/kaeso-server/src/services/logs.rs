@@ -1648,14 +1648,14 @@ fn text_bytes(log: &LogRow) -> u64 {
 pub struct Recorder;
 
 impl Sink for Recorder {
-    fn finish<'a>(&'a self, state: &'a AppState, outcome: Outcome) -> BoxFuture<'a, ()> {
+    fn finish<'a>(&'a self, state: &'a AppState, outcome: Box<Outcome>) -> BoxFuture<'a, ()> {
         crate::model_api::in_box(|| finished(state, outcome, None))
     }
 
     fn finish_charged<'a>(
         &'a self,
         state: &'a AppState,
-        outcome: Outcome,
+        outcome: Box<Outcome>,
         charged: tokio::sync::oneshot::Sender<()>,
     ) -> BoxFuture<'a, ()> {
         crate::model_api::in_box(|| finished(state, outcome, Some(charged)))
@@ -1665,7 +1665,7 @@ impl Sink for Recorder {
 #[inline(never)]
 async fn finished(
     state: &AppState,
-    mut outcome: Outcome,
+    mut outcome: Box<Outcome>,
     charged: Option<tokio::sync::oneshot::Sender<()>>,
 ) {
     crate::services::observed::note_gateway(state, &mut outcome).await;

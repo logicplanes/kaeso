@@ -574,7 +574,7 @@ async fn run<R: Relay>(
     if let Some(live) = live {
         live.end(out.status);
     }
-    state.sink.finish(&state, out).await;
+    state.sink.finish(&state, Box::new(out)).await;
 }
 
 #[cfg(test)]

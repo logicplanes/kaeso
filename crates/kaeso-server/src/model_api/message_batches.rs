@@ -859,7 +859,7 @@ async fn record_group(
         o.usage = r.usage;
         o.started_at = state.clock.now();
         o.upstream_request_id = Some(r.custom_id);
-        state.sink.finish(state, o).await;
+        state.sink.finish(state, Box::new(o)).await;
     }
     Ok(())
 }

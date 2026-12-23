@@ -22,9 +22,9 @@ impl Sink for Capture {
     fn finish<'a>(
         &'a self,
         _state: &'a kaeso_server::state::AppState,
-        outcome: Outcome,
+        outcome: Box<Outcome>,
     ) -> futures::future::BoxFuture<'a, ()> {
-        self.0.lock().unwrap().push(outcome);
+        self.0.lock().unwrap().push(*outcome);
         self.1.notify_waiters();
         Box::pin(async {})
     }
@@ -39,7 +39,7 @@ impl Sink for ChargedCapture {
     fn finish<'a>(
         &'a self,
         state: &'a kaeso_server::state::AppState,
-        outcome: Outcome,
+        outcome: Box<Outcome>,
     ) -> futures::future::BoxFuture<'a, ()> {
         Box::pin(async move {
             kaeso_server::services::usage::account(state, &outcome).await;
