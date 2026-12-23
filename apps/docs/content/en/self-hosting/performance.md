@@ -6,7 +6,35 @@ order: 17
 
 Kaeso 0.10.5 ran on [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench), the benchmark from BerriAI, the company behind LiteLLM. LiteLLM, Bifrost and Portkey ran beside it on the same machine, and so did Kaeso 0.10.4, 0.10.3 and 0.8.0. Use the numbers to size a server and to compare Kaeso with the gateway you run now. [kaeso.app/benchmarks](https://kaeso.app/benchmarks) draws them as charts and keeps every run, each with its scripts and raw results.
 
-Every number is the median of three rounds, except in the 20-round test of Kaeso's versions. The benchmark's mock provider stands in for the model provider, so the numbers show the gateway's own cost, not a model's.
+Every number is the median of three rounds, except in the 20-round tests of Kaeso's versions. The benchmark's mock provider stands in for the model provider, so the numbers show the gateway's own cost, not a model's.
+
+## 0.10.7 against 0.10.6
+
+The published images of Kaeso 0.10.7, 0.10.6 and 0.8.0 ran against each other over 20 paired rounds, on another machine than the rest of this page. Without request logs, 0.10.7 serves 59% more requests a second than 0.10.6 and uses 37% less CPU per request. These are the means without request logs, and each difference has its 99% interval:
+
+| Request logs off | 0.10.6 | 0.10.7 | Difference |
+| --- | --- | --- | --- |
+| Requests/s at full load | 5,004 | 7,957 | +59.0% (+48.3 to +69.7) |
+| CPU per request at full load | 401 µs | 252 µs | −37.2% (−43.0 to −31.3) |
+| Peak memory at full load | 154 MB | 132 MB | −14.1% (−25.4 to −2.9) |
+| Added p50, 1 client | 1.34 ms | 0.92 ms | −0.42 ms (−0.49 to −0.35) |
+| Added p99, 16 clients | 2.23 ms | 1.56 ms | −0.67 ms (−0.92 to −0.41) |
+
+With request logs on, this setup missed one of the room checks set before the run. In 8 further rounds with only half of the CPUs for the load, 0.10.7's requests a second changed by −6.7%, and the limit was 5% ([what that means](https://kaeso.app/benchmarks/0.10.7#room)). The same means with request logs on:
+
+| Request logs on | 0.10.6 | 0.10.7 | Difference |
+| --- | --- | --- | --- |
+| Requests/s at full load | 4,187 | 6,904 | +64.9% (+53.0 to +76.8) |
+| CPU per request at full load | 477 µs | 291 µs | −39.0% (−43.9 to −34.1) |
+| Peak memory at full load | 245 MB | 300 MB | +22.5% (+5.1 to +39.9) |
+| Added p50, 1 client | 1.27 ms | 0.92 ms | −0.35 ms (−0.40 to −0.30) |
+| Added p99, 16 clients | 2.75 ms | 1.76 ms | −0.99 ms (−1.30 to −0.68) |
+
+- **Memory:** the gateway's peak fell without request logs and rose with them.
+- **0.10.6 against 0.8.0:** no difference in this run, except 12% more peak memory without request logs. The [earlier 20-round test](#0106-against-older-versions-over-20-rounds), on another machine, had found 0.10.6 slower at full load.
+- **Machine:** a DigitalOcean Basic droplet with Premium AMD CPUs, 8 shared vCPUs and 16 GB of memory, in New York on 23 December 2026. The gateway had two of the vCPUs.
+
+Don't compare these numbers with the others on this page. The load had more CPUs here than in earlier runs: six for its parts and the databases instead of two. [kaeso.app/benchmarks/0.10.7](https://kaeso.app/benchmarks/0.10.7) has the comparisons, the raw results and the scripts.
 
 ## Capacity
 
@@ -96,7 +124,7 @@ Each cell is the mean change from the older version to 0.10.6, with its 99% inte
 | Added p50, 16 clients | +0.05 ms (−0.04 to +0.14) | +0.10 ms (+0.03 to +0.17) | +0.06 ms (−0.02 to +0.15) |
 | Added p99, 16 clients | +0.15 ms (−0.10 to +0.40) | +0.20 ms (−0.02 to +0.48) | +0.07 ms (−0.35 to +0.41) |
 
-- **Full load:** 0.10.6 is slower than 0.8.0, and with request logs on also slower than 0.10.3. In these comparisons it uses more CPU and memory.
+- **Full load:** in this test 0.10.6 was slower than 0.8.0, and with request logs on also slower than 0.10.3. It used more CPU and memory in these comparisons.
 - **Added time with request logs on:** at 16 clients the 20 rounds show no difference. The three rounds had shown 0.10.5 above 0.8.0 there: 0.59 against 0.43 ms at p50, and 2.25 against 1.59 ms at p99. With 1 and 4 clients, 0.10.6 adds 0.05 ms more than 0.8.0 at p50.
 - **Added time without request logs:** 0.10.6 adds 0.10 ms more than 0.8.0 at p50 with 16 clients, and 0.07 ms more with 1 client.
 - **Second test of 20 rounds, without request logs:** 0.10.6 served 3.4% fewer requests a second than 0.8.0 (−7.4 to +0.3%) and 1.9% fewer than 0.10.3 (−5.2 to +1.6%). Both intervals include zero, and so do those for CPU and memory.
