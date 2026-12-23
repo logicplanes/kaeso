@@ -5,7 +5,8 @@
 //   node scripts/notices.mjs npm <title> <workspace package> > THIRD-PARTY-NOTICES.txt
 //   node scripts/notices.mjs app <folder>     the app for Windows and Linux: both files, and its bundle's --config
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -72,17 +73,36 @@ export function render(title, packages, read = readDir, standard = (id) => readF
   ].join("\n");
 }
 
+function withFile(path, flags, use) {
+  const file = openSync(path, flags);
+  try {
+    return use(file);
+  } finally {
+    closeSync(file);
+  }
+}
+
 /** The crates' notices of a workspace package for a target, written by `kaeso-notices` from `cargo metadata`. */
 export function crateNotices({ title, root, target, manifestPath = join(ROOT, "Cargo.toml") }) {
-  const metadata = execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", "--manifest-path", manifestPath, "--filter-platform", target], {
-    ...BIG,
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  return execFileSync("cargo", ["run", "--quiet", "--locked", "--manifest-path", join(ROOT, "Cargo.toml"), "-p", "kaeso-notices", "--", title, root], {
-    ...BIG,
-    input: metadata,
-    stdio: ["pipe", "pipe", "inherit"],
-  });
+  // Through a file: on macOS, Node now and then doesn't close the pipe it hands `input` over with, and the program then
+  // waits for its end for ever.
+  const folder = mkdtempSync(join(tmpdir(), "kaeso-notices-"));
+  try {
+    const metadata = join(folder, "metadata.json");
+    withFile(metadata, "w", (file) =>
+      execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", "--manifest-path", manifestPath, "--filter-platform", target], {
+        stdio: ["ignore", file, "inherit"],
+      }),
+    );
+    return withFile(metadata, "r", (file) =>
+      execFileSync("cargo", ["run", "--quiet", "--locked", "--manifest-path", join(ROOT, "Cargo.toml"), "-p", "kaeso-notices", "--", title, root], {
+        ...BIG,
+        stdio: [file, "pipe", "inherit"],
+      }),
+    );
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 /** The npm packages' notices of a workspace package and the workspace packages it uses. On Windows pnpm is a .cmd shim, which only a shell runs. */

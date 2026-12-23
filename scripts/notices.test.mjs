@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { appNotices, isLicenceFile, packagesOf, render } from "./notices.mjs";
+import { appNotices, crateNotices, isLicenceFile, packagesOf, render } from "./notices.mjs";
 
 const listed = {
   MIT: [
@@ -75,6 +75,51 @@ test("a package with neither a licence file nor a known licence is refused", () 
     () => render("t", odd, (dir) => files[dir]),
     /odd 1\.0\.0 publishes no licence file, and there is no standard text for SEE LICENSE IN terms\.txt/,
   );
+});
+
+// A `cargo` that answers `metadata` with several megabytes and, as `kaeso-notices`, gives back what it reads.
+const CARGO = `#!${process.execPath}
+const { readFileSync, writeSync } = require("node:fs");
+const [command, ...rest] = process.argv.slice(2);
+if (process.env.CARGO_FAILS === command) process.exit(7);
+const write = (text) => { for (let left = Buffer.from(text); left.length; ) left = left.subarray(writeSync(1, left)); };
+if (command === "metadata") write(JSON.stringify({ target: rest.at(-1), licences: "Lizenz für ©".repeat(300_000) }));
+else write(JSON.stringify({ asked: rest.slice(rest.indexOf("--") + 1), metadata: JSON.parse(readFileSync(0, "utf8")) }));
+`;
+
+function withCargo(fails, use) {
+  const folder = mkdtempSync(join(tmpdir(), "cargo-"));
+  const temporary = join(folder, "tmp");
+  const before = { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR };
+  try {
+    mkdirSync(temporary);
+    writeFileSync(join(folder, "cargo"), CARGO, { mode: 0o755 });
+    Object.assign(process.env, { PATH: `${folder}${delimiter}${before.PATH}`, TMPDIR: temporary, CARGO_FAILS: fails });
+    use();
+    assert.deepEqual(readdirSync(temporary), [], "nothing is left behind");
+  } finally {
+    delete process.env.CARGO_FAILS;
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+const crates = () => crateNotices({ title: "Example: notices", root: "example", target: "aarch64-apple-darwin", manifestPath: "Cargo.toml" });
+
+test("kaeso-notices gets all of cargo's metadata, and its text comes back whole", { skip: process.platform === "win32" }, () => {
+  withCargo("", () => {
+    const { asked, metadata } = JSON.parse(crates());
+    assert.deepEqual(asked, ["Example: notices", "example"]);
+    assert.equal(metadata.target, "aarch64-apple-darwin");
+    assert.equal(metadata.licences, "Lizenz für ©".repeat(300_000));
+  });
+});
+
+test("a cargo that fails is an error, and leaves nothing behind either", { skip: process.platform === "win32" }, () => {
+  for (const fails of ["metadata", "run"]) withCargo(fails, () => assert.throws(crates, (error) => error.status === 7, fails));
 });
 
 test("the app for Windows and Linux gets both notices in its licenses folder", () => {
