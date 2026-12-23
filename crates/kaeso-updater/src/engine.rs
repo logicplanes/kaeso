@@ -28,6 +28,7 @@ const STEADY_POLLS: u32 = 3;
 const MAINTENANCE_TRIES: u32 = 10;
 const CLEANUP_TRIES: u32 = 3;
 const REMOVED_TRIES: u32 = 3;
+const AWAY_POLLS: u32 = 2;
 const REMOVED: &str = "was removed by another command, such as `docker compose up -d`";
 const DETAIL_LINES: usize = 4;
 const NEVER_STARTED: &str = "0001-01-01";
@@ -46,6 +47,8 @@ pub struct Settings {
     pub docker_wait: Duration,
     pub compose_timeout: Duration,
     pub stop_seconds: u32,
+    // How long after a container's stop timeout another command may still take it away.
+    pub settle: Duration,
     pub release_keys: Vec<kaeso_crypto::signature::PublicKey>,
 }
 
@@ -55,6 +58,17 @@ struct Failure {
     detail: String,
     // Another command took the new container away.
     removed: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Held {
+    Runs,
+    Stopped,
+    // Another command made it and hasn't started it yet.
+    Waits,
+    // It runs the release from before the update.
+    Earlier,
+    Gone,
 }
 
 fn fail(reason: Reason, detail: impl std::fmt::Display) -> Failure {
@@ -477,6 +491,7 @@ impl Engine {
                 tracing::warn!(container = %w.name, "the new container {REMOVED}; it is put back");
                 targets.push(match known.iter().find(|t| t.name == w.name) {
                     Some(t) => t.clone(),
+                    None if self.is_gone(&w.old_id).await => return self.mend(&saved).await,
                     None => self.target_from_switched(w, &saved.images).await?,
                 });
                 if let Some(project) = &saved.project {
@@ -494,6 +509,208 @@ impl Engine {
             }
         }
         Err(last.map_or_else(|| fail(Reason::Unhealthy, REMOVED), removed))
+    }
+
+    // The updater was replaced since the switch, so nothing is left to copy the settings from.
+    async fn mend(&self, saved: &Saved) -> Result<(), Failure> {
+        let missing = |what: &str| fail(Reason::ServicesNotFound, what);
+        let project = saved.project.as_deref();
+        let project = project.ok_or_else(|| missing("the update names no project"))?;
+        let image = |service: Service| saved.images.iter().find(|i| i.name == service.image());
+        let updater = image(Service::Updater)
+            .ok_or_else(|| missing("the update names no updater image"))?
+            .reference();
+        let named = format!("{}:{}@", Service::Gateway.image(), saved.job.to);
+        let compose = self
+            .settings
+            .compose
+            .read()
+            .map_err(|e| fail(Reason::ComposeUnwritable, e))?;
+        if !String::from_utf8_lossy(&compose).contains(&named) {
+            return Err(fail(
+                Reason::ComposeChanged,
+                format!(
+                    "the new containers are gone, and compose.yaml doesn't name {}",
+                    saved.job.to
+                ),
+            ));
+        }
+        let place = self.place(project, updater).await?;
+        let limit = self.settings.gateway_timeout + self.settings.compose_timeout;
+        self.compose_run(&place, Task::Mend(self.settings.gateway_timeout), limit)
+            .await?;
+        self.adopt(saved).await;
+        Ok(())
+    }
+
+    async fn held(&self, id: &str, from: &str) -> Result<Held, crate::docker::DockerError> {
+        let c = match self.docker.inspect(id).await {
+            Ok(c) => c,
+            Err(e) if e.is_missing() => return Ok(Held::Gone),
+            Err(e) => return Err(e),
+        };
+        let state = |key: &str| c.pointer(&format!("/State/{key}"));
+        let runs = state("Running").and_then(Value::as_bool) == Some(true);
+        let started = state("StartedAt").and_then(Value::as_str);
+        if !runs && started.is_some_and(|t| t.starts_with(NEVER_STARTED)) {
+            return Ok(Held::Waits);
+        }
+        let image = match c.get("Image").and_then(Value::as_str) {
+            Some(image) => self.docker.image(image).await?,
+            None => None,
+        };
+        if image.as_ref().and_then(clone::version_of) == Some(from) {
+            return Ok(Held::Earlier);
+        }
+        Ok(if runs { Held::Runs } else { Held::Stopped })
+    }
+
+    // Takes over the containers another command, or Compose for the updater, made of the new
+    // release in place of the ones the update made.
+    async fn adopt(&self, saved: &Saved) {
+        let Some(project) = &saved.project else {
+            return;
+        };
+        for w in &saved.switched {
+            if let Some(id) = &w.new_id
+                && !self.is_gone(id).await
+            {
+                continue;
+            }
+            let service = w.service.as_str();
+            let listed = self.docker.containers(project, service).await;
+            let same = listed
+                .unwrap_or_default()
+                .into_iter()
+                .find(|c| c.name == w.name);
+            if let Some(c) = same
+                && matches!(
+                    self.held(&c.id, &saved.job.from).await,
+                    Ok(Held::Runs | Held::Stopped)
+                )
+                && let Err(f) = self.set_phase(&w.name, Phase::Started, Some(c.id))
+            {
+                tracing::warn!(detail = %f.detail, "cannot save the update's state");
+            }
+        }
+    }
+
+    // Whether fewer containers of the new release run than the update started. One that waits to
+    // be started belongs to a command that is still at work.
+    async fn away(&self, saved: &Saved) -> Result<bool, crate::docker::DockerError> {
+        let Some(project) = &saved.project else {
+            return Ok(false);
+        };
+        let mut away = false;
+        for service in ORDER {
+            let wanted = saved.switched.iter().filter(|w| w.service == service);
+            let mut left = wanted.count();
+            if left == 0 {
+                continue;
+            }
+            for c in self.docker.containers(project, service.as_str()).await? {
+                match self.held(&c.id, &saved.job.from).await? {
+                    Held::Runs => left = left.saturating_sub(1),
+                    Held::Waits => return Ok(false),
+                    Held::Stopped | Held::Earlier | Held::Gone => {}
+                }
+            }
+            away |= left > 0;
+        }
+        Ok(away)
+    }
+
+    // `docker compose up -d` from before the update's end may still be stopping a new container
+    // and removes it then. A gateway that migrates doesn't heed the signal, so Docker kills it
+    // only after its stop timeout, long after it was healthy and the update ended.
+    async fn look_after(&self, known: &[Target]) {
+        let Some(ended) = self.snapshot().filter(|s| !s.switched.is_empty()) else {
+            return;
+        };
+        let Some(at) = ended.job.finished_at else {
+            return;
+        };
+        let stop = |w: &Switched| w.stop_seconds.unwrap_or(self.settings.stop_seconds);
+        let stops = ended.switched.iter().map(stop).max().unwrap_or(0);
+        let until = at + self.settings.settle + Duration::from_secs(stops.into());
+        let mut seen = 0;
+        while OffsetDateTime::now_utc() < until {
+            tokio::time::sleep(self.settings.poll).await;
+            let done = |s: &Saved| s.job.id == ended.job.id && s.job.state == JobState::Succeeded;
+            let Some(saved) = self.snapshot().filter(done) else {
+                return;
+            };
+            match self.away(&saved).await {
+                Ok(true) => seen += 1,
+                Ok(false) => seen = 0,
+                Err(e) => tracing::debug!(error = %e, "cannot look for the new containers"),
+            }
+            if seen < AWAY_POLLS {
+                continue;
+            }
+            seen = 0;
+            // The runner that replaces the updater goes first: it may end this one.
+            self.settle_runners().await;
+            if !self.away(&saved).await.unwrap_or(false) {
+                continue;
+            }
+            if !self.reopen(&ended.job.id) {
+                return;
+            }
+            tracing::warn!(
+                "another command took a new container away after the update; it is put back"
+            );
+            self.step(Step::Online);
+            if let Err(f) = self.start_again(known).await {
+                return self.leave_to_a_person(f).await;
+            }
+            self.end(JobState::Succeeded, None).await;
+        }
+    }
+
+    // The update counts as running again, so that none begins in between and `kaeso up` and the
+    // installer wait.
+    fn reopen(&self, id: &str) -> bool {
+        let mut open = false;
+        let saved = self.record(|s| {
+            if s.job.id == id && s.job.state == JobState::Succeeded {
+                s.job.state = JobState::Running;
+                s.job.finished_at = None;
+                open = true;
+            }
+        });
+        if let Err(f) = saved {
+            tracing::warn!(detail = %f.detail, "cannot save the update's state");
+        }
+        open
+    }
+
+    async fn start_again(&self, known: &[Target]) -> Result<(), Failure> {
+        if let Some(saved) = self.snapshot() {
+            self.adopt(&saved).await;
+        }
+        let saved = self.snapshot();
+        for w in saved.iter().flat_map(|s| &s.switched) {
+            let Some(id) = &w.new_id else {
+                continue;
+            };
+            let from = saved.as_ref().map(|s| s.job.from.as_str());
+            if self.held(id, from.unwrap_or_default()).await.ok() != Some(Held::Stopped) {
+                continue;
+            }
+            match self.docker.start(id).await {
+                Err(e) if e.is_missing() => continue,
+                started => started.map_err(docker_error)?,
+            }
+            let healthy = self.healthy_alone(w.service, id).await;
+            healthy
+                .or_else(|why| if why == REMOVED { Ok(()) } else { Err(why) })
+                .map_err(|why| {
+                    let service = w.service.as_str();
+                    fail(Reason::Unhealthy, format!("the new {service} {why}"))
+                })?;
+        }
+        self.put_back(known).await
     }
 
     fn write_compose(
@@ -577,7 +794,8 @@ impl Engine {
         }
         if left.is_empty() {
             self.end(JobState::Succeeded, warning).await;
-            return self.replace_rest().await;
+            self.replace_rest().await;
+            return self.look_after(known).await;
         }
         let names = left.join(" ");
         let cleanup = format!(
@@ -1078,6 +1296,11 @@ impl Engine {
                         return Err("restarted after a crash".into());
                     }
                     if !running {
+                        // Another command that stops a container removes it right after.
+                        tokio::time::sleep(self.settings.poll).await;
+                        if self.is_gone(id).await {
+                            return Err(REMOVED.into());
+                        }
                         let code = state.get("ExitCode").and_then(Value::as_i64).unwrap_or(-1);
                         return Err(format!("stopped with exit code {code}"));
                     }
@@ -1459,19 +1682,23 @@ impl Engine {
         let reason = |code: Option<i64>| match (task, code) {
             (Task::Pull, Some(c)) if c == i64::from(compose_cli::REFUSED) => Reason::ComposeChanged,
             (Task::Pull, _) => Reason::PullFailed,
-            (Task::Up(_), _) => Reason::Unhealthy,
+            (Task::Up(_) | Task::Mend(_), _) => Reason::Unhealthy,
             _ => Reason::DockerUnavailable,
         };
         let said = runner::last_lines(&logs, DETAIL_LINES);
+        let command = match task {
+            Task::Mend(_) => "up",
+            _ => task.name(),
+        };
         match ended {
             Ok(0) => Ok(()),
             Ok(code) => Err(fail(
                 reason(Some(code)),
-                format!("`docker compose {}` failed: {said}", task.name()),
+                format!("`docker compose {command}` failed: {said}"),
             )),
             Err(why) => Err(fail(
                 reason(None),
-                format!("`docker compose {}` {why}", task.name()),
+                format!("`docker compose {command}` {why}"),
             )),
         }
     }
@@ -1828,6 +2055,9 @@ impl Engine {
     pub async fn recover(&self) {
         let Some(saved) = self.snapshot().filter(|s| s.job.state == JobState::Running) else {
             self.settle_runners().await;
+            if self.last().is_some_and(|j| j.state == JobState::Succeeded) {
+                self.look_after(&[]).await;
+            }
             return;
         };
         tracing::warn!(

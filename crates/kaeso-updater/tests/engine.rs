@@ -11,7 +11,7 @@ use kaeso_update::Version;
 use kaeso_update::manifest::{Image, Service};
 use kaeso_update::protocol::{Job, JobState, Reason, Step};
 use kaeso_updater::docker::{Docker, Timeouts};
-use kaeso_updater::engine::BeginError;
+use kaeso_updater::engine::{BeginError, Settings};
 use kaeso_updater::files::{Applying, Phase, Saved, StateFile, Switched};
 
 fn v(s: &str) -> Version {
@@ -253,6 +253,243 @@ async fn a_gateway_recreated_as_it_is_stopped_is_never_deleted() {
     for service in ["gateway", "console"] {
         let c = world.running(&format!("kaeso-{service}-1"));
         assert_eq!(c.image, format!("sha256:old-{service}"));
+    }
+}
+
+// What `docker compose up -d` from before the update's end does to a new container after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Late {
+    Removes,
+    Stops,
+    MakesAnEarlierOne,
+}
+
+fn late(world: &World, service: &str, how: Late) {
+    let mut d = world.daemon.lock().unwrap();
+    let name = format!("kaeso-{service}-1");
+    match how {
+        Late::Removes => d.containers.retain(|c| c.name != name),
+        Late::Stops | Late::MakesAnEarlierOne => {
+            let c = d.containers.iter_mut().find(|c| c.name == name).unwrap();
+            if how == Late::Stops {
+                c.running = false;
+            } else {
+                c.id = format!("{:0<64}", format!("{service}oldlate"));
+                c.image = format!("sha256:old-{service}");
+            }
+        }
+    }
+}
+
+fn watching(dir: &Path) -> Settings {
+    Settings {
+        settle: Duration::from_secs(8),
+        ..settings(dir)
+    }
+}
+
+async fn whole_again(world: &World, case: &str) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let new = |service: &str| {
+            world
+                .container(&format!("kaeso-{service}-1"))
+                .is_some_and(|c| c.running && c.image == format!("sha256:new-{service}"))
+        };
+        let ended = world.engine.last().unwrap().state == JobState::Succeeded;
+        if ended && new("gateway") && new("console") && !world.maintenance() {
+            return;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "{case}: {:?}, {:?}",
+            world.engine.last(),
+            world.names()
+        );
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+#[tokio::test]
+async fn a_new_container_taken_away_after_the_update_ended_comes_back() {
+    for how in [Late::Removes, Late::Stops, Late::MakesAnEarlierOne] {
+        let case = format!("late-{how:?}");
+        let dir = fresh(&case);
+        let settings = watching(&dir);
+        let world = World::configured(
+            dir,
+            Daemon::install(),
+            migrating_releases(),
+            Verifier::default(),
+            settings,
+        )
+        .await;
+        let job = update(&world, TO).await;
+        assert_eq!(job.state, JobState::Succeeded, "{job:?}");
+        world.replaced().await;
+        // Docker kills the console after 10 seconds and the gateway after 75.
+        for service in ["console", "gateway"] {
+            late(&world, service, how);
+            whole_again(&world, &case).await;
+        }
+        only_the_new_ones(&world, 1);
+        assert_eq!(world.compose(), release_compose(TO), "{case}");
+        assert_eq!(world.engine.last().unwrap().id, job.id);
+    }
+}
+
+#[tokio::test]
+async fn an_update_right_after_another_one_ends_the_look_for_what_went_away() {
+    let dir = fresh("late-next");
+    let settings = watching(&dir);
+    let world = World::configured(
+        dir,
+        Daemon::install(),
+        Releases::standard(),
+        Verifier::default(),
+        settings,
+    )
+    .await;
+    update(&world, TO).await;
+    world.replaced().await;
+    let next = "upd_00000000000000000000000002".to_owned();
+    world.engine.begin(next.clone(), v("99.0.0")).unwrap();
+    let job = world.finished().await;
+    assert_eq!((job.id, job.state), (next, JobState::Failed));
+    late(&world, "gateway", Late::Removes);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(world.container("kaeso-gateway-1").is_none());
+}
+
+// The updater was replaced after the update, and the containers from before it are gone.
+fn ended(dir: &Path, daemon: &mut Daemon, state: JobState, ago: Duration) {
+    std::fs::write(dir.join("compose.yaml"), release_compose(TO)).unwrap();
+    let files = StateFile::new(dir.join("state"));
+    files.keep_compose(&compose_text(FROM)).unwrap();
+    let mut all = Vec::new();
+    for service in [Service::Console, Service::Gateway] {
+        daemon.add_pulled_image(service);
+        let name = format!("kaeso-{}-1", service.as_str());
+        let c = daemon.containers.iter_mut().find(|c| c.name == name);
+        let c = c.unwrap();
+        let old = std::mem::replace(
+            &mut c.id,
+            format!("{:0<64}", format!("new{}", service.as_str())),
+        );
+        c.image = format!("sha256:new-{}", service.as_str());
+        all.push(switched(service, old, Some(&c.id), Phase::Started));
+    }
+    let mut saved = interrupted(Step::Online, all);
+    saved.images = release_images();
+    saved.job.state = state;
+    if state != JobState::Running {
+        saved.job.finished_at = Some(time::OffsetDateTime::now_utc() - ago);
+    }
+    files.save(&saved).unwrap();
+}
+
+async fn replaced_updater(case: &str, daemon: Daemon, dir: PathBuf) -> World {
+    let settings = Settings {
+        settle: Duration::from_secs(1),
+        ..settings(&dir)
+    };
+    let world = World::configured(
+        dir,
+        daemon,
+        Releases::default(),
+        Verifier::default(),
+        settings,
+    )
+    .await;
+    let recovered = tokio::time::timeout(Duration::from_secs(10), world.engine.recover()).await;
+    assert!(recovered.is_ok(), "{case}");
+    world
+}
+
+#[tokio::test]
+async fn the_updater_that_replaced_the_other_puts_back_what_went_away() {
+    for gone in [&["gateway"][..], &["gateway", "console"]] {
+        for state in [JobState::Succeeded, JobState::Running] {
+            let case = format!("late-replaced-{}-{state:?}", gone.len());
+            let dir = fresh(&case);
+            let mut daemon = Daemon::install();
+            ended(&dir, &mut daemon, state, Duration::ZERO);
+            daemon
+                .containers
+                .retain(|c| !gone.iter().any(|s| c.name == format!("kaeso-{s}-1")));
+            let world = replaced_updater(&case, daemon, dir).await;
+            let job = world.engine.last().unwrap();
+            assert_eq!(job.state, JobState::Succeeded, "{case}: {job:?}");
+            only_the_new_ones(&world, 1);
+            assert!(!world.maintenance());
+            let ran = world.ran();
+            assert_eq!(ran.iter().filter(|t| *t == "mend").count(), 1, "{ran:?}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn containers_that_go_away_long_after_an_update_are_none_of_its_business() {
+    let dir = fresh("late-old");
+    let mut daemon = Daemon::install();
+    ended(
+        &dir,
+        &mut daemon,
+        JobState::Succeeded,
+        Duration::from_secs(3600),
+    );
+    daemon.containers.retain(|c| c.name != "kaeso-gateway-1");
+    let world = replaced_updater("late-old", daemon, dir).await;
+    assert!(world.ran().is_empty());
+    assert!(world.container("kaeso-gateway-1").is_none());
+}
+
+#[tokio::test]
+async fn a_container_another_command_has_just_created_is_left_to_it() {
+    let dir = fresh("late-created");
+    let mut daemon = Daemon::install();
+    ended(&dir, &mut daemon, JobState::Succeeded, Duration::ZERO);
+    let gateway = daemon
+        .containers
+        .iter_mut()
+        .find(|c| c.name == "kaeso-gateway-1")
+        .unwrap();
+    gateway.id = format!("{:0<64}", "newbyhand");
+    gateway.running = false;
+    gateway.started = false;
+    let world = replaced_updater("late-created", daemon, dir).await;
+    assert!(world.ran().is_empty());
+    assert!(!world.container("kaeso-gateway-1").unwrap().running);
+}
+
+#[tokio::test]
+async fn what_cannot_be_put_back_after_the_update_is_left_for_a_person() {
+    for case in ["late-fails", "late-changed"] {
+        let dir = fresh(case);
+        let mut daemon = Daemon::install();
+        ended(&dir, &mut daemon, JobState::Succeeded, Duration::ZERO);
+        daemon.containers.retain(|c| c.name != "kaeso-gateway-1");
+        daemon
+            .runners
+            .insert("mend", Outcome::Exit(1, "no space left on device\n"));
+        if case == "late-changed" {
+            std::fs::write(dir.join("compose.yaml"), compose_text(FROM)).unwrap();
+        }
+        let world = replaced_updater(case, daemon, dir).await;
+        let job = world.engine.last().unwrap();
+        assert_eq!(job.state, JobState::NeedsAttention, "{job:?}");
+        let detail = job.detail.unwrap();
+        assert!(detail.contains("run the installer again, or `kaeso up`"));
+        if case == "late-changed" {
+            assert_eq!(job.reason, Some(Reason::ComposeChanged));
+            assert!(world.ran().is_empty(), "the earlier release never starts");
+        } else {
+            assert!(
+                detail.contains("`docker compose up` failed: no space left"),
+                "{detail}"
+            );
+        }
+        assert!(!world.maintenance());
     }
 }
 
@@ -1106,7 +1343,7 @@ async fn a_replica_the_restart_left_stopped_starts_once_the_new_gateway_is_healt
                 old_id: old_2,
                 new_id: None,
                 phase: Phase::Creating,
-                stop_seconds: Some(75),
+                stop_seconds: Some(1),
             },
         ],
     );

@@ -378,6 +378,22 @@ impl Daemon {
                     None => (0, " Container kaeso-gateway-1 Healthy\n".into()),
                 }
             }
+            "mend" => {
+                let version = if new { "new" } else { "old" };
+                for service in ["gateway", "console"] {
+                    let name = format!("kaeso-{service}-1");
+                    if self.container(&name).is_some_and(|c| c.running) {
+                        continue;
+                    }
+                    self.containers.retain(|c| c.name != name);
+                    self.next_id += 1;
+                    let mut made = Daemon::install().container(&name).unwrap().clone();
+                    made.id = format!("{:0<64}", format!("mended{}", self.next_id));
+                    made.image = format!("sha256:{version}-{service}");
+                    self.containers.push(made);
+                }
+                (0, " Container kaeso-gateway-1 Healthy\n".into())
+            }
             "replace" => {
                 self.replace_saw = self
                     .state_path
@@ -1002,6 +1018,7 @@ pub fn settings(dir: &std::path::Path) -> Settings {
         docker_wait: Duration::from_millis(400),
         compose_timeout: Duration::from_millis(400),
         stop_seconds: 0,
+        settle: Duration::from_millis(60),
         release_keys: Vec::new(),
     }
 }

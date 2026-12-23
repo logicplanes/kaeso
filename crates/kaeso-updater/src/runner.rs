@@ -16,6 +16,8 @@ pub enum Task {
     Pull,
     Up(Duration),
     Replace(Duration),
+    // Only the gateway and the console, whatever else changed.
+    Mend(Duration),
 }
 
 impl Task {
@@ -25,12 +27,13 @@ impl Task {
             Task::Pull => "pull",
             Task::Up(_) => "up",
             Task::Replace(_) => "replace",
+            Task::Mend(_) => "mend",
         }
     }
 
     pub fn args(self) -> Vec<String> {
         let mut args = vec!["compose".to_owned(), self.name().to_owned()];
-        if let Task::Up(wait) | Task::Replace(wait) = self {
+        if let Task::Up(wait) | Task::Replace(wait) | Task::Mend(wait) = self {
             args.push(wait.as_secs().max(1).to_string());
         }
         args
@@ -117,6 +120,10 @@ mod tests {
         assert_eq!(
             Task::Replace(Duration::from_millis(10)).args(),
             ["compose", "replace", "1"]
+        );
+        assert_eq!(
+            Task::Mend(Duration::from_secs(600)).args(),
+            ["compose", "mend", "600"]
         );
     }
 

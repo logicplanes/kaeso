@@ -144,7 +144,7 @@ Once the update has succeeded, the updater replaces itself, and Caddy and every 
 
 Don't run `docker compose up -d` in the install's folder while an update runs. Docker Compose doesn't know of the update and undoes parts of it. To start Kaeso, run the installer again, or `kaeso up` for a [local install](../cli/local.md): both wait for the updater.
 
-If it happened, the updater puts its new containers back, up to three times, and the update goes on. When Kaeso isn't whole afterwards, run the installer again, or `kaeso up`. Either one clears away the containers that were left and starts what is missing. When the new release has changed the databases already, it goes on with that release. The data stays.
+If it happened, the updater puts its new containers back, up to three times, and the update goes on. Docker may take the new gateway away more than a minute later, when the update has already ended. The updater looks out for that for a good two minutes and starts it again; until it runs, Kaeso doesn't answer. When Kaeso isn't whole afterwards, run the installer again, or `kaeso up`. Either one clears away the containers that were left and starts what is missing. When the new release has changed the databases already, it goes on with that release. The data stays.
 
 ### Results
 
