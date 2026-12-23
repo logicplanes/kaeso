@@ -106,6 +106,16 @@ migrations:
   enabled: true
   backoffLimit: 6
   activeDeadlineSeconds: 900
+  # The Job runs before the release's own service account exists, so it runs as the namespace's
+  # default one. With `create`, the chart makes one for it first, <release>-migrate unless you name
+  # it, that a service mesh's policies can allow; a name alone uses an account you made.
+  # https://docs.kaeso.app/self-hosting/platforms/kubernetes#service-mesh
+  serviceAccount:
+    create: false
+    name: ""
+    annotations: {}
+  podAnnotations: {}
+  podLabels: {}
   resources:
     requests:
       cpu: 100m

@@ -62,7 +62,7 @@ Ein älteres Gateway startet mit einer Datenbank, die ein neueres Release migrie
 
 Caddy konnte kein Zertifikat für `KAESO_DOMAIN` beziehen, meist wegen DNS oder einer Firewall.
 
-1. Führen Sie `docker compose logs caddy` aus und lesen Sie die Antwort der Zertifizierungsstelle.
+1. Führen Sie das Installationsskript im Ordner der Installation erneut aus. Es nennt den Grund und zeigt die Antwort der Zertifizierungsstelle, die auch in `docker compose logs caddy` steht.
 2. Prüfen Sie, dass der DNS-Eintrag der Domain auf den Server zeigt und die Ports 80 und 443 zum Internet offen sind.
 3. Führen Sie `docker compose restart caddy` aus.
 
@@ -118,6 +118,16 @@ Einträge erscheinen wenige Sekunden nach der Anfrage. Erscheinen keine, nimmt C
 2. Suchen Sie im Protokoll des Gateways nach `ClickHouse migrations failed`.
 
 Zeilen warten im Speicher des Gateways bis zu `KAESO_LOGS_BUFFER_SIZE`, danach verwirft Kaeso die ältesten.
+
+## Etwas anderes antwortet anstelle von ClickHouse
+
+`kaeso-instance migrate` oder das Log des Gateways meldet `something between Kaeso and ClickHouse answered in its place`, mit dem Status, dem Header `server` und den ersten Worten der Antwort. [`/readyz`](monitoring.md#health-checks) nennt den Status als `clickhouse_reason`. Geantwortet hat ein Proxy, ein Load Balancer oder ein Service Mesh, oder ein anderer Port von ClickHouse als seine HTTP-Schnittstelle. ClickHouse hat die Abfrage nicht ausgeführt, an seinen Benutzern und Rechten liegt es also nicht.
+
+1. Prüfen Sie, dass `KAESO_CLICKHOUSE_URL` die Adresse der HTTP-Schnittstelle von ClickHouse ist, Port 8123 oder mit TLS 8443.
+2. Bei `RBAC: access denied` und einem Server wie `envoy` oder `istio-envoy` hat eine Richtlinie des Service Mesh den Pod abgewiesen. Lassen Sie die Service-Accounts des Gateways und des Migrations-Jobs zu ([Service Mesh](platforms/kubernetes.md#service-mesh)).
+3. Bei 502, 503 oder 504 erreicht der Proxy ClickHouse nicht. Kaeso versucht es weiter; prüfen Sie, ob ClickHouse läuft.
+
+Lehnt ClickHouse selbst ab, weil ein Recht fehlt, nennt die Meldung stattdessen das Recht und die `GRANT`-Anweisung, die Sie ausführen ([Ihr eigenes ClickHouse nutzen](installation.md#ihr-eigenes-clickhouse-nutzen)).
 
 ## Kaeso erreicht seine Datenbank nicht
 

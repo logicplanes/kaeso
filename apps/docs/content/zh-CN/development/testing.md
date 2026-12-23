@@ -310,7 +310,7 @@ e2e/.venv/bin/pytest -q e2e/install
 e2e/.venv/bin/pytest -q e2e/kubernetes
 ```
 
-这个套件检查 `deploy/helm/kaeso` 中的 Helm chart。`test_chart.py` 用 `helm template` 渲染它，与它所对应的 Compose 安装进行比较，并用 `kubeconform` 检查每个清单；它需要 `helm`，其中那一项测试还需要 `kubeconform`。`test_kind.py` 在 `kubectl` 当前上下文的集群中安装带内置数据存储及其 NetworkPolicy 的 chart，例如已加载镜像的 [kind](https://kind.sigs.k8s.io) 集群。它获取设置链接，向模拟服务商发送一个由请求日志记录的请求，检查哪些 Pod 能访问数据存储，在实例持续提供服务的同时升级它，把 Valkey 切换为 release 之外的实例，并把内置的 ClickHouse 关闭后重新启用。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，PostgreSQL 和 ClickHouse 则位于 release 之外。只有设置 `KAESO_TEST_KIND=1` 时才运行。
+这个套件检查 `deploy/helm/kaeso` 中的 Helm chart。`test_chart.py` 用 `helm template` 渲染它，与它所对应的 Compose 安装进行比较，并用 `kubeconform` 检查每个清单；它需要 `helm`，其中那一项测试还需要 `kubeconform`。`test_kind.py` 在 `kubectl` 当前上下文的集群中安装带内置数据存储及其 NetworkPolicy 的 chart，例如已加载镜像的 [kind](https://kind.sigs.k8s.io) 集群。它获取设置链接，向模拟服务商发送一个由请求日志记录的请求，检查哪些 Pod 能访问数据存储，在实例持续提供服务的同时升级它，把 Valkey 切换为 release 之外的实例，并把内置的 ClickHouse 关闭后重新启用。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，PostgreSQL 和 ClickHouse 则位于 release 之外，迁移使用自己的服务账号。第三次安装在数据存储之前启动迁移，并使用首次启动被中断过的 ClickHouse 卷。只有设置 `KAESO_TEST_KIND=1` 时才运行。
 
 ## 模糊测试
 
@@ -411,7 +411,7 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 
 - **Fuzz** 每晚运行，见[模糊测试](#模糊测试)。
 - **Stability** 每晚以及每次推送到 `prod` 时运行：完整的[稳定性测试套件](#稳定性测试套件)，包括耗时数分钟的场景。
-- **Gateway trial** 每晚运行，并在改动录制过程或镜像构建方式的拉取请求上运行：像发布版本一样，在 amd64 和 arm64 上用[录制的性能配置文件](releasing.md#网关的性能配置文件)构建网关，但不发布任何内容。
+- **Gateway trial** 每晚运行，并在改动录制过程或镜像构建方式的拉取请求上运行：像发布版本一样，在 amd64 和 arm64 上用[录制的性能配置文件](releasing.md#网关的性能配置文件)构建网关，但不发布任何内容。如果该网关处理每个请求时都会单次复制超过 16 KiB 的数据，该工作流就会失败，计数由 `scripts/benchmark/count-copies.sh` 完成：请求的 future 应直接在各自的 Box 中构建，而是否真的如此，只有从最终的程序中才能看出。
 - **Audits** 每小时运行一次：对工作区和 KPP 运行 `cargo deny check`，并对每个锁文件运行 **Advisories** 的 OSV 检查。即使没有任何改动，`dev` 上某个依赖出现新的安全公告时，也会在发布后的一小时内让一次运行失败，大约与 GitHub 的 Dependabot 警报同时。
 - **Scorecard** 每周二以及每次推送到 `dev` 后运行。[OpenSSF Scorecard](https://scorecard.dev) 检查仓库的安全实践，例如固定版本的 Action、令牌权限和分支保护。它会发布评分，并在 **Security › Code scanning** 下显示其发现。
 

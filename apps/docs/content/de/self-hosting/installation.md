@@ -20,7 +20,7 @@ Es geht diese Schritte durch und hält mit einem Hinweis an, was zu beheben ist,
 2. Es prüft, ob Ihre Domain einen DNS-Eintrag hat.
 3. Es legt einen Ordner `kaeso` an, den nur Sie lesen können, und lädt die `compose.yaml` des neuesten Releases hinein.
 4. Es schreibt `.env` mit Ihrer Domain und zufälligen Passwörtern und erzeugt den Hauptschlüssel.
-5. Es startet alle Dienste und prüft dann, ob Caddy das Zertifikat der Domain erhalten hat. Wenn nicht, erklärt es die Antwort der Zertifizierungsstelle.
+5. Es startet alle Dienste, prüft dann, ob Kaeso antwortet, und endet mit einem Fehler, wenn nicht. Antwortet Kaeso, aber Ihre Domain erreicht es noch nicht, nennt es den Grund, also DNS, eine Firewall oder das Zertifikat, und wie Sie das prüfen.
 6. Es gibt den Einrichtungslink aus und öffnet ihn im Browser, wenn Sie es auf Ihrem eigenen Rechner ausführen.
 
 Diese Optionen ändern, was es tut:
@@ -34,10 +34,11 @@ Diese Optionen ändern, was es tut:
 | `--install-docker` | Installiert Docker Engine unter Linux ohne Rückfrage |
 | `--no-open` | Öffnet den Einrichtungslink nicht im Browser |
 | `--no-setup-link` | Lässt den Einrichtungslink aus der Ausgabe weg, für Logs, die sie aufbewahren |
-| `--no-updater` | Lässt den [Updater](upgrades.md#der-updater) aus, sodass Kaeso nur von Hand aktualisiert wird |
+| `--no-updater` | Lässt den [Updater](upgrades.md#der-updater) aus, sodass Kaeso nur von Hand aktualisiert wird. Schaltet ihn in einer Installation aus, die ihn hat |
+| `--updater` | Schaltet den Updater nach `--no-updater` wieder ein |
 | `--update` | Aktualisiert eine bestehende Installation ([Upgrades](upgrades.md)) |
 
-Führen Sie das Skript im Ordner der Installation erneut aus, um Kaeso wieder zu starten. Es behält die Einstellungen und den Hauptschlüssel und lässt das Gateway die Einstellungen prüfen, bevor es startet. Auf einem Rechner läuft ein Kaeso, deshalb lehnt das Skript eine zweite Installation in einem anderen Ordner ab.
+Führen Sie das Skript im Ordner der Installation erneut aus, um Kaeso wieder zu starten. Es behält die Einstellungen, den Hauptschlüssel und Ihre Wahl zum Updater und lässt das Gateway die Einstellungen prüfen, bevor es startet. Eine andere Domain, eine andere Adresse oder ein anderes Release übernimmt es nicht; es sagt, wie Sie das ändern. Auf einem Rechner läuft ein Kaeso, deshalb lehnt das Skript eine zweite Installation in einem anderen Ordner ab.
 
 Das Skript schaltet den Updater ein, sodass sich neue Releases im [Update-Fenster](upgrades.md#das-update-fenster) selbst installieren, täglich um 03:00, sofern Sie es nicht unter **Instanz** › **Updates** ändern; dort können Sie auch wählen, jedes Release selbst zu installieren. Bis Sie [Ihren SMTP-Server eintragen](email.md), schreibt das Gateway seine E-Mails nur in sein Log; Anmeldelinks und Einladungen kommen also nicht an.
 
@@ -216,6 +217,14 @@ Das Gateway braucht nur die HTTP-Schnittstelle von ClickHouse, unverschlüsselt 
 
 ```bash
 KAESO_CLICKHOUSE_URL=https://kaeso:secret@clickhouse.example.com:8443
+```
+
+Diese Anweisungen, von einem ClickHouse-Admin ausgeführt, legen einen Benutzer mit genau den Rechten an, die Kaeso nutzt. Ohne `CREATE DATABASE` legen Sie die Datenbank vorher selbst an. Mit dem Recht auf `system.parts` zeigt die Konsole, wie viel Platz die Anfrageprotokolle belegen.
+
+```sql
+CREATE USER kaeso IDENTIFIED BY '<password>';
+GRANT SELECT, INSERT, ALTER, CREATE DATABASE, CREATE TABLE, CREATE VIEW, DROP TABLE, DROP VIEW ON kaeso.* TO kaeso;
+GRANT SELECT ON system.parts TO kaeso;
 ```
 
 Schalten Sie dann das mitgelieferte ClickHouse mit derselben `compose.override.yaml` und denselben Befehlen wie [oben](#anfrageprotokolle-ausschalten) ab. Das Gateway legt die Datenbank `KAESO_CLICKHOUSE_DATABASE` an, standardmäßig `kaeso`, und führt dort seine Migrationen aus. Sichern Sie dieses ClickHouse so, wie Sie den Rest davon sichern.

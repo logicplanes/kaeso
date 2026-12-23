@@ -700,9 +700,9 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", available({ can_apply: false, updater: { state: "not_installed", version: null } }));
     history();
     await renderApp(PATH);
-    expect(await screen.findByText("The updater is off; run the installer again to turn it on.")).toBeInTheDocument();
+    expect(await screen.findByText("The updater is off; run the installer with --updater to turn it on.")).toBeInTheDocument();
     expect(screen.getByText("Turn the updater on, in the install's folder")).toBeInTheDocument();
-    expect(document.body.textContent).toContain("curl -fsSL https://kaeso.app/install.sh | sh");
+    expect(document.body.textContent).toContain("curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater");
     expect(screen.getByRole("link", { name: /How the updater works/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/upgrades#the-updater");
     expect(screen.queryByText(/releases\/download/)).not.toBeInTheDocument();
   });
@@ -828,7 +828,7 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", updates({ updater: { state: "not_installed", version: null } }));
     history();
     await renderApp(PATH);
-    expect(await screen.findByText("The updater is off; run the installer again to turn it on.")).toBeInTheDocument();
+    expect(await screen.findByText("The updater is off; run the installer with --updater to turn it on.")).toBeInTheDocument();
     expect(screen.getByText("Up to date")).toBeInTheDocument();
     expect(screen.getByText("Update window")).toBeInTheDocument();
     expect(screen.queryByText(/Next update window/)).not.toBeInTheDocument();
