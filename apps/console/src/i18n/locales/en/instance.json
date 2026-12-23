@@ -408,7 +408,7 @@
   "instance.updates.noHistory": "No updates yet",
   "instance.updates.noHistoryHint": "Each update the updater installs shows up here, with how it ended.",
   "instance.updates.noNotes": "This release has no notes.",
-  "instance.updates.noUpdater": "The updater is off; run the installer again to turn it on.",
+  "instance.updates.noUpdater": "The updater is off; run the installer with --updater to turn it on.",
   "instance.updates.noneNewer": "Kaeso is up to date",
   "instance.updates.notesOf": "Release notes of {version}",
   "instance.updates.onGitHub": "On GitHub",

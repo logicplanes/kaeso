@@ -44,11 +44,13 @@ services:
 
 ### 开启更新器
 
-更新器需要 Docker Engine 25 或更高版本。除非您传入 `--no-updater`，安装脚本会开启它。要为未开启更新器的实例开启它，请在实例文件夹中再次运行安装脚本：
+更新器需要 Docker Engine 25 或更高版本。除非您传入 `--no-updater`，安装脚本会开启它，并在以后运行时保留这一选择。要为未开启更新器的实例开启它，请在实例文件夹中带 `--updater` 再次运行安装脚本：
 
 ```bash
-curl -fsSL https://kaeso.app/install.sh | sh
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater
 ```
+
+要关闭它，请改用 `--no-updater` 运行安装脚本。脚本会删除更新器的容器，此后 Kaeso 只能[手动更新](#手动更新)。
 
 如需手动开启：
 
@@ -266,6 +268,8 @@ version={{version}}
 1. 恢复升级前的 PostgreSQL 备份（[备份](backups.md#恢复-postgresql)）。
 2. 如果较新的版本迁移过 ClickHouse，也恢复 ClickHouse。
 3. 下载较旧版本的 `compose.yaml`，并用 `docker compose up -d --wait` 启动。
+
+如果两个版本之间没有迁移，只需第 3 步。安装脚本和 `kaeso up` 发现较旧的 `compose.yaml` 与较新的网关并存时，会查询数据库：数据仍适用于较旧版本时启动该版本，否则继续使用较新版本。自动安装更新时，下一个更新窗口会再次安装最新版本，因此请先[选择**手动**](#更新的安装方式)。
 
 ## 升级到 0.9.0
 

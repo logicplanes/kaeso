@@ -62,7 +62,7 @@ An older gateway is starting against a database that a newer release migrated, a
 
 Caddy couldn't get a certificate for `KAESO_DOMAIN`, usually because of DNS or a firewall.
 
-1. Run `docker compose logs caddy` and read the certificate authority's answer.
+1. Run the installer again in the install's folder. It names the reason and shows the certificate authority's answer, which is also in `docker compose logs caddy`.
 2. Check that the domain's DNS record points at the server, and that ports 80 and 443 are open to the internet.
 3. Run `docker compose restart caddy`.
 
