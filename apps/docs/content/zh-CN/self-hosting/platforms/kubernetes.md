@@ -37,7 +37,7 @@ flowchart LR
 | 网关 Deployment 和 Service | `kaeso-gateway` 镜像，2 个副本，在端口 8080 上通过 `/readyz` 判断就绪、通过 `/healthz` 判断存活。它以非 root 用户运行，根文件系统只读，不带任何 capability，也不允许提权，与 Compose 安装包的运行方式相同 |
 | 指标 Service | 只有端口 9100，因此任何 Ingress 或路由都不会触及指标。可选为 Prometheus Operator 创建 `ServiceMonitor` |
 | 控制台 Deployment 和 Service | 端口 3000 上的 `kaeso-console` 镜像，只读，并为 Caddy 提供临时目录 |
-| 迁移 Job | 作为 Helm hook 运行 `kaeso-instance migrate`，在安装或升级到达网关之前执行，使网关永远不会同时迁移；如果它启动了内置的 PostgreSQL 或 ClickHouse，则在之后执行 |
+| 迁移 Job | 作为 Helm hook 运行 `kaeso-instance migrate`，在安装或升级到达网关之前执行，使网关永远不会同时迁移；如果它启动了内置的 PostgreSQL 或 ClickHouse，则在之后执行。它会为每个数据存储的启动等待最多一分钟 |
 | Ingress 或 HTTPRoute | 在同一主机名上，把 API 发往网关，其他所有路径发往控制台 |
 | PodDisruptionBudget、HorizontalPodAutoscaler | 同一时间最多有一个网关和一个控制台不可用；可选按 CPU 扩缩网关 |
 | Secret `<release>-generated` | chart 生成的主密钥，以及内置数据存储的密码 |
@@ -174,6 +174,75 @@ chart 会把 `KAESO_UPDATES_INSTALLED_WITH` 设为 `helm`，因此控制台的**
 
 `gateway.replicaCount` 设置网关数量，或由 `gateway.autoscaling.enabled` 按 CPU 在 `minReplicas` 和 `maxReplicas` 之间扩缩。滚动更新会先启动新网关，再停止旧网关。正在停止的网关会在 Service 将其移除期间继续接受连接 `gateway.preStopSeconds` 秒，然后在 `gateway.terminationGracePeriodSeconds`（75 秒）内结束其流（[扩缩](../scaling.md)）。
 
+## 服务网格
+
+在 Istio 或 Linkerd 等网格中，由策略决定哪个 Pod 能访问哪个 Pod。有两点需要留意：迁移 Job 的身份，以及随 Job 一起结束的 sidecar。
+
+默认情况下，Job 以命名空间的 `default` 服务账号运行，因为首次安装时网关的服务账号还不存在。只允许网关账号的策略会因此拒绝该 Job：看上去是 ClickHouse 返回了 `RBAC: access denied`，而到 PostgreSQL 的连接则以 `unexpected end of file` 结束。请为 Job 设置它自己的账号 `<release>-migrate`，chart 会在 Job 之前创建它，并在之后移除：
+
+```yaml title="values.yaml"
+migrations:
+  serviceAccount:
+    create: true
+```
+
+下面的 Istio 策略会拒绝命名空间 `kaeso` 中的一切访问，只放行 release `kaeso` 所需的访问。网关和 Job 能访问内置数据存储，命名空间 `ingress` 中的 Ingress 控制器能访问网关和控制台，`monitoring` 中的 Prometheus 能访问指标。这两者同样需要 sidecar，因为 Istio 只能从证书得知调用方的命名空间：
+
+```yaml title="policies.yaml"
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-nothing
+  namespace: kaeso
+spec: {}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: kaeso
+  namespace: kaeso
+spec:
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/kaeso/sa/kaeso
+              - cluster.local/ns/kaeso/sa/kaeso-migrate
+      to:
+        - operation:
+            ports: ["5432", "6379", "8123"]
+    - from:
+        - source:
+            namespaces: [ingress]
+      to:
+        - operation:
+            ports: ["3000", "8080"]
+    - from:
+        - source:
+            namespaces: [monitoring]
+      to:
+        - operation:
+            ports: ["9100"]
+```
+
+Job 在其所有容器结束后才会结束，因此网格的代理必须是原生 sidecar，Kubernetes 会让它随 Job 一起停止。Linkerd 从 2.20 起默认如此，Istio 则从 1.27 起在 Kubernetes 1.33 或更高版本的节点上默认如此。其他情况需要主动启用：Istio 1.24 或更高版本使用下面的注解，Linkerd 2.15 至 2.19 使用 `config.alpha.linkerd.io/proxy-enable-native-sidecar: "true"`。
+
+```yaml title="values.yaml"
+migrations:
+  podAnnotations:
+    sidecar.istio.io/nativeSidecar: "true"
+```
+
+在更旧的网格中，请把 `migrations.enabled` 设为 false：每个网关会在启动时以网关自己的账号执行迁移。`migrations.podLabels` 接受网格读取的标签，例如用 `sidecar.istio.io/inject: "false"` 让 Job 不加入网格。
+
+如果数据存储带有 sidecar，请保持 `networkPolicy.enabled` 关闭。它的策略不允许数据存储发起任何连接，而 sidecar 需要连接其控制平面。
+
+如果 Job 仍然失败，它的日志会说明是谁拒绝了请求（[其他服务代替 ClickHouse 应答](../troubleshooting.md#其他服务代替-clickhouse-应答)）。请在 Job 仍在重试时查看，因为 Job 放弃后，Kubernetes 会移除它的 Pod：
+
+```bash
+kubectl --namespace kaeso logs job/kaeso-migrate --container migrate
+```
+
 ## 用量暂存区
 
 每个网关会把尚未写入 PostgreSQL 的用量记录在它的[用量暂存区](../configuration.md#用量暂存区)中，挂载在 `/var/lib/kaeso/spool`，因此因内存耗尽被内核终止的网关容器最多丢失最后 50 毫秒的用量。默认这是一个 `emptyDir`：在 Pod 内重启的网关容器仍能用到它，但滚动更新替换掉的 Pod 则不能。要在滚动更新之间保留它，请创建一个供所有网关挂载的 ReadWriteMany PersistentVolumeClaim，并指定它：
@@ -206,7 +275,7 @@ gateway:
 
 ## 已验证的内容
 
-CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败。启用 NetworkPolicy 后，它会检查带有网关标签的 Pod 能访问每个内置数据存储，带有迁移 Job 标签的 Pod 能访问 PostgreSQL 和 ClickHouse，而没有这些标签的 Pod，或在其他命名空间中带有这些标签的 Pod，都无法访问。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码，再把内置的 ClickHouse 关闭后重新启用，并在其中找到之前的请求。第二次安装只内置 Valkey 并启用其 NetworkPolicy，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
+CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败。启用 NetworkPolicy 后，它会检查带有网关标签的 Pod 能访问每个内置数据存储，带有迁移 Job 标签的 Pod 能访问 PostgreSQL 和 ClickHouse，而没有这些标签的 Pod，或在其他命名空间中带有这些标签的 Pod，都无法访问。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码，再把内置的 ClickHouse 关闭后重新启用，并在其中找到之前的请求。第二次安装只内置 Valkey 并启用其 NetworkPolicy，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。它的迁移以自己的服务账号运行。第三次安装在数据存储就绪之前就启动迁移 Job，并使用首次启动被中断过的 ClickHouse 卷，然后处理一个请求并将其记入日志。[服务网格](#服务网格)中的策略已在 kind 集群上用 Istio 1.32 手动验证过。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
 
 ## 下一步
 

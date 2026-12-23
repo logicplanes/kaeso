@@ -188,19 +188,43 @@ fn config_file(source: &dyn Source) -> Result<Option<ConfigFile>, ConfigError> {
 }
 
 pub fn unknown_variables(source: &dyn Source) -> Vec<String> {
-    let mut names: Vec<String> = source
-        .var_names()
-        .into_iter()
-        .filter(|n| n.starts_with("KAESO_") && n != "KAESO_CONFIG")
+    let all = source.var_names();
+    let linked: Vec<&str> = all
+        .iter()
+        .filter_map(|n| n.strip_suffix("_SERVICE_HOST"))
+        .collect();
+    let mut names: Vec<String> = all
+        .iter()
+        .filter(|n| !linked.iter().any(|service| is_service_link(n, service)))
+        .filter(|n| n.starts_with("KAESO_") && *n != "KAESO_CONFIG")
         .filter(|n| !n.starts_with(PROVIDER_ENV_PREFIX))
         .filter(|n| {
             !settings().iter().any(|s| {
                 s.env == n.as_str() || (s.secret && n.strip_suffix("_FILE") == Some(&s.env))
             })
         })
+        .cloned()
         .collect();
     names.sort();
     names
+}
+
+// Kubernetes gives every container variables for each Service of its namespace, such as
+// `KAESO_GATEWAY_SERVICE_HOST` and `KAESO_GATEWAY_PORT_8080_TCP_ADDR` for a Service `kaeso-gateway`:
+// https://kubernetes.io/docs/concepts/services-networking/service/#environment-variables
+fn is_service_link(name: &str, service: &str) -> bool {
+    let Some(rest) = name.strip_prefix(service) else {
+        return false;
+    };
+    let port = |rest: &str| {
+        let mut parts = rest.splitn(3, '_');
+        parts.next().is_some_and(|n| n.parse::<u16>().is_ok())
+            && matches!(parts.next(), Some("TCP" | "UDP" | "SCTP"))
+            && matches!(parts.next(), None | Some("PROTO" | "PORT" | "ADDR"))
+    };
+    matches!(rest, "_SERVICE_HOST" | "_SERVICE_PORT" | "_PORT")
+        || rest.starts_with("_SERVICE_PORT_")
+        || rest.strip_prefix("_PORT_").is_some_and(port)
 }
 
 fn unknown_file_key(key: String, path: PathBuf) -> ConfigError {
@@ -947,6 +971,41 @@ mod tests {
         assert!(err.contains("models_dev.sync"), "{err}");
         let env = Map::minimal().set("KAESO_MODELS_DEV_SYNC", "false");
         assert_eq!(unknown_variables(&env), ["KAESO_MODELS_DEV_SYNC"]);
+    }
+
+    #[test]
+    fn kubernetes_variables_of_a_service_named_like_kaeso_are_no_unknown_settings() {
+        let mut env = Map::minimal();
+        for service in ["KAESO", "KAESO_GATEWAY", "KAESO_GATEWAY_METRICS"] {
+            for name in [
+                "SERVICE_HOST",
+                "SERVICE_PORT",
+                "SERVICE_PORT_HTTP",
+                "PORT",
+                "PORT_8080_TCP",
+                "PORT_8080_TCP_PROTO",
+                "PORT_8080_TCP_PORT",
+                "PORT_8080_TCP_ADDR",
+            ] {
+                env = env.set(&format!("{service}_{name}"), "tcp://192.0.2.10:8080");
+            }
+        }
+        assert!(unknown_variables(&env).is_empty());
+        let env = env
+            .set("KAESO_CONSOLE_PORT", "3000")
+            .set("KAESO_GATEWAY_PORTS", "8080")
+            .set("KAESO_GATEWAY_PORT_8080", "8080")
+            .set("KAESO_PUBLIC_ULR", "https://kaeso.example.com");
+        assert_eq!(
+            unknown_variables(&env),
+            [
+                "KAESO_CONSOLE_PORT",
+                "KAESO_GATEWAY_PORTS",
+                "KAESO_GATEWAY_PORT_8080",
+                "KAESO_PUBLIC_ULR"
+            ],
+            "a name without its Service, or of another shape, may be a mistake"
+        );
     }
 
     #[test]

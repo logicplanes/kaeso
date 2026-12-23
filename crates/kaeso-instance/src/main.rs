@@ -426,8 +426,13 @@ fn load_config(source: &dyn Source) -> Result<Config> {
 }
 
 async fn run(command: Command) -> Result<()> {
-    let config = load_config(&ProcessSource)?;
+    let mut config = load_config(&ProcessSource)?;
     kaeso_server::telemetry::init_logging(&config.log)?;
+    // Only a running gateway counts usage. The other commands would leave an empty journal in the
+    // spool, or warn where they have none, as in the chart's migration Job.
+    if !matches!(command, Command::Serve) {
+        config.usage.spool_dir = "off".into();
+    }
     for variable in config::unknown_variables(&ProcessSource) {
         tracing::warn!(
             %variable,
@@ -443,14 +448,12 @@ async fn run(command: Command) -> Result<()> {
         }
         Command::Migrate => {
             let state = kaeso_server::serve::prepare(config).await?;
-            match &state.clickhouse {
-                Some(clickhouse) => {
-                    clickhouse.migrate(&state.pg).await?;
-                    say!("Migrations are up to date.");
-                }
-                None => say!(
+            if kaeso_server::serve::migrate_clickhouse(&state).await? {
+                say!("Migrations are up to date.");
+            } else {
+                say!(
                     "PostgreSQL migrations are up to date. Request logs are off, so ClickHouse has none to run."
-                ),
+                );
             }
         }
         Command::SetupLink => {

@@ -68,6 +68,7 @@ async fn clickhouse_down_is_degraded_and_valkey_down_is_not_ready() {
         (status, body["status"].as_str()),
         (StatusCode::OK, Some("degraded"))
     );
+    assert!(body.get("clickhouse_reason").is_none(), "{body}");
 
     let vk_down = common::state_with(&s, &[("KAESO_VALKEY_URL", "redis://127.0.0.1:1")]).await;
     let (status, body, _) = get_json(kaeso_server::app::router(vk_down), "/readyz").await;
@@ -75,6 +76,36 @@ async fn clickhouse_down_is_degraded_and_valkey_down_is_not_ready() {
     assert_eq!(body["status"], "not_ready");
     assert_eq!(body["valkey"], "down");
     assert_eq!(body["postgres"], "ok");
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn readiness_says_when_something_else_answers_for_clickhouse() {
+    let s = TestServices::start().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let mesh = axum::Router::new().fallback(|| async {
+        (
+            StatusCode::FORBIDDEN,
+            [("server", "istio-envoy")],
+            "RBAC: access denied",
+        )
+    });
+    tokio::spawn(async move { axum::serve(listener, mesh).await });
+    let url = format!("http://kaeso:kaeso@127.0.0.1:{port}");
+    let state = common::state_with(&s, &[("KAESO_CLICKHOUSE_URL", &url)]).await;
+    let (status, body, _) = get_json(kaeso_server::app::router(state), "/readyz").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "status": "degraded",
+            "postgres": "ok",
+            "valkey": "ok",
+            "clickhouse": "down",
+            "clickhouse_reason": "something between Kaeso and ClickHouse answered 403 Forbidden; the gateway's log says what",
+        })
+    );
     s.cleanup().await;
 }
 
