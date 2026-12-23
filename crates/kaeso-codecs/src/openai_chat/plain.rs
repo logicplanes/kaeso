@@ -52,9 +52,13 @@ fn is_null(value: &RawValue) -> bool {
     value.get() == "null"
 }
 
+// Several times the keys any provider's chunk has at one level. Each key is compared with those
+// before it, so an object with more is left to the full reading.
+const MOST_KEYS: usize = 64;
+
 // The key, refused where the object already had it.
 fn first<'a, E: Error>(seen: &mut Vec<Cow<'a, str>>, key: Cow<'a, str>) -> Result<Cow<'a, str>, E> {
-    if seen.contains(&key) {
+    if seen.len() == MOST_KEYS || seen.contains(&key) {
         return Err(refused());
     }
     seen.push(key.clone());
