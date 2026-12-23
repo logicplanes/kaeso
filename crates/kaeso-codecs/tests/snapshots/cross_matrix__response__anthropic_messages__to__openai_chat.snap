@@ -412,6 +412,152 @@ expression: outcomes
       "total_tokens": 49
     }
   },
+  "providers/hetzner/recorded-cache-read": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "Hello! How can I help you today?",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Aleph-Alpha/Bienenelfe-1",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 10,
+      "prompt_tokens": 241,
+      "prompt_tokens_details": {
+        "cached_tokens": 240
+      },
+      "total_tokens": 251
+    }
+  },
+  "providers/hetzner/recorded-cache-write": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "Hello! How can I help you today?",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Aleph-Alpha/Bienenelfe-1",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 10,
+      "prompt_tokens": 241,
+      "prompt_tokens_details": {
+        "cache_write_tokens": 240,
+        "cached_tokens": 0
+      },
+      "total_tokens": 251
+    }
+  },
+  "providers/hetzner/recorded-image": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "Red",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "zai-org/GLM-5.3-Flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 3,
+      "prompt_tokens": 35,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 38
+    }
+  },
+  "providers/hetzner/recorded-thinking": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "No.",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Qwen/Qwen4-35B-A3B",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 27,
+      "prompt_tokens": 31,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 58
+    }
+  },
+  "providers/hetzner/recorded-tool-use": {
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": null,
+          "refusal": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\n        \"city\": \"Berlin\"\n      }",
+                "name": "get_weather"
+              },
+              "id": "chatcmpl-tool-0000000000000001",
+              "type": "function"
+            }
+          ]
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "zai-org/GLM-5.3-Flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 12,
+      "prompt_tokens": 161,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 173
+    }
+  },
   "providers/huggingface/sky": {
     "choices": [
       {

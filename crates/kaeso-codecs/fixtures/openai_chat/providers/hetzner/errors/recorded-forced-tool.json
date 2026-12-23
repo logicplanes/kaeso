@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "response_template parsing cannot guarantee required tool choice without a format-compatible structural grammar (parameter=tool_choice)",
+    "type": "BadRequestError",
+    "param": "tool_choice",
+    "code": 400
+  }
+}

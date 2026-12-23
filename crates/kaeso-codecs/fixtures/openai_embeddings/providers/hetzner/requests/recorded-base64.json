@@ -1,0 +1,5 @@
+{
+  "model": "BAAI/bge-m3",
+  "input": "Hello world",
+  "encoding_format": "base64"
+}

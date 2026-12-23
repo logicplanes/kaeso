@@ -196,7 +196,7 @@ The Release workflow's **App for Mac** job builds the [Kaeso app for Mac](../con
 
 Installed apps read `appcast.xml` from the latest release, which a pre-release never is. A pre-release gets its disk image without `appcast.xml`, so no app offers it as an update. A stable release that ships without the app keeps the `appcast.xml` of the release before it, so installed apps always find their feed.
 
-The job runs in the `release-macos` environment. While a secret or the variable below is missing, it only names them in its summary, and the release goes out without the app. When the app fails to build or Apple doesn't notarize it, nothing is published: run the failed jobs again.
+The **Signing secrets of the app for Mac** job comes first, on Ubuntu. While a secret or the variable below is missing, it names them in its summary, **App for Mac** is skipped without waiting for a macOS runner, and the release goes out without the app. Both jobs run in the `release-macos` environment, so a release with the app asks for your approval twice. When the app fails to build or Apple doesn't notarize it, nothing is published: run the failed jobs again.
 
 To ship an app signed and notarized elsewhere, put `Kaeso-X.Y.Z.dmg` and its `appcast.xml` on a draft release `vX.Y.Z` before you run Release. **GitHub release** adds its files to the draft, keeps the draft's `appcast.xml` and publishes it. A disk image added this way has no build provenance from the workflow:
 

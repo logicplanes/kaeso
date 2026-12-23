@@ -474,6 +474,8 @@
   "instance.updates.whyInstall": "The updater doesn't know the install's folder; set KAESO_DIR in .env.",
   "instance.updates.whyInterrupted": "The update was interrupted.",
   "instance.updates.whyInvalid": "The release's manifest isn't valid, so nothing was installed.",
+  "instance.updates.whyLimited": "GitHub takes no more requests from this server for now, so the release couldn't be checked.",
+  "instance.updates.whyLimitedUntil": "GitHub takes no more requests from this server until {time}, so the release couldn't be checked.",
   "instance.updates.whyMajor": "The release is a new major version; follow the upgrade guide.",
   "instance.updates.whyManifest": "The release's files couldn't be downloaded from GitHub.",
   "instance.updates.whyManual": "The release asks for steps by hand; follow the upgrade guide.",

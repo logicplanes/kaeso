@@ -1,0 +1,27 @@
+{
+  "model": "zai-org/GLM-5.3-Flash",
+  "input": "What's the weather in Berlin?",
+  "reasoning": {
+    "effort": "low"
+  },
+  "max_output_tokens": 80,
+  "tools": [
+    {
+      "type": "function",
+      "name": "get_weather",
+      "description": "Current weather in a city",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ]
+      },
+      "strict": null
+    }
+  ]
+}

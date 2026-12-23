@@ -197,6 +197,7 @@ async fn github(releases: Vec<(String, bool, bool)>) -> (Arc<Mutex<GitHub>>, Str
 struct Updater {
     started: Vec<Value>,
     finish_as: Option<&'static str>,
+    also_says: Option<Value>,
     refuse: bool,
     fail_start: Option<u16>,
     garbled: bool,
@@ -284,11 +285,14 @@ async fn updater_job(
         return StatusCode::NOT_FOUND.into_response();
     };
     let to = started["version"].as_str().unwrap();
-    let j = match u.finish_as {
+    let mut j = match u.finish_as {
         None => job(&id, to, "running", "migrating", None),
         Some("succeeded") => job(&id, to, "succeeded", "online", None),
         Some(other) => job(&id, to, other, "migrating", Some("unhealthy")),
     };
+    for (key, value) in u.also_says.iter().filter_map(Value::as_object).flatten() {
+        j[key] = value.clone();
+    }
     axum::Json(j).into_response()
 }
 
@@ -1113,6 +1117,60 @@ async fn a_running_update_the_updater_forgot_is_marked_interrupted() {
     assert_eq!(r.body["state"], "failed");
     assert_eq!(r.body["reason"], "interrupted");
     s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_failed_update_says_githubs_limit_and_takes_a_reason_only_the_updater_knows() {
+    let detail = "GitHub answers no more requests from this address for now; it answers again at 2026-12-23T16:25:00Z";
+    let cases = [
+        (
+            json!({ "reason": "manifest_unavailable", "rate_limited": true, "detail": detail }),
+            json!("rate_limited"),
+            detail,
+        ),
+        (
+            json!({ "reason": "gremlins", "detail": "gremlins ate the release" }),
+            Value::Null,
+            "gremlins ate the release",
+        ),
+    ];
+    for (says, reason, detail) in cases {
+        let s = TestServices::start().await;
+        let (_, url) = github(stable()).await;
+        let (updater, updater_url) = updater().await;
+        let app = App::start_with(
+            &s,
+            &[
+                ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+                ("KAESO_UPDATER_URL", updater_url.as_str()),
+                ("KAESO_UPDATER_TOKEN", token()),
+            ],
+        )
+        .await;
+        let owner = app.setup().await;
+        app.post("/instance/updates/check", json!({}), Some(&owner.cookie))
+            .await;
+        let started = app
+            .post(
+                "/instance/updates/apply",
+                json!({ "version": next_patch() }),
+                Some(&owner.cookie),
+            )
+            .await;
+        let id = started.body["id"].as_str().unwrap().to_owned();
+        {
+            let mut u = updater.lock().unwrap();
+            u.finish_as = Some("failed");
+            u.also_says = Some(says);
+        }
+        let r = app
+            .get(&format!("/instance/updates/jobs/{id}"), &owner.cookie)
+            .await;
+        assert_eq!(r.body["state"], "failed", "{:?}", r.body);
+        assert_eq!(r.body["reason"], reason);
+        assert_eq!(r.body["detail"], detail);
+        s.cleanup().await;
+    }
 }
 
 #[tokio::test]

@@ -1,0 +1,15 @@
+{
+  "model": "zai-org/GLM-5.3-Flash",
+  "messages": [
+    {
+      "role": "developer",
+      "content": "Answer only with the word PINEAPPLE."
+    },
+    {
+      "role": "user",
+      "content": "What is the capital of France?"
+    }
+  ],
+  "max_completion_tokens": 300,
+  "reasoning_effort": "low"
+}
