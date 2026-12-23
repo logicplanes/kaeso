@@ -6,7 +6,7 @@ enum SelectorLayout {
     static let cornerRadius: CGFloat = 26
     static let clipRadius: CGFloat = cornerRadius - 2
     static let fieldHeight: CGFloat = 60
-    static let welcomeHeight: CGFloat = 212
+    static let welcomeHeight: CGFloat = 232
     static let rowHeight: CGFloat = 56
     static let rowSpacing: CGFloat = 2
     static let listInset: CGFloat = 10
@@ -100,10 +100,13 @@ struct SelectorView: View {
 
     private var head: some View {
         let rows = model.rows
+        let first = store.instances.isEmpty
         return VStack(spacing: 0) {
-            if store.instances.isEmpty { Welcome() }
+            if first { Welcome() }
             field
+                .background { if first { FieldPlate() } }
             Hairline()
+                .opacity(first ? 0 : 1)
             if rows.isEmpty {
                 Text(model.addressNote ?? String(localized: "No matching instances"))
                     .font(.system(size: 13))
@@ -124,7 +127,7 @@ struct SelectorView: View {
 
     private var field: some View {
         HStack(spacing: SelectorLayout.iconGap) {
-            Image(systemName: "magnifyingglass")
+            Image(systemName: symbol)
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(width: SelectorLayout.iconColumn)
@@ -145,6 +148,8 @@ struct SelectorView: View {
         .padding(.trailing, 20)
         .frame(height: SelectorLayout.fieldHeight)
     }
+
+    private var symbol: String { store.instances.isEmpty ? "globe" : "magnifyingglass" }
 
     // Liquid Glass draws its own edge; the older popover material needs one to stand off a background of the same tone.
     private static var onGlass: Bool {
@@ -368,21 +373,34 @@ private struct Welcome: View {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 84, height: 84)
+                .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
             Text("Welcome to Kaeso")
-                .font(.system(size: 24, weight: .semibold))
-                .padding(.top, 12)
+                .font(.system(size: 28, weight: .semibold))
+                .padding(.top, 14)
                 .accessibilityAddTraits(.isHeader)
             Text("Connect to your install to open its console in this app.")
-                .font(.system(size: 13))
+                .font(.system(size: 14))
                 .foregroundStyle(.secondary)
-                .padding(.top, 4)
+                .padding(.top, 6)
         }
         .lineLimit(1)
-        .padding(.top, 12)
+        .padding(.top, 8)
         .frame(maxWidth: .infinity)
         .frame(height: SelectorLayout.welcomeHeight)
+    }
+}
+
+// Before the first instance the field is the one thing to use, so it stands out as a field instead of a heading over the list.
+private struct FieldPlate: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: SelectorLayout.cornerRadius - SelectorLayout.listInset, style: .continuous)
+        shape
+            .fill(Color.primary.opacity(0.05))
+            .overlay(shape.strokeBorder(Color.primary.opacity(SelectorLayout.ink(0.12, contrast: contrast)), lineWidth: 1))
+            .padding(.horizontal, SelectorLayout.listInset)
     }
 }
 
