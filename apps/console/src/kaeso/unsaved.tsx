@@ -1,7 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { useBlocker } from "@tanstack/react-router";
-import { AlertDialog } from "@logicplanes/kaeso-ui";
+import { AlertDialog, type UnsavedQuestion } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
+
+const question = (): UnsavedQuestion => ({
+  title: t("kaeso.unsaved.title", "Close without saving?"),
+  description: t("kaeso.unsaved.hint", "What you entered here is lost."),
+  confirmLabel: t("kaeso.unsaved.close", "Close without saving"),
+  cancelLabel: t("kaeso.unsaved.goBack", "Go back"),
+});
 
 type Place = { pathname: string; search: unknown };
 
@@ -46,10 +53,7 @@ function AskUnsaved({ changed, params, then, onAnswered }: Asked) {
         blocker.reset?.();
       }}
       tone="warning"
-      title={t("kaeso.unsaved.title", "Close without saving?")}
-      description={t("kaeso.unsaved.hint", "What you entered here is lost.")}
-      confirmLabel={t("kaeso.unsaved.close", "Close without saving")}
-      cancelLabel={t("kaeso.unsaved.goBack", "Go back")}
+      {...question()}
       onConfirm={() => leaveUnsaved(() => (then ? then() : blocker.proceed?.()))}
     />
   );
@@ -68,9 +72,12 @@ export function useUnsaved(changed: boolean, param: string | readonly string[] =
   };
 }
 
-/** Whether a dialog's fields differ from what it opened with; the dialog mounts anew on every open. */
-export function useEdited(fields: unknown): boolean {
+/** A dialog's `unsaved`: the question, once something in it was changed. */
+export const askIf = (changed: boolean): UnsavedQuestion | undefined => (changed ? question() : undefined);
+
+/** `askIf` the fields differ from what the dialog opened with; the dialog mounts anew on every open. */
+export function useEdited(fields: unknown): UnsavedQuestion | undefined {
   const now = JSON.stringify(fields);
   const [first] = useState(now);
-  return now !== first;
+  return askIf(now !== first);
 }

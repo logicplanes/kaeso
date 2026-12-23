@@ -29,7 +29,7 @@ import { projectToolViews } from "~/api/queries/invalidation";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
-import { useEdited } from "~/kaeso/unsaved";
+import { askIf, useEdited } from "~/kaeso/unsaved";
 import { toast } from "~/shell/toast";
 import { HeaderFields } from "./mcp-header-fields";
 import { HANDLE, MAX_HANDLE, toolPrefix, connectionWord, fatalProblem, hint, hostOf, problemText, serverInfoText, signInLabel } from "./mcp-servers";
@@ -66,7 +66,7 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
   const [picked, setPicked] = useState<string[]>([]);
   const entered = useEdited([url, name, handle, headerName, headerValue, clientId, clientSecret, picked]);
   // Signing in adds the server; what is left to lose then is the choice of tools and projects.
-  const unsaved = created ? !!chosen || picked.length > 0 : entered;
+  const unsaved = created ? askIf(!!chosen || picked.length > 0) : entered;
   const signIn = useMcpSignIn(org);
 
   const shared = method !== "none" && mode === "shared";

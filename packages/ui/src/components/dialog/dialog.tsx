@@ -89,6 +89,14 @@ function useBox(inline: boolean | undefined) {
   return [box, ref] as const;
 }
 
+/** What a dialog asks before closing would lose what a person entered. */
+export interface UnsavedQuestion {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  cancelLabel: string;
+}
+
 export interface DialogProps {
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
@@ -109,7 +117,7 @@ export interface DialogProps {
   className?: string | undefined;
   inline?: boolean | undefined;
   persistent?: boolean | undefined;
-  unsaved?: boolean | undefined;
+  unsaved?: UnsavedQuestion | undefined;
 }
 
 function DialogFrame({
@@ -240,7 +248,6 @@ function choseToLeave(details: BaseDialog.Root.ChangeEventDetails): boolean {
 
 const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref) {
   const { open, defaultOpen, onOpenChange, trigger, size = "md", anchor = "center", inline, busy, persistent, unsaved } = props;
-  const t = useUiText();
   const [asking, setAsking] = useState(false);
   const actions = useRef<BaseDialog.Root.Actions | null>(null);
   const focus = useRestoreFocus(open, focusFirstControl);
@@ -282,18 +289,7 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
           </BaseDialog.Popup>
         </BaseDialog.Viewport>
       </BaseDialog.Portal>
-      {unsaved !== undefined && (
-        <AlertDialog
-          open={asking}
-          onOpenChange={setAsking}
-          tone="warning"
-          title={t("dialog.unsavedTitle", "Close without saving?")}
-          description={t("dialog.unsavedHint", "What you entered here is lost.")}
-          confirmLabel={t("dialog.closeWithoutSaving", "Close without saving")}
-          cancelLabel={t("dialog.goBack", "Go back")}
-          onConfirm={() => actions.current?.close()}
-        />
-      )}
+      {unsaved && <AlertDialog open={asking} onOpenChange={setAsking} tone="warning" {...unsaved} onConfirm={() => actions.current?.close()} />}
     </BaseDialog.Root>
   );
 });

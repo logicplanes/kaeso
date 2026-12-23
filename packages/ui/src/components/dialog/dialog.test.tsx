@@ -28,6 +28,13 @@ function OpenedFromOutside() {
   );
 }
 
+const QUESTION = {
+  title: "Close without saving?",
+  description: "What you entered here is lost.",
+  confirmLabel: "Close without saving",
+  cancelLabel: "Go back",
+};
+
 describe("Dialog", () => {
   it("opens from its trigger, closes with Escape and returns focus", async () => {
     render(
@@ -51,7 +58,7 @@ describe("Dialog", () => {
       <Dialog
         open
         onOpenChange={onOpenChange}
-        unsaved={unsaved}
+        unsaved={unsaved ? QUESTION : undefined}
         title="Edit role"
         footer={
           <Dialog.Close>
@@ -88,7 +95,7 @@ describe("Dialog", () => {
   });
   it("closes a dialog that keeps its own state once the question is answered", async () => {
     render(
-      <Dialog defaultOpen unsaved title="Edit role">
+      <Dialog defaultOpen unsaved={QUESTION} title="Edit role">
         <input aria-label="Name" />
       </Dialog>,
     );

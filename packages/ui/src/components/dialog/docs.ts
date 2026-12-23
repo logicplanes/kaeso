@@ -44,7 +44,7 @@ export const docs = {
         "A press outside doesn't close it or move the focus, for forms that would lose what was typed; Escape and the close circle still close it. Every StepDialog is persistent.",
       size: "The dialog's width.",
       unsaved:
-        "Whether closing it now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask first; a Cancel button closes at once.",
+        "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.",
       title: "The dialog's heading, also its accessible name; a long one, or an id, wraps.",
       trigger: "The trigger, a single element.",
     },
@@ -77,7 +77,7 @@ export const docs = {
         "A press outside doesn't close it, for forms that would lose what was typed; Escape and the close circle still do. Every StepDialog is persistent.",
       size: "The dialog's width.",
       unsaved:
-        "Whether closing it now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask first; a Cancel button closes at once.",
+        "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.",
       trigger: "The trigger, a single element.",
     },
   },
@@ -101,7 +101,7 @@ export const docs = {
       submitting: "Shows that the submission is underway; until it ends, the dialog stays open and Back and Cancel wait.",
       title: 'What the whole dialog does: "Create key".',
       unsaved:
-        "Whether closing it now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask first; a Cancel button closes at once.",
+        "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.",
       tone: "`danger` for an action that destroys something: the last step's button turns red.",
     },
   },

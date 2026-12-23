@@ -40,6 +40,7 @@ import { contextLabel, priceLabel } from "./model-fields";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import type { Prices } from "~/format/prices";
 import { t } from "~/i18n";
+import { askIf } from "~/kaeso/unsaved";
 import { CodeText } from "~/kaeso/code-text";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
@@ -585,7 +586,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
       busy={batch.isPending || addOne.isPending}
       open={open}
       onOpenChange={(o) => !o && close()}
-      unsaved={selected.size > 0 || !!custom.modelId.trim()}
+      unsaved={askIf(selected.size > 0 || !!custom.modelId.trim())}
       size="lg"
       layer={view === "search" ? 0 : 1}
       onLayerChange={(l) => l === 0 && setView("search")}
