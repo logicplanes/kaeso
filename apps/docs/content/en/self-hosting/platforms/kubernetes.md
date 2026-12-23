@@ -37,7 +37,7 @@ flowchart LR
 | Gateway Deployment and Service | The `kaeso-gateway` image, 2 replicas, ready on `/readyz` and alive on `/healthz` at port 8080. It runs as a non-root user with a read-only root file system, no capabilities and no privilege escalation, as the Compose package runs it |
 | Metrics Service | Port 9100 alone, so no Ingress or route ever reaches the metrics. A `ServiceMonitor` for the Prometheus Operator is optional |
 | Console Deployment and Service | The `kaeso-console` image at port 3000, read-only, with scratch space for Caddy |
-| Migration Job | `kaeso-instance migrate`, as a Helm hook before an install or upgrade reaches the gateways, so they never migrate side by side, or after it when it starts a bundled PostgreSQL or ClickHouse |
+| Migration Job | `kaeso-instance migrate`, as a Helm hook before an install or upgrade reaches the gateways, so they never migrate side by side, or after it when it starts a bundled PostgreSQL or ClickHouse. It waits up to a minute for each to start |
 | Ingress, or HTTPRoute | The APIs to the gateway and every other path to the console, on one host |
 | PodDisruptionBudgets, HorizontalPodAutoscaler | At most one gateway and one console down at a time; scaling the gateways on CPU is optional |
 | Secret `<release>-generated` | The master keys the chart made, and the bundled stores' passwords |
@@ -174,6 +174,75 @@ The chart sets `KAESO_UPDATES_INSTALLED_WITH` to `helm`, so the console's **Upda
 
 `gateway.replicaCount` sets the number of gateways, or `gateway.autoscaling.enabled` scales them between `minReplicas` and `maxReplicas` on CPU. Rollouts start a new gateway before an old one stops. A stopping gateway keeps taking connections for `gateway.preStopSeconds` while the Service drops it, then finishes its streams within `gateway.terminationGracePeriodSeconds`, 75 seconds ([scaling](../scaling.md)).
 
+## Service mesh
+
+In a mesh such as Istio or Linkerd, a policy decides which pod may reach which. Two things need a word: the migration Job's identity, and a sidecar that ends with the Job.
+
+By default the Job runs as the namespace's `default` service account, because the gateway's doesn't exist yet on a first install. A policy that allows only the gateway's account then refuses the Job, often with `RBAC: access denied`. Give the Job an account of its own, `<release>-migrate`, which the chart makes before the Job and removes after it:
+
+```yaml title="values.yaml"
+migrations:
+  serviceAccount:
+    create: true
+```
+
+These Istio policies refuse everything in the namespace `kaeso` but what the release `kaeso` needs. The gateway and the Job reach the bundled stores, the ingress controller in the namespace `ingress` reaches the gateway and the console, and Prometheus in `monitoring` reaches the metrics:
+
+```yaml title="policies.yaml"
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-nothing
+  namespace: kaeso
+spec: {}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: kaeso
+  namespace: kaeso
+spec:
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/kaeso/sa/kaeso
+              - cluster.local/ns/kaeso/sa/kaeso-migrate
+      to:
+        - operation:
+            ports: ["5432", "6379", "8123"]
+    - from:
+        - source:
+            namespaces: [ingress]
+      to:
+        - operation:
+            ports: ["3000", "8080"]
+    - from:
+        - source:
+            namespaces: [monitoring]
+      to:
+        - operation:
+            ports: ["9100"]
+```
+
+A Job ends once its containers have. Istio since 1.27 and Linkerd since 2.20 run their proxy as a native sidecar, which Kubernetes stops with the Job. Before that, ask for one: with this annotation for Istio 1.24 to 1.26, or with `config.alpha.linkerd.io/proxy-enable-native-sidecar: "true"` for Linkerd 2.15 to 2.19.
+
+```yaml title="values.yaml"
+migrations:
+  podAnnotations:
+    sidecar.istio.io/nativeSidecar: "true"
+```
+
+In an older mesh, set `migrations.enabled` to false: each gateway then migrates as it starts, with the gateway's own account. `migrations.podLabels` takes labels a mesh reads, such as `sidecar.istio.io/inject: "false"` to keep the Job out of it.
+
+Leave `networkPolicy.enabled` off when the stores have sidecars. Its policies let a store open no connection, and a sidecar needs one to its control plane.
+
+If the Job still fails, its log says who refused ([something else answers for ClickHouse](../troubleshooting.md#something-else-answers-for-clickhouse)):
+
+```bash
+kubectl --namespace kaeso logs job/kaeso-migrate --container migrate
+```
+
 ## Usage spool
 
 Each gateway journals the usage it hasn't written to PostgreSQL yet in its [usage spool](../configuration.md#usage-spool), mounted at `/var/lib/kaeso/spool`, so a gateway container the kernel stops for running out of memory loses at most its last 50 milliseconds of usage. By default that is an `emptyDir`, which outlives a gateway container that restarts in its pod but not a pod a rollout replaces. To keep it across rollouts, create a ReadWriteMany PersistentVolumeClaim for every gateway to mount and name it:
@@ -206,7 +275,7 @@ The migration Job runs first, once, unless the upgrade starts a bundled store ([
 
 ## What was validated
 
-CI renders the chart with its default values, its bundled values and every mix of bundled stores and stores of your own, and checks the manifests against Kubernetes' schemas. On a kind cluster it installs the chart with the bundled stores and the images of the change, opens the setup link, sends a request to a mock provider and finds it in the request log, then upgrades while requests keep running and checks that none failed. With NetworkPolicies on, it checks that a pod with the gateway's labels reaches each bundled store and one with the migration's reaches PostgreSQL and ClickHouse, while a pod without those labels, or with them in another namespace, reaches none. It then switches Valkey to one of its own and checks that the other stores kept their data and passwords, and turns the bundled ClickHouse off and on again and finds the earlier requests in it. A second install bundles only Valkey, with its NetworkPolicy, in a namespace that enforces the restricted Pod Security Standard, and serves a request with PostgreSQL and ClickHouse of its own (`e2e/kubernetes`). The chart has not been installed on a managed cluster such as EKS, GKE or AKS.
+CI renders the chart with its default values, its bundled values and every mix of bundled stores and stores of your own, and checks the manifests against Kubernetes' schemas. On a kind cluster it installs the chart with the bundled stores and the images of the change, opens the setup link, sends a request to a mock provider and finds it in the request log, then upgrades while requests keep running and checks that none failed. With NetworkPolicies on, it checks that a pod with the gateway's labels reaches each bundled store and one with the migration's reaches PostgreSQL and ClickHouse, while a pod without those labels, or with them in another namespace, reaches none. It then switches Valkey to one of its own and checks that the other stores kept their data and passwords, and turns the bundled ClickHouse off and on again and finds the earlier requests in it. A second install bundles only Valkey, with its NetworkPolicy, in a namespace that enforces the restricted Pod Security Standard, and serves a request with PostgreSQL and ClickHouse of its own (`e2e/kubernetes`). Its migration runs as a service account of its own. A third install starts the migration Job before the stores are ready, on a ClickHouse volume whose first start was interrupted, and serves and logs a request. The policies under [service mesh](#service-mesh) were tried by hand with Istio 1.32 on a kind cluster. The chart has not been installed on a managed cluster such as EKS, GKE or AKS.
 
 ## Next steps
 

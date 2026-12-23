@@ -74,3 +74,41 @@ async fn requests_answer_while_clickhouse_refuses_and_their_rows_wait_for_it() {
         3
     );
 }
+
+#[tokio::test]
+async fn the_migration_waits_for_a_clickhouse_that_starts_after_it() {
+    let stores = Stores::start().await;
+    let env = env_through(&stores, &[]).await;
+    let state = env.app.state.clone();
+    let database =
+        kaeso_store::clickhouse::ClickHouse::database(state.clickhouse.as_ref().unwrap())
+            .to_owned();
+    state
+        .clickhouse
+        .as_ref()
+        .unwrap()
+        .client()
+        .clone()
+        .with_database("default")
+        .query("DROP DATABASE ?")
+        .bind(clickhouse::sql::Identifier(&database))
+        .execute()
+        .await
+        .unwrap();
+    stores.clickhouse.refuse();
+    let migrating = tokio::spawn(async move {
+        kaeso_server::serve::migrate_clickhouse(&state)
+            .await
+            .map_err(|e| e.to_string())
+    });
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!migrating.is_finished(), "it waits instead of failing");
+    stores.clickhouse.pass();
+    let migrated = within(Duration::from_secs(30), "the migration", migrating).await;
+    assert_eq!(migrated.unwrap(), Ok(true));
+    assert_eq!(
+        clickhouse_count(&env, "SELECT count() FROM request_log").await,
+        0,
+        "the database that was missing is there with its tables"
+    );
+}

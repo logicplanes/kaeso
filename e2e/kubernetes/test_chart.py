@@ -176,9 +176,54 @@ def test_migrations_run_once_before_the_gateways_change_with_the_gateways_settin
     assert migrate["args"] == ["migrate"] and migrate["image"] == gateway["image"]
     assert migrate["env"] == gateway["env"]
     assert migrate["securityContext"] == gateway["securityContext"]
+    assert "serviceAccountName" not in job["spec"]["template"]["spec"], "the namespace's default account, as nothing else exists yet"
     # The bundled stores start with the release, so the first migration waits for them.
     assert one(bundled, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"] == "post-install,pre-upgrade"
     assert not [d for d in render(*STORES, "--set", "migrations.enabled=false") if d["kind"] == "Job"]
+
+
+def test_the_migration_gets_an_account_labels_and_annotations_of_its_own_for_a_service_mesh():
+    mesh = [
+        "--set", "migrations.serviceAccount.create=true",
+        "--set-string", r"migrations.serviceAccount.annotations.example\.com/role=migrate",
+        "--set-string", r"migrations.podLabels.sidecar\.istio\.io/inject=true",
+        "--set-string", r"migrations.podAnnotations.sidecar\.istio\.io/nativeSidecar=true",
+    ]
+    for stores, hook in ((STORES, "pre-install,pre-upgrade"), (["--set", "bundled.enabled=true"], "post-install,pre-upgrade")):
+        docs = render(*stores, *mesh)
+        account = one(docs, "ServiceAccount", "kaeso-migrate")
+        job = one(docs, "Job", "kaeso-migrate")
+        annotations = account["metadata"]["annotations"]
+        assert annotations["example.com/role"] == "migrate"
+        assert annotations["helm.sh/hook"] == job["metadata"]["annotations"]["helm.sh/hook"] == hook
+        assert int(annotations["helm.sh/hook-weight"]) < int(job["metadata"]["annotations"]["helm.sh/hook-weight"]), "made before the Job"
+        assert annotations["helm.sh/hook-delete-policy"] == "before-hook-creation,hook-succeeded", "it leaves with the Job"
+        assert account["automountServiceAccountToken"] is False
+        pod = job["spec"]["template"]
+        assert pod["spec"]["serviceAccountName"] == "kaeso-migrate"
+        assert pod["metadata"]["labels"]["sidecar.istio.io/inject"] == "true"
+        assert pod["metadata"]["labels"]["app.kubernetes.io/component"] == "migrate"
+        assert pod["metadata"]["annotations"] == {"sidecar.istio.io/nativeSidecar": "true"}
+        assert one(docs, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["serviceAccountName"] == "kaeso"
+    named = render(*STORES, *mesh[:2], "--set", "migrations.serviceAccount.name=migrator")
+    assert one(named, "ServiceAccount", "migrator")
+    own = render(*STORES, "--set", "migrations.serviceAccount.name=migrator")
+    assert one(own, "Job", "kaeso-migrate")["spec"]["template"]["spec"]["serviceAccountName"] == "migrator"
+    assert [d["metadata"]["name"] for d in own if d["kind"] == "ServiceAccount"] == ["kaeso"], "an account you made is only used"
+    taken = refused("--set", f"publicUrl={URL}", *STORES, *mesh[:2], "--set", "migrations.serviceAccount.name=kaeso")
+    assert "migrations.serviceAccount.name (kaeso) is the gateway's service account" in taken
+
+
+def test_the_services_name_the_protocol_a_service_mesh_speaks_to_them(bundled):
+    spoken = {d["metadata"]["name"]: [(p["name"], p.get("appProtocol")) for p in d["spec"]["ports"]] for d in bundled if d["kind"] == "Service"}
+    assert spoken == {
+        "kaeso-gateway": [("http", None)],
+        "kaeso-gateway-metrics": [("metrics", "http")],
+        "kaeso-console": [("http", None)],
+        "kaeso-postgres": [("postgres", "tcp")],
+        "kaeso-clickhouse": [("clickhouse", "http")],
+        "kaeso-valkey": [("valkey", "tcp")],
+    }
 
 
 def test_the_chart_makes_master_keys_the_gateway_reads_and_keeps_them(default):
@@ -453,6 +498,7 @@ def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
         "--set", "httpRoute.enabled=true",
         "--set", "httpRoute.parentRefs[0].name=public",
         "--set", "networkPolicy.enabled=true",
+        "--set", "migrations.serviceAccount.create=true",
         "--set-json", 'gateway.config={"upstream":{"request_timeout":"900s"}}',
     ]
     mixes = [(f"mix-{'-'.join(sorted(m.values[0])) or 'none'}", mix(*m.values)) for m in MIXES if not m.values[1]]

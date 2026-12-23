@@ -37,7 +37,7 @@ flowchart LR
 | Gateway-Deployment und -Service | Das Image `kaeso-gateway`, 2 Replikate, bereit über `/readyz` und lebendig über `/healthz` auf Port 8080. Es läuft als Nicht-Root-Benutzer mit schreibgeschütztem Root-Dateisystem, ohne Capabilities und ohne Rechteausweitung, wie das Compose-Paket es betreibt |
 | Metrik-Service | Nur Port 9100, sodass kein Ingress und keine Route je die Metriken erreicht. Ein `ServiceMonitor` für den Prometheus Operator ist optional |
 | Konsolen-Deployment und -Service | Das Image `kaeso-console` auf Port 3000, schreibgeschützt, mit Arbeitsverzeichnissen für Caddy |
-| Migrations-Job | `kaeso-instance migrate` als Helm-Hook, bevor eine Installation oder ein Upgrade die Gateways erreicht, damit sie nie nebeneinander migrieren, oder danach, wenn sie ein mitgeliefertes PostgreSQL oder ClickHouse startet |
+| Migrations-Job | `kaeso-instance migrate` als Helm-Hook, bevor eine Installation oder ein Upgrade die Gateways erreicht, damit sie nie nebeneinander migrieren, oder danach, wenn sie ein mitgeliefertes PostgreSQL oder ClickHouse startet. Er wartet bis zu einer Minute auf den Start von jedem |
 | Ingress oder HTTPRoute | Die APIs zum Gateway und jeder andere Pfad zur Konsole, auf einem Host |
 | PodDisruptionBudgets, HorizontalPodAutoscaler | Höchstens ein Gateway und eine Konsole gleichzeitig nicht verfügbar; Gateways nach CPU zu skalieren ist optional |
 | Secret `<release>-generated` | Die Master-Keys, die das Chart erzeugt hat, und die Passwörter der mitgelieferten Datenspeicher |
@@ -174,6 +174,75 @@ Das Chart setzt `KAESO_UPDATES_INSTALLED_WITH` auf `helm`, sodass die Seite **Up
 
 `gateway.replicaCount` setzt die Zahl der Gateways, oder `gateway.autoscaling.enabled` skaliert sie nach CPU zwischen `minReplicas` und `maxReplicas`. Rollouts starten ein neues Gateway, bevor ein altes stoppt. Ein stoppendes Gateway nimmt für `gateway.preStopSeconds` weiter Verbindungen an, während der Service es austrägt, und beendet dann seine Streams innerhalb von `gateway.terminationGracePeriodSeconds`, 75 Sekunden ([Skalierung](../scaling.md)).
 
+## Service Mesh
+
+In einem Mesh wie Istio oder Linkerd entscheidet eine Richtlinie, welcher Pod welchen erreicht. Zwei Dinge brauchen Aufmerksamkeit: die Identität des Migrations-Jobs und ein Sidecar, der mit dem Job endet.
+
+Standardmäßig läuft der Job unter dem Service-Account `default` des Namespace, denn der des Gateways besteht bei der ersten Installation noch nicht. Eine Richtlinie, die nur den Account des Gateways zulässt, weist den Job dann ab, oft mit `RBAC: access denied`. Geben Sie dem Job einen eigenen Account, `<release>-migrate`, den das Chart vor dem Job anlegt und danach entfernt:
+
+```yaml title="values.yaml"
+migrations:
+  serviceAccount:
+    create: true
+```
+
+Diese Istio-Richtlinien weisen im Namespace `kaeso` alles ab, was das Release `kaeso` nicht braucht. Das Gateway und der Job erreichen die mitgelieferten Datenspeicher, der Ingress-Controller im Namespace `ingress` erreicht das Gateway und die Konsole, und Prometheus in `monitoring` erreicht die Metriken:
+
+```yaml title="policies.yaml"
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-nothing
+  namespace: kaeso
+spec: {}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: kaeso
+  namespace: kaeso
+spec:
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/kaeso/sa/kaeso
+              - cluster.local/ns/kaeso/sa/kaeso-migrate
+      to:
+        - operation:
+            ports: ["5432", "6379", "8123"]
+    - from:
+        - source:
+            namespaces: [ingress]
+      to:
+        - operation:
+            ports: ["3000", "8080"]
+    - from:
+        - source:
+            namespaces: [monitoring]
+      to:
+        - operation:
+            ports: ["9100"]
+```
+
+Ein Job endet, sobald seine Container beendet sind. Istio ab 1.27 und Linkerd ab 2.20 betreiben ihren Proxy als nativen Sidecar, den Kubernetes mit dem Job beendet. Fordern Sie ihn in älteren Versionen an: mit dieser Annotation für Istio 1.24 bis 1.26 oder mit `config.alpha.linkerd.io/proxy-enable-native-sidecar: "true"` für Linkerd 2.15 bis 2.19.
+
+```yaml title="values.yaml"
+migrations:
+  podAnnotations:
+    sidecar.istio.io/nativeSidecar: "true"
+```
+
+In einem noch älteren Mesh setzen Sie `migrations.enabled` auf false: Dann migriert jedes Gateway beim Start, mit dem Account des Gateways. `migrations.podLabels` nimmt Labels auf, die ein Mesh liest, etwa `sidecar.istio.io/inject: "false"`, um den Job herauszuhalten.
+
+Lassen Sie `networkPolicy.enabled` aus, wenn die Datenspeicher Sidecars haben. Mit diesen NetworkPolicies baut ein Datenspeicher keine Verbindung auf, und ein Sidecar braucht eine zu seiner Control Plane.
+
+Scheitert der Job weiterhin, sagt sein Log, wer abgelehnt hat ([etwas anderes antwortet anstelle von ClickHouse](../troubleshooting.md#etwas-anderes-antwortet-anstelle-von-clickhouse)):
+
+```bash
+kubectl --namespace kaeso logs job/kaeso-migrate --container migrate
+```
+
 ## Nutzungs-Spool
 
 Jedes Gateway protokolliert die Nutzung, die es noch nicht nach PostgreSQL geschrieben hat, in seinem [Nutzungs-Spool](../configuration.md#nutzungs-spool), eingebunden unter `/var/lib/kaeso/spool`, sodass ein Gateway-Container, den der Kernel wegen Speichermangels beendet, höchstens die Nutzung seiner letzten 50 Millisekunden verliert. Standardmäßig ist das ein `emptyDir`, das einen Gateway-Container überdauert, der in seinem Pod neu startet, aber keinen Pod, den ein Rollout ersetzt. Um ihn über Rollouts hinweg zu behalten, legen Sie einen ReadWriteMany-PersistentVolumeClaim an, den jedes Gateway einbindet, und nennen Sie ihn:
@@ -206,7 +275,7 @@ Der Migrations-Job läuft zuerst, einmal, außer das Upgrade startet einen mitge
 
 ## Was geprüft wurde
 
-CI rendert das Chart mit seinen Standardwerten, mit den mitgelieferten Datenspeichern und mit jeder Mischung aus mitgelieferten und eigenen Datenspeichern und prüft die Manifeste gegen die Schemas von Kubernetes. Auf einem kind-Cluster installiert es das Chart mit den mitgelieferten Datenspeichern und den Images der Änderung, öffnet den Einrichtungslink, schickt eine Anfrage an einen Mock-Anbieter und findet sie im Anfrageprotokoll, upgradet dann, während Anfragen weiterlaufen, und prüft, dass keine scheiterte. Mit eingeschalteten NetworkPolicies prüft es, dass ein Pod mit den Labels des Gateways jeden mitgelieferten Datenspeicher erreicht und einer mit denen der Migration PostgreSQL und ClickHouse, während ein Pod ohne diese Labels oder mit ihnen in einem anderen Namespace keinen erreicht. Danach stellt es Valkey auf ein eigenes um und prüft, dass die anderen Datenspeicher ihre Daten und Passwörter behalten haben, schaltet das mitgelieferte ClickHouse aus und wieder ein und findet darin die früheren Anfragen. Eine zweite Installation liefert nur Valkey mit, mit seiner NetworkPolicy, in einem Namespace, der den Pod Security Standard „restricted“ durchsetzt, und bedient eine Anfrage mit eigenem PostgreSQL und ClickHouse (`e2e/kubernetes`). Auf einem verwalteten Cluster wie EKS, GKE oder AKS wurde das Chart noch nicht installiert.
+CI rendert das Chart mit seinen Standardwerten, mit den mitgelieferten Datenspeichern und mit jeder Mischung aus mitgelieferten und eigenen Datenspeichern und prüft die Manifeste gegen die Schemas von Kubernetes. Auf einem kind-Cluster installiert es das Chart mit den mitgelieferten Datenspeichern und den Images der Änderung, öffnet den Einrichtungslink, schickt eine Anfrage an einen Mock-Anbieter und findet sie im Anfrageprotokoll, upgradet dann, während Anfragen weiterlaufen, und prüft, dass keine scheiterte. Mit eingeschalteten NetworkPolicies prüft es, dass ein Pod mit den Labels des Gateways jeden mitgelieferten Datenspeicher erreicht und einer mit denen der Migration PostgreSQL und ClickHouse, während ein Pod ohne diese Labels oder mit ihnen in einem anderen Namespace keinen erreicht. Danach stellt es Valkey auf ein eigenes um und prüft, dass die anderen Datenspeicher ihre Daten und Passwörter behalten haben, schaltet das mitgelieferte ClickHouse aus und wieder ein und findet darin die früheren Anfragen. Eine zweite Installation liefert nur Valkey mit, mit seiner NetworkPolicy, in einem Namespace, der den Pod Security Standard „restricted“ durchsetzt, und bedient eine Anfrage mit eigenem PostgreSQL und ClickHouse (`e2e/kubernetes`). Ihre Migration läuft unter einem eigenen Service-Account. Eine dritte Installation startet den Migrations-Job, bevor die Datenspeicher bereit sind, auf einem ClickHouse-Volume, dessen erster Start unterbrochen wurde, und bedient und protokolliert eine Anfrage. Die Richtlinien unter [Service Mesh](#service-mesh) wurden von Hand mit Istio 1.32 auf einem kind-Cluster ausprobiert. Auf einem verwalteten Cluster wie EKS, GKE oder AKS wurde das Chart noch nicht installiert.
 
 ## Nächste Schritte
 

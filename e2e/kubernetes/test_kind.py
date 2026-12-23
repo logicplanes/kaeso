@@ -2,17 +2,20 @@
 the setup link, a request to the mock provider that the request log records, which pods reach the
 stores, an upgrade that keeps serving, and one that switches a store to one of your own. Then a second
 install that bundles only Valkey, with its NetworkPolicy, in a namespace that enforces the restricted
-Pod Security Standard.
+Pod Security Standard, and whose migration has a service account of its own. And a third whose migration
+starts before the stores do, on a ClickHouse volume whose first start was interrupted.
 
 Runs against the cluster of kubectl's current context, with the images CI built loaded into it
 (`kind load docker-image`). Set KAESO_TEST_KIND=1 to run it."""
 
 import base64
+import contextlib
 import json
 import os
 import re
 import socket
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -28,6 +31,7 @@ CHART = ROOT / "deploy" / "helm" / "kaeso"
 NAMESPACE = "kaeso"
 STORES_NAMESPACE = "stores"
 RESTRICTED = "kaeso-restricted"
+INTERRUPTED = "kaeso-interrupted"
 SETUP_LINK = re.compile(r"(\S+)#token=(\S+)")
 # kind keeps a loaded image under Docker Hub's library name.
 REGISTRY = "docker.io/library"
@@ -246,7 +250,43 @@ def ready_gateway(namespace: str, release: str) -> str | None:
     return None
 
 
-def installed(release: str, namespace: str, values: list[str]):
+class Migration:
+    """What the migration Job's pods were and said; the Job is gone once it succeeded."""
+
+    def __init__(self, namespace: str):
+        self.namespace = namespace
+        self.pods: dict[str, dict] = {}
+        self.logs: dict[str, str] = {}
+        self.over = threading.Event()
+        self.watching = threading.Thread(target=self.watch)
+
+    def watch(self) -> None:
+        selector = "app.kubernetes.io/component=migrate"
+        while not self.over.is_set():
+            r = subprocess.run(
+                ["kubectl", "--namespace", self.namespace, "get", "pods", "-l", selector, "-o", "json"], capture_output=True, text=True
+            )
+            for pod in json.loads(r.stdout or "{}").get("items", []):
+                name = pod["metadata"]["name"]
+                self.pods[name] = pod
+                r = subprocess.run(["kubectl", "--namespace", self.namespace, "logs", "--container", "migrate", name], capture_output=True, text=True)
+                if len(r.stdout) > len(self.logs.get(name, "")):
+                    self.logs[name] = r.stdout
+            self.over.wait(0.5)
+
+
+@contextlib.contextmanager
+def following_the_migration(namespace: str):
+    migration = Migration(namespace)
+    migration.watching.start()
+    try:
+        yield migration
+    finally:
+        migration.over.set()
+        migration.watching.join()
+
+
+def installed(release: str, namespace: str, values: list[str], migration: Migration | None = None, wait: bool = True):
     port = int(next(v.split(":")[-1] for v in values if v.startswith("publicUrl=")))
     url = f"http://localhost:{port}"
     forwards: list[subprocess.Popen] = []
@@ -275,7 +315,7 @@ def installed(release: str, namespace: str, values: list[str]):
 
     try:
         try:
-            done = run("helm", "install", release, str(CHART), "--namespace", namespace, "--wait", "--timeout", "10m", *values)
+            done = run("helm", "install", release, str(CHART), "--namespace", namespace, *(["--wait"] if wait else []), "--timeout", "10m", *values)
         except subprocess.CalledProcessError as e:
             raise AssertionError(f"helm install failed: {e.stderr}\n{diagnose(namespace)}") from e
         forward()
@@ -284,6 +324,7 @@ def installed(release: str, namespace: str, values: list[str]):
             "values": values,
             "notes": done.stdout,
             "warnings": done.stderr,
+            "migration": migration,
             "release": release,
             "namespace": namespace,
             "forward": forward,
@@ -530,8 +571,10 @@ def restricted(own_stores):
         "--set", "gateway.replicaCount=1",
         "--set", "console.replicaCount=1",
         "--set", "networkPolicy.enabled=true",
+        "--set", "migrations.serviceAccount.create=true",
     ]
-    yield from installed("kaeso-mixed", RESTRICTED, values)
+    with following_the_migration(RESTRICTED) as migration:
+        yield from installed("kaeso-mixed", RESTRICTED, values, migration)
 
 
 def test_an_install_that_bundles_only_valkey_runs_under_the_restricted_pod_security_standard(restricted):
@@ -545,3 +588,88 @@ def test_an_install_with_your_own_postgres_and_clickhouse_serves_and_records_a_r
     key = set_up(restricted)
     ask(restricted, key)
     poll(lambda: logged(restricted) >= 1, "the request in your own ClickHouse", seconds=60)
+
+
+def test_the_migration_runs_first_as_an_account_of_its_own(restricted):
+    migration = restricted["migration"]
+    assert {p["spec"]["serviceAccountName"] for p in migration.pods.values()} == {"kaeso-mixed-migrate"}
+    assert "serviceaccount/kaeso-mixed-migrate" not in kinds(RESTRICTED, "serviceaccounts"), "it left with the Job"
+
+
+# The image makes the database on its first start only, which it knows by the server's own folder. A
+# pod stopped after the server made that and before the image made the database never gets one from it.
+INTERRUPTED_START = """
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-kaeso-early-clickhouse-0
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: interrupted
+spec:
+  restartPolicy: Never
+  containers:
+    - name: clickhouse
+      image: %(image)s
+      command:
+        - sh
+        - -c
+        - |
+          clickhouse-server --config-file=/etc/clickhouse-server/config.xml &
+          until [ -d /var/lib/clickhouse/data ]; do sleep 0.1; done
+          kill -KILL $!
+      volumeMounts:
+        - {name: data, mountPath: /var/lib/clickhouse}
+  volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: data-kaeso-early-clickhouse-0}
+"""
+
+
+@pytest.fixture(scope="module")
+def interrupted(own_stores):
+    port = free_port()
+    run("kubectl", "create", "namespace", INTERRUPTED)
+    image = yaml.safe_load((CHART / "values.yaml").read_text())["bundled"]["clickhouse"]["image"]
+    kubectl("apply", "-f", "-", namespace=INTERRUPTED, input=INTERRUPTED_START % {"image": image})
+    kubectl("wait", "--for=jsonpath={.status.phase}=Succeeded", "pod/interrupted", "--timeout=180s", namespace=INTERRUPTED)
+    kubectl("delete", "pod/interrupted", namespace=INTERRUPTED)
+    values = [
+        *base_values(f"http://localhost:{port}"),
+        "--set", "bundled.enabled=true",
+        "--set", "gateway.replicaCount=1",
+        "--set", "console.replicaCount=1",
+    ]
+    # Without --wait, Helm starts the migration beside the stores instead of after they are ready.
+    with following_the_migration(INTERRUPTED) as migration:
+        yield from installed("kaeso-early", INTERRUPTED, values, migration, wait=False)
+
+
+def test_a_migration_that_starts_before_the_stores_finishes_and_makes_the_database(interrupted):
+    said = "\n".join(interrupted["migration"].logs.values())
+    server = kubectl("logs", "statefulset/kaeso-early-clickhouse", namespace=INTERRUPTED).stdout
+    assert "Skipping initialization" in server, "the image took the volume for one with a database"
+    assert len(interrupted["migration"].pods) == 1, said
+    assert "is not reachable yet; retrying" in said, "it was there before the stores"
+    assert "usage spool" not in said and "names no setting" not in said, said
+    password = generated(INTERRUPTED, "kaeso-early-generated")["clickhouse-password"]
+
+    def ask_clickhouse(sql: str) -> str:
+        client = ["clickhouse-client", "--user", "kaeso", "--password", password, "--query", sql]
+        return kubectl("exec", "statefulset/kaeso-early-clickhouse", "--", *client, namespace=INTERRUPTED).stdout
+
+    assert ask_clickhouse("SELECT count() > 0 FROM kaeso.kaeso_migrations").strip() == "1"
+    assert "ACCESS MANAGEMENT" not in ask_clickhouse("SHOW GRANTS"), "the user manages no users or rights"
+
+
+def test_an_install_after_an_interrupted_first_start_serves_and_records_a_request(interrupted):
+    key = set_up(interrupted)
+    ask(interrupted, key)
+    poll(lambda: logged(interrupted) >= 1, "the request in the bundled ClickHouse", seconds=60)
+    log = kubectl("logs", "deployment/kaeso-early-gateway", namespace=INTERRUPTED).stdout
+    assert "names no setting" not in log, log

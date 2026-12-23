@@ -119,6 +119,16 @@ Entries appear a few seconds after the request. When none appear, ClickHouse isn
 
 Rows wait in the gateway's memory up to `KAESO_LOGS_BUFFER_SIZE`, then Kaeso drops the oldest.
 
+## Something else answers for ClickHouse
+
+`kaeso-instance migrate` or the gateway's log says `something between Kaeso and ClickHouse answered in its place`, with the status, the `server` header and the first words of the answer. [`/readyz`](monitoring.md#health-checks) gives the status as `clickhouse_reason`. A proxy, a load balancer or a service mesh answered, and ClickHouse never saw the request, so its users and rights aren't the cause.
+
+1. Check that `KAESO_CLICKHOUSE_URL` is the address of ClickHouse's HTTP interface, port 8123 or, with TLS, 8443.
+2. With `RBAC: access denied` and a server such as `envoy` or `istio-envoy`, a service mesh policy refused the pod. Allow the gateway's and the migration Job's service accounts ([service mesh](platforms/kubernetes.md#service-mesh)).
+3. With 502, 503 or 504, the proxy doesn't reach ClickHouse. Kaeso keeps trying; check that ClickHouse runs.
+
+When ClickHouse itself refuses for want of a right, the message names the right and the `GRANT` statement to run instead ([use your own ClickHouse](installation.md#use-your-own-clickhouse)).
+
 ## Kaeso cannot reach its database
 
 The console and the Platform API answer 503 with "Kaeso cannot reach its database right now; try again shortly." PostgreSQL is down or refuses connections, and [`/readyz`](monitoring.md#health-checks) answers `not_ready`.

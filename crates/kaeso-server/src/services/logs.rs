@@ -734,6 +734,10 @@ pub fn spawn_writer(state: AppState, draining: CancellationToken, stop: Cancella
                     Ok(n) if n >= state.config.logs.flush_rows as usize => continue,
                     Ok(_) => break,
                     Err(e) => {
+                        let e = match &state.clickhouse {
+                            Some(clickhouse) => clickhouse.explain(e).await,
+                            None => e,
+                        };
                         tracing::warn!(error = %e, rows = state.logs.len(), "cannot write request logs; keeping them in memory");
                         tokio::select! {
                             () = stop.cancelled() => return,

@@ -5,6 +5,7 @@ use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::get;
+use kaeso_store::StoreError;
 use serde::Serialize;
 
 use crate::state::AppState;
@@ -30,6 +31,9 @@ pub struct Readiness {
     pub postgres: &'static str,
     pub valkey: &'static str,
     pub clickhouse: &'static str,
+    /// Why ClickHouse is down, when something else answers at its address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clickhouse_reason: Option<String>,
 }
 
 pub async fn check(state: &AppState) -> Readiness {
@@ -45,7 +49,15 @@ pub async fn check(state: &AppState) -> Readiness {
         tokio::time::timeout(timeout, state.valkey.ping()),
         clickhouse,
     );
-    let up = |r: Result<Result<(), kaeso_store::StoreError>, _>| matches!(r, Ok(Ok(())));
+    // Anyone may ask, so what answered stays in the gateway's log, which names the server.
+    let clickhouse_reason = match &clickhouse {
+        Some(Ok(Err(StoreError::ClickHouseIntercepted(answer)))) => Some(format!(
+            "something between Kaeso and ClickHouse answered {}; the gateway's log says what",
+            answer.status()
+        )),
+        _ => None,
+    };
+    let up = |r: Result<Result<(), StoreError>, _>| matches!(r, Ok(Ok(())));
     let (pg, valkey) = (up(pg), up(valkey));
     let clickhouse =
         clickhouse.map(|r| up(r) && state.clickhouse_migrated() && !state.logs.failing());
@@ -59,6 +71,7 @@ pub async fn check(state: &AppState) -> Readiness {
         postgres: word(pg),
         valkey: word(valkey),
         clickhouse: clickhouse.map_or("off", word),
+        clickhouse_reason,
     }
 }
 
