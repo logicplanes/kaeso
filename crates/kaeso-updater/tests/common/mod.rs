@@ -841,6 +841,16 @@ pub struct Release {
 #[derive(Default)]
 pub struct Releases {
     pub by_version: HashMap<String, Release>,
+    pub index: Index,
+}
+
+/// What the registry answers when it is asked for an image's index.
+#[derive(Clone, Copy, Default)]
+pub enum Index {
+    #[default]
+    Right,
+    Missing,
+    Another,
 }
 
 impl Releases {
@@ -921,7 +931,11 @@ async fn release_server(
             .into_iter()
             .find(|s| s.as_str() == service)
             .unwrap();
-        return index_of(service).into_response();
+        return match r.lock().unwrap().index {
+            Index::Right => index_of(service).into_response(),
+            Index::Missing => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            Index::Another => "{}".into_response(),
+        };
     }
     StatusCode::NOT_FOUND.into_response()
 }
@@ -929,14 +943,23 @@ async fn release_server(
 #[derive(Default)]
 pub struct Verifier {
     pub reject: Option<String>,
+    /// What the check answers once it has answered this many subjects.
+    pub fails_after: Option<(usize, fn() -> VerifyError)>,
     pub seen: Mutex<Vec<String>>,
 }
 
 impl Verify for Verifier {
     fn verify<'a>(&'a self, subject: Subject<'a>) -> BoxFuture<'a, Result<(), VerifyError>> {
         Box::pin(async move {
-            self.seen.lock().unwrap().push(subject.name.to_owned());
+            let before = {
+                let mut seen = self.seen.lock().unwrap();
+                seen.push(subject.name.to_owned());
+                seen.len() - 1
+            };
             assert_eq!(subject.commit, COMMIT);
+            if let Some((_, error)) = self.fails_after.filter(|(after, _)| before >= *after) {
+                return Err(error());
+            }
             if self.reject.as_deref() == Some(subject.name) {
                 return Err(VerifyError::Untrusted {
                     name: subject.name.to_owned(),

@@ -1495,6 +1495,215 @@ expression: outcomes
     },
     "path": "/v1beta/models/accounts%2Ffireworks%2Fmodels%2Fkimi-k3:generateContent"
   },
+  "providers/hetzner/recorded-cache-read": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Say hi."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 20,
+        "thinkingConfig": {
+          "thinkingBudget": 0
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. "
+          }
+        ]
+      }
+    },
+    "path": "/v1beta/models/Aleph-Alpha%2FBienenelfe-1:generateContent"
+  },
+  "providers/hetzner/recorded-cache-write": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Say hi."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 20,
+        "thinkingConfig": {
+          "thinkingBudget": 0
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. "
+          }
+        ]
+      }
+    },
+    "path": "/v1beta/models/Aleph-Alpha%2FBienenelfe-1:generateContent"
+  },
+  "providers/hetzner/recorded-image": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "inlineData": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeUlEQVR4nO3PQQkAMAzAwIqof2UTMxF7HINABFzm7H7dcEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFj12qxUDxeFqrFAAAAABJRU5ErkJggg==",
+                "mimeType": "image/png"
+              }
+            },
+            {
+              "text": "Colour? One word."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 60,
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      }
+    },
+    "path": "/v1beta/models/zai-org%2FGLM-5.3-Flash:generateContent"
+  },
+  "providers/hetzner/recorded-thinking": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Is 91 prime? One word."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 200,
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      }
+    },
+    "path": "/v1beta/models/Qwen%2FQwen4-35B-A3B:generateContent"
+  },
+  "providers/hetzner/recorded-thinking-stream": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Say hi in three words."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 80,
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      }
+    },
+    "path": "/v1beta/models/Qwen%2FQwen4-35B-A3B:streamGenerateContent?alt=sse"
+  },
+  "providers/hetzner/recorded-tool-use": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What's the weather in Berlin?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 80,
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Current weather in a city",
+              "name": "get_weather",
+              "parametersJsonSchema": {
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/zai-org%2FGLM-5.3-Flash:generateContent"
+  },
+  "providers/hetzner/recorded-tool-use-stream": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What's the weather in Berlin?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 80,
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Current weather in a city",
+              "name": "get_weather",
+              "parametersJsonSchema": {
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/zai-org%2FGLM-5.3-Flash:streamGenerateContent?alt=sse"
+  },
   "providers/huggingface/count-stream": {
     "body": {
       "contents": [

@@ -1,0 +1,91 @@
+{
+  "id": "resp_0000000000000001",
+  "status": "completed",
+  "output": [
+    {
+      "type": "function_call",
+      "arguments": "{\"city\": \"Berlin\"}",
+      "call_id": "chatcmpl-tool-0000000000000001",
+      "name": "get_weather",
+      "id": "fc_0000000000000001",
+      "status": "completed"
+    }
+  ],
+  "model": "zai-org/GLM-5.3-Flash",
+  "service_tier": "auto",
+  "usage": {
+    "input_tokens": 161,
+    "output_tokens": 12,
+    "input_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "input_tokens_per_turn": [],
+      "cached_tokens_per_turn": []
+    },
+    "output_tokens_details": {
+      "reasoning_tokens": 0,
+      "tool_output_tokens": 0,
+      "output_tokens_per_turn": [],
+      "tool_output_tokens_per_turn": []
+    },
+    "total_tokens": 173
+  },
+  "created_at": 1797984000,
+  "incomplete_details": null,
+  "instructions": null,
+  "metadata": null,
+  "object": "response",
+  "parallel_tool_calls": true,
+  "temperature": 1.0,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "name": "get_weather",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ]
+      },
+      "strict": null,
+      "type": "function",
+      "allowed_callers": null,
+      "async": null,
+      "defer_loading": null,
+      "description": "Current weather in a city",
+      "output_schema": null
+    }
+  ],
+  "top_p": 0.95,
+  "background": false,
+  "max_output_tokens": 80,
+  "max_tool_calls": null,
+  "previous_response_id": null,
+  "prompt": null,
+  "prompt_cache_options": null,
+  "prompt_cache_key": null,
+  "prompt_cache_retention": null,
+  "reasoning": {
+    "context": null,
+    "effort": "low",
+    "generate_summary": null,
+    "mode": null,
+    "summary": null
+  },
+  "safety_identifier": null,
+  "text": null,
+  "top_logprobs": null,
+  "truncation": "disabled",
+  "user": null,
+  "presence_penalty": 0.0,
+  "frequency_penalty": 0.0,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "input_messages": null,
+  "output_messages": null
+}

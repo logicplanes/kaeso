@@ -1,0 +1,7 @@
+{
+  "type": "error",
+  "error": {
+    "type": "invalid_request_error",
+    "message": "{\"error\":{\"message\":\"1 validation error:\\n  {'type': 'missing', 'loc': 'body.tools.0.input_schema', 'msg': 'Field required', 'input': '<dict of 2 items>'}\",\"type\":\"Bad Request\",\"param\":\"body.tools.0.input_schema\",\"code\":400}}"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "model": "Aleph-Alpha/Bienenelfe-1",
+  "max_tokens": 20,
+  "thinking": {
+    "type": "disabled"
+  },
+  "system": "You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. ",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Say hi."
+    }
+  ]
+}

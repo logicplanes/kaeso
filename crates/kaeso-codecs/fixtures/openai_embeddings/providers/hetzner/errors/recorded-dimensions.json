@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "Model 'BAAI/bge-m3' does not support Matryoshka embeddings; dimensions must be unset (received dimensions=256).",
+    "type": "BadRequestError",
+    "param": null,
+    "code": 400
+  }
+}

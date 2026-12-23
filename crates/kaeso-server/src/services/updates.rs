@@ -333,7 +333,7 @@ async fn fetch_page(
     let mut req = client
         .get(url)
         .header(ACCEPT, "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28");
+        .header("X-GitHub-Api-Version", "2026-03-10");
     if let Some(tag) = etag {
         req = req.header(IF_NONE_MATCH, tag);
     }
@@ -1060,7 +1060,7 @@ pub async fn reconcile(state: &AppState, job: JobRow) -> Result<JobRow, StoreErr
                 &Outcome {
                     state: remote.state,
                     step: remote.step.as_str(),
-                    reason: remote.reason,
+                    reason: remote.why(),
                     detail: remote.detail.as_deref(),
                 },
             )
