@@ -68,6 +68,7 @@ async fn clickhouse_down_is_degraded_and_valkey_down_is_not_ready() {
         (status, body["status"].as_str()),
         (StatusCode::OK, Some("degraded"))
     );
+    assert!(body.get("clickhouse_reason").is_none(), "{body}");
 
     let vk_down = common::state_with(&s, &[("KAESO_VALKEY_URL", "redis://127.0.0.1:1")]).await;
     let (status, body, _) = get_json(kaeso_server::app::router(vk_down), "/readyz").await;
@@ -75,6 +76,36 @@ async fn clickhouse_down_is_degraded_and_valkey_down_is_not_ready() {
     assert_eq!(body["status"], "not_ready");
     assert_eq!(body["valkey"], "down");
     assert_eq!(body["postgres"], "ok");
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn readiness_says_when_something_else_answers_for_clickhouse() {
+    let s = TestServices::start().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let mesh = axum::Router::new().fallback(|| async {
+        (
+            StatusCode::FORBIDDEN,
+            [("server", "istio-envoy")],
+            "RBAC: access denied",
+        )
+    });
+    tokio::spawn(async move { axum::serve(listener, mesh).await });
+    let url = format!("http://kaeso:kaeso@127.0.0.1:{port}");
+    let state = common::state_with(&s, &[("KAESO_CLICKHOUSE_URL", &url)]).await;
+    let (status, body, _) = get_json(kaeso_server::app::router(state), "/readyz").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "status": "degraded",
+            "postgres": "ok",
+            "valkey": "ok",
+            "clickhouse": "down",
+            "clickhouse_reason": "something between Kaeso and ClickHouse answered 403 Forbidden; the gateway's log says what",
+        })
+    );
     s.cleanup().await;
 }
 
@@ -355,6 +386,96 @@ async fn shutdown_sends_the_emails_still_queued() {
         .await
         .unwrap();
     assert_eq!(mail.to("owner@example.com").len(), 1);
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_start_told_to_stop_finishes_its_migrations_but_waits_for_nobody_elses() {
+    use kaeso_server::serve::{Overrides, ServeError, prepare_until};
+    use kaeso_store::pg;
+    use secrecy::ExposeSecret as _;
+    let s = TestServices::start().await;
+    let empty = format!("{}_empty", s.name());
+    let url = s.pg_url.expose_secret().replace(s.name(), &empty);
+    assert_ne!(url, s.pg_url.expose_secret());
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE \"{empty}\"")))
+        .execute(&s.pg)
+        .await
+        .unwrap();
+    let pool = sqlx::PgPool::connect(&url).await.unwrap();
+    let start = |stop: &tokio_util::sync::CancellationToken| {
+        let config = common::config(&s, &[("KAESO_POSTGRES_URL", &url)]);
+        let stop = stop.clone();
+        tokio::spawn(async move { prepare_until(config, Overrides::default(), &stop).await })
+    };
+    let waits = async |kind: &'static str| {
+        common::eventually("the start waits for a lock", || async {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype = $1 \
+                 AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+            )
+            .bind(kind)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            waiting > 0
+        })
+        .await;
+    };
+    let soon = std::time::Duration::from_secs(10);
+
+    // Another gateway migrates.
+    let other = pg::migration_turn(&pool).await.unwrap();
+    let stop = tokio_util::sync::CancellationToken::new();
+    let started = start(&stop);
+    waits("advisory").await;
+    stop.cancel();
+    let ended = tokio::time::timeout(soon, started)
+        .await
+        .expect("it doesn't wait for the other gateway")
+        .unwrap();
+    assert!(matches!(ended, Err(ServeError::Stopped)));
+    drop(other);
+
+    // It migrates itself: every migration waits for this table.
+    sqlx::query(
+        "CREATE TABLE _sqlx_migrations (version BIGINT PRIMARY KEY, description TEXT NOT NULL, \
+         installed_on TIMESTAMPTZ NOT NULL DEFAULT now(), success BOOLEAN NOT NULL, \
+         checksum BYTEA NOT NULL, execution_time BIGINT NOT NULL)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut held = pool.begin().await.unwrap();
+    sqlx::query("LOCK TABLE _sqlx_migrations IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let stop = tokio_util::sync::CancellationToken::new();
+    let started = start(&stop);
+    waits("relation").await;
+    stop.cancel();
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!started.is_finished(), "its migrations are never cut short");
+    held.commit().await.unwrap();
+    let ended = tokio::time::timeout(soon, started)
+        .await
+        .expect("it ends right after its migrations")
+        .unwrap();
+    assert!(matches!(ended, Err(ServeError::Stopped)));
+    let ran: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations WHERE success")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(usize::try_from(ran).unwrap(), pg::MIGRATOR.iter().count());
+
+    pool.close().await;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE \"{empty}\" WITH (FORCE)"
+    )))
+    .execute(&s.pg)
+    .await
+    .unwrap();
     s.cleanup().await;
 }
 

@@ -180,7 +180,7 @@ fn message(body: &[u8]) -> String {
         .unwrap_or_default()
 }
 
-async fn call(
+pub(crate) async fn call(
     addr: SocketAddr,
     (key, path, body): (&str, &str, &Bytes),
     conn: &mut Option<Conn>,

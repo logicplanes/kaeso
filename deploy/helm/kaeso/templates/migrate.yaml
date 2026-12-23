@@ -21,6 +21,31 @@ as `helm upgrade --dry-run`, shows the usual pre-upgrade.
 {{- end }}
 {{- end }}
 {{- $hook := printf "%s,%s" (ternary "post-install" "pre-install" (not (empty $waits))) (ternary "post-upgrade" "pre-upgrade" $created) }}
+{{- $account := .Values.migrations.serviceAccount }}
+{{- $accountName := $account.name }}
+{{- if $account.create }}
+{{- $accountName = default (printf "%s-migrate" $fullname) $account.name }}
+{{- /* The hook replaces the account and removes it with the Job, so it must be nobody else's. */}}
+{{- if has $accountName (list "default" (include "kaeso.serviceAccountName" .)) }}
+{{- fail (printf "migrations.serviceAccount.name (%s) is an account other pods run as: name another, or leave it empty" $accountName) }}
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $accountName }}
+  labels:
+    {{- include "kaeso.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    {{- with $account.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    helm.sh/hook: {{ $hook }}
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+automountServiceAccountToken: false
+---
+{{- end }}
 {{- if .Values.gateway.config }}
 apiVersion: v1
 kind: ConfigMap
@@ -56,9 +81,19 @@ spec:
     metadata:
       labels:
         {{- include "kaeso.selector" (dict "root" . "component" "migrate") | nindent 8 }}
+        {{- with .Values.migrations.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.migrations.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
       restartPolicy: OnFailure
       # The release's service account doesn't exist yet before an install; migrating needs none.
+      {{- with $accountName }}
+      serviceAccountName: {{ . }}
+      {{- end }}
       automountServiceAccountToken: false
       {{- with .Values.image.pullSecrets }}
       imagePullSecrets:

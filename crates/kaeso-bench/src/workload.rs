@@ -16,7 +16,9 @@ use tokio::task::JoinSet;
 
 use crate::agent;
 use crate::client::{Call, Conn, connect, read_all};
-use crate::harness::{AGENT_MODEL, Gateway, Platform, Program, Settings, portal, text};
+use crate::harness::{
+    AGENT_MODEL, Gateway, Platform, Program, ProviderRuntime, Settings, portal, text,
+};
 use crate::{Result, fail};
 
 const CLAUDE: &str = "claude-haiku-4-5";
@@ -188,7 +190,7 @@ pub(crate) struct Workload {
     platform: Platform,
     project: String,
     request_logs: bool,
-    provider_runtime: tokio::runtime::Runtime,
+    provider_runtime: ProviderRuntime,
     services: TestServices,
     mcp: MockMcp,
     guardrail: MockGuardrail,
@@ -203,22 +205,19 @@ pub(crate) struct Setup {
 impl Workload {
     pub(crate) async fn start(program: Program, setup: Setup, out: &Path) -> Result<Workload> {
         std::fs::create_dir_all(out)?;
-        let services = TestServices::start_always_dropped().await;
-        let provider_runtime = tokio::runtime::Builder::new_multi_thread()
-            .thread_name("mock-provider")
-            .enable_all()
-            .build()?;
+        let services = TestServices::start_unmigrated().await;
+        let provider_runtime = ProviderRuntime::new()?;
         let mut environment = Vec::new();
         let provider = if setup.tls {
             let (provider, certificate) = provider_runtime
-                .spawn(MockProvider::start_with_tls())
+                .spawn(MockProvider::start_with_tls())?
                 .await?;
             let file = std::path::absolute(out.join("provider.pem"))?;
             std::fs::write(&file, certificate)?;
             environment.push(("SSL_CERT_FILE", file.to_string_lossy().into_owned()));
             provider
         } else {
-            provider_runtime.spawn(MockProvider::start()).await?
+            provider_runtime.spawn(MockProvider::start())?.await?
         };
         let (_, port) = provider
             .base_url
@@ -242,9 +241,9 @@ impl Workload {
             spool.to_string_lossy().into_owned(),
         ));
         let mcp = provider_runtime
-            .spawn(MockMcp::start(McpOptions::default()))
+            .spawn(MockMcp::start(McpOptions::default()))?
             .await?;
-        let guardrail = provider_runtime.spawn(MockGuardrail::start()).await?;
+        let guardrail = provider_runtime.spawn(MockGuardrail::start())?.await?;
         let settings = Settings {
             program,
             idle_timeout: Duration::from_secs(30),
@@ -253,9 +252,8 @@ impl Workload {
             environment,
         };
         let log = out.join("gateway.log");
-        let (gateway, token) =
-            Gateway::start(&services, &provider.base_url, &settings, &log).await?;
-        let token = token.ok_or_else(|| fail("the gateway printed no setup link"))?;
+        let gateway = Gateway::start(&services, &provider.base_url, &settings, &log).await?;
+        let token = gateway.setup_token(&settings).await?;
         let mut platform = Platform::set_up(gateway.addr, &token).await?;
         let (project, kinds) = set_up(&mut platform, &mcp.url(), &guardrail.url("/check")).await?;
         let mut workload = Workload {
@@ -343,7 +341,7 @@ impl Workload {
     pub(crate) async fn stop(self) -> Result<()> {
         let stopped = self.gateway.stop().await;
         self.services.cleanup().await;
-        self.provider_runtime.shutdown_background();
+        drop(self.provider_runtime);
         stopped
     }
 }

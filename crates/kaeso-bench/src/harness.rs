@@ -26,6 +26,7 @@ use crate::{Result, fail};
 
 pub(crate) const MODEL: &str = "gpt-4o";
 pub(crate) const AGENT_MODEL: &str = "bench-agent";
+const DETECTORS: [&str; 6] = ["secrets", "email", "phone", "iban", "card", "ip"];
 pub(crate) const LARGE_MODEL: &str = "claude-haiku-4-5";
 const MASTER_KEY: &str = "k1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
 const PASSWORD: &str = "correct horse battery staple";
@@ -55,6 +56,9 @@ pub(crate) struct Gateway {
     child: Child,
     stdin: Option<ChildStdin>,
     terminate: bool,
+    #[cfg(feature = "gateway")]
+    printed_token: Option<String>,
+    environment: Vec<(&'static str, String)>,
     pub(crate) pid: u32,
     pub(crate) addr: SocketAddr,
     metrics: SocketAddr,
@@ -69,15 +73,46 @@ pub(crate) struct Portal {
 pub(crate) struct Install {
     pub(crate) gateway: Gateway,
     pub(crate) mock: MockProvider,
-    mock_runtime: tokio::runtime::Runtime,
+    mock_runtime: ProviderRuntime,
     pub(crate) mock_addr: SocketAddr,
     pub(crate) key: String,
     pub(crate) slow_key: String,
+    pub(crate) masked_key: String,
     pub(crate) portal: Portal,
     _mcp: MockMcp,
     services: TestServices,
     settings: Settings,
     log: PathBuf,
+}
+
+// Tokio panics when a runtime is dropped inside another, which would hide why a start failed.
+pub(crate) struct ProviderRuntime(Option<tokio::runtime::Runtime>);
+
+impl ProviderRuntime {
+    pub(crate) fn new() -> Result<ProviderRuntime> {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .thread_name("mock-provider")
+            .enable_all()
+            .build()?;
+        Ok(ProviderRuntime(Some(runtime)))
+    }
+
+    pub(crate) fn spawn<F>(&self, task: F) -> Result<tokio::task::JoinHandle<F::Output>>
+    where
+        F: Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
+        let runtime = self.0.as_ref().ok_or("the mock provider stopped")?;
+        Ok(runtime.spawn(task))
+    }
+}
+
+impl Drop for ProviderRuntime {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.0.take() {
+            runtime.shutdown_background();
+        }
+    }
 }
 
 fn free_port() -> Result<SocketAddr> {
@@ -86,33 +121,35 @@ fn free_port() -> Result<SocketAddr> {
 
 impl Install {
     pub(crate) async fn start(settings: &Settings, log: &Path) -> Result<Install> {
-        let services = TestServices::start_always_dropped().await;
+        let services = match settings.program {
+            #[cfg(feature = "gateway")]
+            Program::Itself => TestServices::start_always_dropped().await,
+            Program::Binary { .. } => TestServices::start_unmigrated().await,
+        };
         // The mock answers on threads of its own, so the clients' load can't hold up its
         // accept loop: a full listen queue resets the gateway's connections to it.
-        let mock_runtime = tokio::runtime::Builder::new_multi_thread()
-            .thread_name("mock-provider")
-            .enable_all()
-            .build()?;
-        let mock = mock_runtime.spawn(MockProvider::start()).await?;
+        let mock_runtime = ProviderRuntime::new()?;
+        let mock = mock_runtime.spawn(MockProvider::start())?.await?;
         let mock_addr: SocketAddr = mock
             .base_url
             .trim_start_matches("http://")
             .parse()
             .map_err(|_| fail("the mock provider's address"))?;
         let mcp = mock_runtime
-            .spawn(MockMcp::start(McpOptions::default()))
+            .spawn(MockMcp::start(McpOptions::default()))?
             .await?;
-        let (gateway, token) = Gateway::start(&services, &mock.base_url, settings, log).await?;
-        let token = token.ok_or_else(|| fail("the gateway printed no setup link"))?;
-        let (key, slow_key, portal) = set_up(gateway.addr, &token, &mcp.url()).await?;
+        let gateway = Gateway::start(&services, &mock.base_url, settings, log).await?;
+        let token = gateway.setup_token(settings).await?;
+        let keys = set_up(gateway.addr, &token, &mcp.url()).await?;
         Ok(Install {
             gateway,
             mock,
             mock_runtime,
             mock_addr,
-            key,
-            slow_key,
-            portal,
+            key: keys.serving,
+            slow_key: keys.slow,
+            masked_key: keys.masked,
+            portal: keys.portal,
             _mcp: mcp,
             services,
             settings: settings.clone(),
@@ -123,7 +160,7 @@ impl Install {
     // A fresh process for every scenario, so each one's memory starts from the same place
     // instead of what the allocator kept from the one before.
     pub(crate) async fn restart(&mut self) -> Result<()> {
-        let (fresh, _) = Gateway::start(
+        let fresh = Gateway::start(
             &self.services,
             &self.mock.base_url,
             &self.settings,
@@ -142,7 +179,7 @@ impl Install {
         } = self;
         let stopped = gateway.stop().await;
         services.cleanup().await;
-        mock_runtime.shutdown_background();
+        drop(mock_runtime);
         stopped
     }
 }
@@ -251,7 +288,7 @@ impl Gateway {
         mock: &str,
         settings: &Settings,
         log: &Path,
-    ) -> Result<(Gateway, Option<String>)> {
+    ) -> Result<Gateway> {
         let addr = free_port()?;
         let metrics = free_port()?;
         let mut command = match &settings.program {
@@ -302,7 +339,7 @@ impl Gateway {
             .await?;
         let mut lines = BufReader::new(stdout).lines();
         #[cfg(feature = "gateway")]
-        let printed = match settings.program {
+        let printed_token = match settings.program {
             Program::Itself => ready_line(&mut lines, &mut file, log).await?,
             Program::Binary { .. } => None,
         };
@@ -325,17 +362,24 @@ impl Gateway {
             child,
             stdin,
             terminate: matches!(settings.program, Program::Binary { .. }),
+            #[cfg(feature = "gateway")]
+            printed_token,
+            environment,
             pid,
             addr,
             metrics,
         };
         gateway.wait_ready(log).await?;
+        Ok(gateway)
+    }
+
+    pub(crate) async fn setup_token(&self, settings: &Settings) -> Result<String> {
         let token = match &settings.program {
             #[cfg(feature = "gateway")]
-            Program::Itself => printed,
-            Program::Binary { path, .. } => setup_link(path, &environment).await?,
+            Program::Itself => self.printed_token.clone(),
+            Program::Binary { path, .. } => setup_link(path, &self.environment).await?,
         };
-        Ok((gateway, token))
+        token.ok_or_else(|| fail("the gateway printed no setup link"))
     }
 
     async fn wait_ready(&mut self, log: &Path) -> Result<()> {
@@ -515,7 +559,14 @@ pub(crate) fn text(v: &Value, pointer: &str) -> Result<String> {
         .ok_or_else(|| fail(&format!("no {pointer} in {v}")))
 }
 
-async fn set_up(addr: SocketAddr, token: &str, mcp: &str) -> Result<(String, String, Portal)> {
+struct Keys {
+    serving: String,
+    slow: String,
+    masked: String,
+    portal: Portal,
+}
+
+async fn set_up(addr: SocketAddr, token: &str, mcp: &str) -> Result<Keys> {
     let mut p = Platform::set_up(addr, token).await?;
     let org = p.org.clone();
     let project = p
@@ -564,7 +615,50 @@ async fn set_up(addr: SocketAddr, token: &str, mcp: &str) -> Result<(String, Str
     .await?;
     let slow_key = serving_key(&mut p, &org, &slow).await?;
     let portal = portal(&mut p, &org, &project, mcp).await?;
-    Ok((key, slow_key, portal))
+    let masked = masked_key(&mut p, &org).await?;
+    Ok(Keys {
+        serving: key,
+        slow: slow_key,
+        masked,
+        portal,
+    })
+}
+
+// A project like the stalled apps' but for the built-in rules, every detector masking.
+async fn masked_key(p: &mut Platform, org: &str) -> Result<String> {
+    let project = p
+        .call(
+            Method::POST,
+            &format!("orgs/{org}/projects"),
+            Some(json!({ "name": "Built-in rules" })),
+        )
+        .await?;
+    let project = text(&project, "/id")?;
+    p.call(
+        Method::PATCH,
+        &format!("orgs/{org}/projects/{project}/logs/settings"),
+        Some(json!({ "content_logging": false })),
+    )
+    .await?;
+    let detectors: BTreeMap<&str, &str> = DETECTORS.iter().map(|d| (*d, "mask")).collect();
+    let rules = p
+        .call(
+            Method::POST,
+            &format!("orgs/{org}/guardrails"),
+            Some(json!({
+                "kind": "rules",
+                "name": "Every detector",
+                "rules": { "detectors": detectors, "mask_log": true, "restore": true },
+            })),
+        )
+        .await?;
+    p.call(
+        Method::PUT,
+        &format!("orgs/{org}/guardrails/projects"),
+        Some(json!({ "project": project, "guardrails": [text(&rules, "/guardrail/id")?] })),
+    )
+    .await?;
+    serving_key(p, org, &project).await
 }
 
 // A server without sign-in whose read-only tool the portal offers; Kaeso lists the tools in the

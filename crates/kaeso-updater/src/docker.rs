@@ -37,6 +37,13 @@ pub enum DockerError {
     },
 }
 
+impl DockerError {
+    // The object the call names doesn't exist.
+    pub fn is_missing(&self) -> bool {
+        matches!(self, DockerError::Refused { status: 404, .. })
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timeouts {
     pub quick: Duration,

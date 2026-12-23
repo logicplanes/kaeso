@@ -310,7 +310,7 @@ e2e/.venv/bin/pytest -q e2e/install
 e2e/.venv/bin/pytest -q e2e/kubernetes
 ```
 
-这个套件检查 `deploy/helm/kaeso` 中的 Helm chart。`test_chart.py` 用 `helm template` 渲染它，与它所对应的 Compose 安装进行比较，并用 `kubeconform` 检查每个清单；它需要 `helm`，其中那一项测试还需要 `kubeconform`。`test_kind.py` 在 `kubectl` 当前上下文的集群中安装带内置数据存储及其 NetworkPolicy 的 chart，例如已加载镜像的 [kind](https://kind.sigs.k8s.io) 集群。它获取设置链接，向模拟服务商发送一个由请求日志记录的请求，检查哪些 Pod 能访问数据存储，在实例持续提供服务的同时升级它，把 Valkey 切换为 release 之外的实例，并把内置的 ClickHouse 关闭后重新启用。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，PostgreSQL 和 ClickHouse 则位于 release 之外。只有设置 `KAESO_TEST_KIND=1` 时才运行。
+这个套件检查 `deploy/helm/kaeso` 中的 Helm chart。`test_chart.py` 用 `helm template` 渲染它，与它所对应的 Compose 安装进行比较，并用 `kubeconform` 检查每个清单；它需要 `helm`，其中那一项测试还需要 `kubeconform`。`test_kind.py` 在 `kubectl` 当前上下文的集群中安装带内置数据存储及其 NetworkPolicy 的 chart，例如已加载镜像的 [kind](https://kind.sigs.k8s.io) 集群。它获取设置链接，向模拟服务商发送一个由请求日志记录的请求，检查哪些 Pod 能访问数据存储，在实例持续提供服务的同时升级它，把 Valkey 切换为 release 之外的实例，并把内置的 ClickHouse 关闭后重新启用。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，PostgreSQL 和 ClickHouse 则位于 release 之外，迁移使用自己的服务账号。第三次安装在数据存储之前启动迁移，并使用首次启动被中断过的 ClickHouse 卷。只有设置 `KAESO_TEST_KIND=1` 时才运行。
 
 ## 模糊测试
 
@@ -373,7 +373,7 @@ pnpm --filter kaeso-desktop test
 
 ## 持续集成
 
-CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 和 `prod` 时运行，也在 Release 工作流中运行。在拉取请求上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像和安装测试）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。Mac 版应用的测试只在 `apps/desktop` 有改动时运行。在其他所有情况下，每个作业都会运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求或 `dev` 的新推送会取消之前的运行，因此 `dev` 只为最新提交运行全部作业。
+CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 时运行，也在 Release 工作流中运行，后者在打标签之前运行全部作业。在拉取请求和合并组上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像和安装测试）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。GitHub 能提供的 Mac 很少，因此在 Mac 上运行的作业只在其测试的内容有改动时运行：Mac 版应用的作业在 `apps/desktop` 有改动时运行，`kaeso` 命令的作业在该命令、构建它所用的 crate 或打包它的脚本有改动时运行。两者在其所在的工作流有改动时也会运行。在 `dev` 上和发布中，每个作业都会运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求或 `dev` 的新推送会取消之前的运行，因此 `dev` 只为最新提交运行全部作业。
 
 唯一必需的检查是 **CI**。当 **Changes** 和 **Repository checks** 通过，且其他每个作业都通过或被跳过时，它才通过。指向 `dev` 的拉取请求在它变绿之前无法合并（[合并](contributing.md#合并)）。
 
@@ -383,7 +383,7 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | Repository checks | 注释中没有 `TODO`、`FIXME`、`XXX` 或 `HACK` 备注，Markdown 代码块中没有注释；工作流有改动时运行 `actionlint` 和 `zizmor`；`deploy/` 有改动时对两个 Compose 文件运行 `docker compose config` |
 | Rust checks | 对工作区和 `fuzz/` 运行 `cargo fmt` 和 `cargo clippy`，对模糊测试目标运行 `cargo check`，然后执行 PostgreSQL 迁移并运行 `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` 以及 `kaeso-kpp` 和 `kaeso-codecs` 的文档测试 |
-| Test CLI | 在 macOS 和 Windows 上运行 `cargo test -p kaeso-cli`；Linux 上随网关的测试一起运行 |
+| Test CLI | 在 macOS（Intel Mac）和 Windows 上运行 `cargo test -p kaeso-cli`；Linux 上随网关的测试一起运行 |
 | Minimum Rust version | 用各自的 `rust-version` 对每个 KPP crate 运行 `cargo check` 和 `cargo test` |
 | Test gateway | 在开发栈上运行 `cargo coverage-gateway`，分为四个分片，另一个作业合并它们的行覆盖率，并按该别名的阈值检查 |
 | Repository tooling | `node scripts/version.mjs check` 和 `cargo test -p xtask -p kpp-conformance` |
@@ -393,7 +393,7 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | Fuzz runs | KPP、`crates/kaeso-mcp` 或 `fuzz/` 有变化时，在四个作业中以每个目标 30 秒运行 **Fuzz** 工作流；推送到 `dev` 时不运行，由夜间运行覆盖 |
 | SDK conformance | `pytest -q e2e/conformance` |
 | SDK end-to-end and OpenAPI document | 构建一次网关，检查 `openapi.json` 是最新的，然后运行 `pytest -q e2e/sdk` 和 `pytest -q e2e/mcp` |
-| Images（gateway、mock provider、updater、console） | 构建四个镜像；控制台的作业还检查其镜像以内容安全策略提供控制台。拉取请求用 `Cargo.toml` 中的 `pr` 配置构建三个 Rust 镜像，它像 `dev` 一样编译，只需一小部分时间；`dev`、`prod` 和发布用 `release` 构建它们，在 `dev` 上 **Images (pull request cache)** 还会用 `pr` 再构建一次，以填充拉取请求读取的缓存 |
+| Images（gateway、mock provider、updater、console） | 构建四个镜像；控制台的作业还检查其镜像以内容安全策略提供控制台。拉取请求和合并组用 `Cargo.toml` 中的 `pr` 配置构建三个 Rust 镜像，它像 `dev` 一样编译，只需一小部分时间；`dev` 和发布用 `release` 构建它们，在 `dev` 上 **Images (pull request cache)** 还会用 `pr` 再构建一次，以填充拉取请求读取的缓存 |
 | Install test | 用这些镜像运行 `pytest -q e2e/install` |
 | Kubernetes test | 在 kind 集群上用网关、模拟服务商和控制台的镜像运行 `pytest -q e2e/kubernetes` |
 | TypeScript checks | 先运行 `pnpm knip`，再同时运行 `pnpm format:check`、`pnpm lint` 和 `pnpm i18n`，最后运行 `pnpm typecheck` |
@@ -411,8 +411,10 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 
 - **Fuzz** 每晚运行，见[模糊测试](#模糊测试)。
 - **Stability** 每晚以及每次推送到 `prod` 时运行：完整的[稳定性测试套件](#稳定性测试套件)，包括耗时数分钟的场景。
-- **Gateway trial** 每晚运行，并在改动录制过程或镜像构建方式的拉取请求上运行：像发布版本一样，在 amd64 和 arm64 上用[录制的性能配置文件](releasing.md#网关的性能配置文件)构建网关，但不发布任何内容。
+- **Gateway trial** 每晚运行，并在改动录制过程或镜像构建方式的拉取请求上运行：像发布版本一样，在 amd64 和 arm64 上用[录制的性能配置文件](releasing.md#网关的性能配置文件)构建网关，但不发布任何内容。如果该网关处理每个请求时都会单次复制超过 16 KiB 的数据，该工作流就会失败，计数由 `scripts/benchmark/count-copies.sh` 完成：请求的 future 应直接在各自的 Box 中构建，而是否真的如此，只有从最终的程序中才能看出。
 - **Audits** 每小时运行一次：对工作区和 KPP 运行 `cargo deny check`，并对每个锁文件运行 **Advisories** 的 OSV 检查。即使没有任何改动，`dev` 上某个依赖出现新的安全公告时，也会在发布后的一小时内让一次运行失败，大约与 GitHub 的 Dependabot 警报同时。
 - **Scorecard** 每周二以及每次推送到 `dev` 后运行。[OpenSSF Scorecard](https://scorecard.dev) 检查仓库的安全实践，例如固定版本的 Action、令牌权限和分支保护。它会发布评分，并在 **Security › Code scanning** 下显示其发现。
+
+**Unstarted jobs** 在 CI 或 Release 运行失败后运行。如果大约 15 分钟内没有机器接手某个作业（多半是需要 arm64 Mac 的作业），GitHub 会将其作为已取消结束，整个运行也随之失败。如果这是该运行唯一的问题，并且其分支没有更新的运行，该工作流会重新启动这些作业，最多六次。有其他失败的运行，或被人取消的运行，则保持原样。在发布中，受保护环境的作业会再次等待您批准，该工作流总共等待三个半小时。
 
 **Claude Security** 在仓库变量 `CLAUDE_SECURITY` 为 `on` 时，在本仓库分支发起的每个非草稿拉取请求上运行，Dependabot 的拉取请求除外。[Claude Security 插件](https://code.claude.com/docs/en/claude-security)扫描改动中的漏洞并发布一条评审，有修复建议时一并附上。严重或高危的发现会使该作业失败；来自 fork 的拉取请求不经扫描即通过，因为它们的运行拿不到机密和变量。每次扫描都按机密 `ANTHROPIC_API_KEY` 中的 Claude API 密钥计费。

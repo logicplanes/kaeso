@@ -8,7 +8,7 @@ use serde_json::value::RawValue;
 
 use super::DIALECT;
 use super::assets::{
-    STATE_PART, check_image, data_url, fresh_reference, image_part, quoted, raw, rewrite, strings,
+    FreshReferences, STATE_PART, check_image, data_url, image_part, quoted, raw, rewrite, strings,
     take_state_images,
 };
 use super::profile::{ContextLimits, MediaPlacement, ModelField, SystemOneProfile};
@@ -597,9 +597,8 @@ struct Built {
 struct Writer<'r> {
     profile: SystemOneProfile,
     dry: bool,
-    haystack: String,
+    references: FreshReferences,
     assets: IndexMap<String, Asset>,
-    made: usize,
     adapted: Vec<&'static str>,
     left_out: Vec<&'static str>,
     request: &'r DecideRequest,
@@ -621,15 +620,12 @@ impl Writer<'_> {
         }
     }
 
-    fn new_image(&mut self, block: &kaeso_kpp::ImageBlock) -> String {
-        let reference = fresh_reference(&self.haystack, &self.assets, self.made);
-        self.made += 1;
-        self.haystack.push('\n');
-        self.haystack.push_str(&reference);
+    fn new_image(&mut self, block: &kaeso_kpp::ImageBlock) -> Result<String, KppError> {
+        let reference = self.references.next()?;
         let mut asset = Asset::new(block.source.clone());
         asset.extras = block.extras.clone();
         self.assets.insert(reference.clone(), asset);
-        reference
+        Ok(reference)
     }
 
     fn blocks(&mut self, blocks: &[Block], param: &str) -> Result<String, KppError> {
@@ -641,7 +637,7 @@ impl Writer<'_> {
             items.push(match block {
                 Block::Text(t) => quoted(&t.text),
                 Block::Json(j) => j.data.get().to_owned(),
-                Block::Image(b) => quoted(&self.new_image(b)),
+                Block::Image(b) => quoted(&self.new_image(b)?),
                 other => {
                     return Err(unsupported(
                         &format!("{} part", other.kind()),
@@ -1174,9 +1170,8 @@ fn build(r: &DecideRequest, ctx: &EgressCtx, dry: bool) -> Result<Built, KppErro
     let mut w = Writer {
         profile,
         dry,
-        haystack,
+        references: FreshReferences::new(&haystack, &r.assets),
         assets: r.assets.clone(),
-        made: 0,
         adapted: Vec::new(),
         left_out: Vec::new(),
         request: r,

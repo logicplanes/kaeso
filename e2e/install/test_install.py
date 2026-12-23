@@ -382,6 +382,12 @@ def test_the_compose_runner_applies_a_changed_compose_file_through_the_proxy(ins
         assert "KAESO_RUNNER_TEST=applied" in env
         assert {service: container_ids(install, service) for service in unchanged} == before, "an unchanged service is left as it is"
         assert as_runner(install, "replace", "120").returncode == 0
+        subprocess.run(["docker", "rm", "--force", *before["gateway"]], capture_output=True, check=True)
+        mended = as_runner(install, "mend", "300")
+        assert mended.returncode == 0, mended.stderr
+        after = {service: container_ids(install, service) for service in unchanged}
+        assert len(after["gateway"]) == len(before["gateway"]) and after["gateway"] != before["gateway"]
+        assert {**after, "gateway": before["gateway"]} == before, "only the gateway is made anew"
         unknown = as_runner(install, "down")
         assert unknown.returncode == 2, unknown.stderr
     finally:

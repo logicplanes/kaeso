@@ -53,6 +53,7 @@ def installed(tmp_path_factory):
                 return subprocess.run(command, stdin=script, env=env, stdout=out, stderr=out, text=True, timeout=600)
 
     install.releases = releases
+    install.env = env
 
     try:
         first = install()
@@ -208,6 +209,32 @@ def test_the_installer_repairs_an_install_the_updater_and_compose_switched_at_on
     ).stdout.split("\n")
     assert sorted(line for line in listed if line) == [f"{PROJECT}-{name}-1 healthy" for name in ("console", "docker-filter", "docker-proxy", "updater")]
     assert httpx.get(f"{url}/healthz", timeout=10).text == "ok"
+
+
+def test_a_plain_compose_up_in_the_middle_of_a_switch_is_repaired(installed):
+    """The updater has put the gateway aside and created the new one, whose image differs from the one compose.yaml
+    names. Compose keeps the container that fits the file and removes the new one, which the updater counts on."""
+    work, _, install, url = installed
+    gateway = f"{PROJECT}-gateway-1"
+    described = json.loads(subprocess.check_output(["docker", "inspect", gateway], text=True))[0]
+    labels = {**described["Config"]["Labels"], "com.docker.compose.image": f"sha256:{'0' * 64}"}
+    marks = [part for key, value in labels.items() for part in ("--label", f"{key}={value}")]
+    for command in (["stop", gateway], ["rename", gateway, f"{gateway}-previous"]):
+        subprocess.run(["docker", *command], check=True, capture_output=True)
+    new = subprocess.check_output(["docker", "create", "--name", gateway, *marks, described["Config"]["Image"]], text=True).strip()
+
+    by_hand = subprocess.run(["docker", "compose", "up", "-d"], cwd=work, env=install.env, capture_output=True, text=True, timeout=300)
+    # Compose up to 5.5 starts it again, too.
+    kept = json.loads(subprocess.check_output(["docker", "inspect", f"{gateway}-previous"], text=True))
+    assert kept[0]["Id"] == described["Id"], by_hand.stderr
+    assert subprocess.run(["docker", "inspect", new], capture_output=True).returncode != 0, "Compose removed the new one"
+
+    again = install()
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert f"Renaming {gateway}-previous to {gateway}, which an update that broke off didn't get to." in again.stderr
+    listed = subprocess.check_output(["docker", "ps", "--all", "--filter", f"name={gateway}", "--format", "{{.Names}} {{.State}}"], text=True)
+    assert listed.split("\n")[:-1] == [f"{gateway} running"]
+    assert httpx.get(f"{url}/platform/v1/auth/methods", timeout=10).status_code == 200
 
 
 def test_the_flag_an_update_left_up_goes_and_kaeso_answers(installed):
@@ -1355,7 +1382,7 @@ def test_the_installer_waits_for_an_update_and_ends_well_when_it_installed_the_r
     (with_updater.state / "started").write_text(gateway_image("40.7.0") + "\n")
     ran = with_updater.run("--update")
     assert ran.returncode == 0, ran.stdout + ran.stderr
-    assert "The updater is installing Kaeso 40.7.0 right now, which takes a minute or two; waiting until it is done\nUpdater: updating the database\n" in ran.stdout
+    assert "The updater is installing Kaeso 40.7.0 right now; waiting until it is done\nUpdater: updating the database\n" in ran.stdout
     assert "Kaeso 40.7.0 is installed in" in ran.stdout
     assert "didn't end well" not in ran.stderr
     assert not (with_updater.work / "compose.yaml.previous").exists()
@@ -1448,6 +1475,9 @@ def test_an_update_that_never_ends_is_set_aside(health, ticks, with_updater):
     assert "so its update is set aside" in ran.stderr
     assert "didn't end well" not in ran.stderr
     stood_still(with_updater, OTHERS_UP)
+    if ticks == 1300:
+        told = [line for line in ran.stdout.splitlines() if line.startswith("Updater: ")]
+        assert told[:3] == ["Updater: updating the database", "Updater: updating the database; waiting for 21 min now", "Updater: updating the database; waiting for 43 min now"]
 
 
 @pytest.mark.parametrize("file", ["offline", "up-fails"])
@@ -1706,6 +1736,28 @@ def test_a_release_that_changed_only_clickhouse_counts_there(gone_on, tmp_path):
     ran = gone_on.run()
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert ON in ran.stderr
+
+
+@pytest.mark.parametrize(("postgres", "goes_on"), [("20260201000000", True), ("20260101000000", False)], ids=["newer", "backup-since"])
+def test_a_gateway_that_says_its_data_is_newer_counts_when_the_record_ended_early(postgres, goes_on, gone_on):
+    """`docker compose up -d` typed during the update started 40.6.0 again, so its record ended at an early step."""
+    (gone_on.state / "job.json").write_text(record("rollback_failed", "switching", migrates=True))
+    (gone_on.state / "gateways").write_text(f"restarting|{gateway_image('40.6.0')}|40.6.0|Restarting (1) 5 seconds ago\n")
+    (gone_on.state / "gateway-log").write_text("Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration 1 is unknown to this version)\n")
+    (gone_on.state / "postgres").write_text(f"{postgres}\n")
+    ran = gone_on.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert (ON in ran.stderr) is goes_on
+    assert (gone_on.work / "compose.yaml").read_text() == compose_with_console("40.7.0" if goes_on else "40.6.0")
+
+
+def test_a_release_that_never_got_to_run_here_is_not_gone_on_with(gone_on):
+    (gone_on.state / "job.json").write_text(record("failed", "verifying", migrates=True))
+    (gone_on.state / "gateways").write_text(f"restarting|{gateway_image('40.6.0')}|40.6.0|Restarting (1) 5 seconds ago\n")
+    (gone_on.state / "gateway-log").write_text("Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration 1 is unknown to this version)\n")
+    ran = gone_on.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "went on" not in ran.stderr
 
 
 def test_a_downgrade_after_an_update_that_ended_well_needs_no_network(gone_on, tmp_path):

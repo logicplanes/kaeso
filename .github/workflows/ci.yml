@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [dev, prod]
+    # Not prod: the Release workflow runs every job on it before it tags.
+    branches: [dev]
   pull_request:
   merge_group:
   workflow_call:
@@ -43,17 +44,24 @@ jobs:
       console: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.console == 'true' || steps.filter.outputs.workflows == 'true' }}
       docs: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.docs == 'true' || steps.filter.outputs.workflows == 'true' }}
       showcase: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.showcase == 'true' || steps.filter.outputs.workflows == 'true' }}
-      desktop: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop == 'true' || steps.filter.outputs.workflows == 'true' }}
+      desktop: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop == 'true' }}
       desktop-windows-linux: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop-windows-linux == 'true' || steps.filter.outputs.workflows == 'true' }}
-      cli: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.cli == 'true' || steps.filter.outputs.workflows == 'true' }}
+      cli: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.cli == 'true' }}
       deploy: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' || steps.filter.outputs.workflows == 'true' }}
       repository: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' || steps.filter.outputs.workflows == 'true' }}
       workflows: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' }}
     steps:
+      # A merge group has no list of changed files to ask for, so the filter compares its commits: with dev, not with the
+      # group before it, whose own failure the queue can be set to overlook.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: github.event_name == 'merge_group'
+        with:
+          persist-credentials: false
       - id: filter
-        if: github.event_name == 'pull_request' && !inputs.all
+        if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && !inputs.all
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
         with:
+          base: ${{ github.event.merge_group.base_ref }}
           filters: |
             advisories:
               - '**/Cargo.lock'
@@ -164,8 +172,13 @@ jobs:
               - scripts/check-site.mjs
               - scripts/lastmod.mjs
               - apps/showcase/**
+            # desktop and cli take Macs, which are scarce at GitHub, so they name the workflows they are defined in instead of
+            # running for a change to any.
             desktop:
               - apps/desktop/**
+              - LICENSE
+              - NOTICE.md
+              - .github/workflows/ci.yml
             # The app's page is built with the UI library, its instance list is the kaeso-instances crate, and its packages are named by scripts/desktop-update.mjs.
             desktop-windows-linux:
               - apps/desktop-windows-linux/**
@@ -181,8 +194,13 @@ jobs:
               - rustfmt.toml
               - clippy.toml
               - LICENSE
+              - NOTICE.md
+              - crates/kaeso-notices/**
               - scripts/desktop-update.mjs
-            # What the kaeso command's downloads are built from; the crates are the ones kaeso-cli depends on.
+              - scripts/notices.mjs
+            # What the kaeso command and its downloads are built from: the crates kaeso-cli depends on, and kaeso-notices, which
+            # writes the licences packed with it. Its tests also read the documentation, the console and kaeso-core's lists of
+            # rights; whether those agree is the same on every system, and Test gateway checks it on Linux.
             cli:
               - Cargo.toml
               - Cargo.lock
@@ -193,8 +211,14 @@ jobs:
               - crates/kaeso-cli/**
               - crates/kaeso-update/**
               - crates/kaeso-crypto/**
+              - crates/kaeso-instances/**
+              - crates/kaeso-setup/**
+              - crates/kaeso-notices/**
               - scripts/cli-release.mjs
+              - scripts/notices.mjs
               - scripts/version.mjs
+              - .github/workflows/ci.yml
+              - .github/workflows/cli.yml
             # The platform templates are read by the install test, the version check and prettier.
             deploy:
               - deploy/**
@@ -414,7 +438,7 @@ jobs:
   test-cli:
     name: Test CLI (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.cli == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -422,7 +446,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
+        # An Intel Mac: GitHub has enough of them, while jobs for the arm64 ones often end without ever getting a machine.
+        os: [macos-15-intel, windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -725,6 +750,10 @@ jobs:
       - name: The gateway answers every request its profile is recorded with
         if: ${{ !cancelled() }}
         run: cargo run --locked -p kaeso-bench --no-default-features -- record --gateway target/debug/kaeso-instance --requests 32 --out "$RUNNER_TEMP/recording"
+      # The release benchmark measures published images this way, and nothing else would notice before a release's run.
+      - name: The benchmark measures a gateway that is built already
+        if: ${{ !cancelled() }}
+        run: cargo run --locked -p kaeso-bench --no-default-features -- --smoke --gateway target/debug/kaeso-instance --out "$RUNNER_TEMP/bench"
       - if: ${{ !cancelled() }}
         run: pytest -q --durations=15 e2e/sdk
       - if: ${{ !cancelled() }}
@@ -740,8 +769,8 @@ jobs:
       contents: read
     env:
       DOCKER_BUILD_RECORD_RETENTION_DAYS: 3
-      PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'release' }}
-      SCOPE: ${{ github.event_name == 'pull_request' && '-pr' || '' }}
+      PROFILE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'pr' || 'release' }}
+      SCOPE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && '-pr' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -784,8 +813,8 @@ jobs:
       contents: read
     env:
       DOCKER_BUILD_RECORD_RETENTION_DAYS: 3
-      PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'release' }}
-      SCOPE: ${{ github.event_name == 'pull_request' && '-pr' || '' }}
+      PROFILE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'pr' || 'release' }}
+      SCOPE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && '-pr' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -823,8 +852,8 @@ jobs:
       contents: read
     env:
       DOCKER_BUILD_RECORD_RETENTION_DAYS: 3
-      PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'release' }}
-      SCOPE: ${{ github.event_name == 'pull_request' && '-pr' || '' }}
+      PROFILE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'pr' || 'release' }}
+      SCOPE: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && '-pr' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

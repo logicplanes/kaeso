@@ -112,7 +112,7 @@ Kommagetrennte Netze von Proxys, deren `X-Forwarded-For` das Gateway vertraut. `
 
 `shutdown_grace` · Text · Standard `30s`
 
-Wie lange laufende Anfragen und Streams nach dem Signal zum Beenden noch laufen dürfen. Was dann noch offen ist, endet mit 503 und wird abgerechnet und protokolliert. Compose gibt dem Gateway 75 Sekunden zum Beenden; wenn Sie diesen Wert erhöhen, erhöhen Sie `stop_grace_period` des Dienstes `gateway` in `compose.override.yaml` um ebenso viel.
+Wie lange laufende Anfragen und Streams nach dem Signal zum Beenden noch laufen dürfen. Was dann noch offen ist, endet mit 503 und wird abgerechnet und protokolliert. Compose gibt dem Gateway 75 Sekunden zum Beenden; wenn Sie diesen Wert erhöhen, erhöhen Sie `stop_grace_period` des Dienstes `gateway` in `compose.override.yaml` um ebenso viel. Bekommt ein Gateway das Signal beim Start, schließt es laufende PostgreSQL-Migrationen ab und beendet sich.
 
 #### `KAESO_SERVER_HEADER_READ_TIMEOUT`
 

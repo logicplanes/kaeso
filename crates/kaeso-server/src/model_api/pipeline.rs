@@ -603,8 +603,7 @@ pub async fn serve(state: AppState, inc: Incoming) -> Response {
 }
 
 /// Serves a request, answering a failure with `answer`. Behind a pointer: a `classify` step calls
-/// it from inside a request's own future, whose type would otherwise contain itself, and inlined
-/// into a caller its `in_box` can build the request's future on the stack and copy it.
+/// it from inside a request's own future, whose type would otherwise contain itself.
 pub fn serve_with(
     state: AppState,
     inc: Incoming,
@@ -633,8 +632,8 @@ async fn serve_here(
     }
     let ingress = inc.ingress;
     let (done, answered) = tokio::sync::oneshot::channel();
-    let work =
-        crate::http::request_id::within(in_box(|| serve_attached(state.clone(), inc, answer)));
+    let served = state.clone();
+    let work = crate::http::request_id::within(in_box(|| serve_attached(served, inc, answer)));
     state.in_flight.spawn(async move {
         let _ = done.send(work.await);
     });
@@ -3469,16 +3468,9 @@ async fn attempt(
     rec.keep_in_cache = match cached {
         Consulted::Hit(stored) => {
             let mut stored = *stored;
-            Box::pin(guard_reply(
-                state,
-                rec,
-                sh,
-                &app_req,
-                &mut stored.reply,
-                false,
-            ))
-            .await
-            .map_err(fail(Stage::Guardrail))?;
+            in_box(|| guard_reply(state, rec, sh, &app_req, &mut stored.reply, false))
+                .await
+                .map_err(fail(Stage::Guardrail))?;
             if let Some(g) = sh.guards {
                 g.restore(&mut stored.reply);
             }
@@ -5133,7 +5125,7 @@ async fn record_usage(rec: &mut Recording, reply: &Reply, counter: InputCounter)
         tally.feed_blocks(&r.blocks);
     }
     let input = if usage.total_input_tokens() == 0 {
-        Some(Box::pin(counter.count()).await.tokens())
+        Some(in_box(|| counter.count()).await.tokens())
     } else {
         None
     };

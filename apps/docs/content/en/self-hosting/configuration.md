@@ -112,7 +112,7 @@ Comma-separated networks of proxies whose `X-Forwarded-For` the gateway believes
 
 `shutdown_grace` · text · default `30s`
 
-How long requests and streams in flight may run after a shutdown signal. Those still open then end with 503 and are charged and logged. Compose gives the gateway 75 seconds to stop; when you raise this, raise the `gateway` service's `stop_grace_period` in `compose.override.yaml` by as much.
+How long requests and streams in flight may run after a shutdown signal. Those still open then end with 503 and are charged and logged. Compose gives the gateway 75 seconds to stop; when you raise this, raise the `gateway` service's `stop_grace_period` in `compose.override.yaml` by as much. A gateway that gets the signal while it starts finishes the PostgreSQL migrations it is running and exits.
 
 #### `KAESO_SERVER_HEADER_READ_TIMEOUT`
 

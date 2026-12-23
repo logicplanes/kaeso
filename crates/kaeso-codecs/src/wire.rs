@@ -228,6 +228,7 @@ impl<T: Serialize> Ext<T> {
 // write back, a name that can't be carried or any error, gives `None`, and `two_passes` decides.
 mod one_pass {
     use std::borrow::Cow;
+    use std::collections::HashSet;
 
     use indexmap::IndexMap;
     use kaeso_kpp::RawJson;
@@ -236,14 +237,37 @@ mod one_pass {
     use serde::{Deserialize, Deserializer, Serialize};
     use serde_json::value::RawValue;
 
-    use super::{Key, carriable, struct_fields, written_names};
+    use super::{Key, LINEAR_KEYS, carriable, struct_fields, written_names};
 
-    type Seen<'de> = Vec<(Cow<'de, str>, Option<&'de RawValue>, bool)>;
+    #[derive(Default)]
+    struct Seen<'de> {
+        fields: Vec<(Cow<'de, str>, Option<&'de RawValue>, bool)>,
+        // Their names, once there are more than comparing each of them is worth.
+        names: Option<HashSet<Cow<'de, str>>>,
+    }
+
+    impl<'de> Seen<'de> {
+        fn add(&mut self, key: Cow<'de, str>) -> Result<(), Unsettled> {
+            let new = match &mut self.names {
+                Some(names) => names.insert(key.clone()),
+                None => !self.fields.iter().any(|(k, _, _)| *k == key),
+            };
+            if !new {
+                return Err(Unsettled);
+            }
+            self.fields.push((key, None, false));
+            if self.names.is_none() && self.fields.len() > LINEAR_KEYS {
+                self.names = Some(self.fields.iter().map(|(k, _, _)| k.clone()).collect());
+            }
+            Ok(())
+        }
+    }
+
     type Parsed<T> = (T, IndexMap<String, RawJson>, IndexMap<String, RawJson>);
 
     pub(super) fn read<'de, T: Deserialize<'de> + Serialize>(text: &'de str) -> Option<Parsed<T>> {
         let declared = struct_fields::<T>();
-        let mut seen = Seen::new();
+        let mut seen = Seen::default();
         let mut de = serde_json::Deserializer::from_str(text);
         let known = T::deserialize(Spy {
             inner: &mut de,
@@ -255,7 +279,7 @@ mod one_pass {
         let written = written_names(&known).ok()?;
         let mut extra = IndexMap::new();
         let mut verbatim = IndexMap::new();
-        for (key, raw, is_null) in seen {
+        for (key, raw, is_null) in seen.fields {
             if declared.contains(&key.as_ref()) {
                 if !written.contains(&key.as_ref()) {
                     // Most omitted declared fields in streamed chunks are explicit `null`s such
@@ -380,10 +404,7 @@ mod one_pass {
             let Some(Key(key)) = self.map.next_key::<Key<'de>>().map_err(unsettled)? else {
                 return Ok(None);
             };
-            if self.seen.iter().any(|(k, _, _)| *k == key) {
-                return Err(Unsettled);
-            }
-            self.seen.push((key.clone(), None, false));
+            self.seen.add(key.clone())?;
             seed.deserialize(CowStrDeserializer::<Unsettled>::new(key))
                 .map(Some)
         }
@@ -392,7 +413,7 @@ mod one_pass {
             &mut self,
             seed: S,
         ) -> Result<S::Value, Unsettled> {
-            let Some((key, raw, is_null)) = self.seen.last_mut() else {
+            let Some((key, raw, is_null)) = self.seen.fields.last_mut() else {
                 return Err(Unsettled);
             };
             if self.declared.contains(&key.as_ref()) {
@@ -598,6 +619,22 @@ mod one_pass {
                 r#"{"type":"text"} x"#,
             ] {
                 assert!(read::<Block>(unsettled).is_none(), "{unsettled}");
+            }
+        }
+
+        #[test]
+        fn a_repeated_key_is_found_among_any_number_of_others() {
+            for others in [0, LINEAR_KEYS - 1, LINEAR_KEYS, LINEAR_KEYS + 1, 5_000] {
+                let mut text = r#"{"type":"text""#.to_owned();
+                for i in 0..others {
+                    text.push_str(&format!(r#","k{i}":{i}"#));
+                }
+                let (_, extra, _) = read::<Block>(&format!("{text}}}")).unwrap();
+                assert_eq!(extra.len(), others);
+                assert!(read::<Block>(&format!(r#"{text},"type":"text"}}"#)).is_none());
+                if others > 0 {
+                    assert!(read::<Block>(&format!(r#"{text},"k0":0}}"#)).is_none());
+                }
             }
         }
 
