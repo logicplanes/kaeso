@@ -411,7 +411,7 @@ Fünf Workflows laufen nach Zeitplan:
 
 - **Fuzz** läuft jede Nacht, wie unter [Fuzzing](#fuzzing) beschrieben.
 - **Stability** läuft jede Nacht und bei jedem Push auf `prod`: die ganze [Stabilitätssuite](#stabilitätssuite), einschließlich der Szenarien, die Minuten dauern.
-- **Gateway trial** läuft jede Nacht und bei Pull Requests, die die Aufzeichnung oder den Bau der Images ändern: Er baut das Gateway wie ein Release mit einem [aufgezeichneten Profil](releasing.md#das-profil-des-gateways), auf amd64 und arm64, und veröffentlicht nichts.
+- **Gateway trial** läuft jede Nacht und bei Pull Requests, die die Aufzeichnung oder den Bau der Images ändern: Er baut das Gateway wie ein Release mit einem [aufgezeichneten Profil](releasing.md#das-profil-des-gateways), auf amd64 und arm64, und veröffentlicht nichts. Er schlägt fehl, wenn dieses Gateway für jede Anfrage 8 KiB oder mehr auf einmal kopiert; das zählt `scripts/benchmark/count-copies.sh`. Die Futures einer Anfrage entstehen in ihren Boxen, und ob das gelingt, zeigt erst das fertige Programm.
 - **Audits** läuft jede Stunde: `cargo deny check` für den Workspace und KPP und die OSV-Prüfung von **Advisories** für jede Lockfile. Ein neuer Sicherheitshinweis zu einer Abhängigkeit auf `dev` lässt einen Lauf innerhalb der Stunde fehlschlagen, in der er erscheint, etwa dann, wenn ihn auch GitHubs Dependabot-Warnungen zeigen, auch wenn sich nichts ändert.
 - **Scorecard** läuft jeden Dienstag und nach jedem Push auf `dev`. Die [OpenSSF Scorecard](https://scorecard.dev) prüft die Sicherheitspraktiken des Repositorys, etwa angepinnte Actions, Token-Rechte und Branch-Schutz. Sie veröffentlicht die Bewertung und zeigt ihre Befunde unter **Security › Code scanning**.
 

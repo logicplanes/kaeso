@@ -18,6 +18,8 @@ on:
       - deploy/gateway.Dockerfile
       - deploy/gateway.Dockerfile.dockerignore
       - rust-toolchain.toml
+      - scripts/benchmark/copies.c
+      - scripts/benchmark/count-copies.sh
       - scripts/record-gateway-profile.sh
 
 permissions: {}
