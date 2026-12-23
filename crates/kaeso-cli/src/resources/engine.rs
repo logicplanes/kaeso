@@ -1,3 +1,4 @@
+use std::collections::{BTreeSet, HashMap};
 use std::io::Read;
 
 use clap::builder::PossibleValue;
@@ -54,6 +55,7 @@ fn param_arg(param: &Param) -> Arg {
     let arg = match param.kind {
         Kind::Int => arg.value_parser(clap::value_parser!(i64)),
         Kind::Bool => arg.value_parser(["true", "false"]),
+        Kind::Expiry => arg.conflicts_with_all(["expires-in-days", "expires-on"]),
         Kind::Many => arg.action(ArgAction::Append).value_delimiter(','),
         Kind::Numbers => arg
             .action(ArgAction::Append)
@@ -424,7 +426,7 @@ impl<'a> Scope<'a> {
     }
 
     async fn resolve(&mut self, lookup: &Lookup, wanted: &str) -> Outcome<String> {
-        if !lookup.prefix.is_empty() && wanted.starts_with(lookup.prefix) {
+        if is_id(lookup, wanted) {
             return Ok(wanted.to_owned());
         }
         let mut list = lookup.list.to_owned();
@@ -449,39 +451,79 @@ const NAMES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
 // itself has already done its work, and a sign-in may not be allowed to list the names.
 async fn named(scope: &mut Scope<'_>, cmd: &Cmd, json: bool, items: &[Value]) -> Vec<Value> {
     let mut items = items.to_vec();
-    let Some((field, lookup)) = cmd.names.filter(|_| !json) else {
-        return items;
-    };
-    if !items
-        .iter()
-        .any(|i| i.get(field).is_some_and(Value::is_string))
-    {
-        return items;
-    }
-    let Ok(org) = scope.org().await else {
-        return items;
-    };
-    let list = lookup.list.replace("{org}", &org);
-    let listed = scope.api.send::<Value>(Method::GET, &list, &[], None);
-    let Ok(Ok(things)) = tokio::time::timeout(NAMES_WITHIN, listed).await else {
-        return items;
-    };
-    let things = rows(things);
-    for item in items.iter_mut().filter_map(Value::as_object_mut) {
-        let id = item.get(field).and_then(Value::as_str).unwrap_or_default();
-        let name = things
-            .iter()
-            .find(|t| !id.is_empty() && text_at(t, lookup.id) == id)
-            .and_then(|t| lookup.by.first().map(|by| text_at(t, by).to_owned()));
-        if let Some(name) = name.filter(|n| !n.is_empty()) {
-            item.insert(format!("{field}_name"), Value::String(name));
+    let ends = tokio::time::Instant::now() + NAMES_WITHIN;
+    for names in cmd.names.iter().filter(|_| !json) {
+        let id = |item: &Value| {
+            let id = item.pointer(names.within)?.get(names.field)?.as_str()?;
+            is_id(&names.lookup, id).then(|| id.to_owned())
+        };
+        let mut wanted: BTreeSet<String> = items.iter().filter_map(id).collect();
+        if wanted.is_empty() {
+            continue;
+        }
+        let mut list = names.lookup.list.to_owned();
+        if list.contains("{org}") {
+            let Ok(org) = scope.org().await else {
+                continue;
+            };
+            list = list.replace("{org}", &org);
+        }
+        let mut found = HashMap::new();
+        let looking = look_up(scope.api, &names.lookup, &list, &mut wanted, &mut found);
+        // The names found in time are shown even when others are missing.
+        let _ = tokio::time::timeout_at(ends, looking).await;
+        for item in &mut items {
+            if let Some(name) = id(item).and_then(|id| found.get(&id))
+                && let Some(thing) = item
+                    .pointer_mut(names.within)
+                    .and_then(Value::as_object_mut)
+            {
+                thing.insert(format!("{}_name", names.field), Value::from(name.as_str()));
+            }
         }
     }
     items
 }
 
+// Reads a list until every id wanted has its name.
+async fn look_up(
+    api: &Api,
+    lookup: &Lookup,
+    list: &str,
+    wanted: &mut BTreeSet<String>,
+    found: &mut HashMap<String, String>,
+) -> Outcome<()> {
+    let mut after = None;
+    loop {
+        let (things, next) = if lookup.paged {
+            pages(api, list, &[], Some(PAGE), after).await?
+        } else {
+            (rows(api.send(Method::GET, list, &[], None).await?), None)
+        };
+        for thing in &things {
+            let name = lookup.by.first().map_or("", |by| text_at(thing, by));
+            if !name.is_empty() && wanted.remove(text_at(thing, lookup.id)) {
+                found.insert(text_at(thing, lookup.id).to_owned(), name.to_owned());
+            }
+        }
+        if wanted.is_empty() || next.is_none() {
+            return Ok(());
+        }
+        after = next;
+    }
+}
+
+fn is_id(lookup: &Lookup, wanted: &str) -> bool {
+    // An email address may start like an id.
+    !wanted.contains('@')
+        && lookup
+            .prefix
+            .split('|')
+            .any(|prefix| !prefix.is_empty() && wanted.starts_with(prefix))
+}
+
 async fn find(api: &Api, lookup: &Lookup, list: &str, wanted: &str) -> Outcome<String> {
-    if !lookup.prefix.is_empty() && wanted.starts_with(lookup.prefix) {
+    if is_id(lookup, wanted) {
         return Ok(wanted.to_owned());
     }
     let listed = if lookup.paged {
@@ -654,6 +696,10 @@ async fn value(scope: &mut Scope<'_>, param: &Param) -> Outcome<Option<Value>> {
         },
         Kind::Day | Kind::Time => match given(matches, param.id) {
             Some(text) => Some(Value::String(when(param, &text)?)),
+            None => None,
+        },
+        Kind::Expiry => match given(matches, param.id) {
+            Some(text) => Some(crate::setup::lifetime(&text)?),
             None => None,
         },
         Kind::Text => match given(matches, param.id) {
@@ -929,7 +975,9 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
             }
             To::Body(field) => {
                 let given = value(&mut scope, param).await?;
-                if let Some(v) = given.or_else(|| param.default.map(|d| json!(d))) {
+                if let (Kind::Expiry, Some(Value::Object(ends))) = (param.kind, &given) {
+                    body.extend(ends.clone());
+                } else if let Some(v) = given.or_else(|| param.default.map(|d| json!(d))) {
                     set(&mut body, field, v);
                     if let Some((field, fixed)) = param.also {
                         set(&mut body, field, json!(fixed));

@@ -160,9 +160,9 @@ pub(crate) fn command_tree() -> Command {
         "expires",
         tr!("DAYS|DATE|never", "TAGE|DATUM|never", "天数|日期|never"),
         tr!(
-            "When the key stops working: 1, 7, 30 or 90 days, a date such as 2027-03-31, or never; by default 90 days",
-            "Wann der Schlüssel aufhört zu gelten: 1, 7, 30 oder 90 Tage, ein Datum wie 2027-03-31 oder never; ohne Angabe 90 Tage",
-            "密钥失效时间：1、7、30 或 90 天，日期（例如 2027-03-31），或 never；默认 90 天"
+            "When the key stops working: after 1, 7, 30 or 90 days, when a day such as 2027-03-31 starts in UTC, or never; by default after 90 days",
+            "Wann der Schlüssel aufhört zu gelten: nach 1, 7, 30 oder 90 Tagen, mit dem Beginn eines Tages wie 2027-03-31 in UTC oder mit never nie; ohne Angabe nach 90 Tagen",
+            "密钥失效时间：1、7、30 或 90 天后，某日（例如 2027-03-31，UTC）开始时，或 never（永不）；默认 90 天后"
         ),
     ))
     .arg(flag(
@@ -632,6 +632,14 @@ fn repository_root() -> Outcome<PathBuf> {
 struct Expiry(Value);
 
 fn expiry(given: Option<&String>) -> Outcome<Expiry> {
+    match given {
+        None => Ok(Expiry(json!({ "expires_in_days": DEFAULT_EXPIRY_DAYS }))),
+        Some(v) => lifetime(v).map(Expiry),
+    }
+}
+
+/// What `--expires` says, as the API takes a new key's end.
+pub fn lifetime(given: &str) -> Outcome<Value> {
     let bad = |v: &str| {
         Failure::usage(tr!(
             "--expires takes 1, 7, 30 or 90, a date such as 2027-03-31, or never, not \"{v}\".",
@@ -639,16 +647,15 @@ fn expiry(given: Option<&String>) -> Outcome<Expiry> {
             "--expires 可取 1、7、30、90、日期（如 2027-03-31）或 never，不能是“{v}”。"
         ))
     };
-    match given.map(String::as_str) {
-        None => Ok(Expiry(json!({ "expires_in_days": DEFAULT_EXPIRY_DAYS }))),
-        Some("never") => Ok(Expiry(json!({}))),
-        Some(d @ ("1" | "7" | "30" | "90")) => Ok(Expiry(
-            json!({ "expires_in_days": d.parse::<u32>().unwrap_or(DEFAULT_EXPIRY_DAYS) }),
-        )),
-        Some(v) => {
+    match given {
+        "never" => Ok(json!({})),
+        d @ ("1" | "7" | "30" | "90") => {
+            Ok(json!({ "expires_in_days": d.parse::<u32>().unwrap_or(DEFAULT_EXPIRY_DAYS) }))
+        }
+        v => {
             let format = time::macros::format_description!("[year]-[month]-[day]");
             time::Date::parse(v, &format)
-                .map(|_| Expiry(json!({ "expires_on": v })))
+                .map(|_| json!({ "expires_on": v }))
                 .map_err(|_| bad(v))
         }
     }

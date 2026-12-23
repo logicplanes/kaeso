@@ -1779,11 +1779,12 @@
           {
             "name": "actor",
             "in": "query",
-            "description": "Only events by this user (`usr_…`).",
+            "description": "Only events by this user (`usr_…`), API key (`key_…`) or platform key\n(`opk_…`).",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/UserId"
-            }
+              "type": "string"
+            },
+            "example": "usr_01k7a3f8m2xq4v9c5r6t8w0yz1"
           },
           {
             "name": "action",
@@ -1898,11 +1899,12 @@
           {
             "name": "actor",
             "in": "query",
-            "description": "Only events by this user (`usr_…`).",
+            "description": "Only events by this user (`usr_…`), API key (`key_…`) or platform key\n(`opk_…`).",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/UserId"
-            }
+              "type": "string"
+            },
+            "example": "usr_01k7a3f8m2xq4v9c5r6t8w0yz1"
           },
           {
             "name": "action",
@@ -8771,11 +8773,12 @@
           {
             "name": "actor",
             "in": "query",
-            "description": "Only events by this user (`usr_…`).",
+            "description": "Only events by this user (`usr_…`), API key (`key_…`) or platform key\n(`opk_…`).",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/UserId"
-            }
+              "type": "string"
+            },
+            "example": "usr_01k7a3f8m2xq4v9c5r6t8w0yz1"
           },
           {
             "name": "action",
@@ -8901,11 +8904,12 @@
           {
             "name": "actor",
             "in": "query",
-            "description": "Only events by this user (`usr_…`).",
+            "description": "Only events by this user (`usr_…`), API key (`key_…`) or platform key\n(`opk_…`).",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/UserId"
-            }
+              "type": "string"
+            },
+            "example": "usr_01k7a3f8m2xq4v9c5r6t8w0yz1"
           },
           {
             "name": "action",
@@ -17124,11 +17128,12 @@
           {
             "name": "actor",
             "in": "query",
-            "description": "Only events by this user (`usr_…`).",
+            "description": "Only events by this user (`usr_…`), API key (`key_…`) or platform key\n(`opk_…`).",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/UserId"
-            }
+              "type": "string"
+            },
+            "example": "usr_01k7a3f8m2xq4v9c5r6t8w0yz1"
           },
           {
             "name": "action",

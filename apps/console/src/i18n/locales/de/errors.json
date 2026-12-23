@@ -2,6 +2,7 @@
   "errors.accountDeactivated": "Dieses Konto ist deaktiviert.",
   "errors.accountDeactivatedContact": "Dieses Konto ist deaktiviert; bitte an die Kaeso-Administration wenden.",
   "errors.accountExistsSignIn": "Für diese Adresse gibt es schon ein Konto; stattdessen anmelden.",
+  "errors.actorId": "`actor` muss die ID eines Benutzers, eines API-Schlüssels oder eines Plattform-Schlüssels sein.",
   "errors.adaptiveThinking": "Adaptives Denken gilt nur für Anthropic-Modelle.",
   "errors.addressInUse": "Ein anderes Konto nutzt diese Adresse.",
   "errors.addressInUseNow": "Inzwischen nutzt ein anderes Konto diese Adresse.",
