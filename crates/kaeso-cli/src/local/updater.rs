@@ -12,6 +12,7 @@ use crate::stop::{Listening, Step, stopped};
 use super::docker;
 use super::install::Install;
 use super::manage::{self, Service};
+use super::progress;
 
 pub(super) const UPDATER: &str = "updater";
 // What the updater needs to reach Docker. It starts last, once Kaeso itself is up.
@@ -25,6 +26,7 @@ const UNWELL_LIMIT: Duration = Duration::from_secs(120);
 // Between creating the container that replaces the updater and starting it.
 const CREATED_LIMIT: Duration = Duration::from_secs(30);
 const REMOVALS: u8 = 3;
+const TOLD_AGAIN: Duration = Duration::from_secs(60);
 // Ctrl+C reaches Docker Compose too, which then ends by itself.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -76,6 +78,11 @@ impl Job {
             && (self.set_aside || !matches!(self.state.as_str(), "failed" | "rolled_back"))
             && !self.keeps_data
             && !self.whole
+    }
+
+    // Its containers were being switched by then, so a gateway of its release may have run here.
+    pub(super) fn got_to_switch(&self) -> bool {
+        matches!(self.step.as_str(), "switching" | "migrating" | "online")
     }
 
     // It installed that release and didn't get to write compose.yaml, which it does last. One
@@ -296,6 +303,7 @@ struct Watch {
     since: Instant,
     well: Instant,
     waited_for: Option<Job>,
+    told: Instant,
     started: Option<String>,
     set_aside: Option<String>,
     removals: u8,
@@ -309,6 +317,7 @@ impl Watch {
             since: now,
             well: now,
             waited_for: None,
+            told: now,
             started: None,
             set_aside: None,
             removals: 0,
@@ -351,20 +360,37 @@ impl Watch {
         }
     }
 
+    // How long the updater has been at the same step, once a minute.
+    fn lasted(&mut self, now: Instant) -> Option<String> {
+        if now - self.told < TOLD_AGAIN {
+            return None;
+        }
+        self.told = now;
+        Some(progress::duration(now - self.since))
+    }
+
     fn tell(&mut self, ctx: &Ctx, job: &Job) {
+        let doing = job.doing();
         let told = self.waited_for.as_ref();
         if told.is_some_and(|told| told.id == job.id && told.step() == job.step()) {
+            if let Some(lasted) = self.lasted(Instant::now()) {
+                ctx.out.progress(&tr!(
+                    "Updater: {doing}… (waiting for {lasted} now)",
+                    "Updater: {doing} … (wartet seit {lasted})",
+                    "更新器：{doing}…（已等待 {lasted}）"
+                ));
+            }
             return;
         }
+        self.told = Instant::now();
         let to = &job.to;
         if told.is_none_or(|told| told.id != job.id) {
             ctx.out.progress(&tr!(
-                "The updater is installing Kaeso {to} right now, which takes a minute or two; waiting until it is done…",
-                "Der Updater installiert gerade Kaeso {to}, was ein bis zwei Minuten dauert; es wird gewartet, bis er fertig ist …",
-                "更新器正在安装 Kaeso {to}，需要一两分钟；正在等待其完成…"
+                "The updater is installing Kaeso {to} right now; waiting until it is done…",
+                "Der Updater installiert gerade Kaeso {to}; es wird gewartet, bis er fertig ist …",
+                "更新器正在安装 Kaeso {to}；正在等待其完成…"
             ));
         }
-        let doing = job.doing();
         ctx.out.progress(&tr!(
             "Updater: {doing}…",
             "Updater: {doing} …",
@@ -928,6 +954,17 @@ mod tests {
             }),
             Next::Remove
         );
+    }
+
+    #[test]
+    fn a_step_that_takes_long_is_told_again_once_a_minute() {
+        let mut watch = Watch::new();
+        let begun = watch.since;
+        let mut at = |seconds| watch.lasted(begun + Duration::from_secs(seconds));
+        assert_eq!(at(59), None);
+        assert_eq!(at(61).as_deref(), Some("1 min"));
+        assert_eq!(at(100), None);
+        assert_eq!(at(400).as_deref(), Some("6 min"));
     }
 
     #[test]
