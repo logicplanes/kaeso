@@ -14,7 +14,7 @@ export function UpdateOutcome({ job: j, retry, className }: { job: UpdateJobView
       title={j.state === "succeeded" ? t("instance.updates.leftToDo", "One step is left") : result.label}
     >
       <span className="flex flex-col gap-8">
-        <span>{reasonText(j.reason) ?? t("instance.updates.whyUnknown", "The update didn't finish.")}</span>
+        <span>{reasonText(j.reason, j.detail) ?? t("instance.updates.whyUnknown", "The update didn't finish.")}</span>
         {j.state === "succeeded" && (
           <span>{t("instance.updates.composeByHand", "Download the compose.yaml of Kaeso {version} over the install's.", { version: j.to })}</span>
         )}

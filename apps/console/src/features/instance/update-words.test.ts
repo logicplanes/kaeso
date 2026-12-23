@@ -1,3 +1,4 @@
+import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "~/test/language";
 import { updateJob } from "~/test/fixtures/instance-account";
@@ -17,6 +18,7 @@ const REASONS = [
   "services_not_found",
   "pull_failed",
   "unverified",
+  "rate_limited",
   "docker_unavailable",
   "unhealthy",
   "interrupted",
@@ -29,13 +31,26 @@ const REASONS = [
 
 describe("update words", () => {
   it("says every reason the gateway can send in a sentence of its own", () => {
-    const texts = REASONS.map(reasonText);
+    const texts = REASONS.map((reason) => reasonText(reason));
     expect(new Set(texts).size).toBe(REASONS.length);
     for (const text of texts) expect(text).toMatch(/^[A-Z].*\.$/);
     expect(reasonText(null)).toBeNull();
     expect(reasonText(undefined)).toBeNull();
     expect(reasonText("cosmic_rays")).toBe("cosmic_rays");
     expect(reasonText("install_unknown")).toBe("The updater doesn't know the install's folder; set KAESO_DIR in .env.");
+  });
+
+  it("says when GitHub answers again, in the reader's language", async () => {
+    const detail = "GitHub answers no more requests from this address for now; it answers again at 2026-12-23T16:25:00Z";
+    const time = () => formatDate("2026-12-23T16:25:00Z", { time: true });
+    expect(reasonText("rate_limited", detail)).toBe(`GitHub takes no more requests from this server until ${time()}, so the release couldn't be checked.`);
+    expect(jobResult(updateJob({ state: "failed", reason: "rate_limited", detail })).detail).toContain(time());
+    await applyLanguage("de");
+    expect(reasonText("rate_limited", detail)).toBe(
+      `GitHub nimmt bis ${time()} keine weiteren Anfragen von diesem Server an, daher konnte das Release nicht geprüft werden.`,
+    );
+    await applyLanguage("zh-CN");
+    expect(reasonText("rate_limited", detail)).toBe(`GitHub 在 ${time()} 之前不再接受来自此服务器的请求，因此无法检查该版本。`);
   });
 
   it("names every result", () => {
