@@ -173,12 +173,12 @@ def test_a_fresh_install_serves_both_sdks_and_records_usage(install, owner):
     base = f"/orgs/{org}/projects/{project}"
     post(f"/orgs/{org}/credentials", {"provider": "openai", "name": "OpenAI", "secret": "sk-test-install-openai"})
     post(f"/orgs/{org}/credentials", {"provider": "anthropic", "name": "Anthropic", "secret": "sk-ant-test-install"})
-    post(f"{base}/models", {"provider": "openai", "model_id": "gpt-4o"})
+    post(f"{base}/models", {"provider": "openai", "model_id": "gpt-6-luna"})
     post(f"{base}/models", {"provider": "anthropic", "model_id": "claude-haiku-4-5"})
     key = post(f"{base}/keys", {"name": "first"})["secret"]
 
     oa = openai.OpenAI(base_url=f"{url}/v1", api_key=key, max_retries=0)
-    reply = oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+    reply = oa.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
     assert reply.choices[0].message.content
     an = anthropic.Anthropic(base_url=url, api_key=key, max_retries=0)
     message = an.messages.create(
@@ -228,7 +228,7 @@ def test_the_gateway_logs_the_address_caddy_saw_and_never_one_the_client_sends(i
     key = owner.post(f"{base}/keys", json={"name": "forwarded"}).json()["secret"]
     forged = "203.0.113.7"
     oa = openai.OpenAI(base_url=f"{install.url}/v1", api_key=key, max_retries=0, default_headers={"X-Forwarded-For": forged})
-    oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+    oa.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
 
     def logged() -> list[str] | None:
         rows = owner.get(f"{base}/logs").json().get("data", [])
@@ -606,7 +606,7 @@ def test_the_edge_answers_every_api_in_its_format_while_kaeso_is_away(install, o
 
             oa = openai.OpenAI(base_url=f"{url}/v1", api_key="sk-kso-test", max_retries=0)
             with pytest.raises(openai.APIStatusError) as raised:
-                oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+                oa.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
             assert raised.value.status_code == 503
             assert raised.value.body["message"] == message
             assert raised.value.body["type"] == "service_unavailable_error"

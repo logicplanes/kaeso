@@ -121,6 +121,15 @@ def gateway():
         subprocess.run([testkit, "drop-services", database], check=False)
 
 
+# A model KPMR doesn't list, so the day a provider shuts one down never ends these tests.
+def custom(takes: str, gives: str, per: str) -> dict:
+    prices = [{"per": per, "of": "input", "usd": "0.01"}]
+    return {
+        "custom": True,
+        "overrides": {"input_modalities": [takes], "output_modalities": [gives], "unit_prices": prices},
+    }
+
+
 class Install:
     def __init__(self, gateway: Gateway) -> None:
         self.url = gateway.url
@@ -153,20 +162,20 @@ class Install:
                 {"provider": provider, "name": provider, "secret": secret},
             )
         self.models = {}
-        for provider, model, overrides in (
+        for provider, model, more in (
             ("anthropic", "claude-haiku-4-5", None),
             ("anthropic", "claude-sonnet-4-6", None),
-            ("openai", "gpt-4o", None),
+            ("openai", "gpt-5.6-luna", None),
             ("openai", "gpt-5.4-mini", None),
             ("openai", "text-embedding-3-small", None),
-            ("openai", "gpt-4o-mini", {"timeout_seconds": 2}),
+            ("openai", "gpt-5.6-sol", {"overrides": {"timeout_seconds": 2}}),
             ("google", "gemini-3.5-flash", None),
             ("google", "gemini-embedding-2", None),
-            ("openai", "gpt-image-2", None),
+            ("openai", "gpt-image-2.6-flare", None),
             ("google", "gemini-3.1-flash-image", None),
-            ("openai", "gpt-4o-mini-tts", None),
-            ("openai", "whisper-1", None),
-            ("openai", "gpt-4o-transcribe", None),
+            ("openai", "gpt-e2e-tts", custom("text", "audio", "million_characters")),
+            ("openai", "whisper-e2e", custom("audio", "text", "minute")),
+            ("openai", "gpt-e2e-transcribe", custom("audio", "text", "minute")),
             ("openai", "gpt-realtime-2.1", None),
             ("elevenlabs", "eleven_flash_v2_5", None),
             ("elevenlabs", "eleven_text_to_sound_v2", None),
@@ -179,9 +188,7 @@ class Install:
             ("google", "gemini-decision-1", None),
             ("openrouter", "typesafe/jev-1.14", None),
         ):
-            body = {"provider": provider, "model_id": model}
-            if overrides:
-                body["overrides"] = overrides
+            body = {"provider": provider, "model_id": model, **(more or {})}
             self.models[model] = self.post(f"{self.base}/models", body)["id"]
         self.post(
             f"{self.base}/aliases",
@@ -192,7 +199,7 @@ class Install:
         )
         self.key = self.post(f"{self.base}/keys", {"name": "e2e"})["secret"]
         self.narrow_key = self.post(
-            f"{self.base}/keys", {"name": "narrow", "models": [self.models["gpt-4o"]]}
+            f"{self.base}/keys", {"name": "narrow", "models": [self.models["gpt-5.6-luna"]]}
         )["secret"]
         self.platform_key = self.post(f"{self.base}/keys", {"name": "platform", "access": "platform"})[
             "secret"
