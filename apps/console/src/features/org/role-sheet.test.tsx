@@ -240,6 +240,10 @@ describe("a custom role's sheet", () => {
     const answer = async (name: string) =>
       user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name }));
 
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented, "a reload asks too").toBe(true);
+
     await user.keyboard("{Escape}");
     await answer("Go back");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());

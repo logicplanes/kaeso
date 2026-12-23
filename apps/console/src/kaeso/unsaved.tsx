@@ -41,8 +41,7 @@ function AskUnsaved({ changed, params, then, onAnswered }: Asked) {
   return (
     <AlertDialog
       open={!!then || blocker.status === "blocked"}
-      onOpenChange={(open) => {
-        if (open) return;
+      onOpenChange={() => {
         onAnswered();
         blocker.reset?.();
       }}
