@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { NOW, ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, listed, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { on, requests } from "~/test/network";
@@ -68,6 +68,18 @@ describe("KeysPage", () => {
     expect(cell(/checkout-web/).querySelector('img[src="/avatars/ada.webp"]')).not.toBeNull();
     expect(within(cell(/alan-key/)).getByRole("img", { name: "Alan Turing" })).toHaveTextContent("A");
     expect(cell(/alan-key/).querySelector("img[src]")).toBeNull();
+  });
+
+  it("keeps the header's other two buttons in a menu below 1280px, where they pushed the title out", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    const { user } = await renderApp(projectPath("keys"));
+    await screen.findByRole("gridcell", { name: /checkout-web/ });
+    expect(screen.queryByRole("button", { name: "Identity provider tokens" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Identity provider tokens", "Connect a coding tool"]);
+    await user.click(screen.getByRole("menuitem", { name: "Connect a coding tool" }));
+    expect(await screen.findByRole("dialog", { name: "Connect a coding tool" })).toBeInTheDocument();
   });
 
   it("shows only active keys under Active", async () => {
@@ -219,6 +231,9 @@ describe("KeysPage", () => {
   });
 
   it("shows the one command that connects coding tools to this project, from the header and the empty page", async () => {
+    // The test window is 1024px wide; the header shows every button from 1280px.
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+    onTestFinished(() => void vi.unstubAllGlobals());
     signedIn();
     projectData({ keys: [apiKey()] });
     const { user } = await renderApp(projectPath("keys"));
