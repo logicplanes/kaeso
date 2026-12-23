@@ -71,7 +71,7 @@ def test_only_the_attest_job_can_sign_and_it_sees_nothing_but_release_json():
     assert "actions/checkout" not in attest
     assert "name: release-manifest" in attest
     assert "subject-path: ${{ runner.temp }}/manifest/release.json" in attest
-    for other in ["validate", "notes", "prepare", "versions", "tag", "sync", "public-images", "pack", "release-manifest", "github-release", "app-for-mac"]:
+    for other in ["validate", "notes", "prepare", "versions", "tag", "sync", "public-images", "pack", "release-manifest", "github-release", "app-for-mac-signing", "app-for-mac"]:
         assert "id-token: write" not in job(other), other
 
 
