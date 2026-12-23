@@ -106,7 +106,8 @@ fn tool_choice_without_tools(d: &mut Draft<'_>) -> Result<(), KppError> {
     }
 }
 
-// A provider that ignores OpenAI's hosted tools would answer as if the app had not asked for them.
+// Hosted and server tools of a provider that has none: it would ignore them without a word, or
+// refuse them for a schema they don't have.
 fn only_functions(r: &GenerateRequest, provider: &str) -> Result<(), KppError> {
     let Some(item) = r.tools.iter().find_map(|t| match t {
         ToolDef::Unknown(item) => Some(item),
@@ -122,7 +123,7 @@ fn only_functions(r: &GenerateRequest, provider: &str) -> Result<(), KppError> {
         .unwrap_or_default();
     Err(KppError::unsupported(
         format!("{ty} tool"),
-        format!("{provider} doesn't run the hosted tool `{ty}`; send function tools instead."),
+        format!("{provider} takes only function tools, not `{ty}`; send a function tool instead."),
     )
     .with_param("tools"))
 }
@@ -152,8 +153,12 @@ pub(crate) fn for_target<'a>(
     top_k_left_out(&mut draft, target, ctx);
     match target {
         DialectId::AnthropicMessages => {
-            web_search::for_anthropic(&mut draft)?;
-            web_search::for_claude(&mut draft);
+            if ctx.messages_profile.server_tools {
+                web_search::for_anthropic(&mut draft)?;
+                web_search::for_claude(&mut draft);
+            } else {
+                web_search::left_out(&mut draft, target)?;
+            }
             freeform::as_functions(&mut draft, target)?;
             // After the search mapping, which decides whether the provider gets a server tool, and
             // the freeform tools, which become the function tools a forced choice names.
@@ -227,6 +232,8 @@ pub(crate) fn for_target<'a>(
     if !ctx.takes_tool_namespaces(target) {
         namespaces::flatten(&mut draft, target)?;
     }
+    // Before the steps that fit a strict tool's schema to the target's strict mode.
+    strict_tools::loosened(&mut draft, target, ctx);
     tool_roots::for_target(&mut draft, target, ctx)?;
     match target {
         DialectId::AnthropicMessages => {
@@ -238,9 +245,14 @@ pub(crate) fn for_target<'a>(
         _ => {}
     }
     tool_patterns::for_chat(&mut draft, target, &ctx.chat_profile)?;
-    strict_tools::loosened(&mut draft, target, ctx);
-    if target == DialectId::OpenAiResponses && !profile.hosted_tools {
-        only_functions(draft.get(), profile.provider)?;
+    match target {
+        DialectId::OpenAiResponses if !profile.hosted_tools => {
+            only_functions(draft.get(), profile.provider)?;
+        }
+        DialectId::AnthropicMessages if !ctx.messages_profile.server_tools => {
+            only_functions(draft.get(), ctx.messages_profile.provider)?;
+        }
+        _ => {}
     }
     if !(target == DialectId::OpenAiResponses && profile.tool_choice_without_tools) {
         tool_choice_without_tools(&mut draft)?;

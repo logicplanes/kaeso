@@ -194,8 +194,8 @@ Kaeso may add a built-in provider for a service you call as a custom one, as it 
 1. Let apps name the models by an [alias](aliases.md) or with the provider in front, such as `my-hetzner/zai-org/GLM-5.3`. While two providers have a model with the same id, a request that names only the id fails with 400.
 2. On **Providers**, add a key for the built-in provider. The key you use today works.
 3. In each project, [add the built-in provider's models](models-and-aliases.md#add-models). Their prices, limits and effort levels come from [KPMR](../kpmr/index.md), so you no longer enter them; if you had set prices of your own, such as a discount, set them again.
-4. Change the aliases to the new models, or put the new model first and keep the old one as its fallback until you are sure. Apps that name the provider change `my-hetzner/…` to `hetzner/…`.
-5. Point what names a model at the new one: model access of keys, members and service accounts, and [limits and budgets](limits-and-budgets.md) per model.
+4. Add the new models wherever the old ones or the custom provider are named: the model access of keys, members, [groups](groups.md) and service accounts, and [limits and budgets](limits-and-budgets.md). A limit that names only the custom provider goes when you delete it.
+5. Change the aliases to the new models, or put the new model first and keep the old one as its fallback until you are sure. Apps that name the provider change `my-hetzner/…` to `hetzner/…`.
 6. When the [request log](request-logs.md) shows no more requests for the custom provider, delete it.
 
 Requests, usage and costs from before keep the custom provider's name. A built-in provider refuses fields its API takes without acting on them, which a custom provider passes on; the [provider notes](../concepts/provider-notes.md) name them.

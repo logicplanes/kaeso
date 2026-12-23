@@ -102,7 +102,11 @@ async fn cached_input_is_billed_at_its_own_price() {
     )
     .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
-    let usage = env.outcomes().await.pop().unwrap().usage.unwrap();
+    let o = env.outcomes().await.pop().unwrap();
+    // 1 token at $0.08, 240 at $0.021 and 16 at $0.33 a million.
+    let cost = kaeso_server::services::usage::costed(&o).1.normalize();
+    assert_eq!(cost.to_string(), "0.0000104");
+    let usage = o.usage.unwrap();
     assert_eq!(
         (
             usage.input_tokens,
@@ -190,6 +194,95 @@ async fn embeddings_reach_hetzner() {
     assert_eq!(sent(&env, "/v1/embeddings")["model"], EMBED);
 }
 
+#[tokio::test]
+async fn a_streamed_reply_keeps_its_reasoning_for_an_app_of_another_format() {
+    let env = env().await;
+    let r = post(
+        &env,
+        "/v1/responses",
+        json!({
+            "model": named(QWEN),
+            "input": format!("Prime? {}", fixture("recorded-reasoning-stream")),
+            "stream": true,
+        }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert!(r.text().contains("response.reasoning_summary_text.delta"));
+    assert!(r.text().contains("response.completed"), "{}", r.text());
+}
+
+#[tokio::test]
+async fn fields_hetzner_would_ignore_are_refused_before_anything_is_sent() {
+    let env = env().await;
+    let with = |mut body: Value, field: &str, value: Value| {
+        body[field] = value;
+        body
+    };
+    let asked = [
+        (
+            "/v1/chat/completions",
+            chat(&named(QWEN), "Hi"),
+            "store",
+            json!(true),
+        ),
+        (
+            "/v1/chat/completions",
+            chat(&named(QWEN), "Hi"),
+            "service_tier",
+            json!("flex"),
+        ),
+        (
+            "/v1/chat/completions",
+            chat(&named(QWEN), "Hi"),
+            "metadata",
+            json!({ "a": "b" }),
+        ),
+        (
+            "/v1/chat/completions",
+            chat(&named(QWEN), "Hi"),
+            "prompt_cache_retention",
+            json!("24h"),
+        ),
+        (
+            "/v1/messages",
+            messages(&named(GLM), "Hi"),
+            "container",
+            json!("container_1"),
+        ),
+    ];
+    for (path, body, field, value) in asked {
+        let r = post(&env, path, with(body, field, value)).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{field}: {}", r.text());
+        assert!(
+            r.text().contains(field) && r.text().contains("Hetzner"),
+            "{}",
+            r.text()
+        );
+    }
+    assert!(env.mock.received().is_empty());
+}
+
+#[tokio::test]
+async fn a_prompt_too_long_tells_an_anthropic_app_to_compact() {
+    let env = env().await;
+    let text = "Hello [mock:error=providers/hetzner/recorded-context-length]";
+    let r = post(&env, "/v1/messages", messages(&named(GLM), text)).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    let said = r.json()["error"]["message"].as_str().unwrap().to_owned();
+    assert!(said.starts_with("prompt is too long: "), "{said}");
+}
+
+#[tokio::test]
+async fn a_refused_token_reads_the_same_on_every_path() {
+    let env = env().await;
+    let text = "Hello [mock:error=providers/hetzner/recorded-refused-token-401]";
+    let r = post(&env, "/v1/messages", messages(&named(GLM), text)).await;
+    assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{}", r.text());
+    let o = env.outcomes().await.pop().unwrap();
+    assert_eq!(o.error_message.as_deref(), Some("unauthorized"));
+}
+
 async fn refused(env: &Env, error: &str) -> Answer {
     let text = format!("Hello [mock:error=providers/hetzner/{error}]");
     post(env, "/v1/chat/completions", chat(&named(QWEN), &text)).await
@@ -209,7 +302,7 @@ async fn a_refused_token_is_a_provider_error_that_keeps_hetzners_word_in_the_log
     let r = refused(&env, "recorded-refused-token-401").await;
     assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{}", r.text());
     let o = env.outcomes().await.pop().unwrap();
-    assert!(format!("{o:?}").contains("unauthorized"));
+    assert_eq!(o.error_message.as_deref(), Some("unauthorized"));
 }
 
 #[tokio::test]
@@ -218,7 +311,10 @@ async fn a_rate_limit_passes_on_as_one_with_the_time_to_wait() {
     let r = refused(&env, "rate-limited-doc-429").await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
     assert_eq!(r.header("retry-after"), Some("7"));
-    assert!(r.text().contains("ResourceExhausted - rate limit exceeded"));
+    assert_eq!(
+        r.json()["error"]["message"],
+        "ResourceExhausted - rate limit exceeded"
+    );
 }
 
 #[tokio::test]

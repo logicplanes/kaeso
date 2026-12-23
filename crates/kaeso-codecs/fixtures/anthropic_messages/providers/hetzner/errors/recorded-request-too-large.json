@@ -1,7 +1,0 @@
-{
-  "error": {
-    "message": "LLM request body exceeded the buffer limit",
-    "type": "invalid_request_error",
-    "code": "request_body_too_large"
-  }
-}

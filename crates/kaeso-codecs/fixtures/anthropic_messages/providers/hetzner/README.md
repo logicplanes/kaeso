@@ -14,5 +14,6 @@ The `recorded-` files were recorded live on 2026-12-23 with an inference token, 
 | `requests/recorded-tool-use-stream.json`, `streams/recorded-tool-use-stream.sse` | a streamed tool call | live |
 | `errors/recorded-context-length.json` | vLLM's context-window message in Anthropic's shape | live |
 | `errors/recorded-effort.json`, `errors/recorded-forced-tool.json` | 400s for an effort Qwen4 doesn't have and a forced tool on Bienenelfe | live |
+| `errors/recorded-server-tool.json` | 400 for a tool without an `input_schema`, here `web_search_20250305` | live |
+| `plain/recorded-refused-token-401.txt` | a refused token, as plain text on this path too | live |
 | `errors/recorded-effort-none.json` | a validation error as JSON text inside `error.message` | live |
-| `errors/recorded-request-too-large.json` | 413 for a body above 32 MiB, in OpenAI's shape on this path too | live |

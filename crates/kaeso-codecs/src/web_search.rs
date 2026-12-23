@@ -483,7 +483,7 @@ pub(crate) fn for_anthropic(d: &mut Draft<'_>) -> Result<(), KppError> {
 pub(crate) fn for_chat(d: &mut Draft<'_>) -> Result<(), KppError> {
     map_searches(d, RESPONSES, CHAT, |_, _, _| Ok(Mapped::LeftOut))?;
     without_search_calls(d, |_| true);
-    anthropic_searches(d, CHAT, |_, _| Ok(Mapped::LeftOut))?;
+    anthropic_searches(d, CHAT, |_, _, _| Ok(Mapped::LeftOut))?;
     without_claudes_searches(d, true);
     Ok(())
 }
@@ -491,21 +491,28 @@ pub(crate) fn for_chat(d: &mut Draft<'_>) -> Result<(), KppError> {
 pub(crate) fn for_gemini(d: &mut Draft<'_>) -> Result<(), KppError> {
     map_searches(d, RESPONSES, GEMINI, |_, _, _| Ok(Mapped::LeftOut))?;
     without_search_calls(d, |_| true);
-    anthropic_searches(d, GEMINI, |_, _| Ok(Mapped::LeftOut))?;
+    anthropic_searches(d, GEMINI, |_, _, _| Ok(Mapped::LeftOut))?;
+    without_claudes_searches(d, true);
+    Ok(())
+}
+
+/// For a provider that runs no web search in a format that has one: its search tools and what
+/// earlier searches left in the history go out of the request, and each is named.
+pub(crate) fn left_out(d: &mut Draft<'_>, target: DialectId) -> Result<(), KppError> {
+    let named = |_: &Map<String, Value>, path: &str, left_out: &mut Vec<String>| {
+        left_out.push(path.to_owned());
+        Ok(Mapped::LeftOut)
+    };
+    map_searches(d, RESPONSES, target, named)?;
+    without_search_calls(d, |_| true);
+    anthropic_searches(d, target, named)?;
     without_claudes_searches(d, true);
     Ok(())
 }
 
 pub(crate) fn for_responses(d: &mut Draft<'_>, profile: ResponsesProfile) -> Result<(), KppError> {
     if !profile.hosted_tools {
-        map_searches(d, RESPONSES, RESPONSES, |_, path, left_out| {
-            left_out.push(path.to_owned());
-            Ok(Mapped::LeftOut)
-        })?;
-        without_search_calls(d, |_| true);
-        anthropic_searches(d, RESPONSES, |_, _| Ok(Mapped::LeftOut))?;
-        without_claudes_searches(d, true);
-        return Ok(());
+        return left_out(d, RESPONSES);
     }
     if profile.web_search == WebSearchTool::Xai {
         map_searches(d, RESPONSES, RESPONSES, |fields, path, _| {
@@ -514,7 +521,7 @@ pub(crate) fn for_responses(d: &mut Draft<'_>, profile: ResponsesProfile) -> Res
     }
     without_search_calls(d, |id| id.is_some_and(|id| id.starts_with(KAESO_SEARCH_ID)));
     let mut limit = None;
-    anthropic_searches(d, RESPONSES, |fields, path| {
+    anthropic_searches(d, RESPONSES, |fields, path, _| {
         let (fields, max_uses) = responses_fields(fields, path, profile)?;
         limit = limit.or(max_uses);
         match profile.web_search {
@@ -900,7 +907,7 @@ impl ReplySearches {
 fn anthropic_searches(
     d: &mut Draft<'_>,
     target: DialectId,
-    mut map: impl FnMut(&Map<String, Value>, &str) -> Result<Mapped, KppError>,
+    map: impl FnMut(&Map<String, Value>, &str, &mut Vec<String>) -> Result<Mapped, KppError>,
 ) -> Result<(), KppError> {
     let r = d.get();
     if hosted_searches(r, ANTHROPIC).is_empty() {
@@ -919,7 +926,7 @@ fn anthropic_searches(
             "Use `auto` or `any` instead, so the model decides when to search.",
         ));
     }
-    map_searches(d, ANTHROPIC, target, |fields, path, _| map(fields, path))
+    map_searches(d, ANTHROPIC, target, map)
 }
 
 fn default_callers(version: &str) -> &'static str {

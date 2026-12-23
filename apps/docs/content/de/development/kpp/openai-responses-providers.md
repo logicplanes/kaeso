@@ -17,7 +17,7 @@ Jeder Anbieter in `PROVIDERS` nennt in seinem Feld `responses` ein `kaeso_codecs
 | `without_null_reasoning_content()` | Lässt ein ausdrückliches `content: null` eines Reasoning-Items weg, das die App zurücksendet. |
 | `tool_schema_root(root)` | Führt eine Union an der Wurzel eines Funktions-Tools, die der Anbieter nicht annimmt, zu einem Objekt-Schema zusammen; `ToolSchemaRoot::ObjectUnions` behält eine Union eingebetteter Objekte ([Tool-Schemas mit Union-Wurzel](cross-format.md#tool-schemas-mit-union-wurzel)). |
 | `without_openai_encrypted_reasoning()` | Lässt Reasoning-Items weg, die die App mit OpenAIs `encrypted_content` zurücksendet. Er ist ein Fernet-Token ([Fernet-Spezifikation](https://github.com/fernet/spec/blob/master/Spec.md)) und beginnt daher mit `gAAAAA`, wie in jeder Aufnahme von OpenAI in `fixtures/openai_responses/`. |
-| `without_hosted_tools()` | Lässt ein gehostetes `web_search` weg, wie bei Chat Completions ([weggelassene Tools](cross-format.md#weggelassene-tools)), und lehnt jedes andere gehostete Tool, etwa `file_search`, vor dem Senden ab. Für einen Anbieter, der sie wortlos ignoriert. |
+| `without_hosted_tools()` | Lässt ein gehostetes `web_search` weg, wie bei Chat Completions ([weggelassene Tools](cross-format.md#weggelassene-tools)), und lehnt jedes andere gehostete Tool, etwa `file_search`, vor dem Senden ab. Für einen Anbieter, der sie stillschweigend ignoriert. |
 | `loose_tools(prefixes)` | Sendet die Funktions-Tools eines Modells, dessen ID mit einem davon beginnt, mit `strict: false` und nennt jedes in `kaeso-adapted`. Für ein Modell, das strikte Tools ablehnt. |
 
 ## SpaceX

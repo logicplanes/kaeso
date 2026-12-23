@@ -167,7 +167,8 @@ Sources: Hetzner's [compatibility](https://docs.hetzner.com/ai/inference-api/api
 | a tool call with `finish_reason: "stop"` | `StopReason::EndTurn` | A forced tool ends this way (`responses/recorded-forced-tool`); a tool the model chose ends with `tool_calls`. |
 | `image_url`, `video_url` | media blocks | Data URLs only; a link gets 400 (`errors/recorded-image-url`). Only Qwen4 reads videos. |
 | `max_completion_tokens` above 65,536 | `sampling.max_output_tokens` | Hetzner lowers it to 65,536, and answers 400 above the context window. |
-| plain text errors | `KppError` | `unauthorized` (401) is a refused token, `inference error: Unauthorized - unauthorized` (401) an unknown model, `route not found` (404) a model on the wrong path, `ResourceExhausted - rate limit exceeded` (429) a rate limit and `ResourceExhausted - token limit exceeded` (429) the consumption cap, which becomes `Billing`; both 429s carry `Retry-After` (`plain/`). |
+| `messages[].role: "developer"` | `GenerateRequest.system` | Counts and acts as `system` (`requests/recorded-developer`); the models drop or refuse a role they don't know. |
+| plain text errors | `KppError` | Read through the profile's `with_hetzner_errors()`: `unauthorized` (401) is a refused token, `inference error: Unauthorized - unauthorized` (401) an unknown model, `route not found` (404) a model on the wrong path, `ResourceExhausted - rate limit exceeded` (429) a rate limit and `ResourceExhausted - token limit exceeded` (429) the consumption cap, which becomes `Billing`; both 429s carry `Retry-After` (`plain/`). |
 | a 400 `This model's maximum context length is …` | `ErrorKind::ContextTooLong` | Through `context_window_messages` (`errors/recorded-context-length`). |
 | `GET /v1/models` | `ModelList` | Lists every model the token can use, under both of its names, with `max_model_len`. There is no `GET /v1/models/{model}`. |
 

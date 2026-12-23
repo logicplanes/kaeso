@@ -128,8 +128,7 @@ fn decode_body(body: &[u8], status: Option<u16>) -> KppError {
             let message = if e.known.error.message.is_empty() {
                 format!("Anthropic returned `{}`.", e.known.error.ty)
             } else {
-                crate::openai_chat::error::nested_message(&e.known.error.message)
-                    .unwrap_or_else(|| e.known.error.message.clone())
+                e.known.error.message.clone()
             };
             let mut err = KppError::new(kind, message).with_origin(origin);
             let code = raw
@@ -159,24 +158,12 @@ fn decode_body(body: &[u8], status: Option<u16>) -> KppError {
             if let Some((ty, message)) =
                 openai_shaped(raw.as_ref()).or_else(|| failed(raw.as_ref()))
             {
-                let mut kind = kind_for_type(&ty)
+                let kind = kind_for_type(&ty)
                     .or_else(|| kind_for_zai_code(&ty))
                     .unwrap_or_else(|| status.map_or(ErrorKind::ProviderError, kind_for_status));
-                // OpenAI's `invalid_request_error` covers a body that is too large, as Hetzner
-                // answers one on every path; Anthropic has a type of its own for it.
-                if status == Some(413) {
-                    kind = ErrorKind::RequestTooLarge;
-                }
                 let mut err = KppError::new(kind, message.to_owned()).with_origin(origin);
                 err.raw = raw;
                 return err;
-            }
-            if let Some((kind, message)) = crate::hetzner::plain_error(body) {
-                let kind = kind
-                    .unwrap_or_else(|| status.map_or(ErrorKind::ProviderError, kind_for_status));
-                return KppError::new(kind, message)
-                    .with_origin(origin)
-                    .with_raw(Value::String(message.to_owned()));
             }
             let text = String::from_utf8_lossy(body);
             let message = match status {
@@ -300,14 +287,18 @@ fn details(err: &KppError) -> Option<Value> {
     })
 }
 
+// Claude Code compacts a conversation when the message begins as Anthropic's does.
+fn misses_context_words(err: &KppError) -> bool {
+    err.kind == ErrorKind::ContextTooLong && !err.message.starts_with(CONTEXT_TOO_LONG)
+}
+
 fn error_object(err: &KppError) -> ErrorObjectW {
     let (_, ty) = wire_for_kind(&err.kind);
-    let message =
-        if err.kind == ErrorKind::ContextTooLong && !err.message.starts_with(CONTEXT_TOO_LONG) {
-            format!("{CONTEXT_TOO_LONG}: {}", err.message)
-        } else {
-            err.message.clone()
-        };
+    let message = if misses_context_words(err) {
+        format!("{CONTEXT_TOO_LONG}: {}", err.message)
+    } else {
+        err.message.clone()
+    };
     ErrorObjectW {
         ty: ty.into(),
         message,
@@ -316,7 +307,7 @@ fn error_object(err: &KppError) -> ErrorObjectW {
 }
 
 fn body_value(err: &KppError, request_id: Option<&str>) -> Value {
-    match own_body(err) {
+    match own_body(err).filter(|_| !misses_context_words(err)) {
         Some(map) => {
             let mut map = map.clone();
             if let Some(id) = request_id {

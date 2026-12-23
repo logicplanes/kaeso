@@ -194,8 +194,8 @@ Kaeso nimmt manchmal einen eingebauten Anbieter für einen Dienst auf, den Sie a
 1. Lassen Sie Apps die Modelle über einen [Alias](aliases.md) oder mit dem Anbieter davor nennen, etwa `mein-hetzner/zai-org/GLM-5.3`. Solange zwei Anbieter ein Modell mit derselben ID haben, schlägt eine Anfrage, die nur die ID nennt, mit 400 fehl.
 2. Fügen Sie unter **Anbieter** einen Schlüssel für den eingebauten Anbieter hinzu. Der Schlüssel, den Sie heute nutzen, funktioniert.
 3. [Fügen Sie in jedem Projekt die Modelle des eingebauten Anbieters hinzu](models-and-aliases.md#modelle-hinzufügen). Ihre Preise, Limits und Reasoning-Stufen kommen aus [KPMR](../kpmr/index.md), Sie geben sie also nicht mehr selbst ein; wenn Sie eigene Preise gesetzt hatten, etwa einen Rabatt, setzen Sie sie erneut.
-4. Stellen Sie die Aliasse auf die neuen Modelle um, oder setzen Sie das neue Modell an die erste Stelle und behalten das alte als Fallback, bis Sie sicher sind. Apps, die den Anbieter nennen, ändern `mein-hetzner/…` in `hetzner/…`.
-5. Richten Sie auf das neue Modell, was ein Modell nennt: den Modellzugriff von Schlüsseln, Mitgliedern und Dienstkonten und [Limits und Budgets](limits-and-budgets.md) je Modell.
+4. Nehmen Sie die neuen Modelle überall auf, wo die alten oder der eigene Anbieter genannt sind: in den Modellzugriff von Schlüsseln, Mitgliedern, [Gruppen](groups.md) und Dienstkonten und in [Limits und Budgets](limits-and-budgets.md). Ein Limit, das nur den eigenen Anbieter nennt, verschwindet, wenn Sie ihn löschen.
+5. Stellen Sie die Aliasse auf die neuen Modelle um, oder setzen Sie das neue Modell an die erste Stelle und behalten das alte als Fallback, bis Sie sicher sind. Apps, die den Anbieter nennen, ändern `mein-hetzner/…` in `hetzner/…`.
 6. Löschen Sie den eigenen Anbieter, wenn das [Anfrageprotokoll](request-logs.md) keine Anfragen mehr an ihn zeigt.
 
 Anfragen, Nutzung und Kosten von vorher behalten den Namen des eigenen Anbieters. Ein eingebauter Anbieter lehnt Felder ab, die seine API annimmt, ohne etwas damit zu tun, und die ein eigener Anbieter weitergibt; die [Hinweise zu Anbietern](../concepts/provider-notes.md) nennen sie.

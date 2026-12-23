@@ -193,6 +193,7 @@ Diese Tools werden aus einer Anfrage weggelassen statt abgelehnt (`cross::TOOLS_
 | `web_search` | `openai_responses` | `anthropic_messages` | `external_web_access: false`: Claude sucht immer live |
 | `web_search` | `openai_responses` | `openai_responses` | `external_web_access: false`, für einen Anbieter, dessen Profil `WebSearchTool::Xai` hat: SpaceX sucht immer live |
 | `web_search` | `openai_responses` | `openai_responses` | immer, für einen Anbieter, dessen Profil `without_hosted_tools()` hat, etwa Hetzner; ebenso die Versionen von Anthropics Suche |
+| `web_search` | `openai_responses` | `anthropic_messages` | immer, für einen Anbieter, dessen Profil `without_server_tools()` hat, etwa Hetzner; ebenso die Versionen von Anthropics Suche |
 | `web_search_20250305` | `anthropic_messages` | `openai_chat` | immer: Chat Completions hat keine gehostete Suche |
 | `web_search_20260209` | `anthropic_messages` | `openai_chat` | immer: Chat Completions hat keine gehostete Suche |
 | `web_search_20260318` | `anthropic_messages` | `openai_chat` | immer: Chat Completions hat keine gehostete Suche |

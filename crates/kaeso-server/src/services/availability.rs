@@ -242,8 +242,11 @@ impl Asked<'_> {
     async fn page(&self, query: &ModelsQuery) -> Result<ModelList, KppError> {
         let request = dispatch::encode_models_request_with(self.dialect(), query, &self.ctx())?;
         let (status, headers, body) = self.send(request).await?;
-        let mut page = dispatch::decode_models(self.dialect(), status, &headers, &body)
-            .map_err(|e| without_key_fragments(declared_key_refusal(self.provider, e)))?;
+        let mut page =
+            dispatch::decode_models(self.dialect(), status, &headers, &body).map_err(|mut e| {
+                dispatch::read_own_errors(&mut e, status, &body, &self.ctx());
+                without_key_fragments(declared_key_refusal(self.provider, e))
+            })?;
         if self.plan_catalogue() {
             page.models.retain(listed);
         }

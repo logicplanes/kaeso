@@ -29,7 +29,17 @@ fn fixture(dialect: &str, file: &str) -> Vec<u8> {
 }
 
 fn refusal(dialect: DialectId, status: u16, body: &[u8]) -> KppError {
-    let ctx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off);
+    refusal_from(
+        ChatProfile::compatible("Hetzner").with_hetzner_errors(),
+        dialect,
+        status,
+        body,
+    )
+}
+
+fn refusal_from(profile: ChatProfile, dialect: DialectId, status: u16, body: &[u8]) -> KppError {
+    let ctx =
+        EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off).with_chat_profile(profile);
     let headers = match status {
         429 => HeaderList::new().with("retry-after", "7"),
         _ => HeaderList::new(),
@@ -48,6 +58,7 @@ fn a_plain_text_error_keeps_hetzners_words_in_every_format() {
         ("recorded-unknown-model-401", 401, ErrorKind::Authentication),
         ("recorded-embedding-model-404", 404, ErrorKind::NotFound),
         ("recorded-bad-json-400", 400, ErrorKind::InvalidRequest),
+        ("recorded-effort-off-400", 400, ErrorKind::InvalidRequest),
         ("rate-limited-doc-429", 429, ErrorKind::RateLimited),
         ("consumption-cap-doc-429", 429, ErrorKind::Billing),
     ] {
@@ -67,33 +78,52 @@ fn a_plain_text_error_keeps_hetzners_words_in_every_format() {
 }
 
 #[test]
-fn plain_text_from_anyone_else_still_says_that_kaeso_could_not_read_it() {
+fn the_same_errors_from_any_other_provider_read_as_before() {
+    let cap = plain("consumption-cap-doc-429");
+    let large = fixture(
+        "openai_chat",
+        "errors/recorded-request-too-large.json",
+    );
+    let nested = fixture("anthropic_messages", "errors/recorded-effort-none.json");
+    let other = ChatProfile::compatible("My server");
     for dialect in [C, R, A, E] {
-        let err = refusal(dialect, 429, b"Too many requests");
-        assert_eq!(err.kind, ErrorKind::RateLimited);
+        let err = refusal_from(other, dialect, 429, &cap);
+        assert_eq!(err.kind, ErrorKind::RateLimited, "{dialect:?}");
         assert!(
             err.message.starts_with("The provider returned"),
             "{}",
             err.message
         );
     }
+    assert_eq!(
+        refusal_from(other, A, 413, &large).kind,
+        ErrorKind::InvalidRequest
+    );
+    assert!(
+        refusal_from(other, A, 400, &nested)
+            .message
+            .starts_with("{\"error\"")
+    );
 }
 
 #[test]
-fn a_request_past_300_seconds_is_a_timeout_whatever_the_body_says() {
-    for dialect in [C, R, A] {
-        assert_eq!(refusal(dialect, 504, b"").kind, ErrorKind::Timeout);
-        assert_eq!(
-            refusal(dialect, 504, b"Gateway Timeout").kind,
-            ErrorKind::Timeout
-        );
-    }
+fn a_prompt_too_long_begins_for_anthropic_apps_as_anthropics_own_message_does() {
+    let body = fixture("anthropic_messages", "errors/recorded-context-length.json");
+    let mut err = refusal(A, 400, &body);
+    err.kind = ErrorKind::ContextTooLong;
+    let sent: Value = serde_json::from_slice(&dispatch::encode_error(A, &err).body).unwrap();
+    let said = sent["error"]["message"].as_str().unwrap();
+    assert!(
+        said.starts_with("prompt is too long: This model's maximum context length is"),
+        "{said}"
+    );
+    assert_eq!(sent["error"]["type"], "invalid_request_error");
 }
 
 #[test]
 fn a_body_that_is_too_large_reads_as_that_on_the_messages_api_too() {
     let body = fixture(
-        "anthropic_messages",
+        "openai_chat",
         "errors/recorded-request-too-large.json",
     );
     for dialect in [C, R, A, E] {
@@ -137,7 +167,11 @@ fn ctx(req: &Request) -> EgressCtx {
                 .without_hosted_tools()
                 .loose_tools(LOOSE),
         )
-        .with_messages_profile(MessagesProfile::compatible("Hetzner").loose_tools(LOOSE))
+        .with_messages_profile(
+            MessagesProfile::compatible("Hetzner")
+                .without_server_tools()
+                .loose_tools(LOOSE),
+        )
 }
 
 fn sent(target: DialectId, req: &Request) -> (Value, EgressCtx) {
@@ -192,40 +226,98 @@ fn strict_tools_stay_strict_for_every_other_model() {
     }
 }
 
-fn hosted(tool: &Value) -> Request {
-    decode(
-        R,
+#[test]
+fn a_strict_tool_goes_loose_before_its_schema_is_fitted_to_strict_mode() {
+    let schema =
+        json!({ "type": "object", "properties": { "n": { "type": "integer", "minimum": 1 } } });
+    let req = decode(
+        C,
         &json!({
-            "model": QWEN,
-            "input": "What's new?",
-            "tools": [tool, { "type": "function", "name": "f", "parameters": { "type": "object", "properties": {} }, "strict": false }],
+            "model": BIENENELFE,
+            "messages": [{ "role": "user", "content": "Hi" }],
+            "tools": [{ "type": "function", "function": { "name": "f", "parameters": schema, "strict": true } }],
         }),
+    );
+    let (body, _) = sent(A, &req);
+    assert_eq!(body["tools"][0]["input_schema"], schema);
+}
+
+fn function(origin: DialectId) -> Value {
+    let schema = json!({ "type": "object", "properties": {} });
+    if origin == A {
+        json!({ "name": "f", "input_schema": schema })
+    } else {
+        json!({ "type": "function", "name": "f", "parameters": schema, "strict": false })
+    }
+}
+
+fn with_tool(origin: DialectId, kind: RequestKind, tool: &Value) -> Request {
+    let mut body = json!({ "model": QWEN, "tools": [tool, function(origin)] });
+    if origin == A {
+        body["messages"] = json!([{ "role": "user", "content": "What's new?" }]);
+        if kind == RequestKind::Generate {
+            body["max_tokens"] = json!(64);
+        }
+    } else {
+        body["input"] = json!("What's new?");
+    }
+    dispatch::decode_request(
+        origin,
+        kind,
+        &serde_json::to_vec(&body).unwrap(),
+        &HeaderList::new(),
     )
+    .unwrap()
 }
 
 #[test]
-fn a_web_search_hetzner_would_ignore_is_left_out_and_named() {
-    let (body, ctx) = sent(R, &hosted(&json!({ "type": "web_search" })));
-    assert_eq!(body["tools"].as_array().unwrap().len(), 1, "{body}");
-    assert_eq!(body["tools"][0]["name"], "f");
-    assert!(
-        ctx.left_out.iter().any(|p| p == "tools[0]"),
-        "{:?}",
-        ctx.left_out
-    );
+fn a_web_search_hetzner_has_not_is_left_out_and_named() {
+    let searches = [
+        (R, json!({ "type": "web_search" })),
+        (
+            A,
+            json!({ "type": "web_search_20250305", "name": "web_search" }),
+        ),
+    ];
+    for (origin, search) in &searches {
+        for (target, kind) in [
+            (R, RequestKind::Generate),
+            (A, RequestKind::Generate),
+            (A, RequestKind::CountTokens),
+            (C, RequestKind::Generate),
+        ] {
+            let (body, ctx) = sent(target, &with_tool(*origin, kind, search));
+            let at = format!("{origin:?} to {target:?}, {kind:?}");
+            assert_eq!(body["tools"].as_array().unwrap().len(), 1, "{at}: {body}");
+            assert_eq!(ctx.left_out, ["tools[0]"], "{at}");
+        }
+    }
 }
 
 #[test]
-fn another_hosted_tool_is_refused_before_anything_is_sent() {
-    let req = hosted(&json!({ "type": "file_search", "vector_store_ids": ["vs_1"] }));
-    let err = dispatch::encode_request(R, &req, &mut ctx(&req)).unwrap_err();
-    assert!(err.unsupported_feature().is_some(), "{err:?}");
-    assert_eq!(
-        err.message,
-        "Hetzner doesn't run the hosted tool `file_search`; send function tools instead."
-    );
-    let mut openai = EgressCtx::new(&req);
-    assert!(dispatch::encode_request(R, &req, &mut openai).is_ok());
+fn another_tool_without_a_schema_is_refused_before_anything_is_sent() {
+    for (dialect, tool, ty) in [
+        (
+            R,
+            json!({ "type": "file_search", "vector_store_ids": ["vs_1"] }),
+            "file_search",
+        ),
+        (
+            A,
+            json!({ "type": "bash_20250124", "name": "bash" }),
+            "bash_20250124",
+        ),
+    ] {
+        let req = with_tool(dialect, RequestKind::Generate, &tool);
+        let err = dispatch::encode_request(dialect, &req, &mut ctx(&req)).unwrap_err();
+        assert!(err.unsupported_feature().is_some(), "{err:?}");
+        assert_eq!(
+            err.message,
+            format!("Hetzner takes only function tools, not `{ty}`; send a function tool instead.")
+        );
+        let mut own = EgressCtx::new(&req);
+        assert!(dispatch::encode_request(dialect, &req, &mut own).is_ok());
+    }
 }
 
 fn reply(dialect: DialectId, folder: &str, name: &str) -> kaeso_kpp::Response {

@@ -4223,15 +4223,17 @@ pub const PROVIDERS: &[Provider] = &[
         listing: ModelListing::Complete,
         end_user_limit: None,
         // Hetzner answers 200 to the fields refused here and acts on none of them (its
-        // compatibility page; `functions` recorded live), and `user` and a cache key do nothing.
-        // `top_k` isn't documented and works on every chat model, and Bienenelfe refuses strict
-        // tools (recorded live).
+        // compatibility page; those it doesn't name were recorded live), and `user` and a cache
+        // key do nothing. `top_k` and `max_completion_tokens` aren't documented and work on every
+        // chat model, `developer` counts as `system`, and Bienenelfe refuses strict tools
+        // (recorded live).
         chat: ChatProfile::compatible("Hetzner")
             .with_top_k()
             .without_end_user()
             .without_cache_key()
             .with_video_url()
             .reasoning_fields(&["reasoning"])
+            .with_hetzner_errors()
             .loose_tools(HETZNER_LOOSE_TOOLS)
             .refusing(&[
                 "audio",
@@ -4239,7 +4241,10 @@ pub const PROVIDERS: &[Provider] = &[
                 "functions",
                 "metadata",
                 "modalities",
+                "moderation",
                 "prediction",
+                "prompt_cache_options",
+                "prompt_cache_retention",
                 "service_tier",
                 "store",
                 "verbosity",
@@ -4252,8 +4257,10 @@ pub const PROVIDERS: &[Provider] = &[
             .without_openai_encrypted_reasoning()
             .loose_tools(HETZNER_LOOSE_TOOLS),
         // `container`, `mcp_servers` and `context_management` get a 200 and do nothing (recorded
-        // live: a request that clears its tool results counts the same tokens).
+        // live: a request that clears its tool results counts the same tokens). A tool without
+        // `input_schema`, as Anthropic's server tools are, gets a 400 (recorded live).
         messages: MessagesProfile::compatible("Hetzner")
+            .without_server_tools()
             .refusing(&["container", "context_management", "mcp_servers"])
             .loose_tools(HETZNER_LOOSE_TOOLS),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,

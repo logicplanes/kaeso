@@ -123,6 +123,9 @@ pub struct ReplyProfile {
     /// travels with the reasoning block and goes back in this field.
     pub encrypted_reasoning: Option<&'static str>,
     pub error_detail: &'static [&'static str],
+    /// Reads the errors Hetzner answers in every format as plain text, or as JSON inside a
+    /// message; any other provider's keep what the format's own decoder makes of them.
+    pub hetzner_errors: bool,
     /// The prefixes of the model ids whose streams' `usage` counts only each chunk's own tokens
     /// instead of everything so far, as Cloudflare's Workers AI models (`@cf/`) do. Kaeso adds
     /// their counts up; a count after the finish that is at least the sum is the total.
@@ -230,6 +233,7 @@ impl ReplyProfile {
         reasoning_fields: &[],
         encrypted_reasoning: None,
         error_detail: &[],
+        hetzner_errors: false,
         incremental_usage: &[],
         cache_counts: CacheCounts::Details,
     };
@@ -416,6 +420,14 @@ impl ChatProfile {
     #[must_use]
     pub const fn error_detail(mut self, path: &'static [&'static str]) -> Self {
         self.reply.error_detail = path;
+        self
+    }
+
+    /// The provider's errors are Hetzner's ([`ReplyProfile::hetzner_errors`]), whatever the
+    /// format of the request.
+    #[must_use]
+    pub const fn with_hetzner_errors(mut self) -> Self {
+        self.reply.hetzner_errors = true;
         self
     }
 

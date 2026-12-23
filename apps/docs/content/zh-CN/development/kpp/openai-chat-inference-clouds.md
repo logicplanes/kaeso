@@ -167,7 +167,8 @@ Fireworks 没有记录图像、语音、转录、视频或Token 计数端点，�
 | 带 `finish_reason: "stop"` 的工具调用 | `StopReason::EndTurn` | 强制工具以此结束（`responses/recorded-forced-tool`）；模型自己选择的工具以 `tool_calls` 结束。 |
 | `image_url`、`video_url` | 媒体块 | 仅支持 data URL；链接返回 400（`errors/recorded-image-url`）。只有 Qwen4 能读取视频。 |
 | 大于 65,536 的 `max_completion_tokens` | `sampling.max_output_tokens` | Hetzner 会将其降为 65,536；超过上下文窗口时返回 400。 |
-| 纯文本错误 | `KppError` | `unauthorized`（401）表示令牌被拒，`inference error: Unauthorized - unauthorized`（401）表示未知模型，`route not found`（404）表示模型用错了路径，`ResourceExhausted - rate limit exceeded`（429）表示速率限制，`ResourceExhausted - token limit exceeded`（429）表示消费上限，读取为 `Billing`；两种 429 都带有 `Retry-After`（`plain/`）。 |
+| `messages[].role: "developer"` | `GenerateRequest.system` | 计数和作用都与 `system` 相同（`requests/recorded-developer`）；模型会忽略或拒绝不认识的角色。 |
+| 纯文本错误 | `KppError` | 通过配置的 `with_hetzner_errors()` 读取：`unauthorized`（401）表示令牌被拒，`inference error: Unauthorized - unauthorized`（401）表示未知模型，`route not found`（404）表示模型用错了路径，`ResourceExhausted - rate limit exceeded`（429）表示速率限制，`ResourceExhausted - token limit exceeded`（429）表示消费上限，读取为 `Billing`；两种 429 都带有 `Retry-After`（`plain/`）。 |
 | 400 `This model's maximum context length is …` | `ErrorKind::ContextTooLong` | 通过 `context_window_messages` 识别（`errors/recorded-context-length`）。 |
 | `GET /v1/models` | `ModelList` | 列出令牌可用的每个模型及其两个名称，并带有 `max_model_len`。没有 `GET /v1/models/{model}`。 |
 

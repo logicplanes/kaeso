@@ -66,20 +66,15 @@ pub(crate) fn decode_body(status: Option<u16>, body: &[u8]) -> KppError {
             return err;
         }
         let text = String::from_utf8_lossy(body);
-        let (plain_kind, plain) = crate::hetzner::plain_error(body).unzip();
-        let message = match (raw.get("error"), plain) {
-            (_, Some(text)) => text.to_owned(),
-            (Some(Value::String(e)), None) if !e.trim().is_empty() => e.clone(),
+        let message = match raw.get("error") {
+            Some(Value::String(e)) if !e.trim().is_empty() => e.clone(),
             _ => format!(
                 "The provider returned an error{} that is not in the OpenAI error format: {}",
                 status.map(|s| format!(" (HTTP {s})")).unwrap_or_default(),
                 Short(text.trim(), 500)
             ),
         };
-        let kind = plain_kind
-            .flatten()
-            .unwrap_or_else(|| kind_for(status, None, None));
-        let mut err = KppError::new(kind, message)
+        let mut err = KppError::new(kind_for(status, None, None), message)
             .with_origin(origin)
             .with_raw(raw);
         if let Some(status) = status {
@@ -174,8 +169,8 @@ fn other_shape(raw: &Value, status: Option<u16>) -> Option<OtherShape> {
 }
 
 // OVHcloud AI Endpoints passes a vLLM refusal on as text in a bare `message`:
-// `{"message": "{\"error\":{\"message\":\"Unknown message role: developer\",…}}"}`. Hetzner's
-// Messages API does the same in `error.message`.
+// `{"message": "{\"error\":{\"message\":\"Unknown message role: developer\",…}}"}`, and Hetzner's
+// Messages API in `error.message`.
 pub(crate) fn nested_message(message: &str) -> Option<String> {
     let inner: Value = serde_json::from_str(message.trim()).ok()?;
     let text = inner.get("error")?.get("message")?.as_str()?.trim();
