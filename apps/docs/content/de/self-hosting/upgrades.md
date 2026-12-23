@@ -44,11 +44,13 @@ Der Updater ist ein optionaler Dienst in der `compose.yaml`, mit einem eigenen P
 
 ### Updater einschalten
 
-Der Updater braucht Docker Engine 25 oder neuer. Das Installationsskript schaltet ihn ein, außer Sie geben `--no-updater` an. Um ihn für eine Installation ohne Updater einzuschalten, führen Sie das Skript im Ordner der Installation erneut aus:
+Der Updater braucht Docker Engine 25 oder neuer. Das Installationsskript schaltet ihn ein, außer Sie geben `--no-updater` an, und behält diese Wahl bei späteren Aufrufen bei. Um ihn für eine Installation ohne Updater einzuschalten, führen Sie das Skript im Ordner der Installation erneut mit `--updater` aus:
 
 ```bash
-curl -fsSL https://kaeso.app/install.sh | sh
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater
 ```
+
+Um ihn auszuschalten, führen Sie das Skript stattdessen mit `--no-updater` aus. Es entfernt die Container des Updaters, und Kaeso wird dann nur noch [von Hand](#von-hand-aktualisieren) aktualisiert.
 
 So schalten Sie ihn stattdessen von Hand ein:
 
@@ -137,6 +139,12 @@ Ein Update dauert etwa eine Minute. **Instanz** › **Updates** zeigt es, währe
 Ist das Update gelungen, ersetzt der Updater sich selbst sowie Caddy und jeden weiteren Dienst, der ein Image von Kaeso nutzt. Der neue Updater meldet, wie das Update ausgegangen ist. Es läuft immer nur ein Update, und das Audit-Log der Instanz hält jedes fest.
 
 [Updates](../development/architecture/updates.md) erklärt, wie der Updater ein Release prüft und Container umstellt.
+
+### Docker Compose von Hand während eines Updates
+
+Führen Sie im Ordner der Installation kein `docker compose up` aus, während ein Update läuft. Docker Compose weiß nichts vom Update und macht Teile davon rückgängig. Um Kaeso zu starten, führen Sie das Installationsskript erneut aus oder bei einer [lokalen Installation](../cli/local.md) `kaeso up`: Beide warten auf den Updater.
+
+Ist es doch passiert, stellt der Updater seine neuen Container bis zu dreimal wieder her, und das Update geht weiter. Docker entfernt das neue Gateway womöglich erst mehr als eine Minute später, wenn das Update schon beendet ist. Darauf achtet der Updater gut zwei Minuten lang und startet es erneut; bis es läuft, antwortet Kaeso nicht. Halten Sie Kaeso in dieser Zeit an, bleibt es angehalten; ein Container, den Sie von Hand entfernen oder mit `docker kill` beenden, kommt aber zurück. Läuft Kaeso danach nicht vollständig, führen Sie das Installationsskript erneut aus oder `kaeso up`. Beide räumen die zurückgelassenen Container auf und starten, was fehlt. Hat das neue Release die Datenbanken schon umgestellt, machen sie mit diesem Release weiter. Die Daten bleiben.
 
 ### Ergebnisse
 
@@ -266,6 +274,8 @@ So gehen Sie zu einem älteren Release zurück:
 1. Stellen Sie das PostgreSQL-Backup von vor dem Upgrade wieder her ([Backups](backups.md#postgresql-wiederherstellen)).
 2. Hat das neuere Release ClickHouse migriert, stellen Sie auch ClickHouse wieder her.
 3. Laden Sie die `compose.yaml` des älteren Releases und starten Sie sie mit `docker compose up -d --wait`.
+
+Liegt keine Migration zwischen den beiden Releases, genügt Schritt 3. Finden das Installationsskript und `kaeso up` eine ältere `compose.yaml` neben einem neueren Gateway, fragen sie die Datenbanken. Sie starten das ältere Release, wenn die Daten noch dazu passen, und machen sonst mit dem neueren weiter. Installieren sich Updates automatisch, installiert das nächste Update-Fenster wieder das neueste Release; [wählen Sie deshalb zuerst **Von Hand**](#wie-updates-installiert-werden).
 
 ## Upgrade auf 0.9.0
 

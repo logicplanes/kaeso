@@ -44,11 +44,13 @@ The updater is an optional service in `compose.yaml`, with its own Docker socket
 
 ### Turn on the updater
 
-The updater needs Docker Engine 25 or newer. The installer turns it on unless you pass `--no-updater`. To turn it on for an install that runs without it, run the installer again in the install's folder:
+The updater needs Docker Engine 25 or newer. The installer turns it on unless you pass `--no-updater`, and later runs keep that choice. To turn it on for an install that runs without it, run the installer again in the install's folder with `--updater`:
 
 ```bash
-curl -fsSL https://kaeso.app/install.sh | sh
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater
 ```
+
+To turn it off, run the installer with `--no-updater` instead. It removes the updater's containers, and Kaeso then updates only [by hand](#update-by-hand).
 
 To turn it on by hand instead:
 
@@ -137,6 +139,12 @@ An update takes about a minute. **Instance** › **Updates** shows it while it r
 Once the update has succeeded, the updater replaces itself, and Caddy and every other service that runs one of Kaeso's images. The new updater reports how the update ended. Only one update runs at a time, and the instance audit log records each one.
 
 [Updates](../development/architecture/updates.md) explains how the updater verifies a release and switches containers.
+
+### Docker Compose by hand while an update runs
+
+Don't run `docker compose up` in the install's folder while an update runs. Docker Compose doesn't know of the update and undoes parts of it. To start Kaeso, run the installer again, or `kaeso up` for a [local install](../cli/local.md): both wait for the updater.
+
+If it happened, the updater puts its new containers back, up to three times, and the update goes on. Docker may take the new gateway away more than a minute later, when the update has already ended. The updater looks out for that for a good two minutes and starts it again; until it runs, Kaeso doesn't answer. If you stop Kaeso in that time, it stays stopped, but a container that you remove or kill by hand comes back. When Kaeso isn't whole afterwards, run the installer again, or `kaeso up`. Either one clears away the containers that were left and starts what is missing. When the new release has changed the databases already, it goes on with that release. The data stays.
 
 ### Results
 
@@ -266,6 +274,8 @@ To go back to an older release:
 1. Restore the PostgreSQL backup taken before the upgrade ([backups](backups.md#restore-postgresql)).
 2. If the newer release migrated ClickHouse, restore ClickHouse too.
 3. Download the older release's `compose.yaml` and start it with `docker compose up -d --wait`.
+
+Without a migration between the two releases, step 3 alone is enough. The installer and `kaeso up` ask the databases when they find an older `compose.yaml` beside a newer gateway. They start the older release when its data still fits, and otherwise go on with the newer one. While updates install automatically, the next update window installs the newest release again, so [choose **Manually**](#choose-how-updates-install) first.
 
 ## Upgrading to 0.9.0
 

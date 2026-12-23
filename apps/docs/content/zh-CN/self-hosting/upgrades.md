@@ -44,11 +44,13 @@ services:
 
 ### 开启更新器
 
-更新器需要 Docker Engine 25 或更高版本。除非您传入 `--no-updater`，安装脚本会开启它。要为未开启更新器的实例开启它，请在实例文件夹中再次运行安装脚本：
+更新器需要 Docker Engine 25 或更高版本。除非您传入 `--no-updater`，安装脚本会开启它，并在以后运行时保留这一选择。要为未开启更新器的实例开启它，请在实例文件夹中带 `--updater` 再次运行安装脚本：
 
 ```bash
-curl -fsSL https://kaeso.app/install.sh | sh
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater
 ```
+
+要关闭它，请改用 `--no-updater` 运行安装脚本。脚本会删除更新器的容器，此后 Kaeso 只能[手动更新](#手动更新)。
 
 如需手动开启：
 
@@ -137,6 +139,12 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}
 更新成功后，更新器会替换自己，以及 Caddy 和其他所有使用 Kaeso 镜像的服务。新的更新器会报告更新的结果。同一时间只运行一个更新，实例审计日志会记录每次更新。
 
 [更新](../development/architecture/updates.md)介绍了更新器如何验证版本和切换容器。
+
+### 更新期间手动运行 Docker Compose
+
+更新运行时，请勿在实例文件夹中运行 `docker compose up`。Docker Compose 不知道更新正在进行，会撤销其中的一部分。要启动 Kaeso，请再次运行安装脚本；对于[本地安装](../cli/local.md)，请运行 `kaeso up`。两者都会等待更新器完成。
+
+如果已经运行了该命令，更新器会恢复它的新容器，最多三次，然后继续更新。Docker 可能在一分多钟后、更新已经结束时才移除新网关。更新器会在两分多钟内留意这种情况并重新启动它；在它运行之前，Kaeso 不会响应。如果您在此期间停止 Kaeso，它会保持停止；但手动删除或用 `docker kill` 终止的容器会被恢复。如果之后 Kaeso 不完整，请再次运行安装脚本或 `kaeso up`。它们会清理留下的容器，并启动缺少的服务。如果新版本已迁移数据库，则继续使用该版本。数据会保留。
 
 ### 结果
 
@@ -266,6 +274,8 @@ version={{version}}
 1. 恢复升级前的 PostgreSQL 备份（[备份](backups.md#恢复-postgresql)）。
 2. 如果较新的版本迁移过 ClickHouse，也恢复 ClickHouse。
 3. 下载较旧版本的 `compose.yaml`，并用 `docker compose up -d --wait` 启动。
+
+如果两个版本之间没有迁移，只需第 3 步。安装脚本和 `kaeso up` 发现较旧的 `compose.yaml` 与较新的网关并存时，会查询数据库：数据仍适用于较旧版本时启动该版本，否则继续使用较新版本。自动安装更新时，下一个更新窗口会再次安装最新版本，因此请先[选择**手动**](#更新的安装方式)。
 
 ## 升级到 0.9.0
 

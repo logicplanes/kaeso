@@ -53,6 +53,7 @@ def installed(tmp_path_factory):
                 return subprocess.run(command, stdin=script, env=env, stdout=out, stderr=out, text=True, timeout=600)
 
     install.releases = releases
+    install.env = env
 
     try:
         first = install()
@@ -208,6 +209,32 @@ def test_the_installer_repairs_an_install_the_updater_and_compose_switched_at_on
     ).stdout.split("\n")
     assert sorted(line for line in listed if line) == [f"{PROJECT}-{name}-1 healthy" for name in ("console", "docker-filter", "docker-proxy", "updater")]
     assert httpx.get(f"{url}/healthz", timeout=10).text == "ok"
+
+
+def test_a_plain_compose_up_in_the_middle_of_a_switch_is_repaired(installed):
+    """The updater has put the gateway aside and created the new one, whose image differs from the one compose.yaml
+    names. Compose keeps the container that fits the file and removes the new one, which the updater counts on."""
+    work, _, install, url = installed
+    gateway = f"{PROJECT}-gateway-1"
+    described = json.loads(subprocess.check_output(["docker", "inspect", gateway], text=True))[0]
+    labels = {**described["Config"]["Labels"], "com.docker.compose.image": f"sha256:{'0' * 64}"}
+    marks = [part for key, value in labels.items() for part in ("--label", f"{key}={value}")]
+    for command in (["stop", gateway], ["rename", gateway, f"{gateway}-previous"]):
+        subprocess.run(["docker", *command], check=True, capture_output=True)
+    new = subprocess.check_output(["docker", "create", "--name", gateway, *marks, described["Config"]["Image"]], text=True).strip()
+
+    by_hand = subprocess.run(["docker", "compose", "up", "-d"], cwd=work, env=install.env, capture_output=True, text=True, timeout=300)
+    # Compose up to 5.5 starts it again, too.
+    kept = json.loads(subprocess.check_output(["docker", "inspect", f"{gateway}-previous"], text=True))
+    assert kept[0]["Id"] == described["Id"], by_hand.stderr
+    assert subprocess.run(["docker", "inspect", new], capture_output=True).returncode != 0, "Compose removed the new one"
+
+    again = install()
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert f"Renaming {gateway}-previous to {gateway}, which an update that broke off didn't get to." in again.stderr
+    listed = subprocess.check_output(["docker", "ps", "--all", "--filter", f"name={gateway}", "--format", "{{.Names}} {{.State}}"], text=True)
+    assert listed.split("\n")[:-1] == [f"{gateway} running"]
+    assert httpx.get(f"{url}/platform/v1/auth/methods", timeout=10).status_code == 200
 
 
 def test_the_flag_an_update_left_up_goes_and_kaeso_answers(installed):
@@ -512,37 +539,6 @@ def test_a_domain_with_a_dns_record_and_localhost_pass_quietly(tmp_path):
         assert (code, err) == (0, "")
 
 
-def test_the_certificate_check_asks_caddy_on_this_machine(tmp_path):
-    (tmp_path / ".env").write_text("KAESO_DOMAIN=kaeso.example.com\n")
-    env = stub(tmp_path, "curl", f'echo "$*" >> "{tmp_path}/calls"')
-    code, _, err = run_detached("domain=kaeso.example.com; certificate_ready", tmp_path, env)
-    assert code == 0, err
-    assert "--resolve kaeso.example.com:443:127.0.0.1 https://kaeso.example.com/healthz" in (tmp_path / "calls").read_text()
-
-
-def test_a_missing_certificate_is_explained_with_caddys_reason(tmp_path):
-    (tmp_path / ".env").write_text("KAESO_DOMAIN=kaeso.example.com\n")
-    env = stub(tmp_path, "curl", "exit 60")
-    stub(tmp_path, "sleep", ":")
-    stub(
-        tmp_path,
-        "docker",
-        "echo '{\"level\":\"error\",\"msg\":\"could not get certificate from issuer\",\"error\":\"acme: challenge failed: connection refused\"}'",
-    )
-    code, _, err = run_detached("domain=kaeso.example.com; here=/srv/kaeso; certificate_ready || explain_certificate", tmp_path, env)
-    assert code == 0
-    assert "Caddy hasn't got a certificate for kaeso.example.com yet" in err
-    assert "The certificate authority answered: acme: challenge failed: connection refused" in err
-    assert "ports 80 and 443 are open to the internet" in err
-
-
-def test_a_localhost_install_skips_the_certificate_check(tmp_path):
-    (tmp_path / ".env").write_text("KAESO_DOMAIN=localhost\n")
-    env = stub(tmp_path, "curl", "exit 60")
-    code, _, _ = run_detached("domain=localhost; certificate_ready", tmp_path, env)
-    assert code == 0
-
-
 @pytest.mark.parametrize(
     ("setting", "opened"),
     [("open_browser=yes", True), ("open_browser=no", False), ("open_browser=yes; SSH_CONNECTION='203.0.113.9 5000 203.0.113.7 22'", False)],
@@ -612,6 +608,9 @@ def updater_stubs(tmp_path: Path, engine: str = "29.0.1", rootless: bool = False
   "version --format {{{{.Server.Version}}}}") echo {engine} ;;
   "info --format {{{{.SecurityOptions}}}}") echo "{options}" ;;
   "context inspect --format {{{{.Endpoints.docker.Host}}}}") echo unix:///run/user/1000/docker.sock ;;
+  "compose --profile updater config --services") printf 'gateway\\nupdater\\n' ;;
+  "compose --profile updater rm --stop --force updater") ;;
+  "compose config --services") echo gateway; ! sed -n 's/ *#.*//; s/^COMPOSE_PROFILES=//p' .env | tr -d "\\"' " | tr , '\\n' | grep -qx updater || echo updater ;;
 esac''',
     )
 
@@ -619,7 +618,7 @@ esac''',
 def env_after(call: str, tmp_path: Path, env_text: str, env: dict[str, str], fresh: bool = True) -> tuple[dict[str, str], subprocess.CompletedProcess]:
     (tmp_path / ".env").write_text(env_text)
     (tmp_path / ".env").chmod(0o600)
-    result = run_part(f"updater=yes; fresh={'yes' if fresh else ''}; here=/srv/kaeso; {call}", tmp_path, env)
+    result = run_part(f"updater=; fresh={'yes' if fresh else ''}; here=/srv/kaeso; {call}", tmp_path, env)
     assert result.returncode == 0, result.stderr
     lines = (tmp_path / ".env").read_text().splitlines()
     return dict(line.split("=", 1) for line in lines), result
@@ -659,7 +658,6 @@ def test_rootless_docker_gets_its_own_socket(tmp_path):
     ("env_text", "call", "engine"),
     [
         ("KAESO_DOMAIN=localhost\nKAESO_UPDATER_TOKEN=kept\n", "turn_on_updater", "29.0.1"),
-        ("KAESO_DOMAIN=localhost\n", "updater=no; turn_on_updater", "29.0.1"),
         ("KAESO_DOMAIN=localhost\n", "turn_on_updater", "24.0.7"),
     ],
 )
@@ -669,6 +667,153 @@ def test_the_updater_is_left_as_it_is(env_text, call, engine, tmp_path):
     assert settings.get("KAESO_UPDATER_TOKEN") in (None, "kept")
     if engine.startswith("24"):
         assert "The updater needs Docker Engine 25 or newer, and this is 24.0.7" in result.stderr
+
+
+OFF = "KAESO_DOMAIN=localhost\nKAESO_NO_UPDATER=yes\n"
+
+
+def test_a_new_install_remembers_that_its_updater_stays_off(tmp_path):
+    (tmp_path / ".env").write_text("KAESO_DOMAIN=localhost\n")
+    for given in ("updater=no; ", "updater=; ", "updater=; "):
+        result = run_part(f"{given}here=/srv/kaeso; fresh=; choose_updater", tmp_path, updater_stubs(tmp_path))
+        assert result.returncode == 0, result.stderr
+        assert (tmp_path / ".env").read_text() == OFF, given
+        assert "The updater is off, so Kaeso updates only by hand. To turn it on, run the installer with --updater." in result.stdout
+
+
+@pytest.mark.parametrize("call", ["updater=yes", "updater="], ids=["asked", "never-chosen"])
+def test_the_updater_goes_on_when_asked_or_never_chosen(call, tmp_path):
+    (tmp_path / ".env").write_text(OFF if call == "updater=yes" else "KAESO_DOMAIN=localhost\n")
+    result = run_part(f"{call}; here=/srv/kaeso; fresh=; choose_updater", tmp_path, updater_stubs(tmp_path))
+    assert result.returncode == 0, result.stderr
+    settings = dict(line.split("=", 1) for line in (tmp_path / ".env").read_text().splitlines())
+    assert "KAESO_NO_UPDATER" not in settings
+    assert settings["COMPOSE_PROFILES"] == "updater"
+    assert "Turning on the updater, so Kaeso can install new releases. To keep it off, run the installer with --no-updater." in result.stdout
+
+
+@pytest.mark.parametrize(("setting", "on"), [("yes", False), ("no", True)])
+def test_the_updater_s_choice_is_an_option_and_a_variable(setting, on, with_updater, tmp_path):
+    (with_updater.work / "compose.override.yaml").unlink()
+    with_updater.env["KAESO_NO_UPDATER"] = setting
+    stub(tmp_path, "curl", "exit 7")
+    more = """"version --format {{.Server.Version}}") echo 29.0.1 ;;"""
+    path = tmp_path / "bin" / "docker"
+    path.write_text(path.read_text().replace('case "$*" in', f'case "$*" in\n  {more}', 1))
+    ran = with_updater.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    env = (with_updater.work / ".env").read_text()
+    assert ("KAESO_UPDATER_TOKEN=" in env) is on
+    assert ("KAESO_NO_UPDATER=yes" in env) is not on
+
+
+def test_an_updater_an_earlier_installer_or_a_person_turned_on_stays_on(tmp_path):
+    env = OFF + "KAESO_UPDATER_TOKEN=kept\nCOMPOSE_PROFILES=updater\nKAESO_DIR=/srv/kaeso\n"
+    (tmp_path / ".env").write_text(env)
+    result = run_part("updater=; here=/srv/kaeso; fresh=; choose_updater", tmp_path, updater_stubs(tmp_path))
+    assert (result.returncode, result.stdout) == (0, ""), "released installers know no such choice"
+    assert (tmp_path / ".env").read_text() == env
+
+
+def test_no_updater_turns_a_running_updater_off(with_updater):
+    env = with_updater.work / ".env"
+    kept = env.read_text().replace("COMPOSE_PROFILES=updater\n", "")
+    env.write_text(f"{kept}KAESO_UPDATER_TOKEN=secret\nKAESO_DIR=/srv/kaeso\nCOMPOSE_PROFILES=metrics,updater\n")
+    ran = with_updater.run("--no-updater")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert env.read_text() == f"{kept}COMPOSE_PROFILES=metrics\nKAESO_NO_UPDATER=yes\n"
+    assert "The updater's token is in a file that compose.override.yaml names; take it out there, too" in ran.stderr
+    assert UPDATER_OFF in with_updater.calls()
+    assert not (with_updater.state / "updater").exists(), "and nothing starts it again"
+    assert "Kaeso updates only by hand" in ran.stdout
+
+
+def test_no_updater_works_on_a_release_without_docker_filter(with_updater):
+    (with_updater.state / "older").touch()
+    ran = with_updater.run("--no-updater")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "compose --profile updater rm --stop --force updater docker-proxy" in with_updater.calls()
+
+
+def test_no_updater_never_removes_everything_when_compose_names_nothing(with_updater):
+    (with_updater.state / "unreadable").touch()
+    env = (with_updater.work / ".env").read_text()
+    ran = with_updater.run("--no-updater")
+    assert ran.returncode == 1
+    assert "The updater couldn't be removed, so it stays on." in ran.stderr
+    assert not any(" rm " in call for call in with_updater.calls())
+    assert (with_updater.work / ".env").read_text() == env
+    assert with_updater.updater() == "running"
+
+
+def test_no_updater_removes_one_that_env_turned_off_but_that_still_runs(with_updater):
+    (with_updater.state / "no-profile").touch()
+    env = with_updater.work / ".env"
+    env.write_text(env.read_text().replace("COMPOSE_PROFILES=updater\n", ""))
+    ran = with_updater.run("--no-updater")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert not (with_updater.state / "updater").exists()
+
+
+@pytest.mark.parametrize("profiles", ['"updater"', "'metrics,updater'", "metrics, updater", "updater # mine"])
+def test_every_way_to_write_the_profiles_is_read_as_compose_reads_it(profiles, tmp_path):
+    others = "metrics" if "metrics" in profiles else None
+    (tmp_path / ".env").write_text(f"KAESO_DOMAIN=localhost\nKAESO_UPDATER_TOKEN=kept\nCOMPOSE_PROFILES={profiles}\n")
+    env = updater_stubs(tmp_path)
+    on = run_part("updater=yes; here=/srv/kaeso; fresh=; choose_updater", tmp_path, env)
+    assert (on.returncode, on.stdout) == (0, ""), "it is on already"
+    off = run_part("updater=no; here=/srv/kaeso; fresh=; choose_updater", tmp_path, env)
+    assert off.returncode == 0, off.stderr
+    assert (tmp_path / ".env").read_text() == "KAESO_DOMAIN=localhost\n" + (f"COMPOSE_PROFILES={others}\n" if others else "") + "KAESO_NO_UPDATER=yes\n"
+    again = run_part("updater=yes; here=/srv/kaeso; fresh=; choose_updater", tmp_path, env)
+    assert again.returncode == 0, again.stderr
+    assert f"COMPOSE_PROFILES={others + ',' if others else ''}updater\n" in (tmp_path / ".env").read_text()
+
+
+@pytest.mark.parametrize("call", ["updater=no; choose_updater", "public_url=https://ai.example.com; public_address", "find_project; keep_project"])
+def test_a_line_added_to_env_never_runs_into_the_last_one(call, tmp_path):
+    (tmp_path / ".env").write_text("KAESO_DOMAIN=localhost\nKAESO_SMTP_PASSWORD=secret")
+    result = run_part(f"here=/srv/kaeso; fresh=yes; {call}", tmp_path, {**updater_stubs(tmp_path), "COMPOSE_PROJECT_NAME": "team"})
+    assert result.returncode == 0, result.stderr
+    lines = (tmp_path / ".env").read_text().splitlines()
+    assert lines[:2] == ["KAESO_DOMAIN=localhost", "KAESO_SMTP_PASSWORD=secret"] and len(lines) == 3
+
+
+def test_an_empty_address_is_replaced_once(tmp_path):
+    (tmp_path / ".env").write_text("KAESO_DOMAIN=:80\nKAESO_PUBLIC_URL=\nKAESO_SMTP_FROM=kaeso@example.com\n")
+    for _ in range(2):
+        assert run_part("public_url=; public_address", tmp_path).returncode == 0
+        assert (tmp_path / ".env").read_text() == "KAESO_DOMAIN=:80\nKAESO_SMTP_FROM=kaeso@example.com\nKAESO_PUBLIC_URL=http://localhost\n"
+
+
+def test_a_run_that_leaves_an_address_or_a_release_as_it_is_says_so(with_updater):
+    ran = with_updater.run("--public-url", "https://ai.example.com", "--version", "40.7.0")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "This install keeps its address http://localhost. To change it, set KAESO_PUBLIC_URL in .env" in ran.stderr
+    assert "This install stays on 40.6.0. To update it, add --update to --version 40.7.0." in ran.stderr
+    ran = with_updater.run("--public-url", "http://localhost", "--version", "v40.6.0")
+    assert "This install" not in ran.stderr
+    own = with_updater.work / "compose.yaml"
+    own.write_text(own.read_text().replace("ghcr.io/logicplanes/", "registry.example.com/"))
+    assert "This install stays on" not in with_updater.run("--version", "40.7.0").stderr, "its release isn't known"
+
+
+def test_a_second_run_finds_the_compose_project_the_first_one_used(tmp_path):
+    (tmp_path / ".env").write_text("KAESO_DOMAIN=localhost\n")
+    env = {"COMPOSE_PROJECT_NAME": "team"}
+    assert run_part("fresh=yes; find_project; keep_project; echo $project", tmp_path, env).stdout == "team\n"
+    assert run_part("unset COMPOSE_PROJECT_NAME; find_project; echo $project", tmp_path).stdout == "team\n"
+    for quoted in ('"team"', "'team'"):
+        (tmp_path / ".env").write_text(f"COMPOSE_PROJECT_NAME={quoted}\n")
+        assert run_part("unset COMPOSE_PROJECT_NAME; find_project; echo $project", tmp_path).stdout == "team\n"
+
+
+@pytest.mark.parametrize("containers", ["c1", ""])
+def test_an_install_made_under_a_name_that_was_not_kept_keeps_it_now(containers, tmp_path):
+    (tmp_path / ".env").write_text("KAESO_DOMAIN=localhost\n")
+    env = {"COMPOSE_PROJECT_NAME": "team", **stub(tmp_path, "docker", f'[ "$*" != "ps -aq --filter label=com.docker.compose.project=team" ] || echo "{containers}"')}
+    assert run_part("fresh=; find_project; keep_project", tmp_path, env).returncode == 0
+    assert ("COMPOSE_PROJECT_NAME=team" in (tmp_path / ".env").read_text()) is bool(containers), "a name of something else is not kept"
 
 
 def test_the_installer_run_in_an_install_uses_that_folder(tmp_path):
@@ -998,6 +1143,9 @@ def compose_with_console(version: str) -> str:
     return compose_of(version) + f"  console:\n    image: ghcr.io/logicplanes/kaeso-console:{version}@sha256:{'b' * 64}\n"
 
 
+UPDATER_OFF = "compose --profile updater rm --stop --force updater updater-init docker-proxy docker-filter"
+
+
 def docker_for_updates(tmp_path: Path, state: Path, more: str = "") -> dict[str, str]:
     """A Docker engine with one Kaeso install: its gateway container, the images it has, a registry that
     can be offline, and a 40.7.0 gateway that refuses KAESO_KPMR_INTERVAL=1m."""
@@ -1015,7 +1163,9 @@ case "$*" in
   "ps -a --filter"*) ;;
   "compose ps -a --format {{{{.Name}}}} {{{{.ID}}}} gateway") [ ! -s "$S/started" ] || echo "kaeso-gateway-1 c0ffee" ;;
   "inspect --format {{{{.Config.Image}}}} c0ffee") cat "$S/started" ;;
-  "compose ps -q --status running caddy") echo caddy ;;
+  "compose ps -q --status running caddy") [ -f "$S/own-proxy" ] || echo caddy ;;
+  "compose exec -T caddy wget "*" http://gateway:8080/platform/v1/auth/methods") [ ! -f "$S/gateway-down" ] ;;
+  "compose port caddy "*) cat "$S/port" 2>/dev/null || : ;;
   "compose config --images") sed -n 's/^ *image: //p' compose.yaml ;;
   "image inspect "*) grep -qxF "$3" "$S/pulled" ;;
   "compose pull"*)
@@ -1107,6 +1257,10 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
   "stop updater1")
     [ ! -f "$S/stop-fails" ] || { rm "$S/stop-fails"; echo exited >"$S/updater"; echo "Error response from daemon: No such container: updater1" >&2; exit 1; }
     echo exited >"$S/updater"; [ ! -f "$S/on-stop" ] || mv "$S/on-stop" "$S/job.json" ;;
+  "compose --profile updater config --services") if [ -f "$S/unreadable" ]; then exit 1; elif [ -f "$S/older" ]; then printf 'gateway\\nupdater\\ndocker-proxy\\n'; else printf 'gateway\\nupdater\\nupdater-init\\ndocker-proxy\\ndocker-filter\\n'; fi ;;
+  "compose --profile updater rm --stop --force updater"*)
+    case "$*" in *docker-filter*) [ ! -f "$S/older" ] || { echo "no such service: docker-filter" >&2; exit 1; } ;; esac
+    rm "$S/updater"; touch "$S/no-profile" ;;
   "start updater1" | "compose up -d --no-recreate updater")
     [ ! -f "$S/broken" ] || exit 1
     [ ! -f "$S/slow-start" ] || sleep 1
@@ -1115,6 +1269,7 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
     for script in "$@"; do :; done
     sh -c "$(printf '%s' "$script" | sed -e "s#/state#$S#" -e "s#/maintenance/active#$S/flag#" -e "s#/kaeso/compose.yaml#$PWD/compose.yaml#")" ;;
   "compose config --services") printf 'gateway\\nconsole\\n'; [ ! -f "$S/clickhouse" ] || echo clickhouse; [ -f "$S/no-profile" ] || printf 'updater\\nupdater-init\\ndocker-proxy\\ndocker-filter\\n' ;;
+  "compose logs --no-log-prefix --tail 200 caddy") cat "$S/caddy-log" 2>/dev/null || : ;;
   "volume ls -q --filter name=kaeso_updater") echo kaeso_updater ;;
   "compose up -d --wait --wait-timeout 900 updater")
     ! grep -q unhealthy "$S/proxy" 2>/dev/null || { echo "dependency failed to start: container kaeso-docker-proxy-1 is unhealthy" >&2; exit 1; }
@@ -1227,7 +1382,7 @@ def test_the_installer_waits_for_an_update_and_ends_well_when_it_installed_the_r
     (with_updater.state / "started").write_text(gateway_image("40.7.0") + "\n")
     ran = with_updater.run("--update")
     assert ran.returncode == 0, ran.stdout + ran.stderr
-    assert "The updater is installing Kaeso 40.7.0 right now, which takes a minute or two; waiting until it is done\nUpdater: updating the database\n" in ran.stdout
+    assert "The updater is installing Kaeso 40.7.0 right now; waiting until it is done\nUpdater: updating the database\n" in ran.stdout
     assert "Kaeso 40.7.0 is installed in" in ran.stdout
     assert "didn't end well" not in ran.stderr
     assert not (with_updater.work / "compose.yaml.previous").exists()
@@ -1320,6 +1475,9 @@ def test_an_update_that_never_ends_is_set_aside(health, ticks, with_updater):
     assert "so its update is set aside" in ran.stderr
     assert "didn't end well" not in ran.stderr
     stood_still(with_updater, OTHERS_UP)
+    if ticks == 1300:
+        told = [line for line in ran.stdout.splitlines() if line.startswith("Updater: ")]
+        assert told[:3] == ["Updater: updating the database", "Updater: updating the database; waiting for 21 min now", "Updater: updating the database; waiting for 43 min now"]
 
 
 @pytest.mark.parametrize("file", ["offline", "up-fails"])
@@ -1466,7 +1624,7 @@ def gone_on(with_updater) -> WithUpdater:
 @pytest.mark.parametrize(
     ("gateways", "postgres", "clickhouse", "goes_on"),
     [
-        (f"running|{BY_UPDATER}|40.7.0|Up 1 minute (healthy)", "20260101000000", "1", True),
+        (f"running|{BY_UPDATER}|40.7.0|Up 1 minute (healthy)", "20260201000000", "2", True),
         (f"exited|{BY_UPDATER}|40.7.0|Exited (0) 1 minute ago", "20260201000000", "1", True),
         ("", "20260201000000", "1", True),
         ("", "20260101000000", "2", False),
@@ -1486,12 +1644,120 @@ def test_a_second_run_never_goes_back_behind_a_release_that_changed_the_database
     assert (gone_on.work / "compose.yaml").read_text() == compose_with_console("40.7.0" if goes_on else "40.6.0")
 
 
+@pytest.fixture
+def put_back(with_updater, tmp_path) -> WithUpdater:
+    """40.7.0 runs, whose update ended well, and somebody put the compose.yaml of 40.6.0 back since. No migration lies
+    between the two."""
+    knows(tmp_path, "40.7.0", "20260101000000_first", "0001_first")
+    (with_updater.state / "gateways").write_text(f"running|{BY_UPDATER}|40.7.0|Up 1 minute (healthy)\n")
+    (with_updater.state / "job.json").write_text(record("succeeded", "online", migrates=False))
+    (with_updater.state / "clickhouse").write_text("1\n")
+    return with_updater
+
+
+def test_an_older_compose_file_beside_a_newer_gateway_is_started_when_the_databases_allow_it(put_back):
+    ran = put_back.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "can't take over its data" not in ran.stderr
+    assert "Kaeso 40.7.0 runs here, but compose.yaml names 40.6.0. Its data still fits 40.6.0, so it goes back to 40.6.0." in ran.stderr
+    assert "--update --version 40.7.0" in ran.stderr, "it says how to stay"
+    assert (put_back.work / "compose.yaml").read_text() == compose_with_console("40.6.0")
+    assert any(call.startswith(OTHERS_UP) for call in put_back.calls())
+
+
+@pytest.mark.parametrize("database", ["postgres", "clickhouse"])
+def test_an_older_compose_file_never_starts_on_databases_a_later_release_migrated(database, put_back, tmp_path):
+    migrations = {"postgres": "20260101000000_first", "clickhouse": "0001_first"} | {database: {"postgres": "20260201000000_second", "clickhouse": "0002_second"}[database]}
+    knows(tmp_path, "40.7.0", **migrations)
+    (put_back.state / database).write_text({"postgres": "20260201000000\n", "clickhouse": "2\n"}[database])
+    ran = put_back.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert ON in ran.stderr
+    assert (put_back.work / "compose.yaml").read_text() == compose_with_console("40.7.0")
+
+
+@pytest.mark.parametrize("why", ["database", "manifest", "migrating", "healthy-but-not-done", "clickhouse-elsewhere"])
+def test_going_on_says_only_what_is_known(why, put_back, tmp_path):
+    if why == "database":
+        (put_back.state / "no-database").touch()
+    elif why == "manifest":
+        (tmp_path / "releases" / "download" / "v40.6.0" / "release.json").unlink()
+    elif why == "healthy-but-not-done":
+        # ClickHouse is migrated in the background, once the gateway answers.
+        knows(tmp_path, "40.7.0", "20260101000000_first", "0002_second")
+    elif why == "clickhouse-elsewhere":
+        knows(tmp_path, "40.7.0", "20260101000000_first", "0002_second")
+        (put_back.state / "clickhouse").unlink()
+    else:
+        knows(tmp_path, "40.7.0", "20260201000000_second", "0001_first")
+        (put_back.state / "gateways").write_text(f"running|{BY_UPDATER}|40.7.0|Up 3 seconds (health: starting)\n")
+    ran = put_back.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "can't take over its data" not in ran.stderr
+    assert "Kaeso 40.7.0 runs here, but compose.yaml names 40.6.0. It isn't certain that 40.6.0 can still use its data, so it goes on with 40.7.0." in ran.stderr
+    assert (put_back.work / "compose.yaml").read_text() == compose_with_console("40.7.0")
+
+
+@pytest.mark.parametrize(
+    "job",
+    [
+        record("succeeded", "online", migrates=False).replace('"reason": null', '"reason": "compose_unwritable"'),
+        record("needs_attention", "online", detail="40.7.0 runs, but compose.yaml changed during the update", migrates=False),
+        record("rollback_failed", "online", migrates=False),
+    ],
+    ids=["unwritten", "unwritten-and-more", "broke-off"],
+)
+def test_an_update_that_never_wrote_compose_yaml_is_no_way_back(job, put_back):
+    (put_back.state / "job.json").write_text(job)
+    ran = put_back.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "The update to Kaeso 40.7.0 runs here but didn't get into compose.yaml, which still names 40.6.0, so it goes on with 40.7.0." in ran.stderr
+    assert (put_back.work / "compose.yaml").read_text() == compose_with_console("40.7.0")
+
+
+@pytest.mark.parametrize(
+    "job",
+    [
+        record("needs_attention", migrates=False, applying="starting"),
+        record("needs_attention", "online", detail="kaeso-gateway-1-previous could not be removed", migrates=False),
+    ],
+    ids=["applied-a-file", "left-a-container"],
+)
+def test_an_update_that_wrote_compose_yaml_before_it_failed_does_not_hold_a_person_back(job, put_back):
+    (put_back.state / "job.json").write_text(job)
+    ran = put_back.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "so it goes back to 40.6.0." in ran.stderr
+
+
 def test_a_release_that_changed_only_clickhouse_counts_there(gone_on, tmp_path):
     knows(tmp_path, "40.7.0", "20260101000000_first", "0002_second")
     (gone_on.state / "postgres").write_text("20260101000000\n")
     ran = gone_on.run()
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert ON in ran.stderr
+
+
+@pytest.mark.parametrize(("postgres", "goes_on"), [("20260201000000", True), ("20260101000000", False)], ids=["newer", "backup-since"])
+def test_a_gateway_that_says_its_data_is_newer_counts_when_the_record_ended_early(postgres, goes_on, gone_on):
+    """`docker compose up -d` typed during the update started 40.6.0 again, so its record ended at an early step."""
+    (gone_on.state / "job.json").write_text(record("rollback_failed", "switching", migrates=True))
+    (gone_on.state / "gateways").write_text(f"restarting|{gateway_image('40.6.0')}|40.6.0|Restarting (1) 5 seconds ago\n")
+    (gone_on.state / "gateway-log").write_text("Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration 1 is unknown to this version)\n")
+    (gone_on.state / "postgres").write_text(f"{postgres}\n")
+    ran = gone_on.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert (ON in ran.stderr) is goes_on
+    assert (gone_on.work / "compose.yaml").read_text() == compose_with_console("40.7.0" if goes_on else "40.6.0")
+
+
+def test_a_release_that_never_got_to_run_here_is_not_gone_on_with(gone_on):
+    (gone_on.state / "job.json").write_text(record("failed", "verifying", migrates=True))
+    (gone_on.state / "gateways").write_text(f"restarting|{gateway_image('40.6.0')}|40.6.0|Restarting (1) 5 seconds ago\n")
+    (gone_on.state / "gateway-log").write_text("Error: PostgreSQL migrations: the database was migrated by a newer version of Kaeso (migration 1 is unknown to this version)\n")
+    ran = gone_on.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "went on" not in ran.stderr
 
 
 def test_a_downgrade_after_an_update_that_ended_well_needs_no_network(gone_on, tmp_path):
@@ -1616,7 +1882,6 @@ def test_the_installer_ends_well_only_when_kaeso_answers(code, answers, tmp_path
     result = run_part("domain=:80; answers", tmp_path, env)
     assert (result.returncode == 0) is answers
     assert "http://localhost:18080/platform/v1/auth/methods" in (tmp_path / "asked").read_text()
-    assert run_part("domain=kaeso.example.com; answers", tmp_path, env).returncode == 0, "the certificate check asks for a domain"
 
 
 @pytest.mark.parametrize(
@@ -1646,6 +1911,156 @@ def test_kaeso_is_asked_where_docker_publishes_it(published, asked, tmp_path):
     assert (result.returncode == 0) is (not asked), "an address that can't be read is no failure"
     calls = (tmp_path / "asked").read_text().splitlines() if asked else []
     assert calls[: len(asked)] == asked
+
+
+@pytest.fixture
+def on_a_domain(with_updater, tmp_path) -> WithUpdater:
+    """An install on kaeso.example.com. The files `verified` and `unverified` hold how curl ends when it asks Caddy with and
+    without checking the certificate, and `no-dns` says that the domain doesn't resolve."""
+    env = with_updater.work / ".env"
+    env.write_text(env.read_text().replace("KAESO_DOMAIN=:80\nKAESO_PUBLIC_URL=http://localhost\n", "KAESO_DOMAIN=kaeso.example.com\n"))
+    (with_updater.state / "port").write_text("0.0.0.0:443\n[::]:443\n")
+    state = with_updater.state
+    stub(tmp_path, "sleep", "")
+    stub(tmp_path, "getent", f'[ ! -f "{state}/no-dns" ]')
+    stub(tmp_path, "curl", f'''echo "$*" >>"{state}/asked"
+case "$*" in *"[::1]"*) exit 7 ;; -gfsSk*|*" -k "*) exit "$(cat "{state}/unverified")" ;; *) exit "$(cat "{state}/verified")" ;; esac''')
+    return with_updater
+
+
+def caddy(install: WithUpdater, verified: int, unverified: int, error: str = "") -> None:
+    (install.state / "verified").write_text(str(verified))
+    (install.state / "unverified").write_text(str(unverified))
+    refused = {"level": "error", "ts": time.time() - 200, "logger": "tls.obtain", "msg": "could not get certificate from issuer", "identifier": "kaeso.example.com", "error": error}
+    another = {**refused, "error": "[kaeso.example.com] authorization took too long"}
+    lines = "".join(json.dumps(line, separators=(",", ":")) + "\n" for line in ([refused, another] if "acme:error" in error else [refused]))
+    (install.state / "caddy-log").write_text(lines if error else "")
+
+
+def test_a_domain_that_works_is_said_to(on_a_domain):
+    caddy(on_a_domain, 0, 0)
+    ran = on_a_domain.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "Kaeso is running at https://kaeso.example.com" in ran.stdout
+    assert "doesn't reach it" not in ran.stdout + ran.stderr
+    asked = (on_a_domain.state / "asked").read_text()
+    assert "--resolve kaeso.example.com:443:127.0.0.1 https://kaeso.example.com:443/platform/v1/auth/methods" in asked
+
+
+@pytest.mark.parametrize(
+    ("verified", "unverified", "gateway_down"),
+    [(22, 22, False), (60, 22, False), (35, 35, True)],
+    ids=["behind-its-certificate", "behind-another-certificate", "without-a-certificate"],
+)
+def test_a_kaeso_that_does_not_answer_on_a_domain_is_a_failure(verified, unverified, gateway_down, on_a_domain):
+    caddy(on_a_domain, verified, unverified)
+    if gateway_down:
+        (on_a_domain.state / "gateway-down").touch()
+    ran = on_a_domain.run()
+    assert ran.returncode == 1, ran.stdout + ran.stderr
+    assert "Kaeso's services run, but Kaeso doesn't answer. docker compose logs caddy gateway in" in ran.stderr
+    assert "Kaeso is running" not in ran.stdout
+    assert "certificate" not in ran.stderr
+
+
+BLOCKED = "HTTP 400 urn:ietf:params:acme:error:connection - 203.0.113.7: Timeout during connect (likely firewall problem)"
+NO_RECORD = "HTTP 400 urn:ietf:params:acme:error:dns - DNS problem: NXDOMAIN looking up A for kaeso.example.com - check that a DNS record exists for this domain"
+ELSEWHERE = "HTTP 403 urn:ietf:params:acme:error:unauthorized - 203.0.113.9: Invalid response from http://kaeso.example.com/.well-known/acme-challenge/x: 404"
+OFFLINE = 'registering account [] with server: provisioning client: performing request: Get "https://acme.example.com/directory": i/o timeout'
+UNSURE = "HTTP 400 urn:ietf:params:acme:error:dns - DNS problem: SERVFAIL looking up CAA for kaeso.example.com - the domain's nameservers may be malfunctioning"
+LIMITED = "HTTP 429 urn:ietf:params:acme:error:rateLimited - too many certificates already issued"
+
+
+@pytest.mark.parametrize(
+    ("verified", "error", "no_dns", "why", "check"),
+    [
+        (35, NO_RECORD, True, "this machine finds no DNS record for it", "nslookup kaeso.example.com"),
+        (35, NO_RECORD, False, "it has no DNS record", "nslookup kaeso.example.com"),
+        (35, UNSURE, False, "the certificate authority couldn't look up its DNS record", "nslookup kaeso.example.com"),
+        (35, BLOCKED, False, "a firewall blocks port 80 or 443", "curl -I http://kaeso.example.com"),
+        (35, ELSEWHERE, False, "another server answers there", "nslookup kaeso.example.com"),
+        (35, LIMITED, False, "Caddy has no certificate for it", "docker compose logs caddy"),
+        (35, "", False, "Caddy has no certificate for it", "docker compose logs caddy"),
+        (35, OFFLINE, False, "Caddy can't connect to the certificate authority", "open connections to the internet on port 443"),
+        (7, "", False, "port 443 doesn't answer on this machine", "docker compose ps caddy"),
+    ],
+    ids=["dns", "dns-only-there", "dns-servers", "firewall", "elsewhere", "limited", "pending", "authority-unreachable", "closed"],
+)
+def test_a_domain_that_does_not_reach_kaeso_yet_is_told_apart(verified, error, no_dns, why, check, on_a_domain):
+    caddy(on_a_domain, verified, verified, error)
+    if no_dns:
+        (on_a_domain.state / "no-dns").touch()
+    ran = on_a_domain.run()
+    assert ran.returncode == 0, "Kaeso itself is up: " + ran.stdout + ran.stderr
+    assert f"https://kaeso.example.com doesn't reach Kaeso yet: {why}" in ran.stderr
+    assert check in ran.stderr
+    says = "Caddy said 3 min ago" if error == OFFLINE else "The certificate authority answered 3 min ago"
+    assert (f"{says}: {error.replace('"', "'")}\n" in ran.stderr) is bool(error)
+    assert "Kaeso is running on this machine, but https://kaeso.example.com doesn't reach it yet" in ran.stdout
+    assert "running at https" not in ran.stdout
+
+
+@pytest.mark.parametrize("domain", ["kaeso.example.com", "kaeso.internal"])
+def test_the_domain_itself_as_the_address_is_asked_like_any(domain, on_a_domain):
+    env = on_a_domain.work / ".env"
+    env.write_text(env.read_text().replace("kaeso.example.com", domain) + f"KAESO_PUBLIC_URL=https://{domain}\n")
+    code = 35 if domain == "kaeso.example.com" else 7
+    caddy(on_a_domain, code, code)
+    ran = on_a_domain.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    why = "Caddy has no certificate for it" if code == 35 else "port 443 doesn't answer on this machine"
+    assert f"https://{domain} doesn't reach Kaeso yet: {why}" in ran.stderr
+    assert f"running at https://{domain}" not in ran.stdout
+
+
+def test_a_domain_only_this_machine_cannot_resolve_is_a_hint(on_a_domain):
+    caddy(on_a_domain, 0, 0)
+    (on_a_domain.state / "no-dns").touch()
+    ran = on_a_domain.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "This machine finds no DNS record for kaeso.example.com." in ran.stderr
+    assert "Kaeso is running at https://kaeso.example.com" in ran.stdout, "with DNS of your own, browsers may well reach it"
+
+
+def test_a_certificate_only_this_machine_doubts_is_no_failure_of_the_domain(on_a_domain):
+    caddy(on_a_domain, 60, 0)
+    ran = on_a_domain.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "This machine doesn't trust the certificate Caddy has for kaeso.example.com." in ran.stderr
+    assert "Kaeso is running at https://kaeso.example.com" in ran.stdout
+
+
+def test_an_address_of_your_own_before_the_domain_is_not_judged_by_caddys_certificate(on_a_domain):
+    env = on_a_domain.work / ".env"
+    env.write_text(env.read_text() + "KAESO_PUBLIC_URL=https://ai.example.com\n")
+    caddy(on_a_domain, 35, 35)
+    ran = on_a_domain.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "Kaeso is running at https://ai.example.com" in ran.stdout
+    assert "certificate" not in ran.stderr
+    (on_a_domain.state / "gateway-down").touch()
+    assert on_a_domain.run().returncode == 1
+
+
+@pytest.mark.parametrize(("own_proxy", "code"), [(True, 0), (False, 1)])
+def test_an_install_whose_caddy_publishes_nothing_is_asked_inside(own_proxy, code, on_a_domain):
+    (on_a_domain.state / "port").write_text("")
+    (on_a_domain.state / "gateway-down").touch()
+    if own_proxy:
+        (on_a_domain.state / "own-proxy").touch()
+    ran = on_a_domain.run()
+    assert ran.returncode == code, "a proxy in Caddy's place can't be asked: " + ran.stdout + ran.stderr
+
+
+def test_the_setup_link_waits_for_the_domain(tmp_path):
+    (tmp_path / ".env").write_text("KAESO_DOMAIN=kaeso.example.com\n")
+    opened = tmp_path / "opened"
+    env = {"DISPLAY": ":0", **stub(tmp_path, "docker", LINK), **stub(tmp_path, "xdg-open", f'echo "$1" >"{opened}"'), **stub(tmp_path, "uname", "echo Linux")}
+    code, out, err = run_detached("domain=kaeso.example.com; here=/srv/kaeso; open_browser=yes; unreached=yes; print_setup_link", tmp_path, env, stdout_tty=True)
+    assert code == 0, err
+    assert "Kaeso is running on this machine, but https://kaeso.example.com doesn't reach it yet. Once it does, open this link to create the first user:" in out
+    assert "https://kaeso.example.com/setup#token=stp_1" in out
+    assert not opened.exists()
 
 
 def test_an_updater_that_was_turned_off_in_env_runs_on_after_the_installer(with_updater):

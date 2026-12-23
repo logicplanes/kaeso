@@ -18,6 +18,22 @@ use super::updater::{self, Job};
 const POSTGRES: &str = "SELECT max(version) FROM _sqlx_migrations";
 const CLICKHOUSE: &str = r#"clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --database "$CLICKHOUSE_DB" --query "SELECT max(version) FROM kaeso_migrations""#;
 const ANSWERS_WITHIN: u32 = 60;
+// What a gateway says that stops on data of a later release.
+const NEWER_DATA: &str = "migrated by a newer version of Kaeso";
+
+pub(super) async fn refuses_its_data(install: &Install) -> bool {
+    let log = [
+        "compose",
+        "logs",
+        "--no-log-prefix",
+        "--tail",
+        "15",
+        manage::GATEWAY,
+    ];
+    docker::run(Some(&install.dir), log)
+        .await
+        .is_ok_and(|ran| ran.all().contains(NEWER_DATA))
+}
 
 fn parsed(version: Option<String>) -> Option<Version> {
     Version::parse(&version?).ok()
@@ -94,9 +110,73 @@ async fn migrated_past(install: &Install, known: &Migrations, later: &Version) -
     ))
 }
 
-// The release this install went on to after `than`, which can't run on its data any more. A
-// gateway that runs says it by itself. One that ended, or an update that broke off, may have
-// been undone with a backup since, so the databases decide.
+// Whether the databases are past `named` while a gateway of the later release `runs` runs. None
+// when that can't be told: with a migration between the two, it may be migrating right now,
+// ClickHouse also once it is healthy, or have its databases elsewhere.
+async fn migrated_beside(install: &Install, named: &Version, runs: &Version) -> Option<bool> {
+    let known = release::fetch(Some(named)).await.ok()?.manifest.migrations;
+    if migrated_past(install, &known, runs).await.ok()? {
+        return Some(true);
+    }
+    let later = release::fetch(Some(runs)).await.ok()?.manifest.migrations;
+    let same = number(&later.postgres) <= number(&known.postgres)
+        && number(&later.clickhouse) <= number(&known.clickhouse);
+    same.then_some(false)
+}
+
+// A person who put an older compose.yaml back beside a newer gateway gets that release, as long
+// as it can run on the data. Returns whether to go on with the newer one, and what to say.
+async fn stays_ahead(
+    install: &Install,
+    job: Option<&Job>,
+    named: &Version,
+    runs: &Version,
+) -> (bool, String) {
+    let name = &install.name;
+    let migrated = migrated_beside(install, named, runs).await;
+    if migrated == Some(true) {
+        (true, went_on(name, named, runs))
+    } else if job.is_some_and(|job| job.never_wrote(runs)) {
+        (
+            true,
+            tr!(
+                "The update of Kaeso \"{name}\" to {runs} didn't get into its compose.yaml, which still names {named}, so it goes on with {runs}.",
+                "Das Update von Kaeso „{name}“ auf {runs} ist nicht in dessen compose.yaml angekommen, die noch {named} nennt; es geht daher mit {runs} weiter.",
+                "Kaeso“{name}”更新到 {runs} 后未能写入 compose.yaml，其中仍是 {named}，因此继续使用 {runs}。"
+            ),
+        )
+    } else if migrated == Some(false) {
+        (
+            false,
+            tr!(
+                "Kaeso \"{name}\" runs {runs}, but its compose.yaml names {named}. Its data still fits {named}, so it goes back to {named}. To return to {runs}, run `kaeso update -i {name} --version {runs}`.",
+                "Kaeso „{name}“ läuft auf {runs}, aber seine compose.yaml nennt {named}. Die Daten passen noch zu {named}, daher geht es zurück auf {named}. Mit `kaeso update -i {name} --version {runs}` kommen Sie wieder auf {runs}.",
+                "Kaeso“{name}”运行的是 {runs}，但其 compose.yaml 写的是 {named}。数据仍适用于 {named}，因此恢复为 {named}。如需回到 {runs}，请运行 `kaeso update -i {name} --version {runs}`。"
+            ),
+        )
+    } else {
+        (
+            true,
+            tr!(
+                "Kaeso \"{name}\" runs {runs}, but its compose.yaml names {named}. It isn't certain that {named} can still use its data, so it goes on with {runs}.",
+                "Kaeso „{name}“ läuft auf {runs}, aber seine compose.yaml nennt {named}. Es ist nicht sicher, dass {named} die Daten noch verwenden kann; es geht daher mit {runs} weiter.",
+                "Kaeso“{name}”运行的是 {runs}，但其 compose.yaml 写的是 {named}。无法确定 {named} 是否仍能使用其数据，因此继续使用 {runs}。"
+            ),
+        )
+    }
+}
+
+fn went_on(name: &str, named: &Version, to: &Version) -> String {
+    tr!(
+        "Kaeso \"{name}\" went on to {to} already, and {named} can't take over its data any more, so it goes on with {to}.",
+        "Kaeso „{name}“ war schon auf {to}, und {named} kann dessen Daten nicht mehr übernehmen; es geht daher mit {to} weiter.",
+        "Kaeso“{name}”已切换到 {to}，{named} 无法再使用其数据，因此继续使用 {to}。"
+    )
+}
+
+// The release this install went on to after `than`: the one a gateway runs, also when `than`
+// could still run on its data. One that ended, or an update that broke off, may have been undone
+// with a backup since, so the databases decide.
 pub(super) async fn beyond(
     install: &Install,
     job: Option<&Job>,
@@ -110,9 +190,20 @@ pub(super) async fn beyond(
         return Ok(None);
     }
     let started = parsed(manage::started_version(&services));
-    let recorded = job
-        .filter(|job| job.may_have_migrated())
-        .and_then(|job| Version::parse(&job.to).ok());
+    // An update that something cut short may have ended at a step before its gateway ran, while
+    // the gateway that is left says that it did.
+    let recorded = match job.and_then(|job| Some((job, Version::parse(&job.to).ok()?))) {
+        Some((job, to))
+            if to > *than
+                && (job.may_have_migrated()
+                    || (job.got_to_switch()
+                        && started.is_some()
+                        && refuses_its_data(install).await)) =>
+        {
+            Some(to)
+        }
+        _ => None,
+    };
     let Some(later) = started
         .into_iter()
         .chain(recorded)
@@ -156,6 +247,17 @@ pub(super) async fn ahead(
     let Some(to) = beyond(install, job, &named).await.map_err(unsure)? else {
         return Ok(None);
     };
+    let services = manage::services(install).await?;
+    let runs = parsed(manage::running_version(&services)).as_ref() == Some(&to);
+    let (stays, why) = if runs {
+        stays_ahead(install, job, &named, &to).await
+    } else {
+        (true, went_on(name, &named, &to))
+    };
+    if !stays {
+        ctx.out.progress(&why);
+        return Ok(None);
+    }
     let release = release::fetch(Some(&to)).await.map_err(unsure)?;
     if release.manifest.asks_for_steps_after(&named) {
         let notes = release::notes(&to);
@@ -173,11 +275,7 @@ pub(super) async fn ahead(
             "请阅读 {notes} 并完成其中列出的步骤，然后运行 `kaeso update -i {name} --version {to}`。"
         )));
     }
-    ctx.out.progress(&tr!(
-        "Kaeso \"{name}\" went on to {to} already, and {named} can't take over its data any more, so it goes on with {to}.",
-        "Kaeso „{name}“ war schon auf {to}, und {named} kann dessen Daten nicht mehr übernehmen; es geht daher mit {to} weiter.",
-        "Kaeso“{name}”已切换到 {to}，{named} 无法再使用其数据，因此继续使用 {to}。"
-    ));
+    ctx.out.progress(&why);
     Ok(Some(release))
 }
 

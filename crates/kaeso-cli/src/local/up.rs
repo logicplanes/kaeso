@@ -12,6 +12,7 @@ use crate::{browser, files};
 use super::docker::{self, Engine, Trouble};
 use super::install::{self, Install};
 use super::manage::{self, State};
+use super::progress::{Database, Progress};
 use super::{chosen, enlist, forward, named, release, root, string, updater};
 
 // The images take about 2 GB and the databases grow from there.
@@ -254,10 +255,7 @@ async fn move_subnet(ctx: &Ctx, install: &Install) -> Outcome<()> {
     files::replace(&path, env.as_bytes())
 }
 
-// What a gateway says that stops on data of a later release.
-const NEWER_DATA: &str = "migrated by a newer version of Kaeso";
-
-async fn didnt_start(ctx: &Ctx, install: &Install, said: &str) -> Failure {
+async fn didnt_start(ctx: &Ctx, install: &Install, progress: &Progress<'_>, said: &str) -> Failure {
     let name = &install.name;
     let mut failing = Vec::new();
     if let Ok(services) = manage::services(install).await {
@@ -287,24 +285,25 @@ async fn didnt_start(ctx: &Ctx, install: &Install, said: &str) -> Failure {
             .await;
         }
     }
-    let log = [
-        "compose",
-        "logs",
-        "--no-log-prefix",
-        "--tail",
-        "15",
-        "gateway",
-    ];
-    let newer_data = failing.iter().any(|service| service == "gateway")
-        && docker::run(Some(&install.dir), log)
-            .await
-            .is_ok_and(|ran| ran.all().contains(NEWER_DATA));
+    let newer_data = failing.iter().any(|service| service == manage::GATEWAY)
+        && forward::refuses_its_data(install).await;
+    // What Compose says when its --wait-timeout is over.
+    let timed_out = ["not healthy after", "deadline exceeded"]
+        .iter()
+        .any(|sign| said.contains(sign));
     let failure = Failure::failed(if failing.is_empty() {
-        tr!(
-            "Kaeso \"{name}\" didn't start.",
-            "Kaeso „{name}“ ist nicht gestartet.",
-            "Kaeso“{name}”未能启动。"
-        )
+        match progress.gave_up_on().filter(|_| timed_out) {
+            Some((what, lasted)) => tr!(
+                "Kaeso \"{name}\" didn't start: after {lasted}, it still waited for {what}.",
+                "Kaeso „{name}“ ist nicht gestartet: Nach {lasted} wartete es noch auf {what}.",
+                "Kaeso“{name}”未能启动：{lasted}后仍在等待{what}。"
+            ),
+            None => tr!(
+                "Kaeso \"{name}\" didn't start.",
+                "Kaeso „{name}“ ist nicht gestartet.",
+                "Kaeso“{name}”未能启动。"
+            ),
+        }
     } else {
         let failing = failing.join(&super::comma());
         tr!(
@@ -337,7 +336,11 @@ fn port_in_use(install: &Install, port: u16) -> Failure {
     ))
 }
 
-async fn compose_up(install: &Install, services: &[String]) -> Outcome<docker::Ran> {
+async fn compose_up(
+    install: &Install,
+    progress: &Progress<'_>,
+    services: &[String],
+) -> Outcome<docker::Ran> {
     let mut args: Vec<String> = [
         "compose",
         "up",
@@ -349,7 +352,8 @@ async fn compose_up(install: &Install, services: &[String]) -> Outcome<docker::R
     .map(str::to_owned)
     .into();
     args.extend(services.iter().cloned());
-    docker::run(Some(&install.dir), &args).await
+    let up = docker::run_heard(&install.dir, &args, |line| progress.heard(line));
+    progress.during(install, up).await
 }
 
 fn in_the_way(container: &str, said: &str) -> Failure {
@@ -437,11 +441,11 @@ async fn refresh_proxy(install: &Install, has_filter: bool) -> Outcome<()> {
 
 // The updater starts once everything else is up: one that starts beside it could install a
 // release into containers Compose is still replacing.
-async fn all_up(install: &Install) -> Outcome<docker::Ran> {
+async fn all_up(install: &Install, progress: &Progress<'_>) -> Outcome<docker::Ran> {
     let known = manage::known_services(install).await?;
     let updater = [updater::UPDATER.to_owned()];
     if !known.contains(&updater[0]) {
-        return compose_up(install, &[]).await;
+        return compose_up(install, progress, &[]).await;
     }
     // Releases before 0.9.0 have no docker-filter.
     let has_filter = known.iter().any(|name| name == "docker-filter");
@@ -449,16 +453,21 @@ async fn all_up(install: &Install) -> Outcome<docker::Ran> {
         .into_iter()
         .filter(|name| !updater::starts_last(name))
         .collect();
-    let ran = compose_up(install, &first).await?;
+    let ran = compose_up(install, progress, &first).await?;
     if !ran.ok() {
         return Ok(ran);
     }
     refresh_proxy(install, has_filter).await?;
-    compose_up(install, &updater).await
+    compose_up(install, progress, &updater).await
 }
 
 // Brings every service up and waits until all of them are healthy.
-pub(super) async fn start(ctx: &Ctx, mut install: Install, engine: &Engine) -> Outcome<Install> {
+pub(super) async fn start(
+    ctx: &Ctx,
+    mut install: Install,
+    engine: &Engine,
+    database: Database,
+) -> Outcome<Install> {
     let services = manage::services(&install).await?;
     let serving = services
         .iter()
@@ -473,10 +482,12 @@ pub(super) async fn start(ctx: &Ctx, mut install: Install, engine: &Engine) -> O
     clear_away(ctx, &install).await?;
     ctx.out.event(&json!({ "event": "starting" }));
     let mut moved = false;
+    let progress = Progress::new(&ctx.out, &install.name, database);
     loop {
-        let ran = all_up(&install).await?;
+        let ran = all_up(&install, &progress).await?;
         if ran.ok() {
-            forward::answers_after_start(&install).await?;
+            let answers = forward::answers_after_start(&install);
+            progress.until_it_answers(answers).await?;
             return Ok(install);
         }
         if ctx.stop.is_asked() {
@@ -499,7 +510,7 @@ pub(super) async fn start(ctx: &Ctx, mut install: Install, engine: &Engine) -> O
                     NEEDED_GB,
                 ));
             }
-            _ => return Err(didnt_start(ctx, &install, &ran.err).await),
+            _ => return Err(didnt_start(ctx, &install, &progress, &ran.err).await),
         }
     }
 }
@@ -717,9 +728,9 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             master_key(ctx, &install, &engine).await?;
             ctx.out.progress(&if created {
                 tr!(
-                    "Starting Kaeso \"{name}\"; the first start takes a minute or two…",
-                    "Kaeso „{name}“ wird gestartet; der erste Start dauert ein bis zwei Minuten …",
-                    "正在启动 Kaeso“{name}”；首次启动需要一两分钟…"
+                    "Starting Kaeso \"{name}\"; the first start can take a few minutes…",
+                    "Kaeso „{name}“ wird gestartet; der erste Start kann einige Minuten dauern …",
+                    "正在启动 Kaeso“{name}”；首次启动可能需要几分钟…"
                 )
             } else {
                 tr!(
@@ -728,7 +739,12 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                     "正在启动 Kaeso“{name}”…"
                 )
             });
-            start(ctx, install.clone(), &engine).await
+            let database = if created {
+                Database::SetUp
+            } else {
+                Database::Kept
+            };
+            start(ctx, install.clone(), &engine, database).await
         })
         .await?;
     let (instance, added) = enlist(ctx, &install, !matches.get_flag("no-use"))?;
@@ -1004,7 +1020,7 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                 "Kaeso „{name}“ ist bereits auf {target}, aber es läuft und antwortet nicht vollständig; es wird gestartet …",
                 "Kaeso“{name}”已是 {target} 版本，但未能完全运行并响应；正在启动…"
             ));
-                start(ctx, install.clone(), &engine).await
+                start(ctx, install.clone(), &engine, Database::Kept).await
             })
             .await?;
             let address = install.address();
@@ -1132,7 +1148,7 @@ async fn switch(
             &checked.all(),
         ));
     }
-    start(ctx, install.clone(), engine).await.map_err(|failure| {
+    start(ctx, install.clone(), engine, Database::Updated).await.map_err(|failure| {
             let hint = tr!(
                 "The compose.yaml of {was} is in {}. Going back to it needs the database backup from before the update: https://docs.kaeso.app/self-hosting/upgrades#downgrade",
                 "Die compose.yaml von {was} liegt in {}. Der Weg zurück braucht die Datenbanksicherung von vor dem Update: https://docs.kaeso.app/de/self-hosting/upgrades#downgrade",

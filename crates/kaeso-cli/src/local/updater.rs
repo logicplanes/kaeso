@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use kaeso_update::Version;
 use kaeso_update::protocol::{RECORD_DIR, RECORD_FILE, RUNNER_LABEL};
 use serde_json::{Value, json};
 
@@ -11,6 +12,7 @@ use crate::stop::{Listening, Step, stopped};
 use super::docker;
 use super::install::Install;
 use super::manage::{self, Service};
+use super::progress;
 
 pub(super) const UPDATER: &str = "updater";
 // What the updater needs to reach Docker. It starts last, once Kaeso itself is up.
@@ -24,6 +26,7 @@ const UNWELL_LIMIT: Duration = Duration::from_secs(120);
 // Between creating the container that replaces the updater and starting it.
 const CREATED_LIMIT: Duration = Duration::from_secs(30);
 const REMOVALS: u8 = 3;
+const TOLD_AGAIN: Duration = Duration::from_secs(60);
 // Ctrl+C reaches Docker Compose too, which then ends by itself.
 const GRACE: Duration = Duration::from_secs(5);
 
@@ -53,6 +56,9 @@ pub(super) struct Job {
     // It succeeded and wrote compose.yaml, too, so a person put an older one back since.
     whole: bool,
     set_aside: bool,
+    applied_file: bool,
+    // Its detail says that compose.yaml couldn't be written.
+    file_failed: bool,
 }
 
 impl Job {
@@ -72,6 +78,24 @@ impl Job {
             && (self.set_aside || !matches!(self.state.as_str(), "failed" | "rolled_back"))
             && !self.keeps_data
             && !self.whole
+    }
+
+    // Its containers were being switched by then, so a gateway of its release may have run here.
+    pub(super) fn got_to_switch(&self) -> bool {
+        matches!(self.step.as_str(), "switching" | "migrating" | "online")
+    }
+
+    // It installed that release and didn't get to write compose.yaml, which it does last. One
+    // that applied a new file wrote it first, so a person put the older one back since.
+    pub(super) fn never_wrote(&self, release: &Version) -> bool {
+        let ended_before = match self.state.as_str() {
+            "failed" => self.set_aside,
+            "rolled_back" => false,
+            "succeeded" => !self.whole,
+            "needs_attention" => self.step != "online" || self.file_failed,
+            _ => true,
+        };
+        self.to == release.to_string() && !self.applied_file && ended_before
     }
 
     // Once the record says that the update has ended, only the updater itself is left.
@@ -128,6 +152,8 @@ fn job_in(archive: &str) -> Option<Job> {
         step: text("step"),
         whole: text("state") == "succeeded" && job.get("reason").is_none_or(Value::is_null),
         set_aside: job.get("set_aside").and_then(Value::as_bool) == Some(true),
+        applied_file: saved.get("applying").is_some_and(Value::is_string),
+        file_failed: text("detail").contains("compose.yaml"),
         keeps_data: saved.get("migrates").and_then(Value::as_bool) == Some(false),
     })
 }
@@ -277,6 +303,7 @@ struct Watch {
     since: Instant,
     well: Instant,
     waited_for: Option<Job>,
+    told: Instant,
     started: Option<String>,
     set_aside: Option<String>,
     removals: u8,
@@ -290,6 +317,7 @@ impl Watch {
             since: now,
             well: now,
             waited_for: None,
+            told: now,
             started: None,
             set_aside: None,
             removals: 0,
@@ -332,20 +360,37 @@ impl Watch {
         }
     }
 
+    // How long the updater has been at the same step, once a minute.
+    fn lasted(&mut self, now: Instant) -> Option<String> {
+        if now - self.told < TOLD_AGAIN {
+            return None;
+        }
+        self.told = now;
+        Some(progress::duration(now - self.since))
+    }
+
     fn tell(&mut self, ctx: &Ctx, job: &Job) {
+        let doing = job.doing();
         let told = self.waited_for.as_ref();
         if told.is_some_and(|told| told.id == job.id && told.step() == job.step()) {
+            if let Some(lasted) = self.lasted(Instant::now()) {
+                ctx.out.progress(&tr!(
+                    "Updater: {doing}… (waiting for {lasted} now)",
+                    "Updater: {doing} … (wartet seit {lasted})",
+                    "更新器：{doing}…（已等待 {lasted}）"
+                ));
+            }
             return;
         }
+        self.told = Instant::now();
         let to = &job.to;
         if told.is_none_or(|told| told.id != job.id) {
             ctx.out.progress(&tr!(
-                "The updater is installing Kaeso {to} right now, which takes a minute or two; waiting until it is done…",
-                "Der Updater installiert gerade Kaeso {to}, was ein bis zwei Minuten dauert; es wird gewartet, bis er fertig ist …",
-                "更新器正在安装 Kaeso {to}，需要一两分钟；正在等待其完成…"
+                "The updater is installing Kaeso {to} right now; waiting until it is done…",
+                "Der Updater installiert gerade Kaeso {to}; es wird gewartet, bis er fertig ist …",
+                "更新器正在安装 Kaeso {to}；正在等待其完成…"
             ));
         }
-        let doing = job.doing();
         ctx.out.progress(&tr!(
             "Updater: {doing}…",
             "Updater: {doing} …",
@@ -775,6 +820,88 @@ mod tests {
     }
 
     #[test]
+    fn an_update_that_never_wrote_compose_yaml_is_told_from_one_a_person_went_back_behind() {
+        let release = Version::new(1, 4, 0);
+        let job = |state: &str, step: &str, reason: Value, detail: &str, rest: Value| {
+            let mut saved = json!({ "job": {
+                "id": "upd_1", "to": "1.4.0", "state": state, "step": step, "reason": reason, "detail": detail,
+            }});
+            for (key, value) in rest.as_object().into_iter().flatten() {
+                saved[key] = value.clone();
+            }
+            job_in(&saved.to_string()).unwrap_or_default()
+        };
+        let none = || json!({});
+        let applied = || json!({ "applying": "starting" });
+        let left = "kaeso-gateway-1-previous could not be removed";
+        let unwritten = "1.4.0 runs, but compose.yaml changed during the update";
+        for (state, step, reason, detail, rest, never) in [
+            ("succeeded", "online", Value::Null, "", none(), false),
+            (
+                "succeeded",
+                "online",
+                json!("compose_unwritable"),
+                unwritten,
+                none(),
+                true,
+            ),
+            (
+                "needs_attention",
+                "migrating",
+                json!("migrated"),
+                "",
+                none(),
+                true,
+            ),
+            (
+                "needs_attention",
+                "migrating",
+                json!("migrated"),
+                "",
+                applied(),
+                false,
+            ),
+            (
+                "needs_attention",
+                "online",
+                json!("docker_unavailable"),
+                left,
+                none(),
+                false,
+            ),
+            (
+                "needs_attention",
+                "online",
+                json!("docker_unavailable"),
+                unwritten,
+                none(),
+                true,
+            ),
+            ("running", "online", Value::Null, "", none(), true),
+            (
+                "rolled_back",
+                "migrating",
+                json!("unhealthy"),
+                "",
+                none(),
+                false,
+            ),
+            (
+                "failed",
+                "downloading",
+                json!("pull_failed"),
+                "",
+                none(),
+                false,
+            ),
+        ] {
+            let job = job(state, step, reason, detail, rest);
+            assert_eq!(job.never_wrote(&release), never, "{job:?}");
+            assert!(!job.never_wrote(&Version::new(1, 5, 0)));
+        }
+    }
+
+    #[test]
     fn an_update_is_waited_for_only_while_something_works_on_it() {
         let seen = Seen::default();
         assert_eq!(next(seen), Next::Free);
@@ -830,6 +957,17 @@ mod tests {
     }
 
     #[test]
+    fn a_step_that_takes_long_is_told_again_once_a_minute() {
+        let mut watch = Watch::new();
+        let begun = watch.since;
+        let mut at = |seconds| watch.lasted(begun + Duration::from_secs(seconds));
+        assert_eq!(at(59), None);
+        assert_eq!(at(61).as_deref(), Some("1 min"));
+        assert_eq!(at(100), None);
+        assert_eq!(at(400).as_deref(), Some("6 min"));
+    }
+
+    #[test]
     fn every_step_gets_its_time_and_an_updater_that_only_restarts_does_not() {
         let mut watch = Watch::new();
         let begun = Instant::now();
@@ -843,9 +981,7 @@ mod tests {
                     to: "1.4.0".to_owned(),
                     state: "running".to_owned(),
                     step: step.to_owned(),
-                    keeps_data: false,
-                    whole: false,
-                    set_aside: false,
+                    ..Job::default()
                 }),
                 runners: Vec::new(),
             };

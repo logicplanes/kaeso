@@ -61,7 +61,7 @@ case "$*" in
   "ps --all --filter label=app.kaeso.updater.runner="*)
     [ ! -f "$state/ps-fails" ] || { cat "$state/ps-fails" >&2; exit 1; }
     [ ! -f "$state/runner" ] || echo "runner1 $(cat "$state/runner")" ;;
-  "ps "*) listing "$4" ;;
+  "ps "*) if [ -f "$state/listing" ]; then cat "$state/listing"; else listing "$4"; fi ;;
   "run --rm --log-driver none "*) echo "1:c29tZSBrZXkgbWF0ZXJpYWw" ;;
   "run --rm --user 0:0 "*) ;;
   "compose config --images")
@@ -175,7 +175,7 @@ fn manifest(version: &str, manual: bool) -> String {
         .collect();
     let digest = format!("sha256:{}", "a".repeat(64));
     let migration = match version {
-        "1.3.0" | "1.3.5" => "20260101000000_first",
+        "1.3.0" | "1.3.1" | "1.3.5" => "20260101000000_first",
         _ => "20260201000000_second",
     };
     json!({
@@ -187,7 +187,7 @@ fn manifest(version: &str, manual: bool) -> String {
             "updater": { "name": "ghcr.io/logicplanes/kaeso-updater", "digest": digest },
         },
         "compose": { "name": "compose.yaml", "sha256": hash },
-        "migrations": { "postgres": migration, "clickhouse": if version == "1.3.0" { "0001_first" } else { "0002_second" } },
+        "migrations": { "postgres": migration, "clickhouse": if matches!(version, "1.3.0" | "1.3.1") { "0001_first" } else { "0002_second" } },
     })
     .to_string()
 }
@@ -201,6 +201,7 @@ async fn releases() -> String {
         ("/download/v1.4.0", "1.4.0", false),
         ("/download/v1.3.0", "1.3.0", false),
         ("/download/v1.3.5", "1.3.5", false),
+        ("/download/v1.3.1", "1.3.1", false),
         ("/download/v2.0.0", "2.0.0", true),
     ] {
         let (release, file) = (manifest(version, manual), compose(version));
@@ -437,7 +438,7 @@ async fn up_installs_starts_and_lists_a_kaeso_and_says_how_to_create_the_first_u
     assert_eq!(
         ran.err,
         format!(
-            "Installing Kaeso \"local\" on port {port}…\nDownloading Kaeso's images…\nCreating the master key…\nStarting Kaeso \"local\"; the first start takes a minute or two…\n"
+            "Installing Kaeso \"local\" on port {port}…\nDownloading Kaeso's images…\nCreating the master key…\nStarting Kaeso \"local\"; the first start can take a few minutes…\n"
         )
     );
 
@@ -1111,6 +1112,91 @@ async fn a_taken_port_a_full_disk_and_an_unhealthy_service_each_say_what_to_do()
     );
 }
 
+// What Docker lists at each step of a slow start. The next one comes once kaeso has looked twice.
+fn slowly(steps: &[&str]) -> String {
+    let mut script = String::from(
+        "looked() { grep -c 'format.*com.docker.compose.oneoff' \"$state/calls\"; }\n",
+    );
+    for step in steps {
+        let mut listing = String::new();
+        for service in step.split(", ") {
+            let (name, status) = service.split_once(' ').unwrap();
+            let state = if status == "Created" {
+                "created"
+            } else {
+                "running"
+            };
+            listing.push_str(&format!(
+                "kaeso-local\t{name}\t{state}\t{status}\timage\tid\tkaeso-local-{name}-1\n"
+            ));
+        }
+        script.push_str(&format!(
+            "cat >\"$state/listing.new\" <<'END'\n{listing}END\n\
+             mv \"$state/listing.new\" \"$state/listing\"\n\
+             before=$(looked); while [ $(looked) -lt $((before + 2)) ]; do sleep 0.05; done\n"
+        ));
+    }
+    script.push_str("rm \"$state/listing\"\n");
+    script
+}
+
+const SLOW: [&str; 3] = [
+    "postgres Up 1 second (health: starting), gateway Created, caddy Created",
+    "postgres Up 9 seconds (healthy), gateway Up 1 second (health: starting), caddy Created",
+    "postgres Up 9 seconds (healthy), gateway Up 9 seconds (healthy), caddy Up 1 second (health: starting)",
+];
+
+#[tokio::test]
+async fn a_slow_start_says_what_it_waits_for_as_that_changes() {
+    let machine = Machine::new("slow").await;
+    machine.set("at-up", &slowly(&SLOW));
+    let ran = machine.run(&["up", "--no-updater"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let (_, waits) = ran.err.split_once("a few minutes…\n").unwrap();
+    assert_eq!(
+        waits,
+        "Waiting for the databases (postgres)…\n\
+         Waiting for the gateway, which sets up the database first…\n\
+         Waiting for caddy…\n"
+    );
+
+    machine.set("at-up", "sleep 2\n");
+    let ran = machine.run(&["up", "--json"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert_eq!(
+        ran.err, "{\"event\":\"starting\"}\n",
+        "scripts read the same as before"
+    );
+    assert_eq!(ran.json()["state"], "running");
+}
+
+#[tokio::test]
+async fn a_start_that_gives_up_names_what_it_waited_for() {
+    let machine = Machine::new("gave-up").await;
+    let mut script = slowly(&SLOW[1..2]);
+    script.push_str("echo 'context deadline exceeded' >&2\nexit 1\n");
+    machine.set("at-up", &script);
+    let ran = machine.run(&["up", "--no-updater"]).await;
+    assert_eq!(ran.code, 1);
+    let said = ran
+        .err
+        .lines()
+        .find(|line| line.starts_with("Error: "))
+        .unwrap();
+    let rest = said
+        .strip_prefix("Error: Kaeso \"local\" didn't start: after ")
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(
+        rest.ends_with(" s, it still waited for the gateway, which sets up the database first."),
+        "{said}"
+    );
+    assert!(
+        ran.err.contains("`kaeso logs -i local` shows more"),
+        "{}",
+        ran.err
+    );
+}
+
 #[tokio::test]
 async fn the_install_is_the_named_one_the_current_instance_s_or_the_only_one() {
     let machine = Machine::new("choose").await;
@@ -1340,7 +1426,7 @@ mod beside_the_updater {
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert_eq!(
             ran.err,
-            "Looking for the release…\nThe updater is installing Kaeso 1.4.0 right now, which takes a minute or two; waiting until it is done…\nUpdater: updating the database…\n"
+            "Looking for the release…\nThe updater is installing Kaeso 1.4.0 right now; waiting until it is done…\nUpdater: updating the database…\n"
         );
         assert_eq!(
             ran.out,
@@ -1997,6 +2083,114 @@ mod after_an_update_that_migrated {
         }
     }
 
+    // compose.yaml names 1.3.0 again, and the gateway of `runs` still does, whose update ended
+    // well.
+    async fn put_back(name: &str, runs: &str) -> Machine {
+        let machine = gone_on(name, HEALTHY).await;
+        std::fs::remove_file(machine.fake.join("migrated")).unwrap();
+        machine.set("running-kaeso-local", &format!("{runs}\n"));
+        machine.set(
+            "job.json",
+            &record("succeeded", "online").replace("1.4.0", runs),
+        );
+        machine
+    }
+
+    #[tokio::test]
+    async fn an_older_compose_yaml_is_started_when_no_migration_lies_between() {
+        for args in [&["up"][..], &["restart"]] {
+            let machine = put_back(&format!("back-{}", args[0]), "1.3.1").await;
+            let ran = machine.run(args).await;
+            assert_eq!(ran.code, 0, "{}", ran.err);
+            assert!(!ran.err.contains("can't take over its data"), "{}", ran.err);
+            assert!(
+                ran.err.contains("Kaeso \"local\" runs 1.3.1, but its compose.yaml names 1.3.0. Its data still fits 1.3.0, so it goes back to 1.3.0. To return to 1.3.1, run `kaeso update -i local --version 1.3.1`.\n"),
+                "{}",
+                ran.err
+            );
+            assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
+            assert_eq!(
+                std::fs::read_to_string(machine.fake.join("running-kaeso-local")).unwrap(),
+                "1.3.0\n"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn an_older_compose_yaml_never_starts_on_a_migrated_database() {
+        let machine = put_back("back-postgres", "1.4.0").await;
+        machine.set("migrated", MIGRATED);
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(ran.err.contains(ON), "{}", ran.err);
+        assert!(!started_1_3_0(&machine));
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
+
+        let machine = put_back("back-clickhouse", "1.3.5").await;
+        machine.set("clickhouse", "2\n");
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.err.contains(&ON.replace("1.4.0", "1.3.5")),
+            "{}",
+            ran.err
+        );
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.5"));
+    }
+
+    #[tokio::test]
+    async fn going_on_says_only_what_is_known() {
+        let unsure = |runs: &str| {
+            format!(
+                "Kaeso \"local\" runs {runs}, but its compose.yaml names 1.3.0. It isn't certain that 1.3.0 can still use its data, so it goes on with {runs}.\n"
+            )
+        };
+        let machine = put_back("unsure-database", "1.3.1").await;
+        machine.set("no-database", "");
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(ran.err.contains(&unsure("1.3.1")), "{}", ran.err);
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.1"));
+
+        // It may be migrating right now, ClickHouse also once it is healthy.
+        for (name, gateway, runs) in [
+            (
+                "unsure-starting",
+                "running\tUp 3 seconds (health: starting)",
+                "1.4.0",
+            ),
+            ("unsure-clickhouse", HEALTHY, "1.3.5"),
+        ] {
+            let machine = put_back(name, runs).await;
+            machine.set("by-updater", gateway);
+            let ran = machine.run(&["up"]).await;
+            assert_eq!(ran.code, 0, "{}", ran.err);
+            assert!(ran.err.contains(&unsure(runs)), "{}", ran.err);
+            assert_eq!(machine.file("local", "compose.yaml"), compose(runs));
+        }
+    }
+
+    #[tokio::test]
+    async fn an_update_that_never_wrote_compose_yaml_is_no_way_back() {
+        let unwritten = record("succeeded", "online")
+            .replace("\"reason\":null", "\"reason\":\"compose_unwritable\"");
+        for (name, job) in [
+            ("unwritten", unwritten),
+            ("broke-off", record("rollback_failed", "online")),
+        ] {
+            let machine = put_back(name, "1.3.1").await;
+            machine.set("job.json", &job.replace("1.4.0", "1.3.1"));
+            let ran = machine.run(&["up"]).await;
+            assert_eq!(ran.code, 0, "{}", ran.err);
+            assert!(
+                ran.err.contains("The update of Kaeso \"local\" to 1.3.1 didn't get into its compose.yaml, which still names 1.3.0, so it goes on with 1.3.1.\n"),
+                "{}",
+                ran.err
+            );
+            assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.1"));
+        }
+    }
+
     #[tokio::test]
     async fn up_asks_the_database_when_no_gateway_runs() {
         let machine = gone_on("on-asked", EXITED).await;
@@ -2057,6 +2251,20 @@ mod after_an_update_that_migrated {
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert_eq!(ran.err, "Starting Kaeso \"local\"…\n");
         assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
+    }
+
+    // `docker compose up -d` typed during the update started 1.3.0 again, so its record ended at an
+    // early step.
+    #[tokio::test]
+    async fn up_believes_a_gateway_that_says_its_data_is_newer() {
+        let machine = gone_on("says-newer", EXITED).await;
+        machine.set("running-kaeso-local", "1.3.0\n");
+        machine.set("job.json", &record("rollback_failed", "switching"));
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(ran.err.contains(ON), "{}", ran.err);
+        assert!(!started_1_3_0(&machine));
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
     }
 
     #[tokio::test]

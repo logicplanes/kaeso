@@ -12,9 +12,10 @@ use crate::instances::Instance;
 use crate::output::{Cut, Reply};
 
 use super::install::{self, Install};
+use super::progress::Database;
 use super::{chosen, docker, many, named, of_instance, root, string, updater};
 
-const GATEWAY: &str = "gateway";
+pub(super) const GATEWAY: &str = "gateway";
 const PROJECT_LABEL: &str = "com.docker.compose.project";
 const TAIL: u32 = 100;
 
@@ -70,6 +71,10 @@ impl State {
 impl Service {
     fn running(&self) -> bool {
         self.state == "running"
+    }
+
+    pub(super) fn is_up(&self) -> bool {
+        self.finished() || (self.running() && self.health.is_none_or(|h| h == "healthy"))
     }
 
     fn finished(&self) -> bool {
@@ -545,7 +550,7 @@ pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             }
             super::up::clear_away(ctx, &install).await?;
             restart_services(&install, &wanted).await?;
-            super::up::start(ctx, install.clone(), &engine).await
+            super::up::start(ctx, install.clone(), &engine, Database::Kept).await
         })
         .await?;
     let address = install.address();

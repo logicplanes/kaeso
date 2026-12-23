@@ -339,7 +339,7 @@
   "instance.updates.noHistory": "暂无更新",
   "instance.updates.noHistoryHint": "更新器安装的每次更新都会显示在这里，并附上结果。",
   "instance.updates.noNotes": "此版本没有说明。",
-  "instance.updates.noUpdater": "更新器已关闭；再次运行安装脚本即可开启。",
+  "instance.updates.noUpdater": "更新器已关闭；使用 --updater 运行安装脚本即可开启。",
   "instance.updates.notesOf": "{version} 的发布说明",
   "instance.updates.onGitHub": "在 GitHub 上查看",
   "instance.updates.prerelease": "预发布版本",

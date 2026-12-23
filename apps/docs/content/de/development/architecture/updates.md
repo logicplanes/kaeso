@@ -136,7 +136,38 @@ Von Hand gestartet würde Docker Compose die Container ersetzen, die der Updater
 
 Ist ein Update nicht zu Ende, sein Updater läuft aber nicht, starten sie den Updater, der das Update abschließt oder zurückrollt, und warten auf ihn. Sie verwerfen das Update, wenn das nicht gelingt, wenn der Updater nicht innerhalb von zwei Minuten gesund wird oder wenn ein Schritt länger als anderthalb Stunden dauert: Sie halten den Updater und seinen Runner an, vermerken das Update in der Datei als gescheitert und mit `set_aside` und entfernen das Wartungs-Flag. Der Vermerk sagt dem nächsten Start, dass das neue Gateway gelaufen sein kann; er fragt dann die Datenbanken, bevor er ein älteres Release startet. Hatte das Update die neue `compose.yaml` geschrieben, ihre Dienste aber noch nicht gestartet, kommt auch die alte Datei zurück. Sonst würde der Updater das Update beim nächsten Start fortsetzen.
 
+Nennt die `compose.yaml` ein älteres Release als das laufende Gateway, vergleichen `kaeso up`, `kaeso restart` und das Installationsskript die letzten Migrationen in PostgreSQL und ClickHouse mit denen in der `release.json` des älteren Releases. Sind die Datenbanken weiter, machen sie mit dem neueren Release weiter. Das tun sie auch, wenn eine Migration dazwischenliegt, die in den Datenbanken noch nicht steht, denn ClickHouse wird erst migriert, wenn das Gateway gesund ist. Ebenso, wenn sie es nicht herausfinden können oder wenn der Updater das neuere Release laut seinem Protokoll installiert, die `compose.yaml` aber nie geschrieben hat. Sonst starten sie das ältere (`crates/kaeso-cli/src/local/forward.rs`).
+
 Das Installationsskript macht dasselbe (`deploy/install.sh`). Bevor eines von beiden die Dienste startet, räumt es die Container auf, die ein abgebrochenes Update zurückgelassen hat: die neuen von Compose unter ihrem Zwischennamen, etwa `499506a0bbcd_kaeso-console-1`, und die `…-previous` des Updaters. Beide tragen die Labels des Dienstes; Compose hielte sie sonst für den Dienst und würde scheitern. Hat der Dienst einen weiteren Container unter dem richtigen Namen, wird der zurückgelassene entfernt; ist er der einzige, wird er stattdessen umbenannt, weil er Daten in einem Volume ohne Namen halten kann. Es hält auch einen `docker-proxy` an, der nicht gesund ist oder `docker-filter` verloren hat, damit er nach `docker-filter` neu startet. Kein Volume wird angerührt.
+
+### `docker compose up` während eines Updates
+
+In einem einfachen `docker compose up` läuft nichts von Kaeso, es kann also nicht warten. Es liest die vorhandene `compose.yaml` und vergleicht sie mit den Containern des Dienstes:
+
+| Schritt | Was Compose tut | Was dann geschieht |
+| --- | --- | --- |
+| **Prüfen**, **Herunterladen** | Nichts, oder es erstellt Container nach einer Änderung in der `.env` neu | Der Updater liest die Container eines Dienstes erst, unmittelbar bevor er sie anhält, und tauscht so die neuen aus. Er bricht ab, wenn sie inzwischen auf einem anderen Release laufen |
+| **Austauschen**, **Migrieren** | Behält `…-previous`, das zur Datei passt, und entfernt den neuen Container. Bis Compose 5.5 startet es den vorigen auch. Nach einer Änderung in der `.env` passt keiner, daher erstellt es einen weiteren des früheren Releases | Der Updater stellt den neuen Container wieder her, bis zu dreimal |
+| Anwenden einer neuen Datei | Startet das neue Release neben dem Compose-Runner; einer von beiden scheitert am Namen eines Containers | Das Update endet mit `needs_attention`, `rollback_failed` oder `failed`, und das Installationsskript oder `kaeso up` repariert die Installation |
+
+Während ein neuer Container startet, prüft der Updater bei jeder Abfrage, ob ein anderer Container der ausgetauschten Dienste läuft, und hält ihn an. Länger arbeitet also kein früheres Gateway auf einer Datenbank, die gerade migriert wird. Was fehlt, stellt er wieder her, bevor er `online` geht, noch einmal, nachdem er die `…-previous`-Container entfernt hat, und auch, wenn er dazwischen neu gestartet ist. Wird das neue Gateway immer wieder entfernt und hat es die Datenbank möglicherweise migriert, endet das Update mit `needs_attention`. Andernfalls kommen die vorigen Container zurück oder die, die Compose an ihrer Stelle erstellt hat.
+
+Compose kann einen neuen Container auch erst entfernen, nachdem das Update geendet hat. Ein Gateway, das migriert, reagiert nicht auf das Stoppsignal, daher beendet Docker es erst nach Ablauf seiner Stoppfrist von 75 Sekunden. Bis dahin war es bereit, und das Update endete mit `succeeded`. Deshalb sieht der Updater 60 Sekunden länger nach, als die Stoppfrist dauert. Hat Docker den letzten Container eines Dienstes auf dem neuen Release beendet oder entfernt oder steht an seiner Stelle einer des früheren Releases, geht das Update zurück auf `running` bei `online` und endet erneut, sobald der Container wieder da ist. Bis dahin antwortet Kaeso nicht.
+
+Meist hat sich der Updater bis dahin selbst ersetzt. Der neue liest das Protokoll und sieht weiter nach. Ihm bleibt kein voriger Container, den er kopieren könnte, daher lässt er Compose das Gateway und die Konsole aus der neuen `compose.yaml` starten.
+
+Was jemand in dieser Zeit entscheidet, bleibt:
+
+- Ein Dienst, der angehalten wurde und sich selbst beendet hat, bleibt angehalten.
+- Solange ein anderer Container des Dienstes läuft, etwa nachdem die Zahl der Gateways verringert wurde, kommt keiner hinzu.
+- Einen Container, den ein anderer Befehl erstellt und noch nicht gestartet hat, überlässt der Updater diesem Befehl.
+- Der Updater hört auf nachzusehen, wenn er selbst angehalten wird, was `docker compose stop` und `docker compose down` vor dem Gateway tun, wenn die `compose.yaml` ein anderes Release nennt und wenn das nächste Update beginnt.
+
+Ein Container, den jemand von Hand entfernt oder mit `docker kill` beendet, sieht genauso aus wie einer, den Compose entfernt hat, und kommt daher zurück.
+
+Ein abgebrochenes Update kann laut seinem Protokoll enden, bevor sein Gateway lief. Deshalb übernehmen `kaeso up` und das Installationsskript das Release auch dann aus dem Protokoll, wenn das Update bis zum Austauschen kam und das übrige Gateway meldet, dass eine neuere Version seine Datenbank migriert hat; entscheiden müssen weiterhin die Datenbanken.
+
+Eine Sperre in der `compose.yaml`, etwa ein Dienst, von dem das Gateway abhängt und der während eines Updates scheitert, würde nicht helfen. Compose erstellt und entfernt Container, bevor es einen startet; die Sperre liefe also zu spät.
 
 ### Der Compose-Runner
 

@@ -88,6 +88,20 @@ pub enum Outcome {
     Hang,
 }
 
+// Compose up to 5.5 starts the container it keeps, later releases don't, and after a change in
+// .env neither container fits, so it makes another one of the earlier release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ByHand {
+    StartsPrevious,
+    KeepsPrevious,
+    MakesAnother,
+    // The new one doesn't heed the signal, as a gateway that migrates: it stays up and healthy
+    // until Docker kills it after `grace`, and Compose removes it then.
+    AsksInVain,
+    // Ctrl-C after the new ones have stopped and before Compose removes them.
+    CutShort,
+}
+
 pub type Hook = Box<dyn Fn() + Send>;
 
 #[derive(Default)]
@@ -115,6 +129,18 @@ pub struct Daemon {
     pub ran: Vec<(String, String)>,
     pub replace_saw: Option<String>,
     pub next_runner: u32,
+    // How often somebody runs `docker compose up -d` right after a new container of the service
+    // started.
+    pub grace: Duration,
+    pub condemned: Vec<(String, std::time::Instant)>,
+    pub up_by_hand: HashMap<&'static str, (u32, ByHand)>,
+    // Somebody does so after a change in .env, while the images are pulled.
+    pub recreated_in_pull: Option<&'static str>,
+    // The same when the first new container starts, and right before the service is stopped.
+    pub recreated_at_start: Option<&'static str>,
+    pub recreated_at_stop: Option<&'static str>,
+    // How many gateways of the earlier release ran each time a new one started.
+    pub beside: Vec<usize>,
 }
 
 pub fn runner(job: &str, task: &str, code: Option<i64>) -> Container {
@@ -242,6 +268,84 @@ impl Daemon {
         d
     }
 
+    // What Docker Compose does with the compose.yaml from before the update and a service's
+    // previous and new containers.
+    fn kill_the_condemned(&mut self) {
+        let now = std::time::Instant::now();
+        let condemned = &self.condemned;
+        self.containers
+            .retain(|c| !condemned.iter().any(|(id, at)| *id == c.id && *at <= now));
+    }
+
+    fn compose_up_by_hand(&mut self, how: ByHand) {
+        if how == ByHand::AsksInVain {
+            let at = std::time::Instant::now() + self.grace;
+            let gateway = self.container("kaeso-gateway-1").unwrap().id.clone();
+            return self.condemned.push((gateway, at));
+        }
+        if how == ByHand::CutShort {
+            for c in self
+                .containers
+                .iter_mut()
+                .filter(|c| c.id.starts_with("new"))
+            {
+                c.running = false;
+                c.exit_code = Some(0);
+            }
+            return;
+        }
+        for service in ["gateway", "console"] {
+            let of = |c: &Container| {
+                c.task().is_none()
+                    && c.labels
+                        .get("com.docker.compose.service")
+                        .is_some_and(|s| s == service)
+            };
+            let old = |c: &Container| of(c) && c.name.ends_with("-previous");
+            if !self.containers.iter().any(old) {
+                // Only the new one is there, which doesn't fit the file either.
+                if how == ByHand::MakesAnother {
+                    for c in self.containers.iter_mut().filter(|c| of(c)) {
+                        if c.id.starts_with("new") {
+                            c.id = format!("{:0<64}", format!("{service}oldhand"));
+                            c.image = format!("sha256:old-{service}");
+                            c.running = true;
+                        }
+                    }
+                }
+                continue;
+            }
+            self.containers.retain(|c| !of(c) || old(c));
+            for c in self.containers.iter_mut().filter(|c| old(c)) {
+                match how {
+                    ByHand::StartsPrevious => c.running = true,
+                    ByHand::KeepsPrevious | ByHand::AsksInVain | ByHand::CutShort => {}
+                    ByHand::MakesAnother => {
+                        c.id = format!("{:0<64}", format!("{service}oldhand"));
+                        c.name = c.name.trim_end_matches("-previous").to_owned();
+                        c.running = true;
+                    }
+                }
+            }
+        }
+    }
+
+    fn running_beside(&self, service: &str) -> usize {
+        self.containers
+            .iter()
+            .filter(|c| switched(c) && c.running && !c.id.starts_with("new"))
+            .filter(|c| c.labels["com.docker.compose.service"] == service)
+            .count()
+    }
+
+    fn recreate_by_hand(&mut self, service: &str) {
+        for c in &mut self.containers {
+            if c.name == format!("kaeso-{service}-1") {
+                c.id = format!("{:0<64}", format!("{service}oldagain"));
+            }
+        }
+    }
+
     pub fn runners(&self) -> Vec<Container> {
         self.containers
             .iter()
@@ -303,6 +407,22 @@ impl Daemon {
                     Some(why) => (1, format!(" Container kaeso-gateway-1 Started\n{why}\n")),
                     None => (0, " Container kaeso-gateway-1 Healthy\n".into()),
                 }
+            }
+            "mend" => {
+                let version = if new { "new" } else { "old" };
+                for service in ["gateway", "console"] {
+                    let name = format!("kaeso-{service}-1");
+                    if self.container(&name).is_some_and(|c| c.running) {
+                        continue;
+                    }
+                    self.containers.retain(|c| c.name != name);
+                    self.next_id += 1;
+                    let mut made = Daemon::install().container(&name).unwrap().clone();
+                    made.id = format!("{:0<64}", format!("mended{}", self.next_id));
+                    made.image = format!("sha256:{version}-{service}");
+                    self.containers.push(made);
+                }
+                (0, " Container kaeso-gateway-1 Healthy\n".into())
             }
             "replace" => {
                 self.replace_saw = self
@@ -399,9 +519,16 @@ async fn daemon(
     let q = query(&uri);
     let mut d = d.lock().unwrap();
     d.calls.push(format!("{method} {path}"));
+    d.kill_the_condemned();
     if path.ends_with("/stop") {
         let seconds = q.get("t").cloned().unwrap_or_default();
         d.stops.push((path.clone(), seconds));
+        if let Some(service) = d.recreated_at_stop
+            && path.contains(&format!("{service}old"))
+        {
+            d.recreated_at_stop = None;
+            d.recreate_by_hand(service);
+        }
     }
     let not_found = || {
         (
@@ -448,6 +575,9 @@ async fn daemon(
                     "{\"status\":\"Pulling\"}\n{\"error\":\"denied\"}\n",
                 )
                     .into_response();
+            }
+            if let Some(service) = d.recreated_in_pull.take() {
+                d.recreate_by_hand(service);
             }
             let name = q["fromImage"].clone();
             let digest = q["tag"].clone();
@@ -645,7 +775,29 @@ async fn daemon(
                     c.running = c.health != Health::Crash;
                     c.started = true;
                     c.inspected = 0;
-                    if c.id.starts_with("new")
+                    let service = c.labels.get("com.docker.compose.service").cloned();
+                    let service = service.unwrap_or_default();
+                    let new = c.id.starts_with("new");
+                    if new && service == "gateway" {
+                        let beside = d.running_beside("gateway");
+                        d.beside.push(beside);
+                    }
+                    if new && let Some(service) = d.recreated_at_start.take() {
+                        d.recreate_by_hand(service);
+                    }
+                    if new
+                        && let Some((left, how)) = d.up_by_hand.get_mut(service.as_str())
+                        && *left > 0
+                    {
+                        *left -= 1;
+                        let how = *how;
+                        d.compose_up_by_hand(how);
+                        return StatusCode::NO_CONTENT.into_response();
+                    }
+                    let Some(c) = d.find(key) else {
+                        return not_found();
+                    };
+                    if new
                         && fail_start.as_deref()
                             == c.labels
                                 .get("com.docker.compose.service")
@@ -897,6 +1049,7 @@ pub fn settings(dir: &std::path::Path) -> Settings {
         docker_wait: Duration::from_millis(400),
         compose_timeout: Duration::from_millis(400),
         stop_seconds: 0,
+        settle: Duration::from_millis(60),
         release_keys: Vec::new(),
     }
 }

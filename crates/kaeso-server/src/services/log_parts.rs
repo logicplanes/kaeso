@@ -1,10 +1,10 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::ops::Range;
 
 use kaeso_kpp::DialectId;
 use kaeso_store::clickhouse::parts::{self, Hash};
-use serde::Deserialize;
-use serde_json::value::RawValue;
+use serde::de::IgnoredAny;
 use time::OffsetDateTime;
 
 // Smaller elements cost more as a hash and a row of their own than they would save.
@@ -35,37 +35,6 @@ pub(crate) fn hash(bytes: &str) -> Hash {
     out
 }
 
-struct Members<'a>(Vec<(Cow<'a, str>, &'a RawValue)>);
-
-impl<'de> Deserialize<'de> for Members<'de> {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct V;
-        impl<'de> serde::de::Visitor<'de> for V {
-            type Value = Members<'de>;
-            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str("a JSON object")
-            }
-            fn visit_map<A: serde::de::MapAccess<'de>>(
-                self,
-                mut map: A,
-            ) -> Result<Members<'de>, A::Error> {
-                let mut out = Vec::new();
-                while let Some((k, v)) = map.next_entry::<Cow<'de, str>, &'de RawValue>()? {
-                    out.push((k, v));
-                }
-                Ok(Members(out))
-            }
-        }
-        d.deserialize_map(V)
-    }
-}
-
-// Where `inner`, a slice serde_json borrowed from `body`, starts in it.
-fn offset_in(body: &str, inner: &str) -> Option<usize> {
-    let at = (inner.as_ptr() as usize).checked_sub(body.as_ptr() as usize)?;
-    (body.get(at..at + inner.len()) == Some(inner)).then_some(at)
-}
-
 /// The body with every history element of at least [`MIN_PART_BYTES`] cut out under the hash of
 /// its exact bytes. `None` keeps the body whole: it isn't a JSON object, has no such element, or
 /// already reads like a body with placeholders.
@@ -73,71 +42,102 @@ pub(crate) fn split(body: &str, keys: &[&str]) -> Option<Split> {
     if keys.is_empty() || body.len() < MIN_PART_BYTES || parts::mentions_placeholders(body) {
         return None;
     }
-    let Members(members) = serde_json::from_str(body).ok()?;
-    let mut cuts: Vec<&str> = Vec::new();
-    for (key, value) in &members {
-        if !keys.contains(&key.as_ref()) {
-            continue;
-        }
-        if value.get().starts_with('[') {
-            cuts.extend(
-                elements(value.get())?
-                    .into_iter()
-                    .filter(|e| e.len() >= MIN_PART_BYTES),
-            );
-        } else if value.get().len() >= MIN_PART_BYTES {
-            cuts.push(value.get());
-        }
-    }
+    // The one check that the body is JSON; the scan below only finds where its values end.
+    serde_json::from_str::<IgnoredAny>(body).ok()?;
+    let cuts = history(body, keys, MIN_PART_BYTES)?;
     if cuts.is_empty() {
         return None;
     }
-    let mut placed: Vec<(usize, &str)> = Vec::with_capacity(cuts.len());
-    for cut in cuts {
-        placed.push((offset_in(body, cut)?, cut));
-    }
-    placed.sort_unstable_by_key(|(at, _)| *at);
+    let placeholders = u32::try_from(cuts.len()).unwrap_or(u32::MAX);
     let mut skeleton = String::with_capacity(body.len() / 4);
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     let mut from = 0;
-    for (at, cut) in &placed {
-        let h = hash(cut);
-        skeleton.push_str(body.get(from..*at)?);
+    for cut in cuts {
+        let part = body.get(cut.clone())?;
+        let h = hash(part);
+        skeleton.push_str(body.get(from..cut.start)?);
         skeleton.push_str(&parts::placeholder(&h));
-        from = at + cut.len();
+        from = cut.end;
         if seen.insert(h) {
-            out.push((h, (*cut).to_owned()));
+            out.push((h, part.to_owned()));
         }
     }
     skeleton.push_str(body.get(from..)?);
     Some(Split {
         skeleton,
-        placeholders: u32::try_from(placed.len()).unwrap_or(u32::MAX),
+        placeholders,
         parts: out,
     })
 }
 
-// The elements of a JSON array serde_json has already read whole, as `Vec<&RawValue>` holds them,
-// found by where each one ends instead of being read again.
-fn elements(array: &str) -> Option<Vec<&str>> {
-    let text = array.as_bytes();
+// Where the values under `keys` are in a JSON object serde_json has already read whole, an array's
+// elements one by one, leaving out what is shorter than `least`. `None` for text that is no object
+// and for a key serde_json can't read, such as half of a surrogate pair.
+fn history(json: &str, keys: &[&str], least: usize) -> Option<Vec<Range<usize>>> {
+    let text = json.as_bytes();
     let mut at = after_whitespace(text, 0);
-    if text.get(at) != Some(&b'[') {
+    if text.get(at) != Some(&b'{') {
         return None;
     }
     at = after_whitespace(text, at + 1);
-    let mut out = Vec::new();
-    if text.get(at) == Some(&b']') {
-        return Some(out);
+    let mut found = Vec::new();
+    if text.get(at) == Some(&b'}') {
+        return Some(found);
     }
     loop {
-        let end = value_end(text, at);
-        out.push(array.get(at..end)?);
+        if text.get(at) != Some(&b'"') {
+            return None;
+        }
+        let key_end = string_end(text, at + 1);
+        let quoted = json.get(at..key_end)?;
+        let key: Cow<'_, str> = if quoted.contains('\\') {
+            Cow::Owned(serde_json::from_str(quoted).ok()?)
+        } else {
+            Cow::Borrowed(quoted.trim_matches('"'))
+        };
+        at = after_whitespace(text, key_end);
+        if text.get(at) != Some(&b':') {
+            return None;
+        }
+        at = after_whitespace(text, at + 1);
+        let wanted = keys.contains(&key.as_ref());
+        let end = if wanted && text.get(at) == Some(&b'[') {
+            elements(text, at, |element| {
+                if element.len() >= least {
+                    found.push(element);
+                }
+            })?
+        } else {
+            let end = value_end(text, at);
+            if wanted && end - at >= least {
+                found.push(at..end);
+            }
+            end
+        };
         at = after_whitespace(text, end);
         match text.get(at) {
             Some(b',') => at = after_whitespace(text, at + 1),
-            Some(b']') => return Some(out),
+            Some(b'}') => return Some(found),
+            _ => return None,
+        }
+    }
+}
+
+// Gives `each` the place of every element of the array that starts at `at`, and returns where the
+// array ends.
+fn elements(text: &[u8], at: usize, mut each: impl FnMut(Range<usize>)) -> Option<usize> {
+    let mut at = after_whitespace(text, at + 1);
+    if text.get(at) == Some(&b']') {
+        return Some(at + 1);
+    }
+    loop {
+        let end = value_end(text, at);
+        each(at..end);
+        at = after_whitespace(text, end);
+        match text.get(at) {
+            Some(b',') => at = after_whitespace(text, at + 1),
+            Some(b']') => return Some(at + 1),
             _ => return None,
         }
     }
@@ -228,6 +228,8 @@ impl Written {
 mod tests {
     use std::collections::HashMap;
 
+    use serde_json::value::RawValue;
+
     use super::*;
 
     fn long(n: usize) -> String {
@@ -296,6 +298,16 @@ mod tests {
         assert_eq!(s.parts.len(), 1, "the same bytes are one part");
     }
 
+    // serde_json refuses this key inside a value it hands over as raw text.
+    #[test]
+    fn text_beside_a_cut_and_serde_jsons_own_key_come_back_byte_for_byte() {
+        let big = long(600);
+        let body = format!(
+            r#"{{"é":"ü","messages":[{{"text":"{big}…"}},"{big}日本",{{"$serde_json::private::RawValue":"{big}"}}],"ö":"é"}}"#
+        );
+        assert_eq!(round_trip(&body, DialectId::OpenAiChat).placeholders, 3);
+    }
+
     #[test]
     fn bodies_without_long_history_stay_whole() {
         let big = long(600);
@@ -316,6 +328,26 @@ mod tests {
                 history_keys(DialectId::OpenAiChat),
             ),
             (
+                format!(r#"{{"messages":[{{"content":"{big}"}}]}} trailing"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
+                format!(r#"{{"messages":[{{"content":"{big}"}}],"x":tru}}"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
+                format!(r#"{{"messages":[{{"content":"{big}"]]}}"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
+                format!(r#"{{"messages":[{{"content":"{big}\x"}}]}}"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
+                format!(r#"{{"messages":[{{"content":"{big}"}}],"\ud800":1}}"#),
+                history_keys(DialectId::OpenAiChat),
+            ),
+            (
                 format!(r#"{{"messages":[{{"content":"{big}","x":{{"$kaeso_part":"a"}}}}]}}"#),
                 history_keys(DialectId::OpenAiChat),
             ),
@@ -333,30 +365,74 @@ mod tests {
         );
     }
 
-    fn serde_elements(json: &str) -> Option<Vec<String>> {
-        let raw: Box<RawValue> = serde_json::from_str(json).ok()?;
-        let elements: Vec<&RawValue> = serde_json::from_str(raw.get()).ok()?;
-        Some(elements.iter().map(|e| e.get().to_owned()).collect())
+    const KEYS: [&str; 2] = ["messages", "system"];
+
+    fn ours(json: &str, least: usize) -> Option<Vec<String>> {
+        let found = history(json, &KEYS, least)?;
+        Some(found.into_iter().map(|at| json[at].to_owned()).collect())
+    }
+
+    // The same values as serde_json reads them, a repeated key's each time it is written.
+    fn theirs(json: &str, least: usize) -> Option<Vec<String>> {
+        struct Members(Vec<(String, String)>);
+        impl<'de> serde::Deserialize<'de> for Members {
+            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                struct V;
+                impl<'de> serde::de::Visitor<'de> for V {
+                    type Value = Members;
+                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        f.write_str("a JSON object")
+                    }
+                    fn visit_map<A: serde::de::MapAccess<'de>>(
+                        self,
+                        mut map: A,
+                    ) -> Result<Members, A::Error> {
+                        let mut out = Vec::new();
+                        while let Some((k, v)) = map.next_entry::<String, &'de RawValue>()? {
+                            out.push((k, v.get().to_owned()));
+                        }
+                        Ok(Members(out))
+                    }
+                }
+                d.deserialize_map(V)
+            }
+        }
+        let Members(members) = serde_json::from_str(json).ok()?;
+        let mut found = Vec::new();
+        for (_, value) in members.iter().filter(|(k, _)| KEYS.contains(&k.as_str())) {
+            match serde_json::from_str::<Vec<&RawValue>>(value) {
+                Ok(elements) => found.extend(elements.iter().map(|e| e.get().to_owned())),
+                Err(_) => found.push(value.clone()),
+            }
+        }
+        found.retain(|v| v.len() >= least);
+        Some(found)
     }
 
     #[test]
-    fn elements_end_where_serde_json_ends_them() {
+    fn history_ends_where_serde_json_ends_it() {
         for json in [
+            "{}",
+            " { } ",
             "[]",
-            " [ ] ",
-            r#"["a\\","b\"]","c\\\""]"#,
-            r#"[ {"k" : [1, {"x": "]"}]} , -1.5e3 ,true,null, "\u00e9\ud800" ]"#,
-            "[\n[\n]\n,\t{}\r]",
+            r#"{"messages":[]}"#,
+            r#"{"messages": [ ] ,"system":"x"}"#,
+            r#"{"messages":["a\\","b\"]","c\\\""],"model":"]}"}"#,
+            r#"{"m\u0065ssages":[ {"k" : [1, {"x": "]"}]} , -1.5e3 ,true,null, "\u00e9\ud800" ]}"#,
+            r#"{"a\"b":"}","system":[{"x":"{"}],"a":null,"system":-1.5e3,"":{}}"#,
+            r#"{"\ud800":1,"system":2}"#,
+            "\n{\t\"messages\" :\r\n[\n[\n]\n,\t{}\r] ,\"system\": true }\n",
         ] {
-            let ours = elements(json).map(|e| e.into_iter().map(str::to_owned).collect());
-            assert_eq!(ours, serde_elements(json), "{json}");
+            for least in [0, 3] {
+                assert_eq!(ours(json, least), theirs(json, least), "{json}");
+            }
         }
     }
 
     mod split_like_serde_json {
         use proptest::prelude::*;
 
-        use super::{elements, serde_elements};
+        use super::{ours, theirs};
 
         fn scalar() -> impl Strategy<Value = String> {
             prop_oneof![
@@ -369,6 +445,18 @@ mod tests {
                 Just(r#""\u00e9t\ud800""#.to_owned()),
                 Just(r#""}],{[""#.to_owned()),
                 "[a-z_ ]{0,24}".prop_map(|s| format!("\"{s}\"")),
+            ]
+        }
+
+        fn key() -> impl Strategy<Value = String> {
+            prop_oneof![
+                Just(r#""messages""#.to_owned()),
+                Just(r#""system""#.to_owned()),
+                Just(r#""m\u0065ssages""#.to_owned()),
+                Just(r#""a\"b\\""#.to_owned()),
+                Just(r#""\ud800""#.to_owned()),
+                Just(r#""""#.to_owned()),
+                "[a-z]{0,4}".prop_map(|k| format!("\"{k}\"")),
             ]
         }
 
@@ -397,17 +485,17 @@ mod tests {
 
         proptest! {
             #[test]
-            fn elements_split_an_array_as_serde_json_does(
-                items in proptest::collection::vec((value(), space(), space()), 0..12),
+            fn history_is_found_as_serde_json_reads_it(
+                items in proptest::collection::vec((key(), value(), space(), space()), 0..12),
                 outer in space(),
+                least in 0usize..12,
             ) {
-                let inner: Vec<String> = items.into_iter().map(|(v, a, b)| format!("{a}{v}{b}")).collect();
-                let json = format!("{outer}[{}]{outer}", inner.join(","));
-                let Some(theirs) = serde_elements(&json) else {
-                    return Ok(());
-                };
-                let ours = elements(json.trim()).map(|e| e.into_iter().map(str::to_owned).collect::<Vec<_>>());
-                prop_assert_eq!(ours, Some(theirs), "{}", json);
+                let inner: Vec<String> = items
+                    .into_iter()
+                    .map(|(k, v, a, b)| format!("{a}{k}{b}:{a}{v}{b}"))
+                    .collect();
+                let json = format!("{outer}{{{}}}{outer}", inner.join(","));
+                prop_assert_eq!(ours(&json, least), theirs(&json, least), "{}", json);
             }
         }
     }
