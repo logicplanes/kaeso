@@ -4,7 +4,7 @@ description: 在自己的域名下用证书提供 Kaeso，或把它放在已有�
 order: 5
 ---
 
-一个实例只在一个域名下响应。Caddy 负责获取证书，把各个 API 以及 MCP 服务器及其登录转给网关，其他路径都转给控制台。
+一个实例只在一个域名下响应，除非您给模型 API [一个独立的主机名](#模型-api-的独立主机名)。Caddy 负责获取证书，把各个 API 以及 MCP 服务器及其登录转给网关，其他路径都转给控制台。
 
 ## 设置域名
 
@@ -110,6 +110,103 @@ networks:
 把代理的容器以固定地址（例如 `172.30.84.2`）加入 `kaeso-proxy`，在 `.env` 中设置 `KAESO_TRUSTED_PROXIES=172.30.84.2`，并转发到 `kaeso-gateway:8080` 和 `kaeso-console:3000`。之所以需要别名，是因为 Compose 会在服务加入的每个网络中把服务名注册为 DNS 名称。在其他栈也在用的网络上，`gateway` 可能会指向另一个栈的容器。
 
 更新器会让网关和控制台以它们在 `kaeso-proxy` 上的名称和别名留在该网络中，但不会加入还没有任何 Kaeso 服务的网络（见[更新器的权限](upgrades.md#更新器的权限)）。添加网络后，请自己运行一次 `docker compose up -d --wait`。
+
+## 模型 API 的独立主机名
+
+默认情况下，用户和应用使用同一个主机名。当两者需要不同的访问规则时，可以给模型 API 一个独立的主机名，例如在控制台前面放置身份感知代理：SDK 和编程工具无法在那里登录。在域名旁边设置它的地址：
+
+```bash title=".env"
+KAESO_DOMAIN=kaeso.example.com
+KAESO_API_URL=https://llm.example.com
+```
+
+`KAESO_API_URL` 与公开 URL 一样只包含源，但使用另一个主机名。此后网关按请求的 `Host` 中的主机名决定：
+
+| 主机名 | `/v1/`、`/v1beta/` 和 `/v2/` | 其他所有路径 |
+| --- | --- | --- |
+| `llm.example.com` | 响应 | 404 |
+| `kaeso.example.com` | 响应，直到您将其关闭 | 响应 |
+| 其他名称，例如服务名或 IP 地址 | 响应 | 响应 |
+
+控制台的代码示例、[`kaeso setup`](../cli/setup.md) 和 Message Batch 的 `results_url` 使用新地址。其他一切仍使用公开 URL：登录、邮件、`kaeso login`、平台 API、MCP 服务器、账户预配以及来源上报的数据。
+
+> [!WARNING]
+> 网关以请求中写明的主机名为准。如果代理把 `Host` 改成其他名称，这项检查就不起作用，必须由代理自己的规则来区分路径。
+
+### 使用自带的 Caddy
+
+1. 把 `llm.example.com` 的 DNS 记录指向服务器。
+2. 在 `.env` 中添加 `KAESO_API_URL`，不要把它的主机名写进 `KAESO_DOMAIN`。
+3. 运行 `docker compose up -d --wait`。
+
+Caddy 会为该主机名单独获取证书，并在那里响应这三个路径。此时 `curl https://llm.example.com/` 返回 404 和 “This address serves only the model API.”。
+
+### 使用 Helm chart
+
+`apiUrl` 会为这三个路径增加第二个 Ingress；如果您使用 HTTPRoute，也会增加第二个 HTTPRoute：
+
+```yaml
+publicUrl: https://kaeso.example.com
+apiUrl: https://llm.example.com
+ingress:
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: https://access.example.com/oauth2/auth
+  api:
+    tls:
+      secretName: llm-example-com-tls
+```
+
+第二个 Ingress 不采用 `ingress.annotations` 中的任何内容，因此把人挡在控制台外的规则不会影响您的应用；它自己的注解写在 `ingress.api.annotations` 下。不设置 `ingress.api.tls.secretName` 时，它的证书位于 Secret `<release>-api-tls`。
+
+### 使用自己的代理
+
+把新主机名的三个路径转发给网关，其余一律拒绝，例如使用服务器上的 nginx：
+
+```nginx
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  "" "";
+}
+
+server {
+  listen 443 ssl;
+  server_name llm.example.com;
+  client_max_body_size 64m;
+
+  location ~ ^/(v1|v1beta|v2)(/|$) {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_buffering off;
+  }
+
+  location / {
+    return 404;
+  }
+}
+```
+
+然后只在 `kaeso.example.com` 前面放置身份感知代理。以下调用方没有可用于登录的浏览器，请放行您用到的那些；Kaeso 会检查它们自己的凭据：
+
+| 路径 | 调用方 |
+| --- | --- |
+| `/platform/` | `kaeso` 命令、平台密钥和账户预配 |
+| `/mcp`、`/mcp/`、`/oauth/` 和 `/.well-known/oauth-` | 智能体和 MCP 客户端 |
+| `/ingest/` | 向来源上报数据的编程工具 |
+
+请用隧道或防火墙确保只有身份感知代理能访问控制台的主机名。能直接访问您服务器的人，可以自己在请求中写入这个主机名。
+
+### 迁移应用
+
+1. 设置 `KAESO_API_URL` 并重新启动 Kaeso。现在两个地址都提供模型 API。
+2. 在每台装有编程工具的电脑上重新运行 `kaeso setup`。它会把每个工具切换到新地址，并保留其密钥。
+3. 把其他应用的基础 URL 改为 `https://llm.example.com/v1`；Anthropic 和 Gemini 的 SDK 则改为 `https://llm.example.com`。
+4. 在 `.env` 中设置 `KAESO_PUBLIC_URL_SERVES_API=false`，或在 chart 的值中设置 `publicUrlServesApi: false`，然后重新启动 Kaeso。
+
+此后，遗漏的应用会收到状态码为 421 的错误，其中写明新地址，格式与它所调用的 API 一致。
 
 ## 搜索引擎
 

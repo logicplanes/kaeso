@@ -89,6 +89,30 @@ pub struct Methods {
     pub setup_required: bool,
     #[serde(default)]
     pub demo: bool,
+    // A gateway before 0.10.8 doesn't name it, as one whose model API has the instance's address.
+    #[serde(default)]
+    api_url: Option<String>,
+}
+
+// Where apps reach the instance's model API: the address it names, or else its own.
+pub async fn model_api_origin(http: &reqwest::Client, instance: &Instance) -> Outcome<String> {
+    let Some(named) = probe(http, &instance.url).await?.api_url else {
+        return Ok(instance.origin());
+    };
+    match crate::address::normalize(&named) {
+        Ok(url) => Ok(crate::address::origin(&url)),
+        Err(_) => {
+            let host = instance.host();
+            Err(Failure::new(
+                Code::InstanceError,
+                tr!(
+                    "{host} names an address for its model API that kaeso can't use: {named}",
+                    "{host} nennt für seine Modell-API eine Adresse, die kaeso nicht nutzen kann: {named}",
+                    "{host} 给出的模型 API 地址无法使用：{named}"
+                ),
+            ))
+        }
+    }
 }
 
 // The same check as the desktop apps: an address is Kaeso when its sign-in methods answer 200

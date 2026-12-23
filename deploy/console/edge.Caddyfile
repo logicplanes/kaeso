@@ -10,34 +10,18 @@
 	}
 }
 
-:{$PORT:8080} {
-	header {
-		Strict-Transport-Security "max-age=31536000"
-		-Server
-	}
-	@api path /v1/* /v1beta/* /v2/* /platform/* /mcp /mcp/* /oauth/* /ingest/* /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
-	route {
-		handle /kaeso-edge/healthz {
-			header Cache-Control "no-store"
-			header X-Robots-Tag "noindex, nofollow"
-			respond "ok"
-		}
-		handle @api {
-			reverse_proxy {$KAESO_GATEWAY_UPSTREAM} {
-				flush_interval -1
-				header_up X-Forwarded-For {client_ip}
-				transport http {
-					keepalive 25s
-					keepalive_idle_conns_per_host 512
-				}
-			}
-		}
-		handle {
-			reverse_proxy {$KAESO_CONSOLE_UPSTREAM} {
-				header_up X-Forwarded-For {client_ip}
-			}
+(gateway) {
+	reverse_proxy {$KAESO_GATEWAY_UPSTREAM} {
+		flush_interval -1
+		header_up X-Forwarded-For {client_ip}
+		transport http {
+			keepalive 25s
+			keepalive_idle_conns_per_host 512
 		}
 	}
+}
+
+(unavailable) {
 	handle_errors 502 503 504 {
 		header {
 			Strict-Transport-Security "max-age=31536000"
@@ -87,4 +71,56 @@
 			respond "{vars.message}" 503
 		}
 	}
+}
+
+# KAESO_API_URL, whose hostname edge.sh reads, imports one of these two: the model API's own
+# hostname is a site that has nothing else, on the same port.
+(api-host-none) {
+}
+
+(api-host-own) {
+	http://{$KAESO_EDGE_API_HOST}:{$PORT:8080} {
+		header {
+			Strict-Transport-Security "max-age=31536000"
+			-Server
+		}
+		@model_api path /v1 /v1/* /v1beta /v1beta/* /v2 /v2/*
+		route {
+			handle @model_api {
+				import gateway
+			}
+			handle {
+				header Content-Type "application/json"
+				header X-Robots-Tag "noindex, nofollow"
+				respond `{"error":{"type":"not_found","message":"This address serves only the model API."}}` 404
+			}
+		}
+		import unavailable
+	}
+}
+
+import api-host-{$KAESO_EDGE_API_HOST_SITE:none}
+
+:{$PORT:8080} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	@api path /v1/* /v1beta/* /v2/* /platform/* /mcp /mcp/* /oauth/* /ingest/* /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+	route {
+		handle /kaeso-edge/healthz {
+			header Cache-Control "no-store"
+			header X-Robots-Tag "noindex, nofollow"
+			respond "ok"
+		}
+		handle @api {
+			import gateway
+		}
+		handle {
+			reverse_proxy {$KAESO_CONSOLE_UPSTREAM} {
+				header_up X-Forwarded-For {client_ip}
+			}
+		}
+	}
+	import unavailable
 }

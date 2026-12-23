@@ -50,6 +50,31 @@ fn responses(caddyfile: &str) -> Vec<(String, u16)> {
         .collect()
 }
 
+fn unavailable(caddyfile: &str) -> Vec<(String, u16)> {
+    let all = responses(caddyfile);
+    all.into_iter().filter(|(_, s)| *s != 404).collect()
+}
+
+#[tokio::test]
+async fn both_edges_answer_the_rest_of_the_model_apis_host_as_the_gateway_does() {
+    let gateway =
+        ApiError::NotFound("This address serves only the model API.".into()).into_response();
+    let body = axum::body::to_bytes(gateway.into_body(), 1 << 16)
+        .await
+        .unwrap();
+    let answer: Value = serde_json::from_slice(&body).unwrap();
+    let paths = "@model_api path /v1 /v1/* /v1beta /v1beta/* /v2 /v2/*";
+    for caddyfile in [config("caddyfile"), edge_caddyfile()] {
+        assert_eq!(matcher(&caddyfile, "model_api"), paths);
+        let refused: Vec<Value> = responses(&caddyfile)
+            .into_iter()
+            .filter(|(_, status)| *status == 404)
+            .map(|(body, _)| serde_json::from_str(&body).unwrap())
+            .collect();
+        assert_eq!(refused, [answer.clone()]);
+    }
+}
+
 fn messages(caddyfile: &str) -> Vec<String> {
     caddyfile
         .lines()
@@ -64,7 +89,7 @@ fn messages(caddyfile: &str) -> Vec<String> {
 #[test]
 fn the_edge_answers_each_api_in_the_gateways_own_error_format() {
     let caddyfile = config("caddyfile");
-    let bodies = responses(&caddyfile);
+    let bodies = unavailable(&caddyfile);
     assert_eq!(bodies.len(), 7, "{bodies:?}");
     let texts = messages(&caddyfile);
     assert_eq!(texts.len(), 2, "{texts:?}");

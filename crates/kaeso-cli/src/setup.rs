@@ -1067,7 +1067,15 @@ struct Common {
     program: String,
     instance_ref: String,
     instance: Uuid,
+    // The model API's address, which the tools get.
     origin: String,
+    instance_origin: String,
+}
+
+impl Common {
+    fn has_its_own_address(&self) -> bool {
+        self.origin != self.instance_origin
+    }
 }
 
 fn target_for(tool: Tool, scope: &Scope, c: &Common, status: StatusLine) -> Outcome<Target> {
@@ -1100,6 +1108,7 @@ fn target_for(tool: Tool, scope: &Scope, c: &Common, status: StatusLine) -> Outc
     }
     Ok(Target {
         origin: c.origin.clone(),
+        other_origins: vec![c.instance_origin.clone()],
         key_command,
         headers_program: c.program.clone(),
         status_line,
@@ -1138,7 +1147,7 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         return undo(ctx, &layout, &state, &scope, &wanted, force).await;
     }
     if scope == Scope::Managed {
-        return managed(ctx, m, &layout, &state, force);
+        return managed(ctx, m, &layout, &state, force).await;
     }
     let applicable =
         |t: &Tool| !matches!(scope, Scope::Repository(_)) || t.has_repository_settings();
@@ -1196,6 +1205,7 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         .get_many::<String>("models")
         .map(|v| v.cloned().collect::<Vec<_>>());
     let (models, narrowed) = project_models(&api, &org, &project, wanted_models).await?;
+    let origin = crate::api::model_api_origin(&ctx.http, &instance).await?;
     let run = Run {
         api: &api,
         instance: &instance,
@@ -1215,7 +1225,8 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
             program: program(),
             instance_ref: instance.id.to_string(),
             instance: instance.id,
-            origin: instance.origin(),
+            origin,
+            instance_origin: instance.origin(),
         },
         host: hostname(),
         earlier: record::setups(&state).map_err(|e| setup_failure(e, &layout))?,
@@ -1397,7 +1408,7 @@ impl Run<'_> {
             tool,
             self.layout,
             self.here.as_deref(),
-            &self.instance.origin(),
+            &[&self.common.origin, &self.common.instance_origin],
         )
     }
 }
@@ -1735,6 +1746,7 @@ async fn set_up_one(
         &applied,
         layout,
         run.instance,
+        &run.common,
         run.project_name,
         Some((&name, &redacted)),
     ))];
@@ -1915,6 +1927,7 @@ async fn set_up_again(
             &applied,
             layout,
             run.instance,
+            &run.common,
             project,
             shown,
         ))];
@@ -1961,7 +1974,7 @@ enum Checked {
 }
 
 async fn check_key(ctx: &Ctx, run: &Run<'_>, tool: Tool, key: &SecretString) -> Checked {
-    let origin = run.instance.origin();
+    let origin = &run.common.origin;
     // The model lists are paged (Anthropic's by 20, Gemini's by 50); one page of every model.
     let request = match tool {
         Tool::ClaudeCode => ctx
@@ -1986,7 +1999,11 @@ async fn check_key(ctx: &Ctx, run: &Run<'_>, tool: Tool, key: &SecretString) -> 
         Ok(reply) => reply,
         Err(e) => {
             return Checked::Unreachable {
-                message: crate::api::unreachable(&run.instance.url, &e).message,
+                message: crate::api::unreachable(
+                    &url::Url::parse(origin).unwrap_or_else(|_| run.instance.url.clone()),
+                    &e,
+                )
+                .message,
             };
         }
     };
@@ -2180,7 +2197,7 @@ fn notes(
 
 // The administrator's settings name the instance by its address, which every account on the
 // machine finds in its own list; nobody signs in and no key is made.
-fn managed(
+async fn managed(
     ctx: &Ctx,
     m: &ArgMatches,
     layout: &Layout,
@@ -2188,11 +2205,18 @@ fn managed(
     force: bool,
 ) -> Outcome<Reply> {
     let instance = ctx.target(&ctx.store.load()?)?;
+    // An administrator may write these settings where the instance can't be reached.
+    let (origin, asked) = match crate::api::model_api_origin(&ctx.http, &instance).await {
+        Ok(origin) => (origin, true),
+        Err(e) if e.code == Code::Unreachable => (instance.origin(), false),
+        Err(e) => return Err(e),
+    };
     let common = Common {
         program: program(),
         instance_ref: instance.origin(),
         instance: instance.id,
-        origin: instance.origin(),
+        origin,
+        instance_origin: instance.origin(),
     };
     let target = target_for(Tool::ClaudeCode, &Scope::Managed, &common, StatusLine::Off)?;
     let plan = kaeso_setup::plan(Tool::ClaudeCode, &Scope::Managed, layout, &target)
@@ -2205,9 +2229,27 @@ fn managed(
     }
     let applied = record::apply(state, &plan, instance.id, None, force)
         .map_err(|e| setup_failure(e, layout))?;
+    let mut text = done_text(
+        Tool::ClaudeCode,
+        &applied,
+        layout,
+        &instance,
+        &common,
+        "",
+        None,
+    );
+    if !asked {
+        let host = instance.host();
+        text.push('\n');
+        text.push_str(&tr!(
+            "  Note: {host} didn't answer, so its own address is set; if its model API has another, run this again once it does.",
+            "  Hinweis: {host} hat nicht geantwortet, darum ist seine eigene Adresse gesetzt; hat seine Modell-API eine andere, rufen Sie dies erneut auf, sobald es antwortet.",
+            "  注意：{host} 没有响应，因此使用了它自己的地址；如果其模型 API 使用其他地址，请在它恢复后重新运行。"
+        ));
+    }
     Ok(Reply {
         data: json!({ "tools": [{ "tool": "claude-code", "outcome": "set_up", "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>() }] }),
-        text: done_text(Tool::ClaudeCode, &applied, layout, &instance, "", None),
+        text,
     })
 }
 
@@ -2233,6 +2275,7 @@ fn done_text(
     applied: &record::Applied,
     layout: &Layout,
     instance: &Instance,
+    common: &Common,
     project: &str,
     key: Option<(&str, &str)>,
 ) -> String {
@@ -2253,6 +2296,14 @@ fn done_text(
     for w in &applied.setup.files {
         let path = layout::display(&w.path, layout);
         lines.push(format!("  {path}"));
+    }
+    if common.has_its_own_address() {
+        let address = &common.origin;
+        lines.push(tr!(
+            "  {name} sends its requests to {address}.",
+            "  {name} sendet seine Anfragen an {address}.",
+            "  {name} 将请求发送到 {address}。"
+        ));
     }
     lines.join("\n")
 }

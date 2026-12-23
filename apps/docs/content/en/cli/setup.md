@@ -29,6 +29,8 @@ To connect only some tools, name them: `kaeso setup claude-code codex`. The comm
 
 Running `kaeso setup` again is safe. A tool whose key is still your own active key of the project, can call every model the settings list, and still answers keeps it, and when its settings already say what the command would write, nothing changes and the tool's line says so. `--models` or `--expires`, a key that was archived, expires within a week or that the instance refuses, another project, or another person signed in on the machine make a new key, and the old one is archived. A key isn't replaced because the instance didn't answer the check for a moment. A provider you added to Codex or OpenCode by hand for the same instance is changed in place instead of getting a second one beside it.
 
+When the install gives its model API [a hostname of its own](../self-hosting/domains-and-tls.md#separate-hostname-for-the-model-api), the command still signs you in at the instance's address and writes the model API's into the tools. It knows both as this instance's, so running it again moves tools you set up before and keeps their keys.
+
 The command also names settings that win over the ones it writes, so the tool would still go elsewhere: in the repository you run it in, Claude Code's `.claude/settings.json` and `.claude/settings.local.json`, Codex's `.codex/config.toml`, OpenCode's `opencode.json` and `.opencode/`, Gemini CLI's `.gemini/settings.json` and any `.env` between there and your home folder, which Gemini CLI reads instead of `~/.gemini/.env`; Claude Code's administrator's settings; a Codex profile with its own `model_provider`; and the variables your shell exports. Settings that pointed a tool at another gateway, such as another `ANTHROPIC_BASE_URL` or a Codex `model_provider`, are replaced and named; `--undo` puts them back.
 
 ## What it writes
@@ -91,7 +93,7 @@ Claude Code and OpenCode also tell Kaeso the repository and branch they work in,
 sudo kaeso setup --managed --instance kaeso.example.com
 ```
 
-The file is `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS, `/etc/claude-code/managed-settings.json` on Linux and `C:\Program Files\ClaudeCode\managed-settings.json` on Windows. It names the instance by its address; the command needs no sign-in for it and makes no key. Each person then runs `kaeso setup claude-code` once for a key of their own.
+The file is `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS, `/etc/claude-code/managed-settings.json` on Linux and `C:\Program Files\ClaudeCode\managed-settings.json` on Windows. It names the instance by its address; the command needs no sign-in for it and makes no key. It asks the instance for the address of its model API; when the instance doesn't answer, it writes the instance's own and says so. Each person then runs `kaeso setup claude-code` once for a key of their own.
 
 ## Undo it
 

@@ -40,6 +40,8 @@ struct Mock {
     lose_answer: Arc<std::sync::atomic::AtomicBool>,
     slow_archive: Arc<std::sync::atomic::AtomicU64>,
     refuse_archive: Arc<std::sync::atomic::AtomicBool>,
+    // What the instance says of its model API's address; an older gateway doesn't name one.
+    api_url: Arc<Mutex<Option<Value>>>,
 }
 
 impl Mock {
@@ -88,7 +90,11 @@ async fn answer(
     };
     let path = seen.path.clone();
     if path == "/platform/v1/auth/methods" {
-        return axum::Json(json!({ "password": true, "setup_required": false })).into_response();
+        let mut methods = json!({ "password": true, "setup_required": false });
+        if let Some(url) = mock.api_url.lock().unwrap().clone() {
+            methods["api_url"] = url;
+        }
+        return axum::Json(methods).into_response();
     }
     let wait = if path.ends_with("/keys") {
         &mock.slow_keys
@@ -735,8 +741,106 @@ async fn the_administrators_settings_need_no_sign_in_or_project() {
     assert!(ran.out.contains("ANTHROPIC_BASE_URL"), "{}", ran.out);
     assert!(
         s.mock.seen.lock().unwrap().is_empty(),
-        "no call to the instance"
+        "no call that needs a sign-in"
     );
+}
+
+const FILES: [&str; 4] = [
+    ".claude/settings.json",
+    ".codex/config.toml",
+    ".config/opencode/opencode.json",
+    ".gemini/.env",
+];
+
+#[tokio::test]
+async fn tools_move_to_the_model_apis_own_address_and_keep_their_keys() {
+    let s = stand("moves").await;
+    let api = Mock {
+        checks: Arc::default(),
+        ..s.mock.clone()
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let app = Router::new().fallback(answer).with_state(api.clone());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let tools = ["setup", "claude-code", "codex", "opencode", "gemini-cli"];
+
+    for nothing_of_its_own in [None, Some(Value::Null), Some(json!(s.origin))] {
+        *s.mock.api_url.lock().unwrap() = nothing_of_its_own;
+        let ran = s.run(&tools).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(!ran.out.contains("sends its requests to"), "{}", ran.out);
+        for file in FILES {
+            assert!(s.read(file).unwrap().contains(&s.origin), "{file}");
+        }
+    }
+    let codex = s.home.join(".codex/config.toml");
+    let elsewhere = "\n[model_providers.other]\nbase_url = \"https://other.example.com/v1\"\n";
+    let with_another = s.read(".codex/config.toml").unwrap() + elsewhere;
+    std::fs::write(&codex, with_another).unwrap();
+
+    *s.mock.api_url.lock().unwrap() = Some(json!(address));
+    let asked_here = s.mock.checks.lock().unwrap().len();
+    let planned = s.run(&["setup", "claude-code", "--dry-run"]).await;
+    assert!(planned.out.contains(&address), "{}", planned.out);
+    let forced = [&tools[..], &["--force", "--json"]].concat();
+    let moved = s.run(&forced).await;
+    assert_eq!(moved.code, 0, "{}", moved.err);
+    for t in moved.json()["tools"].as_array().unwrap() {
+        assert_eq!(t["outcome"], "set_up", "{t}");
+        assert_eq!(t["key"]["reused"], true, "{t}");
+        assert_eq!(t["replaces"], json!([]), "{t}");
+        assert_eq!(t["overridden_by"], json!([]), "{t}");
+        assert_eq!(t["check"], json!({ "ok": true, "models": 2 }), "{t}");
+    }
+    for file in FILES {
+        let text = s.read(file).unwrap();
+        assert!(text.contains(&address), "{file}: {text}");
+        assert!(!text.contains(&s.origin), "{file}: {text}");
+    }
+    assert!(s.read(".codex/config.toml").unwrap().contains(elsewhere));
+    assert_eq!(
+        s.mock.checks.lock().unwrap().len(),
+        asked_here,
+        "the keys are checked at the model API's address"
+    );
+    assert_eq!(api.checks.lock().unwrap().len(), 4);
+    let again = s.run(&tools).await;
+    assert!(
+        again.out.contains("already uses Checkout assistant"),
+        "{}",
+        again.out
+    );
+
+    let undone = s.run(&["setup", "--undo"]).await;
+    assert_eq!(undone.code, 0, "{}", undone.err);
+    for file in FILES {
+        assert_eq!(s.read(file), None, "{file}");
+    }
+}
+
+#[tokio::test]
+async fn a_new_setup_says_where_a_tool_sends_its_requests() {
+    let s = stand("own-address").await;
+    *s.mock.api_url.lock().unwrap() = Some(json!("https://llm.example.com"));
+    let ran = s.run(&["setup", "--managed", "--dry-run"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(
+        ran.out
+            .contains(r#""ANTHROPIC_BASE_URL": "https://llm.example.com""#),
+        "{}",
+        ran.out
+    );
+    *s.mock.api_url.lock().unwrap() = Some(json!("http://llm.example.com"));
+    let ran = s.run(&["setup", "codex"]).await;
+    assert_ne!(ran.code, 0, "{}", ran.out);
+    assert!(
+        ran.err
+            .contains("names an address for its model API that kaeso can't use"),
+        "{}",
+        ran.err
+    );
+    assert_eq!(s.mock.calls(), Vec::<String>::new(), "no key is made");
 }
 
 #[tokio::test]

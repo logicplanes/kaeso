@@ -29,6 +29,8 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 再次运行 `kaeso setup` 是安全的。如果某个工具的密钥仍是您在该项目中处于有效状态的密钥、可调用设置中列出的每个模型且仍能响应，就会保留该密钥；如果其设置已包含命令要写入的内容，则不做任何更改，并在该工具的那一行中说明。使用 `--models` 或 `--expires`，密钥已归档、将在一周内过期或被实例拒绝，换了项目，或本机登录的是另一个人时，会创建新密钥并归档旧密钥。实例暂时未响应检查时，不会因此替换密钥。您在 Codex 或 OpenCode 中为同一实例手动添加的提供方会被原地修改，而不会在旁边再添加一个。
 
+如果安装为模型 API 设置了[独立的主机名](../self-hosting/domains-and-tls.md#模型-api-的独立主机名)，命令仍在实例的地址为您登录，并把模型 API 的地址写入工具。它知道两个地址都属于此实例，因此再次运行会切换之前设置的工具，并保留其密钥。
+
 命令还会指出优先于其写入内容的设置，这些设置会让工具仍然连到别处：您运行命令所在仓库中 Claude Code 的 `.claude/settings.json` 和 `.claude/settings.local.json`、Codex 的 `.codex/config.toml`、OpenCode 的 `opencode.json` 和 `.opencode/`、Gemini CLI 的 `.gemini/settings.json`，以及从该处到您主文件夹之间的任何 `.env`（Gemini CLI 会读取它而不是 `~/.gemini/.env`）；Claude Code 的管理员设置；带有自己 `model_provider` 的 Codex 配置文件；以及您的 shell 导出的变量。原先让工具连到另一个网关的设置，例如另一个 `ANTHROPIC_BASE_URL` 或 Codex 的 `model_provider`，会被替换并列出；`--undo` 会将其恢复。
 
 ## 写入的内容
@@ -91,7 +93,7 @@ Claude Code 和 OpenCode 还会把它们所在的仓库和分支告诉 Kaeso，�
 sudo kaeso setup --managed --instance kaeso.example.com
 ```
 
-该文件在 macOS 上为 `/Library/Application Support/ClaudeCode/managed-settings.json`，在 Linux 上为 `/etc/claude-code/managed-settings.json`，在 Windows 上为 `C:\Program Files\ClaudeCode\managed-settings.json`。它按地址指定实例；命令为此无需登录，也不创建密钥。之后每个人运行一次 `kaeso setup claude-code`，获取自己的密钥。
+该文件在 macOS 上为 `/Library/Application Support/ClaudeCode/managed-settings.json`，在 Linux 上为 `/etc/claude-code/managed-settings.json`，在 Windows 上为 `C:\Program Files\ClaudeCode\managed-settings.json`。它按地址指定实例；命令为此无需登录，也不创建密钥。它会向实例询问其模型 API 的地址；实例没有响应时，它写入实例自己的地址并加以说明。之后每个人运行一次 `kaeso setup claude-code`，获取自己的密钥。
 
 ## 撤销
 

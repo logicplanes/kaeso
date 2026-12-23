@@ -1,5 +1,6 @@
 import { Button, Code, CopyButton, Dialog, Link, Text } from "@logicplanes/kaeso-ui";
 import { Fragment } from "react";
+import { instanceOrigin } from "~/auth/addresses";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 
@@ -9,7 +10,7 @@ export function setupCommand(origin: string, org: string, project: string): stri
 }
 
 export function ConnectToolsDialog({ org, project, open, onClose }: { org: string; project: string; open: boolean; onClose: () => void }) {
-  const command = setupCommand(window.location.origin, org, project);
+  const command = setupCommand(instanceOrigin(), org, project);
   return (
     <Dialog
       open={open}

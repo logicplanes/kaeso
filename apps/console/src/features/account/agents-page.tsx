@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge, Code, CopyButton, Empty, Section, SettingsGroup, SettingsRow, icons } from "@logicplanes/kaeso-ui";
 import { agentDates, agentLabel } from "~/format/agent";
 import { agentCatalogueQuery, agentsQuery, grantableQuery } from "~/api/queries/agents";
+import { instanceOrigin } from "~/auth/addresses";
 import { ConnectClients, mcpUrl } from "~/features/account/connect-client";
 import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
@@ -18,7 +19,7 @@ function CopySnippet({ value, label }: { value: string; label: string }) {
 }
 
 export function AgentsPage() {
-  const login = `kaeso login ${window.location.origin}`;
+  const login = `kaeso login ${instanceOrigin()}`;
   const agents = useQuery(agentsQuery);
   const cat = useQuery(agentCatalogueQuery);
   const grantable = useQuery(grantableQuery);
