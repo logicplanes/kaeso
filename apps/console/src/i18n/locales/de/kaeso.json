@@ -39,7 +39,7 @@
   "kaeso.audit.title": "Audit-Log",
   "kaeso.audit.userAgent": "User-Agent",
   "kaeso.audit.viaAgentOnly": "{name} · über {agent}",
-  "kaeso.shownOnce.closeWithoutCopying": "Ohne Kopieren schließen",
+  "kaeso.shownOnce.close": "Ohne Kopieren schließen",
   "kaeso.createKey.copied": "Schlüssel kopiert?",
   "kaeso.createKey.copiedHint": "Er kann nicht erneut angezeigt werden; ohne ihn ist ein neuer Schlüssel nötig.",
   "kaeso.createKey.created": "Schlüssel erstellt",

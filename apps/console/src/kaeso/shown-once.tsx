@@ -36,7 +36,7 @@ export function useShownOnce(shown: boolean, onDone: () => void, question: { tit
         tone="warning"
         title={question.title}
         description={question.description}
-        confirmLabel={t("kaeso.shownOnce.closeWithoutCopying", "Close without copying")}
+        confirmLabel={t("kaeso.shownOnce.close", "Close without copying")}
         cancelLabel={t("kaeso.shownOnce.goBack", "Go back")}
         onConfirm={() => (blocker.status === "blocked" ? blocker.proceed() : close())}
       />

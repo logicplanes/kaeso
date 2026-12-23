@@ -666,7 +666,7 @@
   "kaeso.share.whoHint": "You can revoke it any time under the organization's shared links.",
   "kaeso.sheet.history": "History",
   "kaeso.sheet.seeRequests": "See requests",
-  "kaeso.shownOnce.closeWithoutCopying": "Close without copying",
+  "kaeso.shownOnce.close": "Close without copying",
   "kaeso.shownOnce.goBack": "Go back",
   "kaeso.toolAccess.edit": "Edit tools",
   "kaeso.toolAccess.loading": "Loading tools…",
