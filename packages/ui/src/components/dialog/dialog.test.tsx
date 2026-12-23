@@ -86,6 +86,19 @@ describe("Dialog", () => {
     await userEvent.keyboard("{Escape}");
     expect(onOpenChange).toHaveBeenCalledTimes(3);
   });
+  it("closes a dialog that keeps its own state once the question is answered", async () => {
+    render(
+      <Dialog defaultOpen unsaved title="Edit role">
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await frames();
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    await frames();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
   it("opens on its first field", async () => {
     render(
       <Dialog defaultOpen title="Rename" footer={<Button variant="primary">Save</Button>}>

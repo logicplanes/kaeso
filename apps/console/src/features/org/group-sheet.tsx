@@ -34,7 +34,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
-import { useUnsaved } from "~/kaeso/unsaved";
+import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { catalogueModelOption, keepChosen } from "~/kaeso/model-options";
 import { useOrgPrices } from "~/kaeso/org-prices";
@@ -135,7 +135,7 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
         </Section>
       )}
       <DialogScope open={deleting}>
-        <DeleteDialog org={org} group={g} open={deleting} onOpenChange={setDeleting} onDeleted={() => unsaved.leave(onClose)} />
+        <DeleteDialog org={org} group={g} open={deleting} onOpenChange={setDeleting} onDeleted={() => leaveUnsaved(onClose)} />
       </DialogScope>
     </div>
   );

@@ -40,6 +40,7 @@ import { useProjectRights } from "~/auth/rights";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
+import { leaveUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
@@ -298,7 +299,7 @@ function ArchiveKeyDialog({
     ],
     onSuccess: () => {
       toast(t("keys.archived", "Key archived"));
-      onArchived();
+      leaveUnsaved(onArchived);
     },
   });
   return (

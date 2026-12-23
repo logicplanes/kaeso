@@ -31,7 +31,7 @@ import { useOrgRights } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
-import { useEdited } from "~/kaeso/unsaved";
+import { leaveUnsaved, useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { AllowedNetworksSection } from "~/kaeso/allowed-networks-section";
 import { LastUsed } from "~/kaeso/last-used";
@@ -197,7 +197,7 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
     invalidates: [modelTokensQuery(org, project).queryKey],
     onSuccess: () => {
       setArchiving(false);
-      onClose();
+      leaveUnsaved(onClose);
       toast.success(t("keys.tokenArchived", "Token entry archived"));
     },
   });

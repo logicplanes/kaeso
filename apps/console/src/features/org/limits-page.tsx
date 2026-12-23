@@ -106,7 +106,7 @@ export function orgLimitCells(
         </Text>
         {l.period !== "session" && (
           <Meter
-            className="w-64 sm:w-120"
+            className="w-64 xl:w-120"
             value={amount > 0 ? Number(l.used ?? 0) / amount : 0}
             thresholds={alertMarks(l)}
             aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(l.kind, l.measure) })}

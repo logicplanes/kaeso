@@ -41,7 +41,7 @@ import { useProjectGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
-import { useUnsaved } from "~/kaeso/unsaved";
+import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { LastUsed } from "~/kaeso/last-used";
 
@@ -288,7 +288,7 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
         </Section>
       )}
       <DialogScope open={archiving}>
-        <ArchiveAccountDialog org={org} project={project} account={a} onArchived={() => unsaved.leave(onClose)} open={archiving} onOpenChange={setArchiving} />
+        <ArchiveAccountDialog org={org} project={project} account={a} onArchived={() => leaveUnsaved(onClose)} open={archiving} onOpenChange={setArchiving} />
       </DialogScope>
       <CreateKeyDialog org={org} project={project} open={creatingKey} onClose={() => setCreatingKey(false)} fixedServiceAccount={{ id: a.id, name: a.name }} />
     </div>

@@ -27,7 +27,7 @@ import { useProjectGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
-import { useUnsaved } from "~/kaeso/unsaved";
+import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { MemberTokenRequests } from "./member-token-requests";
 import { CreateKeyDialog } from "~/kaeso/create-key-flow";
@@ -243,7 +243,7 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
           project={project}
           member={m}
           self={self}
-          onRemoved={() => unsaved.leave(onClose)}
+          onRemoved={() => leaveUnsaved(onClose)}
           open={removing}
           onOpenChange={setRemoving}
         />
@@ -278,7 +278,7 @@ function RemoveMemberDialog({
     onSuccess: () => {
       if (self) {
         toast(t("project.members.left", "You left the project"));
-        void navigate({ to: "/orgs/$org", params: { org } });
+        void leaveUnsaved(() => navigate({ to: "/orgs/$org", params: { org } }));
         return;
       }
       toast(t("project.members.removed", "{name} removed from the project", { name: member.user.name }));

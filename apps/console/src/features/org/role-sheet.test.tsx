@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import type { RoleView } from "~/api/generated/types";
-import { ALL_ORG_RIGHTS, ORG, asAdmin, catalogue, membership, roles, signedIn, whoAmI } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ORG, asAdmin, catalogue, membership, roles, signedIn, signedOut, whoAmI } from "~/test/fixtures";
 import { OTHER_USER, THIRD_USER, hoverReason, member, notifications, paged, roleGrant, fill } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -256,6 +256,42 @@ describe("a custom role's sheet", () => {
     await answer("Close without saving");
     await waitFor(() => expect(shown()).toBeUndefined());
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Operations" })).not.toBeInTheDocument());
+  });
+
+  it("asks before a duplicate or a preview would lose unsaved changes, and does neither when the person goes back", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged(holders));
+    on("GET", "orgs/:org/roles", { data: [...roles, opsRole] });
+    const { sheet, user } = await openSheet("org:role_ops", "Operations");
+    await fill(user, within(sheet).getByRole("textbox", { name: /Description/ }), "Runs the install");
+    const answer = async (name: string) => {
+      await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    };
+    await user.click(within(sheet).getByRole("button", { name: "View as role" }));
+    await answer("Go back");
+    expect(within(sheet).getByRole("button", { name: "View as role" })).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Duplicate" }));
+    await answer("Go back");
+    expect(screen.queryByRole("dialog", { name: "Create role" })).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Duplicate" }));
+    await answer("Close without saving");
+    expect(await screen.findByRole("dialog", { name: "Create role" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Operations" })).not.toBeInTheDocument());
+  });
+
+  it("goes to sign-in when the session ended, whatever was changed", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged(holders));
+    on("GET", "orgs/:org/roles", { data: [...roles, opsRole] });
+    const { sheet, user } = await openSheet("org:role_ops", "Operations");
+    await fill(user, within(sheet).getByRole("textbox", { name: /Description/ }), "Runs the install");
+    on("PATCH", "orgs/:org/roles/:role", () => {
+      signedOut();
+      return apiError(401, "authentication", "Sign in to continue.");
+    });
+    await user.click(within(sheet).getByRole("button", { name: "Save role" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
   });
 
   it("saves an unused role's rights straight away and discards a draft", async () => {

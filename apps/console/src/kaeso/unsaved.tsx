@@ -1,39 +1,71 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useBlocker } from "@tanstack/react-router";
 import { AlertDialog } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 
-const search = (location: { search: unknown }, param: string) => (location.search as Record<string, unknown>)[param];
+type Place = { pathname: string; search: unknown };
 
-/**
- * Asks before changes made in a sheet, or on a page, are lost: closing it, another row, another page, Back and a reload.
- * `param` is the search parameter that names what the sheet shows, so the page's other parameters change without a question.
- */
-export function useUnsaved(changed: boolean, param?: string): { confirm: ReactNode; leave: <T>(go: () => T) => T } {
-  const leaving = useRef(false);
+// The search parameters that name what a sheet shows, for a form several sheets have.
+export const SHEET_PARAMS = ["member", "account", "key", "tokenEntry"] as const;
+
+const shows = (place: Place, param: string) => (place.search as Record<string, unknown>)[param];
+
+let answered = false;
+
+/** Goes on without the question: what was changed is gone anyway, or the person has just answered. */
+export function leaveUnsaved<T>(go: () => T): T {
+  answered = true;
+  setTimeout(() => (answered = false), 0);
+  return go();
+}
+
+interface Asked {
+  changed: boolean;
+  params: readonly string[];
+  then: (() => void) | null;
+  onAnswered: () => void;
+}
+
+// The blocker lives beside the question it asks, so a page that doesn't show the question, such as a sheet whose data
+// failed to load, never holds anyone back. An ended session leads to the sign-in page whatever was changed.
+function AskUnsaved({ changed, params, then, onAnswered }: Asked) {
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
-      changed && !leaving.current && (current.pathname !== next.pathname || (!!param && search(current, param) !== search(next, param))),
+      changed &&
+      !answered &&
+      next.pathname !== "/sign-in" &&
+      (current.pathname !== next.pathname || params.some((param) => shows(current, param) !== shows(next, param))),
     enableBeforeUnload: () => changed,
     withResolver: true,
   });
+  return (
+    <AlertDialog
+      open={!!then || blocker.status === "blocked"}
+      onOpenChange={(open) => {
+        if (open) return;
+        onAnswered();
+        blocker.reset?.();
+      }}
+      tone="warning"
+      title={t("kaeso.unsaved.title", "Close without saving?")}
+      description={t("kaeso.unsaved.hint", "What you entered here is lost.")}
+      confirmLabel={t("kaeso.unsaved.close", "Close without saving")}
+      cancelLabel={t("kaeso.unsaved.goBack", "Go back")}
+      onConfirm={() => leaveUnsaved(() => (then ? then() : blocker.proceed?.()))}
+    />
+  );
+}
+
+/**
+ * Asks before changes made in a sheet, or on a page, are lost: closing it, another row, another page, Back and a reload.
+ * `param` names what the sheet shows in the address, so the page's other parameters change without a question. `ask` puts
+ * the same question before anything else that would lose them; render `confirm` with the form.
+ */
+export function useUnsaved(changed: boolean, param: string | readonly string[] = []): { confirm: ReactNode; ask: (go: () => void) => void } {
+  const [then, setThen] = useState<(() => void) | null>(null);
   return {
-    leave: (go) => {
-      leaving.current = true;
-      return go();
-    },
-    confirm: (
-      <AlertDialog
-        open={blocker.status === "blocked"}
-        onOpenChange={(open) => !open && blocker.reset?.()}
-        tone="warning"
-        title={t("kaeso.unsaved.title", "Close without saving?")}
-        description={t("kaeso.unsaved.hint", "What you entered here is lost.")}
-        confirmLabel={t("kaeso.unsaved.close", "Close without saving")}
-        cancelLabel={t("kaeso.unsaved.goBack", "Go back")}
-        onConfirm={() => blocker.proceed?.()}
-      />
-    ),
+    ask: (go) => (changed ? setThen(() => go) : go()),
+    confirm: <AskUnsaved changed={changed} params={typeof param === "string" ? [param] : param} then={then} onAnswered={() => setThen(null)} />,
   };
 }
 

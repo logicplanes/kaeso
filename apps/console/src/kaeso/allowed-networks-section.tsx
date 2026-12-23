@@ -6,6 +6,7 @@ import { fieldError } from "~/api/field-error";
 import { callerAddressQuery } from "~/api/queries/me";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
+import { SHEET_PARAMS, useUnsaved } from "./unsaved";
 import { CodeText } from "./code-text";
 import { toast } from "~/shell/toast";
 import { MAX_NETWORKS, excludes, networkLines, parseNetwork } from "./networks";
@@ -48,6 +49,7 @@ export function AllowedNetworksSection({
     onError: () => setConfirming(false),
   });
   const entries = networkLines(draft ?? "");
+  const unsaved = useUnsaved(draft !== null && entries.join("\n") !== networks.join("\n"), SHEET_PARAMS);
   const wrong = entries.find((entry) => !parseNetwork(entry));
   const problem = wrong
     ? t("kaeso.networks.invalid", "`{entry}` is not a network; write one such as `203.0.113.0/24`.", { entry: wrong })
@@ -122,6 +124,7 @@ export function AllowedNetworksSection({
           </div>
         </div>
       )}
+      {unsaved.confirm}
       <AlertDialog
         open={confirming}
         onOpenChange={setConfirming}

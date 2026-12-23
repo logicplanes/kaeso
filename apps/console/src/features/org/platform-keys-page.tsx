@@ -33,6 +33,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { asKeyState } from "~/features/project/keys/party";
 import { expiryText } from "~/features/project/keys/expiry";
@@ -249,6 +250,7 @@ function CreatePlatformKeyDialog({ org, onClose }: { org: string; onClose: () =>
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState<Expiry>("90");
   const [date, setDate] = useState<Date | null>(null);
+  const unsaved = useEdited([name, expiry, date]);
   const [created, setCreated] = useState<CreatedKey_OrgKeyView | null>(null);
   const create = useApiMutation({
     mutationFn: async () =>
@@ -262,6 +264,7 @@ function CreatePlatformKeyDialog({ org, onClose }: { org: string; onClose: () =>
       <StepDialog
         open
         onOpenChange={(o) => !o && (created ? reveal.done() : onClose())}
+        unsaved={unsaved}
         result={reveal.result}
         title={t("org.platformKeys.create", "Create platform key")}
         submitLabel={t("org.platformKeys.createKey", "Create key")}

@@ -16,7 +16,7 @@ import { everyProjectRights, useMembership, useOrgRights, useSession } from "~/a
 import { useViewAs, viewAsMember } from "~/auth/view-as";
 import { userStateLabel } from "~/format/labels";
 import { t } from "~/i18n";
-import { useUnsaved } from "~/kaeso/unsaved";
+import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { Share, lastDays } from "~/kaeso/share";
 import { common } from "~/i18n/common";
 import { AccessView } from "~/kaeso/access-view";
@@ -253,7 +253,15 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
           spacing="none"
         >
           <div className="flex">
-            <Button size="sm" onClick={() => void startViewAs(viewAsMember(org, m.user, access.data))}>
+            <Button
+              size="sm"
+              onClick={() =>
+                unsaved.ask(() => {
+                  setGrant(null);
+                  void startViewAs(viewAsMember(org, m.user, access.data));
+                })
+              }
+            >
               {t("org.member.viewAs", "View as {name}", { name: m.user.name })}
             </Button>
           </div>
@@ -292,7 +300,7 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
         <TransferDialog org={org} member={m} open={transferring} onOpenChange={setTransferring} />
       </DialogScope>
       <DialogScope open={removing}>
-        <RemoveDialog org={org} member={m} self={self} onRemoved={() => unsaved.leave(onClose)} open={removing} onOpenChange={setRemoving} />
+        <RemoveDialog org={org} member={m} self={self} onRemoved={() => leaveUnsaved(onClose)} open={removing} onOpenChange={setRemoving} />
       </DialogScope>
     </div>
   );
