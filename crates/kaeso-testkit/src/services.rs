@@ -79,6 +79,11 @@ impl TestServices {
         create(Kind::Test, urls(), Ownership::AlwaysDropped).await
     }
 
+    /// Without the migrations of this checkout: a gateway of another version runs its own.
+    pub async fn start_unmigrated() -> TestServices {
+        create(Kind::Test, urls(), Ownership::Unmigrated).await
+    }
+
     pub async fn start_detached(kind: Kind) -> TestServices {
         create(kind, urls(), Ownership::Detached).await
     }
@@ -114,6 +119,7 @@ fn urls() -> (String, String, String) {
 enum Ownership {
     Test,
     AlwaysDropped,
+    Unmigrated,
     Detached,
 }
 
@@ -221,7 +227,10 @@ async fn create(
     };
     let name = databases.name.clone();
 
-    let template = migrated_template(&mut admin, &databases.admin_url).await;
+    let template = match ownership {
+        Ownership::Unmigrated => "template1".to_owned(),
+        _ => migrated_template(&mut admin, &databases.admin_url).await,
+    };
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "CREATE DATABASE {name} TEMPLATE {template}"
     )))
@@ -292,7 +301,7 @@ impl Databases {
         match self.ownership {
             Ownership::Detached => true,
             _ if self.dropped => true,
-            Ownership::AlwaysDropped => false,
+            Ownership::AlwaysDropped | Ownership::Unmigrated => false,
             Ownership::Test => keep_requested(&self.name),
         }
     }

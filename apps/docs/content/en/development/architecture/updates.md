@@ -140,6 +140,35 @@ When `compose.yaml` names an older release than the running gateway, `kaeso up`,
 
 The installer does the same (`deploy/install.sh`). Before either starts the services, it clears away the containers an update that broke off left behind: Compose's new ones under their interim name, such as `499506a0bbcd_kaeso-console-1`, and the updater's `…-previous`. Both carry the service's labels, so Compose would take them for the service and fail. One whose service has another container under its proper name is removed; the only one of its service is renamed instead, since it may hold data in a volume without a name. It also stops a `docker-proxy` that is unhealthy or has lost `docker-filter`, so that one starts anew after `docker-filter`. No volume is touched.
 
+### `docker compose up` during an update
+
+Nothing of Kaeso runs in a plain `docker compose up`, so it can't wait. It reads the `compose.yaml` that is there and compares it with the service's containers:
+
+| Step | What Compose does | What happens then |
+| --- | --- | --- |
+| **Verifying**, **Downloading** | Nothing, or it recreates containers after a change in `.env` | The updater reads a service's containers right before it stops them, so it switches the new ones. It stops when they run another release by then |
+| **Switching**, **Migrating** | Keeps `…-previous`, which fits the file, and removes the new container. Up to Compose 5.5, it also starts the previous one. After a change in `.env`, neither fits, so it makes another one of the earlier release | The updater puts the new container back, up to three times |
+| Applying a new file | Starts the new release beside the compose runner; one of the two fails on a container's name | The update ends `needs_attention`, `rollback_failed` or `failed`, and the installer or `kaeso up` repairs the install |
+
+While a new container starts, the updater looks at every poll whether another container of the switched services runs, and stops it, so no earlier gateway works on a database that is being migrated for longer than that. It puts back what is missing before it goes `online`, once more after it has removed the `…-previous` containers, and also when it restarted in between. When the new gateway keeps being removed and may have migrated the database, the update ends `needs_attention`. Otherwise, the previous containers come back, or the ones Compose made in their place.
+
+Compose can also take a new container away after the update has ended. A gateway that is told to stop finishes the PostgreSQL migrations or the requests it is running first, and Docker kills it only when its stop timeout of 75 seconds is over. By then, the update may have `succeeded`. So the updater keeps looking for 60 seconds longer than the stop timeout. When Docker has killed or removed a service's last container of the new release, or one of the earlier release has taken its place, the update goes back to `running` at `online`, and ends again once the container is back. Until then, Kaeso doesn't answer.
+
+The updater usually has replaced itself by that time. The new one reads the record and goes on looking. It has no previous container left to copy, so it has Compose start the gateway and the console from the new `compose.yaml`.
+
+What a person decides in that time stays:
+
+- A service that was told to stop and ended by itself stays stopped.
+- While another container of the service still runs, as after scaling the gateway down, nothing is added.
+- A container that another command has created and not started yet is left to that command.
+- The look ends when the updater itself is told to stop, which `docker compose stop` and `docker compose down` do before they stop the gateway, when `compose.yaml` names another release, and when the next update begins.
+
+A container that somebody removes or kills by hand looks the same as one that Compose took away, so it comes back.
+
+An update that was cut short can end before its gateway ran, as far as its record says. So `kaeso up` and the installer also take the release from the record when the update got as far as switching and the gateway that is left logs that a newer version migrated its database; the databases still decide.
+
+A guard in `compose.yaml`, such as a service the gateway depends on that fails during an update, wouldn't help. Compose recreates and removes containers before it starts any, so the guard would run too late.
+
 ### The compose runner
 
 Docker Compose can't run in the updater's own container: recreating the updater would end it. For a release that changes `compose.yaml`, and to replace itself, the updater creates a container through the proxy that runs `kaeso-updater compose <task>` from the release's verified updater image (`runner.rs`). The image carries a pinned, static Docker Compose binary.

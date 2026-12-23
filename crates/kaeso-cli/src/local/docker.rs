@@ -3,6 +3,7 @@ use std::path::Path;
 use std::process::Stdio;
 
 use serde_json::Value;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::Command;
 
 use crate::error::{Code, Failure, Outcome};
@@ -114,6 +115,52 @@ where
     S: AsRef<OsStr>,
 {
     output(command(dir), args).await
+}
+
+// Compose says on standard error what it does, line by line.
+pub(super) async fn run_heard<I, S>(dir: &Path, args: I, hear: impl Fn(&str)) -> Outcome<Ran>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let failed = |e: std::io::Error| spawn_failure(&e);
+    let mut child = command(Some(dir))
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(failed)?;
+    let (mut out, mut err) = (Vec::new(), String::new());
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let read = async {
+        if let Some(mut stdout) = stdout {
+            stdout.read_to_end(&mut out).await?;
+        }
+        Ok(())
+    };
+    let heard = async {
+        let Some(stderr) = stderr else {
+            return Ok(());
+        };
+        let mut stderr = BufReader::new(stderr);
+        let mut line = Vec::new();
+        while stderr.read_until(b'\n', &mut line).await? > 0 {
+            let text = String::from_utf8_lossy(&line);
+            hear(&text);
+            err.push_str(&text);
+            line.clear();
+        }
+        Ok(())
+    };
+    tokio::try_join!(read, heard).map_err(failed)?;
+    let status = child.wait().await.map_err(failed)?;
+    Ok(Ran {
+        code: status.code(),
+        out: String::from_utf8_lossy(&out).into_owned(),
+        err,
+    })
 }
 
 // Out of reach of the signals a terminal sends every program it runs, for what has to happen

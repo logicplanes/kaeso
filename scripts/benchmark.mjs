@@ -61,6 +61,19 @@ export function checkRelease({ version, release, manifest, tag }) {
   return tag.commit;
 }
 
+const IMAGE = "ghcr.io/logicplanes/kaeso-gateway";
+
+// The image installs of a release run, by the digest its release.json names.
+export function gatewayImage(manifest) {
+  const gateway = manifest.images?.gateway;
+  if (gateway?.name !== IMAGE || !/^sha256:[0-9a-f]{64}$/.test(gateway?.digest ?? "")) {
+    throw new Error(
+      `release.json of ${plain(manifest.version, 40)} names no gateway image of ${IMAGE} by its digest, so there is nothing published to measure`,
+    );
+  }
+  return `${gateway.name}@${gateway.digest}`;
+}
+
 const per = (n) => n.toLocaleString("en-US");
 
 function streamsMetrics(size) {
@@ -202,6 +215,7 @@ export function compare({ plan, machine, runs, threshold = THRESHOLD }) {
     baseline: plan.baseline,
     commits: { version: plan.versionCommit, baseline: plan.baselineCommit },
     profile: plain(first?.report.kaeso?.profile ?? "unknown", 20),
+    ...(plan.images ? { images: { version: plan.images.version, baseline: plan.images.baseline }, driver: plain(plan.driver, 40) } : {}),
     complete: usable("version").length > 0 && usable("baseline").length > 0,
     threshold,
     order: checked.map((run) => run.side),
@@ -266,11 +280,17 @@ export function markdown(b) {
   const lines = [
     `## Kaeso ${b.version} against ${b.baseline}`,
     "",
-    `Both releases ran on one droplet in one run, ${rounds} times each in turn (${b.order.map((side) => b[side]).join(", ")}), each run on fresh databases. The table shows the median of each release's runs; a change is a regression when it is more than ${Math.round(b.threshold * 100)} % worse and every run of ${b.version} is worse than every run of ${b.baseline}.`,
+    `${b.images ? "The published gateway images of both releases" : "Both releases"} ran on one droplet in one run, ${rounds} times each in turn (${b.order.map((side) => b[side]).join(", ")}), each run on fresh databases. The table shows the median of each release's runs; a change is a regression when it is more than ${Math.round(b.threshold * 100)} % worse and every run of ${b.version} is worse than every run of ${b.baseline}.`,
     "",
     "| | |",
     "| --- | --- |",
     `| Builds | ${b.version} at \`${b.commits.version.slice(0, 12)}\`, ${b.baseline} at \`${b.commits.baseline.slice(0, 12)}\`, ${b.profile} profile |`,
+    ...(b.images
+      ? [
+          `| Images | ${b.version} \`${b.images.version}\`, ${b.baseline} \`${b.images.baseline}\` |`,
+          `| Load | one \`kaeso-bench\` for both, at \`${b.driver.slice(0, 12)}\` |`,
+        ]
+      : []),
     `| Droplet | ${m.size} in ${m.region}, ${m.image} |`,
     `| Machine | ${m.cpu}, ${m.cores ?? "n/a"} cores, ${m.memory_bytes ? formatBytes(m.memory_bytes) : "n/a"} memory |`,
     `| System | ${m.os}, kernel ${m.kernel}, Docker ${m.docker} |`,
@@ -294,23 +314,6 @@ export function markdown(b) {
     for (const run of troubled) lines.push(`- ${b[run.side]}, round ${run.round}${run.counted ? "" : " (not counted)"}: ${run.problems.join("; ")}`);
   }
   return `${lines.join("\n")}\n`;
-}
-
-export function toolchainChannel(text) {
-  let section = "";
-  for (const line of text.split("\n")) {
-    const header = /^\s*\[([^\]]*)\]\s*(?:#.*)?$/.exec(line);
-    if (header) {
-      section = header[1].trim();
-      continue;
-    }
-    const channel = /^\s*channel\s*=\s*"([^"]*)"\s*(?:#.*)?$/.exec(line);
-    if (section === "toolchain" && channel) {
-      if (!/^[0-9A-Za-z][0-9A-Za-z._-]*$/.test(channel[1])) throw new Error(`rust-toolchain.toml pins ${plain(channel[1], 40)}, which is no toolchain name`);
-      return channel[1];
-    }
-  }
-  throw new Error("rust-toolchain.toml pins no channel");
 }
 
 function readJson(path) {
@@ -402,8 +405,8 @@ function main([command, ...rest]) {
       console.log(checkRelease({ version: o.version, release: { tagName: `v${o.version}`, isDraft: false }, manifest: readJson(o.manifest), tag }));
       break;
     }
-    case "toolchain": {
-      console.log(toolchainChannel(readFileSync(join(o.dir, "rust-toolchain.toml"), "utf8")));
+    case "image": {
+      console.log(gatewayImage(readJson(o.manifest)));
       break;
     }
     case "order": {
@@ -421,7 +424,7 @@ function main([command, ...rest]) {
       break;
     }
     default:
-      throw new Error("usage: benchmark.mjs previous|source|toolchain|order|report --name value …");
+      throw new Error("usage: benchmark.mjs previous|source|image|order|report --name value …");
   }
 }
 

@@ -4,6 +4,44 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.10.7] - 2026-12-23
+
+0\.10.7 makes the released gateway images use less CPU in the release's benchmark, through a recorded profile built into each release and two smaller gateway changes. Updates and starts are more dependable: an update survives Docker Compose run by hand, a gateway told to stop while it starts now stops, and `kaeso up` and the installer say what is true. The Helm chart gains settings for the migration Job in a service mesh. No change is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.10.6...v0.10.7](https://github.com/logicplanes/kaeso/compare/v0.10.6...v0.10.7)
+
+### Changed
+
+- Each release now builds the `kaeso-gateway` images with a recorded profile (profile-guided optimization). In the release's benchmark against a mock provider, a small non-streamed request takes 30 to 43% less CPU, and the images shrink from 149 to 138 MB on amd64 and from 148 to 140 MB on arm64. The gain depends on the machine and is smaller in real use, where most of a request's time is the model's. A build from a checkout and development builds need no profile and are unchanged. ([#2103](https://github.com/logicplanes/kaeso/pull/2103))
+- A small model request takes the gateway 1 to 3% less CPU, because the released build no longer copies 64 KB of its own state for each request. What the gateway does with a request doesn't change, and peak memory shows no difference. In the benchmark against a mock provider this is a little more room on the same machine; the pull request says nobody will notice it in real use. ([#2111](https://github.com/logicplanes/kaeso/pull/2111))
+- Long requests, such as a coding agent's turn with its whole conversation, take the gateway less CPU, because the conversation is read once less for the log and, when the body has no whitespace to count, only skipped over for the limits. Measured on arm64: with request logs on, about 4% less for a 57 KB agent turn and for a 300 KB session; with logs off, 2.4% less for the agent turn and no difference shown for the session. Replies, logs and peak memory are unchanged. The same limits refuse the same requests, but two kinds of unreadable body can get the other of two messages that both answer 400. ([#2112](https://github.com/logicplanes/kaeso/pull/2112))
+
+#### Documentation
+
+- The Performance page no longer presents small differences between versions from three rounds as findings and reports a paired test of 20 rounds instead. It says that at full load 0.10.6 is slower than 0.8.0, serving 7.1% fewer requests a second with request logs on and 5.6% fewer with them off, and using more CPU and memory. Available in English, German and Simplified Chinese. ([#2101](https://github.com/logicplanes/kaeso/pull/2101))
+
+### Fixed
+
+- `kaeso up`, `kaeso restart` and the installer no longer say an older release can't take over its data when no migration lies between it and the newer gateway: they ask the databases and start the older release only when no migration lies between and the databases agree. When that can't be told they go on with the newer release and say so; going back over a migration stays refused. On a real domain the installer now tells apart Kaeso not answering (exit code 1) from Kaeso answering while the domain doesn't reach it yet (exit code 0, with the reason). `--no-updater` is now kept in `.env`, and the new `--updater` turns the updater on. ([#2104](https://github.com/logicplanes/kaeso/pull/2104))
+- A fresh Helm install can finish its migration, also in a service mesh. When something between Kaeso and ClickHouse answers in its place, `kaeso-instance migrate` and the gateway log name it with its status, `server` header and first words, and `/readyz` adds `clickhouse_reason` with the status alone. The migration waits up to a minute for ClickHouse. The chart adds `migrations.serviceAccount`, `migrations.podLabels` and `migrations.podAnnotations`, and the bundled stores' Services name their protocol with `appProtocol`. ([#2105](https://github.com/logicplanes/kaeso/pull/2105))
+- An update survives Docker Compose being run by hand in the install's folder while the updater installs a release: the updater reads the containers right before it stops them and puts back a new container Compose removed. After the update has ended it keeps watching for 60 seconds longer than the stop timeout and puts back a service whose new container Docker killed or removed. `kaeso up` now says what it waits for, when that changes and once a minute with the time so far. It and the installer also go on with the release the data belongs to when an update was cut short at an early step after its gateway had migrated the database, instead of starting the older one. ([#2109](https://github.com/logicplanes/kaeso/pull/2109))
+- A gateway told to stop while it starts now stops instead of running on until Docker or Kubernetes kills it, because it listens for SIGTERM and Ctrl-C before it reads its settings. It stops at once while it waits for PostgreSQL or for another gateway's migrations; while it runs PostgreSQL migrations itself, it finishes them and then stops. It exits with 0. Outside a container, the signal now also lets a starting gateway finish its migrations, and a second Ctrl-C doesn't end it sooner. ClickHouse migrations, which run beside the serving gateway, still end on a stop as before. ([#2115](https://github.com/logicplanes/kaeso/pull/2115))
+
+#### KPP
+
+- Decision requests are answered when an asset has a short or common name, such as `image`, while the state holds an image part; Kaeso finds the name it gives that image in a single look at the text. Where even the second form of names can't be told apart from the app's own, for example assets called `a` and `A`, the request is refused with a 400 on `assets` that asks for longer names. ([#2106](https://github.com/logicplanes/kaeso/pull/2106))
+- Requests and answers with thousands of fields in one object are read in time that grows with their size. The check that no field appears twice now uses a set past a small number of fields. Small objects are read as before, and the result is the same for every request. ([#2107](https://github.com/logicplanes/kaeso/pull/2107))
+
+#### CLI
+
+- The command line shows control characters in names and messages, such as a key's name or the model an app asked for, as `�`, and the terminal no longer acts on them. Line breaks, tabs, letters of every language, emoji and the command line's own colours stay as they are. A raw answer written to a file or another program stays byte for byte, and `--json` holds the same values with control characters written as JSON escapes. ([#2108](https://github.com/logicplanes/kaeso/pull/2108))
+
+### Security
+
+- The showcase's SVG optimizer now goes through `domutils` 4.1.2, which closes five advisories in the earlier `domutils`, among them quadratic time on deeply nested documents. The package runs only while the showcase is built, on the repository's own SVGs, and the advisories weren't reachable with untrusted input. Nothing changes for people who use Kaeso. ([#2100](https://github.com/logicplanes/kaeso/pull/2100))
+
 ## [0.10.6] - 2026-12-22
 
 0\.10.6 is mostly about updating a self-hosted install safely. `kaeso` commands and the installer now coordinate with the updater, repair installs an update left halfway, and report success only when Kaeso answers. Refusals for rights that agents never get now name a way that works, and `kaeso logs` explains a stopped install. No change is labelled breaking.
@@ -2724,7 +2762,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.6...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.7...HEAD
+[0.10.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.7
 [0.10.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.6
 [0.10.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.5
 [0.10.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.4

@@ -52,6 +52,11 @@ pub async fn serve(
     ));
     let docker = Docker::new(&config.docker)?;
     let engine = Engine::new(config.settings(), docker, source, verify);
+    let leaving = Arc::clone(&engine);
+    let shutdown = async move {
+        shutdown.await;
+        leaving.leave();
+    };
     let recovering = Arc::clone(&engine);
     tokio::spawn(async move { recovering.recover().await });
     let listener = tokio::net::TcpListener::bind(config.listen)
