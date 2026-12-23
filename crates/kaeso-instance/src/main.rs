@@ -6,11 +6,13 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use kaeso_server::config::{self, Config, ProcessSource, Source};
+use kaeso_server::serve::ServeError;
 use kaeso_server::services::admin_sso::OperatorAdminSso;
 use kaeso_server::services::notifications::dispatch::notifying;
 use kaeso_server::services::sso::OperatorVerify;
 use kaeso_server::services::users::{OperatorReset, OperatorSignIn};
 use secrecy::ExposeSecret;
+use tokio_util::sync::CancellationToken;
 
 mod tls_check;
 
@@ -426,6 +428,10 @@ fn load_config(source: &dyn Source) -> Result<Config> {
 }
 
 async fn run(command: Command) -> Result<()> {
+    let stop = match command {
+        Command::Serve => stop_signal(),
+        _ => CancellationToken::new(),
+    };
     let config = load_config(&ProcessSource)?;
     kaeso_server::telemetry::init_logging(&config.log)?;
     for variable in config::unknown_variables(&ProcessSource) {
@@ -438,8 +444,16 @@ async fn run(command: Command) -> Result<()> {
         Command::Serve => {
             open_files(config.server.max_connections);
             let metrics = kaeso_server::telemetry::init_metrics()?;
-            let state = kaeso_server::serve::prepare(config).await?;
-            kaeso_server::serve::run(state, metrics, shutdown_signal()).await?;
+            let overrides = kaeso_server::serve::Overrides::default();
+            match kaeso_server::serve::prepare_until(config, overrides, &stop).await {
+                Ok(state) => {
+                    kaeso_server::serve::run(state, metrics, stop.cancelled_owned()).await?;
+                }
+                Err(ServeError::Stopped) => {
+                    tracing::info!("the gateway was told to stop while it started");
+                }
+                Err(e) => return Err(e.into()),
+            }
         }
         Command::Migrate => {
             let state = kaeso_server::serve::prepare(config).await?;
@@ -708,31 +722,41 @@ async fn healthcheck(source: &dyn Source, ready: bool) -> Result<()> {
     Ok(())
 }
 
-async fn shutdown_signal() {
-    let ctrl_c = async {
-        if let Err(e) = tokio::signal::ctrl_c().await {
-            tracing::warn!(error = %e, "cannot listen for Ctrl-C; only SIGTERM stops the gateway");
-            std::future::pending::<()>().await;
-        }
-    };
+// Listens from the call on, not from the first poll: as process 1 of a container, the gateway
+// would lose a signal that comes while it migrates, and run on until Docker kills it.
+fn stop_signal() -> CancellationToken {
+    let stop = CancellationToken::new();
     #[cfg(unix)]
-    let terminate = async {
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            Ok(mut s) => {
-                s.recv().await;
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, "cannot listen for SIGTERM; only Ctrl-C stops the gateway");
-                std::future::pending::<()>().await;
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        for (kind, name) in [
+            (SignalKind::interrupt(), "SIGINT"),
+            (SignalKind::terminate(), "SIGTERM"),
+        ] {
+            match signal(kind) {
+                Ok(mut signals) => {
+                    let stop = stop.clone();
+                    tokio::spawn(async move {
+                        if signals.recv().await.is_some() {
+                            stop.cancel();
+                        }
+                    });
+                }
+                Err(e) => tracing::warn!(error = %e, "cannot listen for {name}"),
             }
         }
-    };
-    #[cfg(not(unix))]
-    let terminate = std::future::pending::<()>();
-    tokio::select! {
-        () = ctrl_c => {}
-        () = terminate => {}
     }
+    #[cfg(not(unix))]
+    {
+        let stop = stop.clone();
+        tokio::spawn(async move {
+            match tokio::signal::ctrl_c().await {
+                Ok(()) => stop.cancel(),
+                Err(e) => tracing::warn!(error = %e, "cannot listen for Ctrl-C"),
+            }
+        });
+    }
+    stop
 }
 
 #[cfg(test)]

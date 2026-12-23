@@ -359,6 +359,52 @@ async fn shutdown_sends_the_emails_still_queued() {
 }
 
 #[tokio::test]
+async fn a_start_told_to_stop_finishes_its_migrations_first() {
+    use kaeso_server::serve::{Overrides, ServeError, prepare_until};
+    let s = TestServices::start().await;
+    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations")
+        .fetch_one(&s.pg)
+        .await
+        .unwrap();
+    // The start waits for this lock in the middle of its migrations.
+    let mut held = s.pg.begin().await.unwrap();
+    sqlx::query("LOCK TABLE _sqlx_migrations IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let stop = tokio_util::sync::CancellationToken::new();
+    let start = tokio::spawn({
+        let (config, stop) = (common::config(&s, &[]), stop.clone());
+        async move { prepare_until(config, Overrides::default(), &stop).await }
+    });
+    common::eventually("the start waits for the lock", || async {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = '_sqlx_migrations'::regclass",
+        )
+        .fetch_one(&s.pg)
+        .await
+        .unwrap();
+        waiting > 0
+    })
+    .await;
+    stop.cancel();
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!start.is_finished(), "a migration is never cut in half");
+    held.commit().await.unwrap();
+    let ended = tokio::time::timeout(std::time::Duration::from_secs(10), start)
+        .await
+        .expect("it ends right after the migrations")
+        .unwrap();
+    assert!(matches!(ended, Err(ServeError::Stopped)));
+    let after: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations")
+        .fetch_one(&s.pg)
+        .await
+        .unwrap();
+    assert_eq!(after, before);
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn the_operator_resets_two_factor_by_email_address() {
     use kaeso_server::services::users::{OperatorReset, operator_reset_2fa};
     let s = TestServices::start().await;
