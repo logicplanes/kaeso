@@ -71,7 +71,7 @@ async fn both_edges_answer_the_rest_of_the_model_apis_host_as_the_gateway_does()
             .filter(|(_, status)| *status == 404)
             .map(|(body, _)| serde_json::from_str(&body).unwrap())
             .collect();
-        assert_eq!(refused, [answer.clone()]);
+        assert_eq!(refused, std::slice::from_ref(&answer));
     }
 }
 
