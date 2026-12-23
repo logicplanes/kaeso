@@ -73,13 +73,11 @@ describe("client sessions", () => {
     await waitFor(() => expect(lastQuery(LOGS)).toMatchObject({ client_session: SESSION }));
     expect(await screen.findByText("Claude Code session 1f0c6a44")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Claude Code session 1f0c6a44.*\$1\.28/ })).toBeInTheDocument();
-    const stats = await screen.findByRole("list", { name: "The session in numbers" });
-    await waitFor(() => expect(within(stats).getAllByRole("listitem")[0]).toHaveTextContent("$1.28"));
-    const [spent, requests, tokens, time] = within(stats).getAllByRole("listitem") as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
-    expect(spent).toHaveTextContent(/Cost.*\$1\.28/);
-    await waitFor(() => expect(requests).toHaveTextContent(/Requests.*12.*1 prompt · 3 agents/));
-    expect(tokens).toHaveTextContent(/Tokens.*272\.6K.*93% of input read from the cache/);
-    expect(time).toHaveTextContent(/Time.*38 min 42 s.*Started 15 Oct 2026/);
+    const stats = await screen.findByRole("group", { name: "The session in numbers" });
+    await waitFor(() => expect(stats).toHaveTextContent(/Cost\$1\.28/));
+    await waitFor(() => expect(stats).toHaveTextContent(/Requests12.*1 prompt · 3 agents/));
+    expect(stats).toHaveTextContent(/Tokens272\.6K.*93% of input read from the cache/);
+    expect(stats).toHaveTextContent(/Time38 min 42 s.*Started 15 Oct 2026/);
     expect(sessionQueries()).toContainEqual(expect.objectContaining({ client_session: SESSION, by: "prompt", sort: "started" }));
     expect(sessionQueries()).toContainEqual(expect.objectContaining({ client_session: SESSION, by: "agent", sort: "started" }));
 

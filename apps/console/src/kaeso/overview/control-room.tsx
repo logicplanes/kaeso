@@ -7,19 +7,13 @@ import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { projectPath } from "~/shell/pages";
 import type { Overview } from "./data";
-import { change, METRICS, metricTotal, type MetricId } from "./metrics";
+import { METRICS, metricTotal, type MetricId } from "./metrics";
 import { DayContext, hourLabel, MetricChart, PREVIOUS, rank, tabRange, useOpenRow, type Ranked } from "./parts";
 import { RatesNote } from "~/kaeso/rates-note";
 
 const TOP = 5;
 // German nouns keep their capital inside a sentence.
 const inSentence = (label: string) => (formatLocale().startsWith("de") ? label : label.toLowerCase());
-
-const changeOf = (o: Overview, id: MetricId) => {
-  if (!o.prevRows) return undefined;
-  const c = change(metricTotal(id, o.rows), metricTotal(id, o.prevRows));
-  return c === undefined ? undefined : { value: c, better: METRICS[id].better };
-};
 
 const perBucket = (o: Overview, metric: string) =>
   t("kaeso.overview.perBucket", "{metric} per {granularity, select, hour {hour} week {week} month {month} other {day}}, UTC", {
@@ -137,22 +131,18 @@ export function ControlRoom({ o, initial = "requests" }: { o: Overview; initial?
           value={metric}
           onValueChange={(v) => setMetric(v as MetricId)}
           items={ids.map((id) => {
-            const c = changeOf(o, id);
             const m = METRICS[id];
             if (o.daily.isError) return { id, label: m.label(), value: "—", detail: t("kaeso.usage.tileFailed", "Couldn't load") };
             return {
               id,
               label: m.label(),
               value: m.format(metricTotal(id, o.rows), o.money),
-              ...(c ? { change: c } : {}),
               detail:
                 id === "cost" && o.now.unpriced
                   ? t("kaeso.usage.unpriced", "{count, plural, one {# request} other {# requests}} unknown", { count: o.now.unpriced })
-                  : c
-                    ? o.compare
-                    : o.single && o.live
-                      ? t("kaeso.overview.soFarToday", "So far today")
-                      : undefined,
+                  : o.single && o.live
+                    ? t("kaeso.overview.soFarToday", "So far today")
+                    : undefined,
             };
           })}
         />

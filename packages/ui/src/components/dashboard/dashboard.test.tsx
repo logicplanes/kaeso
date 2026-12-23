@@ -14,12 +14,10 @@ const tabs = [
 ];
 
 describe("MetricTabs", () => {
-  it("says each total and its change, and marks the chosen one", () => {
+  it("names each metric and marks the chosen one", () => {
     render(<MetricTabs aria-label="Metric to chart" items={tabs} value="requests" onValueChange={() => {}} />);
-    const requests = screen.getByRole("tab", { name: /Requests/ });
-    expect(requests).toHaveAttribute("aria-selected", "true");
-    expect(requests).toHaveTextContent("59,415↑17% bettervs. prior 30 days");
-    expect(screen.getByRole("tab", { name: /Error rate/ })).toHaveTextContent("↑23% worse");
+    expect(screen.getByRole("tab", { name: "Requests" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Error rate" })).toHaveAttribute("aria-selected", "false");
   });
   it("moves between totals with the arrow keys, Home and End", () => {
     const pick = vi.fn();
@@ -38,51 +36,20 @@ describe("MetricTabs", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Tokens/ }));
     expect(pick).toHaveBeenLastCalledWith("tokens");
   });
-  it("stands in one row once the dashboard gives every tab room, by its width, widens the last of an odd two-to-a-row, and keeps every tab's height while loading", () => {
-    render(<MetricTabs aria-label="Metric to chart" items={tabs} value="tokens" onValueChange={() => {}} loading />);
-    expect(screen.getByRole("tablist")).toHaveClass("grid-cols-2", "@tabs-3:grid-cols-3");
-    expect(screen.getByRole("tablist").className).not.toMatch(/(^|\s)(lg|xl):/);
-    const all = screen.getAllByRole("tab");
-    expect(all.at(-1)).toHaveClass("col-span-2", "@tabs-3:col-span-1");
-    expect(all[0]).toHaveAttribute("aria-busy", "true");
-    expect(all[0]).not.toHaveTextContent("59,415");
-  });
-  it("keeps two lines' room for a total's change and note, loading or not, so the tab is as tall either way", () => {
-    const { rerender } = render(<MetricTabs aria-label="Metric to chart" items={tabs} value="requests" onValueChange={() => {}} loading />);
-    const room = () => screen.getByRole("tab", { name: /Requests/ }).children[2];
-    expect(room()).toHaveClass("h-36", "line-clamp-2");
-    rerender(<MetricTabs aria-label="Metric to chart" items={tabs} value="requests" onValueChange={() => {}} />);
-    expect(room()).toHaveClass("h-36", "line-clamp-2");
-    expect(room()).toHaveTextContent("↑17% bettervs. prior 30 days");
-  });
-});
-
-describe("MetricTabs' notes", () => {
-  it("keep a note whole on the second line when it doesn't fit beside the change, and let only a note longer than a line run on", () => {
-    // jsdom lays nothing out: each tab has 141px for its change and note, a note is as wide as its letters.
-    const widths = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
-      return (this.textContent?.length ?? 0) * 6.5;
-    });
-    const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(141);
-    const notes = [
-      { id: "requests", label: "Requests", value: "59,415", change: { value: 0.17 }, detail: "vs. prior 30 days" },
-      { id: "tokens", label: "Tokens", value: "137.1M", change: { value: 0.44 }, detail: "compared with the thirty days before these" },
-    ];
-    render(<MetricTabs aria-label="Metric to chart" items={notes} value="requests" onValueChange={() => {}} />);
-    expect(screen.getByText("vs. prior 30 days")).toHaveClass("inline-block");
-    expect(screen.getByText("compared with the thirty days before these")).not.toHaveClass("inline-block");
-    widths.mockRestore();
-    room.mockRestore();
-  });
-  it("run a note on after the change when it is as wide as the room, so it never wraps inside itself onto a third line", () => {
-    // Both widths are whole pixels: "ggü. den 30 Tagen davor" measures 153 in a room of 153, and may be 153.4 in 153.3.
-    const widths = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(153);
-    const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(153);
-    const notes = [{ id: "requests", label: "Anfragen", value: "97.577", change: { value: 0.17 }, detail: "ggü. den 30 Tagen davor" }];
-    render(<MetricTabs aria-label="Kennzahl im Diagramm" items={notes} value="requests" onValueChange={() => {}} />);
-    expect(screen.getByText("ggü. den 30 Tagen davor")).not.toHaveClass("inline-block");
-    widths.mockRestore();
-    room.mockRestore();
+  it("shows the chosen total alone, large, with its change and note, and keeps its room while loading", () => {
+    const at = (value: string, loading = false) => (
+      <MetricTabs aria-label="Metric to chart" items={tabs} value={value} onValueChange={() => {}} loading={loading} />
+    );
+    const { container, rerender } = render(at("requests", true));
+    const headline = () => container.querySelector("[data-metric-headline]");
+    expect(headline()).not.toHaveTextContent("59,415");
+    expect(headline()).toHaveClass("h-44");
+    rerender(at("requests"));
+    expect(headline()).toHaveTextContent("59,415↑17% bettervs. prior 30 days");
+    expect(headline()).toHaveClass("h-44");
+    rerender(at("errors"));
+    expect(headline()).toHaveTextContent("0.7%↑23% worse412 failed");
+    expect(headline()).not.toHaveTextContent("59,415");
   });
 });
 
@@ -123,10 +90,6 @@ describe("MetricTabs, stacked", () => {
     expect(requests).toHaveAttribute("aria-busy", "true");
     expect(requests).not.toHaveTextContent("59,415");
     expect(screen.queryByRole("img", { name: "Requests per day" })).not.toBeInTheDocument();
-  });
-  it("draws a trend under a total laid out in a row", () => {
-    render(<MetricTabs aria-label="Metric to chart" items={trend} value="requests" onValueChange={() => {}} />);
-    expect(screen.getByRole("img", { name: "Requests per day" })).toBeInTheDocument();
   });
 });
 
@@ -390,12 +353,6 @@ describe("Legend and Delta", () => {
     const delta = screen.getByText("↑18%").parentElement?.parentElement;
     expect(delta).toHaveClass("text-fg-secondary");
     expect(delta).toHaveTextContent(/^↑18%$/);
-  });
-  it("lets a total's change and its note wrap onto a second line instead of cutting the note short", () => {
-    render(<MetricTabs aria-label="Metric to chart" items={tabs} value="requests" onValueChange={() => {}} />);
-    const note = screen.getByText("vs. prior 30 days");
-    expect(note).not.toHaveClass("truncate");
-    expect(note.parentElement).toHaveClass("line-clamp-2");
   });
   it("writes no change in the secondary color and says nothing about better or worse", () => {
     render(<Delta value={0} />);

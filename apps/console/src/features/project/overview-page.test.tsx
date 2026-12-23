@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
 import { atFixtureTime } from "~/test/clock";
@@ -33,6 +33,7 @@ function usage(byFrom: Record<string, UsageRow[]>, byGroup: Partial<Record<strin
 }
 
 const metric = (name: string) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
+const headline = () => document.querySelector("[data-metric-headline]");
 const cell = (title: string) => screen.getByRole("link", { name: title }).closest("section") as HTMLElement;
 
 describe("the project overview", () => {
@@ -70,10 +71,12 @@ describe("the project overview", () => {
     const { user } = await renderApp(projectPath());
 
     expect(await screen.findByRole("heading", { name: "Activity", level: 2 })).toBeInTheDocument();
-    await waitFor(() => expect(metric("Requests")).toHaveTextContent("40"));
-    expect(metric("Requests")).toHaveTextContent("↑100%vs. the 14 days before");
-    expect(metric("Error rate")).toHaveTextContent("↓50% better2 requests failed");
-    expect(cell("Cache hit")).toHaveTextContent(/50%.*vs\. the 14 days before/);
+    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+    expect(screen.getByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+    expect(cell("Cache hit")).toHaveTextContent("50%");
+    await user.click(metric("Error rate"));
+    expect(headline()).toHaveTextContent(/5%.*2 requests failed/);
+    await user.click(metric("Requests"));
     expect(screen.getByRole("link", { name: "Requests per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=30d&metric=requests`);
 
     await user.click(metric("Tokens"));
@@ -85,6 +88,16 @@ describe("the project overview", () => {
     expect(screen.getByRole("link", { name: "Requests per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=7d&metric=requests`);
   });
 
+  it("still charts the days before when the period itself had no requests", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({ "2026-09-18": [usageRow({ key: "2026-09-20", requests: 20 })] });
+    await renderApp(projectPath());
+    expect(await screen.findByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+    expect(screen.queryByText("No requests in this period")).not.toBeInTheDocument();
+  });
+
   it("counts the requests the cost leaves out because no price covers them", async () => {
     signedIn();
     projectData();
@@ -92,7 +105,8 @@ describe("the project overview", () => {
     usage({ "2026-10-02": [usageRow({ key: "2026-10-14", requests: 40, cost: "1.5", unpriced: 2 })] });
     await renderApp(projectPath());
 
-    await waitFor(() => expect(metric("Cost")).toHaveTextContent(/\$1\.50.*2 requests unknown/));
+    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
+    await waitFor(() => expect(headline()).toHaveTextContent(/\$1\.50.*2 requests unknown/));
   });
 
   it("lists the latest requests with their models and keys, and opens one in the request logs", async () => {

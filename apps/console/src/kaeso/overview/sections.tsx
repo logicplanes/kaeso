@@ -11,7 +11,7 @@ import { projectPath } from "~/shell/pages";
 import { DayContext, hourLabel, logsRange, MetricChart, rank, useOpenRow } from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
-import { cacheHit, change, METRICS, metricTotal } from "./metrics";
+import { cacheHit, METRICS, metricTotal } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 const monthName = dayFormat({ month: "long" });
@@ -24,8 +24,6 @@ const BUSY_HOUR = 10;
 function FailedCell({ o }: { o: Overview }) {
   const title = t("kaeso.overview.failed", "Failed requests");
   const withYear = spansYears(o.from, o.to, o.g);
-  const before = o.prevRows?.reduce((a, r) => a + r.errors, 0);
-  const moved = change(o.now.errors, before);
   return (
     <DashboardCell
       className="col-span-full"
@@ -34,7 +32,6 @@ function FailedCell({ o }: { o: Overview }) {
     >
       <Readout
         value={formatNumber(o.now.errors)}
-        {...(moved === undefined ? {} : { change: { value: moved, better: "down" as const } })}
         detail={t("kaeso.overview.ofRequests", "{rate} of requests", { rate: formatPercent(o.now.requests ? o.now.errors / o.now.requests : 0) })}
         loading={o.loading}
       />
@@ -173,15 +170,9 @@ export function Reliability({ o }: { o: Overview }) {
 
 function CostCell({ o }: { o: Overview }) {
   const cost = metricTotal("cost", o.rows);
-  const moved = o.prevRows ? change(cost, metricTotal("cost", o.prevRows)) : undefined;
   return (
     <DashboardCell className="col-span-full" title={METRICS.cost.label()}>
-      <Readout
-        value={METRICS.cost.format(cost, o.money)}
-        {...(moved === undefined ? {} : { change: { value: moved, better: METRICS.cost.better } })}
-        {...(moved === undefined ? {} : { detail: o.compareLabel })}
-        loading={o.loading}
-      />
+      <Readout value={METRICS.cost.format(cost, o.money)} loading={o.loading} />
       <CellInset grow>
         <div className="mt-16">
           {o.context && !o.step ? (
@@ -197,14 +188,11 @@ function CostCell({ o }: { o: Overview }) {
 
 function CacheCell({ o }: { o: Overview }) {
   const hit = cacheHit(o.rows);
-  const before = o.prevRows ? cacheHit(o.prevRows) : null;
-  const moved = hit === null ? undefined : change(hit, before ?? undefined);
   const read = o.rows.reduce((a, r) => a + r.cache_read_tokens, 0);
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.overview.cacheHit", "Cache hit")}>
       <Readout
         value={hit === null ? "—" : formatPercent(hit, 0)}
-        {...(moved === undefined ? {} : { change: { value: moved, better: "up" as const } })}
         detail={t("kaeso.overview.cacheRead", "{tokens} input tokens from cache", { tokens: formatTokens(read) })}
         loading={o.loading}
       />

@@ -1,3 +1,4 @@
+import { SummaryFacts } from "~/kaeso/summary-facts";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -19,8 +20,6 @@ import {
   Section,
   Sheet,
   Skeleton,
-  Stat,
-  StatGroup,
   StatusCode,
   Switch,
   Tabs,
@@ -634,29 +633,27 @@ function Overview({
           </div>
         </Section>
       )}
-      <StatGroup aria-label={t("logs.inspector.summary", "Summary")}>
-        <Stat
-          variant="tile"
-          label={t("logs.column.duration", "Duration")}
-          value={known(e.duration_ms) ? seconds(e.duration_ms) : "—"}
-          detail={
-            <Tooltip content={formatDate(e.started_at, { time: true, seconds: true })}>
-              <time dateTime={e.started_at}>{startedLabel(e.started_at)}</time>
-            </Tooltip>
-          }
-        />
-        <Stat
-          variant="tile"
-          label={t("logs.column.firstByte", "First byte")}
-          value={known(e.ttfb_ms) ? seconds(e.ttfb_ms) : "—"}
-          detail={known(e.ttfb_ms) ? t("logs.inspector.fromProvider", "From the provider") : t("logs.inspector.noneArrived", "None arrived")}
-        />
-        <Stat
-          variant="tile"
-          label={common.tokens()}
-          value={formatNumber(totalTokens(u))}
-          detail={
-            !used
+      <SummaryFacts
+        aria-label={t("logs.inspector.summary", "Summary")}
+        items={[
+          {
+            label: t("logs.column.duration", "Duration"),
+            value: known(e.duration_ms) ? seconds(e.duration_ms) : "—",
+            detail: (
+              <Tooltip content={formatDate(e.started_at, { time: true, seconds: true })}>
+                <time dateTime={e.started_at}>{startedLabel(e.started_at)}</time>
+              </Tooltip>
+            ),
+          },
+          {
+            label: t("logs.column.firstByte", "First byte"),
+            value: known(e.ttfb_ms) ? seconds(e.ttfb_ms) : "—",
+            detail: known(e.ttfb_ms) ? t("logs.inspector.fromProvider", "From the provider") : t("logs.inspector.noneArrived", "None arrived"),
+          },
+          {
+            label: common.tokens(),
+            value: formatNumber(totalTokens(u)),
+            detail: !used
               ? t("logs.inspector.noneCounted", "None counted")
               : u.reasoning_tokens
                 ? t("logs.inspector.tokensInOutReasoning", "{input} in · {output} out · {reasoning} reasoning", {
@@ -664,32 +661,30 @@ function Overview({
                     output: formatNumber(answer),
                     reasoning: formatNumber(u.reasoning_tokens),
                   })
-                : t("logs.inspector.tokensInOut", "{input} in · {output} out", { input: formatNumber(tokensIn), output: formatNumber(u.output_tokens) })
-          }
-        />
-        <Stat
-          variant="tile"
-          label={common.cost()}
-          value={e.cost_known ? shownCost(e).money.cost(shownCost(e).amount) : t("kaeso.usage.costUnknown", "Unknown")}
-          detail={
-            e.cost_basis === "none"
-              ? t("logs.inspector.notBilled", "Not billed")
-              : !e.cost_known
-                ? e.endpoint.endsWith("/expired")
-                  ? t("logs.inspector.costUnasked", "Kaeso couldn't ask the provider how the job ended")
-                  : t("logs.inspector.costUnknown", "No price for what it made")
-                : e.cost_basis === "measured"
-                  ? t("logs.inspector.costMeasured", "From the audio's length, which Kaeso read from the file")
-                  : e.cost_basis === "source"
-                    ? e.source === "observed"
-                      ? t("logs.inspector.costFromSource", "As the source reported it; Kaeso has no price for the model")
-                      : t("logs.inspector.costFromProvider", "As the provider reported it; Kaeso has no price that matches")
-                    : u.estimated
-                      ? t("logs.inspector.estimated", "Estimated")
-                      : undefined
-          }
-        />
-      </StatGroup>
+                : t("logs.inspector.tokensInOut", "{input} in · {output} out", { input: formatNumber(tokensIn), output: formatNumber(u.output_tokens) }),
+          },
+          {
+            label: common.cost(),
+            value: e.cost_known ? shownCost(e).money.cost(shownCost(e).amount) : t("kaeso.usage.costUnknown", "Unknown"),
+            detail:
+              e.cost_basis === "none"
+                ? t("logs.inspector.notBilled", "Not billed")
+                : !e.cost_known
+                  ? e.endpoint.endsWith("/expired")
+                    ? t("logs.inspector.costUnasked", "Kaeso couldn't ask the provider how the job ended")
+                    : t("logs.inspector.costUnknown", "No price for what it made")
+                  : e.cost_basis === "measured"
+                    ? t("logs.inspector.costMeasured", "From the audio's length, which Kaeso read from the file")
+                    : e.cost_basis === "source"
+                      ? e.source === "observed"
+                        ? t("logs.inspector.costFromSource", "As the source reported it; Kaeso has no price for the model")
+                        : t("logs.inspector.costFromProvider", "As the provider reported it; Kaeso has no price that matches")
+                      : u.estimated
+                        ? t("logs.inspector.estimated", "Estimated")
+                        : undefined,
+          },
+        ]}
+      />
       {(known(e.ttfb_ms) || timing.length > 0) && (
         <Section title={t("logs.inspector.timing", "Timing")} spacing="none">
           <div className="flex flex-col gap-16">

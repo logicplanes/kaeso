@@ -1,27 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  CellInset,
-  DataTable,
-  Dashboard,
-  DashboardCell,
-  Delta,
-  Empty,
-  ModelLabel,
-  RankList,
-  Readout,
-  ShareBar,
-  Text,
-  col,
-  type RankItem,
-} from "@logicplanes/kaeso-ui";
+import { CellInset, DataTable, Dashboard, DashboardCell, Delta, Empty, ModelLabel, RankList, Text, col, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
 import { previousPeriod } from "~/format/period";
 import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
-import { ProjectPicture, useProjectColors } from "~/kaeso/project-picture";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { totalTokens } from "~/kaeso/tokens";
 import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { projectPath } from "~/shell/pages";
@@ -49,8 +35,9 @@ interface Entity {
   change: number | undefined;
 }
 
-const MOVERS = 5;
-const SHARES = 5;
+const TOP = 5;
+// One failure in three requests is a failure, not an error rate.
+const MIN_REQUESTS = 10;
 
 export function dimensionTitle(dim: Dimension): string {
   switch (dim) {
@@ -63,6 +50,39 @@ export function dimensionTitle(dim: Dimension): string {
     case "project":
       return t("kaeso.analytics.projects", "Projects");
   }
+}
+
+function RankCell({
+  title,
+  items,
+  busy,
+  loading,
+  empty = t("kaeso.overview.nothing", "Nothing in this period"),
+  note,
+  wide,
+  onOpen,
+}: {
+  title: string;
+  items: RankItem[];
+  busy: boolean;
+  loading?: boolean;
+  empty?: string;
+  note?: string | undefined;
+  wide?: boolean;
+  onOpen: ((key: string) => void) | undefined;
+}) {
+  return (
+    <DashboardCell className={wide ? "col-span-full" : "@dashboard-2:col-span-1"} title={title}>
+      <RankList aria-label={title} items={items} loading={busy || !!loading} rows={TOP} empty={empty} {...(onOpen ? { onOpen } : {})} />
+      {note && (
+        <CellInset>
+          <Text as="p" variant="caption" tone="tertiary" className="mt-12">
+            {note}
+          </Text>
+        </CellInset>
+      )}
+    </DashboardCell>
+  );
 }
 
 export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
@@ -156,13 +176,6 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
         ? (key: string) => void navigate({ href: `${logs}?${filter(key)}` })
         : undefined;
 
-  const colors = useProjectColors(o.org);
-  const shareSlices = (value: (e: Entity) => number) => {
-    const ranked = [...entities].filter((e) => value(e) > 0).sort((a, b) => value(b) - value(a));
-    const top = ranked.slice(0, SHARES).map((e) => ({ id: e.key, label: e.name, value: value(e), ...(dim === "project" ? { color: colors.get(e.key) } : {}) }));
-    const rest = ranked.slice(SHARES).reduce((a, e) => a + value(e), 0);
-    return rest > 0 ? [...top, { id: "other", label: t("kaeso.overview.other", "Other"), value: rest, color: "var(--k-fill-3)" }] : top;
-  };
   const moved = entities.filter((e) => e.before !== undefined && e.delta !== 0);
   const mover = (e: Entity): RankItem => ({
     id: e.key,
@@ -171,20 +184,30 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     secondary: e.before ? `${e.delta > 0 ? "↑" : "↓"}${formatPercent(Math.abs(e.delta) / e.before, 0)}` : t("kaeso.analytics.newInPeriod", "New"),
     share: Math.abs(e.delta),
   });
-  const byDelta = [...moved].sort((a, b) => b.delta - a.delta);
-  const growing = byDelta
-    .filter((e) => e.delta > 0)
-    .slice(0, MOVERS)
+  const movers = [...moved]
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+    .slice(0, TOP)
     .map(mover);
-  const shrinking = byDelta
-    .filter((e) => e.delta < 0)
-    .reverse()
-    .slice(0, MOVERS)
-    .map(mover);
-  const busiest = entities[0];
-  const priciest = [...entities].filter((e) => e.cost > 0).sort((a, b) => b.cost - a.cost)[0];
-  const flakiest = [...entities].filter((e) => e.requests >= 10).sort((a, b) => b.errors / b.requests - a.errors / a.requests)[0];
+  const ranked = (value: (e: Entity) => number, all: number, format: (e: Entity) => string): RankItem[] =>
+    entities
+      .filter((e) => value(e) > 0)
+      .sort((a, b) => value(b) - value(a))
+      .slice(0, TOP)
+      .map((e) => ({ id: e.key, label: label(e), value: format(e), secondary: formatPercent(value(e) / (all || 1), 0), share: value(e) / (all || 1) }));
+  const failing = entities
+    .filter((e) => e.requests >= MIN_REQUESTS && e.errors > 0)
+    .sort((a, b) => b.errors / b.requests - a.errors / a.requests)
+    .slice(0, TOP)
+    .map((e) => ({
+      id: e.key,
+      label: label(e),
+      value: formatPercent(e.errors / e.requests),
+      secondary: t("kaeso.analytics.failedCount", "{errors} of {requests}", { errors: formatNumber(e.errors), requests: formatNumber(e.requests) }),
+      share: e.errors / e.requests,
+    }));
   const loading = now.isPending || o.namesLoading;
+
+  const cellProps = { busy: loading, onOpen: open };
 
   const heads = {
     requests: t("common.requests", "Requests"),
@@ -305,124 +328,54 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
 
   return (
     <div className="flex flex-col">
-      <Dashboard aria-label={dimensionTitle(dim)} columns={2} wideColumns={4} busy={now.isPlaceholderData} headingLevel={2}>
-        <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.analytics.active", "Active in the period")}>
-          <Readout
-            size="sm"
-            value={formatNumber(entities.length)}
-            detail={t("kaeso.analytics.ofRequests", "{requests} requests", { requests: formatNumber(requests) })}
-            loading={loading}
-          />
-        </DashboardCell>
-        <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.analytics.busiest", "Most requests")}>
-          <Readout
-            size="sm"
-            value={busiest ? busiest.name : "—"}
-            {...(busiest ? { detail: t("kaeso.analytics.shareOf", "{share} of requests", { share: formatPercent(busiest.requests / total, 0) }) } : {})}
-            loading={loading}
-          />
-        </DashboardCell>
-        <DashboardCell
-          className="@dashboard-2:col-span-1"
-          title={o.showCost ? t("kaeso.analytics.priciest", "Highest cost") : t("kaeso.analytics.mostTokens", "Most tokens")}
-        >
-          {o.showCost ? (
-            <Readout
-              size="sm"
-              value={priciest ? priciest.name : unpriced ? t("kaeso.usage.costUnknown", "Unknown") : "—"}
-              {...(priciest && totalCost
-                ? {
-                    detail: unpriced
-                      ? t("kaeso.analytics.costShareKnown", "{amount}, {share} of the known cost", {
-                          amount: o.money.period(priciest.cost.toFixed(6)),
-                          share: formatPercent(priciest.cost / totalCost, 0),
-                        })
-                      : t("kaeso.analytics.costShare", "{amount}, {share} of cost", {
-                          amount: o.money.period(priciest.cost.toFixed(6)),
-                          share: formatPercent(priciest.cost / totalCost, 0),
-                        }),
-                  }
-                : {})}
-              loading={loading}
-            />
-          ) : (
-            <Readout size="sm" value={[...entities].sort((a, b) => b.tokens - a.tokens)[0]?.name ?? "—"} loading={loading} />
-          )}
-        </DashboardCell>
-        <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.analytics.flakiest", "Highest error rate")}>
-          <Readout
-            size="sm"
-            value={flakiest && flakiest.errors ? flakiest.name : "—"}
-            {...(flakiest && flakiest.errors
-              ? {
-                  detail: t("kaeso.analytics.failedOf", "{rate} of {requests} failed", {
-                    rate: formatPercent(flakiest.errors / flakiest.requests),
-                    requests: formatNumber(flakiest.requests),
-                  }),
-                }
-              : {})}
-            loading={loading}
-          />
-        </DashboardCell>
-        <DashboardCell
-          className={o.showCost ? "@dashboard-2:col-span-1 @dashboard-4:col-span-2" : "@dashboard-2:col-span-2 @dashboard-4:col-span-4"}
+      <Dashboard aria-label={dimensionTitle(dim)} columns={2} busy={now.isPlaceholderData} headingLevel={2} surface="cards">
+        <RankCell
+          {...cellProps}
           title={t("kaeso.analytics.requestShare", "Share of requests")}
-        >
-          <CellInset>
-            <ShareBar
-              aria-label={t("kaeso.analytics.requestShare", "Share of requests")}
-              loading={loading}
-              entries={SHARES + 1}
-              slices={shareSlices((e) => e.requests)}
-              formatValue={(v) => formatNumber(v)}
-            />
-          </CellInset>
-        </DashboardCell>
-        {o.showCost && (
-          <DashboardCell className="@dashboard-2:col-span-1 @dashboard-4:col-span-2" title={t("kaeso.analytics.costShareTitle", "Share of cost")}>
-            <CellInset>
-              <ShareBar
-                aria-label={t("kaeso.analytics.costShareTitle", "Share of cost")}
-                loading={loading}
-                entries={SHARES + 1}
-                slices={shareSlices((e) => e.cost)}
-                formatValue={(v) => o.money.period(v.toFixed(6))}
-              />
-              {/* The note's line stays, empty while the numbers load or when every request has a price, so the cell keeps its
-                  height whatever the answer says. */}
-              <Text as="p" variant="caption" tone="tertiary" className="mt-12" {...(unpricedNote ? {} : { "aria-hidden": true })}>
-                {unpricedNote ?? "\u00a0"}
-              </Text>
-            </CellInset>
-          </DashboardCell>
+          items={ranked(
+            (e) => e.requests,
+            requests,
+            (e) => formatNumber(e.requests),
+          )}
+        />
+        {o.showCost ? (
+          <RankCell
+            {...cellProps}
+            title={t("kaeso.analytics.costShareTitle", "Share of cost")}
+            items={ranked(
+              (e) => e.cost,
+              totalCost,
+              (e) => o.money.period(e.cost.toFixed(6)),
+            )}
+            note={unpricedNote}
+            {...(unpriced ? { empty: t("kaeso.usage.costUnknown", "Unknown") } : {})}
+          />
+        ) : (
+          <RankCell
+            {...cellProps}
+            title={t("kaeso.analytics.tokenShare", "Share of tokens")}
+            items={ranked(
+              (e) => e.tokens,
+              entities.reduce((a, e) => a + e.tokens, 0),
+              (e) => formatTokens(e.tokens),
+            )}
+          />
         )}
+        <RankCell
+          {...cellProps}
+          title={t("kaeso.analytics.flakiest", "Highest error rate")}
+          items={failing}
+          empty={t("project.overview.noErrors", "No failed requests")}
+          wide={!o.compare}
+        />
         {o.compare && (
-          <>
-            <DashboardCell
-              className="@dashboard-2:col-span-1 @dashboard-4:col-span-2"
-              title={t("kaeso.analytics.growing", "Grew the most, {compare}", { compare: o.compare })}
-            >
-              <RankList
-                aria-label={t("kaeso.analytics.growingLabel", "Grew the most")}
-                items={growing}
-                loading={loading || prev.isPending}
-                empty={t("kaeso.analytics.noneGrew", "Nothing grew")}
-                {...(open ? { onOpen: open } : {})}
-              />
-            </DashboardCell>
-            <DashboardCell
-              className="@dashboard-2:col-span-1 @dashboard-4:col-span-2"
-              title={t("kaeso.analytics.shrinking", "Shrank the most, {compare}", { compare: o.compare })}
-            >
-              <RankList
-                aria-label={t("kaeso.analytics.shrinkingLabel", "Shrank the most")}
-                items={shrinking}
-                loading={loading || prev.isPending}
-                empty={t("kaeso.analytics.noneShrank", "Nothing shrank")}
-                {...(open ? { onOpen: open } : {})}
-              />
-            </DashboardCell>
-          </>
+          <RankCell
+            {...cellProps}
+            title={t("kaeso.analytics.movers", "Changed the most, {compare}", { compare: o.compare })}
+            items={movers}
+            loading={prev.isPending}
+            empty={t("kaeso.analytics.noneMoved", "Nothing changed")}
+          />
         )}
       </Dashboard>
       <div className="mt-48">

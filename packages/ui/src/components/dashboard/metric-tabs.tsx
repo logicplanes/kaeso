@@ -1,8 +1,7 @@
-import { forwardRef, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { forwardRef, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useIndicator } from "../../hooks/use-indicator.js";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
-import { observeResize } from "../../utils/observe-resize.js";
 import { Sparkline } from "../charts/sparkline.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Delta } from "../stat/delta.js";
@@ -18,39 +17,6 @@ export interface MetricTabItem {
   trend?: number[] | undefined;
   trendColor?: string | undefined;
   trendLabel?: string | undefined;
-}
-
-// In one row once the dashboard around them gives every tab room, by its width, not the window's; two to a row below that.
-const TAB_COLS: Record<number, string> = { 3: "@tabs-3:grid-cols-3", 4: "@tabs-4:grid-cols-4", 5: "@tabs-5:grid-cols-5", 6: "@tabs-6:grid-cols-6" };
-const ODD_LAST: Record<number, string> = { 3: "@tabs-3:col-span-1", 5: "@tabs-5:col-span-1" };
-
-// A note keeps its words together: beside the change when both fit, else whole on the second line ("vs. prior 30 days",
-// never "vs." left at the end of the first). Only a note longer than a line of its own runs on after the change, and one as
-// wide as the room too: both widths are rounded, and a note a fraction wider would wrap inside itself onto a third line.
-function Note({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [whole, setWhole] = useState(true);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const room = el?.parentElement;
-    if (!el || !room) return;
-    const fit = () => {
-      const { display, whiteSpace } = el.style;
-      el.style.display = "inline-block";
-      el.style.whiteSpace = "nowrap";
-      const width = el.scrollWidth;
-      el.style.display = display;
-      el.style.whiteSpace = whiteSpace;
-      setWhole(width < room.clientWidth);
-    };
-    fit();
-    return observeResize([room], fit);
-  }, [children]);
-  return (
-    <span ref={ref} className={cn(whole && "inline-block max-w-full")}>
-      {children}
-    </span>
-  );
 }
 
 export const MetricTabs = forwardRef<
@@ -78,9 +44,60 @@ export const MetricTabs = forwardRef<
     tabs.current[to]?.focus();
     onValueChange(items[to]!.id);
   };
-  const odd = items.length % 2 === 1;
   const root = useRef<HTMLDivElement | null>(null);
   const ind = useIndicator(root, '[aria-selected="true"]', `${value}|${items.length}`);
+  if (!vertical) {
+    const chosen = items.find((item) => item.id === value);
+    return (
+      <div ref={ref} className={cn("@container col-span-full flex min-w-0 flex-col bg-raised px-20 pt-16 pb-12", className)}>
+        <div role="tablist" aria-label={ariaLabel} aria-orientation="horizontal" className="-mx-12 flex min-w-0 gap-2 overflow-x-auto scrollbar-none">
+          {items.map((item, i) => {
+            const selected = item.id === value;
+            return (
+              <button
+                key={item.id}
+                ref={(el) => {
+                  tabs.current[i] = el;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={controls}
+                tabIndex={selected ? 0 : -1}
+                aria-busy={loading || undefined}
+                onClick={() => onValueChange(item.id)}
+                onKeyDown={(e) => onKey(e, i)}
+                className={cn(
+                  "flex h-32 shrink-0 cursor-pointer items-center rounded-pill px-12 text-small font-medium whitespace-nowrap transition-control focus-ring-inset",
+                  selected ? "bg-fill-2 text-fg" : "text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2",
+                )}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        {/* One line whose height never changes, so picking a metric or its numbers arriving moves nothing below. */}
+        <div data-metric-headline="" aria-live="polite" aria-busy={loading || undefined} className="mt-12 flex h-44 min-w-0 items-center">
+          {loading ? (
+            <Skeleton shape="line" className="h-24 w-112" />
+          ) : (
+            <span className="flex min-w-0 items-baseline gap-12">
+              <SwapValue text={textOf(chosen?.value)} className={cn("shrink-0 text-display font-medium text-fg", figures(chosen?.value))}>
+                {chosen?.value}
+              </SwapValue>
+              {(chosen?.change || chosen?.detail) && (
+                <span className="flex min-w-0 items-baseline gap-6 text-small text-fg-tertiary">
+                  {chosen.change && <Delta value={chosen.change.value} better={chosen.change.better ?? "up"} />}
+                  {chosen.detail && <span className="truncate">{chosen.detail}</span>}
+                </span>
+              )}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       ref={(el) => {
@@ -91,12 +108,7 @@ export const MetricTabs = forwardRef<
       role="tablist"
       aria-label={ariaLabel}
       aria-orientation={orientation}
-      className={cn(
-        "relative gap-1 bg-line",
-        !vertical && "grid",
-        vertical ? "grid grid-cols-2 xl:flex xl:flex-col" : cn("col-span-full grid-cols-2", TAB_COLS[items.length]),
-        className,
-      )}
+      className={cn("relative grid grid-cols-2 gap-1 bg-line xl:flex xl:flex-col", className)}
     >
       {items.map((item, i) => {
         const selected = item.id === value;
@@ -115,77 +127,36 @@ export const MetricTabs = forwardRef<
             onClick={() => onValueChange(item.id)}
             onKeyDown={(e) => onKey(e, i)}
             className={cn(
-              "relative flex min-w-0 cursor-pointer flex-col bg-raised text-left transition-control focus-ring-inset",
-              vertical ? "items-stretch justify-center px-20 pt-14 pb-16" : "items-start px-20 pt-16 pb-16",
+              "relative flex min-w-0 flex-1 cursor-pointer flex-col items-stretch justify-center bg-raised px-20 pt-14 pb-16 text-left transition-control focus-ring-inset",
               !selected && "hover:bg-raised-hover",
-              vertical && "flex-1",
-              !vertical && odd && i === items.length - 1 && cn("col-span-2", ODD_LAST[items.length]),
             )}
           >
-            {vertical ? (
-              <>
-                <span className="flex h-18 w-full min-w-0 items-center justify-between gap-8">
-                  <span className={cn("truncate text-small font-medium transition-control", selected ? "text-fg" : "text-fg-secondary")}>{item.label}</span>
-                  {!loading && item.change && <Delta value={item.change.value} better={item.change.better ?? "up"} />}
-                </span>
-                <span className="mt-4 flex h-28 w-full min-w-0 items-center">
-                  {loading ? (
-                    <Skeleton shape="line" className="w-80" />
-                  ) : (
-                    <SwapValue text={textOf(item.value)} className={cn("truncate text-title font-medium text-fg", figures(item.value))}>
-                      {item.value}
-                    </SwapValue>
-                  )}
-                </span>
-                <span className="mt-2 h-16 max-w-full truncate text-caption text-fg-tertiary">{!loading && item.detail}</span>
-                {item.trend && (
-                  <span className="mt-8 block h-28 w-full">
-                    {!loading && item.trend.length > 1 && (
-                      <Sparkline
-                        values={item.trend}
-                        fluid
-                        height={28}
-                        aria-label={item.trendLabel ?? ""}
-                        {...(item.trendColor ? { color: item.trendColor } : {})}
-                      />
-                    )}
-                  </span>
+            <span className="flex h-18 w-full min-w-0 items-center justify-between gap-8">
+              <span className={cn("truncate text-small font-medium transition-control", selected ? "text-fg" : "text-fg-secondary")}>{item.label}</span>
+              {!loading && item.change && <Delta value={item.change.value} better={item.change.better ?? "up"} />}
+            </span>
+            <span className="mt-4 flex h-28 w-full min-w-0 items-center">
+              {loading ? (
+                <Skeleton shape="line" className="w-80" />
+              ) : (
+                <SwapValue text={textOf(item.value)} className={cn("truncate text-title font-medium text-fg", figures(item.value))}>
+                  {item.value}
+                </SwapValue>
+              )}
+            </span>
+            <span className="mt-2 h-16 max-w-full truncate text-caption text-fg-tertiary">{!loading && item.detail}</span>
+            {item.trend && (
+              <span className="mt-8 block h-28 w-full">
+                {!loading && item.trend.length > 1 && (
+                  <Sparkline
+                    values={item.trend}
+                    fluid
+                    height={28}
+                    aria-label={item.trendLabel ?? ""}
+                    {...(item.trendColor ? { color: item.trendColor } : {})}
+                  />
                 )}
-              </>
-            ) : (
-              <>
-                <span className={cn("max-w-full truncate text-small font-medium transition-control", selected ? "text-fg" : "text-fg-secondary")}>
-                  {item.label}
-                </span>
-                <span className="mt-6 flex h-34 w-full min-w-0 items-center">
-                  {loading ? (
-                    <Skeleton shape="line" className="h-20 w-96" />
-                  ) : (
-                    <SwapValue text={textOf(item.value)} className={cn("truncate text-metric font-medium text-fg", figures(item.value))}>
-                      {item.value}
-                    </SwapValue>
-                  )}
-                </span>
-                {/* The change and its note run on as one text that always has two lines' room: wrapping freely, a tab grew
-                    by a line or two once its numbers came, by language and width, and moved the chart below it. */}
-                <span className="mt-2 line-clamp-2 h-36 w-full min-w-0 text-small text-fg-tertiary">
-                  {loading ? (
-                    <Skeleton shape="word" className="w-80" />
-                  ) : (
-                    <>
-                      {item.change && <Delta value={item.change.value} better={item.change.better ?? "up"} className="mr-6" />}
-                      {item.detail && <Note>{item.detail}</Note>}
-                    </>
-                  )}
-                </span>
-                {item.trend && (
-                  <span className="mt-8 block h-40 w-full">
-                    {!loading && item.trend.length > 1 && (
-                      <Sparkline values={item.trend} fluid aria-label={item.trendLabel ?? ""} {...(item.trendColor ? { color: item.trendColor } : {})} />
-                    )}
-                  </span>
-                )}
-              </>
+              </span>
             )}
           </button>
         );
@@ -193,11 +164,7 @@ export const MetricTabs = forwardRef<
       <span
         aria-hidden
         className={cn("pointer-events-none absolute top-0 left-0 bg-fg", ind.animate && "indicator-motion", !ind.ready && "opacity-0")}
-        style={
-          vertical
-            ? { transform: `translate(${ind.x}px, ${ind.y}px)`, width: 2, height: ind.h }
-            : { transform: `translate(${ind.x}px, ${ind.y + ind.h - 2}px)`, width: ind.w, height: 2 }
-        }
+        style={{ transform: `translate(${ind.x}px, ${ind.y}px)`, width: 2, height: ind.h }}
       />
     </div>
   );

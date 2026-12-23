@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Badge, Button, Empty, FilterRow, List, Input, Select, Sparkline, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { orgProjectsQuery } from "~/api/queries/projects";
-import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
+import { orgUsageQuery } from "~/api/queries/usage";
 import { useOrgRights } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { usePageCreateAction } from "~/shell/create-action";
@@ -15,6 +15,7 @@ import { OrgHeader } from "~/shell/org-header";
 import { projectPath } from "~/shell/pages";
 import { CreateProjectDialog } from "./create-project-dialog";
 import { useOrgMoney } from "~/kaeso/org-money";
+import { UsageCost } from "~/kaeso/media-usage";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { byBucket } from "~/kaeso/usage-panels";
 import { usePhone } from "~/shell/use-phone";
@@ -73,27 +74,37 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
   const today = utcDay(new Date());
   const trendFrom = shiftDay(today, -(TREND_DAYS - 1));
   const trends = useQueries({
-    queries: list.slice(0, TRENDS).map((p) => ({ ...projectUsageQuery(org, p.id, trendFrom, today, "day"), enabled: seesUsage && !phone, retry: false })),
+    queries: list.slice(0, TRENDS).map((p) => ({ ...orgUsageQuery(org, trendFrom, today, "day", p.id), enabled: seesUsage && !phone, retry: false })),
   });
   const figures = (id: string, name: string, i: number) => {
-    if (!seesUsage || phone) return undefined;
+    if (!seesUsage || (phone && !seesCost)) return undefined;
     const days = trends[i]?.data;
-    const cost = usage.data?.find((r) => r.key === id)?.converted_cost;
+    const row = usage.data?.find((r) => r.key === id);
     return (
       <span className="flex items-center gap-24">
-        <span className="flex w-120 items-center">
-          {!!days?.length && (
-            <Sparkline
-              values={byBucket(days, trendFrom, today).map((d) => d.row?.requests ?? 0)}
-              fluid
-              aria-label={t("orgHome.projectTrend", "{project}: requests per day, the last 14 days", { project: name })}
-            />
-          )}
-        </span>
+        {!phone && (
+          <span className="flex w-120 items-center">
+            {!!days?.length && (
+              <Sparkline
+                values={byBucket(days, trendFrom, today).map((d) => d.row?.requests ?? 0)}
+                fluid
+                aria-label={t("orgHome.projectTrend", "{project}: requests per day, the last 14 days", { project: name })}
+              />
+            )}
+          </span>
+        )}
         {seesCost && (
-          <Text variant="small" className="w-80 text-right" tabular>
-            {usage.isPending ? <Skeleton shape="word" className="w-48" /> : money.period(cost ?? "0")}
-          </Text>
+          <span className={phone ? undefined : "flex w-96 justify-end"}>
+            {usage.isPending ? (
+              <Skeleton shape="word" className="w-48" />
+            ) : row ? (
+              <UsageCost row={row} money={money} />
+            ) : (
+              <Text variant="small" tabular>
+                {money.period("0")}
+              </Text>
+            )}
+          </span>
         )}
       </span>
     );
@@ -199,7 +210,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
               subtitle: requests(p.id),
               leading: <ProjectPicture org={org} project={p} />,
               meta:
-                p.archived_at || (seesUsage && !phone) ? (
+                p.archived_at || (seesUsage && (!phone || seesCost)) ? (
                   <>
                     {p.archived_at && <Badge>{t("common.archived", "Archived")}</Badge>}
                     {figures(p.id, p.name, i)}
