@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { root } from "~/test/copy";
 import { signedIn, whoAmI } from "~/test/fixtures";
-import { apiKey, projectData, projectPath } from "~/test/fixtures/project";
+import { projectData, projectPath } from "~/test/fixtures/project";
 import { on, page } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -13,7 +13,7 @@ const LLM = "https://llm.example.com";
 describe("the model API's own address", () => {
   it("never replaces the install's, which people and agents sign in at", async () => {
     signedIn({ session: whoAmI({ api_url: LLM }) });
-    projectData({ keys: [apiKey()] });
+    projectData({ keys: [] });
     on("GET", "me/agents", page([]));
     const { user, router } = await renderApp(projectPath("keys"));
     await user.click(await screen.findByRole("button", { name: "Connect a coding tool" }));
