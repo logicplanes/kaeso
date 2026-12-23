@@ -1,11 +1,3 @@
 {
-  "status": 400,
-  "encoded": {
-    "type": "error",
-    "error": {
-      "type": "invalid_request_error",
-      "message": "1 validation error:\n  {'type': 'literal_error', 'loc': 'body.output_config.effort', 'msg': \"Input should be 'low', 'medium', 'high', 'xhigh' or 'max'\", 'input': 'none', 'ctx': {'expected': \"'low', 'medium', 'high', 'xhigh' or 'max'\"}}"
-    },
-    "request_id": null
-  }
+  "status": 400
 }
