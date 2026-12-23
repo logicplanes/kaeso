@@ -557,6 +557,23 @@
         }
       }
     },
+    "Connect to your install to open its console in this app." : {
+      "comment" : "Instance selector, under the welcome heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden Sie sich mit Ihrer Installation, um deren Konsole in dieser App zu öffnen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接到您的 Kaeso 实例，即可在此应用中打开其控制台。"
+          }
+        }
+      }
+    },
     "Connecting to %@…" : {
       "comment" : "Shown while an instance loads; %@ is its host.",
       "localizations" : {
@@ -2423,6 +2440,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网页无法使用此端口。请使用您的实例所监听的端口。"
+          }
+        }
+      }
+    },
+    "Welcome to Kaeso" : {
+      "comment" : "Instance selector heading before the first instance is added.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen bei Kaeso"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欢迎使用 Kaeso"
           }
         }
       }

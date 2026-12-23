@@ -2,19 +2,20 @@ import AppKit
 import SwiftUI
 
 enum SelectorLayout {
-    static let width: CGFloat = 560
-    static let cornerRadius: CGFloat = 22
+    static let width: CGFloat = 600
+    static let cornerRadius: CGFloat = 26
     static let clipRadius: CGFloat = cornerRadius - 2
-    static let fieldHeight: CGFloat = 56
-    static let rowHeight: CGFloat = 40
+    static let fieldHeight: CGFloat = 60
+    static let welcomeHeight: CGFloat = 212
+    static let rowHeight: CGFloat = 56
     static let rowSpacing: CGFloat = 2
-    static let listInset: CGFloat = 8
-    static let footerHeight: CGFloat = 40
-    static let emptyHeight: CGFloat = 44
+    static let listInset: CGFloat = 10
+    static let footerHeight: CGFloat = 44
+    static let emptyHeight: CGFloat = 56
 
-    static let rowLeading: CGFloat = 8
-    static let rowIcon: CGFloat = 24
-    static let rowGap: CGFloat = 10
+    static let rowLeading: CGFloat = 10
+    static let rowIcon: CGFloat = 36
+    static let rowGap: CGFloat = 12
     static let textLeading = listInset + rowLeading + rowIcon + rowGap
 
     // The search symbol and the problem's symbol sit on the rows' icon column, so every line of text starts at the same edge.
@@ -31,8 +32,8 @@ enum SelectorLayout {
         reduceMotion ? nil : .snappy(duration: 0.16)
     }
 
-    // Seven rows and half of the next, so a longer list shows that it scrolls.
-    static let visibleRows = 7.5
+    // Six rows and half of the next, so a longer list shows that it scrolls.
+    static let visibleRows = 6.5
 
     static func listHeight(rows: Int) -> CGFloat {
         let shown = min(Double(rows), visibleRows)
@@ -100,6 +101,7 @@ struct SelectorView: View {
     private var head: some View {
         let rows = model.rows
         return VStack(spacing: 0) {
+            if store.instances.isEmpty { Welcome() }
             field
             Hairline()
             if rows.isEmpty {
@@ -248,7 +250,7 @@ private struct SelectorRow: View {
             .frame(height: SelectorLayout.rowHeight)
             .contentShape(Rectangle())
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: SelectorLayout.cornerRadius - SelectorLayout.listInset, style: .continuous)
                     .fill(Color.primary.opacity(selected ? SelectorLayout.ink(0.085, contrast: contrast) : 0))
             )
         }
@@ -278,30 +280,11 @@ private struct SelectorRow: View {
     private var content: some View {
         switch row {
         case .instance(let instance):
-            Text(instance.name)
-                .font(.system(size: 14, weight: .medium))
-                .lineLimit(1)
-                .layoutPriority(1)
-            if let detail = instance.detail {
-                Text(detail)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
+            RowText(title: Text(instance.name), detail: instance.detail)
         case .add(let url):
-            Text("Add \(InstanceAddress.label(for: url))")
-                .font(.system(size: 14, weight: .medium))
-                .lineLimit(1)
-                .truncationMode(.middle)
+            RowText(title: Text("Add \(InstanceAddress.label(for: url))"), detail: nil)
         case .demo:
-            Text("Try the demo")
-                .font(.system(size: 14, weight: .medium))
-                .lineLimit(1)
-            Text(InstanceAddress.label(for: SelectorModel.demo))
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            RowText(title: Text("Try the demo"), detail: InstanceAddress.label(for: SelectorModel.demo))
         }
     }
 
@@ -312,8 +295,11 @@ private struct SelectorRow: View {
             HStack(spacing: 10) {
                 if instance.id == model.returnTo {
                     Text("Current")
-                        .font(.system(size: 12))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .frame(height: 20)
+                        .background(Capsule().fill(Color.primary.opacity(SelectorLayout.ink(0.07, contrast: contrast))))
                 }
                 if index < 9, model.query.isEmpty {
                     Text(verbatim: "⌘\(index + 1)")
@@ -353,6 +339,53 @@ private struct SelectorRow: View {
     }
 }
 
+// The name over its address, so a long address never takes room from the name.
+private struct RowText: View {
+    let title: Text
+    let detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            title
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+    }
+}
+
+// What a person sees before the first instance: whose app this is and what the field below is for.
+private struct Welcome: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 84, height: 84)
+                .accessibilityHidden(true)
+            Text("Welcome to Kaeso")
+                .font(.system(size: 24, weight: .semibold))
+                .padding(.top, 12)
+                .accessibilityAddTraits(.isHeader)
+            Text("Connect to your install to open its console in this app.")
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+        }
+        .lineLimit(1)
+        .padding(.top, 12)
+        .frame(maxWidth: .infinity)
+        .frame(height: SelectorLayout.welcomeHeight)
+    }
+}
+
 private struct RowIcon: View {
     let row: SelectorModel.Row
 
@@ -361,13 +394,13 @@ private struct RowIcon: View {
             switch row {
             case .instance(let instance):
                 Text(verbatim: monogram(instance.name))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.primary)
                     .frame(width: SelectorLayout.rowIcon, height: SelectorLayout.rowIcon)
                     .background(Tile())
             case .add:
                 Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: SelectorLayout.rowIcon, height: SelectorLayout.rowIcon)
                     .background(Tile())
@@ -391,9 +424,9 @@ private struct Tile: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(Color.primary.opacity(0.07))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.primary.opacity(SelectorLayout.ink(0.06, contrast: contrast)), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(SelectorLayout.ink(0.06, contrast: contrast)), lineWidth: 1))
     }
 }
 
