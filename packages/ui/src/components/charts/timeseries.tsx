@@ -172,7 +172,11 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const drawn = useTweened([...flatValues.map((v) => (Number.isFinite(v) ? v : 0)), niceLo, niceHi], !!state.loading);
   const lo = drawn[drawn.length - 2] ?? niceLo;
   const hi = drawn[drawn.length - 1] ?? niceHi;
-  const yTicks = empty ? [] : onlyZero(flatValues) ? [0] : wholeTicks(readableTicks(axis, axisLabel, extent[0] < 0 ? 4 : 3, height - PLOT.top - PLOT.bottom), finite(flatValues));
+  const yTicks = empty
+    ? []
+    : onlyZero(flatValues)
+      ? [0]
+      : wholeTicks(readableTicks(axis, axisLabel, extent[0] < 0 ? 4 : 3, height - PLOT.top - PLOT.bottom), finite(flatValues));
   const inView = (v: number) => v >= Math.min(lo, hi) - 1e-9 && v <= Math.max(lo, hi) + 1e-9;
   const M = { top: PLOT.top, right: axisRoom(yTicks.map(axisLabel), { max: size.width ? size.width * 0.4 : Infinity }), bottom: PLOT.bottom, left: 0 };
   const w = Math.max(0, size.width - M.left - M.right);

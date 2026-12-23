@@ -173,9 +173,10 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
     ? []
     : onlyZero(flat)
       ? [0]
-      : wholeTicks(readableTicks(axis, axisLabel, horizontal || extent[0] < 0 ? 4 : 3, horizontal ? Infinity : height - PLOT.top - PLOT.bottom), finite(flat)).filter(
-          (v) => v >= lo - 1e-9 && v <= hi + 1e-9,
-        );
+      : wholeTicks(
+          readableTicks(axis, axisLabel, horizontal || extent[0] < 0 ? 4 : 3, horizontal ? Infinity : height - PLOT.top - PLOT.bottom),
+          finite(flat),
+        ).filter((v) => v >= lo - 1e-9 && v <= hi + 1e-9);
   const total = (ci: number) => {
     const known = finite(shown.map((s) => s.values[ci] ?? NaN));
     return known.length ? known.reduce((a, n) => a + n, 0) : NaN;
