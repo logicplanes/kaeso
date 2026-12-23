@@ -20,13 +20,15 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
     const { owner, scope, tokenEntry } = keysSearch(search);
     return { owner, archived: !!scope, tokens: !!tokenEntry };
   },
-  loader: ({ context, params, deps }) => {
+  loader: ({ context, params, deps, cause }) => {
     if (deps.tokens) {
       return context.queryClient.prefetchQuery(modelTokensQuery(params.org, params.project));
     }
     // A key's sheet shows its allowed networks, split from the page.
     void Promise.allSettled([import("~/kaeso/allowed-networks-section")]);
-    return context.queryClient.prefetchQuery(allKeysQuery(params.org, params.project, keyFilter(deps)));
+    const keys = context.queryClient.prefetchQuery(allKeysQuery(params.org, params.project, keyFilter(deps)));
+    // A filter changed on the page leaves its header and the filter's focus where they are, over a loading list.
+    return cause === "stay" ? undefined : keys;
   },
   component: Keys,
 });

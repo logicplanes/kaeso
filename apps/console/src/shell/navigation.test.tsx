@@ -119,6 +119,22 @@ describe("moving around the console", () => {
     expect(await screen.findByRole("heading", { name: "API keys", level: 1 }, { timeout: 4000 })).toBeInTheDocument();
   });
 
+  it("keeps the page's header while the keys a filter asks for take longer than a second", async () => {
+    project();
+    const held: (() => void)[] = [];
+    on("GET", "orgs/:org/projects/:project/keys", ({ query }: { query: URLSearchParams }) =>
+      query.get("user") ? new Promise((resolve) => held.push(() => resolve(page([apiKey()])))) : page([apiKey()]),
+    );
+    const app = await renderApp(projectPath("keys"));
+    const title = await screen.findByRole("heading", { name: "API keys", level: 1 });
+    act(() => void app.router.navigate({ href: projectPath("keys?owner=user:usr_ada") }));
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    expect(title).toBeInTheDocument();
+    expect(screen.getByRole("grid", { name: "Keys" })).toHaveAttribute("aria-busy", "true");
+    act(() => held.splice(0).forEach((answer) => answer()));
+    expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
+  });
+
   it("starts a page's data when a pointer reaches its link in the sidebar, before the click", async () => {
     project();
     const app = await renderApp(`/orgs/${ORG}/projects`);
