@@ -576,7 +576,6 @@
   "kaeso.share.madeHint": "请立即复制链接；Kaeso 只显示一次，并且只保存其哈希值。",
   "kaeso.share.copy": "复制链接",
   "kaeso.share.copied": "是否已复制链接？",
-  "kaeso.share.copiedHint": "链接无法再次显示；如未保存，请创建新链接。",
   "kaeso.share.title": "分享只读链接",
   "kaeso.share.make": "创建链接",
   "kaeso.share.what": "它显示什么？",

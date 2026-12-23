@@ -22,6 +22,8 @@ export function defaultTitle(kind: ShareKind, scope: string, hidden: boolean): s
   return hidden ? t("kaeso.share.titleUsageHidden", "Usage") : t("kaeso.share.titleUsage", "{scope} usage", { scope });
 }
 
+const madeHint = () => t("kaeso.share.madeHint", "Copy the link now; Kaeso shows it only once and keeps only its hash.");
+
 export default function ShareDialog({
   org,
   target,
@@ -48,7 +50,7 @@ export default function ShareDialog({
   const [url, setUrl] = useState<string | null>(null);
   const once = useShownOnce(!!url, onClose, {
     title: t("kaeso.share.copied", "Did you copy the link?"),
-    description: t("kaeso.share.copiedHint", "It can't be shown again; without it, make a new link."),
+    description: madeHint(),
   });
   const hideScope = target.kind === "member" ? hidden.includes("members") : !!target.project && hidden.includes("projects");
   const shownTitle = title ?? defaultTitle(target.kind, target.scope, hideScope || !target.scope);
@@ -86,7 +88,7 @@ export default function ShareDialog({
   const result: StepDialogResult | undefined = url
     ? {
         title: t("kaeso.share.made", "Link made"),
-        description: t("kaeso.share.madeHint", "Copy the link now; Kaeso shows it only once and keeps only its hash."),
+        description: madeHint(),
         footer: <Button onClick={once.done}>{common.finish()}</Button>,
         content: (
           <div className="flex" onCopy={() => window.getSelection()?.toString().includes(url) && once.onCopied()}>

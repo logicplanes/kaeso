@@ -597,7 +597,6 @@
   "kaeso.share.byProject": "Projects",
   "kaeso.share.byRoute": "Routes",
   "kaeso.share.copied": "Did you copy the link?",
-  "kaeso.share.copiedHint": "It can't be shown again; without it, make a new link.",
   "kaeso.share.copy": "Copy link",
   "kaeso.share.expires": "Expires",
   "kaeso.share.forecast": "Heading for {amount} at this pace",
