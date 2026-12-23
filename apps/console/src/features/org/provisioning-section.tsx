@@ -114,7 +114,7 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
 }
 
 function TokenDialog({ token, onClose }: { token: string | null; onClose: () => void }) {
-  const once = useShownOnce(onClose, {
+  const once = useShownOnce(!!token, onClose, {
     title: t("org.scim.copiedConfirm", "Did you copy the token?"),
     description: t("org.scim.copiedConfirmHint", "It can't be shown again; without it, replace the token."),
   });

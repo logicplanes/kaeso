@@ -93,8 +93,11 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
   });
 
   if (source.isPending) return <Skeleton announce shape="fields" />;
-  if (source.isError) {
-    return isApiError(source.error) && source.error.type === "not_found" ? (
+  const s = source.data;
+  const gone = isApiError(source.error) && source.error.type === "not_found";
+  // A failed reload keeps what is here: a new key may be on the screen, and it is shown only once.
+  if (!s || gone) {
+    return gone ? (
       <Empty
         size="md"
         icon={icons.source}
@@ -105,7 +108,6 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
       <LoadFailed size="md" query={source} title={t("project.sources.loadFailed", "Couldn't load this source.")} />
     );
   }
-  const s = source.data;
   const archived = !!s.archived_at;
   const canManage = rights.has("sources.manage") && !archived;
   const readOnly = archived ? t("project.sources.archivedReadOnly", "Archived sources can't change") : canManage ? undefined : needs("sources.manage");
@@ -360,7 +362,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
 
 function RotateDialog({ org, project, source, onClose }: { org: string; project: string; source: ExternalSourceView; onClose: () => void }) {
   const [secret, setSecret] = useState<string | null>(null);
-  const once = useShownOnce(onClose, sourceKeyQuestion());
+  const once = useShownOnce(!!secret, onClose, sourceKeyQuestion());
   const rotate = useApiMutation({
     mutationFn: async () =>
       data(

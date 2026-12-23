@@ -46,7 +46,7 @@ export default function ShareDialog({
   ];
   const [expires, setExpires] = useState<number | typeof NEVER>(Math.min(30, maxDays ?? 30));
   const [url, setUrl] = useState<string | null>(null);
-  const once = useShownOnce(onClose, {
+  const once = useShownOnce(!!url, onClose, {
     title: t("kaeso.share.copied", "Did you copy the link?"),
     description: t("kaeso.share.copiedHint", "It can't be shown again; without it, make a new link."),
   });
@@ -89,7 +89,7 @@ export default function ShareDialog({
         description: t("kaeso.share.madeHint", "Copy the link now; Kaeso shows it only once and keeps only its hash."),
         footer: <Button onClick={once.done}>{common.finish()}</Button>,
         content: (
-          <div className="flex" onCopy={once.onCopied}>
+          <div className="flex" onCopy={() => window.getSelection()?.toString().includes(url) && once.onCopied()}>
             <CopyButton display="field" value={url} label={t("kaeso.share.copy", "Copy link")} onCopy={once.onCopied} className="flex-1" />
           </div>
         ),

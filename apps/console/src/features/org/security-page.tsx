@@ -81,7 +81,8 @@ export function OrgSecurityPage({ org }: { org: string }) {
       right="org.view"
       description={t("org.security.description", "How members and their agents get in, how long keys live and who links reach.")}
     >
-      {security.isError ? (
+      {/* A failed reload keeps what is here: a new SCIM token may be on the screen, and it is shown only once. */}
+      {security.isError && !s ? (
         <LoadFailed query={security} title={t("org.security.loadFailed", "The security settings couldn't load")} />
       ) : !s || awaitingFirst(scim) ? (
         <SettingsLoading rows={4} />

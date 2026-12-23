@@ -576,7 +576,7 @@
   "kaeso.share.madeHint": "Kopieren Sie den Link jetzt; Kaeso zeigt ihn nur einmal und behält nur seinen Hash.",
   "kaeso.share.copy": "Link kopieren",
   "kaeso.share.copied": "Link kopiert?",
-  "kaeso.share.copiedHint": "Er wird nicht noch einmal angezeigt; ohne ihn erstellen Sie einen neuen Link.",
+  "kaeso.share.copiedHint": "Er wird nicht noch einmal angezeigt; fehlt er Ihnen, erstellen Sie einen neuen Link.",
   "kaeso.share.title": "Schreibgeschützten Link teilen",
   "kaeso.share.make": "Link erstellen",
   "kaeso.share.what": "Was zeigt er?",

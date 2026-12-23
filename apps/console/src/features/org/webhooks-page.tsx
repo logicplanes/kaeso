@@ -279,7 +279,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
   const [kinds, setKinds] = useState<string[]>(["budget_alerts", "provider_keys"]);
   const [project, setProject] = useState("");
   const [secret, setSecret] = useState<{ name: string; secret: string } | null>(null);
-  const once = useShownOnce(onClose, secretQuestion());
+  const once = useShownOnce(!!secret, onClose, secretQuestion());
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -387,7 +387,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
 
 function RotateDialog({ org, webhook, onClose }: { org: string; webhook: WebhookView; onClose: () => void }) {
   const [secret, setSecret] = useState<string | null>(null);
-  const once = useShownOnce(onClose, secretQuestion());
+  const once = useShownOnce(!!secret, onClose, secretQuestion());
   const rotate = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/webhooks/{webhook}/secret", { params: { path: { org, webhook: webhook.id } } })),
     invalidates: [webhooksKey(org)],

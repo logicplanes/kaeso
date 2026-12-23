@@ -385,7 +385,7 @@ export function useKeyReveal(
   onDone: () => void,
   heading?: { title: string; description: string },
 ) {
-  const once = useShownOnce(onDone, {
+  const once = useShownOnce(!!created, onDone, {
     title: t("kaeso.createKey.copied", "Did you copy the key?"),
     description: t("kaeso.createKey.copiedHint", "It can't be shown again; without it, you'll need a new key."),
   });

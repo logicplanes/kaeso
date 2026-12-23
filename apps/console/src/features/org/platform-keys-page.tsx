@@ -330,7 +330,7 @@ function platformSnippets(org: string, secret: string): CodeTab[] {
 }
 
 function usePlatformKeyReveal(org: string, created: CreatedKey_OrgKeyView | null, onDone: () => void, heading?: { title: string; description: string }) {
-  const once = useShownOnce(onDone, {
+  const once = useShownOnce(!!created, onDone, {
     title: t("org.platformKeys.copiedConfirm", "Did you copy the key?"),
     description: t("org.platformKeys.copiedConfirmHint", "It can't be shown again; without it, create a new key."),
   });

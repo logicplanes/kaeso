@@ -160,8 +160,10 @@ describe("SourceSheet", () => {
     await user.click(await within(sheet).findByRole("button", { name: "Give it a new key" }));
     const dialog = await screen.findByRole("dialog", { name: /Give Claude Code, Ada's laptop a new key\?/ });
     expect(dialog).toHaveTextContent("Its logged requests and settings stay as they are.");
+    on("GET", SOURCE, apiError(403, "permission_denied", "You may not see this source."));
     await user.click(within(dialog).getByRole("button", { name: "Give it a new key" }));
     const result = await screen.findByRole("dialog", { name: /New key for Claude Code, Ada's laptop/ });
+    await waitFor(() => expect(requests("GET", SOURCE).length).toBeGreaterThan(1));
     expect(within(result).getByRole("textbox", { name: "Key for Claude Code, Ada's laptop" })).toHaveTextContent(KEY);
     expect(result).toHaveTextContent(`Authorization=Bearer ${KEY}`);
     expect(requests("POST", `${SOURCE}/rotate`)).toHaveLength(1);

@@ -330,7 +330,7 @@ function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardra
 }
 
 function useSecretReveal(created: GuardrailWithSecret | null, rotated: boolean, onDone: () => void) {
-  const once = useShownOnce(onDone, {
+  const once = useShownOnce(!!created, onDone, {
     title: t("org.guardrails.copiedConfirm", "Did you copy the secret?"),
     description: t("org.guardrails.copiedConfirmHint", "It can't be shown again; without it, give the guardrail a new one."),
   });

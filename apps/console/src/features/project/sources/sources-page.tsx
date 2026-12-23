@@ -189,7 +189,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
   const [content, setContent] = useState(false);
   const [created, setCreated] = useState<SourceCreated | null>(null);
   const shownName = name ?? kindName(kind);
-  const once = useShownOnce(onClose, sourceKeyQuestion());
+  const once = useShownOnce(!!created, onClose, sourceKeyQuestion());
   const create = useApiMutation({
     mutationFn: async () =>
       data(
