@@ -13,6 +13,7 @@ import { useSession } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { agentDates, agentLabel } from "~/format/agent";
 import { t } from "~/i18n";
+import { useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
@@ -96,7 +97,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
     invalidates: AGENTS,
     onSuccess: async () => {
       toast(t("account.agentRevoked", "Agent revoked"));
-      await navigate({ to: "/settings/account/agents" });
+      await unsaved.leave(() => navigate({ to: "/settings/account/agents" }));
     },
   });
 
@@ -106,6 +107,8 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
     : name.trim() === agent.name
       ? t("account.noChange", "No change to save")
       : undefined;
+  const stored = rights.isSuccess && JSON.stringify(toGrant(rights.variables)) === JSON.stringify(toGrant(draft));
+  const unsaved = useUnsaved(changedRights && !stored);
   const unchanged = changedRights ? {} : { disabledReason: t("account.noChange", "No change to save") };
   const saveRights = () => {
     const sensitive = gainedSensitive(cat, saved, draft);
@@ -124,6 +127,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
         </Button>
       }
     >
+      {unsaved.confirm}
       {requested && (
         <Banner
           tone={requested.held ? "info" : "warning"}

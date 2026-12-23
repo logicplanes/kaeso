@@ -19,6 +19,7 @@ import type { GuardrailKind, GuardrailOnError, GuardrailPhase, GuardrailStreams,
 import { guardrailsKey } from "~/api/queries/guardrails";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { RulesFields, fullRules, rulesProblem, type FullRules } from "./guardrail-rules";
@@ -164,6 +165,7 @@ export function GuardrailDialog({ org, guardrail, onClose }: { org: string; guar
 
 function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void }) {
   const [draft, setDraft] = useState(draftOf());
+  const unsaved = useEdited(draft);
   const [created, setCreated] = useState<GuardrailWithSecret | null>(null);
   const set = (d: Partial<Draft>) => setDraft((x) => ({ ...x, ...d }));
   const create = useApiMutation({
@@ -189,6 +191,7 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
     <>
       <StepDialog
         open
+        unsaved={unsaved}
         size="md"
         onOpenChange={(o) => !o && (created ? reveal.done() : onClose())}
         result={reveal.result}
@@ -264,6 +267,7 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
 
 function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardrail: GuardrailView; onClose: () => void }) {
   const [draft, setDraft] = useState(draftOf(guardrail));
+  const unsaved = useEdited(draft);
   const set = (d: Partial<Draft>) => setDraft((x) => ({ ...x, ...d }));
   const save = useApiMutation({
     mutationFn: async () =>
@@ -292,6 +296,7 @@ function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardra
   return (
     <Dialog
       open
+      unsaved={unsaved}
       busy={save.isPending}
       onOpenChange={(o) => !o && onClose()}
       title={t("org.guardrails.editTitle", "Edit {name}", { name: guardrail.name })}

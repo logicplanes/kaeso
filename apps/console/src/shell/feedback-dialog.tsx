@@ -202,6 +202,7 @@ function FeedbackForm({ open, onClose }: { open: boolean; onClose: () => void })
       onOpenChange={dismiss}
       busy={send.isPending}
       persistent
+      unsaved={!!message.trim()}
       size="md"
       title={title}
       description={t("shell.feedback.description", "Tell Kaeso's maintainers what went wrong or what you'd like; this install sends it to {host}.", { host })}

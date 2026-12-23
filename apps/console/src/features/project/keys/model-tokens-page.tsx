@@ -31,6 +31,7 @@ import { useOrgRights } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { AllowedNetworksSection } from "~/kaeso/allowed-networks-section";
 import { LastUsed } from "~/kaeso/last-used";
@@ -307,6 +308,7 @@ function TokenDialog({
   const [clients, setClients] = useState((token?.clients ?? []).join("\n"));
   const [enabled, setEnabled] = useState(connected && (token?.enabled ?? false));
   const [original] = useState(token);
+  const unsaved = useEdited([name, audience, clients, enabled]);
   const client = useQueryClient();
   const clientIds = clientLines(clients);
   const tooManyClients =
@@ -341,6 +343,7 @@ function TokenDialog({
       open
       busy={save.isPending}
       onOpenChange={(value) => !value && onClose()}
+      unsaved={unsaved}
       size="sm"
       title={token ? t("keys.editToken", "Edit token entry") : t("keys.addToken", "Add token entry")}
       onSubmit={() => ready && save.mutate()}

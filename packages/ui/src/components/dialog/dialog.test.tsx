@@ -45,6 +45,47 @@ describe("Dialog", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+  it("asks before Escape or the close circle loses what was entered, and lets Cancel close at once", async () => {
+    const onOpenChange = vi.fn();
+    const dialog = (unsaved: boolean) => (
+      <Dialog
+        open
+        onOpenChange={onOpenChange}
+        unsaved={unsaved}
+        title="Edit role"
+        footer={
+          <Dialog.Close>
+            <Button>Cancel</Button>
+          </Dialog.Close>
+        }
+      >
+        <input aria-label="Name" />
+      </Dialog>
+    );
+    const { rerender } = render(dialog(true));
+    await frames();
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    expect(screen.getByRole("alertdialog", { name: "Close without saving?" })).toHaveAccessibleDescription("What you entered here is lost.");
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+    await frames();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
+    rerender(dialog(false));
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledTimes(3);
+  });
   it("opens on its first field", async () => {
     render(
       <Dialog defaultOpen title="Rename" footer={<Button variant="primary">Save</Button>}>

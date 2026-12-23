@@ -16,6 +16,7 @@ import { everyProjectRights, useMembership, useOrgRights, useSession } from "~/a
 import { useViewAs, viewAsMember } from "~/auth/view-as";
 import { userStateLabel } from "~/format/labels";
 import { t } from "~/i18n";
+import { useUnsaved } from "~/kaeso/unsaved";
 import { Share, lastDays } from "~/kaeso/share";
 import { common } from "~/i18n/common";
 import { AccessView } from "~/kaeso/access-view";
@@ -60,6 +61,7 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
   const members = useQuery({ ...orgMembersQuery(org), enabled: rights.has("members.view") });
   const groups = useQuery({ ...memberGroupsQuery(org, userId), enabled: rights.has("members.view") });
   const [grant, setGrant] = useState<Grant | null>(null);
+  const unsaved = useUnsaved(!!grant && !!member.data && !sameGrant(grant, asGrant(member.data.grant)), "member");
   const roleBox = useRef<HTMLDivElement | null>(null);
   const refocus = useRef(false);
   const reset = () => {
@@ -123,6 +125,7 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
 
   return (
     <div className="flex flex-col gap-32">
+      {unsaved.confirm}
       <KeyValue
         items={[
           { label: common.email(), value: m.user.email ?? common.none(), ...(m.user.email ? { copy: m.user.email } : {}) },
@@ -289,7 +292,7 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
         <TransferDialog org={org} member={m} open={transferring} onOpenChange={setTransferring} />
       </DialogScope>
       <DialogScope open={removing}>
-        <RemoveDialog org={org} member={m} self={self} onRemoved={onClose} open={removing} onOpenChange={setRemoving} />
+        <RemoveDialog org={org} member={m} self={self} onRemoved={() => unsaved.leave(onClose)} open={removing} onOpenChange={setRemoving} />
       </DialogScope>
     </div>
   );

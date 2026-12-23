@@ -585,6 +585,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
       busy={batch.isPending || addOne.isPending}
       open={open}
       onOpenChange={(o) => !o && close()}
+      unsaved={selected.size > 0 || !!custom.modelId.trim()}
       size="lg"
       layer={view === "search" ? 0 : 1}
       onLayerChange={(l) => l === 0 && setView("search")}

@@ -109,6 +109,7 @@ export interface DialogProps {
   className?: string | undefined;
   inline?: boolean | undefined;
   persistent?: boolean | undefined;
+  unsaved?: boolean | undefined;
 }
 
 function DialogFrame({
@@ -230,8 +231,16 @@ function focusFirstControl(): HTMLElement | true {
   return (frame && initialDialogControl(frame)) ?? open ?? true;
 }
 
+// Dialog.Close around a Cancel button is a choice to leave; the close circle, Escape and a press outside can be a slip.
+function choseToLeave(details: BaseDialog.Root.ChangeEventDetails): boolean {
+  const { reason, event } = details;
+  return reason === "close-press" && !(event.target instanceof Element && event.target.closest("[data-dialog-close]"));
+}
+
 const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref) {
-  const { open, defaultOpen, onOpenChange, trigger, size = "md", anchor = "center", inline, busy, persistent } = props;
+  const { open, defaultOpen, onOpenChange, trigger, size = "md", anchor = "center", inline, busy, persistent, unsaved } = props;
+  const t = useUiText();
+  const [asking, setAsking] = useState(false);
   const focus = useRestoreFocus(open, focusFirstControl);
   const container = usePortalContainer();
   const overSheet = use(OverNonModalSheet);
@@ -243,6 +252,10 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       onOpenChange={(o: boolean, details: BaseDialog.Root.ChangeEventDetails) => {
         if (!o && busy) return details.cancel();
+        if (!o && unsaved && !choseToLeave(details)) {
+          details.cancel();
+          return setAsking(true);
+        }
         onOpenChange?.(o);
       }}
       onOpenChangeComplete={settled}
@@ -266,6 +279,18 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
           </BaseDialog.Popup>
         </BaseDialog.Viewport>
       </BaseDialog.Portal>
+      {unsaved !== undefined && (
+        <AlertDialog
+          open={asking}
+          onOpenChange={setAsking}
+          tone="warning"
+          title={t("dialog.unsavedTitle", "Close without saving?")}
+          description={t("dialog.unsavedHint", "What you entered here is lost.")}
+          confirmLabel={t("dialog.closeWithoutSaving", "Close without saving")}
+          cancelLabel={t("dialog.goBack", "Go back")}
+          onConfirm={() => onOpenChange?.(false)}
+        />
+      )}
     </BaseDialog.Root>
   );
 });

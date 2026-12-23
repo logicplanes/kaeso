@@ -56,6 +56,7 @@ import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
 import { orgLimitCells } from "~/features/org/limits-page";
 import { locale, t, type Locale } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { LoadFailed } from "~/features/org/load-failed";
 import { common } from "~/i18n/common";
 import { Share, lastDays } from "~/kaeso/share";
@@ -513,6 +514,7 @@ function AddLimitDialog({
   const [subject, setSubject] = useState<string | null>(null);
   const [draft, setDraft] = useState<LimitDraft>(copy?.draft ?? newLimit());
   const [more, setMore] = useState<ExtraLimit[]>([]);
+  const unsaved = useEdited([level, subject, draft, more]);
   const free = (o: { value: string }) => !copy?.taken.has(o.value);
 
   const memberOptions = [
@@ -576,6 +578,7 @@ function AddLimitDialog({
     <StepDialog
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       title={copy ? t("limits.copyTitle", "Copy limit") : t("limits.add", "Add limit")}
       submitLabel={t("limits.add", "Add limit")}
       submitting={add.isPending}

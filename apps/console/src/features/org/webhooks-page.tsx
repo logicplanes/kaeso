@@ -32,6 +32,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { joinList } from "~/format/labels";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { kindName } from "~/kaeso/notification-kinds";
 import { usePageCreateAction } from "~/shell/create-action";
@@ -273,6 +274,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
   const [kinds, setKinds] = useState<string[]>(["budget_alerts", "provider_keys"]);
   const [project, setProject] = useState("");
   const [secret, setSecret] = useState<{ name: string; secret: string } | null>(null);
+  const unsaved = useEdited([name, url, format, kinds, project]);
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -298,6 +300,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
   return (
     <StepDialog
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       result={result}
       title={t("org.webhooks.add", "Add webhook")}

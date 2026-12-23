@@ -27,6 +27,7 @@ import { useProjectGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
+import { useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { MemberTokenRequests } from "./member-token-requests";
 import { CreateKeyDialog } from "~/kaeso/create-key-flow";
@@ -69,6 +70,7 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
     member.data ? { kind: "member", id: userId, label: member.data.user.name, href: `/orgs/${org}/projects/${project}/members?member=${userId}` } : null,
   );
   const [grant, setGrant] = useState<Grant | null>(null);
+  const unsaved = useUnsaved(!!grant && !!member.data && !sameGrant(grant, asGrant(member.data.grant)), "member");
   const [removing, setRemoving] = useState(false);
   const [creatingKey, setCreatingKey] = useState(false);
 
@@ -113,6 +115,7 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
 
   return (
     <div className="flex flex-col gap-32">
+      {unsaved.confirm}
       <KeyValue
         items={[
           { label: common.email(), value: m.user.email ?? common.none(), ...(m.user.email ? { copy: m.user.email } : {}) },
@@ -235,7 +238,15 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
         fixedMember={{ id: m.user.id, name: m.user.name }}
       />
       <DialogScope open={removing}>
-        <RemoveMemberDialog org={org} project={project} member={m} self={self} onRemoved={onClose} open={removing} onOpenChange={setRemoving} />
+        <RemoveMemberDialog
+          org={org}
+          project={project}
+          member={m}
+          self={self}
+          onRemoved={() => unsaved.leave(onClose)}
+          open={removing}
+          onOpenChange={setRemoving}
+        />
       </DialogScope>
     </div>
   );
