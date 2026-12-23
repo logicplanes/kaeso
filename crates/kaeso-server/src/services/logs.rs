@@ -1564,19 +1564,19 @@ async fn split_history(
     let part_expires = expires_at
         + time::Duration::try_from(ch_parts::REWRITE_EVERY).unwrap_or(time::Duration::HOUR);
     let mut rows = Vec::new();
-    for (hash, part) in split.parts {
+    for (hash, at) in split.parts {
         let covered = state
             .caches
             .log_parts
             .get(&(caller.project_id, hash))
             .await
             .is_some_and(|w| w.covers(o.started_at, expires_at));
-        if !covered {
+        if !covered && let Some(part) = body.get(at) {
             rows.push(PartRow {
                 org_id: caller.org_id,
                 project_id: caller.project_id,
                 hash,
-                body: part,
+                body: part.to_owned(),
                 first_at: o.started_at,
                 last_at: o.started_at,
                 expires_at: part_expires,

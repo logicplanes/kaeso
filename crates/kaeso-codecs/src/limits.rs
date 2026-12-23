@@ -546,7 +546,8 @@ impl<'de> DeserializeSeed<'de> for Opaque<'_> {
     type Value = ();
 
     fn deserialize<D: serde::Deserializer<'de>>(self, d: D) -> Result<(), D::Error> {
-        if self.kept {
+        // Its text is only needed to count whitespace, and serde_json reads a raw value twice.
+        if self.kept || self.tally.compact {
             return <IgnoredAny as serde::Deserialize<'de>>::deserialize(d).map(|_| ());
         }
         let raw = <&'de RawValue as serde::Deserialize<'de>>::deserialize(d)?;
