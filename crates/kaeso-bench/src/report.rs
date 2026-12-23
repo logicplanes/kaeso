@@ -10,6 +10,7 @@ use crate::streams::Pair;
 #[derive(Serialize)]
 pub(crate) struct Report<'a> {
     pub(crate) kaeso: &'a Build,
+    pub(crate) driver: &'a Build,
     pub(crate) machine: &'a Machine,
     pub(crate) parameters: &'a Plan,
     pub(crate) results: &'a Results,

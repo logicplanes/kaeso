@@ -233,15 +233,8 @@ pub(crate) async fn run(plan: &Plan, install: &mut Install) -> Results {
                 bench.agent().await;
             }
             Scenario::Masking => {
-                let r = crate::masking::run(if plan.smoke { 1 } else { 16 }).await;
-                bench.check(
-                    "masking",
-                    "built-in rules found every planted value",
-                    r.found == r.planted,
-                    format!("{} of {} over {} MB", r.found, r.planted, r.megabytes),
-                );
-                // Its speed goes into the report; the checks are about correctness, never time.
-                bench.results.masking = Some(r);
+                bench.fresh("masking").await;
+                bench.masking().await;
             }
         }
     }
@@ -529,6 +522,27 @@ impl Bench<'_> {
                 back_to_back: large,
             },
         });
+    }
+
+    async fn masking(&mut self) {
+        let megabytes = if self.plan.smoke { 1 } else { 16 };
+        say(&format!(
+            "masking: requests of {megabytes} MB with every built-in rule and without any"
+        ));
+        let name = "built-in rules found every planted value";
+        match crate::masking::run(self.install, megabytes).await {
+            Ok(r) => {
+                self.check(
+                    "masking",
+                    name,
+                    r.found == r.planted,
+                    format!("{} of {} over {} MB", r.found, r.planted, r.megabytes),
+                );
+                // Its speed goes into the report; the checks are about correctness, never time.
+                self.results.masking = Some(r);
+            }
+            Err(e) => self.check("masking", name, false, e.to_string()),
+        }
     }
 
     async fn mock_alone(&mut self, n: usize) -> Profile {
