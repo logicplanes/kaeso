@@ -361,54 +361,6 @@ SiliconFlow 不提供 Responses 或 Token 计数：`/v1/responses` 和 `/v1/mess
 | 采用 OpenAI 错误结构、带 Together AI 自有 `type` 和 `code`（`start_generation_failed`、`model_not_available`）的错误，有时带顶层 `id` | `KppError` | 类别取决于状态码；密钥错误时返回 401 `invalid_api_key`，即 `Authentication`。 |
 | `GET /v1/models`：模型的裸数组，带 `type`、`display_name`、`organization`、`context_length`、`config` 和 `pricing` | `ModelList`、模型 extras | 对含 `/` 的 ID，`GET /v1/models/{model}` 返回 404，因此模型检查依赖模型列表。 |
 
-## Volcengine Ark
-
-来源：方舟的 [Base URL 及鉴权](https://docs.volcengine.com/docs/zh/ark/base-url-and-authentication.md)页面、[Chat API](https://docs.volcengine.com/docs/zh/ark/chat-api.md) 参考（更新于 2026-11-12）、[深度思考](https://docs.volcengine.com/docs/zh/ark/deep-thinking.md)指南、[模型列表](https://docs.volcengine.com/docs/zh/ark/models-api.md)和[错误码](https://docs.volcengine.com/docs/zh/ark/error-codes.md)，阅读于 2026-11-14。未经成功调用测试：`fixtures/openai_chat/providers/volcengine/` 中的回复、流和列表是参考与指南中的示例，一个流发布在另一个项目的 issue 中，密钥错误是在没有有效密钥时实时得到的。Kaeso 的基础 URL 是 `https://ark.cn-beijing.volces.com/api/v3`，使用 `Authorization: Bearer`。
-
-| Volcengine Ark 字段 | KPP | 说明 |
-|---|---|---|
-| `<base>/chat/completions`、`<base>/models` | 服务商的 API 根路径 | 方舟的 API 位于 `/api/v3`，而不是 `/v1`；基础 URL 以此结尾，根路径为空（[API 根路径](#api-根路径)）。 |
-| `thinking: {"type": "enabled" \| "disabled"}` | `reasoning` | `thinking_type()`：模型默认思考，而 `minimal` 会关闭 Seed 的思考，在 DeepSeek V4.1 Flash 上却是 `low`，因此关闭思考只以开关发送。 |
-| `reasoning_effort`（`none` 到 `max`） | `reasoning.effort` | 每个可调节思考的模型都接受全部 7 档取值，并映射到自己的档位。 |
-| `message.reasoning_content`、`delta.reasoning_content` | `Block::Reasoning` | 通过配置的 `reasoning_fields`；助手消息会收回它。 |
-| `message.encrypted_content`、`delta.encrypted_content` | extras 以及推理块的 opaque | `encrypted_reasoning_field`：Chat 应用原样收到并发回；其他应用在自己的推理载体中携带它，Kaeso 把它写回助手消息，这是方舟在多轮工具调用中的要求（`responses/tools-encrypted-content-doc`、`requests/tools-encrypted-content-replay-doc`）。 |
-| `max_completion_tokens`、`max_tokens` | `max_output_tokens` | `max_completion_tokens` 计入思考和回答，最大 65536；在大多数模型上 `max_tokens` 只计回答。按应用的写法发送，Kaeso 自己的上限以 `max_completion_tokens` 发送；服务商设有 `reasoning_beyond_output_limit`。 |
-| 终端用户的 ID | 省略 | 没有 `user` 或 `safety_identifier`（`without_end_user()`）。 |
-| `service_tier`（`auto`、`default`、`fast`、`flex`） | extras | 原样发送；OpenAI 的 `priority` 和 `scale` 被拒绝（`refusing_values`）。 |
-| `web_search_options` | extras | 仅限豆包搜索；`{}` 即开启。`search_context_size` 和 `user_location` 不生效，因此被拒绝。回复带有不含偏移的 `url_citation` 标注和 `usage.tool_usage.web_search`（`responses/web-search-doc`）。 |
-| `seed`、`n`、`metadata`、`store`、`modalities`、`audio`、`prediction`、`prompt_cache_retention`、`functions`、`function_call` | 拒绝 | 不在 schema 中，且方舟没有说明是否拒绝未声明的字段。 |
-| `prompt_cache_key`、`video_url` 部分、`logprobs`、`logit_bias`、`parallel_tool_calls` | 原样发送 | 在 schema 中；推理模型会自行拒绝其中一些。 |
-| 不带 `chatcmpl-` 的 ID、回复中的 `service_tier`、`usage.prompt_tokens_details.audio_tokens` | extras 和原始 usage | 对 Chat 应用往返保留。 |
-| OpenAI 信封中的错误，带方舟的 `code` 和类似 HTTP 的 `type`，消息末尾是请求 ID | `KppError` | 类别由状态码决定：401 表示密钥被拒绝（`errors/recorded-*-api-key`）。 |
-| `GET /models`，带方舟的 `name`、`version`、`domain`、`token_limits`、`modalities` 和 `features`，没有 `owned_by` | `ModelList` | 需要密钥。它列出基础模型版本，不含账户的接入点（`ep-…`），因此列表不完整（`models/list-doc`）。 |
-
-方舟的嵌入只提供 `/embeddings/multimodal`，整段输入只返回一个向量，因此该服务商没有嵌入方言。它的 Responses 和 Anthropic Messages 端点不被使用，也没有 Token 计数。BytePlus ModelArk 在 `https://ark.ap-southeast.bytepluses.com/api/v3` 提供相同的 API，有自己的密钥和模型 ID，通过基础 URL 使用。
-
-### API 根路径
-
-API 不在 `/v1` 下的服务商在 `Provider::api_root` 中指定其 API 根路径：即在每种方言的路径中取代 `/v1` 的部分。网关通过 `EgressCtx::with_api_root` 把它交给编解码器（`pipeline::egress_ctx`，以及用于模型列表和模型检查的 `availability::models_ctx`）。Chat Completions、Responses、Messages 和嵌入把各自的 `/v1/…` 路径放在根路径下，OpenAI 模型列表把 `/v1/models` 发送为 `<root>/models`。`Some("")` 表示基础 URL 本身就止于根路径，例如 Volcengine Ark 的 `…/api/v3`，因此 `/v1/chat/completions` 变为 `/chat/completions`；其他所有服务商为 `None`，保留 `/v1`。密钥的账户范围（例如 Cloudflare AI Gateway 的 `/client/v4/accounts/{account_id}/ai/v1`）在之后应用，并取代该根路径；自定义服务商的基础 URL 自行包含其根路径。由于默认基础 URL 止于根路径，管理员设置的基础 URL 就是文档中的地址本身，例如 BytePlus ModelArk 的地址。
-
-## StepFun
-
-来源：StepFun 的 [Chat Completions 参考](https://platform.stepfun.ai/docs/en/api-reference/chat/chat-completion-create)，其[推理](https://platform.stepfun.ai/docs/en/guides/developer/reasoning)、[提示缓存](https://platform.stepfun.ai/docs/en/guides/developer/prompt-cache)、[工具调用](https://platform.stepfun.ai/docs/en/guides/developer/tool-call)和[视频](https://platform.stepfun.ai/docs/en/guides/developer/video-chat)指南及[错误码](https://platform.stepfun.ai/docs/en/api-reference/error-codes)，以及其中国服务的[参考](https://platform.stepfun.com/docs/zh/api-reference/chat/chat-completion-create)和[错误码](https://platform.stepfun.com/docs/zh/api-reference/error-codes)，2026-11-14 阅读。由于没有可用的密钥：`fixtures/openai_chat/providers/stepfun-ai/` 中的回复和文本流是参考和指南中的示例，带推理的回复和流据参考构建，密钥错误是在没有有效密钥的情况下实时返回的。Kaeso 的基础 URL 为 `https://api.stepfun.ai`（中国服务为 `https://api.stepfun.com`），使用 `Authorization: Bearer`。
-
-| StepFun 字段 | KPP | 说明 |
-|---|---|---|
-| `message.reasoning`、`delta.reasoning`，以及 `reasoning_format: "deepseek-style"` 时的 `reasoning_content` | `Block::Reasoning` | 通过配置的 `reasoning_fields`。中国服务的参考会同时发送两个内容相同的字段：读取第一个，另一个保留为 extra（`responses/both-reasoning-fields-schema`）。 |
-| `reasoning_format`（请求） | extras | 当请求发往其他方言时被拒绝，与其他仅限 Chat 的字段相同。 |
-| 与各项计数并列的 `usage.cached_tokens` | `cache_read_tokens` | 当缺少中国服务参考中列出的 `prompt_tokens_details.cached_tokens` 时读取（`responses/cached-doc`）；`prompt_tokens` 包含缓存的 token。 |
-| `max_completion_tokens`、`developer` 角色 | `max_tokens`、`Role::System` | 参考只有 `max_tokens`，角色为 `system`、`user`、`assistant` 和 `tool`（`max_tokens()`、`system_role()`）。 |
-| `video_url` 部分 | `Block::Video` | `with_video_url()`。 |
-| `user`、`safety_identifier`、Responses 应用的 `prompt_cache_key` | 省略 | 参考没有终端用户或缓存键字段，StepFun 会自行缓存提示（`without_end_user()`、`without_cache_key()`）。 |
-| `stream_options` | 省略 | 每个块都会主动带上累计用量（`without_stream_options()`、`streams/text-doc`）。 |
-| `presence_penalty`、`seed`、`logprobs`、`logit_bias`、`parallel_tool_calls`、`prompt_cache_key`、`store` 以及参考中没有的其他字段 | 拒绝 | 文档没有说明 StepFun 会拒绝还是丢弃未声明的字段，因此配置会在发送前拒绝它们；`parallel_tool_calls: true` 只是允许并行调用，会被省略，`store: false` 这样的[中性值](sampling.md#中性值)和消息中的 `name`（[参与者名称](openai-chat.md#参与者名称)）也一样。StepFun 指南中发送的 `tool_choice` 会照常发送。 |
-| 最后一个块之前的 `finish_reason: ""` 和 `role: ""` | 无 | 与其他服务商一样，按没有值读取。 |
-| 带 `finish_reason: "stop"` 的工具调用 | `StopReason::EndTurn` | 文档中的两个工具调用回复都这样结束（`responses/tools-doc`）。Chat 映射把 `stop` 读作一轮结束，因此 Anthropic 应用会收到带 `stop_reason: "end_turn"` 的 `tool_use` 块。 |
-| 没有 `code` 的 `{"error": {"message", "type"}}` 错误 | `KppError` | 错误类型取决于状态码，StepFun 的标识位于 `type`。中国服务的 429 `project_credit_limit_exceeded` 和 `member_project_credit_limit_exceeded` 属于计费拒绝，而不是速率限制。 |
-| `GET /v1/models` | `ModelList` | 需要密钥，并同时列出对话模型和语音模型（`models/list-doc`），因此模型检查能发现错误的密钥。 |
-
-StepFun 的 Anthropic Messages 端点、Responses API 和 Token 计数（`/v1/token/count`）不被使用：所有应用都通过 Chat Completions 访问 StepFun，Kaeso 自行估算 Token 计数。`input_audio` 接受不带 `format` 的 data URL，用于 KPMR 未收录的 StepFun 音频对话模型；它的语音合成、转写和实时 API 也不被使用。
-
 ## Tencent TokenHub
 
 来源：TokenHub 的 [API 使用说明](https://cloud.tencent.com/document/product/1823/130078)、[Chat Completions 字段说明](https://cloud.tencent.com/document/product/1823/135872)、[深度思考](https://cloud.tencent.com/document/product/1823/131208)、[混元调用指南](https://cloud.tencent.com/document/product/1823/132252)、[错误码](https://cloud.tencent.com/document/product/1823/131595)和[模型列表](https://cloud.tencent.com/document/product/1823/130051)页面，2026-11-14 阅读。由于没有可用的密钥：`fixtures/openai_chat/providers/tencent-tokenhub/` 中的回复和流是混元调用指南的示例，另一个项目 issue 中发布的真实流的两个分块与指南中的流一致，密钥错误是在没有有效密钥的情况下实时返回的。所有路径都位于主机的 `/v1` 下，因此 Kaeso 的基础 URL 为 `https://tokenhub.tencentmaas.com`（广州），使用 `Authorization: Bearer`；其他地域和腾讯云国际站是其他主机，各有自己的密钥。
@@ -464,3 +416,7 @@ Venice 的 Responses API 处于测试阶段，未被使用：Responses 和 Messa
 | `logprobs`、`top_logprobs`、`logit_bias`、`store`、`service_tier`、`prompt_cache_key`、`prompt_cache_retention`、`verbosity`、`modalities`、`audio`、`prediction`、`web_search_options`、`functions`、`function_call` | 拒绝 | 不在参考文档中，且千帆没有说明是否拒绝未声明的字段。 |
 | OpenAI 格式的错误，带千帆的 `code`；BCE 网关错误为 `{"requestId", "code", "message"}` | `KppError` | `tokens_too_long` 和 `characters_too_long` 为上下文过长，`account_overdue` 为计费错误，`model_offline` 为未找到。错误的密钥在聊天时得到 401 `invalid_iam_token`，在模型列表上得到 429 `OverRateLimit`（`errors/recorded-*`）。 |
 | `GET /models`，带千帆的 `status`、`pricing`、`features` 和 `endpoints` | `ModelList` | 需要密钥；不完整，已部署的服务不在其中（`models/list-doc`）。 |
+
+## API 根路径
+
+API 不在 `/v1` 下的服务商在 `Provider::api_root` 中指定其 API 根路径：即在每种方言的路径中取代 `/v1` 的部分。网关通过 `EgressCtx::with_api_root` 把它交给编解码器（`pipeline::egress_ctx`，以及用于模型列表和模型检查的 `availability::models_ctx`）。Chat Completions、Responses、Messages 和嵌入把各自的 `/v1/…` 路径放在根路径下，OpenAI 模型列表把 `/v1/models` 发送为 `<root>/models`。`Some("")` 表示基础 URL 本身就止于根路径，例如 Volcengine Ark 的 `…/api/v3`，因此 `/v1/chat/completions` 变为 `/chat/completions`；其他所有服务商为 `None`，保留 `/v1`。密钥的账户范围（例如 Cloudflare AI Gateway 的 `/client/v4/accounts/{account_id}/ai/v1`）在之后应用，并取代该根路径；自定义服务商的基础 URL 自行包含其根路径。由于默认基础 URL 止于根路径，管理员设置的基础 URL 就是文档中的地址本身，例如 BytePlus ModelArk 的地址。
