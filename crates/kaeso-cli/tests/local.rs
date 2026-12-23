@@ -1115,8 +1115,7 @@ async fn a_taken_port_a_full_disk_and_an_unhealthy_service_each_say_what_to_do()
 // What Docker lists at each step of a slow start. The next one comes once kaeso has looked twice.
 fn slowly(steps: &[&str]) -> String {
     let mut script = String::from(
-        "looked() { grep -c 'format.*com.docker.compose.oneoff' \"$state/calls\"; }\n\
-         [ \"$*\" != \"${*#compose up}\" ] || return 0\n",
+        "looked() { grep -c 'format.*com.docker.compose.oneoff' \"$state/calls\"; }\n",
     );
     for step in steps {
         let mut listing = String::new();
