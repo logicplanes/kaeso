@@ -312,7 +312,7 @@ pub fn stream_encoder(
 /// ([`should_retry`](crate::should_retry)).
 pub fn encode_error(dialect: DialectId, err: &KppError) -> EncodedError {
     let mut encoded = dispatch!(dialect, encode_error(err)).unwrap_or_else(|_| no_codec_error(err));
-    crate::codec::push_should_retry(&mut encoded, err);
+    crate::codec::finish_error(&mut encoded, err);
     encoded
 }
 
@@ -325,7 +325,7 @@ pub fn encode_error_for_request(
 ) -> EncodedError {
     let mut encoded = dispatch!(dialect, encode_error_for_request(err, request_id))
         .unwrap_or_else(|_| no_codec_error(err));
-    crate::codec::push_should_retry(&mut encoded, err);
+    crate::codec::finish_error(&mut encoded, err);
     encoded
 }
 
@@ -342,7 +342,7 @@ pub fn encode_error_for_reader(
             if crate::openai_responses::error::is_final_own_refusal(err) =>
         {
             let mut encoded = crate::openai_responses::error::encode_spend_limit(err);
-            crate::codec::push_should_retry(&mut encoded, err);
+            crate::codec::finish_error(&mut encoded, err);
             encoded
         }
         (_, _, Some(id)) => encode_error_for_request(dialect, err, id),

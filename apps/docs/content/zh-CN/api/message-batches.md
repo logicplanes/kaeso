@@ -94,7 +94,7 @@ if (batch.processing_status === "ended") {
 
 批处理有自己的 Kaeso ID（`msgbatch_…`）。其 `results_url` 指向本安装自己的地址（`public_url`），从不指向 Anthropic。它只响应创建它的项目的密钥；对其他密钥而言它不存在。它保存在 Anthropic 处、创建它的服务商密钥之下：一旦项目改用 Anthropic 的其他密钥，Kaeso 就无法再访问它。
 
-Kaeso 不保留结果的副本。应用每次请求时，Kaeso 都从 Anthropic 流式读取结果，并在每行到达时重新写出；Anthropic 会在批处理创建后保留结果 29 天。删除批处理会同时删除 Anthropic 处的结果，因此 Kaeso 只删除已结束的批处理，并且先记录其结果。请先取消正在运行的批处理。
+Kaeso 不保留结果的副本。应用每次请求时，Kaeso 都从 Anthropic 流式读取结果，并在每行到达时重新写出；Anthropic 会在批处理创建后保留结果 29 天。删除批处理会同时删除 Anthropic 处的结果，因此 Kaeso 只删除已结束的批处理，并且先记录其结果。仍在记录时，该调用会得到 409 `conflict_error`，Anthropic SDK 会自行重试。请先取消正在运行的批处理。
 
 ## Kaeso 检查什么
 

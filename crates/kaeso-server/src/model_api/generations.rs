@@ -377,6 +377,7 @@ fn replaced_key() -> KppError {
         "The provider key that started this image was replaced, so Kaeso can't reach it.",
     )
     .with_param("generation_id")
+    .with_retry(kaeso_kpp::Retry::Futile)
 }
 
 // An app asking about a generation spends the provider's quota with the org's key, so it counts

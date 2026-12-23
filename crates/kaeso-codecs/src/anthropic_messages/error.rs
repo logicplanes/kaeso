@@ -288,7 +288,11 @@ fn details(err: &KppError) -> Option<Value> {
 }
 
 fn error_object(err: &KppError) -> ErrorObjectW {
-    let (_, ty) = wire_for_kind(&err.kind);
+    let ty = if crate::codec::is_own_conflict(err) {
+        "conflict_error"
+    } else {
+        wire_for_kind(&err.kind).1
+    };
     let message =
         if err.kind == ErrorKind::ContextTooLong && !err.message.starts_with(CONTEXT_TOO_LONG) {
             format!("{CONTEXT_TOO_LONG}: {}", err.message)

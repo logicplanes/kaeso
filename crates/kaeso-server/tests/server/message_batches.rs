@@ -8,6 +8,7 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use common::v1::{Answer, Capture, Env};
+use kaeso_core::clock::Clock;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -710,6 +711,39 @@ async fn a_message_batch_is_deleted_once_it_has_ended_and_its_results_are_record
     assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
     let r = send(&env, &env.key, "DELETE", &path, None).await;
     assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
+}
+
+#[tokio::test]
+async fn a_message_batch_still_being_recorded_is_deleted_on_a_later_try() {
+    let env = env().await;
+    let id = created(&env, vec![request("busy-1", MODEL, "Hi")]).await;
+    let path = format!("/v1/messages/batches/{id}");
+    let now = env.app.clock.now();
+    assert!(
+        kaeso_store::pg::batches::lease_settling(
+            &env.app.state.pg,
+            uuid_of(&id),
+            now,
+            now + time::Duration::minutes(5),
+        )
+        .await
+        .unwrap()
+    );
+
+    let busy = send(&env, &env.key, "DELETE", &path, None).await;
+    assert_eq!(busy.status, StatusCode::CONFLICT, "{}", busy.text());
+    assert_eq!(busy.json()["error"]["type"], "conflict_error");
+    assert!(
+        busy.header("x-should-retry").is_none(),
+        "clients retry a 409 by themselves"
+    );
+
+    kaeso_store::pg::batches::hold_settling(&env.app.state.pg, uuid_of(&id), now)
+        .await
+        .unwrap();
+    let r = send(&env, &env.key, "DELETE", &path, None).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(recorded(&env, "busy-").await.len(), 1);
 }
 
 #[tokio::test]
