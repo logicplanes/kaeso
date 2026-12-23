@@ -28,7 +28,8 @@ async fn answering(answer: impl Fn(usize, &str) -> Said + Send + Sync + 'static)
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
-        for n in 0.. {
+        let mut n = 0;
+        loop {
             let (mut socket, _) = listener.accept().await.unwrap();
             let mut request = vec![0; 16 * 1024];
             let read = socket.read(&mut request).await.unwrap();
@@ -43,6 +44,7 @@ async fn answering(answer: impl Fn(usize, &str) -> Said + Send + Sync + 'static)
                 body.len()
             );
             let _ = socket.write_all(answer.as_bytes()).await;
+            n += 1;
         }
     });
     let url = format!("http://kaeso:{PASSWORD}@127.0.0.1:{port}");
