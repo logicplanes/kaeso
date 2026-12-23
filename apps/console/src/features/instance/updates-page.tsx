@@ -217,7 +217,7 @@ function manualReason(u: UpdatesView, version: string): string {
 }
 
 const INSTALLER = "curl -fsSL https://kaeso.app/install.sh | sh";
-const TURN_ON_UPDATER = INSTALLER;
+const TURN_ON_UPDATER = `${INSTALLER} -s -- --updater`;
 const START_UPDATER = "docker compose up -d --wait";
 const HELM_CHART = "oci://ghcr.io/logicplanes/charts/kaeso";
 

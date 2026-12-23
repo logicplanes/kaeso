@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use kaeso_update::Version;
 use kaeso_update::protocol::{RECORD_DIR, RECORD_FILE, RUNNER_LABEL};
 use serde_json::{Value, json};
 
@@ -72,6 +73,13 @@ impl Job {
             && (self.set_aside || !matches!(self.state.as_str(), "failed" | "rolled_back"))
             && !self.keeps_data
             && !self.whole
+    }
+
+    // It installed that release and ended before it wrote compose.yaml.
+    pub(super) fn never_wrote(&self, release: &Version) -> bool {
+        self.to == release.to_string()
+            && !self.whole
+            && (self.set_aside || !matches!(self.state.as_str(), "failed" | "rolled_back"))
     }
 
     // Once the record says that the update has ended, only the updater itself is left.

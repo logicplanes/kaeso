@@ -175,7 +175,7 @@ fn manifest(version: &str, manual: bool) -> String {
         .collect();
     let digest = format!("sha256:{}", "a".repeat(64));
     let migration = match version {
-        "1.3.0" | "1.3.5" => "20260101000000_first",
+        "1.3.0" | "1.3.1" | "1.3.5" => "20260101000000_first",
         _ => "20260201000000_second",
     };
     json!({
@@ -187,7 +187,7 @@ fn manifest(version: &str, manual: bool) -> String {
             "updater": { "name": "ghcr.io/logicplanes/kaeso-updater", "digest": digest },
         },
         "compose": { "name": "compose.yaml", "sha256": hash },
-        "migrations": { "postgres": migration, "clickhouse": if version == "1.3.0" { "0001_first" } else { "0002_second" } },
+        "migrations": { "postgres": migration, "clickhouse": if matches!(version, "1.3.0" | "1.3.1") { "0001_first" } else { "0002_second" } },
     })
     .to_string()
 }
@@ -201,6 +201,7 @@ async fn releases() -> String {
         ("/download/v1.4.0", "1.4.0", false),
         ("/download/v1.3.0", "1.3.0", false),
         ("/download/v1.3.5", "1.3.5", false),
+        ("/download/v1.3.1", "1.3.1", false),
         ("/download/v2.0.0", "2.0.0", true),
     ] {
         let (release, file) = (manifest(version, manual), compose(version));
@@ -1994,6 +1995,105 @@ mod after_an_update_that_migrated {
                 machine.file("local", "compose.yaml.previous"),
                 compose("1.3.0")
             );
+        }
+    }
+
+    // compose.yaml names 1.3.0 again, and the gateway of `runs` still does, whose update ended
+    // well.
+    async fn put_back(name: &str, runs: &str) -> Machine {
+        let machine = gone_on(name, HEALTHY).await;
+        std::fs::remove_file(machine.fake.join("migrated")).unwrap();
+        machine.set("running-kaeso-local", &format!("{runs}\n"));
+        machine.set(
+            "job.json",
+            &record("succeeded", "online").replace("1.4.0", runs),
+        );
+        machine
+    }
+
+    #[tokio::test]
+    async fn an_older_compose_yaml_is_started_when_no_migration_lies_between() {
+        for args in [&["up"][..], &["restart"]] {
+            let machine = put_back(&format!("back-{}", args[0]), "1.3.1").await;
+            let ran = machine.run(args).await;
+            assert_eq!(ran.code, 0, "{}", ran.err);
+            assert!(!ran.err.contains("can't take over its data"), "{}", ran.err);
+            assert!(
+                ran.err.contains("Kaeso \"local\" runs 1.3.1, but its compose.yaml names 1.3.0. Its data still fits 1.3.0, so it goes back to 1.3.0. To return to 1.3.1, run `kaeso update -i local --version 1.3.1`.\n"),
+                "{}",
+                ran.err
+            );
+            assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
+            assert_eq!(
+                std::fs::read_to_string(machine.fake.join("running-kaeso-local")).unwrap(),
+                "1.3.0\n"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn an_older_compose_yaml_never_starts_on_a_migrated_database() {
+        let machine = put_back("back-postgres", "1.4.0").await;
+        machine.set("migrated", MIGRATED);
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(ran.err.contains(ON), "{}", ran.err);
+        assert!(!started_1_3_0(&machine));
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
+
+        let machine = put_back("back-clickhouse", "1.3.5").await;
+        machine.set("clickhouse", "2\n");
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.err.contains(&ON.replace("1.4.0", "1.3.5")),
+            "{}",
+            ran.err
+        );
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.5"));
+    }
+
+    #[tokio::test]
+    async fn going_on_says_only_what_is_known() {
+        let unsure = |runs: &str| {
+            format!(
+                "Kaeso \"local\" runs {runs}, but its compose.yaml names 1.3.0. It isn't certain that 1.3.0 can still use its data, so it goes on with {runs}.\n"
+            )
+        };
+        let machine = put_back("unsure-database", "1.3.1").await;
+        machine.set("no-database", "");
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(ran.err.contains(&unsure("1.3.1")), "{}", ran.err);
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.1"));
+
+        // It may be migrating right now.
+        let machine = put_back("unsure-starting", "1.4.0").await;
+        machine.set("by-updater", "running\tUp 3 seconds (health: starting)");
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(ran.err.contains(&unsure("1.4.0")), "{}", ran.err);
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
+    }
+
+    #[tokio::test]
+    async fn an_update_that_never_wrote_compose_yaml_is_no_way_back() {
+        let unwritten = record("succeeded", "online")
+            .replace("\"reason\":null", "\"reason\":\"compose_unwritable\"");
+        for (name, job) in [
+            ("unwritten", unwritten),
+            ("broke-off", record("rollback_failed", "online")),
+        ] {
+            let machine = put_back(name, "1.3.1").await;
+            machine.set("job.json", &job.replace("1.4.0", "1.3.1"));
+            let ran = machine.run(&["up"]).await;
+            assert_eq!(ran.code, 0, "{}", ran.err);
+            assert!(
+                ran.err.contains("The update of Kaeso \"local\" to 1.3.1 didn't get into its compose.yaml, which still names 1.3.0, so it goes on with 1.3.1.\n"),
+                "{}",
+                ran.err
+            );
+            assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.1"));
         }
     }
 

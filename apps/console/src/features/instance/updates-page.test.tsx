@@ -702,7 +702,7 @@ describe("instance updates page", () => {
     await renderApp(PATH);
     expect(await screen.findByText("The updater is off; run the installer again to turn it on.")).toBeInTheDocument();
     expect(screen.getByText("Turn the updater on, in the install's folder")).toBeInTheDocument();
-    expect(document.body.textContent).toContain("curl -fsSL https://kaeso.app/install.sh | sh");
+    expect(document.body.textContent).toContain("curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater");
     expect(screen.getByRole("link", { name: /How the updater works/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/upgrades#the-updater");
     expect(screen.queryByText(/releases\/download/)).not.toBeInTheDocument();
   });
