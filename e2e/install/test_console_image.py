@@ -184,6 +184,19 @@ def test_with_search_engines_on_only_the_sign_in_page_and_what_draws_it_may_be_i
         assert httpx.get(f"{url}{SHARE}", timeout=5).text == page(NOINDEX, "share.html"), "a shared link is never indexed"
 
 
+def test_a_missing_file_carries_the_security_headers_and_stays_out_of_caches(image):
+    names = ["content-security-policy", "x-content-type-options", "x-frame-options", "referrer-policy", "permissions-policy"]
+    names += ["cross-origin-opener-policy", "cross-origin-resource-policy"]
+    with console(image) as url:
+        there = httpx.get(f"{url}/assets/index-a1b2c3d4.js", timeout=5)
+        missing = httpx.get(f"{url}/assets/index-00000000.js", timeout=5)
+        assert (there.status_code, missing.status_code) == (200, 404)
+        assert all(name in there.headers for name in names), there.headers
+        assert {name: missing.headers.get(name) for name in names} == {name: there.headers[name] for name in names}
+        assert there.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert missing.headers["cache-control"] == "no-store", "it may exist a moment later, while the console is being updated"
+
+
 def test_the_console_stops_with_a_message_when_kaeso_search_engines_isnt_true_or_false(image):
     run = subprocess.run(["docker", "run", "--rm", "-e", "KAESO_SEARCH_ENGINES=sometimes", image], capture_output=True, text=True, timeout=60)
     assert run.returncode == 1
