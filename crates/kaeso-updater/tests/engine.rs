@@ -1056,7 +1056,7 @@ async fn attestations_github_does_not_hand_out_are_no_bad_signature() {
             let world = World::new(&name, Daemon::install(), verifier).await;
             let job = update(&world, TO).await;
             assert_eq!(job.state, JobState::Failed, "{name}: {job:?}");
-            assert_eq!(job.reason, Some(reason), "{name}: {job:?}");
+            assert_eq!(job.why(), Some(reason), "{name}: {job:?}");
             assert_eq!(job.detail.as_deref(), Some(says), "{name}");
             assert!(world.calls("POST images/create").is_empty(), "{name}");
             assert!(world.calls("POST containers/").is_empty(), "{name}");
@@ -1064,24 +1064,61 @@ async fn attestations_github_does_not_hand_out_are_no_bad_signature() {
     }
 }
 
+// The install's compose.yaml is compared with the running release's own. When GitHub doesn't hand that out, nothing is
+// known about the file, so nobody is told to change it.
 #[tokio::test]
-async fn github_s_limit_is_said_while_the_running_releases_compose_file_is_checked_too() {
-    let verifier = Verifier {
-        fails_after: Some((1, used_up)),
-        ..Verifier::default()
-    };
-    let world = World::with(
-        fresh("limited-compose"),
-        Daemon::install(),
-        changing_releases(FROM_MIGRATIONS),
-        verifier,
-    )
-    .await;
-    let job = update(&world, TO).await;
-    assert_eq!(job.state, JobState::Failed, "{job:?}");
-    assert_eq!(job.reason, Some(Reason::RateLimited), "{job:?}");
-    assert_eq!(world.compose(), compose_text(FROM));
-    assert!(world.ran().is_empty());
+async fn a_running_release_github_does_not_hand_out_says_nothing_about_the_compose_file() {
+    type Error = fn() -> VerifyError;
+    let cases: [(Error, Reason); 2] = [
+        (used_up, Reason::RateLimited),
+        (no_answer, Reason::ManifestUnavailable),
+    ];
+    for (error, reason) in cases {
+        let verifier = Verifier {
+            fails_after: Some((1, error)),
+            ..Verifier::default()
+        };
+        let world = World::with(
+            fresh(&format!("unanswered-compose-{reason:?}")),
+            Daemon::install(),
+            changing_releases(FROM_MIGRATIONS),
+            verifier,
+        )
+        .await;
+        let job = update(&world, TO).await;
+        assert_eq!(job.state, JobState::Failed, "{job:?}");
+        assert_eq!(job.why(), Some(reason), "{job:?}");
+        assert_eq!(world.compose(), compose_text(FROM));
+        assert!(world.ran().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn an_image_the_registry_does_not_hand_out_is_a_failed_download_and_another_one_is_refused() {
+    let cases = [
+        (Index::Missing, Reason::PullFailed, "answered 503"),
+        (
+            Index::Another,
+            Reason::Unverified,
+            "does not match its digest",
+        ),
+    ];
+    for (index, reason, says) in cases {
+        let mut releases = Releases::standard();
+        releases.index = index;
+        let world = World::with(
+            fresh(&format!("registry-{reason:?}")),
+            Daemon::install(),
+            releases,
+            Verifier::default(),
+        )
+        .await;
+        let job = update(&world, TO).await;
+        assert_eq!(job.state, JobState::Failed, "{job:?}");
+        assert_eq!(job.why(), Some(reason), "{job:?}");
+        assert!(job.detail.as_deref().unwrap().contains(says), "{job:?}");
+        assert!(world.calls("POST images/create").is_empty());
+    }
 }
 
 #[tokio::test]
@@ -1402,6 +1439,7 @@ fn interrupted(step: Step, switched: Vec<Switched>) -> Saved {
         state: JobState::Running,
         step,
         reason: None,
+        rate_limited: false,
         detail: None,
         started_at: time::OffsetDateTime::UNIX_EPOCH,
         finished_at: None,

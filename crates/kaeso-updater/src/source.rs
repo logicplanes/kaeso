@@ -57,6 +57,20 @@ pub enum SourceError {
     Unreadable(String),
 }
 
+/// GitHub's list of attestations, each with its bundle; `lacks` says why one couldn't be fetched.
+#[derive(Debug)]
+pub struct Attestations {
+    pub list: Vec<u8>,
+    pub lacks: Option<String>,
+}
+
+impl Attestations {
+    fn any(&self) -> bool {
+        serde_json::from_slice::<Value>(&self.list)
+            .is_ok_and(|doc| attestations_of(&doc).any(has_bundle))
+    }
+}
+
 fn attestations_of(doc: &Value) -> impl Iterator<Item = &Value> {
     doc.get("attestations")
         .and_then(Value::as_array)
@@ -64,14 +78,20 @@ fn attestations_of(doc: &Value) -> impl Iterator<Item = &Value> {
         .flatten()
 }
 
+fn complete(list: &[u8]) -> bool {
+    serde_json::from_slice::<Value>(list).is_ok_and(|doc| attestations_of(&doc).all(has_bundle))
+}
+
 fn has_bundle(attestation: &Value) -> bool {
     attestation.get("bundle").is_some_and(|b| !b.is_null())
 }
 
 // "sha256:…" alone would be read as an absolute URL with the scheme `sha256`, so the
-// digest joins as a relative path.
+// digest joins as a relative path. GitHub also attests every release itself, which says nothing about the workflow.
 fn attestations_url(endpoints: &Endpoints, sha256: &str) -> Result<Url, url::ParseError> {
-    endpoints.attestations.join(&format!("./sha256:{sha256}"))
+    endpoints
+        .attestations
+        .join(&format!("./sha256:{sha256}?predicate_type=provenance"))
 }
 
 struct Answer {
@@ -98,12 +118,12 @@ fn limit(status: StatusCode, headers: &HeaderMap, now: OffsetDateTime) -> Option
 }
 
 // As GitHub stores them: JSON in Snappy's block format, whose first bytes name its size.
-fn unpack(packed: &[u8]) -> Option<Value> {
-    if snap::raw::decompress_len(packed).ok()? > MAX_BUNDLE {
+fn unpack(packed: &[u8], max: usize) -> Option<(Value, usize)> {
+    if snap::raw::decompress_len(packed).ok()? > max {
         return None;
     }
     let bundle = snap::raw::Decoder::new().decompress_vec(packed).ok()?;
-    serde_json::from_slice(&bundle).ok()
+    Some((serde_json::from_slice(&bundle).ok()?, bundle.len()))
 }
 
 #[derive(Clone, Debug)]
@@ -200,29 +220,25 @@ impl Source {
         Ok(body)
     }
 
-    pub async fn attestations(&self, sha256: &str) -> Result<Vec<u8>, VerifyError> {
+    pub async fn attestations(&self, sha256: &str) -> Result<Attestations, VerifyError> {
         let what = format!("sha256:{sha256}");
         let list = self
             .attestation_list(&what, sha256, API_VERSION, "application/vnd.github+json")
             .await?;
-        let why = match self.with_bundles(&what, &list).await {
-            Ok(list) => return Ok(list),
-            Err(e) => e,
+        let found = self.with_bundles(&what, list).await;
+        let Some(why) = &found.lacks else {
+            return Ok(found);
         };
         tracing::warn!(error = %why, "asking GitHub for the attestations with their bundles in the answer");
         // GitHub's caches keep an answer for a minute by its Accept header but not by the version, so the same header could
         // bring the first list again.
-        let list = self
+        let older = self
             .attestation_list(&what, sha256, API_VERSION_WITH_BUNDLES, "application/json")
             .await;
-        let complete = |list: &[u8]| {
-            serde_json::from_slice::<Value>(list)
-                .is_ok_and(|doc| attestations_of(&doc).all(has_bundle))
-        };
-        match list {
-            Ok(list) if complete(&list) => Ok(list),
-            Err(e @ VerifyError::Limited(_)) => Err(e),
-            _ => Err(VerifyError::Fetch(what, why.to_string())),
+        match older {
+            Ok(list) if complete(&list) => Ok(Attestations { list, lacks: None }),
+            Err(e @ VerifyError::Limited(_)) if !found.any() => Err(e),
+            _ => Ok(found),
         }
     }
 
@@ -252,16 +268,18 @@ impl Source {
         }
     }
 
-    /// The list with every bundle in it, fetched from where the list says GitHub keeps it.
-    async fn with_bundles(&self, what: &str, list: &[u8]) -> Result<Vec<u8>, SourceError> {
+    /// The list with every bundle in it that could be fetched from where the list says GitHub keeps it.
+    async fn with_bundles(&self, what: &str, list: Vec<u8>) -> Attestations {
+        let mut lacks = None;
         // What doesn't parse, or names no bundle, is refused where the attestations are checked.
-        let Ok(mut doc) = serde_json::from_slice::<Value>(list) else {
-            return Ok(list.to_vec());
+        let Ok(mut doc) = serde_json::from_slice::<Value>(&list) else {
+            return Attestations { list, lacks };
         };
         let Some(attestations) = doc.get_mut("attestations").and_then(Value::as_array_mut) else {
-            return Ok(list.to_vec());
+            return Attestations { list, lacks };
         };
         attestations.truncate(MAX_BUNDLES);
+        let mut left = MAX_ATTESTATIONS;
         for attestation in attestations {
             if has_bundle(attestation) {
                 continue;
@@ -272,13 +290,26 @@ impl Source {
             let Some(url) = attestation.get("bundle_url").and_then(Value::as_str) else {
                 continue;
             };
-            let bundle = self.bundle(what, url).await?;
-            attestation.insert("bundle".into(), bundle);
+            match self.bundle(what, url, left.min(MAX_BUNDLE)).await {
+                Ok((bundle, size)) => {
+                    left -= size;
+                    attestation.insert("bundle".into(), bundle);
+                }
+                Err(e) => lacks = Some(e.to_string()),
+            }
         }
-        serde_json::to_vec(&doc).map_err(|_| SourceError::Unreadable(what.to_owned()))
+        Attestations {
+            list: serde_json::to_vec(&doc).unwrap_or(list),
+            lacks,
+        }
     }
 
-    async fn bundle(&self, what: &str, url: &str) -> Result<Value, SourceError> {
+    async fn bundle(
+        &self,
+        what: &str,
+        url: &str,
+        max: usize,
+    ) -> Result<(Value, usize), SourceError> {
         // The address carries a signature that opens the file, so errors name only its host.
         let url = Url::parse(url)
             .ok()
@@ -288,11 +319,11 @@ impl Source {
             "the attestation bundle of {what} on {}",
             url.host_str().unwrap_or("no host")
         );
-        let answer = self.get(&name, self.http.get(url), MAX_BUNDLE).await?;
+        let answer = self.get(&name, self.http.get(url), max).await?;
         if !answer.status.is_success() {
             return Err(SourceError::Status(name, answer.status.as_u16()));
         }
-        unpack(&answer.body).ok_or(SourceError::Unreadable(name))
+        unpack(&answer.body, max).ok_or(SourceError::Unreadable(name))
     }
 
     pub async fn index(&self, image: &Image) -> Result<Vec<u8>, SourceError> {
@@ -355,7 +386,7 @@ mod tests {
         let url = attestations_url(&Endpoints::github().unwrap(), "ebafa65").unwrap();
         assert_eq!(
             url.as_str(),
-            "https://api.github.com/repos/logicplanes/kaeso/attestations/sha256:ebafa65"
+            "https://api.github.com/repos/logicplanes/kaeso/attestations/sha256:ebafa65?predicate_type=provenance"
         );
         let joined = Endpoints::github()
             .unwrap()

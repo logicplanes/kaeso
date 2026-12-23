@@ -93,12 +93,41 @@ pub struct Job {
     pub to: String,
     pub state: JobState,
     pub step: Step,
+    #[serde(default, deserialize_with = "known")]
     pub reason: Option<Reason>,
+    /// Set beside `manifest_unavailable`: a gateway up to 0.10.7 reads no answer that names a reason it doesn't know.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rate_limited: bool,
     pub detail: Option<String>,
     #[serde(with = "time::serde::rfc3339")]
     pub started_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339::option")]
     pub finished_at: Option<OffsetDateTime>,
+}
+
+// The updater can be newer than the gateway that asks it; a reason only it knows still has its detail.
+fn known<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Reason>, D::Error> {
+    let reason = Option::<String>::deserialize(d)?;
+    Ok(reason.as_deref().and_then(Reason::parse))
+}
+
+impl Job {
+    pub fn ended_for(&mut self, reason: Reason) {
+        self.rate_limited = reason == Reason::RateLimited;
+        self.reason = Some(if self.rate_limited {
+            Reason::ManifestUnavailable
+        } else {
+            reason
+        });
+    }
+
+    pub fn why(&self) -> Option<Reason> {
+        if self.rate_limited {
+            Some(Reason::RateLimited)
+        } else {
+            self.reason
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -165,14 +194,31 @@ mod tests {
             state: JobState::Running,
             step: Step::Verifying,
             reason: None,
+            rate_limited: false,
             detail: None,
             started_at: OffsetDateTime::from_unix_timestamp(1_792_193_616).unwrap(),
             finished_at: None,
         };
-        let value = serde_json::to_value(&job).unwrap();
+        let mut value = serde_json::to_value(&job).unwrap();
         assert_eq!(value["step"], "verifying");
         assert_eq!(value["started_at"], "2026-10-16T23:33:36Z");
-        assert_eq!(serde_json::from_value::<Job>(value).unwrap(), job);
+        assert_eq!(value.get("rate_limited"), None);
+        assert_eq!(serde_json::from_value::<Job>(value.clone()).unwrap(), job);
+
+        let mut limited = job.clone();
+        limited.ended_for(Reason::RateLimited);
+        let sent = serde_json::to_value(&limited).unwrap();
+        assert_eq!(
+            sent["reason"], "manifest_unavailable",
+            "every gateway knows it"
+        );
+        let read: Job = serde_json::from_value(sent).unwrap();
+        assert_eq!(read.why(), Some(Reason::RateLimited));
+        limited.ended_for(Reason::Unverified);
+        assert_eq!(limited.why(), Some(Reason::Unverified));
+
+        value["reason"] = "gremlins".into();
+        assert_eq!(serde_json::from_value::<Job>(value).unwrap().why(), None);
     }
 
     #[test]

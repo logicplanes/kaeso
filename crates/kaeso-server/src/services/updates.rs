@@ -1060,7 +1060,7 @@ pub async fn reconcile(state: &AppState, job: JobRow) -> Result<JobRow, StoreErr
                 &Outcome {
                     state: remote.state,
                     step: remote.step.as_str(),
-                    reason: remote.reason,
+                    reason: remote.why(),
                     detail: remote.detail.as_deref(),
                 },
             )

@@ -60,6 +60,8 @@ struct Failure {
     detail: String,
     // Another command took the new container away.
     removed: bool,
+    // What it needed couldn't be downloaded, so nothing is known about it.
+    unanswered: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +83,21 @@ fn fail(reason: Reason, detail: impl std::fmt::Display) -> Failure {
         reason,
         detail: detail.to_string(),
         removed: false,
+        unanswered: false,
+    }
+}
+
+fn unanswered(reason: Reason, detail: impl std::fmt::Display) -> Failure {
+    Failure {
+        unanswered: true,
+        ..fail(reason, detail)
+    }
+}
+
+fn not_fetched(e: SourceError) -> Failure {
+    match e {
+        SourceError::Status(_, 404) => fail(Reason::ManifestUnavailable, e),
+        _ => unanswered(Reason::ManifestUnavailable, e),
     }
 }
 
@@ -244,6 +261,7 @@ impl Engine {
                 state: JobState::Running,
                 step: Step::Verifying,
                 reason: None,
+                rate_limited: false,
                 detail: None,
                 started_at: OffsetDateTime::now_utc(),
                 finished_at: None,
@@ -307,7 +325,7 @@ impl Engine {
             s.job.state = state;
             s.job.finished_at = Some(OffsetDateTime::now_utc());
             if let Some(f) = &failure {
-                s.job.reason = Some(f.reason);
+                s.job.ended_for(f.reason);
                 s.job.detail = Some(f.detail.clone());
             }
         });
@@ -872,13 +890,10 @@ impl Engine {
                 commit,
             })
             .await
-            .map_err(|e| {
-                let reason = match e {
-                    VerifyError::Limited(_) => Reason::RateLimited,
-                    VerifyError::Fetch(..) => Reason::ManifestUnavailable,
-                    _ => Reason::Unverified,
-                };
-                fail(reason, e)
+            .map_err(|e| match e {
+                VerifyError::Limited(_) => unanswered(Reason::RateLimited, e),
+                VerifyError::Fetch(..) => unanswered(Reason::ManifestUnavailable, e),
+                _ => fail(Reason::Unverified, e),
             })
     }
 
@@ -896,7 +911,7 @@ impl Engine {
         {
             Ok(bytes) => Some(bytes),
             Err(SourceError::Status(_, 404)) => None,
-            Err(e) => return Err(fail(Reason::ManifestUnavailable, e)),
+            Err(e) => return Err(not_fetched(e)),
         };
         signature::verify(manifest, signature.as_deref(), keys)
             .map(|_| ())
@@ -908,7 +923,7 @@ impl Engine {
             .source
             .asset(version, manifest::ASSET, manifest::MAX_BYTES)
             .await
-            .map_err(|e| fail(Reason::ManifestUnavailable, e))?;
+            .map_err(not_fetched)?;
         let manifest =
             Manifest::parse(&bytes, version).map_err(|e| fail(Reason::ManifestInvalid, e))?;
         self.signed(version, &bytes).await?;
@@ -1183,7 +1198,7 @@ impl Engine {
     async fn published(&self, local: &[u8], from: &Version) -> Result<Manifest, Failure> {
         let own = "compose.yaml differs from the running release's; move your own changes to compose.override.yaml";
         let (_, running) = self.release(from).await.map_err(|f| {
-            if f.reason == Reason::RateLimited {
+            if f.unanswered {
                 return f;
             }
             fail(

@@ -841,6 +841,16 @@ pub struct Release {
 #[derive(Default)]
 pub struct Releases {
     pub by_version: HashMap<String, Release>,
+    pub index: Index,
+}
+
+/// What the registry answers when it is asked for an image's index.
+#[derive(Clone, Copy, Default)]
+pub enum Index {
+    #[default]
+    Right,
+    Missing,
+    Another,
 }
 
 impl Releases {
@@ -921,7 +931,11 @@ async fn release_server(
             .into_iter()
             .find(|s| s.as_str() == service)
             .unwrap();
-        return index_of(service).into_response();
+        return match r.lock().unwrap().index {
+            Index::Right => index_of(service).into_response(),
+            Index::Missing => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            Index::Another => "{}".into_response(),
+        };
     }
     StatusCode::NOT_FOUND.into_response()
 }

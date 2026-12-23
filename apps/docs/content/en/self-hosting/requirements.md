@@ -51,7 +51,7 @@ The install needs a domain whose DNS record points at the server, and these conn
 | Outgoing | `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com` | Docker pulling the images of PostgreSQL, ClickHouse, Valkey and the updater's socket proxy |
 | Outgoing | `github.com`, `release-assets.githubusercontent.com` | Downloading a release's `compose.yaml` and `release.json`, by hand or by the updater |
 | Outgoing | `api.github.com` | The updater, and `gh attestation verify`, fetching a release's attestations |
-| Outgoing | `tmaproduction.blob.core.windows.net` | The updater, fetching the contents of the attestations, which GitHub keeps there. While a firewall blocks it, the updater asks `api.github.com` once more for each instead, which GitHub allows until 10 March 2028 |
+| Outgoing | `tmaproduction.blob.core.windows.net` | The updater, and `gh attestation verify`, fetching the contents of the attestations, which GitHub keeps there. `gh` needs it. While a firewall blocks it, the updater asks `api.github.com` once more for each instead, which GitHub allows until 10 March 2028 |
 | Outgoing | Your SMTP server | Sign-in links, invitations, alerts and security notices ([email](email.md)) |
 | Outgoing | Your organizations' identity providers | Single sign-on, when an organization connects one ([sign-in](sign-in.md)) |
 | Outgoing | The base URLs of your organizations' custom providers | Their requests, directly and never through a proxy ([custom providers](configuration.md#custom-providers)) |

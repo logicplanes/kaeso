@@ -272,7 +272,7 @@ struct GitHub {
 async fn github<L, B>(list: L, bundle: B) -> GitHub
 where
     L: Fn(&str, &HeaderMap, &str) -> Response + Clone + Send + Sync + 'static,
-    B: Fn() -> Response + Clone + Send + Sync + 'static,
+    B: Fn(&str) -> Response + Clone + Send + Sync + 'static,
 {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}/", listener.local_addr().unwrap());
@@ -282,8 +282,9 @@ where
         .route(
             "/repos/logicplanes/kaeso/attestations/{subject}",
             get(
-                move |Path(subject): Path<String>, headers: HeaderMap| async move {
+                move |Path(subject): Path<String>, uri: Uri, headers: HeaderMap| async move {
                     let version = headers["x-github-api-version"].to_str().unwrap().to_owned();
+                    assert_eq!(uri.query(), Some("predicate_type=provenance"));
                     lists.lock().unwrap().push(version);
                     list(&subject, &headers, &here)
                 },
@@ -293,7 +294,7 @@ where
             "/bundles/{file}",
             get(move |uri: Uri| async move {
                 bundles.lock().unwrap().push(uri.to_string());
-                bundle()
+                bundle(uri.path())
             }),
         );
     tokio::spawn(async move { axum::serve(listener, app).await });
@@ -351,7 +352,7 @@ async fn attestations_are_fetched_from_the_repository_by_digest_with_the_bundles
                 StatusCode::NOT_FOUND.into_response()
             }
         },
-        || packed(&gateway_bundle()),
+        |_| packed(&gateway_bundle()),
     )
     .await;
     verify(&github).await.unwrap();
@@ -369,7 +370,7 @@ async fn attestations_are_fetched_from_the_repository_by_digest_with_the_bundles
 async fn a_bundle_from_elsewhere_is_checked_like_any_other() {
     let github = github(
         |_, _, base| elsewhere(base),
-        || {
+        |_| {
             let mut bundle = gateway_bundle();
             bundle["verificationMaterial"]["tlogEntries"][0]["integratedTime"] =
                 "1792193617".into();
@@ -386,7 +387,7 @@ async fn a_bundle_from_elsewhere_is_checked_like_any_other() {
 async fn a_list_that_holds_its_bundles_needs_nothing_else() {
     let github = github(
         |_, _, _| GATEWAY_ATTESTATIONS.into_response(),
-        || StatusCode::NOT_FOUND.into_response(),
+        |_| StatusCode::NOT_FOUND.into_response(),
     )
     .await;
     verify(&github).await.unwrap();
@@ -406,7 +407,7 @@ async fn an_install_that_cannot_reach_the_bundles_host_gets_them_in_the_list() {
                 elsewhere(base)
             }
         },
-        || StatusCode::FORBIDDEN.into_response(),
+        |_| StatusCode::FORBIDDEN.into_response(),
     )
     .await;
     verify(&github).await.unwrap();
@@ -422,13 +423,17 @@ async fn an_install_that_cannot_reach_the_bundles_host_gets_them_in_the_list() {
 
 #[tokio::test]
 async fn bundles_no_version_of_the_api_brings_are_not_fetched_and_the_address_stays_secret() {
-    type Bundle = fn() -> Response;
+    type Bundle = fn(&str) -> Response;
     let cases: [(Bundle, &str); 3] = [
-        (|| StatusCode::FORBIDDEN.into_response(), "answered 403"),
-        (|| "not packed".into_response(), "cannot be read"),
-        // A size of 1 GiB, and nothing behind it.
+        (|_| StatusCode::FORBIDDEN.into_response(), "answered 403"),
+        (|_| "not packed".into_response(), "cannot be read"),
+        // Larger than a bundle may be once it is unpacked, and small before.
         (
-            || vec![0x80, 0x80, 0x80, 0x80, 0x04].into_response(),
+            |_| {
+                let mut bundle = gateway_bundle();
+                bundle["padding"] = "x".repeat(1 << 20).into();
+                packed(&bundle)
+            },
             "cannot be read",
         ),
     ];
@@ -453,7 +458,7 @@ async fn once_the_older_version_is_gone_the_bundles_host_is_what_the_update_name
                 elsewhere(base)
             }
         },
-        || StatusCode::FORBIDDEN.into_response(),
+        |_| StatusCode::FORBIDDEN.into_response(),
     )
     .await;
     let err = verify(&github).await.unwrap_err();
@@ -472,7 +477,7 @@ async fn a_bundle_is_only_fetched_over_the_api_s_own_scheme() {
             )
             .into_response()
         },
-        || StatusCode::NOT_FOUND.into_response(),
+        |_| StatusCode::NOT_FOUND.into_response(),
     )
     .await;
     let err = verify(&github).await.unwrap_err();
@@ -493,7 +498,7 @@ async fn github_s_limit_says_when_it_answers_again() {
             response
         }
     };
-    let bundle = || StatusCode::NOT_FOUND.into_response();
+    let bundle = |_: &str| StatusCode::NOT_FOUND.into_response();
     let used_up: &[_] = &[
         ("x-ratelimit-remaining", "0"),
         ("x-ratelimit-reset", "1798043100"),
@@ -537,6 +542,28 @@ async fn github_s_limit_says_when_it_answers_again() {
     let refused = github(answer(403, left), bundle).await;
     let err = verify(&refused).await.unwrap_err();
     assert!(matches!(err, VerifyError::Fetch(..)), "{err}");
+}
+
+#[tokio::test]
+async fn an_attestation_that_cannot_be_fetched_does_not_hide_the_one_that_verifies() {
+    let github = github(
+        |_, headers, base| {
+            if headers["x-github-api-version"] == WITH_BUNDLES {
+                return StatusCode::GONE.into_response();
+            }
+            axum::Json(serde_json::json!({ "attestations": [
+                { "bundle_url": format!("{base}bundles/lost") },
+                { "bundle_url": format!("{base}bundles/kept") },
+            ] }))
+            .into_response()
+        },
+        |file| match file {
+            "/bundles/kept" => packed(&gateway_bundle()),
+            _ => StatusCode::NOT_FOUND.into_response(),
+        },
+    )
+    .await;
+    verify(&github).await.unwrap();
 }
 
 #[tokio::test]

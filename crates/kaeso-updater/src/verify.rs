@@ -443,8 +443,11 @@ impl Sigstore {
 impl Verify for Sigstore {
     fn verify<'a>(&'a self, subject: Subject<'a>) -> BoxFuture<'a, Result<(), VerifyError>> {
         Box::pin(async move {
-            let attestations = self.source.attestations(&subject.sha256()).await?;
-            self.check(&attestations, subject).await
+            let found = self.source.attestations(&subject.sha256()).await?;
+            match (self.check(&found.list, subject).await, found.lacks) {
+                (Err(_), Some(why)) => Err(VerifyError::Fetch(subject.name.to_owned(), why)),
+                (checked, _) => checked,
+            }
         })
     }
 }
