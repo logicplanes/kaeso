@@ -31,6 +31,13 @@ pub struct ResponsesProfile {
     /// Whether the provider keeps responses an API key asks it to store, and continues them
     /// from `previous_response_id`; `store` is on unless the request turns it off.
     pub stores_responses: bool,
+    /// Whether the provider runs OpenAI's hosted tools, such as `web_search` or `file_search`.
+    /// Otherwise a web search is left out, as for Chat Completions, and any other hosted tool is
+    /// refused.
+    pub hosted_tools: bool,
+    /// The starts of the ids of models that refuse function tools with `strict: true`; their
+    /// tools go without it.
+    pub loose_tools: &'static [&'static str],
 }
 
 /// Which input item types a Responses provider takes.
@@ -102,6 +109,8 @@ impl ResponsesProfile {
         input_items: InputItems::AsSent,
         tool_choice_without_tools: true,
         stores_responses: true,
+        hosted_tools: true,
+        loose_tools: &[],
     };
 
     /// Another provider's Responses API: as OpenAI's, but without tool namespaces, freeform
@@ -145,6 +154,21 @@ impl ResponsesProfile {
     #[must_use]
     pub const fn without_openai_encrypted_reasoning(mut self) -> Self {
         self.openai_encrypted_reasoning = false;
+        self
+    }
+
+    /// The provider ignores OpenAI's hosted tools ([`ResponsesProfile::hosted_tools`]).
+    #[must_use]
+    pub const fn without_hosted_tools(mut self) -> Self {
+        self.hosted_tools = false;
+        self
+    }
+
+    /// Models whose ids start with one of `prefixes` refuse strict tools
+    /// ([`ResponsesProfile::loose_tools`]).
+    #[must_use]
+    pub const fn loose_tools(mut self, prefixes: &'static [&'static str]) -> Self {
+        self.loose_tools = prefixes;
         self
     }
 

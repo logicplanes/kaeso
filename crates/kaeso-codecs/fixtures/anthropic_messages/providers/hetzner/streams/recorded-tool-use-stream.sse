@@ -1,0 +1,24 @@
+event: message_start
+data: {"type":"message_start","message":{"id":"chatcmpl-00000000-0000-0000-0000-000000000000","type":"message","role":"assistant","content":[],"model":"zai-org/GLM-5.3-Flash","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":161,"output_tokens":0}}}
+
+event: content_block_start
+data: {"type":"content_block_start","content_block":{"type":"tool_use","id":"chatcmpl-tool-0000000000000001","name":"get_weather","input":{}},"index":0}
+
+event: content_block_delta
+data: {"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"{\"city\": \""},"index":0}
+
+event: content_block_delta
+data: {"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"Berlin"},"index":0}
+
+event: content_block_delta
+data: {"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"\"}"},"index":0}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"input_tokens":161,"output_tokens":12,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+
+event: message_stop
+data: {"type":"message_stop"}
+

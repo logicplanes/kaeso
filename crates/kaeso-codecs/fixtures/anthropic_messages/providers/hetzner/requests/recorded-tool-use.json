@@ -1,0 +1,30 @@
+{
+  "model": "zai-org/GLM-5.3-Flash",
+  "max_tokens": 80,
+  "messages": [
+    {
+      "role": "user",
+      "content": "What's the weather in Berlin?"
+    }
+  ],
+  "output_config": {
+    "effort": "low"
+  },
+  "tools": [
+    {
+      "name": "get_weather",
+      "description": "Current weather in a city",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ]
+      }
+    }
+  ]
+}

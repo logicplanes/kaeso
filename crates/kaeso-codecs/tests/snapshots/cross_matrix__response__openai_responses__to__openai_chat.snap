@@ -337,6 +337,76 @@ expression: outcomes
       "total_tokens": 209
     }
   },
+  "providers/hetzner/recorded-function-call": {
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": null,
+          "refusal": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"city\": \"Berlin\"}",
+                "name": "get_weather"
+              },
+              "id": "chatcmpl-tool-0000000000000001",
+              "type": "function"
+            }
+          ]
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "resp_0000000000000001",
+    "model": "zai-org/GLM-5.3-Flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 12,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "prompt_tokens": 161,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 173
+    }
+  },
+  "providers/hetzner/recorded-reasoning": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "No.",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "resp_0000000000000001",
+    "model": "Qwen/Qwen4-35B-A3B",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 17,
+      "completion_tokens_details": {
+        "reasoning_tokens": 13
+      },
+      "prompt_tokens": 31,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 48
+    }
+  },
   "providers/vercel/recorded-gpt-reasoning-encrypted": {
     "choices": [
       {
