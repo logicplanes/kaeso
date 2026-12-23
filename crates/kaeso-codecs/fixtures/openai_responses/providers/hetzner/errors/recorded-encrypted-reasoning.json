@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "Encrypted content is not supported. (parameter=input)",
+    "type": "BadRequestError",
+    "param": "input",
+    "code": 400
+  }
+}

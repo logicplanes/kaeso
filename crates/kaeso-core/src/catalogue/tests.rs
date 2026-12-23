@@ -4756,7 +4756,7 @@ fn jina_embedders_embed_and_its_rerankers_rerank_at_jinas_prices() {
             .filter(|m| m.kind.as_deref() == Some(kind))
             .count()
     };
-    assert_eq!((count("embedding"), count("reranking")), (16, 9));
+    assert_eq!((count("embedding"), count("reranking")), (18, 9));
 }
 
 #[test]

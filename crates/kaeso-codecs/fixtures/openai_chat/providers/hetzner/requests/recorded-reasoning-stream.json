@@ -1,0 +1,12 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "stream": true,
+  "reasoning_effort": "low",
+  "max_tokens": 60,
+  "messages": [
+    {
+      "role": "user",
+      "content": "Say hi in three words."
+    }
+  ]
+}

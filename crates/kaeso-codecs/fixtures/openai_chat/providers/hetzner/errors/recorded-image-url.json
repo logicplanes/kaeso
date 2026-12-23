@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "The URL must be from one of the allowed domains: ['media.download.unsupported']. Input URL domain: www.hetzner.com",
+    "type": "BadRequestError",
+    "param": null,
+    "code": 400
+  }
+}

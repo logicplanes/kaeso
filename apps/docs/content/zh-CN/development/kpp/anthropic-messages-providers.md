@@ -20,6 +20,8 @@ nav: Messages 服务商
 | `forced_tool_without_thinking()` | 当请求的 `tool_choice` 强制使用某个工具（`any` 或指定的工具）时，以 `thinking: {"type": "disabled"}` 发送，并在 `kaeso-adapted` 中注明应用的推理字段；来自其他格式的推理强度 `none` 也同样处理。声明了 `deepseek_web_search` 等服务端工具时的 `any` 按原样发送，因为 DeepSeek 在思考时将其视为 `auto`。 | 该服务商会拒绝在模型思考时强制使用工具，而其模型除非被告知不要思考，否则都会思考。 |
 | `thinking_on_tool_turns()` | 在不含服务商自身 thinking 的消息（例如其他模型写出的）的 `tool_use` 之前放入空的 `thinking` 块。 | 工具轮次缺少 thinking 时，服务商会拒绝思考模式的请求。 |
 | `without_custom_tool_type()` | 发送应用的工具时不带 `type: "custom"`，解码器把它保存为形式标记。 | 没有 `type` 的工具本来就是 `custom`；只把 `type` 当作服务端工具来读的服务商会拒绝它。 |
+| `without_server_tools()` | 与 Chat Completions 一样省略网页搜索（[省略的工具](cross-format.md#省略的工具)），并在发送前拒绝其他任何没有 `input_schema` 的工具，例如 `bash_20250124`。 | 服务商对它们返回 400，计算 Token 时也是如此。 |
+| `loose_tools(prefixes)` | 对 ID 以其中之一开头的模型，发送工具时不带 `strict: true`，并在 `kaeso-adapted` 中逐一列出。 | 服务商拒绝该模型的严格工具；工具及其 schema 保留，只失去对参数的检查。 |
 | `with_eager_input_streaming()` | 在来自其他格式的流式请求的函数工具上设置 `eager_input_streaming: true`；Anthropic 应用自己的工具按原样发送。`ANTHROPIC` 带有它，Amazon Bedrock 和 Gemini Enterprise Agent Platform 也带有。 | 没有它，Claude 会把每个参数扣住直到写完，模型写的文件会在几分钟的静默之后一次性到达 Chat Completions 或 Responses 应用。这些平台会在 Claude 写出工具输入的同时流式发送它（[细粒度工具流式传输](https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming)）。 |
 | `raw_predict()` | 将生成请求发送到 `{base_path}/{model}:rawPredict`（流式时为 `:streamRawPredict`），不含 `model`；将 Token 计数发送到 `{base_path}/count-tokens:rawPredict`，保留 `model`；两者都带上 `anthropic_version` `vertex-2023-10-16`，除非应用自己发送了。Google 格式的错误按 Gemini 错误读取。 | Google 平台提供 Claude 的方式（[使用 Claude](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude/use-claude)、[计算 Token](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude/count-tokens)、Anthropic 的 SDK）。Gemini Enterprise Agent Platform 使用它，并拒绝 [Anthropic 列为](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed)不可用的 `mcp_servers` 和 `container`。 |
 
@@ -46,6 +48,7 @@ nav: Messages 服务商
 | SambaNova（`sambanova`） | `/v1/messages` | 所有语言模型 | `/v1/messages/count_tokens` | [Messages](https://docs.sambanova.ai/docs/en/features/messages) |
 | Vercel（`vercel`） | `/v1/messages` | 所有模型 | — | [Anthropic 兼容性](https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-compat.md) |
 | DigitalOcean（`digitalocean`） | `/v1/messages` | `anthropic-*` | — | [Messages API](https://docs.digitalocean.com/products/inference/how-to/use-messages-api/) |
+| Hetzner（`hetzner`） | `/v1/messages` | 所有聊天模型 | `/v1/messages/count_tokens` | [兼容性](https://docs.hetzner.com/ai/inference-api/api-usage/compatibility/)，2026-12-23 阅读 |
 
 Baseten 和 Standard Compute 的 Messages 端点不算原生：它们会丢弃思考内容，而它们的 Chat Completions 会保留。SpaceX 的 Messages API 已弃用，Venice 和 Perplexity 只为其他产品提供 Messages，因此它们都未列出。所有页面均于 2026-11-25 阅读。
 
@@ -55,6 +58,7 @@ QwenCloud 的 Messages API 以 DashScope 的错误体 `{"request_id", "code", "m
 |---|---|---|
 | Amazon Bedrock（`amazon-bedrock`） | 拒绝 `mcp_servers` 和 `container`；`with_eager_input_streaming()` | Anthropic 关于 bedrock-runtime 的 [Claude on Amazon Bedrock](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy) 页面，2026-11-14 阅读，其中列出 MCP 连接器和 Agent Skills 不受支持 |
 | DeepSeek（`deepseek`） | 拒绝 `container` 和 `mcp_servers`，省略 `top_k`；`without_custom_tool_type()`, `forced_tool_without_thinking()`, `thinking_on_tool_turns()` | DeepSeek 的 [Anthropic API](https://api-docs.deepseek.com/guides/anthropic_api) 页面，2026-11-27 阅读，其中将这三个字段列为被忽略，并说明客户端工具带 `type: "custom"` 会返回 422 |
+| Hetzner（`hetzner`） | 拒绝 `container`、`mcp_servers` 和 `context_management`；`without_server_tools()`、`loose_tools(["Aleph-Alpha/"])` | 2026-12-23 实时录制：`errors/recorded-server-tool`；带有这三个字段中任意一个的请求都返回 200，但不起作用，清除工具结果的请求计得的 Token 数不变；`fixtures/anthropic_messages/providers/hetzner/` |
 | MiniMax（`minimax`） | 拒绝 `stop_sequences`、`mcp_servers`、`container` 和 `context_management`，省略 `top_k`；`sampling_fixed_at([("temperature", 1), ("top_p", 0.95)])`；`auto_tool_choice_only()`；`with_video(MINIMAX_VIDEO_MEDIA_TYPES)` | MiniMax 的 [Anthropic API 兼容性](https://platform.minimax.io/docs/api-reference/text-anthropic-api)页面（2026-11-08 阅读），其表格将 `temperature`、`top_p`、`top_k`、`stop_sequences`、`mcp_servers`、`context_management` 和 `container` 列为被忽略，说明 MiniMax 始终使用 1 的 `temperature` 和 0.95 的 `top_p`，并且 `tool_choice` 只支持 `auto` |
 | Ollama Cloud（`ollama-cloud`） | `auto_tool_choice_only()` | Ollama 的 [Anthropic 兼容性](https://docs.ollama.com/api/anthropic-compatibility.md)页面，2026-11-25 阅读，其中将 `tool_choice` 列为不支持 |
 

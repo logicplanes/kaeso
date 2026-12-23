@@ -240,6 +240,9 @@ base_url = "https://sync.assemblyai.com"
 [providers.digitalocean]
 base_url = "https://inference.do-ai.run"
 
+[providers.hetzner]
+base_url = "https://inference.hetzner.com"
+
 [custom_providers]
 enabled = true
 allowed_networks = ""

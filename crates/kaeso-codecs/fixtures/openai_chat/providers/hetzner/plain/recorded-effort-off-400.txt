@@ -1,0 +1,1 @@
+failed to process LLM request: failed to parse Completions request: unknown variant `off`, expected one of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`

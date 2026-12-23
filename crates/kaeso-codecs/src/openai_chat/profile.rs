@@ -88,6 +88,9 @@ pub struct RequestProfile {
     /// Keys the encoder writes into a provider's own option objects when the request doesn't
     /// set them, such as Venice's `venice_parameters.include_venice_system_prompt: false`.
     pub option_defaults: &'static [OptionDefault],
+    /// The starts of the ids of models that refuse function tools with `strict: true`; their
+    /// tools go without it.
+    pub loose_tools: &'static [&'static str],
 }
 
 /// A key of a provider's option object that the encoder writes when the request leaves it
@@ -120,6 +123,9 @@ pub struct ReplyProfile {
     /// travels with the reasoning block and goes back in this field.
     pub encrypted_reasoning: Option<&'static str>,
     pub error_detail: &'static [&'static str],
+    /// Reads the errors Hetzner answers in every format as plain text, or as JSON inside a
+    /// message; any other provider's keep what the format's own decoder makes of them.
+    pub hetzner_errors: bool,
     /// The prefixes of the model ids whose streams' `usage` counts only each chunk's own tokens
     /// instead of everything so far, as Cloudflare's Workers AI models (`@cf/`) do. Kaeso adds
     /// their counts up; a count after the finish that is at least the sum is the total.
@@ -217,6 +223,7 @@ impl RequestProfile {
         reasoning_on_tool_calls: false,
         json_mode: false,
         option_defaults: &[],
+        loose_tools: &[],
     };
 }
 
@@ -226,6 +233,7 @@ impl ReplyProfile {
         reasoning_fields: &[],
         encrypted_reasoning: None,
         error_detail: &[],
+        hetzner_errors: false,
         incremental_usage: &[],
         cache_counts: CacheCounts::Details,
     };
@@ -415,6 +423,14 @@ impl ChatProfile {
         self
     }
 
+    /// The provider's errors are Hetzner's ([`ReplyProfile::hetzner_errors`]), whatever the
+    /// format of the request.
+    #[must_use]
+    pub const fn with_hetzner_errors(mut self) -> Self {
+        self.reply.hetzner_errors = true;
+        self
+    }
+
     /// The streamed usage of models whose ids start with one of `prefixes` counts each chunk's
     /// own tokens ([`ReplyProfile::incremental_usage`]).
     #[must_use]
@@ -505,6 +521,14 @@ impl ChatProfile {
     #[must_use]
     pub const fn json_mode(mut self) -> Self {
         self.request.json_mode = true;
+        self
+    }
+
+    /// Models whose ids start with one of `prefixes` refuse strict tools
+    /// ([`RequestProfile::loose_tools`]).
+    #[must_use]
+    pub const fn loose_tools(mut self, prefixes: &'static [&'static str]) -> Self {
+        self.request.loose_tools = prefixes;
         self
     }
 

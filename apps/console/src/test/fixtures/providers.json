@@ -1388,6 +1388,31 @@
       "entra_id": null,
       "model_routes": [],
       "server": null
+    },
+    {
+      "id": "hetzner",
+      "name": "Hetzner",
+      "custom": false,
+      "takes_key": true,
+      "hides_built_in": null,
+      "key_page": {
+        "url": "https://console.hetzner.com/create/inference-token",
+        "label": "Project → Inference → Create Inference Token"
+      },
+      "key_prefix": "hit_",
+      "dialects": ["openai_chat", "openai_responses", "anthropic_messages", "openai_embeddings"],
+      "count_tokens": "anthropic_messages",
+      "embeddings": "openai_embeddings",
+      "rerank": null,
+      "account": null,
+      "service_account": null,
+      "account_scope": null,
+      "regions": null,
+      "key_endpoint": null,
+      "aws": null,
+      "entra_id": null,
+      "model_routes": [],
+      "server": null
     }
   ],
   "has_more": false,
