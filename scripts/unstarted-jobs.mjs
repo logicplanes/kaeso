@@ -46,7 +46,8 @@ export async function startAgain(id, { github, pause, log }) {
     do {
       if (pauses++ === PATIENCE) return log(`Attempt ${attempt + 1} isn't finished, and nothing waits for it any longer.`);
       await pause();
-      run = await github.run(id);
+      // GitHub not answering once is no reason to stop waiting.
+      run = await github.run(id).catch(() => run);
     } while (run.status !== "completed" || run.run_attempt === attempt);
   }
 }
@@ -65,8 +66,9 @@ function api(repository) {
   const get = async (path) => JSON.parse(await gh(`repos/${repository}/${path}`));
   return {
     run: (id) => get(`actions/runs/${id}`),
+    // More at once takes GitHub longer than the ten seconds it gives itself, once a run was started again.
     jobs: async (run) =>
-      (await gh("--paginate", `repos/${repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`, "--jq", ".jobs[] | tojson"))
+      (await gh("--paginate", `repos/${repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=30`, "--jq", ".jobs[] | tojson"))
         .split("\n")
         .filter(Boolean)
         .map((line) => JSON.parse(line)),

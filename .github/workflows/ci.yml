@@ -51,7 +51,8 @@ jobs:
       repository: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' || steps.filter.outputs.workflows == 'true' }}
       workflows: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' }}
     steps:
-      # A merge group has no list of changed files to ask for, so the filter compares its commits.
+      # A merge group has no list of changed files to ask for, so the filter compares its commits: with dev, not with the
+      # group before it, whose own failure the queue can be set to overlook.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: github.event_name == 'merge_group'
         with:
@@ -60,6 +61,7 @@ jobs:
         if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && !inputs.all
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
         with:
+          base: ${{ github.event.merge_group.base_ref }}
           filters: |
             advisories:
               - '**/Cargo.lock'
@@ -174,6 +176,8 @@ jobs:
             # running for a change to any.
             desktop:
               - apps/desktop/**
+              - LICENSE
+              - NOTICE.md
               - .github/workflows/ci.yml
             # The app's page is built with the UI library, its instance list is the kaeso-instances crate, and its packages are named by scripts/desktop-update.mjs.
             desktop-windows-linux:
@@ -190,12 +194,13 @@ jobs:
               - rustfmt.toml
               - clippy.toml
               - LICENSE
+              - NOTICE.md
               - crates/kaeso-notices/**
               - scripts/desktop-update.mjs
               - scripts/notices.mjs
             # What the kaeso command and its downloads are built from: the crates kaeso-cli depends on, and kaeso-notices, which
             # writes the licences packed with it. Its tests also read the documentation, the console and kaeso-core's lists of
-            # rights, the same on every system, so Test gateway's run on Linux answers for those.
+            # rights; whether those agree is the same on every system, and Test gateway checks it on Linux.
             cli:
               - Cargo.toml
               - Cargo.lock

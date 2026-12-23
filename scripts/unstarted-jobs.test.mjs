@@ -13,14 +13,17 @@ const verdict = { id: 4, name: "CI", conclusion: "failure", steps: STEPS };
 const failed = { id: 5, name: "Install test", conclusion: "failure", steps: STEPS };
 
 /** A run whose attempts end one after another with the given jobs; `newest` is the newest run of its branch. */
-async function play(attempts, { newest = 7, slow = 0 } = {}) {
+async function play(attempts, { newest = 7, slow = 0, outages = 0 } = {}) {
   const lines = [];
   let attempt = 1;
   let unfinished = 0;
   let again = 0;
   await startAgain("7", {
     github: {
-      run: async () => ({ id: 7, run_attempt: attempt, status: unfinished-- > 0 ? "in_progress" : "completed" }),
+      run: async () => {
+        if (again > 0 && outages-- > 0) throw new Error("502");
+        return { id: 7, run_attempt: attempt, status: unfinished-- > 0 ? "in_progress" : "completed" };
+      },
       jobs: async (run) => attempts[run.run_attempt - 1],
       messages: async (job) => job.said ?? [],
       newest: async () => newest,
@@ -52,6 +55,10 @@ test("a run that failed only for want of a machine starts again until it passes"
 test("in a release, CI is one of the Checks", async () => {
   const jobs = [passed, { ...unstarted, name: "Checks / Test CLI (macos-15-intel)" }, { ...verdict, name: "Checks / CI" }];
   assert.equal((await play([jobs, [passed]])).again, 1);
+});
+
+test("GitHub not answering for a while doesn't end the wait", async () => {
+  assert.equal((await play([[unstarted, verdict], [unstarted, verdict], [passed]], { slow: 2, outages: 3 })).again, 2);
 });
 
 test("it gives up after a few times", async () => {

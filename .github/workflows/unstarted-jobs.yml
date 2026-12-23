@@ -17,11 +17,8 @@ concurrency:
 jobs:
   start-again:
     name: Start them again
-    # CI's last job fails when another job was cancelled; a release has no such job and ends as cancelled. The queue drops
-    # a merge group whose run failed, so starting that again would help nobody.
-    if: >-
-      github.event.workflow_run.event != 'merge_group' && (github.event.workflow_run.conclusion == 'failure'
-      || (github.event.workflow_run.name == 'Release' && github.event.workflow_run.conclusion == 'cancelled'))
+    # The queue drops a merge group whose run failed, so starting that again would help nobody.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event != 'merge_group'
     runs-on: ubuntu-24.04
     # Longer than the script waits.
     timeout-minutes: 240
