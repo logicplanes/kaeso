@@ -1,0 +1,16 @@
+data: {"id":"chatcmpl-00000000-0000-0000-0000-000000000000","object":"chat.completion.chunk","created":1797984000,"model":"zai-org/GLM-5.3-Flash","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}],"usage":{"prompt_tokens":161,"total_tokens":161,"completion_tokens":0,"completion_tokens_details":{"reasoning_tokens":0}},"prompt_token_ids":null,"prompt_text":null}
+
+data: {"id":"chatcmpl-00000000-0000-0000-0000-000000000000","object":"chat.completion.chunk","created":1797984000,"model":"zai-org/GLM-5.3-Flash","choices":[{"index":0,"delta":{"tool_calls":[{"id":"chatcmpl-tool-0000000000000001","type":"function","index":0,"function":{"name":"get_weather"}}]},"logprobs":null,"finish_reason":null,"token_ids":null}],"usage":{"prompt_tokens":161,"total_tokens":166,"completion_tokens":5,"completion_tokens_details":{"reasoning_tokens":0}},"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-00000000-0000-0000-0000-000000000000","object":"chat.completion.chunk","created":1797984000,"model":"zai-org/GLM-5.3-Flash","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"city\": \""}}]},"logprobs":null,"finish_reason":null,"token_ids":null}],"usage":{"prompt_tokens":161,"total_tokens":169,"completion_tokens":8,"completion_tokens_details":{"reasoning_tokens":0}},"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-00000000-0000-0000-0000-000000000000","object":"chat.completion.chunk","created":1797984000,"model":"zai-org/GLM-5.3-Flash","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"Berlin"}}]},"logprobs":null,"finish_reason":null,"token_ids":null}],"usage":{"prompt_tokens":161,"total_tokens":170,"completion_tokens":9,"completion_tokens_details":{"reasoning_tokens":0}},"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-00000000-0000-0000-0000-000000000000","object":"chat.completion.chunk","created":1797984000,"model":"zai-org/GLM-5.3-Flash","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"}"}}]},"logprobs":null,"finish_reason":null,"token_ids":null}],"usage":{"prompt_tokens":161,"total_tokens":172,"completion_tokens":11,"completion_tokens_details":{"reasoning_tokens":0}},"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-00000000-0000-0000-0000-000000000000","object":"chat.completion.chunk","created":1797984000,"model":"zai-org/GLM-5.3-Flash","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"tool_calls","stop_reason":154829,"token_ids":null,"weight_versions":null}],"usage":{"prompt_tokens":161,"total_tokens":173,"completion_tokens":12,"completion_tokens_details":{"reasoning_tokens":0}},"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-00000000-0000-0000-0000-000000000000","object":"chat.completion.chunk","created":1797984000,"model":"zai-org/GLM-5.3-Flash","choices":[],"usage":{"prompt_tokens":161,"total_tokens":173,"completion_tokens":12,"prompt_tokens_details":{"cached_tokens":0,"created_cache_tokens":0},"completion_tokens_details":{"reasoning_tokens":0}}}
+
+data: [DONE]
+

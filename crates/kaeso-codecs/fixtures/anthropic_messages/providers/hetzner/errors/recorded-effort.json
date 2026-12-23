@@ -1,0 +1,7 @@
+{
+  "type": "error",
+  "error": {
+    "type": "invalid_request_error",
+    "message": "unsupported reasoning_effort value: 'max', expected one of ('xhigh', 'high', 'low', 'off')"
+  }
+}

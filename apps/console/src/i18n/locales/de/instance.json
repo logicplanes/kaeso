@@ -378,6 +378,8 @@
   "instance.updates.whyInstall": "Der Updater kennt den Ordner der Installation nicht; tragen Sie ihn in die .env ein.",
   "instance.updates.whyInterrupted": "Das Update wurde unterbrochen.",
   "instance.updates.whyInvalid": "Das Manifest des Releases ist ungültig, daher wurde nichts eingespielt.",
+  "instance.updates.whyLimited": "GitHub nimmt vorerst keine weiteren Anfragen von diesem Server an, daher konnte das Release nicht geprüft werden.",
+  "instance.updates.whyLimitedUntil": "GitHub nimmt bis {time} keine weiteren Anfragen von diesem Server an, daher konnte das Release nicht geprüft werden.",
   "instance.updates.whyMajor": "Das Release ist eine neue Hauptversion; folgen Sie der Upgrade-Anleitung.",
   "instance.updates.whyManifest": "Die Dateien des Releases konnten nicht von GitHub geladen werden.",
   "instance.updates.whyManual": "Das Release verlangt Schritte von Hand; folgen Sie der Upgrade-Anleitung.",

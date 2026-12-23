@@ -2595,6 +2595,232 @@ expression: outcomes
       "totalTokenCount": 217
     }
   },
+  "providers/hetzner/recorded-cached": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Hi there! Welcome to the bakery! How can I help you today?"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Aleph-Alpha/Bienenelfe-1",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "cachedContentTokenCount": 240,
+      "candidatesTokenCount": 16,
+      "promptTokenCount": 241,
+      "totalTokenCount": 257
+    }
+  },
+  "providers/hetzner/recorded-developer": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "PINEAPPLE"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "zai-org/GLM-5.3-Flash",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 5,
+      "promptTokenCount": 29,
+      "totalTokenCount": 34
+    }
+  },
+  "providers/hetzner/recorded-forced-tool": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "city": "London"
+                },
+                "id": "chatcmpl-tool-0000000000000001",
+                "name": "get_weather"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "zai-org/GLM-5.3-Flash",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 12,
+      "promptTokenCount": 157,
+      "totalTokenCount": 169
+    }
+  },
+  "providers/hetzner/recorded-image": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Red"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Qwen/Qwen4-35B-A3B",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 2,
+      "promptTokenCount": 97,
+      "totalTokenCount": 99
+    }
+  },
+  "providers/hetzner/recorded-json-schema": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\n  \"city\": \"Paris\",\n  \"country\": \"France\"\n}"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Aleph-Alpha/Bienenelfe-1",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "cachedContentTokenCount": 16,
+      "candidatesTokenCount": 17,
+      "promptTokenCount": 46,
+      "totalTokenCount": 63
+    }
+  },
+  "providers/hetzner/recorded-reasoning": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "**No.** 91 = 7 × 13, so it's composite, not prime."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Qwen/Qwen4-35B-A3B",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 24,
+      "promptTokenCount": 33,
+      "thoughtsTokenCount": 16,
+      "totalTokenCount": 73
+    }
+  },
+  "providers/hetzner/recorded-tool-call": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Let me check the current weather in Berlin for you."
+            },
+            {
+              "functionCall": {
+                "args": {
+                  "city": "Berlin"
+                },
+                "id": "chatcmpl-tool-0000000000000001",
+                "name": "get_weather"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Qwen/Qwen4-35B-A3B",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 37,
+      "promptTokenCount": 173,
+      "totalTokenCount": 210
+    }
+  },
+  "providers/hetzner/recorded-tool-result": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "It's currently 12°C with rain in Berlin. You might want to grab an umbrella if you're heading out! 🌧️"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Qwen/Qwen4-35B-A3B",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 31,
+      "promptTokenCount": 217,
+      "totalTokenCount": 248
+    }
+  },
+  "providers/hetzner/recorded-video": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Blue"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "Qwen/Qwen4-35B-A3B",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 3,
+      "promptTokenCount": 57,
+      "thoughtsTokenCount": 49,
+      "totalTokenCount": 109
+    }
+  },
   "providers/huggingface/provider-suffix": {
     "candidates": [
       {

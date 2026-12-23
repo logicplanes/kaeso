@@ -3835,6 +3835,319 @@ expression: outcomes
     },
     "path": "/v1/responses"
   },
+  "providers/hetzner/recorded-cached": {
+    "body": {
+      "input": [
+        {
+          "content": "Say hi.",
+          "role": "user"
+        }
+      ],
+      "instructions": "You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. You are a helpful assistant for a small bakery. ",
+      "max_output_tokens": 20,
+      "model": "Aleph-Alpha/Bienenelfe-1",
+      "reasoning": {
+        "effort": "none"
+      },
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-developer": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "What is the capital of France?",
+          "role": "user"
+        }
+      ],
+      "instructions": "Answer only with the word PINEAPPLE.",
+      "max_output_tokens": 300,
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning": {
+        "effort": "low"
+      },
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-forced-tool": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "Hello there.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 200,
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning": {
+        "effort": "low"
+      },
+      "store": false,
+      "tool_choice": {
+        "name": "get_weather",
+        "type": "function"
+      },
+      "tools": [
+        {
+          "description": "Current weather in a city",
+          "name": "get_weather",
+          "parameters": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-image": {
+    "body": {
+      "input": [
+        {
+          "content": [
+            {
+              "text": "What colour is this? One word.",
+              "type": "input_text"
+            },
+            {
+              "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeUlEQVR4nO3PQQkAMAzAwIqof2UTMxF7HINABFzm7H7dcEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFj12qxUDxeFqrFAAAAABJRU5ErkJggg==",
+              "type": "input_image"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 200,
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning": {
+        "effort": "none"
+      },
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-json-schema": {
+    "body": {
+      "input": [
+        {
+          "content": "Capital of France? Give city and country.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 200,
+      "model": "Aleph-Alpha/Bienenelfe-1",
+      "reasoning": {
+        "effort": "none"
+      },
+      "store": false,
+      "text": {
+        "format": {
+          "name": "answer",
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "city": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city",
+              "country"
+            ],
+            "type": "object"
+          },
+          "strict": true,
+          "type": "json_schema"
+        }
+      }
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-reasoning": {
+    "body": {
+      "input": [
+        {
+          "content": "Is 91 prime? Answer yes or no.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 60,
+      "model": "Qwen/Qwen4-35B-A3B",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-reasoning-stream": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "Say hi in three words.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 60,
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning": {
+        "effort": "low"
+      },
+      "store": false,
+      "stream": true
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-tool-call": {
+    "body": {
+      "input": [
+        {
+          "content": "What's the weather in Berlin?",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 200,
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning": {
+        "effort": "none"
+      },
+      "store": false,
+      "tools": [
+        {
+          "description": "Current weather in a city",
+          "name": "get_weather",
+          "parameters": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-tool-call-stream": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "What's the weather in Berlin?",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 80,
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning": {
+        "effort": "low"
+      },
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "description": "Current weather in a city",
+          "name": "get_weather",
+          "parameters": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-tool-result": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "What's the weather in Berlin?",
+          "role": "user"
+        },
+        {
+          "arguments": "{\"city\": \"Berlin\"}",
+          "call_id": "chatcmpl-tool-0000000000000000",
+          "name": "get_weather",
+          "type": "function_call"
+        },
+        {
+          "call_id": "chatcmpl-tool-0000000000000000",
+          "output": "12 degrees, rain",
+          "type": "function_call_output"
+        }
+      ],
+      "max_output_tokens": 60,
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning": {
+        "effort": "low"
+      },
+      "store": false,
+      "tools": [
+        {
+          "name": "get_weather",
+          "parameters": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-video": {
+    "message": "`video block` is not supported by OpenAI Responses. Its input has no video content part; send frames of the video as images, or route the request to a Gemini model.",
+    "param": "messages[0].blocks[1]",
+    "unsupported": "video block"
+  },
   "providers/huggingface/invalid-api-key": {
     "message": "`max_tokens 1` is not supported by OpenAI Responses. OpenAI Responses needs an output limit of at least 16 tokens; raise it or route the request to another model.",
     "param": "max_tokens",

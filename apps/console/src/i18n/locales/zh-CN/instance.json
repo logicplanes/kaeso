@@ -378,6 +378,8 @@
   "instance.updates.whyInstall": "更新器不知道安装目录；请在 .env 中设置 KAESO_DIR。",
   "instance.updates.whyInterrupted": "更新被中断。",
   "instance.updates.whyInvalid": "此版本的清单无效，因此未安装任何内容。",
+  "instance.updates.whyLimited": "GitHub 目前不再接受来自此服务器的请求，因此无法检查该版本。",
+  "instance.updates.whyLimitedUntil": "GitHub 在 {time} 之前不再接受来自此服务器的请求，因此无法检查该版本。",
   "instance.updates.whyMajor": "此版本是新的主版本；请按照升级指南更新。",
   "instance.updates.whyManifest": "无法从 GitHub 下载此版本的文件。",
   "instance.updates.whyManual": "此版本需要手动操作；请按照升级指南更新。",

@@ -1,0 +1,50 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "max_tokens": 60,
+  "reasoning_effort": "low",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": "What's the weather in Berlin?"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "reasoning": "I need the weather for Berlin.",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-0000000000000000",
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\": \"Berlin\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "chatcmpl-tool-0000000000000000",
+      "content": "12 degrees, rain"
+    }
+  ]
+}

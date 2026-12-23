@@ -22,9 +22,11 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
   aisingapore: "publishes its logo only as a raster too detailed to redraw",
   convaiinnovations: "publishes its logo only as a raster with small text",
   scaledown: "publishes its logo only as a raster of gradient halos",
+  "aleph-alpha": "Kaeso has no mark for Aleph Alpha",
   antdigital: "Kaeso has no mark for Ant Digital Technologies",
   bosonai: "Kaeso has no mark for Boson AI",
   bria: "Kaeso has no mark for Bria",
+  celeris: "Kaeso has no mark for Celeris",
   clarityai: "Kaeso has no mark for Clarity AI",
   inworld: "Kaeso has no mark for Inworld AI",
   juice: "Kaeso has no mark for Juice",
@@ -32,8 +34,11 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
   krea: "Kaeso has no mark for Krea",
   langchain: "Kaeso has no mark for LangChain",
   leonardo: "Kaeso has no mark for Leonardo.Ai",
+  levanto: "Kaeso has no mark for Levanto",
   lightricks: "Kaeso has no mark for Lightricks",
   modaic: "Kaeso has no mark for Modaic",
+  "prime-intellect": "Kaeso has no mark for Prime Intellect",
+  primeintellect: "Kaeso has no mark for Prime Intellect",
   pruna: "Kaeso has no mark for Pruna AI",
   prunaai: "Kaeso has no mark for Pruna AI",
   resembleai: "Kaeso has no mark for Resemble AI",
@@ -65,6 +70,7 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
 // Providers and inference servers whose logo Kaeso doesn't show (NOTICE.md): their tiles show the provider icon.
 const UNMARKED_PROVIDERS: Record<string, string> = {
   digitalocean: "DigitalOcean comes without a mark for now",
+  hetzner: "Hetzner comes without a mark for now",
   sglang: "SGLang's logo is licensed CC BY-NC-ND 4.0, which allows no altered copies",
   "mlx-lm": "MLX LM has no logo of its own, and Apple's guidelines don't allow its logo for compatibility references",
 };
@@ -134,6 +140,7 @@ const FAMILY_MAKERS: readonly (readonly [RegExp, string])[] = [
 // Models whose catalogue family names a maker that didn't make them: another company's model of the same name, and
 // fine-tunes of another maker's model by a group whose namespace the id names.
 const NOT_THE_FAMILY_MAKER = new Set([
+  "deepgram/nova-2",
   "deepgram/nova-3",
   "openrouter/aion-labs/aion-rp-llama-3.1-8b",
   "openrouter/sao10k/l3-lunaris-8b",

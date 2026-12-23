@@ -1,0 +1,13 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "max_tokens": 200,
+  "messages": [
+    {
+      "role": "user",
+      "content": "Is 91 prime? One word."
+    }
+  ],
+  "output_config": {
+    "effort": "low"
+  }
+}

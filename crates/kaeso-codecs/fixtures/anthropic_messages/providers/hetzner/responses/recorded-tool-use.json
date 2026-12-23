@@ -1,0 +1,24 @@
+{
+  "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+  "type": "message",
+  "role": "assistant",
+  "model": "zai-org/GLM-5.3-Flash",
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 161,
+    "output_tokens": 12,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "chatcmpl-tool-0000000000000001",
+      "name": "get_weather",
+      "input": {
+        "city": "Berlin"
+      }
+    }
+  ]
+}

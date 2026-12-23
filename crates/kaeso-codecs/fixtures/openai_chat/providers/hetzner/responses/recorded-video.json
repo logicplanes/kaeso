@@ -1,0 +1,47 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "usage": {
+    "prompt_tokens": 57,
+    "completion_tokens": 52,
+    "total_tokens": 109,
+    "completion_tokens_details": {
+      "reasoning_tokens": 49
+    },
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "created_cache_tokens": 0,
+      "multimodal_tokens": {
+        "video": 24
+      }
+    }
+  },
+  "choices": [
+    {
+      "message": {
+        "content": "Blue",
+        "role": "assistant",
+        "refusal": null,
+        "audio": null,
+        "function_call": null,
+        "reasoning": "The user wants a one-word answer about the color of the video. The frames show a solid blue field. I need to reduce ambiguity: the dominant, uniform color is blue. No other colors present. So the single word is \"Blue\"."
+      },
+      "index": 0,
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": null,
+      "token_ids": null,
+      "routed_experts": null,
+      "weight_versions": null
+    }
+  ],
+  "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+  "object": "chat.completion",
+  "created": 1797984000,
+  "system_fingerprint": null,
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

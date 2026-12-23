@@ -1827,6 +1827,72 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "providers/hetzner/recorded-function-call": {
+    "body": {
+      "max_completion_tokens": 80,
+      "messages": [
+        {
+          "content": "What's the weather in Berlin?",
+          "role": "user"
+        }
+      ],
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning_effort": "low",
+      "tools": [
+        {
+          "function": {
+            "description": "Current weather in a city",
+            "name": "get_weather",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/hetzner/recorded-reasoning": {
+    "body": {
+      "max_completion_tokens": 200,
+      "messages": [
+        {
+          "content": "Is 91 prime? One word.",
+          "role": "user"
+        }
+      ],
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning_effort": "low"
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/hetzner/recorded-reasoning-stream": {
+    "body": {
+      "max_completion_tokens": 80,
+      "messages": [
+        {
+          "content": "Say hi in three words.",
+          "role": "user"
+        }
+      ],
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning_effort": "low",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    },
+    "path": "/v1/chat/completions"
+  },
   "providers/vercel/gpt-reasoning-encrypted": {
     "body": {
       "max_completion_tokens": 1024,
