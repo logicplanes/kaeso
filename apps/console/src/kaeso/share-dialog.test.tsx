@@ -121,6 +121,14 @@ describe("sharing a page as a read-only link", () => {
         audience: "anyone",
       },
     ]);
+    await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Did you copy the link?" });
+    expect(screen.getByText(URL)).toBeInTheDocument();
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("offers members only and the organization's longest expiry when that's all it allows", async () => {
