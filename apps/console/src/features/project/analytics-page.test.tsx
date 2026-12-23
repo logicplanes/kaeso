@@ -171,10 +171,19 @@ describe("AnalyticsPage", () => {
     expect(screen.getByRole("tab", { name: "Tokens" })).toHaveAttribute("aria-selected", "true");
 
     await user.click(screen.getByRole("radio", { name: "By route" }));
-    const list = await screen.findByRole("list", { name: "Tokens by route" });
-    expect(await within(list).findByText("Chat → Messages")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("list", { name: "Tokens by route" })).toHaveTextContent("Chat → Messages"));
+    const list = screen.getByRole("list", { name: "Tokens by route" });
     expect(within(list).getByText("Route not recorded")).toBeInTheDocument();
     expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("falls back to requests when the address asks for a cost the person can't see", async () => {
+    signedIn({ projectRights: without("costs.view") });
+    projectData();
+    usage({ route: [usageRow({ key: "openai_images::", requests: 2 })] });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=route&metric=cost`));
+    await waitFor(() => expect(screen.getByRole("list", { name: "Requests by route" })).toHaveTextContent("Images"));
+    expect(screen.queryByRole("tab", { name: "Cost" })).not.toBeInTheDocument();
   });
 
   it("groups from a menu on a phone, where six segments would scroll out of sight", async () => {

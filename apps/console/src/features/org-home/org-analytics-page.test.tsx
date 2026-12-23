@@ -96,6 +96,35 @@ describe("organization analytics", () => {
     await waitFor(() => expect(router.state.location.pathname).toContain(`/projects/${PROJECT}`));
   });
 
+  it("opens at the address's metric, names who and what paid beside their marks, and tries a failed ranking again", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", page([member({ user: { id: "usr_grace", name: "Grace Hopper", avatar_url: "/avatars/grace" } })]));
+    on("GET", "orgs/:org/credentials", page([credential({ id: "pcr_live", name: "Live key" })]));
+    let failing = true;
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+      if (query.get("group_by") === "billed_to")
+        return failing ? apiError(500, "internal_error", "Try again later.") : wrap([usageRow("pcr_live", { cost: "2.00", converted_cost: "2.00" })]);
+      return wrap(query.get("group_by") === "member" ? [usageRow("user:usr_grace", { cost: "3.00", converted_cost: "3.00" })] : []);
+    });
+    const { user } = await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&by=member&metric=cost`);
+    await waitFor(() => expect(screen.getByRole("list", { name: "Cost by member" })).toHaveTextContent("Grace Hopper"));
+    await waitFor(() => expect(screen.getByRole("list", { name: "Cost by member" }).querySelector("img")).toHaveAttribute("src", "/avatars/grace"));
+
+    await user.click(screen.getByRole("radio", { name: "By key that paid" }));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(2));
+    failing = false;
+    await user.click(screen.getAllByRole("button", { name: "Try again" })[0] as HTMLElement);
+    await waitFor(() => expect(screen.getByRole("list", { name: "Cost by key that paid" })).toHaveTextContent("Live key"));
+  });
+
+  it("falls back to requests when the address asks for a cost the person can't see", async () => {
+    withRights(ALL_ORG_RIGHTS.filter((r) => r !== "costs.org.view"));
+    usage({ project: wrap([usageRow(PROJECT, { requests: 30 })]) });
+    await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&metric=cost`);
+    expect(await screen.findByRole("list", { name: "Requests by project" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Cost" })).not.toBeInTheDocument();
+  });
+
   it("keeps requests on a 360px phone beside a cost with a second line, and opens a project from anywhere on its row", async () => {
     onPhone(312);
     signedIn();
