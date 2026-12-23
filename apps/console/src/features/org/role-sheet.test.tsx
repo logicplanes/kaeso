@@ -227,6 +227,37 @@ describe("a custom role's sheet", () => {
     await hoverReason(user, remove, "Held by 1 member or service account; give them another role first");
   });
 
+  it("asks before unsaved changes are lost to Escape or another role, and not once they are saved", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged(holders));
+    let saved = opsRole;
+    on("GET", "orgs/:org/roles", () => ({ data: [...roles, saved] }));
+    on("PATCH", "orgs/:org/roles/:role", () => (saved = { ...opsRole, description: "Runs the install" }));
+    const { sheet, user, router } = await openSheet("org:role_ops", "Operations");
+    const description = within(sheet).getByRole("textbox", { name: /Description/ });
+    await fill(user, description, "Runs the install");
+    const shown = () => (router.state.location.search as { role?: string }).role;
+    const answer = async (name: string) =>
+      user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name }));
+
+    await user.keyboard("{Escape}");
+    await answer("Go back");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(description).toHaveValue("Runs the install");
+
+    await user.click(within(screen.getByRole("grid", { name: "Organization roles" })).getByRole("gridcell", { name: /^Admin/ }));
+    await answer("Go back");
+    expect(shown()).toBe("org:role_ops");
+
+    await user.click(within(sheet).getByRole("button", { name: "Save role" }));
+    expect(await notifications().findByText("Operations saved")).toBeInTheDocument();
+    await fill(user, within(sheet).getByRole("textbox", { name: /Description/ }), "Something else");
+    await user.keyboard("{Escape}");
+    await answer("Close without saving");
+    await waitFor(() => expect(shown()).toBeUndefined());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Operations" })).not.toBeInTheDocument());
+  });
+
   it("saves an unused role's rights straight away and discards a draft", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged(holders));

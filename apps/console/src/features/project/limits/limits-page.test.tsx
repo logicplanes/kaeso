@@ -250,6 +250,20 @@ describe("LimitsPage", () => {
     expect(await screen.findByRole("dialog", { name: /Add limit/ })).toBeInTheDocument();
   });
 
+  it("asks before Escape loses a budget that was entered", async () => {
+    signedIn();
+    stubProject({ limits: [] });
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.type(await within(dialog).findByRole("spinbutton", { name: "Amount" }), "25");
+    await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(within(dialog).getByRole("spinbutton", { name: "Amount" })).toHaveValue("25");
+  });
+
   it("adds a project spend budget", async () => {
     signedIn();
     stubProject({ limits: [] });
