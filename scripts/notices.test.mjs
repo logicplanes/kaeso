@@ -77,13 +77,14 @@ test("a package with neither a licence file nor a known licence is refused", () 
   );
 });
 
-// A `cargo` that answers `metadata` with several megabytes and, as `kaeso-notices`, gives back what it reads.
+// A `cargo` that answers `metadata` with several megabytes and, as `kaeso-notices`, gives back what it reads from a file.
 const CARGO = `#!${process.execPath}
-const { readFileSync, writeSync } = require("node:fs");
+const { fstatSync, readFileSync, writeSync } = require("node:fs");
 const [command, ...rest] = process.argv.slice(2);
 if (process.env.CARGO_FAILS === command) process.exit(7);
 const write = (text) => { for (let left = Buffer.from(text); left.length; ) left = left.subarray(writeSync(1, left)); };
 if (command === "metadata") write(JSON.stringify({ target: rest.at(-1), licences: "Lizenz für ©".repeat(300_000) }));
+else if (!fstatSync(0).isFile()) process.exit(8);
 else write(JSON.stringify({ asked: rest.slice(rest.indexOf("--") + 1), metadata: JSON.parse(readFileSync(0, "utf8")) }));
 `;
 

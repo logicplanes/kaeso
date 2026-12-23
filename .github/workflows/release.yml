@@ -1064,9 +1064,24 @@ jobs:
       - cli
       - attest-cli
       - gateway-profile
-    # App for Mac is skipped in a release without it, which on its own would skip this job too. Attest the app for Mac
-    # answers for it, and every job above has to have succeeded.
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+    # App for Mac is skipped in a release without it, which on its own would skip this job too. Each job is named because
+    # `needs.*` also holds the jobs further back, App for Mac among them: https://github.com/actions/runner/issues/1540
+    if: >-
+      ${{ !cancelled()
+      && needs.validate.result == 'success'
+      && needs.manifest.result == 'success'
+      && needs.public-images.result == 'success'
+      && needs.chart.result == 'success'
+      && needs.npm.result == 'success'
+      && needs.crates.result == 'success'
+      && needs.attest-manifest.result == 'success'
+      && needs.app-for-mac-signing.result == 'success'
+      && needs.attest-app-for-mac.result == 'success'
+      && needs.app-for-windows-and-linux.result == 'success'
+      && needs.attest-app-for-windows-and-linux.result == 'success'
+      && needs.cli.result == 'success'
+      && needs.attest-cli.result == 'success'
+      && needs.gateway-profile.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release

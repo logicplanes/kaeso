@@ -84,8 +84,8 @@ function withFile(path, flags, use) {
 
 /** The crates' notices of a workspace package for a target, written by `kaeso-notices` from `cargo metadata`. */
 export function crateNotices({ title, root, target, manifestPath = join(ROOT, "Cargo.toml") }) {
-  // Through a file: on macOS, Node now and then doesn't close the pipe it hands `input` over with, and the program then
-  // waits for its end for ever.
+  // Through a file: on macOS, the pipe of `input` now and then never ends for the program that reads it, which then waits
+  // for ever: https://github.com/nodejs/node/issues/67280
   const folder = mkdtempSync(join(tmpdir(), "kaeso-notices-"));
   try {
     const metadata = join(folder, "metadata.json");

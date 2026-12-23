@@ -198,7 +198,7 @@ Installierte Apps lesen `appcast.xml` aus dem neuesten Release, und das ist nie 
 
 Vorher läuft der Job **Signing secrets of the app for Mac** auf Ubuntu. Solange ein Secret oder die Variable unten fehlt, nennt er sie in seiner Zusammenfassung, **App for Mac** wird übersprungen, ohne auf einen macOS-Runner zu warten, und das Release erscheint ohne die App. Beide Jobs laufen in der Umgebung `release-macos`, daher fragt ein Release mit der App zweimal nach einer Freigabe. Scheitert der Build der App oder notarisiert Apple sie nicht, wird nichts veröffentlicht: Führen Sie die fehlgeschlagenen Jobs erneut aus.
 
-Um eine anderswo signierte und notarisierte App auszuliefern, lege `Kaeso-X.Y.Z.dmg` und ihre `appcast.xml` vor dem Release-Lauf in ein Entwurfs-Release `vX.Y.Z`. **GitHub release** fügt seine Dateien dem Entwurf hinzu, behält dessen `appcast.xml` und veröffentlicht ihn. Ein so hinzugefügtes Disk-Image hat keine Build-Provenienz des Workflows:
+Um eine anderswo signierte und notarisierte App auszuliefern, legen Sie `Kaeso-X.Y.Z.dmg` und ihre `appcast.xml` vor dem Release-Lauf in ein Entwurfs-Release `vX.Y.Z`. **GitHub release** fügt seine Dateien dem Entwurf hinzu, behält dessen `appcast.xml` und veröffentlicht ihn. Ein so hinzugefügtes Disk-Image hat keine Build-Provenienz des Workflows:
 
 ```bash
 gh release create v0.2.0 --repo logicplanes/kaeso --draft --title "Kaeso 0.2.0" Kaeso-0.2.0.dmg appcast.xml

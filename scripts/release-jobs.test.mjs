@@ -23,7 +23,8 @@ function holds(condition, needs) {
 
 /**
  * How a release's jobs end by GitHub's rules: without a status function in its `if`, a job runs only when every job
- * before it, however far back, succeeded. `ends` names the jobs that end otherwise once they run.
+ * before it, however far back, succeeded; `needs` in an `if` holds those too (https://github.com/actions/runner/issues/1540).
+ * `ends` names the jobs that end otherwise once they run.
  */
 function release({ signing, ends = {} }) {
   const run = {};
@@ -34,7 +35,7 @@ function release({ signing, ends = {} }) {
       1,
     )[0];
     const condition = jobs[id].if;
-    const needs = Object.fromEntries(needsOf(id).map((n) => [n, run[n]]));
+    const needs = Object.fromEntries([...ancestors(id)].map((n) => [n, run[n]]));
     const wanted = condition === undefined || holds(condition, needs);
     const free = (condition !== undefined && STATUS.test(condition)) || [...ancestors(id)].every((n) => run[n].result === "success");
     const result = wanted && free ? (ends[id] ?? "success") : "skipped";
@@ -59,6 +60,11 @@ test("a release with the secrets builds the app for Mac and is published with it
     Object.entries(run).filter(([, result]) => result !== "success"),
     [],
   );
+});
+
+test("the GitHub release names every job it needs, since a skipped one doesn't stop it by itself", () => {
+  const named = [...jobs["github-release"].if.matchAll(/needs\.([\w-]+)\.result == 'success'/g)].map(([, id]) => id);
+  assert.deepEqual(named, needsOf("github-release"));
 });
 
 test("nothing is published when the app for Mac fails or never gets a Mac", () => {
