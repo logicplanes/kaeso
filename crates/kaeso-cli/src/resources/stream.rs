@@ -10,7 +10,7 @@ use super::render;
 use crate::api::{Api, unreachable};
 use crate::error::{Code, Failure, Outcome};
 use crate::i18n::tr;
-use crate::output::Out;
+use crate::output::{Out, json_text, raw_stdout, visible};
 
 // A stream or an export has no end the client can plan for; the instance closes it.
 const OPEN: Duration = Duration::from_secs(24 * 60 * 60);
@@ -28,7 +28,7 @@ pub async fn download(
             let path = std::path::Path::new(file);
             Box::new(std::fs::File::create(path).map_err(|e| Failure::file(path, &e))?)
         }
-        None => Box::new(std::io::stdout()),
+        None => raw_stdout(),
     };
     let mut bytes = 0_u64;
     let mut body = reply.bytes_stream();
@@ -204,10 +204,10 @@ fn emit(out: &Out, told: &mut Told, block: &str) {
     };
     let mut stdout = std::io::stdout();
     if out.json {
-        let _ = writeln!(stdout, "{event}");
+        let _ = writeln!(stdout, "{}", json_text(&event.to_string()));
     } else {
         for line in told.lines(&event) {
-            let _ = writeln!(stdout, "{line}");
+            let _ = writeln!(stdout, "{}", visible(&line));
         }
     }
     let _ = stdout.flush();

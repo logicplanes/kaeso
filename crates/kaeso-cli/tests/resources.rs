@@ -372,6 +372,42 @@ async fn a_list_is_a_table_for_people_and_an_object_for_scripts() {
 }
 
 #[tokio::test]
+async fn control_characters_in_an_answer_never_reach_the_terminal() {
+    let name = "Laptop\u{1b}]0;mine\u{7}\n\u{9b}2J";
+    let stand = stand("control", move |seen| {
+        let list = project_path("keys");
+        match seen.path.as_str() {
+            p if p == list => Some(page(json!([key("key_1", name)]))),
+            p if p == format!("{list}/key_1") => {
+                Some(refused(404, "not_found", &format!("No key {name}.")))
+            }
+            _ => None,
+        }
+    })
+    .await;
+    let steers = |text: &str| text.contains(|c: char| c.is_control() && c != '\n');
+
+    let table = stand.run(&["key", "list"]).await;
+    assert_eq!(table.code, 0, "{}", table.err);
+    assert_eq!(table.out.lines().count(), 2, "{:?}", table.out);
+    assert!(table.out.contains("Laptop"), "{:?}", table.out);
+    assert!(!steers(&table.out), "{:?}", table.out);
+
+    let json = stand.run(&["key", "list", "--json"]).await;
+    assert!(!steers(&json.out), "{:?}", json.out);
+    assert_eq!(
+        json.json()["keys"][0]["name"],
+        name,
+        "a script gets it whole"
+    );
+
+    let gone = stand.run(&["key", "show", "key_1"]).await;
+    assert_ne!(gone.code, 0);
+    assert!(gone.err.contains("Laptop"), "{:?}", gone.err);
+    assert!(!steers(&gone.err), "{:?}", gone.err);
+}
+
+#[tokio::test]
 async fn a_list_stops_at_the_limit_and_says_how_to_go_on() {
     let stand = stand("pages", |seen| {
         if seen.method != "GET" || seen.path != project_path("keys") {
