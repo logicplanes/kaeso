@@ -40,12 +40,18 @@ use crate::http::client_ip::ClientIp;
 use crate::state::AppState;
 
 // `Box::pin(f(..))` builds the future on the stack and then copies all of it, with room for every
-// state it will pass through (tens of kilobytes for an attempt), into its box. Made inside the
-// box by a constructor that is not inlined, it is written once, in place, as long as `start` makes
-// no other call that can unwind: clone arguments before, or it is built on the stack again.
-#[inline(always)]
+// state it will pass through (tens of kilobytes for an attempt), into its box. The compiler leaves
+// the copy out when a call that can't unwind returns the future straight into the box. Neither
+// function is ever inlined, so that call is always there, whatever a profile makes of the callers.
+// `start` must do nothing else that can unwind, such as clone an argument: do that before.
+#[inline(never)]
 pub(crate) fn in_box<F: std::future::Future>(start: impl FnOnce() -> F) -> std::pin::Pin<Box<F>> {
-    Box::into_pin(Box::write(Box::new_uninit(), start()))
+    Box::into_pin(Box::write(Box::new_uninit(), returned(start)))
+}
+
+#[inline(never)]
+fn returned<F>(start: impl FnOnce() -> F) -> F {
+    start()
 }
 
 async fn serve(

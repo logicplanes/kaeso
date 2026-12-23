@@ -633,8 +633,8 @@ async fn serve_here(
     }
     let ingress = inc.ingress;
     let (done, answered) = tokio::sync::oneshot::channel();
-    let work =
-        crate::http::request_id::within(in_box(|| serve_attached(state.clone(), inc, answer)));
+    let served = state.clone();
+    let work = crate::http::request_id::within(in_box(|| serve_attached(served, inc, answer)));
     state.in_flight.spawn(async move {
         let _ = done.send(work.await);
     });
