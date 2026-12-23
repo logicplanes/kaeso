@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { listPage, liveStream, logRow, runningView } from "~/test/fixtures/project-logs";
@@ -78,6 +78,30 @@ describe("Running requests in the request log", () => {
     await user.click(screen.getByRole("button", { name: "Live" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "false"));
     expect(screen.getByRole("row", { name: /claude-sonnet-4-5/ })).toHaveTextContent("120 / 48");
+  });
+
+  it("counts a running request up in a phone's two lines", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }));
+    onTestFinished(() => vi.unstubAllGlobals());
+    signedIn();
+    projectData();
+    on("GET", LOGS, listPage([logRow()]));
+    const s = liveStream();
+    on("GET", RUNNING, s.response);
+    const { user } = await renderApp(projectPath("logs"));
+    await goLive(user);
+    s.send("snapshot", { running: [runningView()], total: 1 });
+    const running = await screen.findByRole("row", { name: /claude-sonnet-4-5/ });
+    expect(running).toHaveTextContent(/Running.*\d s/);
+    expect(running).toHaveTextContent(/≈ 1,200 \//);
+    s.end();
   });
 
   it("opens a running request from its row without asking for an entry it doesn't have yet", async () => {

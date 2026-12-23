@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ORG, PROJECT, USER, membership, org, providers, signedIn, whoAmI, without } from "~/test/fixtures";
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, limit, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
@@ -75,7 +75,7 @@ describe("LimitsPage", () => {
       "ci-deploy (service account)SoftToken budget · In total · All models0 of 100K0 of 100,0000%Never resets",
       "Keys2",
       "checkout-webHardClaude Sonnet 4.5Token rate · Per minuteClaude Sonnet 4.50 of 1K0 of 1,0000%Last minute",
-      expect.stringMatching(/^key_goneHardSpend budget · Per month · All models\$12\.50 of \$0\.000%Resets /),
+      expect.stringMatching(/^key_goneHardSpend budget · Per month · All models\$12\.50 of \$0\.00Resets /),
     ]);
   });
 
@@ -89,6 +89,24 @@ describe("LimitsPage", () => {
     expect(words).toHaveClass("min-w-0", "truncate");
     expect(words.parentElement).toHaveClass("flex", "min-w-0");
     expect(words.parentElement).not.toHaveClass("inline-flex");
+  });
+
+  it("on a phone, puts the meter under its figure and names Agent protection by an icon", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }));
+    onTestFinished(() => vi.unstubAllGlobals());
+    signedIn();
+    stubProject();
+    await renderApp(projectPath("limits"));
+    const meter = (await screen.findAllByRole("meter", { name: "Spend budget use" }))[0]!;
+    expect(meter.parentElement?.previousElementSibling).toHaveTextContent("$12.50 of $50.0025%");
+    expect(screen.getByRole("button", { name: "Agent protection" })).not.toHaveTextContent("Agent protection");
   });
 
   it("notes the part of a budget's use that sources reported", async () => {

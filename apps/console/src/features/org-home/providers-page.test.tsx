@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { CredentialView } from "~/api/generated/types";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
 import { OTHER_USER, credential, hoverReason, member, notifications, usageRow } from "~/test/fixtures/org";
@@ -108,6 +108,31 @@ describe("organization providers", () => {
     withRights(["org.view", "provider_credentials.view", "usage.org.view"]);
     await renderApp(PATH);
     expect(await row(production.name)).not.toHaveTextContent("$");
+  });
+
+  it("on a phone, names each key's provider in its own cell, with its cost under it", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }));
+    onTestFinished(() => vi.unstubAllGlobals());
+    signedIn();
+    keys([production, staging, credential({ id: "cred_mistral", name: "Mistral main", provider: "mistral" })]);
+    on(
+      "GET",
+      "orgs/:org/usage",
+      page([usageRow(production.id, { cost: "12.5", converted_cost: "12.5" }), usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 })]),
+    );
+    await renderApp(PATH);
+    await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50 in 30 days"));
+    expect(await row("Staging")).toHaveTextContent("$0.00 in 30 days");
+    expect(await row("Mistral main")).toHaveTextContent("Cost unknown");
+    expect(within(await row("Staging")).getByText("OpenAI")).toBeInTheDocument();
+    expect(within(await table()).queryByRole("columnheader", { name: "Provider" })).not.toBeInTheDocument();
   });
 
   it("explains provider keys to a new organization and offers to add one", async () => {

@@ -5,7 +5,8 @@ import { DataTable } from "@logicplanes/kaeso-ui";
 import { logRow } from "~/test/fixtures/project-logs";
 import { externalSource } from "~/test/fixtures/project";
 import { applyLanguage } from "~/test/language";
-import { COLUMNS, isEmbedding, isRerank, logColumns, logsLayout, providerInModel, type LogsLayout } from "./columns";
+import { COLUMNS, drawnColumns, isEmbedding, isRerank, logColumns, logsLayout, providerInModel, type ColumnId, type LogsLayout } from "./columns";
+import type { LiveRow } from "./running";
 
 const OPTIONAL = ["source", "request", "agent", "client", "alias", "formats", "cache", "fallbacks", "upstream"];
 const shown = COLUMNS.filter((c) => !OPTIONAL.includes(c));
@@ -391,5 +392,54 @@ describe("observed requests", () => {
     const all = logColumns({ sourceOf: () => undefined, spansDays: true, keyName: (id) => id, partyName: (p) => p.id ?? "", providerName: (id) => id });
     render(<DataTable aria-label="Requests" data={[logRow({ key_id: null })]} columns={[all.key]} getRowId={(r) => r.id} />);
     expect(screen.getAllByRole("cell")[0]).toHaveTextContent("—");
+  });
+});
+
+describe("a phone's row", () => {
+  beforeEach(() => setFormatTimeZone("UTC"));
+
+  function phone(row: LiveRow, chosen: readonly ColumnId[] = shown) {
+    const all = logColumns({
+      sourceOf: () => undefined,
+      spansDays: true,
+      layout: "phone",
+      shown: chosen,
+      output: new Map(),
+      keyName: (id) => id,
+      partyName: (p) => p.id ?? "",
+      providerName: (id) => ({ openai: "OpenAI" })[id] ?? id,
+    });
+    const { unmount } = render(
+      <DataTable aria-label="Requests" data={[row]} columns={drawnColumns(chosen, "phone").map((c) => all[c])} getRowId={(r) => r.id} />,
+    );
+    const read = { heads: screen.getAllByRole("columnheader").map((h) => h.textContent), cells: screen.getAllByRole("cell").map((c) => c.textContent) };
+    unmount();
+    return read;
+  }
+
+  it("draws only what is chosen, and the provider's name once the model is not", () => {
+    expect(drawnColumns(["key"], "phone")).toEqual(["key"]);
+    expect(phone(logRow(), ["provider"]).cells).toEqual(["OpenAI"]);
+    expect(phone(logRow({ provider: "" }), ["provider", "status"]).cells).toEqual(["200OK"]);
+    expect(phone(logRow(), ["tokens"])).toMatchObject({ heads: [expect.stringContaining("Tokens")], cells: ["120 / 48"] });
+    expect(phone(logRow(), ["cost"]).cells[0]).toMatch(/^\$[\d.]+$/);
+  });
+
+  it("says how a request failed in place of how long it took", () => {
+    const [request] = phone(logRow({ status: 429, error_kind: "rate_limited" })).cells;
+    expect(request).toContain("Rate limited");
+    expect(request).not.toContain("1.3 s");
+  });
+
+  it("names what was asked for when no model was chosen, and a dash for a duration the source didn't send", () => {
+    expect(phone(logRow({ model: "", requested_model: "old-name" }), ["model"]).cells).toEqual(["old-name"]);
+    expect(phone(logRow({ model: "", requested_model: "" }), ["model"]).cells).toEqual(["/v1/chat/completions"]);
+    expect(phone(logRow({ duration_ms: null }), ["duration"]).cells).toEqual(["—"]);
+  });
+
+  it("shows what a media request made, and marks tokens that are an estimate", () => {
+    const none = { ...logRow().usage, input_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, output_tokens: 0 };
+    expect(phone(logRow({ usage: none, media: { unit: "image", input: 0, output: 1, detail: "" } }), ["tokens"]).cells).toEqual(["1 image"]);
+    expect(phone(logRow({ usage: { ...logRow().usage, estimated: true } }), ["tokens"]).cells).toEqual(["≈ 120 / 48"]);
   });
 });

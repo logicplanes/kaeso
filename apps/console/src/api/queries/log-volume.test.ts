@@ -51,6 +51,22 @@ describe("logVolumeQuery", () => {
     expect(requests("GET", TIMELINE).at(-1)?.query.get("step")).toBe("hour");
   });
 
+  it("starts a week's bars at midnight, four hours each, in the zone the list is read in", async () => {
+    on(
+      "GET",
+      TIMELINE,
+      page([
+        { start: "2026-10-15T05:00:00Z", requests: 2, errors: 1 },
+        { start: "2026-12-01T00:00:00Z", requests: 9, errors: 9 },
+      ]),
+    );
+    for (const utc of [undefined, true]) {
+      const volume = await load({ range: "7d", utc });
+      expect(volume).toMatchObject({ requests: 2, errors: 1, size: 4 * HOUR });
+      expect(volume?.buckets.find((b) => b.requests)).toMatchObject({ start: Date.parse("2026-10-15T04:00:00Z") });
+    }
+  });
+
   it("asks for nothing the counts can't answer", async () => {
     const before = requests("GET", TIMELINE).length;
     expect(await load({ status: 500 })).toBeNull();

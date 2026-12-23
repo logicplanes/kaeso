@@ -74,6 +74,28 @@ describe("what a key or a model did", () => {
     expect(requests("GET", USAGE)).toHaveLength(before);
   });
 
+  it("says on a phone when a key had no requests", async () => {
+    windowOf(390);
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    answers("key_other");
+    await renderApp(projectPath("keys"));
+    expect(await screen.findByText("No requests in 30 days")).toBeInTheDocument();
+    expect(screen.getByRole("gridcell", { name: /checkout-web/ })).toHaveTextContent("$0.00");
+  });
+
+  it("holds the figures' room in a wide window until they arrive, and dims a key without any", async () => {
+    windowOf(1440);
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    let answer = (_: unknown) => {};
+    on("GET", USAGE, () => new Promise((resolve) => (answer = resolve as typeof answer)));
+    await renderApp(projectPath("keys"));
+    const row = await screen.findByRole("gridcell", { name: /checkout-web/ });
+    expect(row).not.toHaveTextContent("$");
+    answer(page([]));
+  });
+
   it("keeps the list when usage can't load", async () => {
     windowOf(390);
     signedIn();

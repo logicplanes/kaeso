@@ -23,7 +23,7 @@ export function LimitUseCell({ limit, figure, wide }: { limit: Limit; figure: Li
   if (limit.period === "session") return text;
   const share = (
     <Text variant="small" tone="tertiary" tabular aria-hidden className={phone ? "ml-auto" : "hidden w-40 text-right xl:block"}>
-      {formatPercent(value, 0)}
+      {amount > 0 && formatPercent(value, 0)}
     </Text>
   );
   const meter = (

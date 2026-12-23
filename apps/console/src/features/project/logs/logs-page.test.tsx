@@ -524,6 +524,26 @@ describe("LogsPage", () => {
     expect(screen.queryByRole("button", { name: /^Show (all|the most common)/ })).not.toBeInTheDocument();
   });
 
+  it("on a phone, names a common error by its message and status", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }));
+    onTestFinished(() => vi.unstubAllGlobals());
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })], errors: [errorGroup()] });
+    await renderApp(projectPath("logs?failed=true"));
+    const list = await screen.findByRole("list", { name: "Most common errors" });
+    await waitFor(() => expect(list).toHaveTextContent("Rate limit reached for gpt-5.4-mini"));
+    expect(list).not.toHaveTextContent("OpenAI");
+    expect(screen.queryByText("Choose one to list its requests")).not.toBeInTheDocument();
+  });
+
   it("stands three rows of the same shape in for the most common errors while they load", async () => {
     signedIn();
     projectData();
@@ -534,6 +554,20 @@ describe("LogsPage", () => {
     expect(list).toHaveAttribute("aria-busy", "true");
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryByRole("button", { name: /^Show all/ })).not.toBeInTheDocument();
+  });
+
+  it("charts a week of failures alone, and leaves the chart out when the counts can't load", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })] });
+    on("GET", "orgs/:org/projects/:project/usage/timeline", page([{ start: new Date(Date.now() - 3_600_000).toISOString(), requests: 1, errors: 1 }]));
+    const { router } = await renderApp(projectPath("logs?failed=true&range=7d"));
+    const volume = await screen.findByRole("region", { name: "Requests over time" });
+    expect(await within(volume).findByText("1 request")).toBeInTheDocument();
+    expect(within(volume).queryByRole("button", { name: /failed/ })).not.toBeInTheDocument();
+    on("GET", "orgs/:org/projects/:project/usage/timeline", apiError(400, "invalid_request", "No counts."));
+    await router.navigate({ to: projectPath("logs"), search: { range: "30d" } } as never);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Requests over time" })).not.toBeInTheDocument());
   });
 
   it("says in the list's room when there are no failures to group, and when they couldn't load", async () => {
