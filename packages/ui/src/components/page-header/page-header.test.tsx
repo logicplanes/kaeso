@@ -40,11 +40,11 @@ describe("PageHeader", () => {
       />,
     );
     // The tabs start at no width beside the title, so only the room the title leaves is theirs; a title gives way only once
-    // they're down to 160px, so a page's name is never cut short for a tab.
+    // they're down to 260px, so a page's name is never cut short for a tab.
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading).toHaveClass("sm:flex-initial");
     expect(heading.className).not.toMatch(/shrink-/);
-    expect(screen.getByRole("tablist").parentElement!.parentElement).toHaveClass("sm:flex-1", "min-w-160");
+    expect(screen.getByRole("tablist").parentElement!.parentElement).toHaveClass("sm:flex-1", "min-w-260");
     // The box around a back button and the title steps aside, so the back button never shrinks under the tabs.
     expect(heading.parentElement).toHaveClass("sm:contents");
   });

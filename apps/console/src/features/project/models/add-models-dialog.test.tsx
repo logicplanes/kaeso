@@ -55,7 +55,7 @@ describe("AddModelsDialog", () => {
 
     expect(await within(dialog).findByText("gpt-5-mini")).toBeInTheDocument();
     expect(searches()).toContainEqual({ provider: "openai", include_deprecated: "false", limit: "50" });
-    expect(rowOf(dialog, "gpt-4o")).toHaveTextContent("In catalogue");
+    expect(within(rowOf(dialog, "gpt-4o")).getByRole("img", { name: "In catalogue" })).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "Select gpt-4o" })).toHaveAttribute("aria-disabled", "true");
     expect(within(dialog).queryByRole("button", { name: "Review gpt-4o" })).not.toBeInTheDocument();
     expect(rowOf(dialog, "gpt-5")).toHaveTextContent(/GPT-5gpt-5400K\$1\.25 \/ \$10Aug 2025/);
@@ -439,7 +439,7 @@ describe("AddModelsDialog", () => {
     await pickProvider(user, dialog, "Anthropic");
     await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
     const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
-    expect(within(custom).getByText("The id Anthropic uses, sent as `model`.")).toBeInTheDocument();
+    expect(custom).toHaveTextContent("The id Anthropic uses, sent as model.");
     await user.type(within(custom).getByRole("textbox", { name: "Model id" }), "claude-opus-4-1{Enter}");
     expect(await within(custom).findByText("KPMR lists claude-opus-4-1: its values are filled in.")).toBeInTheDocument();
     expect(within(custom).getByRole("textbox", { name: "Display name" })).toHaveValue("Claude Opus 4.1");

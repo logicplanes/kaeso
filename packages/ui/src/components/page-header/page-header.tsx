@@ -44,8 +44,8 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
         </div>
       )}
       {/* From sm up the tabs start at no width and take only the room the title and actions leave, so a page's name is never cut
-          short to make room for a tab; they scroll from there, and only a title that would leave them under 160px gives way. */}
-      {tabs && <div className="order-last min-w-160 basis-full sm:order-none sm:ml-8 sm:flex-1">{tabs}</div>}
+          short to make room for a tab; they scroll from there, and only a title that would leave them under 260px gives way. */}
+      {tabs && <div className="order-last min-w-260 basis-full sm:order-none sm:ml-8 sm:flex-1">{tabs}</div>}
       <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-8">{actions}</div>
     </header>
   );

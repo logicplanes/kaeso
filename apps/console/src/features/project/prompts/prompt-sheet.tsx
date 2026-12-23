@@ -11,6 +11,7 @@ import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { shownCost } from "~/format/currency";
 import { t } from "~/i18n";
+import { CodeText } from "~/kaeso/code-text";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { usePartyName } from "../keys/party";
@@ -149,7 +150,7 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
       <Usage org={org} project={project} prompt={p} />
       <Section title={t("project.prompts.use", "Use it in a request")} spacing="none">
         <Text tone="secondary">
-          {t("project.prompts.useHint", "Send these headers with any model request; Responses apps may name it in `prompt` instead.")}
+          <CodeText text={t("project.prompts.useHint", "Send these headers with any model request; Responses apps may name it in `prompt` instead.")} />
         </Text>
         <CodeBlock
           lang="bash"

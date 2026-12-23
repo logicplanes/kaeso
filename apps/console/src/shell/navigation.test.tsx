@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { queryClient } from "~/query";
 import { ORG, PROJECT, myMembership, signedIn, whoAmI, membership } from "~/test/fixtures";
 import { apiKey, listed, me, projectData, projectPath } from "~/test/fixtures/project";
+import { methods } from "~/test/fixtures/public";
 import { logRow } from "~/test/fixtures/project-logs";
-import { on, page, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp, type RenderedApp } from "~/test/render";
 
 const OTHER_ORG = "org_contoso";
@@ -67,6 +68,55 @@ describe("moving around the console", () => {
     await go(app, `/orgs/${ORG}`);
     expect(frame()).toBe(kept.frame);
     expect(sidebar()).toBe(theirs);
+  });
+
+  it("shows a loading page while the first page's data takes longer than a second, not a blank one", async () => {
+    project();
+    const held: (() => void)[] = [];
+    on("GET", "orgs/:org/projects/:project/keys", () => new Promise((resolve) => held.push(() => resolve(page([apiKey()])))));
+    const opening = renderApp(projectPath("keys"));
+    expect(await screen.findByRole("navigation", { name: "Console" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("grid", { name: "Loading" }, { timeout: 4000 })).toHaveAttribute("aria-busy", "true");
+    act(() => held.splice(0).forEach((answer) => answer()));
+    await opening;
+    expect(await screen.findByRole("heading", { name: "API keys", level: 1 }, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it("shows a loading settings page while an organization's data takes longer than a second", async () => {
+    project();
+    const held: (() => void)[] = [];
+    on("GET", "instance/orgs/:org", () => new Promise((resolve) => held.push(() => resolve(apiError(404, "not_found", "No such organization.")))));
+    const opening = renderApp(`/settings/instance/orgs/${ORG}`);
+    await waitFor(() => expect(skeletons().length).toBeGreaterThan(0), { timeout: 4000 });
+    expect(screen.getByRole("navigation", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("grid", { name: "Loading" })).not.toBeInTheDocument();
+    act(() => held.splice(0).forEach((answer) => answer()));
+    await opening;
+  });
+
+  it("says it is opening while the sign-in page's methods take longer than a second", async () => {
+    on("GET", "auth/session", apiError(401, "authentication", "Sign in to continue."));
+    const held: (() => void)[] = [];
+    on("GET", "auth/methods", () => new Promise((resolve) => held.push(() => resolve(methods()))));
+    const opening = renderApp("/sign-in");
+    expect(await screen.findByRole("heading", { name: "Opening Kaeso…" }, { timeout: 4000 })).toBeInTheDocument();
+    act(() => held.splice(0).forEach((answer) => answer()));
+    await opening;
+    expect(await screen.findByRole("heading", { name: "Sign in" }, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it("shows a loading page when the next page's data takes longer than a second, not the last page", async () => {
+    project();
+    const held: (() => void)[] = [];
+    on("GET", "orgs/:org/projects/:project/keys", () => new Promise((resolve) => held.push(() => resolve(page([apiKey()])))));
+    const app = await renderApp(projectPath("members"));
+    await screen.findByRole("heading", { name: "Members", level: 1 });
+    await app.user.click(within(sidebar()).getByRole("link", { name: "API keys" }));
+    expect(screen.getByRole("heading", { name: "Members", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("grid", { name: "Loading" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Members", level: 1 })).not.toBeInTheDocument();
+    act(() => held.splice(0).forEach((answer) => answer()));
+    expect(await screen.findByRole("heading", { name: "API keys", level: 1 }, { timeout: 4000 })).toBeInTheDocument();
   });
 
   it("starts a page's data when a pointer reaches its link in the sidebar, before the click", async () => {

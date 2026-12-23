@@ -58,7 +58,7 @@ test("every current model of a provider is added at once, and models already the
   await page.getByRole("button", { name: "Add models" }).first().click();
   const dialog = page.getByRole("dialog");
   await searchFor(page, "gpt-5.6");
-  await expect(hit(page, "gpt-5.6").getByText("In catalogue")).toBeVisible();
+  await expect(hit(page, "gpt-5.6").getByRole("img", { name: "In catalogue" })).toBeVisible();
   await expect(hit(page, "gpt-5.6").getByRole("checkbox", { name: "Select gpt-5.6" })).toHaveAttribute("aria-disabled", "true");
   await dialog.getByRole("button", { description: "Provider" }).click();
   await page.getByRole("option", { name: /^Anthropic/ }).click();

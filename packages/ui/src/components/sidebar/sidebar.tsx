@@ -829,6 +829,26 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
       mark(null, null);
     };
   }, []);
+  // The page a link, a shortcut or the palette opened can be a row outside this list's view, so it comes into view once
+  // when it becomes the current one; a list the person scrolls afterwards stays where they left it.
+  useEffect(() => {
+    const el = own.current;
+    if (!el || typeof MutationObserver === "undefined") return;
+    let shown: Element | null = null;
+    const reveal = () => {
+      const row = el.querySelector("[aria-current=page]");
+      if (row === shown) return;
+      shown = row;
+      if (!row) return;
+      const list = el.getBoundingClientRect();
+      const at = row.getBoundingClientRect();
+      if (at.top < list.top || at.bottom > list.bottom) el.scrollTop += at.top - list.top - (list.height - at.height) / 2;
+    };
+    reveal();
+    const rows = new MutationObserver(reveal);
+    rows.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-current"] });
+    return () => rows.disconnect();
+  }, []);
   // Browsers read touch-action only up to the nearest scroller, so this list has to leave sideways drags to the
   // phone sheet around it, which closes on a swipe.
   return (

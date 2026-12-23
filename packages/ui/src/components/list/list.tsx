@@ -428,6 +428,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         onWheel={retryRows}
         className={cn("relative flex flex-col outline-none", inset && "overflow-hidden rounded-group bg-raised shadow-xs first:mt-16", className)}
       >
+        {headed && <Headings headings={headings} dated={dated || (ghosted && ghost.date !== false)} selectable={!!selectable} ruled={!groups} />}
         {loading && (none || flat.length === 0) ? (
           <LoadingRows density={density} grouped={!!groups} />
         ) : none && empty ? (
@@ -435,7 +436,6 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
             <div role="gridcell">{ghosted ? ghostAround(ghostRows(ghost, density, narrow, inset, padded), empty) : empty}</div>
           </div>
         ) : null}
-        {headed && <Headings headings={headings} dated={dated || (ghosted && ghost.date !== false)} selectable={!!selectable} ruled={!groups} />}
         {(loading && (none || flat.length === 0)) || (none && empty) ? null : virtual && VirtualRows ? (
           <VirtualRows
             count={flat.length}

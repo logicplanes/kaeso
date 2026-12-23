@@ -4,13 +4,13 @@ import { membershipsQuery, sessionQuery } from "~/auth/session-queries";
 import { loadRouteGates } from "~/auth/route-gates-load";
 import { AppShell } from "~/shell/app-shell";
 import { GatewayUnreachable } from "~/shell/gateway-unreachable";
-import { lazyPending } from "~/shell/lazy-pending";
-
-const SessionPending = lazyPending(() => import("~/shell/pending").then((m) => m.SessionPending));
+import { PagePending } from "~/shell/page-pending-load";
+import { SessionPending } from "~/shell/session-pending-load";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
     loadRouteGates().catch(() => undefined);
+    PagePending.preload().catch(() => undefined);
     try {
       const memberships = context.queryClient.ensureQueryData(membershipsQuery);
       memberships.catch(() => undefined);
