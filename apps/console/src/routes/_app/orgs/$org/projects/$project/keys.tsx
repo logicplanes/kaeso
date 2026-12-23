@@ -27,8 +27,11 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
     // A key's sheet shows its allowed networks, split from the page.
     void Promise.allSettled([import("~/kaeso/allowed-networks-section")]);
     const keys = context.queryClient.prefetchQuery(allKeysQuery(params.org, params.project, keyFilter(deps)));
-    // A filter changed on the page leaves its header and the filter's focus where they are, over a loading list.
-    return cause === "stay" ? undefined : keys;
+    // A filter changed on the page leaves its header and the filter's focus where they are, over a loading list; another
+    // project's page waits, since one without keys has other buttons.
+    const { queryKey } = allKeysQuery(params.org, params.project);
+    const shown = cause === "stay" && context.queryClient.getQueriesData({ queryKey: queryKey.slice(0, -1) }).some(([, list]) => list);
+    return shown ? undefined : keys;
   },
   component: Keys,
 });

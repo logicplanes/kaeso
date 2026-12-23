@@ -19,12 +19,13 @@ export interface PageHeaderProps {
   title?: ReactNode | undefined;
   icon?: IconData | undefined;
   tabs?: ReactNode | undefined;
+  wideTabs?: boolean | undefined;
   actions?: ReactNode | undefined;
   start?: ReactNode | undefined;
   className?: string | undefined;
 }
 
-export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function PageHeader({ title, icon, tabs, actions, start, className }, ref) {
+export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function PageHeader({ title, icon, tabs, wideTabs, actions, start, className }, ref) {
   const Heading = useAppFrame().embedded ? "h2" : "h1";
   return (
     <header ref={ref} className={cn("flex shrink-0 items-center", KAESO_PAGE_HEADER_VARIANTS.size.md.classes, className)}>
@@ -44,8 +45,8 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
         </div>
       )}
       {/* From sm up the tabs start at no width and take only the room the title and actions leave, so a page's name is never cut
-          short to make room for a tab; they scroll from there, and only a title that would leave them under 260px gives way. */}
-      {tabs && <div className="order-last min-w-260 basis-full sm:order-none sm:ml-8 sm:flex-1">{tabs}</div>}
+          short to make room for a tab; they scroll from there, and only a title that would leave them under 160px, or 260px when they ask for it, gives way. */}
+      {tabs && <div className={cn("order-last basis-full sm:order-none sm:ml-8 sm:flex-1", wideTabs ? "min-w-260" : "min-w-160")}>{tabs}</div>}
       <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-8">{actions}</div>
     </header>
   );

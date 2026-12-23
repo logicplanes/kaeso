@@ -8,7 +8,6 @@ import { internalPath, safeNext } from "~/auth/next";
 import { sessionQuery } from "~/auth/session-queries";
 import { signInMethodsQuery, type SignInMethods } from "~/auth/sign-in-api";
 import { t } from "~/i18n";
-import { SessionPending } from "~/shell/session-pending-load";
 
 const NOTICES: Record<string, () => string> = {
   "password-changed": () => t("auth.notice.passwordChanged", "Password changed; sign in with the new one"),
@@ -41,7 +40,6 @@ export const Route = createFileRoute("/sign-in")({
     throw redirect({ href: failed ? `${next}#sso_error=${encodeURIComponent(failed)}` : next, replace: true });
   },
   component: SignIn,
-  pendingComponent: SessionPending,
 });
 
 function SignIn() {

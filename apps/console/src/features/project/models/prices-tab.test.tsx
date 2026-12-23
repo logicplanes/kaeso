@@ -406,7 +406,7 @@ describe("PricesTab", () => {
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(requests("POST", `${PRICES}/batch`)).toHaveLength(0);
     await user.upload(picker, new File(["provider,model_id,percent\nanthropic,claude-sonnet-4-5,eighty\n"], "bad.csv", { type: "text/csv" }));
-    expect(await within(dialog).findByText("Line 2: `percent` is eighty; write a number such as 80.")).toBeInTheDocument();
+    expect((await within(dialog).findByText("percent")).parentElement).toHaveTextContent("Line 2: percent is eighty; write a number such as 80.");
     expect(within(dialog).getByText("bad.csv")).toBeInTheDocument();
     await user.upload(picker, new File(["provider,model_id,percent\nanthropic,claude-sonnet-4-5,80\n"], "good.csv", { type: "text/csv" }));
     expect(await within(dialog).findByText("1 price to import.")).toBeInTheDocument();

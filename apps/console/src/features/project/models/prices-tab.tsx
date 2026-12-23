@@ -48,6 +48,7 @@ import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { CSV_PRICES, parsePricesCsv, pricesCsv, type ParsedPrices } from "./price-csv";
 import { t } from "~/i18n";
+import { CodeText } from "~/kaeso/code-text";
 import { common } from "~/i18n/common";
 
 type PriceKey = (typeof CSV_PRICES)[number];
@@ -881,7 +882,9 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
           {file && <Text tone="secondary">{file.name}</Text>}
         </div>
         {parsed?.problem && (
-          <Text tone="danger">{t("models.prices.lineProblem", "Line {line}: {message}", { line: parsed.problem.line, message: parsed.problem.message })}</Text>
+          <Text tone="danger">
+            <CodeText text={t("models.prices.lineProblem", "Line {line}: {message}", { line: parsed.problem.line, message: parsed.problem.message })} />
+          </Text>
         )}
         {parsed && !parsed.problem && (
           <Text tone="secondary">

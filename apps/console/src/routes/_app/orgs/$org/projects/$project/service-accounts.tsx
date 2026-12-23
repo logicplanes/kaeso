@@ -12,9 +12,10 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/service-
   validateSearch: serviceAccountsSearch,
   loaderDeps: ({ search }) => ({ archived: !!serviceAccountsSearch(search).scope }),
   loader: ({ context, params, deps, cause }) => {
-    const accounts = context.queryClient.prefetchQuery(serviceAccountsQuery(params.org, params.project, deps.archived));
-    // Another tab of the page leaves its header where it is, over a loading list.
-    return cause === "stay" ? undefined : accounts;
+    const list = serviceAccountsQuery(params.org, params.project, deps.archived);
+    const accounts = context.queryClient.prefetchQuery(list);
+    // Another tab of the page leaves its header where it is while the list is asked for again.
+    return cause === "stay" && context.queryClient.getQueryData(list.queryKey) ? undefined : accounts;
   },
   component: ServiceAccounts,
 });
