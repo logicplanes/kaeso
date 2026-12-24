@@ -114,6 +114,10 @@ Sources: DigitalOcean's [OpenAPI document](https://github.com/digitalocean/opena
 
 Sources: Fireworks' [create embeddings](https://docs.fireworks.ai/api-reference/creates-an-embedding-vector-representing-the-input-text) reference and [embeddings guide](https://docs.fireworks.ai/guides/querying-embeddings-models), read 2026-11-09, and `fixtures/openai_embeddings/providers/fireworks-ai/`, built from them, with the error answered live without a valid key. The serverless models are `qwen3-embedding-8b` (`fireworks/qwen3-embedding-8b`) and older models under their Hugging Face ids, such as `nomic-ai/nomic-embed-text-v1.5`; only resizable ones take `dimensions`. Fireworks' own `prompt_template`, `normalize` and `return_logits` stay request extras. Its schema has no `encoding_format`, so the codec encodes floats as base64 for an app that asks for it.
 
+### Hetzner
+
+Sources: Hetzner's [embeddings guide](https://docs.hetzner.com/ai/inference-api/api-usage/embeddings/), read 2026-12-23, and `fixtures/openai_embeddings/providers/hetzner/`, recorded live. `BAAI/bge-m3` takes texts and token ids, one or many, and `encoding_format`. Its 1,024 dimensions are fixed: `dimensions` gets a 400 that says so (`errors/recorded-dimensions`), so it is sent as the app wrote it. A text above 8,192 tokens gets vLLM's context-window error, and a chat model here a plain `route not found`.
+
 ### Nebius Token Factory
 
 Sources: Nebius' [create embeddings](https://docs.tokenfactory.nebius.com/api-reference/inference/create-embeddings) reference, read 2026-11-09, and `fixtures/openai_embeddings/providers/nebius/`, built from it, with the error answered live without a valid key. Nebius' embeddings model is `Qwen/Qwen3-Embedding-8B`. It takes `encoding_format` and `dimensions`, and every reply carries `service_tier`, which stays in extras.

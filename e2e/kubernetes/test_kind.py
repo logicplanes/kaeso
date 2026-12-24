@@ -382,7 +382,7 @@ def set_up(install) -> str:
     project = post(f"/orgs/{org}/projects", {"name": "First project"})["id"]
     base = f"/orgs/{org}/projects/{project}"
     post(f"/orgs/{org}/credentials", {"provider": "openai", "name": "OpenAI", "secret": "sk-test-kind-openai"})
-    post(f"{base}/models", {"provider": "openai", "model_id": "gpt-4o"})
+    post(f"{base}/models", {"provider": "openai", "model_id": "gpt-6-luna"})
     secret = post(f"{base}/keys", {"name": "kind"})["secret"]
     install["http"] = http
     install["base"] = base
@@ -397,7 +397,7 @@ def key(install) -> str:
 def ask(install, key: str, tag: str | None = None) -> None:
     client = openai.OpenAI(base_url=f"{install['url']}/v1", api_key=key, max_retries=0)
     headers = {"kaeso-tags": tag} if tag else None
-    reply = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}], extra_headers=headers)
+    reply = client.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}], extra_headers=headers)
     assert reply.choices[0].message.content
 
 
@@ -432,7 +432,7 @@ LOAD = """
 ok=0; failed=0; end=$(( $(date +%s) + 600 ))
 while [ ! -f /tmp/stop ] && [ "$(date +%s)" -lt "$end" ]; do
   if wget -q -O /dev/null -T 30 --header "Authorization: Bearer $KEY" --header "Content-Type: application/json" \
-      --post-data '{"model":"gpt-4o","messages":[{"role":"user","content":"Hi"}]}' http://kaeso-gateway:8080/v1/chat/completions; then
+      --post-data '{"model":"gpt-6-luna","messages":[{"role":"user","content":"Hi"}]}' http://kaeso-gateway:8080/v1/chat/completions; then
     ok=$((ok + 1))
   else
     failed=$((failed + 1))

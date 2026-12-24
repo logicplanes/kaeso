@@ -17,6 +17,7 @@ import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { GuardrailKind, GuardrailOnError, GuardrailPhase, GuardrailStreams, GuardrailView, GuardrailWithSecret } from "~/api/generated/types";
 import { guardrailsKey } from "~/api/queries/guardrails";
+import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
@@ -350,7 +351,7 @@ function useSecretReveal(created: GuardrailWithSecret | null, rotated: boolean, 
           <SecretReveal
             secret={String(created.secret)}
             name={created.guardrail.name}
-            baseUrl={window.location.origin}
+            baseUrl={instanceOrigin()}
             snippets={false}
             onCopied={() => setCopied(true)}
           />

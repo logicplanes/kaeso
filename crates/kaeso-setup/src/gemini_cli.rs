@@ -31,7 +31,7 @@ pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
     let (bom, body) = text::split_bom(&original);
     let mut replaced = Vec::new();
     if let Some(was) = env_value(body, "GOOGLE_GEMINI_BASE_URL")
-        && was.trim_end_matches('/') != target.origin
+        && !target.is_already_at(&was)
     {
         replaced.push((
             format!(
@@ -138,7 +138,7 @@ fn set_env_lines(text: &str, values: &[(&str, String)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_support::{target, temp_home};
+    use crate::tests_support::{moved_target, target, temp_home};
     use crate::{Os, Secret};
 
     #[test]
@@ -197,6 +197,25 @@ mod tests {
             String::from_utf8(plan.changes[1].after.clone()).unwrap(),
             "OTHER=1\nGOOGLE_GEMINI_BASE_URL=https://kaeso.example.com\n"
         );
+    }
+
+    #[test]
+    fn an_endpoint_at_the_instances_address_moves_to_its_model_apis() {
+        let home = temp_home();
+        let env = home.join(".gemini/.env");
+        std::fs::create_dir_all(env.parent().unwrap()).unwrap();
+        for (was, replaced) in [
+            ("https://kaeso.example.com", 0),
+            ("https://other.example.com", 1),
+        ] {
+            std::fs::write(&env, format!("GOOGLE_GEMINI_BASE_URL={was}\n")).unwrap();
+            let plan = plan(&Layout::plain(Os::Linux, &home), &moved_target()).unwrap();
+            assert_eq!(
+                String::from_utf8(plan.changes[1].after.clone()).unwrap(),
+                "GOOGLE_GEMINI_BASE_URL=https://llm.example.com\n"
+            );
+            assert_eq!(plan.replaced.len(), replaced, "{was}");
+        }
     }
 
     #[test]

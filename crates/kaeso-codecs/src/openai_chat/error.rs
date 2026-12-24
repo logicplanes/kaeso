@@ -169,8 +169,9 @@ fn other_shape(raw: &Value, status: Option<u16>) -> Option<OtherShape> {
 }
 
 // OVHcloud AI Endpoints passes a vLLM refusal on as text in a bare `message`:
-// `{"message": "{\"error\":{\"message\":\"Unknown message role: developer\",…}}"}`.
-fn nested_message(message: &str) -> Option<String> {
+// `{"message": "{\"error\":{\"message\":\"Unknown message role: developer\",…}}"}`, and Hetzner's
+// Messages API in `error.message`.
+pub(crate) fn nested_message(message: &str) -> Option<String> {
     let inner: Value = serde_json::from_str(message.trim()).ok()?;
     let text = inner.get("error")?.get("message")?.as_str()?.trim();
     (!text.is_empty()).then(|| text.to_owned())

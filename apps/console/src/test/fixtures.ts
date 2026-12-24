@@ -84,6 +84,7 @@ export function whoAmI(overrides: Partial<WhoAmI> = {}): WhoAmI {
     locale: "auto",
     timezone: "UTC",
     request_logs: true,
+    api_url: null,
     demo: false,
     legal: { imprint_url: null, privacy_url: null },
     usage_report_notice: false,

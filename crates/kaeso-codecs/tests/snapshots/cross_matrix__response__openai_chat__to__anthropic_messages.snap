@@ -2601,6 +2601,243 @@ expression: outcomes
       }
     }
   },
+  "providers/hetzner/recorded-cached": {
+    "content": [
+      {
+        "text": "Hi there! Welcome to the bakery! How can I help you today?",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Aleph-Alpha/Bienenelfe-1",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 240,
+      "input_tokens": 1,
+      "output_tokens": 16,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
+  "providers/hetzner/recorded-developer": {
+    "content": [
+      {
+        "text": "PINEAPPLE",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "zai-org/GLM-5.3-Flash",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 29,
+      "output_tokens": 5,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
+  "providers/hetzner/recorded-forced-tool": {
+    "content": [
+      {
+        "id": "chatcmpl-tool-0000000000000001",
+        "input": {
+          "city": "London"
+        },
+        "name": "get_weather",
+        "type": "tool_use"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "zai-org/GLM-5.3-Flash",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 157,
+      "output_tokens": 12,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
+  "providers/hetzner/recorded-image": {
+    "content": [
+      {
+        "text": "Red",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Qwen/Qwen4-35B-A3B",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 97,
+      "output_tokens": 2,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
+  "providers/hetzner/recorded-json-schema": {
+    "content": [
+      {
+        "text": "{\n  \"city\": \"Paris\",\n  \"country\": \"France\"\n}",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Aleph-Alpha/Bienenelfe-1",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16,
+      "input_tokens": 30,
+      "output_tokens": 17,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
+  "providers/hetzner/recorded-reasoning": {
+    "content": [
+      {
+        "text": "**No.** 91 = 7 × 13, so it's composite, not prime.",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Qwen/Qwen4-35B-A3B",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 33,
+      "output_tokens": 40,
+      "output_tokens_details": {
+        "thinking_tokens": 16
+      }
+    }
+  },
+  "providers/hetzner/recorded-tool-call": {
+    "content": [
+      {
+        "text": "Let me check the current weather in Berlin for you.",
+        "type": "text"
+      },
+      {
+        "id": "chatcmpl-tool-0000000000000001",
+        "input": {
+          "city": "Berlin"
+        },
+        "name": "get_weather",
+        "type": "tool_use"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Qwen/Qwen4-35B-A3B",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 173,
+      "output_tokens": 37,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
+  "providers/hetzner/recorded-tool-result": {
+    "content": [
+      {
+        "text": "It's currently 12°C with rain in Berlin. You might want to grab an umbrella if you're heading out! 🌧️",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Qwen/Qwen4-35B-A3B",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 217,
+      "output_tokens": 31,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
+  "providers/hetzner/recorded-video": {
+    "content": [
+      {
+        "text": "Blue",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "Qwen/Qwen4-35B-A3B",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 57,
+      "output_tokens": 52,
+      "output_tokens_details": {
+        "thinking_tokens": 49
+      }
+    }
+  },
   "providers/huggingface/provider-suffix": {
     "content": [
       {

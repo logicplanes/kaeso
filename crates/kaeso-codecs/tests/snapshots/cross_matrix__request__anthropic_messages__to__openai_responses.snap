@@ -1239,6 +1239,196 @@ expression: outcomes
     },
     "path": "/v1/responses"
   },
+  "providers/hetzner/recorded-cache-read": {
+    "body": {
+      "input": [
+        {
+          "content": "Say hi.",
+          "role": "user"
+        }
+      ],
+      "instructions": "You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. ",
+      "max_output_tokens": 20,
+      "model": "Aleph-Alpha/Bienenelfe-1",
+      "reasoning": {
+        "effort": "none"
+      },
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-cache-write": {
+    "body": {
+      "input": [
+        {
+          "content": "Say hi.",
+          "role": "user"
+        }
+      ],
+      "instructions": "You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. You are a helpful assistant for a small library. ",
+      "max_output_tokens": 20,
+      "model": "Aleph-Alpha/Bienenelfe-1",
+      "reasoning": {
+        "effort": "none"
+      },
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-image": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": [
+            {
+              "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeUlEQVR4nO3PQQkAMAzAwIqof2UTMxF7HINABFzm7H7dcEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFj12qxUDxeFqrFAAAAABJRU5ErkJggg==",
+              "type": "input_image"
+            },
+            {
+              "text": "Colour? One word.",
+              "type": "input_text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 60,
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning": {
+        "effort": "low",
+        "summary": "auto"
+      },
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-thinking": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "Is 91 prime? One word.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 200,
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning": {
+        "effort": "low",
+        "summary": "auto"
+      },
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-thinking-stream": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "Say hi in three words.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 80,
+      "model": "Qwen/Qwen4-35B-A3B",
+      "reasoning": {
+        "effort": "low",
+        "summary": "auto"
+      },
+      "store": false,
+      "stream": true
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-tool-use": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "What's the weather in Berlin?",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 80,
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning": {
+        "effort": "low",
+        "summary": "auto"
+      },
+      "store": false,
+      "tools": [
+        {
+          "description": "Current weather in a city",
+          "name": "get_weather",
+          "parameters": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
+  "providers/hetzner/recorded-tool-use-stream": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "What's the weather in Berlin?",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 80,
+      "model": "zai-org/GLM-5.3-Flash",
+      "reasoning": {
+        "effort": "low",
+        "summary": "auto"
+      },
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "description": "Current weather in a city",
+          "name": "get_weather",
+          "parameters": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
   "providers/huggingface/count-stream": {
     "body": {
       "input": [

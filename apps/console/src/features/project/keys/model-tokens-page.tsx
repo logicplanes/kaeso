@@ -25,6 +25,7 @@ import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { ModelToken } from "~/api/generated/types";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
+import { useModelApiOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
@@ -186,6 +187,7 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
 
 function TokenDetail({ org, project, token, connected, onClose }: Project & { token: ModelToken; connected: boolean; onClose: () => void }) {
   const rights = useProjectRights(org, project);
+  const modelApi = useModelApiOrigin();
   const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const manage = rights.has("keys.all.manage");
@@ -228,7 +230,7 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
           })}
           spacing="none"
         >
-          <CodeBlock copy title={ENV_FILE} lang="dotenv" code={openWebUiEnv(window.location.origin, project)} collapseAfter={0} wrap />
+          <CodeBlock copy title={ENV_FILE} lang="dotenv" code={openWebUiEnv(modelApi, project)} collapseAfter={0} wrap />
         </Section>
       )}
       <SheetLinks

@@ -190,6 +190,7 @@ mod tests {
                 state: JobState::Running,
                 step: Step::Switching,
                 reason: None,
+                rate_limited: false,
                 detail: None,
                 started_at: time::OffsetDateTime::UNIX_EPOCH,
                 finished_at: None,

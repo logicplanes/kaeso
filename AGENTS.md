@@ -28,7 +28,7 @@ Kaeso, the open-source, self-hosted AI gateway ([kaeso.app](https://kaeso.app)):
 | `fuzz/`                      | cargo-fuzz targets for every KPP decoder                                                                                                                                                                                                                        |                                                                                |
 | `openapi.json`               | The Platform API document, generated from the gateway's code                                                                                                                                                                                                    |                                                                                |
 | `scripts/`                   | The package, licence, site and agent-file checks, and the release's steps: version, changelog, release notes, `release.json` and the `kaeso` command's downloads                                                                                                |                                                                                |
-| `.github/`                   | The CI, CLI, Release, Labels, Audits, Fuzz, Gateway trial, Scorecard and Claude Security workflows, the labeler's rules, Dependabot, CODEOWNERS, and the issue, discussion and pull request templates                                                           |                                                                                |
+| `.github/`                   | The CI, CLI, Release, Labels, Audits, Fuzz, Gateway trial, Scorecard, Unstarted jobs and Claude Security workflows, the labeler's rules, Dependabot, CODEOWNERS, and the issue, discussion and pull request templates                                           |                                                                                |
 
 ## Setup
 
@@ -83,7 +83,7 @@ Then, for the parts you changed:
 | An interface                                             | Look at every screen you changed in light and dark, at desktop and phone widths, in English, German and Chinese, and take [pictures](#pictures) before and after                                                                                                                         |
 | An agent file or the pull request template               | `node scripts/agent-files.mjs`                                                                                                                                                                                                                                                           |
 
-CI runs these checks in parallel jobs, the longest suites split into shards, for every area a pull request changes, and all of them on `dev`, `prod` and releases; the one required check is **CI**. [Testing](https://docs.kaeso.app/development/testing) explains every suite.
+CI runs these checks in parallel jobs, the longest suites split into shards, for every area a pull request changes, and all of them on `dev` and releases; the one required check is **CI**. [Testing](https://docs.kaeso.app/development/testing) explains every suite.
 
 ## Before you push
 

@@ -1,6 +1,9 @@
 listen = "0.0.0.0:8080"
 metrics_listen = "127.0.0.1:9100"
 public_url = "https://kaeso.example.com"
+# Where apps reach the model API when it has a hostname of its own, such as https://llm.example.com.
+api_url = ""
+public_url_serves_api = true
 trusted_proxies = "127.0.0.0/8,::1/128"
 shutdown_grace = "30s"
 # The console's server reads only the variable: set KAESO_SEARCH_ENGINES for the gateway and the console instead.
@@ -236,6 +239,9 @@ base_url = "https://sync.assemblyai.com"
 
 [providers.digitalocean]
 base_url = "https://inference.do-ai.run"
+
+[providers.hetzner]
+base_url = "https://inference.hetzner.com"
 
 [custom_providers]
 enabled = true
