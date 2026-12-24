@@ -5156,6 +5156,7 @@ pub(super) struct ModelFlags {
     pub(super) adaptive_thinking: Option<bool>,
     pub(super) thinking_binding: Option<bool>,
     pub(super) reasoning: Option<bool>,
+    pub(super) xhigh_effort: bool,
 }
 
 impl ModelFlags {
@@ -5164,6 +5165,7 @@ impl ModelFlags {
             adaptive_thinking: plan.adaptive_thinking,
             thinking_binding: plan.thinking_binding,
             reasoning: plan.reasoning,
+            xhigh_effort: plan.xhigh_effort,
         }
     }
 }
@@ -5215,7 +5217,7 @@ pub(super) fn egress_ctx(
     if let Some(r) = flags.reasoning {
         ctx = ctx.with_reasoning(r);
     }
-    ctx
+    ctx.with_xhigh_effort(flags.xhigh_effort)
 }
 
 // An account's token is valid only at its own API host; the input count goes to the
@@ -5279,6 +5281,7 @@ mod tests {
                 adaptive_thinking: Some(true),
                 thinking_binding: Some(false),
                 reasoning: Some(false),
+                xhigh_effort: true,
             };
             let ctx = egress_ctx(&req, &p, p.generation(), "m", flags);
             assert_eq!(ctx.provider.as_deref(), Some(id));
@@ -5290,6 +5293,7 @@ mod tests {
                 (ctx.adaptive_thinking, ctx.thinking_binding, ctx.reasoning),
                 (Some(true), Some(false), Some(false))
             );
+            assert!(ctx.xhigh_effort, "{id}");
         }
         let xai = ProviderRef::from(kaeso_core::provider::provider("xai").unwrap());
         assert_eq!(
