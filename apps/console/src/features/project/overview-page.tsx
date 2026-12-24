@@ -59,7 +59,7 @@ export function OverviewPage({ org, project }: { org: string; project: string })
             }
           />
           <Suspense fallback={<GlancePending className="@dashboard-3:col-span-2" />}>
-            <ProjectGlance org={org} project={project} home={home} narrow={layout.side === "row"} latest={spend ? 7 : 5} />
+            <ProjectGlance org={org} project={project} home={home} narrow={layout.side === "row"} latest={spend && home.showCost ? 7 : 5} />
           </Suspense>
         </Dashboard>
       </AppFrame.Body>
