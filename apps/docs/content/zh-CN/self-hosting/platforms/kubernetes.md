@@ -141,6 +141,12 @@ valkey: { existingSecret: kaeso-stores, key: valkey }
 kubectl --namespace kaeso get secret kaeso-generated -o jsonpath='{.data.master-keys}' | base64 -d
 ```
 
+使用内置存储时，该 Secret 还包含它们的密码。这时请保存整个 Secret，并像保管密钥一样妥善保管该文件：
+
+```bash
+kubectl --namespace kaeso get secret kaeso-generated -o yaml > kaeso-generated.yaml
+```
+
 不访问集群就渲染 chart 的工具（例如 Argo CD）看不到上次生成的密钥。请改为提供您自己的 Secret，在 `masterKeys.key` 下放入 `master-key generate` 的输出：
 
 ```bash
@@ -149,6 +155,26 @@ kubectl --namespace kaeso create secret generic kaeso-master-keys \
 ```
 
 网关以 `KAESO_MASTER_KEYS_FILE` 指定的文件读取密钥，从不从环境变量读取。
+
+### 主密钥丢失
+
+如果网关使用的 Secret 已不存在，`helm upgrade` 会停止并显示 `the Secret kaeso-generated with the master keys is gone`。在加入此检查之前的版本中，如果升级恰好在某个时刻被中断（例如按下 Ctrl+C），该 Secret 可能会被删除，下一次升级则会生成新密钥。新密钥无法读取任何已存储的内容，因此请恢复旧密钥。
+
+1. 如果您保存了整个 Secret，请应用它：
+
+   ```bash
+   kubectl --namespace kaeso apply -f kaeso-generated.yaml
+   ```
+
+   如果只有主密钥，并且使用自己的存储，请用主密钥创建它：
+
+   ```bash
+   kubectl --namespace kaeso create secret generic kaeso-generated --from-literal=master-keys='<复制的密钥>'
+   ```
+
+2. 再次运行 `helm upgrade` 命令。
+
+如果升级已经生成了新密钥，网关会停止并显示 `stored secrets are encrypted with master keys that are not configured`。请用 `kubectl --namespace kaeso delete secret kaeso-generated` 删除新的 Secret，然后按上述步骤操作。
 
 ## 路由和长时间的流
 

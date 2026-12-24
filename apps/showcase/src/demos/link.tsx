@@ -39,7 +39,7 @@ export function Variants() {
         Quiet
       </Link>
       <Link href="#" variant="standalone">
-        Team overview ›
+        Team overview
       </Link>
       <Link href="#" variant="action">
         Forgot your password?

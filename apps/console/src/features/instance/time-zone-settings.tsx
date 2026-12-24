@@ -35,7 +35,7 @@ export function TimeZoneSettings({ settings }: { settings: SettingsView }) {
           title={t("instance.timeZone", "Time zone")}
           description={t("instance.timeZoneRowHint", "For everyone on this install, whatever their own zone.")}
           control={
-            <div className="w-240">
+            <div className="w-full sm:w-240">
               <Combobox
                 aria-label={t("instance.timeZone", "Time zone")}
                 size="sm"

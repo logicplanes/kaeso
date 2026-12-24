@@ -126,7 +126,7 @@ pub(super) struct Recording {
     keep_in_cache: Option<response_cache::Slot>,
     // A response the provider keeps for the project, recorded once the request succeeded.
     pub(super) kept: Option<crate::services::stored_responses::Kept>,
-    logging: Option<tokio::task::JoinHandle<(Bytes, Keep)>>,
+    logging: Option<LoggedEarly>,
     // Moves into a stream's pump, so a stream counts until it ends.
     serving: Option<crate::metrics::Serving>,
     // How long the current step may take, from its first try: its retries share it.
@@ -330,7 +330,7 @@ impl Recording {
         });
         self.state.in_flight.finish(async move {
             if let Some(logging) = logging {
-                match logging.await {
+                match logging.await.and_then(|logged| logged) {
                     Ok((body, left)) => {
                         o.request_body = Some(body);
                         o.request_logged = Some(left);
@@ -1220,11 +1220,13 @@ pub(crate) fn in_place<T>(bytes: usize, work: impl FnOnce() -> T) -> T {
     }
 }
 
+type LoggedEarly = tokio::task::JoinHandle<Result<(Bytes, Keep), tokio::task::JoinError>>;
+
 // A large body is written as the log keeps it on a blocking thread while the request is
 // decoded, so the raw body is let go once both are done instead of being held for the whole
 // call. The allowance it leaves goes with it, so the record writes only the reply.
-fn logged_early(body: Bytes, keep_media: bool) -> tokio::task::JoinHandle<(Bytes, Keep)> {
-    tokio::task::spawn_blocking(move || {
+fn logged_early(body: Bytes, keep_media: bool) -> LoggedEarly {
+    let write = move || {
         let mut keep = if keep_media {
             Keep::media()
         } else {
@@ -1232,7 +1234,8 @@ fn logged_early(body: Bytes, keep_media: bool) -> tokio::task::JoinHandle<(Bytes
         };
         let logged = crate::services::log_media::shared_body(body, &mut keep);
         (logged, keep)
-    })
+    };
+    tokio::spawn(crate::off_thread::compute(write))
 }
 
 // An upload as the log keeps it. Kept media is written as base64, which for a large upload is
@@ -1333,7 +1336,7 @@ where
     if bytes < OFF_THREAD_BYTES {
         return Ok(work());
     }
-    tokio::task::spawn_blocking(work).await.map_err(|e| {
+    crate::off_thread::compute(work).await.map_err(|e| {
         tracing::error!(error = %e, "a translation on a blocking thread did not finish");
         error(
             ErrorKind::ProviderError,

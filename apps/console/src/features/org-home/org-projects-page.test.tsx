@@ -26,15 +26,33 @@ const titles = async () =>
     .getAllByRole("gridcell")
     .map(spoken);
 
+/** A window this wide, for the queries on its width. */
+function windowOf(width: number) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: width <= Number(/max-width: (\d+)px/.exec(query)?.[1] ?? 0),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  onTestFinished(() => void vi.unstubAllGlobals());
+}
+
 describe("organization projects", () => {
   it("lists the projects by name, each with no actions of its own", async () => {
     signedIn({
       projects: [project({ id: "proj_zeta", name: "Zeta", avatar_url: "/avatars/zeta.webp" }), project({ id: OTHER_PROJECT, name: "Alpha" }), project()],
     });
+    on("GET", "orgs/:org/usage", { data: [] });
     const { user, router } = await renderApp(PATH);
     const zeta = await within(await list()).findByRole("gridcell", { name: /Zeta/ });
     expect(zeta.querySelector('img[src="/avatars/zeta.webp"]')).not.toBeNull();
-    expect(await titles()).toEqual(["Alpha$0.00Created 15 Oct 2026", "Checkout assistant$0.00Created 15 Oct 2026", "Zeta$0.00Created 15 Oct 2026"]);
+    await waitFor(async () =>
+      expect(await titles()).toEqual([
+        "AlphaNo requests in 30 days$0.00Created 15 Oct 2026",
+        "Checkout assistantNo requests in 30 days$0.00Created 15 Oct 2026",
+        "ZetaNo requests in 30 days$0.00Created 15 Oct 2026",
+      ]),
+    );
     expect(within(await list()).queryByRole("button")).not.toBeInTheDocument();
     expect(requests("GET", PROJECTS)[0]?.query.get("include_archived")).toBe("true");
     await user.click(within(await list()).getByRole("gridcell", { name: /Alpha/ }));
@@ -51,6 +69,7 @@ describe("organization projects", () => {
   });
 
   it("shows each project's cost and trend beside it, asked of the organization so no project right is needed", async () => {
+    windowOf(1440);
     signedIn({ projects: [project()] });
     on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) =>
       query.get("group_by") === "day"
@@ -61,6 +80,15 @@ describe("organization projects", () => {
     expect(await within(await list()).findByText("$12.50")).toBeInTheDocument();
     expect(await within(await list()).findByRole("img", { name: "Checkout assistant: requests per day, the last 14 days" })).toBeInTheDocument();
     expect(requests("GET", "orgs/:org/projects/:project/usage")).toHaveLength(0);
+  });
+
+  it("shows a dash for the cost when the usage can't load, instead of showing no spend", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/usage", () => apiError(500, "api_error", "ClickHouse is down."));
+    await renderApp(PATH);
+    const row = await within(await list()).findByRole("gridcell", { name: /Checkout assistant/ });
+    await waitFor(() => expect(row).toHaveTextContent("—"));
+    expect(row).not.toHaveTextContent("$0.00");
   });
 
   it("says when requests have no price instead of showing them as free", async () => {
@@ -74,13 +102,7 @@ describe("organization projects", () => {
   });
 
   it("shows no figures on a phone to someone who can't see costs", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
-    onTestFinished(() => void vi.unstubAllGlobals());
+    windowOf(390);
     signedIn({ projects: [project()] });
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "costs.org.view"));
     on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
@@ -90,18 +112,22 @@ describe("organization projects", () => {
   });
 
   it("keeps the cost on a phone, where the trend has no room", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
-    onTestFinished(() => void vi.unstubAllGlobals());
+    windowOf(390);
     signedIn({ projects: [project()] });
     on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
     await renderApp(PATH);
     expect(await within(await list()).findByText("$12.50")).toBeInTheDocument();
     expect(within(await list()).queryByRole("img", { name: /requests per day/ })).not.toBeInTheDocument();
+  });
+
+  it("gives the trend's room to the names and requests in a window narrower than 1280px, and asks for no trends", async () => {
+    windowOf(1024);
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
+    await renderApp(PATH);
+    expect(await within(await list()).findByText("$12.50")).toBeInTheDocument();
+    expect(within(await list()).queryByRole("img", { name: /requests per day/ })).not.toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/usage").map((r) => r.query.get("group_by"))).toEqual(["project"]);
   });
 
   it("asks for no usage from people who can't see the organization's usage", async () => {

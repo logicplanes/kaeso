@@ -5,6 +5,7 @@ import { fieldError } from "~/api/field-error";
 import { groupsKey } from "~/api/queries/groups";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 
@@ -14,6 +15,7 @@ export function CreateGroupDialog({ org, onClose, onCreated }: { org: string; on
   const [name, setName] = useState("");
   const [kind, setKind] = useState<Kind>("manual");
   const [external, setExternal] = useState("");
+  const unsaved = useEdited([name, external]);
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -38,6 +40,7 @@ export function CreateGroupDialog({ org, onClose, onCreated }: { org: string; on
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       busy={create.isPending}
       size="sm"
       title={t("org.groups.create", "Create group")}

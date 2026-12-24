@@ -160,7 +160,7 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
         )}
         {trouble !== null && (
           <Banner className="mb-16" tone="warning" title={t(`list.${trouble}.title`)}>
-            {t(`list.${trouble}.hint`, { path: list })}
+            <span className="wrap-anywhere">{t(`list.${trouble}.hint`, { path: list })}</span>
           </Banner>
         )}
         <form
@@ -172,28 +172,30 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
           }}
         >
           <div className="flex items-start gap-8">
-            <Input
-              ref={field}
-              className="min-w-0 flex-1"
-              size="lg"
-              type={first ? "text" : "search"}
-              inputMode="url"
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              aria-label={t(first ? "selector.first.address" : "selector.search")}
-              placeholder={first ? "kaeso.example.com" : t("selector.search")}
-              value={query}
-              error={notice?.text}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setNotice(undefined);
-              }}
-              onClear={() => {
-                setQuery("");
-                setNotice(undefined);
-              }}
-            />
+            <div className="min-w-0 flex-1">
+              <Input
+                ref={field}
+                size="lg"
+                type={first ? "text" : "search"}
+                inputMode="url"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-label={t(first ? "selector.first.address" : "selector.search")}
+                placeholder={first ? "kaeso.example.com" : t("selector.search")}
+                value={query}
+                // Never undefined: the field would be built anew when a notice comes or goes, and drop the focus and what is being typed.
+                error={notice?.text ?? ""}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setNotice(undefined);
+                }}
+                onClear={() => {
+                  setQuery("");
+                  setNotice(undefined);
+                }}
+              />
+            </div>
             <Button
               type="button"
               size="lg"

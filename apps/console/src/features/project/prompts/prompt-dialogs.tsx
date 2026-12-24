@@ -6,6 +6,7 @@ import type { PromptRole, PromptVersionCreate, PromptVersionView, PromptView } f
 import { promptsKey } from "~/api/queries/prompts";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { CodeText } from "~/kaeso/code-text";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
@@ -204,6 +205,7 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [draft, setDraft] = useState(fresh);
+  const unsaved = useEdited([name, description, draft]);
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -223,6 +225,7 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
     <Dialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       busy={create.isPending}
       size="lg"
       anchor="top"
@@ -288,6 +291,7 @@ export function NewVersionDialog({
   onClose: (version?: number) => void;
 }) {
   const [draft, setDraft] = useState(() => (from ? draftOf(from) : fresh()));
+  const unsaved = useEdited(draft);
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -307,6 +311,7 @@ export function NewVersionDialog({
     <Dialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       busy={create.isPending}
       size="lg"
       anchor="top"

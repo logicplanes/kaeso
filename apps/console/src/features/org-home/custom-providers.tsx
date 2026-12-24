@@ -49,6 +49,7 @@ import { dialectLabel } from "~/format/labels";
 import { serverMark } from "~/kaeso/providers";
 import { toast } from "~/shell/toast";
 import { locale, t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 
 const GENERATIONS: GenerationDialect[] = ["openai_chat", "openai_responses", "anthropic_messages"];
 const COUNTING = new Set<GenerationDialect>(["openai_responses", "anthropic_messages"]);
@@ -667,6 +668,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
   const [server, setServer] = useState({ base_url: "", key: "" });
   const [found, setFound] = useState<CustomProviderDetection>(NOTHING_FOUND);
   const [draft, setDraft] = useState<Draft>(() => draftOf(NOTHING_FOUND, false));
+  const unsaved = useEdited([server, draft]);
   const detect = async (body: CustomProviderDetect) =>
     data(await api.POST("/platform/v1/orgs/{org}/custom-provider-detection", { params: { path: { org } }, body }));
   const detection = useApiMutation({ mutationFn: detect });
@@ -724,6 +726,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
     <StepDialog
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       size="lg"
       title={t("orgHome.custom.add", "Add custom provider")}
       submitLabel={t("orgHome.custom.add", "Add custom provider")}
@@ -811,6 +814,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
 export function CustomProviderDialog({ org, editing, onClose }: { org: string; editing: CustomProviderView; onClose: () => void }) {
   const servers = useServers(org);
   const [draft, setDraft] = useState<Draft>(() => draftOf(editing, true));
+  const unsaved = useEdited(draft);
   const set = (patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }));
     if (save.isError) save.reset();
@@ -838,6 +842,7 @@ export function CustomProviderDialog({ org, editing, onClose }: { org: string; e
       busy={save.isPending}
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       size="md"
       title={t("orgHome.custom.editTitle", "Edit {name}", { name: editing.name })}
       description={t("orgHome.custom.editHint", "Kaeso calls it with these settings; a new address, key style or format marks its models unchecked.")}

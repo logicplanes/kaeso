@@ -35,7 +35,7 @@ async fn form_post(app: &App, path: &str, body: String) -> Resp {
     .await
 }
 
-async fn register(app: &App) -> String {
+pub async fn register(app: &App) -> String {
     let r = app
         .raw(
             Request::builder()
@@ -168,9 +168,8 @@ impl Client {
         .status
     }
 
-    pub async fn stopped(&self, app: &App) -> bool {
-        let call = self.ping(app).await;
-        let renewed = form_post(
+    async fn refreshed(&self, app: &App) -> Resp {
+        form_post(
             app,
             "/oauth/token",
             form(&[
@@ -179,7 +178,18 @@ impl Client {
                 ("client_id", &self.id),
             ]),
         )
-        .await;
+        .await
+    }
+
+    pub async fn renew(&mut self, app: &App) {
+        let tokens = self.refreshed(app).await.expect_status(StatusCode::OK);
+        self.access = tokens.body["access_token"].as_str().unwrap().to_owned();
+        self.refresh = tokens.body["refresh_token"].as_str().unwrap().to_owned();
+    }
+
+    pub async fn stopped(&self, app: &App) -> bool {
+        let call = self.ping(app).await;
+        let renewed = self.refreshed(app).await;
         call == StatusCode::UNAUTHORIZED
             && renewed.status == StatusCode::BAD_REQUEST
             && renewed.body["error"] == "invalid_grant"
