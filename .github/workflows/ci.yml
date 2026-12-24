@@ -751,7 +751,7 @@ jobs:
       # They read crates and workflows, whose changes don't start the TypeScript tests or the install test.
       - name: CI's areas, the settings reference, the wordmark and the release's names and rights
         if: ${{ !cancelled() }}
-        run: node --test scripts/ci-jobs.test.mjs scripts/settings-reference.test.mjs scripts/wordmark.test.mjs
+        run: node --test scripts/ci-jobs.test.mjs scripts/settings-reference.test.mjs scripts/stack-ports.test.mjs scripts/wordmark.test.mjs
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/python
       - if: ${{ !cancelled() }}

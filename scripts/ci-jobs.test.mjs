@@ -182,14 +182,14 @@ test("a workflow that CI is made of runs CI's jobs", () => {
 test("this file, and the others that read crates and workflows, run for every change to them", () => {
   const { steps } = jobs["repository-tooling"];
   const tests = steps.find((step) => step.run?.startsWith("node --test")).run;
-  for (const name of ["ci-jobs", "settings-reference", "wordmark"]) assert.ok(tests.includes(`scripts/${name}.test.mjs`), name);
+  for (const name of ["ci-jobs", "settings-reference", "stack-ports", "wordmark"]) assert.ok(tests.includes(`scripts/${name}.test.mjs`), name);
   const release = steps
     .find((step) => step.run?.startsWith("pytest"))
     .run.split(" ")
     .filter((word) => word.endsWith(".py"));
   assert.deepEqual(release, ["e2e/install/test_release_images.py", "e2e/install/test_stable_names.py"]);
   for (const file of release) assert.match(read(file), /workflows.*release\.yml/);
-  for (const file of ["crates/kaeso-cli/src/main.rs", ".github/workflows/release.yml"])
+  for (const file of ["crates/kaeso-cli/src/main.rs", ".github/workflows/release.yml", "deploy/compose.dev.yaml", "apps/console/scripts/stack.mjs"])
     assert.ok(
       areasOf("repository-tooling").some((area) => covers(area, file)),
       file,
