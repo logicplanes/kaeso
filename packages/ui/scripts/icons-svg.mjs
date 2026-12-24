@@ -1,11 +1,11 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const USAGE = `Writes Kaeso's icons as SVG files, black on nothing, for places that can't use the React library, such as an Xcode asset catalog.
+const USAGE = `Writes Kaeso's icons as SVG files, black on nothing, for places that can't use the React library, such as an Xcode asset catalog. It reads the built library, so run pnpm build:packages first.
 
   pnpm --filter @logicplanes/kaeso-ui icons:svg --out <dir> [--size xs|sm|md|lg|xl] [--filled] [name...]
 
@@ -27,7 +27,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(USAGE);
     process.exit(values.help ? 0 : 1);
   }
-  const { Icon, icons } = await import("../dist/components/icon.js");
+  const built = new URL("../dist/components/icon.js", import.meta.url);
+  if (!existsSync(built)) {
+    console.error("icons: the library isn't built yet; run `pnpm build:packages` first");
+    process.exit(1);
+  }
+  const { Icon, icons } = await import(built.href);
   const names = positionals.length ? positionals : Object.keys(icons);
   const unknown = names.filter((name) => !Object.hasOwn(icons, name));
   if (unknown.length) {
