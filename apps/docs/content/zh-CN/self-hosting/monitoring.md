@@ -28,6 +28,18 @@ docker compose exec gateway kaeso-instance healthcheck --ready
 | `kaeso-instance healthcheck` | `/healthz` | 进程有响应时 | 存活检查（会重启容器）：数据库故障不应导致所有网关重启 |
 | `kaeso-instance healthcheck --ready` | `/readyz`，并打印其响应 | `ready` 和 `degraded` 时，`not_ready` 时不是 | 就绪检查：让流量避开无法连接 PostgreSQL 或 Valkey 的网关 |
 
+### 数据存储不可用时
+
+无论缺少哪个数据存储，网关都能启动、继续运行，并在其恢复后自行恢复，无需重启：
+
+| 数据存储 | 不可用期间 | 恢复之后 |
+| --- | --- | --- |
+| PostgreSQL | 模型请求使用网关刚读取的密钥和限额，最多继续 30 秒。之后请求最多等待 PostgreSQL 10 秒，然后返回 503。控制台和 Platform API 返回 503 | 等待中的请求继续执行。期间统计的用量会写入，每个请求只计一次 |
+| Valkey | 受硬性预算约束的请求返回 503，Anthropic 格式为 529。其他请求照常通过，但不检查速率限制 | 预算计数器根据 PostgreSQL 重建，即使 Valkey 恢复时为空。速率窗口重新开始 |
+| ClickHouse | 请求照常进行。控制台不显示请求日志 | 在内存中等待的日志行会写入，每个请求只写一次。超出 [`KAESO_LOGS_BUFFER_SIZE`](configuration.md#请求日志) 时，最旧的行会丢失 |
+
+如果网关在 ClickHouse 不可用时停止，它会再尝试 10 秒，然后丢失所持有的日志行。用量则保存在[用量暂存区](configuration.md#用量暂存区)中，停止后不会丢失。
+
 ## 指标
 
 网关在端口 9100 的 `/metrics` 上提供 Prometheus 指标（`KAESO_METRICS_LISTEN`）。切勿公开转发该端口。在 Kubernetes 上，[Helm chart](platforms/kubernetes.md#指标) 会为该端口提供单独的 Service，并可选创建 `ServiceMonitor`。
