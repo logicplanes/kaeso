@@ -98,6 +98,15 @@ KAESO_E2E_STACK=running pnpm --filter kaeso-console e2e
 
 The specs build on each other, starting with `01-public`, which sets the install up. CI runs them in five parts, and a new spec runs in part 5 unless `PART_1`, `PART_2`, `PART_3` or `PART_4` in `.github/workflows/ci.yml` names it. The parts should take about equally long. A spec that brings its own data can run in any part, so a long one is split into files and named in shorter parts, as the phone-width and layout-shift checks are by area and width. A test fails on any error the browser reports, including a `console.error`, so specs import `test` and `expect` from `apps/console/e2e/support.ts`. Every spec runs in Chromium, and the navigation spec also in WebKit, the engine of the app for Mac, a second time in the tabs the console draws for the app's windows.
 
+The end-to-end suite runs the development server, which has none of the files the build splits the console into. The first-load suite opens one page of each kind in the build, in Chromium and WebKit, with the unit tests' data and no gateway, and lets the files arrive in every order that matters: a loading frame's at each step React takes while the page waits, and every other file last. Each load must end with the page's content and throw nothing:
+
+```bash
+pnpm --filter kaeso-console build
+pnpm --filter kaeso-console first-load
+```
+
+A new kind of page goes into `apps/console/first-load/pages.ts`, and what it asks the gateway for into `apps/console/src/test/first-load.ts`.
+
 ### The documentation site
 
 The unit tests and the end-to-end suite use the fixture pages in `apps/docs/e2e/fixtures/content`, never the real pages, so editing documentation never breaks a test. `pnpm --filter kaeso-docs e2e` runs Playwright, axe included, against a production build of the fixtures, in every language and at phone width. `pnpm --filter kaeso-docs check:content` and the build check the real pages. The diagram renderer's tests draw in Chromium, so `pnpm test` needs the Chromium that Playwright installs.
@@ -399,7 +408,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | TypeScript checks | `pnpm knip`, then `pnpm format:check`, `pnpm lint`, and `pnpm i18n` at the same time, then `pnpm typecheck` |
 | TypeScript test | `pnpm test`: the UI library in one job, the tokens, the docs site, the showcase, the scripts, the MCP views and the page of the app for Windows and Linux in another, and the console in three shards whose coverage is merged and checked in one more job |
 | TypeScript build | `pnpm build`, `pnpm licenses:check` and `pnpm release:check` |
-| End-to-end console, docs and showcase | Each package's `e2e`, the console's in five parts and the showcase's in shards, its accessibility checks in shards of their own and its WebKit test in one job of its own |
+| End-to-end console, docs and showcase | Each package's `e2e`, the console's in five parts, one of which also builds the console and checks its first loads, and the showcase's in shards, its accessibility checks in shards of their own and its WebKit test in one job of its own |
 | App for Mac | On the newest macOS image, with Xcode 27: checks that the Xcode project isn't committed, generates it with XcodeGen and runs the [app's tests](#the-app-for-mac), signed ad hoc |
 | App for Linux, App for Windows | The [app's checks](#the-app-for-windows-and-linux), then the packages: deb, rpm and AppImage on Linux, where the installed deb must start, and the installer on Windows. The packages are the artifacts `desktop-linux` and `desktop-windows` |
 

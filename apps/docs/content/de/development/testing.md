@@ -98,6 +98,15 @@ KAESO_E2E_STACK=running pnpm --filter kaeso-console e2e
 
 Die Specs bauen aufeinander auf, beginnend mit `01-public`, das die Installation einrichtet. CI führt sie in fünf Teilen aus, und eine neue Spec läuft in Teil 5, sofern `PART_1`, `PART_2`, `PART_3` oder `PART_4` in `.github/workflows/ci.yml` sie nicht nennt. Die Teile sollten etwa gleich lange dauern. Eine Spec, die ihre eigenen Daten mitbringt, kann in jedem Teil laufen. Eine lange wird deshalb in Dateien aufgeteilt und in kürzeren Teilen genannt, wie die Prüfungen auf Telefonbreite und Layoutverschiebungen nach Bereich und Breite. Ein Test schlägt bei jedem Fehler fehl, den der Browser meldet, auch bei einem `console.error`. Specs importieren deshalb `test` und `expect` aus `apps/console/e2e/support.ts`. Jede Spec läuft in Chromium, die Navigations-Spec zusätzlich in WebKit, der Engine der App für Mac, ein zweites Mal in den Tabs, die die Konsole für die Fenster der App zeichnet.
 
+Die End-to-End-Suite nutzt den Entwicklungsserver, und der kennt die Dateien nicht, in die der Build die Konsole aufteilt. Die Suite für das erste Laden öffnet im Build von jeder Art Seite eine, in Chromium und WebKit, mit den Daten der Unit-Tests und ohne Gateway, und lässt die Dateien in jeder Reihenfolge ankommen, auf die es ankommt: die eines Laderahmens bei jedem Schritt, den React macht, während die Seite wartet, und jede andere Datei zuletzt. Jedes Laden muss mit dem Inhalt der Seite enden, ohne dass etwas einen Fehler wirft:
+
+```bash
+pnpm --filter kaeso-console build
+pnpm --filter kaeso-console first-load
+```
+
+Eine neue Art Seite kommt in `apps/console/first-load/pages.ts`, und was sie vom Gateway abfragt in `apps/console/src/test/first-load.ts`.
+
 ### Die Dokumentations-Website
 
 Unit-Tests und End-to-End-Suite nutzen die Fixture-Seiten in `apps/docs/e2e/fixtures/content`, nie die echten Seiten, sodass eine Änderung an der Dokumentation nie einen Test bricht. `pnpm --filter kaeso-docs e2e` führt Playwright samt axe gegen einen Produktions-Build der Fixtures aus, in jeder Sprache und in Telefonbreite. `pnpm --filter kaeso-docs check:content` und der Build prüfen die echten Seiten. Die Tests des Diagramm-Renderers zeichnen in Chromium, daher braucht `pnpm test` das Chromium, das Playwright installiert.
@@ -399,7 +408,7 @@ Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und
 | TypeScript checks | `pnpm knip`, dann gleichzeitig `pnpm format:check`, `pnpm lint` und `pnpm i18n`, dann `pnpm typecheck` |
 | TypeScript test | `pnpm test`: die UI-Bibliothek in einem Job, die Tokens, die Docs-Site, der Showcase, die Skripte, die MCP-Ansichten und die Seite der App für Windows und Linux in einem weiteren und die Konsole in drei Shards, deren Coverage ein weiterer Job zusammenführt und prüft |
 | TypeScript build | `pnpm build`, `pnpm licenses:check` und `pnpm release:check` |
-| End-to-end console, docs und showcase | Das `e2e` jedes Pakets; die Konsole in fünf Teilen, der Showcase in Shards, seine Barrierefreiheitsprüfungen in eigenen Shards und sein WebKit-Test in einem eigenen Job |
+| End-to-end console, docs und showcase | Das `e2e` jedes Pakets; die Konsole in fünf Teilen, von denen einer sie auch baut und ihre ersten Ladevorgänge prüft, der Showcase in Shards, seine Barrierefreiheitsprüfungen in eigenen Shards und sein WebKit-Test in einem eigenen Job |
 | App for Mac | Auf dem neuesten macOS-Image, mit Xcode 27: prüft, dass das Xcode-Projekt nicht committet ist, erzeugt es mit XcodeGen und führt die [Tests der App](#die-app-für-den-mac) aus, ad hoc signiert |
 | App for Linux, App for Windows | Die [Prüfungen der App](#die-app-für-windows-und-linux), dann die Pakete: deb, rpm und AppImage unter Linux, wo das installierte deb starten muss, und das Installationsprogramm unter Windows. Die Pakete sind die Artefakte `desktop-linux` und `desktop-windows` |
 
