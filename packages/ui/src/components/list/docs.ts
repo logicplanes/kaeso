@@ -3,11 +3,12 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   List: {
     description:
-      "The console list: 44px rows on the panel (48px in a card, 56px with a second line), each with a hairline at its foot from gutter to gutter as kaeso.app lists its rows and a square fill under it on hover and selection, metadata on the right, keyboard-first. On a phone the metadata moves to a line under the title and the row's actions and avatar stay at the title's end. An ARIA grid of one-cell rows with one tab stop: arrows move between rows, Space selects, Enter opens, the right arrow reaches a row's actions and Escape comes back. A row's text can be selected and copied; a click that selects text doesn't open the row.",
+      "The console list: 44px rows on the panel (48px in a card, 56px with a second line), each with a hairline at its foot from gutter to gutter as kaeso.app lists its rows and a square fill under it on hover and selection, metadata on the right, keyboard-first. On a phone the metadata moves to a line under the title and the row's actions and avatar stay at the title's end; a `comfortable` row without `wrapSubtitle` stands its badges over the date at its end instead. An ARIA grid of one-cell rows with one tab stop: arrows move between rows, Space selects, Enter opens, the right arrow reaches a row's actions and Escape comes back. A row's text can be selected and copied; a click that selects text doesn't open the row.",
     props: {
       "aria-label": "The list's accessible name.",
       "data-force-row": "Force a state on the first row for state matrices: hover, pressed, focus.",
-      density: "How much room each row gets.",
+      density:
+        "How much room each row gets. `comfortable` is for people, servers and events: 64px rows with the subtitle under the title and room for a 32px avatar.",
       empty:
         "Shown when there are no rows and the list isn't loading, usually an `Empty` with the page's sentence. On a page and in a card the list draws faint, still rows of its own shape around it (ten on a page, three in a card), so the place reads as itself and the first real row lands where the first faint one was; in a sheet or a dialog it stands alone.",
       ghost:

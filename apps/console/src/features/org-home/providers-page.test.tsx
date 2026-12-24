@@ -868,7 +868,7 @@ describe("organization providers", () => {
       expect(parseFloat(header.style.minWidth)).toBeLessThanOrEqual(327);
     });
 
-    it("puts a default key's mark first and its cost last once the projects fold under its name", async () => {
+    it("puts a key's cost first and a default key's mark after it once the projects fold under its name", async () => {
       vi.stubGlobal("matchMedia", (query: string) => ({
         matches: query === "(max-width: 639px)",
         media: query,
@@ -901,9 +901,9 @@ describe("organization providers", () => {
       );
       await renderApp(PATH);
       await waitFor(async () =>
-        expect(await row(production.name)).toHaveTextContent(/Default · Projects: Checkout assistant.* · Cost, 30 d: \$12\.50 · \+2 unknown$/),
+        expect(await row(production.name)).toHaveTextContent(/Cost, 30 d: \$12\.50 · \+2 unknown · Default · Projects: Checkout assistant/),
       );
-      expect(await row("Staging")).toHaveTextContent(/Projects: No project.* · Cost, 30 d: \$0\.00$/);
+      expect(await row("Staging")).toHaveTextContent(/Cost, 30 d: \$0\.00 · Projects: No project/);
     });
   });
 

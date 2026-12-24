@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -34,6 +34,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
+import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { catalogueModelOption, keepChosen } from "~/kaeso/model-options";
 import { useOrgPrices } from "~/kaeso/org-prices";
@@ -59,6 +60,10 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
   const needs = useNeedsRight(org);
   const group = useQuery(groupQuery(org, groupId));
   const [deleting, setDeleting] = useState(false);
+  const [edited, setEdited] = useState({ details: false, grants: false });
+  const unsaved = useUnsaved(edited.details || edited.grants, "group");
+  const onDetails = useCallback((details: boolean) => setEdited((e) => ({ ...e, details })), []);
+  const onGrants = useCallback((grants: boolean) => setEdited((e) => ({ ...e, grants })), []);
 
   if (group.isPending) return <Skeleton announce shape="fields" />;
   if (group.isError) {
@@ -79,6 +84,7 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
 
   return (
     <div className="flex flex-col gap-32">
+      {unsaved.confirm}
       <KeyValue
         items={[
           { label: t("org.group.source", "Source"), value: groupSourceLabel(g.source) },
@@ -93,9 +99,9 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
           {t("org.group.scimManaged", "Your identity provider manages this group through SCIM; change its name and members there.")}
         </Text>
       ) : (
-        <Details org={org} group={g} locked={locked} />
+        <Details org={org} group={g} locked={locked} onEdited={onDetails} />
       )}
-      <Grants key={JSON.stringify(g.grants)} org={org} group={g} locked={locked} />
+      <Grants key={JSON.stringify(g.grants)} org={org} group={g} locked={locked} onEdited={onGrants} />
       <People org={org} group={g} manual={manual} locked={locked} />
       {g.rules.length > 0 && (
         <Section
@@ -129,13 +135,27 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
         </Section>
       )}
       <DialogScope open={deleting}>
-        <DeleteDialog org={org} group={g} open={deleting} onOpenChange={setDeleting} onDeleted={onClose} />
+        <DeleteDialog org={org} group={g} open={deleting} onOpenChange={setDeleting} onDeleted={() => leaveUnsaved(onClose)} />
       </DialogScope>
     </div>
   );
 }
 
-function Details({ org, group, locked }: { org: string; group: GroupDetail; locked: string | undefined }) {
+interface EditProps {
+  org: string;
+  group: GroupDetail;
+  locked: string | undefined;
+  onEdited: (edited: boolean) => void;
+}
+
+function useReportEdited(edited: boolean, onEdited: (edited: boolean) => void) {
+  useLayoutEffect(() => {
+    onEdited(edited);
+    return () => onEdited(false);
+  }, [edited, onEdited]);
+}
+
+function Details({ org, group, locked, onEdited }: EditProps) {
   const [name, setName] = useState(group.name);
   const [external, setExternal] = useState(group.external_id ?? "");
   const changed = name.trim() !== group.name || (group.source === "sso" && external.trim() !== (group.external_id ?? ""));
@@ -150,6 +170,8 @@ function Details({ org, group, locked }: { org: string; group: GroupDetail; lock
     invalidates: invalidations(org),
     onSuccess: () => toast.success(t("org.group.saved", "Group saved")),
   });
+  // Saved is saved, before the group is read again.
+  useReportEdited(changed && !(save.data?.name === name.trim() && (save.data.external_id ?? "") === external.trim()), onEdited);
   return (
     <Section title={t("org.group.details", "Details")} spacing="none">
       <div className="flex flex-col gap-16">
@@ -199,7 +221,7 @@ const NO_ROLE = "none";
 type Draft = { role: string | null; projects: GroupProject[] };
 const savedGrants = (group: GroupDetail): Draft => ({ role: group.grants.role ?? null, projects: group.grants.projects ?? [] });
 
-function Grants({ org, group, locked }: { org: string; group: GroupDetail; locked: string | undefined }) {
+function Grants({ org, group, locked, onEdited }: EditProps) {
   const roles = useRoles(org);
   const orgRoles = rolesOfScope(roles, "org").filter((r) => r.id !== "owner");
   const projectRoles = rolesOfScope(roles, "project");
@@ -211,6 +233,7 @@ function Grants({ org, group, locked }: { org: string; group: GroupDetail; locke
     invalidates: [...invalidations(org), ["orgs", org, "members"], ["orgs", org, "projects"], ["session"]],
     onSuccess: () => toast.success(t("org.group.grantsSaved", "What {name} gives is saved", { name: group.name })),
   });
+  useReportEdited(changed && !(save.data && JSON.stringify(savedGrants(save.data)) === JSON.stringify(draft)), onEdited);
   const rows = draft.projects;
   const used = new Set(rows.map((p) => p.project));
   const free = projects.filter((p) => !used.has(p.id));

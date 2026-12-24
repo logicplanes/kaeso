@@ -60,6 +60,21 @@ describe("ModelAccessSection", () => {
     await waitFor(() => expect(within(sheet).queryByRole("button", { description: "Models" })).not.toBeInTheDocument());
   });
 
+  it("asks before Escape loses the models being chosen", async () => {
+    const { user, sheet } = await memberSheet();
+    await within(sheet).findByText("Every model in the catalogue: 2 models.");
+    await user.click(within(sheet).getByRole("button", { name: "Edit" }));
+    await user.click(within(sheet).getByRole("button", { description: "Models" }));
+    await user.click(await screen.findByRole("option", { name: /GPT-5 mini/ }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("option")).not.toBeInTheDocument());
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(within(sheet).getByRole("button", { description: "Models" })).toHaveTextContent("GPT-5 mini");
+  });
+
   it("opens every model again when the list is emptied", async () => {
     on("PATCH", `${MEMBER}/models`, access({ effective: ["cm_sonnet", "cm_gpt"] }));
     const { user, sheet } = await memberSheet(access({ all: false, models: ["cm_sonnet"], effective: ["cm_sonnet"] }));

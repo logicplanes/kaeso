@@ -97,6 +97,7 @@ test("invites: the dialog opens empty on its first step after a cancelled or a s
   await expect(dialog.getByText("fresh@example.com")).toBeVisible();
   await stepTo(dialog, dialog.getByRole("heading", { name: "What can they do in the organization?" }));
   await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog", { name: "Close without saving?" }).getByRole("button", { name: "Close without saving" }).click();
   await expect(dialog).toBeHidden();
 
   await invite.click();

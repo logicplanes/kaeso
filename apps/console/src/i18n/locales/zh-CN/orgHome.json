@@ -232,6 +232,7 @@
   "orgHome.mcp.renews": "续期",
   "orgHome.mcp.finishInTab": "请在新标签页中完成登录。",
   "orgHome.mcp.openSignIn": "打开登录页面",
+  "orgHome.mcp.toolCount": "{count, plural, other {# 个工具}}",
   "orgHome.mcp.tools": "工具",
   "orgHome.mcp.noTools": "尚未列出工具",
   "orgHome.mcp.noToolsPerUser": "有人连接账户后，工具就会出现。",

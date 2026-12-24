@@ -23,6 +23,7 @@ import { useProjectRights } from "~/auth/rights";
 import { useProjectGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { compareNames } from "~/format/collate";
 import { common } from "~/i18n/common";
 import { partyText } from "~/kaeso/party";
@@ -61,7 +62,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
     textValue: m.user.name,
     title: partyText({ name: m.user.name, you: m.user.id === session.user.id }),
     subtitle: m.user.email ?? undefined,
-    leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={20} decorative />,
+    leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={32} decorative />,
     meta: (
       <span className="flex items-center gap-8">
         {m.user.state !== "active" && <Badge tone={m.user.state === "deleted" ? "neutral" : "warning"}>{userStateLabel(m.user.state)}</Badge>}
@@ -115,6 +116,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
           <LoadFailed query={members} title={t("project.members.listFailed", "The members couldn't load")} size="md" />
         ) : (
           <List
+            density="comfortable"
             aria-label={common.members()}
             items={items}
             loading={members.isPending}
@@ -158,6 +160,7 @@ function AddMemberDialog({ org, project, existing, onClose }: { org: string; pro
   const orgMembers = useQuery({ ...orgMembersQuery(org), enabled: orgRights.has("members.view") });
   const [user, setUser] = useState<string | null>(null);
   const [grant, setGrant] = useState<Grant>({ role: "developer", rights_added: [], rights_removed: [] });
+  const unsaved = useEdited([user, grant]);
   const candidates = (orgMembers.data ?? []).filter((m) => !existing.has(m.user.id) && m.user.state === "active");
 
   const add = useApiMutation({
@@ -178,6 +181,7 @@ function AddMemberDialog({ org, project, existing, onClose }: { org: string; pro
       busy={add.isPending}
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       size="md"
       title={t("project.members.add", "Add member")}
       description={t("project.members.addHint", "Add someone who is already in the organization; invite others to the organization first.")}

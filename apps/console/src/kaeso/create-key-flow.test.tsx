@@ -126,6 +126,7 @@ describe("CreateKeyDialog", () => {
     await next(user, dialog, "What can it call?");
     await user.click(within(dialog).getByRole("checkbox", { name: "Platform" }));
     await user.keyboard("{Escape}");
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name: "Close without saving" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Create key/ })).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Create key" }));
