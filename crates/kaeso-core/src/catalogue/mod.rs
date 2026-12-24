@@ -623,8 +623,12 @@ impl Fields {
             if self.reasoning_price.is_none() {
                 kpmr.reasoning_price = None;
             }
+            // A web search is billed on top of the tokens, so a price for these leaves it be.
             if self.unit_prices.is_none() {
-                kpmr.unit_prices = None;
+                kpmr.unit_prices = kpmr
+                    .unit_prices
+                    .map(|units| units.into_iter().filter(|u| u.per == "search").collect())
+                    .filter(|units: &Vec<UnitPrice>| !units.is_empty());
             }
         }
         // A one-hour price set by hand holds for long prompts too, where KPMR's tiers name none.

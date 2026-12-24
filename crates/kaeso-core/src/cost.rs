@@ -83,9 +83,109 @@ pub fn message_batch_percent(provider: &str) -> Option<u8> {
         .map(|(_, percent)| *percent)
 }
 
-/// `prices` with every price at `percent` of itself, as a batch is billed.
+/// `prices` with every price but a web search's at `percent` of itself, as a batch is billed:
+/// Anthropic bills a batch's searches like any other
+/// (https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool#batch-requests),
+/// and OpenAI's batch prices are its token prices.
 pub fn at_share(prices: &Fields, percent: u8) -> Fields {
-    prices.scaled(Decimal::from(percent) / Decimal::from(100))
+    at_rate(prices, Decimal::from(percent) / Decimal::from(100))
+}
+
+fn at_rate(prices: &Fields, rate: Decimal) -> Fields {
+    let mut out = prices.scaled(rate);
+    for (scaled, listed) in out
+        .unit_prices
+        .iter_mut()
+        .flatten()
+        .zip(prices.unit_prices.iter().flatten())
+        .filter(|(_, listed)| listed.per == SEARCH)
+    {
+        scaled.usd = listed.usd;
+    }
+    out
+}
+
+const SEARCH: &str = "search";
+
+// What the providers bill a request at when their reply says it was served another way than their
+// price list assumes, as a share of the list price. Anthropic doubles the price for fast mode
+// (https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing) and adds a tenth
+// for inference in the US only (#data-residency-pricing); OpenAI bills flex at its batch price
+// (https://developers.openai.com/api/docs/guides/flex-processing).
+const RATES: &[(&str, &str, Decimal)] = &[
+    ("anthropic", "fast", Decimal::from_parts(2, 0, 0, false, 0)),
+    ("anthropic", "us", Decimal::from_parts(11, 0, 0, false, 1)),
+    ("openai", "flex", Decimal::from_parts(5, 0, 0, false, 1)),
+];
+
+// The providers whose replies name every reason to bill another rate than the list price.
+const NAMES_RATES: &[&str] = &["anthropic", "openai"];
+
+fn rate_of(provider: &str, says: &str) -> Option<Decimal> {
+    RATES
+        .iter()
+        .find(|(p, s, _)| *p == provider && *s == says)
+        .map(|(_, _, rate)| *rate)
+}
+
+/// The prices of a request as its provider served it: `prices` at the rates its reply names.
+pub fn as_served<'a>(
+    prices: Cow<'a, Fields>,
+    provider: Option<&str>,
+    usage: &Usage,
+) -> Cow<'a, Fields> {
+    let rate = usage
+        .billed_as
+        .iter()
+        .filter_map(|says| rate_of(provider?, says))
+        .fold(Decimal::ONE, |all, rate| all * rate);
+    if rate == Decimal::ONE {
+        return prices;
+    }
+    Cow::Owned(at_rate(&prices, rate))
+}
+
+/// Whether the reply says it is billed at a rate, or for something, Kaeso has no price for, such
+/// as OpenAI's `priority` tier or another model's work as an advisor.
+pub fn served_unpriced(provider: Option<&str>, usage: &Usage) -> bool {
+    provider.is_some_and(|p| {
+        NAMES_RATES.contains(&p)
+            && usage
+                .billed_as
+                .iter()
+                .any(|says| rate_of(p, says).is_none())
+    })
+}
+
+/// The prices a request that asks for a dearer rate must be held at: Claude's fast mode and its
+/// inference in the US only. OpenAI's dearer tiers have no price, so a spend budget refuses them.
+pub fn as_asked<'a>(
+    prices: &'a Fields,
+    provider: &str,
+    egress: kaeso_kpp::DialectId,
+    request: &kaeso_kpp::Request,
+) -> Cow<'a, Fields> {
+    let kaeso_kpp::Request::Generate(g) = request else {
+        return Cow::Borrowed(prices);
+    };
+    if !g.extras.is_from(egress) {
+        return Cow::Borrowed(prices);
+    }
+    let rate = [("speed", "fast"), ("inference_geo", "us")]
+        .into_iter()
+        .filter(|(field, says)| {
+            g.extras
+                .fields
+                .get(*field)
+                .and_then(|raw| raw.parse::<String>().ok())
+                .is_some_and(|asked| asked == *says)
+        })
+        .filter_map(|(_, says)| rate_of(provider, says))
+        .fold(Decimal::ONE, |all, rate| all * rate);
+    if rate == Decimal::ONE {
+        return Cow::Borrowed(prices);
+    }
+    Cow::Owned(at_rate(prices, rate))
 }
 
 // Every request is priced several times over, so a model without a tier for its prompt keeps
@@ -172,6 +272,21 @@ pub fn decision_prices(prices: &Fields) -> Fields {
 }
 
 pub fn cost(usage: &Usage, prices: &Fields) -> Decimal {
+    if usage.passes.is_empty() {
+        return cost_of_one(usage, prices);
+    }
+    // Each pass is billed as a call of its own, so only its own prompt decides its tier.
+    usage
+        .passes
+        .iter()
+        .map(|p| cost_of_one(&Usage::from(*p), prices))
+        .fold(cost_of_one(&usage.without_passes(), prices), |sum, c| {
+            sum.checked_add(c).unwrap_or(Decimal::MAX)
+        })
+        .normalize()
+}
+
+fn cost_of_one(usage: &Usage, prices: &Fields) -> Decimal {
     let prices = &prices_for_prompt(prices, usage.total_input_tokens());
     let one_hour = usage
         .cache_write_breakdown
@@ -955,7 +1070,7 @@ pub fn search_price(prices: &Fields) -> Option<Decimal> {
         .unit_prices
         .iter()
         .flatten()
-        .find(|p| p.per == "search")
+        .find(|p| p.per == SEARCH)
         .map(|p| p.usd)
 }
 
@@ -1052,6 +1167,103 @@ pub fn total_tokens(usage: &Usage) -> u64 {
 mod tests {
     use super::*;
     use rust_decimal_macros::dec;
+
+    // Claude Haiku 5.5: https://platform.claude.com/docs/en/about-claude/pricing
+    fn by_prompt_length() -> Fields {
+        serde_json::from_value(serde_json::json!({
+            "input_price": "0.1", "output_price": "0.5", "cache_read_price": "0.01",
+            "cache_write_price": "0.125", "cache_write_1h_price": "0.2",
+            "price_tiers": [{ "context_above": 100000, "input_price": "0.5", "output_price": "2.5",
+                "cache_read_price": "0.05", "cache_write_price": "0.625" }],
+            "unit_prices": [{ "per": "search", "of": "input", "usd": "0.01" }]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_compaction_is_priced_by_its_own_prompt_not_with_the_reply() {
+        let prices = by_prompt_length();
+        let mut usage = Usage::new(23_000, 1_000);
+        let reply = cost(&usage, &prices);
+        assert_eq!(reply, dec!(0.0028));
+        let mut pass = kaeso_kpp::Pass::default();
+        pass.input_tokens = 180_000;
+        pass.output_tokens = 3_500;
+        usage.add_pass(pass);
+        assert_eq!(cost(&usage, &prices), reply + dec!(0.09875));
+        assert!(is_priced(&usage, Some(&prices), None));
+
+        let mut on_demand = Usage::default();
+        on_demand.add_pass(pass);
+        assert_eq!(cost(&on_demand, &prices), dec!(0.09875));
+    }
+
+    fn says(billed_as: &[&str]) -> Usage {
+        let mut usage = Usage::new(1_000, 500);
+        usage.web_searches = Some(1);
+        usage.billed_as = billed_as.iter().map(|s| (*s).to_owned()).collect();
+        usage
+    }
+
+    #[test]
+    fn a_reply_is_billed_at_the_rate_its_provider_names() {
+        let prices = by_prompt_length();
+        let billed = |provider: &str, billed_as: &[&str]| {
+            let usage = says(billed_as);
+            let prices = as_served(Cow::Borrowed(&prices), Some(provider), &usage);
+            cost_with_media(&usage, &prices, None) - dec!(0.01)
+        };
+        let listed = dec!(0.00035);
+        assert_eq!(billed("anthropic", &[]), listed);
+        assert_eq!(billed("anthropic", &["fast"]), listed * dec!(2));
+        assert_eq!(billed("anthropic", &["us"]), listed * dec!(1.1));
+        assert_eq!(billed("anthropic", &["fast", "us"]), listed * dec!(2.2));
+        assert_eq!(billed("openai", &["flex"]), listed / dec!(2));
+        assert_eq!(
+            billed("groq", &["flex"]),
+            listed,
+            "another provider's tiers have prices of their own"
+        );
+        let unpriced =
+            |provider, billed_as: &[&str]| served_unpriced(Some(provider), &says(billed_as));
+        assert!(unpriced("openai", &["priority"]) && unpriced("openai", &["ultrafast"]));
+        assert!(unpriced("anthropic", &["fast", "advisor_message"]));
+        assert!(!unpriced("openai", &["flex"]) && !unpriced("anthropic", &["fast", "us"]));
+        assert!(!unpriced("groq", &["performance"]) && !unpriced("openai", &[]));
+    }
+
+    #[test]
+    fn a_request_for_a_dearer_rate_is_held_at_it() {
+        use kaeso_kpp::DialectId::{AnthropicMessages, OpenAiChat};
+        let prices = by_prompt_length();
+        let input = |body: serde_json::Value, provider: &str, egress| {
+            let mut ask = serde_json::json!({
+                "model": "claude-haiku-5-5", "max_tokens": 64,
+                "messages": [{ "role": "user", "content": "Hi" }],
+            });
+            ask.as_object_mut()
+                .unwrap()
+                .extend(body.as_object().unwrap().clone());
+            let request = kaeso_codecs::dispatch::decode_request(
+                AnthropicMessages,
+                RequestKind::Generate,
+                &serde_json::to_vec(&ask).unwrap(),
+                &kaeso_codecs::HeaderList::new(),
+            )
+            .unwrap();
+            as_asked(&prices, provider, egress, &request)
+                .input_price
+                .unwrap()
+        };
+        let fast = serde_json::json!({ "speed": "fast" });
+        let both = serde_json::json!({ "speed": "fast", "inference_geo": "us" });
+        let a = AnthropicMessages;
+        assert_eq!(input(serde_json::json!({}), "anthropic", a), dec!(0.1));
+        assert_eq!(input(fast.clone(), "anthropic", a), dec!(0.2));
+        assert_eq!(input(both, "anthropic", a), dec!(0.22));
+        assert_eq!(input(fast.clone(), "zai", a), dec!(0.1));
+        assert_eq!(input(fast, "anthropic", OpenAiChat), dec!(0.1));
+    }
 
     #[test]
     fn a_model_is_unpriced_without_a_price_and_a_price_of_zero_is_free() {

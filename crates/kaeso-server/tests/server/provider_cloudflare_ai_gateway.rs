@@ -244,12 +244,11 @@ async fn the_request_log_counts_every_token_of_a_stream_wherever_it_ends() {
                     "{case}"
                 );
                 let (_, cost) = kaeso_server::services::usage::costed(&o);
-                let expected = if broken {
-                    rust_decimal::Decimal::ZERO
-                } else {
-                    priced(13, 11)
-                };
-                assert_eq!(cost, expected, "{case}");
+                assert_eq!(
+                    cost,
+                    priced(13, i64::try_from(completion).unwrap()),
+                    "{case}"
+                );
             }
         }
     }

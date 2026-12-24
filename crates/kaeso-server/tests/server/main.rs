@@ -33,6 +33,7 @@ mod decisions;
 mod deepseek;
 mod demo;
 mod drills;
+mod early_ends;
 mod edge;
 mod error_copy;
 mod evals;

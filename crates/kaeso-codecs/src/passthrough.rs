@@ -715,6 +715,8 @@ impl ChatState {
             #[serde(default, borrow, deserialize_with = "some_raw")]
             usage: Option<&'a RawValue>,
             #[serde(default, borrow)]
+            service_tier: Option<&'a RawValue>,
+            #[serde(default, borrow)]
             error: Option<&'a RawValue>,
         }
 
@@ -867,7 +869,8 @@ impl ChatState {
                 self.finished || finishes,
                 &self.origin,
             ) {
-                Ok((decoded, sum)) => {
+                Ok((mut decoded, sum)) => {
+                    crate::cost::note_tier(&mut decoded, tap.service_tier.map(RawValue::get));
                     decoded_usage = Some(decoded);
                     summed = sum;
                 }
@@ -1453,6 +1456,7 @@ impl ResponsesState {
                             if searches > 0 {
                                 u.web_searches = Some(searches);
                             }
+                            crate::cost::note_tier(&mut u, w.service_tier.map(RawValue::get));
                             priced = self.pricer.as_ref().and_then(|pricer| {
                                 let usage = crate::cost::priced_raw(
                                     u_raw,
