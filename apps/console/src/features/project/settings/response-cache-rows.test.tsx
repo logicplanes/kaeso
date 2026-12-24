@@ -36,7 +36,7 @@ describe("project response cache", () => {
 
     const toggle = await screen.findByRole("switch", { name: "Response cache" });
     expect(toggle).not.toBeChecked();
-    expect(screen.getByText("Non-streamed requests sent twice get the stored reply.")).toBeInTheDocument();
+    expect(screen.getByText("Answers repeated, non-streamed requests from storage.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Keep replies for" })).not.toBeInTheDocument();
 
     await user.click(toggle);
@@ -64,7 +64,7 @@ describe("project response cache", () => {
     on("POST", CLEAR, noContent);
     const { user } = await renderApp(projectPath("settings"));
 
-    expect(await screen.findByText("Non-streamed requests sent twice get the stored reply.")).toBeInTheDocument();
+    expect(await screen.findByText("Answers repeated, non-streamed requests from storage.")).toBeInTheDocument();
     const ttl = screen.getByRole("combobox", { name: "Keep replies for" });
     expect(ttl).toHaveTextContent("1 hour");
     await user.click(ttl);

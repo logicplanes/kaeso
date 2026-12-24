@@ -245,7 +245,7 @@
   "account.connections.lastUsed": "{org} · 上次使用：{when}",
   "account.connections.neverUsed": "{org} · 从未使用",
   "account.connections.failed": "无法加载您的连接",
-  "account.connections.empty": "目前没有服务器要求这样登录。",
+  "account.connections.empty": "尚无；需要您本人登录的服务器会显示在这里。",
   "account.connections.connect": "连接",
   "account.connections.disconnect": "断开连接",
   "account.connections.connected": "已连接到 {name}",

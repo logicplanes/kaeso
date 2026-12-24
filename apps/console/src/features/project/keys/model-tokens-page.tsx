@@ -34,7 +34,7 @@ import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { leaveUnsaved, useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
-import { AllowedNetworks } from "~/kaeso/allowed-networks-section";
+import { AllowedNetworks } from "~/kaeso/allowed-networks";
 import { LastUsed } from "~/kaeso/last-used";
 import { LimitsSection } from "~/kaeso/limits-section";
 import { ModelAccessSection } from "~/kaeso/model-access-section";

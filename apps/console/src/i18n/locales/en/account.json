@@ -98,7 +98,7 @@
   "account.connections.disconnectHint": "Its tools stop working for you until you connect again.",
   "account.connections.disconnectTitle": "Disconnect from {name}?",
   "account.connections.disconnected": "Disconnected from {name}",
-  "account.connections.empty": "No server asks for it yet.",
+  "account.connections.empty": "None yet; servers that need your own sign-in appear here.",
   "account.connections.failed": "Your connections couldn't load",
   "account.connections.headerHint": "Kaeso sends this header with your calls to the server and never shows it again.",
   "account.connections.headerTitle": "Connect to {name}",

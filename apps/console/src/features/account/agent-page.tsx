@@ -16,7 +16,7 @@ import { t } from "~/i18n";
 import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
-import { EmptyRow, SavedField } from "~/kaeso/setting-controls";
+import { EmptyRow, SavedField, useDraft } from "~/kaeso/setting-controls";
 import { RowsLoading, SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 
@@ -71,7 +71,8 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
   const askedFor = rightLabels(cat, [search.add ?? ""]);
   const [requested] = useState(() => (search.add ? withRequested(cat, grantable, saved, search.add, search.org, search.project) : null));
   const [draft, setDraft] = useState<AgentDraft>(requested?.draft ?? saved);
-  const [name, setName] = useState(agent.name);
+  const draftName = useDraft(agent.name);
+  const name = draftName.value;
   const [confirming, setConfirming] = useState<string[] | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [customizing, setCustomizing] = useState(() => !!requested);
@@ -153,16 +154,16 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
             control={
               <Field error={fieldError(details.error, "name")}>
                 <SavedField
-                  changed={name !== agent.name}
+                  changed={draftName.changed}
                   reason={name.trim() ? undefined : t("account.enterName", "Enter a name")}
                   saving={details.isPending}
                   onSave={() => {
-                    setName(name.trim());
+                    draftName.edit(name.trim());
                     if (name.trim() !== agent.name) details.mutate();
                   }}
-                  onReset={() => setName(agent.name)}
+                  onReset={draftName.reset}
                 >
-                  <Input aria-label={t("common.name", "Name")} size="sm" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+                  <Input aria-label={t("common.name", "Name")} size="sm" value={name} onChange={(e) => draftName.edit(e.target.value)} maxLength={100} />
                 </SavedField>
               </Field>
             }

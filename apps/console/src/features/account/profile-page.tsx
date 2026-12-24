@@ -12,7 +12,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { fieldError } from "~/api/field-error";
 import { forgetUserData } from "~/auth/user-data";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
-import { CopyValue, SavedField } from "~/kaeso/setting-controls";
+import { CopyValue, SavedField, useDraft } from "~/kaeso/setting-controls";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 import { NO_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorMissing, type SecondFactorValue } from "./second-factor";
@@ -84,28 +84,28 @@ function PictureRow({ name, src }: { name: string; src: string | null | undefine
 }
 
 function NameRow({ name }: { name: string }) {
-  const [draft, setDraft] = useState(name);
+  const draft = useDraft(name);
   const save = useApiMutation({
     mutationFn: async (next: string) => data(await api.PATCH("/platform/v1/me", { body: { name: next } })),
     invalidates: [["me"], ["session"]],
     onSuccess: () => toast.success(t("account.nameSaved", "Name saved")),
   });
-  const next = draft.trim();
+  const next = draft.value.trim();
   return (
     <SettingsRow
       title={t("common.name", "Name")}
       control={
         <SavedField
-          changed={draft !== name}
+          changed={draft.changed}
           reason={next ? undefined : t("account.enterName", "Enter a name")}
           saving={save.isPending}
           onSave={() => {
-            setDraft(next);
+            draft.edit(next);
             if (next !== name) save.mutate(next);
           }}
-          onReset={() => setDraft(name)}
+          onReset={draft.reset}
         >
-          <Input aria-label={t("common.name", "Name")} size="sm" value={draft} maxLength={100} onChange={(e) => setDraft(e.target.value)} />
+          <Input aria-label={t("common.name", "Name")} size="sm" value={draft.value} maxLength={100} onChange={(e) => draft.edit(e.target.value)} />
         </SavedField>
       }
     />

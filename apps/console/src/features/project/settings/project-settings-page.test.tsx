@@ -21,8 +21,8 @@ function setUp({
 }
 
 // The name's Save comes first on the page, the key lifetime's second.
-const saveName = () => screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement;
-const saveLifetime = () => screen.getAllByRole("button", { name: "Save" }).at(-1) as HTMLElement;
+const saveName = () => screen.getByRole("button", { name: "Save project name" });
+const saveLifetime = () => screen.getByRole("button", { name: "Save key lifetime" });
 
 describe("project settings", () => {
   it("shows the project's name, id and creation date", async () => {
@@ -93,7 +93,7 @@ describe("project settings", () => {
     const { user } = await renderApp(projectPath("settings"));
 
     const input = await screen.findByRole("textbox", { name: "Project name" });
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Save/ })).not.toBeInTheDocument();
     await user.clear(input);
     await user.tab();
     await hoverReason(user, saveName(), "Enter a name");
@@ -166,7 +166,7 @@ describe("project settings", () => {
 
     const input = await screen.findByRole("textbox", { name: "Project name" });
     expect(input).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Save/ })).not.toBeInTheDocument();
     const upload = screen.getByRole("button", { name: "Upload" });
     expect(upload).toHaveAttribute("aria-disabled", "true");
     await hoverReason(user, upload, /You need Edit project/);
@@ -269,7 +269,7 @@ describe("key lifetime", () => {
 
     const days = await screen.findByRole("spinbutton", { name: "Maximum key lifetime" });
     expect(days).toHaveValue("14");
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Save/ })).not.toBeInTheDocument();
     await user.clear(days);
     await user.type(days, "45");
     await hoverReason(user, saveLifetime(), "The organization allows at most 30 days.");

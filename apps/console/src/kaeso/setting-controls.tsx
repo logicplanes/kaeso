@@ -1,8 +1,15 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, CopyButton, SettingsGroup, SettingsRow, Text } from "@logicplanes/kaeso-ui";
 import { common } from "~/i18n/common";
 
-/** The field of a settings row that is saved by itself. Save stands beside it only while there is a change, in room the field gives up. */
+/** What a field holds until it is saved: what someone typed, and until then the setting itself, also when it changes elsewhere. */
+export function useDraft(saved: string) {
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft === saved) setDraft(null);
+  return { value: draft ?? saved, changed: draft !== null && draft !== saved, edit: setDraft, reset: () => setDraft(null) };
+}
+
+/** The field of a settings row that is saved by itself. Save stands beside it only while there is a change, in free room, so the field and its buttons never move. */
 export function SavedField({
   changed,
   reason,
@@ -40,8 +47,8 @@ export function SavedField({
     else if (e.key === "Escape") onReset();
   };
   return (
-    <div ref={box} className={`flex w-full min-w-0 items-center gap-8 ${number ? "sm:w-200" : "sm:w-240"}`} onKeyDown={onKeyDown}>
-      <div className="min-w-0 flex-1">{children}</div>
+    <div ref={box} className="flex w-full min-w-0 items-center gap-8 sm:flex-row-reverse" onKeyDown={onKeyDown}>
+      <div className={`min-w-0 flex-1 sm:flex-none ${number ? "sm:w-160" : "sm:w-240"}`}>{children}</div>
       {shown && (
         <Button
           size="sm"

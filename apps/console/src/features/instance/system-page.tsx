@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, SettingsGroup, SettingsRow, Section, Status, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
+import { Button, SettingsGroup, SettingsRow, Section, Status, Text, Tooltip } from "@logicplanes/kaeso-ui";
 import { api, data as body } from "~/api/client";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
@@ -52,18 +52,6 @@ function ModelData({ data }: { data: ModelDataView }) {
       spacing="settings"
       title={t("instance.modelData", "Model data")}
       description={t("instance.modelDataHint", "Model names, limits and prices from KPMR, Kaeso's model registry.")}
-      actions={
-        <Button
-          size="sm"
-          variant="quiet"
-          icon={icons.refresh}
-          aria-label={t("instance.syncNow", "Sync now")}
-          loading={sync.isPending}
-          disabled={!data.sync_enabled}
-          {...(data.sync_enabled ? {} : { disabledReason: t("instance.syncOff", "Sync is off; set KAESO_KPMR_SYNC=true to fetch model data") })}
-          onClick={() => sync.mutate()}
-        />
-      }
     >
       <SettingsGroup>
         <SettingsRow
@@ -88,7 +76,20 @@ function ModelData({ data }: { data: ModelDataView }) {
         <SettingsRow
           title={t("instance.lastSync", "Last sync")}
           description={data.last_attempt_at ? formatRelative(data.last_attempt_at) : undefined}
-          control={lastSync}
+          control={
+            <div className="flex items-center gap-12">
+              {lastSync}
+              <Button
+                size="sm"
+                loading={sync.isPending}
+                disabled={!data.sync_enabled}
+                {...(data.sync_enabled ? {} : { disabledReason: t("instance.syncOff", "Sync is off; set KAESO_KPMR_SYNC=true to fetch model data") })}
+                onClick={() => sync.mutate()}
+              >
+                {t("instance.syncNow", "Sync now")}
+              </Button>
+            </div>
+          }
         />
       </SettingsGroup>
     </Section>

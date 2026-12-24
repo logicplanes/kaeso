@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section, Text, icons } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
@@ -16,12 +16,7 @@ export function Mail({ settings }: { settings: SettingsView }) {
   const [open, setOpen] = useState(false);
   const mail = settings.mail;
   return (
-    <Section
-      spacing="settings"
-      title={t("instance.mail", "Mail")}
-      description={t("instance.setInConfig", "Set in the gateway's configuration.")}
-      actions={<Button size="sm" variant="quiet" icon={icons.mail} aria-label={t("instance.sendTestEmail", "Send test email")} onClick={() => setOpen(true)} />}
-    >
+    <Section spacing="settings" title={t("instance.mail", "Mail")} description={t("instance.setInConfig", "Set in the gateway's configuration.")}>
       <SettingsGroup>
         <SettingsRow
           title={t("instance.transport", "Transport")}
@@ -30,6 +25,15 @@ export function Mail({ settings }: { settings: SettingsView }) {
         />
         {mail.host && <SettingsRow title={t("instance.host", "Host")} control={<Text tone="secondary">{`${mail.host}:${mail.port}`}</Text>} />}
         <SettingsRow title={t("instance.from", "From")} control={<Text tone="secondary">{mail.from}</Text>} />
+        <SettingsRow
+          title={t("instance.sendTestEmail", "Send test email")}
+          description={t("instance.sendTestEmailHint", "To you, or to an address you enter.")}
+          control={
+            <Button size="sm" aria-label={t("instance.sendTestEmail", "Send test email")} onClick={() => setOpen(true)}>
+              {t("instance.sendTestEmailShort", "Send")}
+            </Button>
+          }
+        />
       </SettingsGroup>
       <DialogScope open={open}>
         <TestEmailDialog open={open} onOpenChange={setOpen} />

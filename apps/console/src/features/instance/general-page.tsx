@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { NumberInput, SettingsGroup, SettingsRow, Section, Status, Switch } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
@@ -15,7 +14,7 @@ import { AdminSsoRow } from "./admin-sso-settings";
 import { AgentsSettings } from "./agents-settings";
 import { ExchangeRatesRows } from "./exchange-rates-settings";
 import { InstancePage } from "./instance-page";
-import { SavedField } from "~/kaeso/setting-controls";
+import { SavedField, useDraft } from "~/kaeso/setting-controls";
 import { SharedLinksSettings } from "./shared-links-settings";
 import { TimeZoneRows } from "./time-zone-settings";
 import { t } from "~/i18n";
@@ -61,7 +60,7 @@ export function InstanceGeneralPage() {
           </Section>
           <SharedLinksSettings settings={s} />
           <AgentsSettings />
-          <OrgDeletion key={s.org_deletion_grace_days} settings={s} />
+          <OrgDeletion settings={s} />
         </>
       )}
     </InstancePage>
@@ -71,7 +70,7 @@ export function InstanceGeneralPage() {
 const GRACE_DAYS = { min: 1, max: 90 };
 
 function OrgDeletion({ settings }: { settings: SettingsView }) {
-  const [days, setDays] = useState(String(settings.org_deletion_grace_days));
+  const days = useDraft(String(settings.org_deletion_grace_days));
   const save = useApiMutation({
     mutationFn: async (body: { org_deletion?: boolean; org_deletion_grace_days?: number }) => data(await api.PATCH("/platform/v1/instance/settings", { body })),
     invalidates: [["instance", "settings"], ["session"]],
@@ -84,7 +83,7 @@ function OrgDeletion({ settings }: { settings: SettingsView }) {
             : t("instance.orgsNotDeletable", "Organizations can't be deleted"),
       ),
   });
-  const n = Number(days);
+  const n = Number(days.value);
   const reason =
     !Number.isInteger(n) || n < GRACE_DAYS.min || n > GRACE_DAYS.max ? t("instance.enterGraceDays", "Enter {min} to {max} days", GRACE_DAYS) : undefined;
   return (
@@ -108,18 +107,21 @@ function OrgDeletion({ settings }: { settings: SettingsView }) {
           control={
             <SavedField
               number
-              changed={days !== String(settings.org_deletion_grace_days)}
+              changed={days.changed}
               reason={reason}
               saving={save.isPending && save.variables?.org_deletion_grace_days !== undefined}
-              onSave={() => save.mutate({ org_deletion_grace_days: n })}
-              onReset={() => setDays(String(settings.org_deletion_grace_days))}
+              onSave={() => {
+                days.edit(String(n));
+                if (n !== settings.org_deletion_grace_days) save.mutate({ org_deletion_grace_days: n });
+              }}
+              onReset={days.reset}
             >
               <NumberInput
                 aria-label={t("instance.gracePeriod", "Grace period")}
                 size="sm"
                 integer
-                value={days}
-                onValueChange={setDays}
+                value={days.value}
+                onValueChange={days.edit}
                 min={String(GRACE_DAYS.min)}
                 max={String(GRACE_DAYS.max)}
                 step="1"
@@ -141,7 +143,11 @@ function SignIn({ settings }: { settings: SettingsView }) {
       <SettingsGroup>
         <SettingsRow title={t("instance.password", "Password")} control={state(settings.sign_in.password)} />
         <SettingsRow title={t("instance.signInLink", "Sign-in link")} control={state(settings.sign_in.magic_link)} />
-        <SettingsRow title={t("instance.searchEnginesIndex", "Listed by search engines")} control={state(settings.search_engines)} />
+        <SettingsRow
+          title={t("instance.searchEnginesIndex", "Open to search engines")}
+          description={t("instance.searchEnginesHint", "KAESO_SEARCH_ENGINES, for the gateway and the console.")}
+          control={state(settings.search_engines)}
+        />
       </SettingsGroup>
     </Section>
   );

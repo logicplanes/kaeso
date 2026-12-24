@@ -34,7 +34,7 @@ export function StoredResponsesRow({ org, project, canChange, archived }: { org:
       description={
         s && !s.org_allowed
           ? t("project.storedResponses.orgOffHint", "Off for the organization; it can't be turned on here.")
-          : t("project.storedResponses.hint", "Apps may continue a response that OpenAI keeps for 30 days.")
+          : t("project.storedResponses.hint", "Lets apps continue a response OpenAI keeps for 30 days.")
       }
       control={
         <Switch

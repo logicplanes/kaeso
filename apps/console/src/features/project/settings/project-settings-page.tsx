@@ -21,14 +21,14 @@ import { orgQuery } from "~/api/queries/orgs";
 import { projectListKey, projectQuery, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
-import { CopyValue, SavedField } from "~/kaeso/setting-controls";
+import { CopyValue, SavedField, useDraft } from "~/kaeso/setting-controls";
 import { useProjectColors } from "~/kaeso/project-picture";
 import { GuardrailsSection } from "./guardrails-section";
-import { ResponseCacheRows } from "./response-cache-section";
-import { RetriesRow } from "./retries-section";
-import { StoredResponsesRow } from "./stored-responses-section";
-import { SearchCapRow } from "./search-cap-section";
-import { UsageCostRow } from "./usage-cost-section";
+import { ResponseCacheRows } from "./response-cache-rows";
+import { RetriesRow } from "./retries-row";
+import { StoredResponsesRow } from "./stored-responses-row";
+import { SearchCapRow } from "./search-cap-row";
+import { UsageCostRow } from "./usage-cost-row";
 import { ModelLifecycleSection } from "./model-lifecycle-section";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs } from "~/auth/session";
@@ -39,7 +39,7 @@ import { common } from "~/i18n/common";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
-const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworks));
+const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks").then((m) => m.AllowedNetworks));
 void Promise.allSettled([AllowedNetworks.preload()]);
 
 export function ProjectSettingsPage({ org, project }: { org: string; project: string }) {
@@ -50,6 +50,7 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
   const keyLifetime = rights.has("security.key_policy.project.manage");
   // Drawn before their settings are in, switches flipped, and rows that depend on one pushed what is under them down. The
   // page waits for their first answers; they load beside the project.
+  const [drawn, setDrawn] = useState(false);
   const settings = [
     useQuery({ ...orgQuery(org), enabled: keyLifetime }),
     useQuery(projectResponseCacheQuery(org, project)),
@@ -61,10 +62,13 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
     useQuery({ ...modelLifecycleQuery(org, project), enabled: rights.has("models.view") }),
   ];
   const networks = rights.has("security.allowed_networks.project.manage");
+  // One that fails or waits for the network doesn't hold the page, and once drawn it stays, with what is typed in it.
+  const ready = !settings.some((q) => q.fetchStatus === "fetching" && q.failureCount === 0 && awaitingFirst(q));
+  if (p && ready && !drawn) setDrawn(true);
   const keysTitle = t("shell.page.apiKeys", "API keys");
   return (
     <SettingsPage title={common.settings()} context={p?.name} project>
-      {!p || settings.some((q) => q.fetchStatus !== "idle" && awaitingFirst(q)) ? (
+      {!p || !(ready || drawn) ? (
         <SettingsLoading
           sections={[
             { title: common.project(), rows: 4, lines: 1 },
@@ -154,14 +158,14 @@ function General({
   canUpdate: boolean;
 }) {
   const needs = useNeedsRight(org, project);
-  const [draft, setDraft] = useState(name);
+  const draft = useDraft(name);
   const rename = useApiMutation({
     mutationFn: async (next: string) =>
       data(await api.PATCH("/platform/v1/orgs/{org}/projects/{project}", { params: { path: { org, project } }, body: { name: next } })),
     invalidates: [projectListKey(org), projectViewKey(org, project), ["me", "memberships"], ["session"]],
     onSuccess: () => toast.success(t("project.settings.renamed", "Project renamed")),
   });
-  const next = draft.trim();
+  const next = draft.value.trim();
   const locked = !canUpdate ? needs("project.update") : archived ? archivedReadOnly() : undefined;
   return (
     <Section spacing="settings" title={common.project()}>
@@ -173,26 +177,27 @@ function General({
           control={
             <Field error={fieldError(rename.error, "name")}>
               <SavedField
-                changed={draft !== name}
+                changed={draft.changed}
                 reason={next ? undefined : t("org.general.enterName", "Enter a name")}
                 saving={rename.isPending}
+                saveLabel={t("project.settings.saveName", "Save project name")}
                 onSave={() => {
-                  setDraft(next);
+                  draft.edit(next);
                   if (next !== name) rename.mutate(next);
                 }}
                 onReset={() => {
-                  setDraft(name);
+                  draft.reset();
                   rename.reset();
                 }}
               >
                 <Input
                   aria-label={t("project.settings.projectName", "Project name")}
                   size="sm"
-                  value={draft}
+                  value={draft.value}
                   maxLength={100}
                   disabled={!!locked}
                   onChange={(e) => {
-                    setDraft(e.target.value);
+                    draft.edit(e.target.value);
                     if (rename.isError) rename.reset();
                   }}
                 />
@@ -258,7 +263,7 @@ function PictureRow({
 function KeyLifetime({ org, project, days, archived }: { org: string; project: string; days: number | null; archived: boolean }) {
   const orgView = useQuery(orgQuery(org));
   const orgMax = orgView.data?.max_key_lifetime_days ?? null;
-  const [draft, setDraft] = useState(days === null ? "" : String(days));
+  const draft = useDraft(String(days ?? ""));
   const save = useApiMutation({
     mutationFn: async (next: number | null) =>
       data(
@@ -268,7 +273,7 @@ function KeyLifetime({ org, project, days, archived }: { org: string; project: s
     onSuccess: () => toast.success(t("project.settings.lifetimeSaved", "Key lifetime saved")),
   });
   const inherit = days === null;
-  const value = Number(draft);
+  const value = Number(draft.value);
   const problem =
     !Number.isInteger(value) || value < 1
       ? t("project.settings.wholeDays", "Enter whole days, at least 1.")
@@ -292,7 +297,6 @@ function KeyLifetime({ org, project, days, archived }: { org: string; project: s
             {...(archived ? { disabledReason: archivedReadOnly() } : {})}
             onCheckedChange={(on) => {
               const next = on ? null : (orgMax ?? 90);
-              if (next !== null) setDraft(String(next));
               save.mutate(next);
             }}
           />
@@ -305,18 +309,22 @@ function KeyLifetime({ org, project, days, archived }: { org: string; project: s
           control={
             <SavedField
               number
-              changed={draft !== String(days)}
+              changed={draft.changed}
               reason={problem ?? undefined}
-              saving={save.isPending}
-              onSave={() => save.mutate(value)}
-              onReset={() => setDraft(String(days))}
+              saving={save.isPending && draft.changed}
+              saveLabel={t("project.settings.saveLifetime", "Save key lifetime")}
+              onSave={() => {
+                draft.edit(String(value));
+                if (value !== days) save.mutate(value);
+              }}
+              onReset={draft.reset}
             >
               <NumberInput
                 aria-label={t("project.settings.maxKeyLifetime", "Maximum key lifetime")}
                 size="sm"
                 integer
-                value={draft}
-                onValueChange={setDraft}
+                value={draft.value}
+                onValueChange={draft.edit}
                 disabled={archived}
                 min="1"
                 step="1"

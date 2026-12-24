@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import type { SsoGroups } from "~/api/generated/types";
 import { ORG, PROJECT, signedIn, withRights } from "~/test/fixtures";
 import { notifications, security, sso } from "~/test/fixtures/org";
@@ -25,8 +25,9 @@ describe("single sign-on groups", () => {
   it("edits the claim, the mode and the rules", async () => {
     signedIn();
     on("GET", "orgs/:org/security", security({ sso: sso() }));
-    on("GET", GROUPS, groups());
-    on("PUT", GROUPS, ({ body }: { body: SsoGroups }) => groups(body));
+    let current = groups();
+    on("GET", GROUPS, () => current);
+    on("PUT", GROUPS, ({ body }: { body: SsoGroups }) => (current = groups(body)));
     const { user } = await renderApp(PATH);
     expect(await screen.findByDisplayValue("kaeso-admins")).toBeInTheDocument();
     expect(screen.getByText("Never takes anything away.")).toBeInTheDocument();
@@ -41,7 +42,7 @@ describe("single sign-on groups", () => {
     expect(screen.getByText("Takes away what a rule gave once no rule gives it.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add rule" }));
-    await user.type(screen.getByRole("textbox", { name: "Group of rule 2" }), "everyone");
+    await user.type(screen.getByRole("textbox", { name: "Group of rule 2" }), "everyone ");
     await user.click(screen.getByRole("combobox", { name: "Role of rule 2" }));
     await user.click(await screen.findByRole("option", { name: "Developer" }));
     await user.click(nth("Add project", 1));
@@ -56,6 +57,7 @@ describe("single sign-on groups", () => {
 
     await user.click(screen.getByRole("button", { name: "Save group rules" }));
     expect(await notifications().findByText("Group rules saved")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save group rules" })).not.toBeInTheDocument());
     expect(requests("PUT", GROUPS).map((r) => r.body)).toEqual([
       {
         claim: "roles",

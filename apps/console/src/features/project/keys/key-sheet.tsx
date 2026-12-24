@@ -45,7 +45,7 @@ import { common } from "~/i18n/common";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
-const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworks));
+const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks").then((m) => m.AllowedNetworks));
 void Promise.allSettled([AllowedNetworks.preload()]);
 
 const keyQuery = (org: string, project: string, key: string) => ({

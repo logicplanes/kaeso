@@ -101,7 +101,6 @@
   "project.responseCache.minutes": "{count, plural, other {# 分钟}}",
   "project.responseCache.off": "已关闭响应缓存",
   "project.responseCache.on": "已开启响应缓存",
-  "project.responseCache.onHint": "重复发送的非流式请求会收到已存储的回复。",
   "project.responseCache.orgOff": "组织已关闭",
   "project.responseCache.orgOffHint": "组织已关闭此功能，无法在此开启。",
   "project.responseCache.seconds": "{count, plural, other {# 秒}}",
@@ -426,7 +425,7 @@
   "project.storedResponses.off": "已关闭存储的回复",
   "project.storedResponses.orgOff": "组织已关闭",
   "project.storedResponses.title": "存储的回复",
-  "project.storedResponses.hint": "应用可以继续 OpenAI 保留 30 天的回复。",
+  "project.storedResponses.hint": "让应用继续 OpenAI 保留 30 天的回复。",
   "project.storedResponses.orgOffHint": "组织已关闭；无法在此开启。",
   "project.lifecycle.saved": "已保存模型停用设置",
   "project.lifecycle.title": "模型停用",
@@ -437,7 +436,6 @@
   "project.usageCost.on": "已开启回复中的费用",
   "project.usageCost.off": "已关闭回复中的费用",
   "project.usageCost.title": "回复中的费用",
-  "project.usageCost.onHint": "所有者可查看费用的密钥会收到 usage.cost。",
   "project.guardrails.unchecked": "实时会话、转录、变声和请求中的媒体不经检查直接通过。",
   "project.prompts.roleSystem": "系统",
   "project.prompts.roleUser": "用户",
@@ -738,6 +736,10 @@
   "project.searchCap.savedRefuse": "没有次数上限的网页搜索将被拒绝",
   "project.searchCap.savedCount": "没有次数上限的网页搜索最多执行 {count, plural, other {# 次搜索}}",
   "project.guardrails.chooseShort": "选择",
-  "project.lifecycle.moveHint": "关闭时，别名保留原模型，直到您手动切换。",
-  "project.lifecycle.serveHint": "关闭时，对已停用模型的请求返回 410。"
+  "project.lifecycle.moveHint": "切换到替代模型；关闭时保留原模型。",
+  "project.lifecycle.serveHint": "关闭时，对已停用模型的请求返回 410。",
+  "project.settings.saveName": "保存项目名称",
+  "project.settings.saveLifetime": "保存密钥有效期",
+  "project.usageCost.hint": "为所有者可查看费用的密钥添加 usage.cost。",
+  "project.responseCache.hint": "用已存储的回复应答重复的非流式请求。"
 }

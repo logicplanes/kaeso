@@ -101,7 +101,6 @@
   "project.responseCache.minutes": "{count, plural, one {# Minute} other {# Minuten}}",
   "project.responseCache.off": "Antwort-Cache ausgeschaltet",
   "project.responseCache.on": "Antwort-Cache eingeschaltet",
-  "project.responseCache.onHint": "Doppelte Anfragen ohne Stream erhalten die gespeicherte Antwort.",
   "project.responseCache.orgOff": "Für die Organisation aus",
   "project.responseCache.orgOffHint": "Für die Organisation aus; hier nicht einschaltbar.",
   "project.responseCache.seconds": "{count, plural, one {# Sekunde} other {# Sekunden}}",
@@ -426,7 +425,7 @@
   "project.storedResponses.off": "Gespeicherte Antworten ausgeschaltet",
   "project.storedResponses.orgOff": "Für die Organisation aus",
   "project.storedResponses.title": "Gespeicherte Antworten",
-  "project.storedResponses.hint": "Apps setzen eine Antwort fort, die OpenAI 30 Tage aufbewahrt.",
+  "project.storedResponses.hint": "Lässt Apps eine Antwort fortsetzen, die OpenAI 30 Tage behält.",
   "project.storedResponses.orgOffHint": "Für die Organisation aus; hier nicht einschaltbar.",
   "project.lifecycle.saved": "Einstellungen zur Modellabschaltung gespeichert",
   "project.lifecycle.title": "Modellabschaltung",
@@ -437,7 +436,6 @@
   "project.usageCost.on": "Kosten in Antworten eingeschaltet",
   "project.usageCost.off": "Kosten in Antworten ausgeschaltet",
   "project.usageCost.title": "Kosten in Antworten",
-  "project.usageCost.onHint": "usage.cost für Schlüssel, deren Inhaber Kosten sehen darf.",
   "project.guardrails.unchecked": "Echtzeit-Sitzungen, Transkriptionen, Stimmwechsel und Medien in Anfragen gehen ungeprüft durch.",
   "project.prompts.roleSystem": "System",
   "project.prompts.roleUser": "Nutzer",
@@ -738,6 +736,10 @@
   "project.searchCap.savedRefuse": "Websuchen ohne Obergrenze werden abgelehnt",
   "project.searchCap.savedCount": "Websuchen ohne Obergrenze führen bis zu {count, plural, one {# Suche} other {# Suchen}} aus",
   "project.guardrails.chooseShort": "Wählen",
-  "project.lifecycle.moveHint": "Aus: Sie behalten das Modell, bis Sie sie umstellen.",
-  "project.lifecycle.serveHint": "Aus: Anfragen an ein abgeschaltetes Modell scheitern mit 410."
+  "project.lifecycle.moveHint": "Sie wechseln zum Nachfolger; aus behalten sie das Modell.",
+  "project.lifecycle.serveHint": "Aus: Anfragen an ein abgeschaltetes Modell scheitern mit 410.",
+  "project.settings.saveName": "Projektnamen speichern",
+  "project.settings.saveLifetime": "Schlüssellaufzeit speichern",
+  "project.usageCost.hint": "Ergänzt usage.cost, wenn der Schlüsselinhaber Kosten sehen darf.",
+  "project.responseCache.hint": "Beantwortet wiederholte Anfragen ohne Stream aus dem Speicher."
 }

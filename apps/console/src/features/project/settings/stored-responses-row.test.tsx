@@ -33,7 +33,7 @@ describe("project stored responses", () => {
     const { user } = await renderApp(projectPath("settings"));
 
     const toggle = await screen.findByRole("switch", { name: NAME });
-    expect(await screen.findByText("Apps may continue a response that OpenAI keeps for 30 days.")).toBeInTheDocument();
+    expect(await screen.findByText("Lets apps continue a response OpenAI keeps for 30 days.")).toBeInTheDocument();
     await user.click(toggle);
     expect(await notifications().findByText("Stored responses turned on")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("switch", { name: NAME })).toBeChecked());

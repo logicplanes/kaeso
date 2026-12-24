@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Checkbox, Dialog, Empty, List, Section, Text, icons } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -19,6 +19,14 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
   const used = useQuery(projectGuardrailsQuery(org, project));
   const [choosing, setChoosing] = useState(false);
   const list = used.data ?? [];
+  const pencil = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+  const some = list.length > 0;
+  const chosenHere = useRef(false);
+  // The first choice replaces the row's button, which opened the dialog, with the heading's: the keyboard goes on from there.
+  useEffect(() => {
+    if (some && chosenHere.current && document.activeElement === document.body) pencil.current?.focus({ preventScroll: true });
+    chosenHere.current = choosing;
+  }, [some, choosing]);
   if (used.isSuccess && list.length === 0 && !canManage) return null;
   return (
     <Section
@@ -27,6 +35,7 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
       actions={
         canManage && list.length > 0 ? (
           <Button
+            ref={pencil}
             size="sm"
             variant="quiet"
             icon={icons.edit}

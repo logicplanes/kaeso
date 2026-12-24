@@ -3,24 +3,39 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Input, SettingsGroup } from "@logicplanes/kaeso-ui";
-import { CopyRow, CopyValue, EmptyRow, SavedField } from "./setting-controls";
+import { CopyRow, CopyValue, EmptyRow, SavedField, useDraft } from "./setting-controls";
 
-function Name({ onSave, saving = false }: { onSave: (name: string) => void; saving?: boolean }) {
-  const [saved, setSaved] = useState("Agents");
-  const [draft, setDraft] = useState(saved);
+function Name({ saved, onSave, saving = false }: { saved: string; onSave: (name: string) => void; saving?: boolean }) {
+  const draft = useDraft(saved);
   return (
     <SavedField
-      changed={draft !== saved}
-      reason={draft.trim() ? undefined : "Enter a name"}
+      changed={draft.changed}
+      reason={draft.value.trim() ? undefined : "Enter a name"}
       saving={saving}
-      onSave={() => {
-        onSave(draft);
-        setSaved(draft);
-      }}
-      onReset={() => setDraft(saved)}
+      onSave={() => onSave(draft.value)}
+      onReset={draft.reset}
     >
-      <Input aria-label="Name" value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <Input aria-label="Name" value={draft.value} onChange={(e) => draft.edit(e.target.value)} />
     </SavedField>
+  );
+}
+
+// The setting as the page has it: what was saved comes back as the new value.
+function Setting({ onSave = vi.fn(), from = "Agents" }: { onSave?: (name: string) => void; from?: string }) {
+  const [saved, setSaved] = useState(from);
+  return (
+    <>
+      <Name
+        saved={saved}
+        onSave={(name) => {
+          onSave(name);
+          setSaved(name);
+        }}
+      />
+      <button type="button" onClick={() => setSaved("Renamed elsewhere")}>
+        Rename elsewhere
+      </button>
+    </>
   );
 }
 
@@ -29,7 +44,7 @@ const save = () => screen.queryByRole("button", { name: "Save" });
 describe("SavedField", () => {
   it("shows Save only while there is a change, and Escape takes the change back", async () => {
     const user = userEvent.setup();
-    render(<Name onSave={vi.fn()} />);
+    render(<Setting />);
     const field = screen.getByRole("textbox", { name: "Name" });
     expect(save()).not.toBeInTheDocument();
     await user.type(field, "!");
@@ -42,7 +57,7 @@ describe("SavedField", () => {
   it("saves with Enter, and only with a change that can be saved", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<Name onSave={onSave} />);
+    render(<Setting onSave={onSave} />);
     const field = screen.getByRole("textbox", { name: "Name" });
     await user.click(field);
     await user.keyboard("{Enter}");
@@ -56,7 +71,7 @@ describe("SavedField", () => {
 
   it("gives the keyboard back to the field when Save leaves with the change", async () => {
     const user = userEvent.setup();
-    render(<Name onSave={vi.fn()} />);
+    render(<Setting />);
     await user.type(screen.getByRole("textbox", { name: "Name" }), "!");
     await user.tab();
     expect(save()).toHaveFocus();
@@ -66,8 +81,16 @@ describe("SavedField", () => {
   });
 
   it("keeps Save, busy, while the change is saved", () => {
-    render(<Name onSave={vi.fn()} saving />);
-    expect(screen.getByRole("button", { name: /Save/ })).toBeInTheDocument();
+    render(<Name saved="Agents" onSave={vi.fn()} saving />);
+    expect(screen.getByRole("button", { name: /Save/ })).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("follows a value that changes elsewhere, without offering to save the old one", async () => {
+    const user = userEvent.setup();
+    render(<Setting />);
+    await user.click(screen.getByRole("button", { name: "Rename elsewhere" }));
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Renamed elsewhere");
+    expect(save()).not.toBeInTheDocument();
   });
 });
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Input, Section, Segmented, Select, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -14,15 +14,17 @@ import { toast } from "~/shell/toast";
 
 const NO_ROLE = "none";
 
+type GroupsDraft = { claim: string; scopes: string; mode: SsoGroupsView["mode"]; rules: Rule[] };
+
 type Rule = GroupRule & { projects: GroupRuleProject[] };
 
 /** What is saved, the same for what the page holds and what the server sent. */
 const settingsOf = (claim: string, scopes: string[], mode: SsoGroupsView["mode"], rules: SsoGroupsView["rules"]) => ({
-  claim,
+  claim: claim.trim(),
   scopes,
   mode,
   rules: rules.map(({ group, role, projects }) => ({
-    group,
+    group: group.trim(),
     role: role ?? null,
     projects: (projects ?? []).map((p) => ({ project: p.project, role: p.role })),
   })),
@@ -41,16 +43,19 @@ export function SsoGroups({ org }: { org: string }) {
 
 function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView }) {
   const canManage = useOrgRights(org).has("security.sso.manage");
-  const [claim, setClaim] = useState(initial.claim);
-  const [scopes, setScopes] = useState(initial.scopes.join(" "));
-  const [mode, setMode] = useState(initial.mode);
-  const [rules, setRules] = useState<Rule[]>(() => initial.rules.map((r) => ({ ...r, projects: r.projects ?? [] })));
+  const stored = settingsOf(initial.claim, initial.scopes, initial.mode, initial.rules);
+  // Null until something is edited, so a page nobody touched follows the server.
+  const [draft, setDraft] = useState<GroupsDraft | null>(null);
+  const { claim, scopes, mode, rules } = draft ?? { ...stored, scopes: stored.scopes.join(" ") };
+  const change = (part: Partial<GroupsDraft>) => setDraft({ claim, scopes, mode, rules, ...part });
+  const setRules = (next: Rule[]) => change({ rules: next });
   const roles = useRoles(org);
   const orgRoles = rolesOfScope(roles, "org").filter((r) => r.id !== "owner");
   const projectRoles = rolesOfScope(roles, "project");
   const projects = useQuery(orgProjectsQuery(org)).data ?? [];
   const settings = settingsOf(claim, scopes.split(/\s+/).filter(Boolean), mode, rules);
-  const changed = JSON.stringify(settings) !== JSON.stringify(settingsOf(initial.claim, initial.scopes, initial.mode, initial.rules));
+  const changed = JSON.stringify(settings) !== JSON.stringify(stored);
+  const queryClient = useQueryClient();
   const save = useApiMutation({
     mutationFn: async () =>
       data(
@@ -59,8 +64,12 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
           body: settings,
         }),
       ),
-    invalidates: [["orgs", org, "security", "sso", "groups"]],
-    onSuccess: () => toast.success(t("org.ssoGroups.saved", "Group rules saved")),
+    invalidates: [groupsQuery(org).queryKey],
+    onSuccess: (saved) => {
+      queryClient.setQueryData(groupsQuery(org).queryKey, saved);
+      setDraft(null);
+      toast.success(t("org.ssoGroups.saved", "Group rules saved"));
+    },
   });
   const edit = (i: number, rule: Rule) => setRules(rules.map((r, j) => (j === i ? rule : r)));
   const editProject = (i: number, rule: Rule, k: number, change: Partial<GroupRuleProject>) =>
@@ -82,7 +91,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
                 aria-label={t("org.ssoGroups.claim", "Groups claim")}
                 disabled={!canManage}
                 value={claim}
-                onChange={(e) => setClaim(e.target.value)}
+                onChange={(e) => change({ claim: e.target.value })}
               />
             </div>
           }
@@ -96,7 +105,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
                 aria-label={t("org.ssoGroups.scopes", "Extra scopes")}
                 disabled={!canManage}
                 value={scopes}
-                onChange={(e) => setScopes(e.target.value)}
+                onChange={(e) => change({ scopes: e.target.value })}
               />
             </div>
           }
@@ -114,7 +123,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
               size="sm"
               disabled={!canManage}
               value={mode}
-              onValueChange={setMode}
+              onValueChange={(v) => change({ mode: v })}
               options={[
                 { value: "add", label: t("org.ssoGroups.addOnly", "Add only") },
                 { value: "sync", label: t("org.ssoGroups.sync", "Keep in sync") },

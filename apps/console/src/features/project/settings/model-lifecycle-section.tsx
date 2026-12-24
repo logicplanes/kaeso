@@ -42,7 +42,7 @@ export function ModelLifecycleSection({ org, project, canChange, archived }: { o
         {row(
           "move_on_shutdown",
           t("project.lifecycle.move", "Move aliases on shutdown"),
-          t("project.lifecycle.moveHint", "Off, they keep the model until you move them."),
+          t("project.lifecycle.moveHint", "They move to the replacement; off, they keep the model."),
         )}
         {row(
           "serve_replacement",

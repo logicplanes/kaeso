@@ -12,7 +12,7 @@ import { common } from "~/i18n/common";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
-import { CopyValue, SavedField } from "~/kaeso/setting-controls";
+import { CopyValue, SavedField, useDraft } from "~/kaeso/setting-controls";
 import { CurrencySelect } from "./currency-select";
 import { currencyName } from "~/format/prices";
 import { offsetOf, timeZoneNames } from "~/format/time-zones";
@@ -50,7 +50,7 @@ export function OrgGeneralPage({ org }: { org: string }) {
           <Section spacing="settings" title={common.organization()}>
             <SettingsGroup>
               <PictureRow org={org} name={o.name} src={o.avatar_url} canUpdate={rights.has("org.update")} />
-              <NameRow key={o.name} org={org} name={o.name} canUpdate={rights.has("org.update")} />
+              <NameRow org={org} name={o.name} canUpdate={rights.has("org.update")} />
               <SettingsRow
                 title={t("org.general.id", "Organization id")}
                 control={<CopyValue value={o.id} label={t("org.general.copyId", "Copy organization id")} />}
@@ -111,35 +111,35 @@ function PictureRow({ org, name, src, canUpdate }: { org: string; name: string; 
 
 function NameRow({ org, name, canUpdate }: { org: string; name: string; canUpdate: boolean }) {
   const needs = useNeedsRight(org);
-  const [draft, setDraft] = useState(name);
+  const draft = useDraft(name);
   const save = useApiMutation({
     mutationFn: async (next: string) => data(await api.PATCH("/platform/v1/orgs/{org}", { params: { path: { org } }, body: { name: next } })),
     invalidates: [orgViewKey(org), ["session"], ["me", "memberships"]],
     onSuccess: () => toast.success(t("org.general.nameSaved", "Name saved")),
   });
-  const next = draft.trim();
+  const next = draft.value.trim();
   return (
     <SettingsRow
       title={common.name()}
       description={canUpdate ? undefined : needs("org.update")}
       control={
         <SavedField
-          changed={draft !== name}
+          changed={draft.changed}
           reason={next ? undefined : t("org.general.enterName", "Enter a name")}
           saving={save.isPending}
           onSave={() => {
-            setDraft(next);
+            draft.edit(next);
             if (next !== name) save.mutate(next);
           }}
-          onReset={() => setDraft(name)}
+          onReset={draft.reset}
         >
           <Input
             aria-label={t("org.general.name", "Organization name")}
             size="sm"
-            value={draft}
+            value={draft.value}
             maxLength={100}
             disabled={!canUpdate}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => draft.edit(e.target.value)}
           />
         </SavedField>
       }

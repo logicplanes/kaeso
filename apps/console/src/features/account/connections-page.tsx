@@ -72,7 +72,7 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
         <SettingsLoading rows={2} />
       ) : list.length === 0 ? (
         <Section spacing="settings">
-          <EmptyRow>{t("account.connections.empty", "No server asks for it yet.")}</EmptyRow>
+          <EmptyRow>{t("account.connections.empty", "None yet; servers that need your own sign-in appear here.")}</EmptyRow>
         </Section>
       ) : (
         <Section spacing="settings">

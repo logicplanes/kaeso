@@ -44,8 +44,8 @@ import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { EmptyRow, SavedField } from "~/kaeso/setting-controls";
-import { OrgResponseCacheRow } from "./response-cache-section";
-import { OrgStoredResponsesRow } from "./stored-responses-section";
+import { OrgResponseCacheRow } from "./response-cache-row";
+import { OrgStoredResponsesRow } from "./stored-responses-row";
 import type { LoggingTab } from "~/api/queries/settings-prefetch";
 import { useNeedsRight } from "~/auth/needs-right";
 

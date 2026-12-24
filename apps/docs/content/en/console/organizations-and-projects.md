@@ -53,7 +53,7 @@ Changing the policy needs **Change member roles** and a console session; no agen
 
 ## Delete an organization
 
-Under **General**, choose **Delete organization** and type the organization's name to confirm. You need the right **Delete organization**, which owners have, and the install must allow deleting organizations.
+Under **General**, choose **Delete** beside **Delete organization** and type the organization's name to confirm. You need the right **Delete organization**, which owners have, and the install must allow deleting organizations.
 
 1. Every API key of the organization stops working at once, and Kaeso emails the members.
 2. For a grace period, 7 days unless the install sets another, the organization is read-only and every page shows a banner. An owner can still choose **Restore organization**.

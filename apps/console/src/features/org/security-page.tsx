@@ -29,7 +29,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
-import { CopyRow, CopyValue, SavedField } from "~/kaeso/setting-controls";
+import { CopyRow, CopyValue, SavedField, useDraft } from "~/kaeso/setting-controls";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
@@ -64,7 +64,7 @@ import {
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
-const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworks));
+const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks").then((m) => m.AllowedNetworks));
 void Promise.allSettled([AllowedNetworks.preload()]);
 
 const INVITE_ONLY = "invite-only";
@@ -72,8 +72,8 @@ const looksLikeDomain = (s: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s);
 
 export function OrgSecurityPage({ org }: { org: string }) {
   const security = useQuery(securityQuery(org));
-  // Provisioning's base URL row only has its control once the SCIM status is in; on a phone the control takes a line of its
-  // own, so drawn without it everything under it dropped when it came. The page waits for both; they load side by side.
+  // Provisioning's base URL is a row only once the SCIM status is in, so drawn without it everything under it dropped when
+  // it came. The page waits for both; they load side by side.
   const scim = useQuery(scimQuery(org));
   const s = security.data;
   return (
@@ -798,7 +798,7 @@ function OrgNetworks({ org, networks }: { org: string; networks: string[] }) {
     <AllowedNetworks
       as="row"
       networks={networks}
-      empty={t("org.networks.empty", "API keys work from every address.")}
+      empty={t("org.networks.empty", "API keys work from every address; sign-ins aren't checked.")}
       hint={t("org.networks.hint", "One IPv4 or IPv6 network per line, such as 203.0.113.0/24; empty allows every address.")}
       canEdit={rights.has("security.allowed_networks.manage")}
       warnsOwnAddress
@@ -814,18 +814,15 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
   const needs = useNeedsRight(org);
   const rights = useOrgRights(org);
   const canManage = rights.has("security.key_policy.manage");
-  const [draft, setDraft] = useState(days === null ? "" : String(days));
+  const draft = useDraft(String(days ?? ""));
   const save = useApiMutation({
     mutationFn: async (next: number | null) =>
       data(await api.PUT("/platform/v1/orgs/{org}/security/key-policy", { params: { path: { org } }, body: { max_key_lifetime_days: next } })),
     invalidates: [securityQuery(org).queryKey, orgViewKey(org)],
-    onSuccess: (s) => {
-      setDraft(s.max_key_lifetime_days == null ? "" : String(s.max_key_lifetime_days));
-      toast.success(t("org.keyLifetime.saved", "Key lifetime saved"));
-    },
+    onSuccess: () => toast.success(t("org.keyLifetime.saved", "Key lifetime saved")),
   });
-  const value = Number(draft);
-  const problem = !draft
+  const value = Number(draft.value);
+  const problem = !draft.value
     ? t("org.keyLifetime.enterDays", "Enter a number of days")
     : !Number.isInteger(value) || value < 1
       ? t("org.wholeDays", "Enter whole days, at least 1")
@@ -859,18 +856,21 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
           control={
             <SavedField
               number
-              changed={draft !== String(days)}
+              changed={draft.changed}
               reason={problem}
-              saving={save.isPending}
-              onSave={() => save.mutate(value)}
-              onReset={() => setDraft(String(days))}
+              saving={save.isPending && draft.changed}
+              onSave={() => {
+                draft.edit(String(value));
+                if (value !== days) save.mutate(value);
+              }}
+              onReset={draft.reset}
             >
               <NumberInput
                 aria-label={t("org.keyLifetime.title", "Maximum key lifetime")}
                 size="sm"
                 integer
-                value={draft}
-                onValueChange={setDraft}
+                value={draft.value}
+                onValueChange={draft.edit}
                 min="1"
                 step="1"
                 unit={t("org.daysUnit", "days")}

@@ -26,7 +26,7 @@ describe("project cost in replies", () => {
     expect(screen.queryByRole("button", { name: "Archive project" })).not.toBeInTheDocument();
     held.splice(0).forEach((r) => r({ enabled: true }));
     expect(await screen.findByRole("button", { name: "Archive project" })).toBeInTheDocument();
-    expect(screen.getByText("Keys whose owner may view costs get usage.cost.")).toBeInTheDocument();
+    expect(screen.getByText("Adds usage.cost for keys whose owner may view costs.")).toBeInTheDocument();
   });
 
   it("turns the cost in replies off and on", async () => {
@@ -37,7 +37,7 @@ describe("project cost in replies", () => {
     const { user } = await renderApp(projectPath("settings"));
 
     const toggle = await screen.findByRole("switch", { name: NAME });
-    expect(await screen.findByText("Keys whose owner may view costs get usage.cost.")).toBeInTheDocument();
+    expect(await screen.findByText("Adds usage.cost for keys whose owner may view costs.")).toBeInTheDocument();
     await waitFor(() => expect(toggle).toBeChecked());
     await user.click(toggle);
     expect(await notifications().findByText("Cost in replies turned off")).toBeInTheDocument();

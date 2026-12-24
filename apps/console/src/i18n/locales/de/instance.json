@@ -235,7 +235,7 @@
   "instance.scheduledForDeletion": "Zur Löschung vorgemerkt",
   "instance.scheduledHint": "Bis dahin nur lesbar; Wiederherstellen aktiviert die Schlüssel.",
   "instance.searchAnotherNameOrEmail": "Suchen Sie nach einem anderen Namen oder einer anderen E-Mail-Adresse.",
-  "instance.searchEnginesIndex": "In Suchmaschinen gelistet",
+  "instance.searchEnginesIndex": "Für Suchmaschinen offen",
   "instance.searchOrgs": "Organisationen suchen",
   "instance.searchUsers": "Benutzer suchen",
   "instance.sendInvitation": "Einladung senden",
@@ -537,5 +537,8 @@
   "instance.check.mark": "Warnung",
   "instance.signInPage": "Anmeldeseite",
   "instance.timeAndCurrencies": "Zeitzone und Währungen",
-  "instance.timeZoneNow": "Für alle in dieser Installation; dort ist es {clock}."
+  "instance.timeZoneNow": "Für alle in dieser Installation; dort ist es {clock}.",
+  "instance.searchEnginesHint": "KAESO_SEARCH_ENGINES, für Gateway und Konsole.",
+  "instance.sendTestEmailHint": "An Sie oder an eine Adresse, die Sie eingeben.",
+  "instance.sendTestEmailShort": "Senden"
 }

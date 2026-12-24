@@ -589,7 +589,7 @@ describe("allowed networks", () => {
     on("GET", "me/address", { address: "203.0.113.7" });
     on("PUT", PUT, security({ allowed_networks: ["203.0.113.0/24", "2001:db8::/32"] }));
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("API keys work from every address.")).toBeInTheDocument();
+    expect(await screen.findByText("API keys work from every address; sign-ins aren't checked.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit allowed networks" }));
     await user.type(networksField(), "203.0.113.0/24\n2001:db8::/32");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -659,8 +659,7 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("https://login.northwind.test/saml/metadata")).toBeInTheDocument();
     expect(screen.getByText("https://login.northwind.test/saml/sso")).toBeInTheDocument();
     expect(screen.getByText(/^Last read .+; read again every six hours\.$/)).toBeInTheDocument();
-    // An inline copy button is named by the value it shows; its label is the tooltip.
-    expect(screen.getByRole("button", { name: "https://login.northwind.test/saml/metadata" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy metadata URL" })).toBeInTheDocument();
     expect(screen.getByText("3F:A2:C4:E1:B7:D9:A0:F5:8C:6E:2D:1B:4A:7F:9C:03:E5:D8:B2:A6:F1:C4:E7:D0:A3:B9:C5:F8:E2:D1:A4:B7")).toBeInTheDocument();
     expect(screen.getByText(/^Expires on /)).toBeInTheDocument();
     expect(screen.getByText("Asks for a persistent id that never changes.")).toBeInTheDocument();

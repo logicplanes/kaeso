@@ -245,7 +245,7 @@
   "account.connections.lastUsed": "{org} · zuletzt verwendet {when}",
   "account.connections.neverUsed": "{org} · nie verwendet",
   "account.connections.failed": "Ihre Verbindungen konnten nicht geladen werden",
-  "account.connections.empty": "Noch verlangt es kein Server.",
+  "account.connections.empty": "Noch keine; Server, die Ihre eigene Anmeldung brauchen, erscheinen hier.",
   "account.connections.connect": "Verbinden",
   "account.connections.disconnect": "Trennen",
   "account.connections.connected": "Mit {name} verbunden",

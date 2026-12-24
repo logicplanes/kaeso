@@ -27,7 +27,7 @@ describe("model retirement settings", () => {
     expect(screen.queryByRole("button", { name: "Archive project" })).not.toBeInTheDocument();
     held.splice(0).forEach((r) => r({ move_on_shutdown: true, serve_replacement: false }));
     expect(await screen.findByRole("button", { name: "Archive project" })).toBeInTheDocument();
-    expect(screen.getByText("Off, they keep the model until you move them.")).toBeInTheDocument();
+    expect(screen.getByText("They move to the replacement; off, they keep the model.")).toBeInTheDocument();
   });
 
   it("turn each switch on and off", async () => {
@@ -36,7 +36,7 @@ describe("model retirement settings", () => {
     on("GET", LIFECYCLE, () => current);
     on("PUT", LIFECYCLE, ({ body }: { body: ModelLifecycleSettings }) => (current = body));
     const { user } = await renderApp(projectPath("settings"));
-    expect(await screen.findByText("Off, they keep the model until you move them.")).toBeInTheDocument();
+    expect(await screen.findByText("They move to the replacement; off, they keep the model.")).toBeInTheDocument();
     expect(screen.getByText("Off, requests to a retired model fail with 410.")).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: MOVE }));
     expect(await notifications().findByText("Model retirement settings saved")).toBeInTheDocument();

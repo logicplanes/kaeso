@@ -60,7 +60,7 @@ export function ResponseCacheRows({ org, project, canChange, archived }: { org: 
         title={t("project.responseCache.title", "Response cache")}
         description={
           !s || (s.available && s.org_allowed)
-            ? t("project.responseCache.onHint", "Non-streamed requests sent twice get the stored reply.")
+            ? t("project.responseCache.hint", "Answers repeated, non-streamed requests from storage.")
             : !s.available
               ? t("project.responseCache.unavailableHint", "This install doesn't offer the response cache.")
               : t("project.responseCache.orgOffHint", "Off for the organization; it can't be turned on here.")

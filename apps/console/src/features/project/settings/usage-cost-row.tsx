@@ -23,7 +23,7 @@ export function UsageCostRow({ org, project, canChange, archived }: { org: strin
   return (
     <SettingsRow
       title={t("project.usageCost.title", "Cost in replies")}
-      description={t("project.usageCost.onHint", "Keys whose owner may view costs get usage.cost.")}
+      description={t("project.usageCost.hint", "Adds usage.cost for keys whose owner may view costs.")}
       control={
         <Switch
           aria-label={t("project.usageCost.title", "Cost in replies")}
