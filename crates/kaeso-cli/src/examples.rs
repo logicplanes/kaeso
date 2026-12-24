@@ -15,7 +15,7 @@ const EXAMPLES: &[(&str, &[&str])] = &[
     (
         "key create",
         &[
-            "kaeso key create \"CI deploys\" --project Checkout --expires-in-days 30",
+            "kaeso key create \"CI deploys\" --project Checkout --expires 30",
             "kaeso key create \"Batch jobs\" --models gpt-5.6,claude-sonnet-5-5 --allowed-networks 192.0.2.0/24",
         ],
     ),

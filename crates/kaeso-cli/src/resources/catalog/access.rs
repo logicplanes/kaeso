@@ -9,7 +9,7 @@ use super::words::{
 };
 use crate::i18n::tr;
 use crate::resources::engine::PROJECT;
-use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
+use crate::resources::spec::{Cmd, Col, Group, Kind, Lookup, Param, View, col};
 
 const ORG: Noun = Noun {
     a: ["an organization", "eine Organisation", "组织"],
@@ -857,16 +857,27 @@ fn key_fields() -> Vec<Col> {
     fields
 }
 
-fn lifetime() -> [Param; 2] {
+fn lifetime() -> [Param; 3] {
     [
+        text(
+            "expires",
+            "expires_in_days",
+            t("DAYS|DATE|never", "TAGE|DATUM|never", "天数|日期|never"),
+            t(
+                "When it stops working: after 1, 7, 30 or 90 days, when a day such as 2027-03-31 starts in UTC, or never; by default never, which a project can forbid",
+                "Wann er aufhört zu gelten: nach 1, 7, 30 oder 90 Tagen, mit dem Beginn eines Tages wie 2027-03-31 in UTC oder mit never nie; ohne Angabe nie, was ein Projekt verbieten kann",
+                "失效时间：1、7、30 或 90 天后，某日（例如 2027-03-31，UTC）开始时，或 never（永不）；默认永不失效，项目可禁止这样做",
+            ),
+        )
+        .kind(Kind::Expiry),
         text(
             "expires-in-days",
             "expires_in_days",
             days(),
             t(
-                "Stop working after this many days",
-                "Nach so vielen Tagen nicht mehr funktionieren",
-                "在此天数后失效",
+                "Stop working after 1, 7, 30 or 90 days; by default never",
+                "Nach 1, 7, 30 oder 90 Tagen nicht mehr funktionieren; ohne Angabe nie",
+                "在 1、7、30 或 90 天后失效；默认永不失效",
             ),
         )
         .int(),
@@ -875,9 +886,9 @@ fn lifetime() -> [Param; 2] {
             "expires_on",
             t("DATE", "DATUM", "日期"),
             t(
-                "Stop working at the end of this day, as 2026-12-31",
-                "Am Ende dieses Tages nicht mehr funktionieren, als 2026-12-31",
-                "在该日结束时失效，格式如 2026-12-31",
+                "Stop working when this day starts in UTC, as 2026-12-31",
+                "Mit dem Beginn dieses Tages in UTC nicht mehr funktionieren, als 2026-12-31",
+                "在该日（UTC）开始时失效，格式如 2026-12-31",
             ),
         ),
     ]

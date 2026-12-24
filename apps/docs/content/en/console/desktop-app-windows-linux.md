@@ -64,7 +64,7 @@ Before you add your first instance, **Open the demo** at the foot of the selecto
 
 ## Switch between instances
 
-Press Ctrl+Shift+O, or choose **Switch** in the account menu at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Enter. Esc takes you back to the instance you came from, which the list marks **Open**.
+Press Ctrl+Shift+O, or choose **Switch** in the account menu at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Enter. Esc or **Back** takes you back to the instance you came from, which the list marks **Current**.
 
 You can also open an instance from the **Instance** menu, or with Ctrl+1 to Ctrl+9 for the first nine. The app starts with the instance you used last, in the app or with `kaeso`.
 

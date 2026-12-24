@@ -120,7 +120,7 @@ Commands for what an instance holds read the same for every resource: `kaeso <re
 
 ```bash
 kaeso key list --project "Checkout assistant"
-kaeso key create deploy --expires-in-days 90
+kaeso key create deploy --expires 90
 ```
 
 ### What the commands share
@@ -213,7 +213,7 @@ The CLI signs in as an agent. Agents cannot grant `tools.use`, even when you own
 
 Verbs: `list`, `show`, `create`, `rename`, `rotate`, `networks`, `enable`, `disable`, `archive`
 
-A project's API keys. `list --mine` lists your keys in every project, and `archive --mine` archives one of them without the right to manage the project's keys. `create --service-account` makes the key a service account's. `rotate` replaces a key, and `--grace-hours` keeps the old one working for that long.
+A project's API keys. `list --mine` lists your keys in every project, and `archive --mine` archives one of them without the right to manage the project's keys. `create --service-account` makes the key a service account's. `--expires` ends a new key after 1, 7, 30 or 90 days or when a day such as `2027-03-31` starts in UTC; without it, a key never expires, which the organization or project can forbid. `rotate` replaces a key, and `--grace-hours` keeps the old one working for that long.
 
 #### `kaeso service-account`
 
@@ -295,7 +295,7 @@ A project's logged requests. `list`, `follow` and `export` share their filters, 
 
 Verbs: `list`, `show`, `export`
 
-Audit events of the organization, or with `--project` of a project. `--actor`, `--action`, `--target`, `--from` and `--to` filter them. `export` writes NDJSON.
+Audit events of the organization, or with `--project` of a project. `--actor`, `--action`, `--target`, `--from` and `--to` filter them; `--actor` takes a member's email address, or the id of a user or a key. Tables name members by email address and agents by name. `export` writes NDJSON.
 
 ### More of a project
 

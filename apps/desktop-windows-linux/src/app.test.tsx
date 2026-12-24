@@ -7,7 +7,7 @@ describe("the app's own page", () => {
   it("shows the selector, then follows what the app reports", async () => {
     const { shell, change } = fakeShell();
     render(<App shell={shell} first={snapshotOf()} />);
-    expect(screen.getByText("Enter the address of your Kaeso install")).toBeInTheDocument();
+    expect(screen.getByText("Welcome to Kaeso")).toBeInTheDocument();
 
     shell.snapshot.mockResolvedValueOnce(snapshotOf({ instances: [work], front: { kind: "connecting", instance: "a" } }));
     act(change);
@@ -20,7 +20,7 @@ describe("the app's own page", () => {
     shell.snapshot.mockResolvedValueOnce(snapshotOf({ instances: [work, lab], current: "a" }));
     act(change);
     expect(await screen.findByText("lab.example.com:8443")).toBeInTheDocument();
-    expect(screen.getByText("Open")).toBeInTheDocument();
+    expect(screen.getByText("Current")).toBeInTheDocument();
   });
 
   it("falls back to the selector when the instance in front was removed", () => {
@@ -38,8 +38,8 @@ describe("the app's own page", () => {
   });
 
   it.each([
-    ["de", "Geben Sie die Adresse Ihrer Kaeso-Installation ein"],
-    ["zh-CN", "输入您的 Kaeso 实例地址"],
+    ["de", "Willkommen bei Kaeso"],
+    ["zh-CN", "欢迎使用 Kaeso"],
   ])("speaks the system's language: %s", (locale, title) => {
     render(<App shell={fakeShell().shell} first={snapshotOf({ locale })} />);
     expect(screen.getByText(title)).toBeInTheDocument();
