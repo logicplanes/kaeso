@@ -1,21 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isApiError } from "~/api/errors";
+import { isApiError, translateGatewayMessage } from "~/api/errors";
 import { streamPlayground, type PlaygroundRequest } from "~/api/playground";
-import { locale, t } from "~/i18n";
+import { t } from "~/i18n";
 import { useUnmount } from "~/shell/tabs/page-hooks";
 import { applyEvent, endResponse, isLive, newResponse, type Mode, type ResponseState, type Turn } from "./responses";
 import type { DecisionQuestion } from "@logicplanes/kaeso-ui/playground";
 import type { TurnFile } from "./attachments";
 import type { MediaRun } from "./media";
-
-async function inLanguage(message: string): Promise<string> {
-  if (locale() === "en") return message;
-  try {
-    return (await import("~/api/gateway-errors")).translateMessage(message);
-  } catch {
-    return message;
-  }
-}
 
 export interface Thread {
   key: string;
@@ -98,7 +89,7 @@ export function useThreads(
 
   const settle = useCallback(
     async (turn: Turn, state: ResponseState) => {
-      const settled = state.status === "failed" && state.error ? { ...state, error: await inLanguage(state.error) } : state;
+      const settled = state.status === "failed" && state.error ? { ...state, error: await translateGatewayMessage(state.error) } : state;
       live.current.set(turn.id, settled);
       if (mounted.current) flush();
     },

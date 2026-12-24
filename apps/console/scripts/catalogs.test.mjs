@@ -6,9 +6,11 @@ import { catalogPlan, extract } from "./i18n.mjs";
 describe("the catalogs a translated language loads", () => {
   const plan = catalogPlan();
 
-  it("put the frame, the shared words and the gateway's errors first, and leave each page's own texts to its route", () => {
+  it("put the frame and the shared words first, and leave the gateway's errors to an error and each page's own texts to its route", () => {
     expect(plan.problems).toEqual([]);
-    expect(plan.shell).toEqual(expect.arrayContaining(["shell.loading", "common.save", "errors.sessionEnded"]));
+    expect(plan.shell).toEqual(expect.arrayContaining(["shell.loading", "common.save", "errors.gatewayAnswered"]));
+    expect(plan.errors).toEqual(expect.arrayContaining(["errors.sessionEnded", "errors.wait.seconds"]));
+    expect(plan.shell).not.toContain("errors.sessionEnded");
     const logs = plan.routes.get("/_app/orgs/$org/projects/$project/logs");
     expect(logs?.file).toBe("src/routes/_app/orgs/$org/projects/$project/logs.tsx");
     expect(logs?.texts).toEqual(expect.arrayContaining(["logs.inspector.overview"]));
@@ -18,7 +20,8 @@ describe("the catalogs a translated language loads", () => {
 
   it("hold every text of the source, each route's at most once beside the shell's", () => {
     const shell = new Set(plan.shell);
-    const everywhere = new Set([...shell, ...[...plan.routes.values()].flatMap((r) => r.texts)]);
+    expect(plan.errors.filter((k) => shell.has(k))).toEqual([]);
+    const everywhere = new Set([...shell, ...plan.errors, ...[...plan.routes.values()].flatMap((r) => r.texts)]);
     expect([...extract().keys.keys()].filter((k) => !everywhere.has(k))).toEqual([]);
     for (const { texts } of plan.routes.values()) expect(texts.filter((k) => shell.has(k))).toEqual([]);
   });
@@ -29,24 +32,26 @@ describe("the catalogs a translated language loads", () => {
       ["/b", { file: "src/routes/b.tsx", texts: ["keys.title"] }],
       ["/c", { file: "src/routes/c.tsx", texts: ["logs.title", "logs.missing"] }],
     ]);
-    const modules = catalogModules({ shell: ["common.save"], routes, problems: [] }, (locale) => ({
+    const modules = catalogModules({ shell: ["common.save"], errors: ["errors.a"], routes, problems: [] }, (locale) => ({
       "common.save": `save in ${locale}`,
+      "errors.a": `error in ${locale}`,
       "keys.title": `keys in ${locale}`,
       "logs.title": `logs in ${locale}`,
     }));
     expect(modules.get("de")).toBe(
-      'export const shell = {"common.save":"save in de"};\nexport const routes = {' +
+      'export const shell = {"common.save":"save in de"};\nexport const errors = () => import("virtual:kaeso-catalog/de-errors");\nexport const routes = {' +
         '"/a": () => import("virtual:kaeso-catalog/de-0"), "/b": () => import("virtual:kaeso-catalog/de-0"), "/c": () => import("virtual:kaeso-catalog/de-1")};',
     );
+    expect(modules.get("de-errors")).toBe('export default {"errors.a":"error in de"};');
     expect(modules.get("de-1")).toBe('export default {"logs.title":"logs in de"};');
     expect(modules.get("zh-CN-0")).toBe('export default {"keys.title":"keys in zh-CN"};');
-    expect([...modules.keys()].sort()).toEqual(["de", "de-0", "de-1", "zh-CN", "zh-CN-0", "zh-CN-1"]);
+    expect([...modules.keys()].sort()).toEqual(["de", "de-0", "de-1", "de-errors", "zh-CN", "zh-CN-0", "zh-CN-1", "zh-CN-errors"]);
   });
 
   it("write every text as data, whatever characters it holds", () => {
     const text = "Close </script><!-- x --> with \u2028 and \u2029 in it";
     const routes = new Map([["/a", { file: "src/routes/a.tsx", texts: ["keys.title"] }]]);
-    const modules = catalogModules({ shell: ["common.save"], routes, problems: [] }, () => ({ "common.save": text, "keys.title": text }));
+    const modules = catalogModules({ shell: ["common.save"], errors: [], routes, problems: [] }, () => ({ "common.save": text, "keys.title": text }));
     const shell = modules.get("de") ?? "";
     const page = modules.get("de-0") ?? "";
     for (const code of [shell.replaceAll("() => import(", ""), page]) expect(code).not.toMatch(/[<>\u2028\u2029]/);

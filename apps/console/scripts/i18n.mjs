@@ -47,7 +47,7 @@ function resolveImport(from, spec) {
 }
 
 // Each source file's texts (the t() and tRich() calls of a file that imports them from ~/i18n), the files it imports,
-// statically or when used, and the route id it passes to createFileRoute.
+// statically or when used (`first` are the static ones), and the route id it passes to createFileRoute.
 function scan() {
   const found = new Map();
   for (const file of files(SRC)) {
@@ -63,7 +63,7 @@ function scan() {
           ts.isNamedImports(s.importClause.namedBindings) &&
           s.importClause.namedBindings.elements.some((e) => e.name.text === "t" || e.name.text === "tRich"),
       );
-    const entry = { calls: [], imports: new Set(), route: undefined };
+    const entry = { calls: [], imports: new Set(), first: new Set(), route: undefined };
     const where = (node) => `${relative(root, file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
     const visit = (node) => {
       const from =
@@ -74,6 +74,7 @@ function scan() {
             : undefined;
       const imported = literal(from) && resolveImport(file, from.text);
       if (imported) entry.imports.add(imported);
+      if (imported && !ts.isCallExpression(node)) entry.first.add(imported);
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
         const name = node.expression.text;
         if (translates && (name === "t" || name === "tRich")) entry.calls.push({ node, where: where(node) });
@@ -110,15 +111,17 @@ const ROUTES = join(SRC, "routes");
 // whose pending and error views stand in for a page that is still loading or failed. The shared words go with them.
 const SHELL = [join(SRC, "main.tsx"), join(ROUTES, "__root.tsx"), join(ROUTES, "_app.tsx")];
 const SHARED = join(SRC, "i18n", "common.ts");
+// Its texts are most of what the first page would load, and only an error reads them, so they are a catalog of their own.
+const ERRORS = join(SRC, "api", "gateway-errors.ts");
 
-// The texts each language loads at start (the shell) and with each route: every text a route's file can reach through
-// its imports, those it loads later included, less the shell's. Another route's file ends the walk; that route brings
+// The texts each language loads at start (the shell), with each route, and with the gateway's error messages: every text
+// a route's file can reach through its imports, those it loads later included, less the shell's. Another route's file ends the walk; that route brings
 // its own texts.
 export function catalogPlan(scanned = scan()) {
   const reach = (start) => {
     const seen = new Set();
     const walk = (file) => {
-      if (seen.has(file) || (file !== start && file.startsWith(ROUTES) && !SHELL.includes(file))) return;
+      if (seen.has(file) || (file !== start && (file === ERRORS || (file.startsWith(ROUTES) && !SHELL.includes(file))))) return;
       seen.add(file);
       for (const next of scanned.get(file)?.imports ?? []) walk(next);
     };
@@ -138,7 +141,8 @@ export function catalogPlan(scanned = scan()) {
   const shell = new Set(shellFiles.flatMap((f) => [...textsOf(reach(f))]));
   const routes = new Map();
   const problems = [];
-  for (const [file, { route }] of scanned) {
+  for (const [file, { route, first }] of scanned) {
+    if (first.has(ERRORS)) problems.push(`${relative(root, file)}: load the gateway's messages with loadGatewayErrors(), which waits for their texts`);
     if (!file.startsWith(ROUTES) || SHELL.includes(file)) continue;
     if (route === undefined) {
       problems.push(`${relative(root, file)}: a route file names its route with createFileRoute("…")`);
@@ -147,7 +151,8 @@ export function catalogPlan(scanned = scan()) {
     const texts = [...textsOf(reach(file))].filter((k) => !shell.has(k)).sort();
     if (texts.length) routes.set(route, { file: relative(root, file).split(sep).join("/"), texts });
   }
-  return { shell: [...shell].sort(), routes, problems };
+  const errors = [...textsOf(reach(ERRORS))].filter((k) => !shell.has(k)).sort();
+  return { shell: [...shell].sort(), errors, routes, problems };
 }
 
 const read = (path) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {});
