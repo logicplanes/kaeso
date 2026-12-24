@@ -2,10 +2,7 @@ import { execFileSync } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
-
-export const isVersion = (version) => SEMVER.test(version);
+import { isVersion } from "./semver.mjs";
 
 export const requirement = (version) => (version.includes("-") ? version : version.split(".").slice(0, 2).join("."));
 

@@ -373,7 +373,7 @@ pnpm --filter kaeso-desktop test
 
 ## 持续集成
 
-CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 时运行，也在 Release 工作流中运行，后者在打标签之前运行全部作业。在拉取请求和合并组上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像和安装测试）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。GitHub 能提供的 Mac 很少，因此在 Mac 上运行的作业只在其测试的内容有改动时运行：Mac 版应用的作业在 `apps/desktop` 有改动时运行，`kaeso` 命令的作业在该命令、构建它所用的 crate 或打包它的脚本有改动时运行。两者在其所在的工作流有改动时也会运行。在 `dev` 上和发布中，每个作业都会运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求或 `dev` 的新推送会取消之前的运行，因此 `dev` 只为最新提交运行全部作业。
+CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 时运行，也在 Release 工作流中运行，后者在打标签之前运行全部作业。在拉取请求和合并组上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。网关的测试、镜像、安装测试和 Kubernetes 测试在构建网关所用的 crate 有改动时运行，只改动 `kaeso` 命令专用的 crate 时不运行；已发布的 crate 有各自的作业。如果某个文件会被另一部分的测试读取，例如控制台的错误文本，它也属于那一部分的领域；`scripts/ci-jobs.test.mjs` 列出了这些文件。GitHub 能提供的 Mac 很少，因此在 Mac 上运行的作业只在其测试的内容有改动时运行：Mac 版应用的作业在 `apps/desktop` 有改动时运行，`kaeso` 命令的作业在该命令、构建它所用的 crate 或打包它的脚本有改动时运行。两者在其所在的工作流有改动时也会运行。在 `dev` 上和发布中，每个作业都会运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求的新推送会取消之前的运行。`dev` 上的运行会一直执行到结束，期间到来的推送中最新的一个随后运行，因此 `dev` 总有某个提交经过完整测试。
 
 唯一必需的检查是 **CI**。当 **Changes** 和 **Repository checks** 通过，且其他每个作业都通过或被跳过时，它才通过。指向 `dev` 的拉取请求在它变绿之前无法合并（[合并](contributing.md#合并)）。
 
@@ -382,22 +382,22 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | Changes | 判断拉取请求改动了哪些领域 |
 | Repository checks | 注释中没有 `TODO`、`FIXME`、`XXX` 或 `HACK` 备注，Markdown 代码块中没有注释；工作流有改动时运行 `actionlint` 和 `zizmor`；`deploy/` 有改动时对两个 Compose 文件运行 `docker compose config` |
 | Rust checks | 对工作区和 `fuzz/` 运行 `cargo fmt` 和 `cargo clippy`，对模糊测试目标运行 `cargo check`，然后执行 PostgreSQL 迁移并运行 `cargo sqlx prepare --workspace --check` |
-| Test KPP | `cargo coverage-kpp` 以及 `kaeso-kpp` 和 `kaeso-codecs` 的文档测试 |
-| Test CLI | 在 macOS（Intel Mac）和 Windows 上运行 `cargo test -p kaeso-cli`；Linux 上随网关的测试一起运行 |
+| Test KPP | `cargo coverage-kpp` 以及 `kaeso-kpp` 和 `kaeso-codecs` 的文档测试，在其中之一有改动时运行 |
+| Test CLI | 在 macOS（Intel Mac）和 Windows 上运行 `cargo test -p kaeso-cli`；Linux 上随网关的测试一起运行，网关没有改动时则在 **Repository tooling** 中运行 |
 | Minimum Rust version | 用各自的 `rust-version` 对每个 KPP crate 运行 `cargo check` 和 `cargo test` |
-| Test gateway | 在开发栈上运行 `cargo coverage-gateway`，分为四个分片，另一个作业合并它们的行覆盖率，并按该别名的阈值检查 |
-| Repository tooling | `node scripts/version.mjs check` 和 `cargo test -p xtask -p kpp-conformance` |
-| Rust dependencies | 用工作区和 KPP 的政策运行 `cargo deny check` |
+| Test gateway | 在开发栈上运行 `cargo coverage-gateway`，分为两个分片，另一个作业合并它们的行覆盖率，并按该别名的阈值检查 |
+| Repository tooling | `node scripts/version.mjs check` 和 `cargo test -p xtask -p kpp-conformance`；**Test gateway** 不运行时，还会运行 `kaeso` 命令、支持的服务商页面以及邮件中权限名称的测试，它们会读取文档和控制台 |
+| Rust dependencies | 用工作区和 KPP 的政策运行 `cargo deny check`，在某个 `Cargo.toml`、`Cargo.lock` 或政策有改动时运行 |
 | Advisories | `osv-scanner scan source --recursive .`：用 [OSV](https://osv.dev) 数据库检查每个锁文件（`Cargo.lock`、`fuzz/Cargo.lock`、Windows 和 Linux 版应用的 `Cargo.lock`、`pnpm-lock.yaml` 和每个 `requirements.txt`），覆盖所有严重级别。该数据库收录 GitHub、RustSec 和 PyPA 的安全公告。在拉取请求中，只有锁文件或 `osv-scanner.toml` 改动时才运行 |
 | Published crates | 为 `kaeso-kpp` 和 `kaeso-codecs` 运行 `cargo publish --dry-run` 和把警告视为错误的 `cargo doc`，并运行 `cargo semver-checks`：对照最近发布的版本检查是否适合次版本发布；在拉取请求中对照其基础提交检查是否适合补丁发布，除非它带有 `breaking` 标签 |
-| Fuzz runs | KPP、`crates/kaeso-mcp` 或 `fuzz/` 有变化时，在四个作业中以每个目标 30 秒运行 **Fuzz** 工作流；推送到 `dev` 时不运行，由夜间运行覆盖 |
+| Fuzz runs | KPP、`crates/kaeso-mcp` 或 `fuzz/` 有变化时，在两个作业中以每个目标 30 秒运行 **Fuzz** 工作流；推送到 `dev` 时不运行，由夜间运行覆盖 |
 | SDK conformance | `pytest -q e2e/conformance` |
 | SDK end-to-end and OpenAPI document | 构建一次网关，检查 `openapi.json` 是最新的，然后运行 `pytest -q e2e/sdk` 和 `pytest -q e2e/mcp` |
-| Images（gateway、mock provider、updater、console） | 构建四个镜像；控制台的作业还检查其镜像以内容安全策略提供控制台。拉取请求和合并组用 `Cargo.toml` 中的 `pr` 配置构建三个 Rust 镜像，它像 `dev` 一样编译，只需一小部分时间；`dev` 和发布用 `release` 构建它们，在 `dev` 上 **Images (pull request cache)** 还会用 `pr` 再构建一次，以填充拉取请求读取的缓存 |
+| Images（gateway、mock provider、updater、console） | 构建四个镜像；控制台的作业还检查其镜像以内容安全策略提供控制台。拉取请求和合并组用 `Cargo.toml` 中的 `pr` 配置构建三个 Rust 镜像，它像 `dev` 一样编译，只需一小部分时间；`dev` 和发布用 `release` 构建它们，在 `dev` 上 **Images (pull request cache)** 还会用 `pr` 再构建一次，以填充拉取请求读取的缓存。如果拉取请求没有改动构建某个镜像所用的任何内容，就直接从那里取用整个镜像 |
 | Install test | 用这些镜像运行 `pytest -q e2e/install` |
 | Kubernetes test | 在 kind 集群上用网关、模拟服务商和控制台的镜像运行 `pytest -q e2e/kubernetes` |
 | TypeScript checks | 先运行 `pnpm knip`，再同时运行 `pnpm format:check`、`pnpm lint` 和 `pnpm i18n`，最后运行 `pnpm typecheck` |
-| TypeScript test | `pnpm test`：UI 库在一个作业中，令牌、文档站点、展示站点、脚本和 MCP 视图在另一个作业中，控制台分六个分片，其覆盖率由另一个作业合并并检查 |
+| TypeScript test | `pnpm test`：UI 库在一个作业中，令牌、文档站点、展示站点、脚本、MCP 视图以及 Windows 和 Linux 版应用的页面在另一个作业中，控制台分三个分片，其覆盖率由另一个作业合并并检查 |
 | TypeScript build | `pnpm build`、`pnpm licenses:check` 和 `pnpm release:check` |
 | End-to-end console、docs 和 showcase | 每个包的 `e2e`；控制台分五部分，展示站点分多个分片，其无障碍检查使用单独的分片，其 WebKit 测试在单独的一个作业中运行 |
 | App for Mac | 在最新的 macOS 镜像上使用 Xcode 27：检查 Xcode 项目没有被提交，用 XcodeGen 生成项目，并以临时签名运行[应用的测试](#mac-版应用) |

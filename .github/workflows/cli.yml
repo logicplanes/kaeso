@@ -9,6 +9,10 @@ on:
         description: The release whose tag is built, as X.Y.Z; the caller's commit when empty
         type: string
         default: ""
+      every-target:
+        description: Build for every processor; otherwise for one of each system, and write no checksums or manifests
+        type: boolean
+        default: true
       # A Release run also runs the Checks, which build the archives too; each build's artifacts keep their own names.
       artifact-prefix:
         description: Put before the names of the artifacts this workflow uploads
@@ -22,6 +26,7 @@ on:
 permissions: {}
 
 jobs:
+  # One archive for each system.
   archive:
     name: kaeso for ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
@@ -34,29 +39,21 @@ jobs:
         include:
           - target: aarch64-apple-darwin
             runner: macos-15
-          - target: x86_64-apple-darwin
-            runner: macos-15-intel
           # The oldest supported Ubuntu, so the gnu builds start on every distribution with its glibc or a newer one;
           # crates/kaeso-cli/packaging/install.sh names that glibc and installs the musl build on anything older.
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-22.04
-          - target: aarch64-unknown-linux-gnu
-            runner: ubuntu-22.04-arm
           - target: x86_64-unknown-linux-musl
             runner: ubuntu-22.04
-          - target: aarch64-unknown-linux-musl
-            runner: ubuntu-22.04-arm
           - target: x86_64-pc-windows-msvc
             runner: windows-2025
-          - target: aarch64-pc-windows-msvc
-            runner: windows-11-arm
-    defaults:
+    defaults: &defaults
       run:
         shell: bash
-    env:
+    env: &env
       TARGET: ${{ matrix.target }}
       CARGO_PROFILE_DIST_STRIP: symbols
-    steps:
+    steps: &steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: inputs.version == ''
         with:
@@ -131,9 +128,33 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The same systems on their other processor.
+  archive-other-processors:
+    name: kaeso for ${{ matrix.target }}
+    if: inputs.every-target
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-22.04-arm
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-22.04-arm
+          - target: aarch64-pc-windows-msvc
+            runner: windows-11-arm
+    defaults: *defaults
+    env: *env
+    steps: *steps
+
   downloads:
     name: kaeso downloads
-    needs: archive
+    needs: [archive, archive-other-processors]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
