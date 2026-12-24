@@ -170,6 +170,9 @@ pub fn load(source: &dyn Source) -> Result<Config, ConfigError> {
         .map_err(|e| ConfigError::invalid("cors.allowed_origins", e.to_string()))?;
     config.cors.headers = crate::http::cors::ExtraHeaders::parse(&config.cors.allowed_headers)
         .map_err(|e| ConfigError::invalid("cors.allowed_headers", e.to_string()))?;
+    if config.api_url.as_ref() == Some(&config.public_url) {
+        config.api_url = None;
+    }
     config.validate()?;
     Ok(config)
 }
@@ -1448,6 +1451,78 @@ mod tests {
                 err.starts_with("KAESO_CORS_ALLOWED_HEADERS (cors.allowed_headers) ")
                     && err.contains(reason),
                 "{err}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_model_api_has_the_installs_address_unless_it_gets_its_own() {
+        let own = load(&Map::minimal().set("KAESO_API_URL", "https://LLM.example.com/")).unwrap();
+        assert_eq!(own.api_origin(), "https://llm.example.com");
+        assert_eq!(own.public_origin(), "https://kaeso.example.com");
+        assert!(own.public_url_serves_api);
+        let off = load(
+            &Map::minimal()
+                .set("KAESO_API_URL", "https://llm.example.com")
+                .set("KAESO_PUBLIC_URL_SERVES_API", "false"),
+        )
+        .unwrap();
+        assert!(!off.public_url_serves_api);
+        let local = Map::minimal()
+            .set("KAESO_PUBLIC_URL", "http://localhost:8080")
+            .set("KAESO_API_URL", "http://api.localhost:8080");
+        assert_eq!(
+            load(&local).unwrap().api_origin(),
+            "http://api.localhost:8080"
+        );
+        for same in [
+            "",
+            "https://kaeso.example.com",
+            "https://Kaeso.example.com:443/",
+        ] {
+            let c = load(&Map::minimal().set("KAESO_API_URL", same)).unwrap();
+            assert!(c.api_url.is_none(), "{same}");
+            assert_eq!(c.api_origin(), "https://kaeso.example.com");
+        }
+        let file = Map::minimal()
+            .set("KAESO_CONFIG", "/etc/kaeso/kaeso.toml")
+            .file("/etc/kaeso/kaeso.toml", "api_url = \"\"");
+        assert!(load(&file).unwrap().api_url.is_none());
+    }
+
+    #[test]
+    fn an_api_address_that_is_no_origin_of_its_own_is_refused() {
+        for (url, reason) in [
+            ("http://llm.example.com", "must be an https URL"),
+            ("ftp://llm.example.com", "must be an https URL"),
+            (
+                "https://llm.example.com/v1",
+                "must be the bare origin of the model API",
+            ),
+            ("https://llm.example.com/?a=1", "bare origin"),
+            ("https://llm.example.com/#top", "bare origin"),
+            ("https://ada:secret@llm.example.com", "bare origin"),
+            ("https://kaeso.example.com:8443", "another hostname"),
+            ("https://kaeso.example.com.", "another hostname"),
+            ("llm.example.com", "is invalid"),
+        ] {
+            let err = load(&Map::minimal().set("KAESO_API_URL", url))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                err.starts_with("KAESO_API_URL (api_url) ") && err.contains(reason),
+                "{url}: {err}"
+            );
+            assert!(!err.contains("secret"), "{err}");
+        }
+        for map in [
+            Map::minimal(),
+            Map::minimal().set("KAESO_API_URL", "https://kaeso.example.com"),
+        ] {
+            let err = load(&map.set("KAESO_PUBLIC_URL_SERVES_API", "off")).unwrap_err();
+            assert_eq!(
+                err.to_string(),
+                "KAESO_PUBLIC_URL_SERVES_API (public_url_serves_api) is off, so the model API needs an address of its own: set KAESO_API_URL (api_url)"
             );
         }
     }

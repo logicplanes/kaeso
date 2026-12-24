@@ -65943,6 +65943,14 @@
           "legal"
         ],
         "properties": {
+          "api_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The origin apps reach the model API at when it has a hostname of its own\n(`api_url`), which `kaeso setup` writes into coding tools; `null` when\nthat is the address of this install.",
+            "example": "https://llm.example.com"
+          },
           "app_handoff": {
             "type": "boolean",
             "description": "The install signs the Kaeso app for Mac in through the person's browser\n(`auth/app-handoff`), where passkeys and SSO work. `false` on a read-only\ndemo, which signs the app in by itself."
@@ -69415,6 +69423,14 @@
           "feedback"
         ],
         "properties": {
+          "api_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The origin apps reach the model API at when it has a hostname of its own\n(`api_url`); `null` when that is the address of this install.",
+            "example": "https://llm.example.com"
+          },
           "can_administer_instance": {
             "type": "boolean",
             "description": "Whether this session may use `instance/*`: the user is an instance\nadmin and didn't sign in through an org's SSO, or signed in through\nthe SSO of the org chosen for instance admins, which manages the\naccount."

@@ -177,6 +177,7 @@ main() {
   elif browsers_come_here && ! resolves "$domain"; then
     note "This machine finds no DNS record for $domain. If https://$domain doesn't open in your browser either, point an A or AAAA record at this server's public address."
   fi
+  [ -n "$unreached" ] || check_api_address
 
   if [ "$setup_link" = yes ]; then
     print_setup_link
@@ -1337,6 +1338,33 @@ answers() {
   done
   if [ -z "$places" ] || [ "$name" = localhost ] || [ "$said" = 22 ] || gateway_silent; then return 1; fi
   return 2
+}
+
+# The model API's own hostname, which .env may name: its DNS record and its certificate, since the domain's say nothing
+# about them. Leaves the check to a proxy or a certificate of your own before Caddy.
+check_api_address() {
+  api="$(setting KAESO_API_URL)"
+  api="${api%/}"
+  [ -n "$api" ] && [ "$api" != "$(address)" ] && browsers_come_here || return 0
+  name="$(clean_domain "$api")" || return 0
+  name="${name%%:*}"
+  own_certificate "$name" && return 0
+  if ! resolves "$name"; then
+    note "This machine finds no DNS record for $name, where apps reach the model API. Point an A or AAAA record at this server's public address, as for $domain."
+    return 0
+  fi
+  [ -n "$places" ] || return 0
+  tries=0
+  while [ "$tries" -lt 15 ]; do
+    # 22 is Kaeso's own 404: this name serves only the model API.
+    if ask_caddy || [ "$said" = 22 ]; then return 0; fi
+    tries=$((tries + 1))
+    sleep 2
+  done
+  case "$said" in
+    51 | 60) note "This machine doesn't trust the certificate Caddy has for $name, where apps reach the model API." ;;
+    *) note "$api doesn't answer yet: Caddy has no certificate for it. docker compose logs caddy in $here shows how far it is." ;;
+  esac
 }
 
 # What keeps the domain from reaching Kaeso, as far as it can be told from here and from what the certificate authority
