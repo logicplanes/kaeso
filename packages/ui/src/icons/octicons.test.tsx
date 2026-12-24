@@ -108,6 +108,49 @@ const PUBLISHED = [
   "X",
 ];
 
+// The names whose drawing has another one now.
+const RENAMED: Record<string, keyof typeof drawings> = {
+  Apps: "Board",
+  ArrowBoth: "Gateway",
+  ArrowSwitch: "Swap",
+  Checklist: "Clipboard",
+  Cpu: "Bulb",
+  CreditCard: "Card",
+  Dash: "Minus",
+  Dashboard: "Overview",
+  DeviceDesktop: "Monitor",
+  FileDirectory: "Folder",
+  GitBranch: "Condition",
+  GitCompare: "Split",
+  Graph: "Trend",
+  GraphBarHorizontal: "Bars",
+  IdBadge: "Badge",
+  KebabHorizontal: "More",
+  KeyAsterisk: "ProviderKey",
+  Law: "Scales",
+  LinkExternal: "OpenExternal",
+  ListUnordered: "List",
+  Loop: "Retry",
+  Maximize: "Expand",
+  Meter: "Gauge",
+  Minimize: "Collapse",
+  Organization: "Building",
+  Package: "Model",
+  PackageDependencies: "Update",
+  ShieldCheck: "Shield",
+  SidebarLeft: "PanelLeft",
+  SidebarRight: "PanelRight",
+  SortDesc: "Sort",
+  SquareFill: "StopSquare",
+  Stop: "Octagon",
+  Sync: "Refresh",
+  ThreeBars: "Menu",
+  Tools: "Wrench",
+  Unmute: "Speaker",
+  Workflow: "Route",
+  X: "Close",
+};
+
 const octicons = async (): Promise<Record<string, IconData>> => import("./octicons.js");
 
 describe("the entry `octicons`", () => {
@@ -120,14 +163,11 @@ describe("the entry `octicons`", () => {
     expect(exports["./octicons"]).toEqual({ types: "./dist/types/icons/octicons.d.ts", import: "./dist/octicons.js" });
   });
 
-  it("draws each name with one of Kaeso's drawings, its own where the name stayed", async () => {
-    const ours: Record<string, IconData> = drawings;
+  it("draws each name with the drawing that took its place", async () => {
     const old = await octicons();
     for (const name of PUBLISHED) {
-      const icon = old[name]!;
-      expect(Object.values(ours), name).toContain(icon);
-      if (ours[name]) expect(icon, name).toBe(ours[name]);
-      const { container } = render(<Icon icon={icon} />);
+      expect(old[name], name).toBe(drawings[RENAMED[name] ?? (name as keyof typeof drawings)]);
+      const { container } = render(<Icon icon={old[name]!} />);
       expect(container.querySelector("svg")?.childElementCount, name).toBeGreaterThan(0);
     }
   });

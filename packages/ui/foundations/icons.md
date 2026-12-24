@@ -8,6 +8,8 @@ Use the names, not the icons: `icons.key` always means a key, `icons.model` a mo
 
 A single drawing comes from `@logicplanes/kaeso-ui/drawings`. `@logicplanes/kaeso-ui/octicons` is deprecated: it still has every name from before Kaeso drew its own icons, each with the new drawing, and the next minor release may remove it.
 
+Draw them with `Icon`, which sets the line; in an `<svg>` of your own they need `fill="none"` and a stroke. A filled shape of your own, passed as an `icon`, says so itself: `["path", { d: "…", fill: "currentColor", stroke: "none" }]`.
+
 ## Rules
 
 - An icon accompanies a word or names a button that has an accessible label. Decorative icons are hidden from assistive technology.
