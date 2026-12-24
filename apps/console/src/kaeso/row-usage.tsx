@@ -45,10 +45,11 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
   );
   /** `line`: a model line, whose requests count for the model they went to unless a source reported the line's own name. */
   const cells = (id: string, name: string, line = false) => {
-    if (!shown || usage.isError) return null;
+    if (!shown) return null;
     const row = usage.data?.find((r) => r.key === id);
     const cost = row ? <UsageCost row={row} money={money} /> : <Text tabular>{money.period("0")}</Text>;
-    if (line && usage.isSuccess && !row) {
+    // Nothing to say, or not known: a dash keeps the other columns under their headings.
+    if (usage.isLoadingError || (line && usage.isSuccess && !row)) {
       if (phone) return null;
       return (
         <>

@@ -408,6 +408,16 @@ export function axisLabelIndexes(
 ): number[] {
   const n = labels.length;
   if (n === 0) return [];
+  // A bar with an empty label names nothing, such as a later part of a day already named: only the others are chosen from.
+  const named = labels.flatMap((label, i) => (label ? [i] : []));
+  const [first = 0, last = 0] = [named[0], named.at(-1)];
+  if (named.length < n)
+    return axisLabelIndexes(
+      named.map((i) => labels[i]!),
+      step * (named.length > 1 ? (last - first) / (named.length - 1) : 1),
+      { start: edges.start + first * step, end: edges.end + (n - 1 - last) * step },
+      dates && named.map((i) => dates[i]!),
+    ).map((k) => named[k]!);
   const fits = (i: number) => labelWidth(labels[i]!) / 2 <= Math.min(edges.start + i * step, edges.end + (n - 1 - i) * step) + 1e-6;
   const room = Math.max(48, Math.max(...labels.map(labelWidth)) + 16);
   const every = step > 0 ? Math.max(1, Math.ceil(room / step - 1e-6)) : n;
