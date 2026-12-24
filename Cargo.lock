@@ -7668,9 +7668,9 @@ dependencies = [
 
 [[package]]
 name = "xml-sec"
-version = "0.9.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15f3bcb7a5b9d292bf7aeed7377eb288c0cec2b2aef5ba96c160d53317a76ba7"
+checksum = "12c1eadde219dd76906ecebb85f4b5a4c3acce902bdae8d6532a438c34e0fb8d"
 dependencies = [
  "aes",
  "cbc",
