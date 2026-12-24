@@ -1257,6 +1257,12 @@ jobs:
           chmod +x "$bin/kind" "$bin/kubectl"
           echo "$bin" >> "$GITHUB_PATH"
       - uses: ./.github/actions/python
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/kaeso/kubernetes-schemas
+          key: kubernetes-schemas-${{ hashFiles('e2e/kubernetes/schemas.py') }}
+      - name: The schemas kubeconform checks the chart with
+        run: python e2e/kubernetes/schemas.py
       - name: The chart lints and renders as the tests expect
         run: pytest -q e2e/kubernetes/test_chart.py
       - name: A kind cluster with the images of this change
