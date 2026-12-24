@@ -62,13 +62,5 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
 export const networkError = () => new ApiError({ type: "network", status: 0, message: t("common.unreachable", "Can't reach the gateway; try again.") });
 
 export async function translateGatewayMessage(message: string): Promise<string> {
-  if (locale() === "en") return message;
-  // Everyone who opens the console signed out gets this one, which is no reason to load the others.
-  if (message === "Sign in first.") return t("errors.signInFirst", "Sign in first.");
-  try {
-    const { loadGatewayErrors } = await import("./gateway-rules");
-    return (await loadGatewayErrors()).rules.translateMessage(message);
-  } catch {
-    return message;
-  }
+  return locale() === "en" ? message : (await import("~/i18n/translated")).gatewayMessage(message);
 }

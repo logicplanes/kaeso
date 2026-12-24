@@ -1,5 +1,5 @@
 import type { AnyRoute, AnyRouter } from "@tanstack/react-router";
-import { locale, type Loaded, type Locale } from "./index";
+import { locale, t, type Loaded, type Locale } from "./index";
 import { LocaleProvider, loadUiMessages } from "./library";
 
 export type Catalog = typeof import("virtual:kaeso-catalog/de");
@@ -53,6 +53,18 @@ export async function errorTexts(): Promise<boolean> {
   errorsUsed = true;
   const language = languages.get(locale());
   return language ? errorsOf(language) : false;
+}
+
+/** A gateway message in the console's language, or as the gateway wrote it when the translations can't load. */
+export async function gatewayMessage(message: string): Promise<string> {
+  // Everyone who opens the console signed out gets this one, which is no reason to load the others.
+  if (message === "Sign in first.") return t("errors.signInFirst", "Sign in first.");
+  try {
+    const { loadGatewayErrors } = await import("~/api/gateway-rules");
+    return (await loadGatewayErrors()).rules.translateMessage(message);
+  } catch {
+    return message;
+  }
 }
 
 type BeforeLoad = (context: { matches: readonly { routeId: string }[] }) => unknown;
