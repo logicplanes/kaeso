@@ -22,8 +22,8 @@ export const Route = createFileRoute("/_app/orgs/$org/")({
     void import("@logicplanes/kaeso-ui/charts/sparkline");
     // The retiring-models warning sits above the figures, so the page waits for this short list: arriving after the first
     // frame, it pushed everything under it down. What's new decides whether the release banner stands above it, and the
-    // number of projects and of those with spend how the figures stand beside their list, so it waits for those too. The layout route waits for
-    // the providers meanwhile, so none of them costs an extra trip.
+    // number of projects, and of those with spend, how the figures stand beside their list, so it waits for those too. The
+    // layout route waits for the providers meanwhile, so none of them costs an extra trip.
     await Promise.all([queryClient.prefetchQuery(orgRetirementsQuery(org)), news, projects, spend]);
     if (queryClient.getQueryData(orgRetirementsQuery(org).queryKey)?.data.length) await Promise.allSettled([RetiringProjects.preload()]);
   },

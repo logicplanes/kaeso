@@ -321,7 +321,7 @@ function LiveCell({ org, project, home, latest, className }: CellProps) {
         <CellInset>
           <LoadFailed size="sm" query={logs} title={t("project.home.latestFailed", "The latest requests couldn't load")} />
         </CellInset>
-      ) : logs.data && rows.length === 0 && home.never !== undefined ? (
+      ) : logs.data && rows.length === 0 ? (
         <CellEmpty
           text={
             home.never
@@ -334,7 +334,7 @@ function LiveCell({ org, project, home, latest, className }: CellProps) {
           fill
           aria-label={t("project.home.latest", "Latest requests")}
           items={items}
-          loading={!rows.length}
+          loading={logs.isPending}
           rows={latest}
           onOpen={(id) => void navigate({ href: `${base}/logs?log=${encodeURIComponent(id)}` })}
         />

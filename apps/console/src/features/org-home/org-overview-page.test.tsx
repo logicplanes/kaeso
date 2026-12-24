@@ -499,11 +499,30 @@ describe("the organization overview", () => {
     models(0);
     await renderApp(`/orgs/${ORG}`);
     const month = (await screen.findByRole("heading", { name: "October spend" })).closest("section") as HTMLElement;
-    // The page waited for the answer, so its first frame already has the legend's room, or none.
     const legend = within(month).queryByRole("list", { name: "Legend" });
     if (!split) return expect(legend).toBeNull();
     expect(legend?.style.gridTemplateRows).toMatch(/^repeat\([12], /);
     expect(within(month).getByRole("img", { name: /^Cost by project:/ })).toHaveAccessibleName(/Checkout assistant \$4\.00.*Old experiment \$2\.00/);
+  });
+
+  it("draws the month's spend at its final height, since the page waits for how many projects share it", async () => {
+    signedIn({ projects: fourProjects });
+    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => {
+      if (query.get("group_by") !== "project" || query.get("from") !== "2026-10-01") return { data: [] };
+      return new Promise((resolve) => setTimeout(() => resolve({ data: [usageRow(PROJECT, { cost: "4" })] }), 1_500));
+    });
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    models(0);
+    let reserved = false;
+    const watch = new MutationObserver(() => (reserved ||= !!screen.queryByRole("list", { name: "Legend", hidden: true })));
+    watch.observe(document.body, { childList: true, subtree: true });
+    await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByRole("heading", { name: "October spend" })).toBeInTheDocument();
+    watch.disconnect();
+    // Room for a legend that never comes would close again under the reader.
+    expect(reserved).toBe(false);
+    expect(screen.queryByRole("list", { name: "Legend" })).not.toBeInTheDocument();
   });
 
   it("names the two projects that cost most and adds up the rest", async () => {
