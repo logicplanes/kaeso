@@ -110,6 +110,7 @@ function PictureRow({ org, name, src, canUpdate }: { org: string; name: string; 
 }
 
 function NameRow({ org, name, canUpdate }: { org: string; name: string; canUpdate: boolean }) {
+  const needs = useNeedsRight(org);
   const [draft, setDraft] = useState(name);
   const save = useApiMutation({
     mutationFn: async (next: string) => data(await api.PATCH("/platform/v1/orgs/{org}", { params: { path: { org } }, body: { name: next } })),
@@ -120,6 +121,7 @@ function NameRow({ org, name, canUpdate }: { org: string; name: string; canUpdat
   return (
     <SettingsRow
       title={common.name()}
+      description={canUpdate ? undefined : needs("org.update")}
       control={
         <SavedField
           changed={draft !== name}

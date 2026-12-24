@@ -53,11 +53,7 @@ describe("Section", () => {
 
   it("keeps a section's actions beside a long title instead of dropping them under it at the start", () => {
     render(
-      <Section
-        spacing="settings"
-        title="Internationale Forschungs- und Entwicklungsgesellschaft für Sprachmodelle"
-        actions={<button type="button">Leave organization</button>}
-      >
+      <Section title="Internationale Forschungs- und Entwicklungsgesellschaft für Sprachmodelle" actions={<button type="button">Leave organization</button>}>
         <p>Rows</p>
       </Section>,
     );

@@ -23,9 +23,9 @@ describe("project cost in replies", () => {
     on("GET", COST, () => new Promise((r) => held.push(r)));
     await renderApp(projectPath("settings"));
     await waitFor(() => expect(requests("GET", COST)).toHaveLength(1));
-    expect(screen.queryByRole("heading", { name: "Archive" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Archive project" })).not.toBeInTheDocument();
     held.splice(0).forEach((r) => r({ enabled: true }));
-    expect(await screen.findByRole("heading", { name: "Archive" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Archive project" })).toBeInTheDocument();
     expect(screen.getByText("Keys whose owner may view costs get usage.cost.")).toBeInTheDocument();
   });
 
@@ -41,7 +41,7 @@ describe("project cost in replies", () => {
     await waitFor(() => expect(toggle).toBeChecked());
     await user.click(toggle);
     expect(await notifications().findByText("Cost in replies turned off")).toBeInTheDocument();
-    expect(await screen.findByText("Replies hold only what the provider's API defines.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("switch", { name: NAME })).not.toBeChecked());
     await user.click(screen.getByRole("switch", { name: NAME }));
     expect(await notifications().findByText("Cost in replies turned on")).toBeInTheDocument();
     expect(requests("PATCH", COST).map((r) => r.body)).toEqual([{ enabled: false }, { enabled: true }]);

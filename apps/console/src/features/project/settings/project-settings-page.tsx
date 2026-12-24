@@ -169,6 +169,7 @@ function General({
         <PictureRow org={org} project={project} name={name} src={src} disabledReason={locked} />
         <SettingsRow
           title={common.name()}
+          description={locked}
           control={
             <Field error={fieldError(rename.error, "name")}>
               <SavedField
@@ -300,7 +301,7 @@ function KeyLifetime({ org, project, days, archived }: { org: string; project: s
       {!inherit && (
         <SettingsRow
           title={t("project.settings.maxLifetime", "Maximum lifetime")}
-          description={t("project.settings.maxLifetimeHint", "Keys created here can't expire later than this.")}
+          description={archived ? archivedReadOnly() : t("project.settings.maxLifetimeHint", "Keys created here can't expire later than this.")}
           control={
             <SavedField
               number

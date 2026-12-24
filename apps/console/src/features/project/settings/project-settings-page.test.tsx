@@ -142,7 +142,7 @@ describe("project settings", () => {
     setUp();
     on("PATCH", PROJECT_URL, ({ body }: { body: { retries?: number } }) => project({ retries: body.retries ?? 0 }));
     const { user } = await renderApp(projectPath("settings"));
-    const tries = await screen.findByRole("combobox", { name: "Try again" });
+    const tries = await screen.findByRole("combobox", { name: "Retries" });
     expect(tries).toHaveTextContent("Never");
     await user.click(tries);
     expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Never", "Once", "Twice", "3 times"]);
@@ -154,9 +154,10 @@ describe("project settings", () => {
   it("shows the project's retries without letting someone change them who may not edit the project", async () => {
     setUp({ rights: without("project.update"), view: project({ retries: 1 }) });
     await renderApp(projectPath("settings"));
-    const tries = await screen.findByRole("combobox", { name: "Try again" });
+    const tries = await screen.findByRole("combobox", { name: "Retries" });
     expect(tries).toHaveTextContent("Once");
     expect(tries).toBeDisabled();
+    expect(screen.getAllByText(/^You need Edit project; ask .+ for it\.$/).length).toBeGreaterThan(0);
   });
 
   it("locks the name and picture without Edit project and hides the sections that need other rights", async () => {
@@ -165,7 +166,7 @@ describe("project settings", () => {
 
     const input = await screen.findByRole("textbox", { name: "Project name" });
     expect(input).toBeDisabled();
-    expect(saveName()).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     const upload = screen.getByRole("button", { name: "Upload" });
     expect(upload).toHaveAttribute("aria-disabled", "true");
     await hoverReason(user, upload, /You need Edit project/);
@@ -201,10 +202,11 @@ describe("project settings", () => {
 
   it("keeps an archived project's own key lifetime as it is", async () => {
     setUp({ view: project({ archived_at: "2026-10-19T12:00:00Z", max_key_lifetime_days: 30 }) });
-    const { user } = await renderApp(projectPath("settings"));
+    await renderApp(projectPath("settings"));
 
-    expect(await screen.findByRole("spinbutton", { name: "Maximum key lifetime" })).toBeDisabled();
-    await hoverReason(user, saveLifetime(), "An archived project can't change");
+    const days = await screen.findByRole("spinbutton", { name: "Maximum key lifetime" });
+    expect(days).toBeDisabled();
+    expect(days.closest<HTMLElement>("[role=group] > *")).toHaveTextContent("An archived project can't change");
   });
 
   it("removes the picture", async () => {

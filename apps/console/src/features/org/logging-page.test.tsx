@@ -11,7 +11,7 @@ describe("log settings", () => {
   it("shows content logging and how long entries are kept", async () => {
     signedIn();
     on("GET", "orgs/:org/logs/settings", logSettings());
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     expect(await screen.findByRole("heading", { name: "Logging", level: 1 })).toBeInTheDocument();
     expect(await screen.findByRole("switch", { name: "Log request content" })).toBeChecked();
     expect(screen.getByRole("spinbutton", { name: "Metadata retention" })).toHaveValue("90");
@@ -76,7 +76,7 @@ describe("log settings", () => {
     const save = () => screen.getByRole("button", { name: "Save metadata retention" });
     await user.click(await screen.findByRole("switch", { name: "Log request content" }));
     await waitFor(() => expect(toggle()).toHaveAttribute("aria-busy", "true"));
-    expect(save()).not.toHaveAttribute("aria-busy");
+    expect(screen.queryByRole("button", { name: "Save metadata retention" })).not.toBeInTheDocument();
     held.shift()?.();
     expect(await notifications().findByText("Content logging turned off")).toBeInTheDocument();
     await waitFor(() => expect(toggle()).not.toHaveAttribute("aria-busy"));
@@ -213,7 +213,7 @@ describe("log settings", () => {
     await hoverReason(user, screen.getByRole("switch", { name: "Keep media" }), "You need Manage log settings; ask an owner or admin for it.");
     expect(screen.getByRole("spinbutton", { name: "Metadata retention" })).toBeDisabled();
     expect(screen.getByRole("spinbutton", { name: "Content retention" })).toBeDisabled();
-    await hoverReason(user, screen.getByRole("button", { name: "Save metadata retention" }), "You need Manage log settings; ask an owner or admin for it.");
+    expect(screen.getAllByText("You need Manage log settings; ask an owner or admin for it.").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByRole("tab", { name: "Storage" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Deletions" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/logs/storage")).toHaveLength(0);

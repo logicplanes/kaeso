@@ -7,7 +7,7 @@ import { instanceFeedbackQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { docsPage } from "~/format/docs";
 import { LoadFailed } from "~/features/org/load-failed";
-import { SettingsLoading } from "~/shell/settings-page";
+import { RowsLoading } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
 
@@ -47,7 +47,7 @@ export function FeedbackSettings() {
       {query.isError && !f ? (
         <LoadFailed query={query} title={t("instance.feedback.failed", "The feedback settings couldn't load")} />
       ) : !f ? (
-        <SettingsLoading rows={2} />
+        <RowsLoading rows={3} />
       ) : (
         <FeedbackRows f={f} />
       )}

@@ -197,7 +197,7 @@ describe("organization security", () => {
     );
     await hoverReason(user, screen.getByRole("switch", { name: "Unlimited key lifetime" }), "You need Set key lifetime; ask an owner or admin for it.");
     expect(screen.getByRole("spinbutton", { name: "Maximum key lifetime" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByText("You need Set key lifetime; ask an owner or admin for it.")).toBeInTheDocument();
   });
 
   it("shows the provider without its actions to people who can't manage it", async () => {
@@ -668,8 +668,10 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("From the attribute displayName.")).toBeInTheDocument();
     expect(screen.getByText("From the attribute memberOf.")).toBeInTheDocument();
     expect(screen.getByText("Allowed from its app launcher.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata" })).toBeInTheDocument();
+    expect(screen.getByText("https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy ACS URL" })).toBeInTheDocument();
+    expect(screen.getByText("https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy entity id" })).toBeInTheDocument();
     expect(screen.queryByText("Client id")).not.toBeInTheDocument();
     expect(screen.queryByText("Key id")).not.toBeInTheDocument();
     expect(screen.queryByText("Email addresses")).not.toBeInTheDocument();

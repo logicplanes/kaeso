@@ -117,7 +117,12 @@ export function InstanceSystemPage() {
       {!s && (system.isError || system.errorUpdatedAt > 0) ? (
         <LoadFailed query={system} title={t("instance.systemFailed", "The system status couldn't load")} />
       ) : !s ? (
-        <SettingsLoading rows={4} />
+        <SettingsLoading
+          sections={[
+            { title: t("instance.gateway", "Gateway"), rows: 2, lines: 1 },
+            { title: t("instance.services", "Services"), rows: 3 },
+          ]}
+        />
       ) : (
         <>
           {/* A gateway of the version before, still running during an update, lists none. */}

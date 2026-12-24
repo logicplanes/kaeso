@@ -68,7 +68,7 @@ export function InstanceUpdatesPage() {
       {updates.isError && !u ? (
         <LoadFailed query={updates} title={t("instance.updates.failed", "The update status couldn't load")} />
       ) : !u ? (
-        <SettingsLoading rows={3} />
+        <SettingsLoading sections={[{ rows: 1 }, { title: t("common.settings", "Settings"), rows: 4, fields: true }]} />
       ) : (
         <>
           <UpdateState u={u} onUpdate={(release) => show({ release })} onProgress={(job) => show({ job })} />

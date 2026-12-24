@@ -189,24 +189,21 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
   const maxMetadata = t("org.days", "{count, plural, one {# day} other {# days}}", { count: settings.max_metadata_retention_days });
   const maxContent = t("org.days", "{count, plural, one {# day} other {# days}}", { count: settings.max_content_retention_days });
   const days = t("org.daysUnit", "days");
-  const metadataReason = !canManage
-    ? needs("logs.settings.manage")
-    : !whole(m)
-      ? t("org.wholeDays", "Enter whole days, at least 1")
-      : m > settings.max_metadata_retention_days
-        ? t("org.logging.metadataMax", "Metadata can be kept up to {days} on this install", { days: maxMetadata })
-        : m < settings.content_retention_days
-          ? t("org.logging.metadataShorter", "Metadata can't be kept shorter than content; shorten content first")
-          : undefined;
-  const contentReason = !canManage
-    ? needs("logs.settings.manage")
-    : !whole(c)
-      ? t("org.wholeDays", "Enter whole days, at least 1")
-      : c > settings.max_content_retention_days
-        ? t("org.logging.contentMax", "Content can be kept up to {days} on this install", { days: maxContent })
-        : c > settings.metadata_retention_days
-          ? t("org.logging.contentLonger", "Content can't be kept longer than metadata")
-          : undefined;
+  const locked = canManage ? undefined : needs("logs.settings.manage");
+  const metadataReason = !whole(m)
+    ? t("org.wholeDays", "Enter whole days, at least 1")
+    : m > settings.max_metadata_retention_days
+      ? t("org.logging.metadataMax", "Metadata can be kept up to {days} on this install", { days: maxMetadata })
+      : m < settings.content_retention_days
+        ? t("org.logging.metadataShorter", "Metadata can't be kept shorter than content; shorten content first")
+        : undefined;
+  const contentReason = !whole(c)
+    ? t("org.wholeDays", "Enter whole days, at least 1")
+    : c > settings.max_content_retention_days
+      ? t("org.logging.contentMax", "Content can be kept up to {days} on this install", { days: maxContent })
+      : c > settings.metadata_retention_days
+        ? t("org.logging.contentLonger", "Content can't be kept longer than metadata")
+        : undefined;
   const saving = (field: RetentionField) => save.isPending && save.variables?.[field] !== undefined;
   const retention = (field: RetentionField, value: string, reason: string | undefined, label: string, saveLabel: string) => (
     <SavedField
@@ -285,7 +282,7 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
         <SettingsGroup>
           <SettingsRow
             title={t("org.logging.metadata", "Metadata")}
-            description={t("org.logging.metadataHint", "Timing, tokens, cost and errors; up to {days}.", { days: maxMetadata })}
+            description={locked ?? t("org.logging.metadataHint", "Timing, tokens, cost and errors; up to {days}.", { days: maxMetadata })}
             control={retention(
               "metadata_retention_days",
               metadata,
@@ -296,7 +293,7 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
           />
           <SettingsRow
             title={t("org.logging.contentTitle", "Content")}
-            description={t("org.logging.contentHint", "Bodies, up to {days}, no longer than metadata.", { days: maxContent })}
+            description={locked ?? t("org.logging.contentHint", "Bodies, up to {days}, no longer than metadata.", { days: maxContent })}
             control={retention(
               "content_retention_days",
               content,
@@ -461,7 +458,7 @@ function Deletions({ org }: { org: string }) {
           <SettingsGroup>
             <SettingsRow
               title={t("org.logging.delete", "Delete logs")}
-              description={t("org.logging.deleteHint", "Deletes a period's entries for good, in one project or all.")}
+              description={t("org.logging.deleteHint", "Deletes a period's entries for good.")}
               control={
                 <Button size="sm" variant="danger-secondary" aria-label={t("org.logging.delete", "Delete logs")} onClick={() => setDeleting(true)}>
                   {common.delete()}

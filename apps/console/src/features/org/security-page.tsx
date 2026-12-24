@@ -855,7 +855,7 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
       {days !== null && (
         <SettingsRow
           title={t("org.keyLifetime.max", "Maximum lifetime")}
-          description={t("org.keyLifetime.maxHint", "For new keys; projects can set a shorter one.")}
+          description={canManage ? t("org.keyLifetime.maxHint", "For new keys; projects can set a shorter one.") : needs("security.key_policy.manage")}
           control={
             <SavedField
               number

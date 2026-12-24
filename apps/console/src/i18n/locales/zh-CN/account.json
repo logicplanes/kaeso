@@ -108,7 +108,6 @@
   "account.noKeys": "还没有密钥",
   "account.noKeysHint": "请在项目的 API 密钥页面创建密钥；所有项目的密钥都会列在这里。",
   "account.noMemberships": "您不属于任何组织。",
-  "account.noProjects": "没有项目",
   "account.noProjectsHint": "您不属于其中任何项目。",
   "account.notifications": "通知",
   "account.notificationsFailed": "无法加载您的通知设置",

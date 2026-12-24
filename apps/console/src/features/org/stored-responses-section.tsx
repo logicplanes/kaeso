@@ -30,7 +30,7 @@ export function OrgStoredResponsesRow({ org }: { org: string }) {
       title={t("org.storedResponses.title", "Stored responses")}
       description={
         !p || p.allowed
-          ? t("org.storedResponses.allowedHint", "Each project turns it on in its settings.")
+          ? t("org.storedResponses.allowedHint", "Projects may let apps continue responses OpenAI keeps.")
           : t("org.storedResponses.forbiddenHint", "Apps must send each conversation whole.")
       }
       control={

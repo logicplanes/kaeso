@@ -2,6 +2,7 @@ import { Select, SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectListKey, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
+import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
 
@@ -28,12 +29,12 @@ export function RetriesRow({
     invalidates: [projectListKey(org), projectViewKey(org, project), ["orgs", org, "projects", project, "models"]],
     onSuccess: (p) => toast.success(t("project.retries.saved", "Tries again: {times}", { times: retriesLabel(p.retries).toLowerCase() })),
   });
-  // Read-only without Edit project or in an archived project, as the rest of the page.
-  const locked = !canChange || archived;
+  const needs = useNeedsRight(org, project);
+  const locked = !canChange ? needs("project.update") : archived ? t("project.settings.archivedReadOnly", "An archived project can't change") : undefined;
   return (
     <SettingsRow
       title={t("project.retries.title", "Retries")}
-      description={t("project.retries.tryAgainHint", "After a dropped connection, a 5xx or an overload.")}
+      description={locked ?? t("project.retries.tryAgainHint", "After a dropped connection, a 5xx or an overload.")}
       control={
         <div className="sm:w-160">
           <Select
@@ -41,7 +42,7 @@ export function RetriesRow({
             size="sm"
             fullWidth
             value={String(retries)}
-            disabled={locked || save.isPending}
+            disabled={!!locked || save.isPending}
             onValueChange={(v) => save.mutate(Number(v))}
             options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: retriesLabel(n) }))}
           />

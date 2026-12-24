@@ -117,7 +117,7 @@ describe("deleting organizations", () => {
     const save = () => screen.getByRole("button", { name: "Save" });
     await user.click(await screen.findByRole("switch", { name: "Organizations can be deleted" }));
     await waitFor(() => expect(toggle()).toHaveAttribute("aria-busy", "true"));
-    expect(save()).not.toHaveAttribute("aria-busy");
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     waiting.shift()?.();
     expect(await notifications().findByText("Organizations can't be deleted")).toBeInTheDocument();
     await waitFor(() => expect(toggle()).not.toHaveAttribute("aria-busy"));
@@ -434,7 +434,7 @@ describe("the time zone", () => {
     expect(await notifications().findByText("Times now show in Asia/Tokyo")).toBeInTheDocument();
     expect(patches()).toEqual([{ timezone: "Asia/Tokyo" }]);
     await waitFor(() => expect(formatTimeZone()).toBe("Asia/Tokyo"));
-    await waitFor(() => expect(screen.getByText(/\(GMT\+9\)$/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Time zone" })).toHaveValue("Asia/Tokyo"));
   });
 
   it("offers the browser's own zone when it differs", async () => {

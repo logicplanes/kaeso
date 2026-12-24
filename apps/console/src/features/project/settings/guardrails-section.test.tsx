@@ -81,7 +81,7 @@ describe("project guardrails", () => {
       ADMIN_ORG_RIGHTS.filter((r) => r !== "guardrails.manage"),
     );
     await renderApp(projectPath("settings"));
-    await screen.findByRole("heading", { name: "Response cache" });
+    await screen.findByRole("switch", { name: "Response cache" });
     expect(requests("GET", USED)).toHaveLength(1);
     expect(screen.queryByRole("heading", { name: "Guardrails" })).not.toBeInTheDocument();
   });

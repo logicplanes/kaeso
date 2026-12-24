@@ -180,7 +180,6 @@
   "account.noKeysHint": "Create keys on a project's API keys page; they're listed here across projects.",
   "account.noMemberships": "You don't belong to an organization.",
   "account.noOtherSessions": "No other browser is signed in",
-  "account.noProjects": "No projects",
   "account.noProjectsHint": "You belong to none of its projects.",
   "account.nothingToDiscard": "No change to discard",
   "account.notifications": "Notifications",

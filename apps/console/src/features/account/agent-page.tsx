@@ -17,7 +17,7 @@ import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
 import { EmptyRow, SavedField } from "~/kaeso/setting-controls";
-import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
+import { RowsLoading, SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 
 export interface AgentSearch {
@@ -51,7 +51,12 @@ export function AgentPage({ agent, search }: { agent: string; search: AgentSearc
   if (!view.data || !cat.data || !grantable.data) {
     return (
       <SettingsPage title={view.data?.name ?? t("account.agent", "Agent")} context={t("account.agents", "Agents")}>
-        <SettingsLoading rows={4} />
+        <SettingsLoading
+          sections={[
+            { title: t("account.agentDetails", "Details"), rows: 1, lines: 1 },
+            { title: t("account.agentRights", "Rights"), rows: 4 },
+          ]}
+        />
       </SettingsPage>
     );
   }
@@ -259,7 +264,7 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
       {activity.isError ? (
         <LoadFailed query={activity} title={t("account.agentActivityFailed", "The activity couldn't load")} />
       ) : activity.isPending ? (
-        <SettingsLoading rows={3} />
+        <RowsLoading rows={3} />
       ) : calls.length === 0 ? (
         <EmptyRow>{t("account.agentNoActivity", "No tool calls yet")}</EmptyRow>
       ) : (

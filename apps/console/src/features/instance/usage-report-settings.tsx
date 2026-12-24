@@ -7,7 +7,7 @@ import { usageReportQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { docsPage } from "~/format/docs";
 import { LoadFailed } from "~/features/org/load-failed";
-import { SettingsLoading } from "~/shell/settings-page";
+import { RowsLoading } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
 
@@ -67,7 +67,7 @@ export function UsageReportSettings() {
       {report.isError && !r ? (
         <LoadFailed query={report} title={t("instance.usageReport.failed", "The usage report couldn't load")} />
       ) : !r ? (
-        <SettingsLoading rows={2} />
+        <RowsLoading rows={2} />
       ) : (
         <UsageReportRows r={r} />
       )}
