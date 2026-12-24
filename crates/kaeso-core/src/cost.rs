@@ -1067,11 +1067,12 @@ fn tokens_priced(usage: &Usage, prices: &Fields) -> bool {
             .is_some_and(|t| t >= usage.output_tokens)
             && p.output_audio_price.is_some());
     // A provider that prices audio apart mostly prices it apart in the cache too, so without that
-    // price the cache-read price is only a guess.
+    // price the cache-read price is only a guess. The base prices tell: a tier for long prompts
+    // moves the text price alone.
     let cached_audio = usage.cache_read_audio_tokens.unwrap_or(0) == 0
         || p.cache_read_audio_price.is_some()
-        || p.input_audio_price.is_none()
-        || p.input_audio_price == p.input_price;
+        || prices.input_audio_price.is_none()
+        || prices.input_audio_price == prices.input_price;
     cached_audio
         && (usage.input_tokens == 0 || input)
         && (usage.output_tokens == 0 || output)
@@ -2163,6 +2164,17 @@ mod tests {
                 ..unnamed.clone()
             };
             assert!(is_priced(&usage, Some(&one_price), None), "{audio:?}");
+            let tiered = Fields {
+                price_tiers: Some(vec![crate::catalogue::PriceTier {
+                    context_above: 200_000,
+                    input_price: Some(dec!(1.2)),
+                    cache_read_price: Some(dec!(0.12)),
+                    ..crate::catalogue::PriceTier::default()
+                }]),
+                ..one_price
+            };
+            assert_eq!(cost(&usage, &tiered), dec!(0.12));
+            assert!(is_priced(&usage, Some(&tiered), None), "{audio:?}");
         }
         usage.cache_read_audio_tokens = Some(0);
         assert!(is_priced(&usage, Some(&unnamed), None));
