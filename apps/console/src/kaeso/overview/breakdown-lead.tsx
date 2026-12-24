@@ -59,7 +59,6 @@ function RankingCell({ o, by, metric, rows }: { o: Overview; by: BreakdownBy; me
     return { change: c === undefined ? t("kaeso.analytics.newInPeriod", "New") : { value: c, better: m.better } };
   };
   const hrefs = new Map(top.map((r) => [r.key, rows.href?.(r, metric === "errors")]));
-  const opens = !!rows.href && [...hrefs.values()].every((href) => href !== undefined);
   // A grouping with few rows closes up instead of leaving a gap, at one height for every metric.
   const room = rows.loading ? ROWS : Math.min(ROWS, Math.max(FEWEST_ROWS, rows.data.length));
   const title = rankTitle(metric, by);
@@ -75,13 +74,14 @@ function RankingCell({ o, by, metric, rows }: { o: Overview; by: BreakdownBy; me
             secondary: metric === "errors" ? formatPercent(r.errors / r.requests) : formatPercent(m.rank(r) / total, 0),
             ...moved(r),
             share: m.rank(r) / total,
+            opens: hrefs.get(r.key) !== undefined,
           }))}
           loading={rows.loading}
           error={rows.failed}
           onRetry={rows.onRetry}
           rows={room}
           empty={metric === "errors" ? t("project.overview.noErrors", "No failed requests") : t("kaeso.overview.nothing", "Nothing in this period")}
-          {...(opens ? { onOpen: (key: string) => void navigate({ href: hrefs.get(key) as string }) } : {})}
+          {...(rows.href ? { onOpen: (key: string) => void navigate({ href: hrefs.get(key) as string }) } : {})}
         />
       </div>
     </DashboardCell>
