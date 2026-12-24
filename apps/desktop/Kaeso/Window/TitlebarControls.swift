@@ -5,6 +5,8 @@ enum Titlebar {
     static let buttonSize: CGFloat = 28
     static let buttonGap: CGFloat = 2
     static let sidebarGap: CGFloat = 8
+    // From the end of the forward icon's line to its button's edge: an icon's drawing leaves room inside its image.
+    static let forwardInset: CGFloat = 11
     static let controlsWidth = 4 * buttonSize + sidebarGap + 2 * buttonGap
     static let cardInset: CGFloat = 8
     static let cardRadius: CGFloat = 14

@@ -397,17 +397,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         }
         var gap = Titlebar.sidebarGap
         if let row {
-            let history = row.right + glyphInset(forwardButton) - 3 * Titlebar.buttonSize - 2 * Titlebar.buttonGap
+            let history = row.right + Titlebar.forwardInset - 3 * Titlebar.buttonSize - 2 * Titlebar.buttonGap
             gap = max(gap, (history - controlsStart - Titlebar.buttonSize).rounded())
         }
         if controls.customSpacing(after: sidebarButton) != gap { controls.setCustomSpacing(gap, after: sidebarButton) }
         let width = Titlebar.controlsWidth - Titlebar.sidebarGap + gap
         if controlsItemWidth.constant != width { controlsItemWidth.constant = width }
-    }
-
-    // How far a button's icon stands in from the button's edge.
-    private func glyphInset(_ button: TitlebarButton) -> CGFloat {
-        ((Titlebar.buttonSize - (button.image?.size.width ?? Titlebar.buttonSize)) / 2).rounded()
     }
 
     // The buttons stand in the toolbar in a window, and on the band in full screen, where the toolbar shows only with the menu bar.
