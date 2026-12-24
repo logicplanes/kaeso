@@ -119,7 +119,6 @@ jobs:
               - .cargo/audit.toml
               - apps/desktop-windows-linux/src-tauri/deny.toml
               - apps/desktop-windows-linux/src-tauri/osv-scanner.toml
-              - deploy/console/caddy/osv-scanner.toml
               # scripts/locked-builds.test.mjs reads every command that installs or builds.
               - .github/workflows/**
               - .github/actions/**
