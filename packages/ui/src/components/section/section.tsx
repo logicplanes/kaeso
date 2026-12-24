@@ -65,7 +65,7 @@ export const AuthLayout = forwardRef<
       <div className="absolute top-0 left-0 mt-8 flex h-52 items-center px-16 sm:px-28">
         <NavWordmark />
       </div>
-      <div className="my-auto flex w-full max-w-auth flex-col sm:box-content sm:rounded-panel sm:bg-raised sm:p-40 sm:shadow-xs">
+      <div className="auth-plate my-auto flex w-full max-w-auth flex-col">
         <h1 className="text-center text-title-lg font-semibold text-fg text-balance wrap-break-word">{title}</h1>
         {description && <p className="mt-8 text-center text-body-lg font-regular text-fg-secondary text-pretty wrap-break-word">{description}</p>}
         {Children.toArray(children).length > 0 && <div className="mt-24 flex flex-col gap-16">{children}</div>}

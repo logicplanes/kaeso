@@ -1384,6 +1384,16 @@
 @utility grid-cols-label {
   grid-template-columns: var(--k-width-field-label) minmax(0, 1fr);
 }
+/* The plate a sign-in form stands on; a phone's form fills the window. */
+@utility auth-plate {
+  @variant sm {
+    box-sizing: content-box;
+    padding: var(--spacing-40);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-raised);
+    box-shadow: var(--shadow-xs);
+  }
+}
 /* A settings section's heading beside its rows. Its rule goes: the two columns already part them. */
 @utility section-beside {
   @variant @settings-split {
