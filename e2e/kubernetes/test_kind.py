@@ -509,7 +509,6 @@ def test_switching_one_store_to_your_own_keeps_the_others_data_and_secrets(insta
     after = generated(NAMESPACE, "kaeso-generated")
     kept = ["master-keys", "postgres-password", "postgres-superuser-password", "clickhouse-password", "postgres-url", "clickhouse-url"]
     assert {k: after[k] for k in kept} == {k: before[k] for k in kept}, "the other stores' secrets stay as they were"
-    assert "valkey-url" not in after
     assert after["valkey-password"] == before["valkey-password"], "kept for the volume, should Valkey be bundled again"
     assert kinds(NAMESPACE, "statefulsets") == {"statefulset.apps/kaeso-postgres", "statefulset.apps/kaeso-clickhouse"}
 
@@ -525,6 +524,30 @@ def test_switching_one_store_to_your_own_keeps_the_others_data_and_secrets(insta
     poll(own_valkey_used, "the gateway writing to your own Valkey", seconds=60)
 
 
+def test_an_upgrade_never_deletes_the_master_keys_and_none_makes_new_ones(install, key):
+    def uid() -> str:
+        return kubectl("get", "secret", "kaeso-generated", "-o", "jsonpath={.metadata.uid}").stdout
+
+    before, held = uid(), generated(NAMESPACE, "kaeso-generated")
+    upgrade(install)
+    assert uid() == before, "the Secret was replaced, and Helm deletes one before it makes the next"
+
+    # What an upgrade leaves that is stopped while it replaces the Secret to add a store's password.
+    live = json.loads(kubectl("get", "secret", "kaeso-generated", "-o", "json").stdout)
+    copy = {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "kaeso-generated-copy"}, "data": live["data"]}
+    kubectl("apply", "-f", "-", input=json.dumps(copy))
+    kubectl("delete", "secret", "kaeso-generated")
+    upgrade(install)
+    assert generated(NAMESPACE, "kaeso-generated") == held
+
+    kubectl("delete", "secret", "kaeso-generated", "kaeso-generated-copy")
+    with pytest.raises(AssertionError, match="with the master keys is gone"):
+        upgrade(install)
+    kubectl("apply", "-f", "-", input=json.dumps({**copy, "metadata": {"name": "kaeso-generated"}}))
+    upgrade(install)
+    ask(install, key)
+
+
 def migration_hook(install) -> str:
     hooks = run("helm", "get", "hooks", install["release"], "--namespace", install["namespace"]).stdout
     [job] = [d for d in yaml.safe_load_all(hooks) if d and d["kind"] == "Job"]
@@ -535,7 +558,7 @@ def test_a_store_bundled_again_finds_its_data(install, key):
     [earlier] = logs(install, limit=1)
     upgrade(install, "--set", "bundled.clickhouse.enabled=false")
     secret = generated(NAMESPACE, "kaeso-generated")
-    assert "clickhouse-url" not in secret and secret["clickhouse-password"], "the password stays for the volume"
+    assert secret["clickhouse-password"], "the password stays for the volume"
     assert "statefulset.apps/kaeso-clickhouse" not in kinds(NAMESPACE, "statefulsets")
     assert "persistentvolumeclaim/data-kaeso-clickhouse-0" in kinds(NAMESPACE, "persistentvolumeclaims")
     ask(install, key)
