@@ -102,11 +102,9 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
             ) : row ? (
               <UsageCost row={row} money={money} />
             ) : (
-              usage.data && (
-                <Text variant="small" tabular>
-                  {money.period("0")}
-                </Text>
-              )
+              <Text variant="small" tabular>
+                {usage.data ? money.period("0") : "—"}
+              </Text>
             )}
           </span>
         )}

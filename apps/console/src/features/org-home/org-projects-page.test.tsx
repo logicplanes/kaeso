@@ -82,12 +82,12 @@ describe("organization projects", () => {
     expect(requests("GET", "orgs/:org/projects/:project/usage")).toHaveLength(0);
   });
 
-  it("leaves the cost blank when the usage can't load, instead of showing no spend", async () => {
+  it("shows a dash for the cost when the usage can't load, instead of showing no spend", async () => {
     signedIn({ projects: [project()] });
     on("GET", "orgs/:org/usage", () => apiError(500, "api_error", "ClickHouse is down."));
     await renderApp(PATH);
     const row = await within(await list()).findByRole("gridcell", { name: /Checkout assistant/ });
-    await waitFor(() => expect(row.querySelector("[data-skeleton], .inline-block[aria-hidden]")).toBeNull());
+    await waitFor(() => expect(row).toHaveTextContent("—"));
     expect(row).not.toHaveTextContent("$0.00");
   });
 
