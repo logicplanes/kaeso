@@ -135,7 +135,7 @@ Eine Liste nimmt `limit`, von 1 bis 100 mit dem Standard 20, und `after`, den `n
 
 Auf der letzten Seite ist `next_cursor` `null`.
 
-Um zu benennen, was Nutzung, Protokolle und Audit-Ereignisse nur als ID angeben, fragen Sie genau danach: `keys`, `members` und `service-accounts` eines Projekts und `members` einer Organisation nehmen `ids`, 1 bis 100 durch Kommas getrennte IDs, und liefern sie auf einer Seite. `GET orgs/{org}/service-accounts?ids=…` findet Dienstkonten in jedem Projekt der Organisation. IDs, die Sie nicht sehen dürfen oder die nicht in der Liste sind, fehlen ohne Fehlermeldung.
+Um zu benennen, was Nutzung, Protokolle und Audit-Ereignisse nur als ID angeben, fragen Sie genau danach: `keys`, `members` und `service-accounts` eines Projekts und `members` einer Organisation nehmen `ids`, 1 bis 100 durch Kommas getrennte IDs, und liefern sie auf einer Seite. `GET orgs/{org}/service-accounts?ids=…` findet Dienstkonten in jedem Projekt der Organisation. IDs, die Sie nicht sehen dürfen oder die nicht in der Liste sind, fehlen ohne Fehlermeldung. `keys` nimmt außerdem `search`: einen Teil des Namens oder des Anfangs und der letzten vier Zeichen, die ein Schlüssel zeigt. Schreiben Sie nie einen ganzen Schlüssel in eine Adresse.
 
 ### Revisionen
 

@@ -146,16 +146,51 @@ describe("the command palette", () => {
     expect(router.state.location.search).toMatchObject({ account: "sa_north" });
   });
 
-  it("finds a key past the first page of keys", async () => {
-    signedIn();
-    projectData();
-    on("GET", "orgs/:org/projects/:project/keys", ({ query }: { query: URLSearchParams }) =>
-      query.get("after") === "cur_2" ? paged([apiKey({ id: "key_late", name: "late-worker" })]) : paged([apiKey({ name: "north-web" })], "cur_2"),
-    );
-    const { user } = await renderApp(LIMITS);
-    await openPalette(user);
-    await user.type(screen.getByPlaceholderText(PLACEHOLDER), "late-w");
-    expect(await screen.findByRole("option", { name: /late-worker/ })).toHaveTextContent("Key");
+  describe("where a project has more keys than the first hundred", () => {
+    const KEYS = "orgs/:org/projects/:project/keys";
+    const searched = () => requests("GET", KEYS).flatMap((r) => r.query.get("search") ?? []);
+    const withMoreKeys = (found: (search: string) => unknown) => {
+      signedIn();
+      projectData();
+      on("GET", KEYS, ({ query }: { query: URLSearchParams }) =>
+        query.has("search") ? found(query.get("search") ?? "") : paged([apiKey({ name: "north-web" })], "cur_2"),
+      );
+    };
+
+    it("asks the server for a word once it is typed, and shows what it holds meanwhile", async () => {
+      let answer = () => {};
+      withMoreKeys(() => new Promise((resolve) => (answer = () => resolve(paged([apiKey({ id: "key_late", name: "north-late" })])))));
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
+      expect(await screen.findByRole("option", { name: /north-web/ })).toHaveTextContent("Key");
+      await waitFor(() => expect(searched()).toEqual(["north"]));
+      answer();
+      expect(await screen.findByRole("option", { name: /north-late/ })).toHaveTextContent("Key");
+    });
+
+    it("says when there are more matches than it was given", async () => {
+      withMoreKeys(() =>
+        paged(
+          Array.from({ length: 100 }, (_, i) => apiKey({ id: `key_n${i}`, name: `north-${i}` })),
+          "cur_2",
+        ),
+      );
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
+      expect(await screen.findByText("Find (20 of 100+; type more to narrow them down)")).toBeInTheDocument();
+    });
+
+    it("sends only the start a key shows when a whole one is pasted", async () => {
+      withMoreKeys(() => paged([apiKey({ id: "key_pasted", name: "pasted-one" })]));
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.click(screen.getByPlaceholderText(PLACEHOLDER));
+      await user.paste(`sk-kso-AbC123${"x".repeat(42)}`);
+      expect(await screen.findByRole("option", { name: /pasted-one/ })).toBeInTheDocument();
+      expect(searched()).toEqual(["sk-kso-AbC123"]);
+    });
   });
 
   it("gives every kind a place among many matches, and says how many there are", async () => {

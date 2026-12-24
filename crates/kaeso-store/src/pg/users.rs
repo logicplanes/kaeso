@@ -339,18 +339,10 @@ pub async fn list(
     if search.is_some_and(|s| s.contains('\0')) {
         return Ok(Vec::new());
     }
-    let like = |s: &str| {
-        format!(
-            "%{}%",
-            s.replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_")
-        )
-    };
-    let pattern = search.map(like);
+    let pattern = search.map(super::contains);
     let stored = search
         .and_then(kaeso_core::email::stored_form)
-        .map(|s| like(&s));
+        .map(|s| super::contains(&s));
     Ok(sqlx::query_as!(
         User,
         "SELECT id, email, name, password_hash, email_verified_at, state, is_instance_admin, \

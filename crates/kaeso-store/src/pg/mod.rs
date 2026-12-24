@@ -108,6 +108,16 @@ pub async fn migrate_in_turn(mut connection: PgConnection) -> Result<(), StoreEr
     migrated
 }
 
+// A pattern for `ILIKE` that finds `text` anywhere, its `%` and `_` as themselves.
+pub(crate) fn contains(text: &str) -> String {
+    format!(
+        "%{}%",
+        text.replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_")
+    )
+}
+
 fn migrate_error(e: MigrateError) -> StoreError {
     match e {
         MigrateError::VersionMissing(version) => StoreError::Migrate(format!(

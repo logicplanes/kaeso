@@ -92,11 +92,14 @@ function fairly(lists: CommandItem[][]): { items: CommandItem[]; total: number }
 
 const foundLabel = (shown: number, total: number, more = false): string =>
   shown < total || more
-    ? t("shell.palette.foundSome", "Find ({shown} of {total}; type more to narrow them down)", { shown, total: more ? `${formatNumber(total)}+` : formatNumber(total) })
+    ? t("shell.palette.foundSome", "Find ({shown} of {total}; type more to narrow them down)", {
+        shown,
+        total: more ? `${formatNumber(total)}+` : formatNumber(total),
+      })
     : t("shell.palette.find", "Find");
 
 // What a key shows of itself: its start, and nothing after it. A whole key pasted here never leaves the browser.
-const shownStart = (query: string): string => query.replace(/^(sk-kso-(?:org-)?[A-Za-z0-9]{6}).*$/, "$1");
+const shownStart = (query: string): string => query.replace(/^(sk-kso-(?:org-)?[A-Za-z0-9]{6})[A-Za-z0-9].*$/, "$1");
 
 /** The project's keys a word finds: among the first ones at once, and from the server where there are more than those. */
 function useFoundKeys(org: string, project: string, query: string, enabled: boolean): { found: KeyView[]; more: boolean; loading: boolean } {
@@ -161,13 +164,13 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
         onSelect: go(projectPath(org, p.id)),
       })),
     keys.found.map((k) => ({
-        id: `find:key:${k.id}`,
-        label: k.name,
-        icon: icons.key,
-        hint: recentHint("key"),
-        keywords: [query],
-        onSelect: go(`${base}/keys?key=${k.id}`),
-      })),
+      id: `find:key:${k.id}`,
+      label: k.name,
+      icon: icons.key,
+      hint: recentHint("key"),
+      keywords: [query],
+      onSelect: go(`${base}/keys?key=${k.id}`),
+    })),
     (models.data ?? [])
       .filter((m) => has(m.model_id, m.effective.display_name))
       .map((m) => ({
