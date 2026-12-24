@@ -39,12 +39,10 @@ private struct ProblemView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Image(systemName: problem.symbol)
-                .font(.system(size: 28, weight: .regular))
-                .symbolRenderingMode(.hierarchical)
+            Image(problem.icon)
                 .foregroundStyle(.secondary)
-                .frame(width: 72, height: 72)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.primary.opacity(0.06)))
+                .frame(width: 56, height: 56)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(0.06)))
                 .accessibilityHidden(true)
             Text(problem.title(host: host))
                 .font(.system(size: 24, weight: .semibold))

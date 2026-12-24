@@ -28,6 +28,13 @@ function OpenedFromOutside() {
   );
 }
 
+const QUESTION = {
+  title: "Close without saving?",
+  description: "What you entered here is lost.",
+  confirmLabel: "Close without saving",
+  cancelLabel: "Go back",
+};
+
 describe("Dialog", () => {
   it("opens from its trigger, closes with Escape and returns focus", async () => {
     render(
@@ -44,6 +51,60 @@ describe("Dialog", () => {
     await frames();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+  it("asks before Escape or the close circle loses what was entered, and lets Cancel close at once", async () => {
+    const onOpenChange = vi.fn();
+    const dialog = (unsaved: boolean) => (
+      <Dialog
+        open
+        onOpenChange={onOpenChange}
+        unsaved={unsaved ? QUESTION : undefined}
+        title="Edit role"
+        footer={
+          <Dialog.Close>
+            <Button>Cancel</Button>
+          </Dialog.Close>
+        }
+      >
+        <input aria-label="Name" />
+      </Dialog>
+    );
+    const { rerender } = render(dialog(true));
+    await frames();
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    expect(screen.getByRole("alertdialog", { name: "Close without saving?" })).toHaveAccessibleDescription("What you entered here is lost.");
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+    await frames();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
+    rerender(dialog(false));
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledTimes(3);
+  });
+  it("closes a dialog that keeps its own state once the question is answered", async () => {
+    render(
+      <Dialog defaultOpen unsaved={QUESTION} title="Edit role">
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await frames();
+    await userEvent.keyboard("{Escape}");
+    await frames();
+    await userEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    await frames();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   it("opens on its first field", async () => {
     render(

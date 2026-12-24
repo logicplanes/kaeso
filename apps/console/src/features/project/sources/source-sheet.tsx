@@ -39,6 +39,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { useSession } from "~/auth/session";
 import { compareNames } from "~/format/collate";
+import { leaveUnsaved, useShownOnce, useUnsaved } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { SheetLinks } from "~/kaeso/sheet-links";
@@ -46,7 +47,7 @@ import { dayLabel } from "~/format/period";
 import { toast } from "~/shell/toast";
 import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
-import { KEY_PLACEHOLDER, setupSnippets } from "./setup";
+import { KEY_PLACEHOLDER, setupSnippets, sourceKeyQuestion } from "./setup";
 
 const sourcesKey = (org: string, project: string) => ["orgs", org, "projects", project, "sources"];
 
@@ -67,6 +68,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
   const partyName = usePartyName(org, project);
   const session = useSession();
   const [name, setName] = useState<string | null>(null);
+  const unsaved = useUnsaved(name !== null && !!source.data && name.trim() !== source.data.name, "source");
   const [rotating, setRotating] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const update = useApiMutation({
@@ -93,8 +95,11 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
   });
 
   if (source.isPending) return <Skeleton announce shape="fields" />;
-  if (source.isError) {
-    return isApiError(source.error) && source.error.type === "not_found" ? (
+  const s = source.data;
+  const gone = isApiError(source.error) && source.error.type === "not_found";
+  // A failed reload keeps what is here: a new key may be on the screen, and it is shown only once.
+  if (!s || gone) {
+    return gone ? (
       <Empty
         size="md"
         icon={icons.source}
@@ -105,7 +110,6 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
       <LoadFailed size="md" query={source} title={t("project.sources.loadFailed", "Couldn't load this source.")} />
     );
   }
-  const s = source.data;
   const archived = !!s.archived_at;
   const canManage = rights.has("sources.manage") && !archived;
   const readOnly = archived ? t("project.sources.archivedReadOnly", "Archived sources can't change") : canManage ? undefined : needs("sources.manage");
@@ -130,6 +134,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
 
   return (
     <div className="flex flex-col gap-24">
+      {unsaved.confirm}
       {archived && s.archived_at && (
         <Banner tone="neutral">
           {t("project.sources.archivedOn", "Archived {date}. Its key no longer works; its requests stay.", { date: formatDate(s.archived_at) })}
@@ -360,6 +365,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
 
 function RotateDialog({ org, project, source, onClose }: { org: string; project: string; source: ExternalSourceView; onClose: () => void }) {
   const [secret, setSecret] = useState<string | null>(null);
+  const once = useShownOnce(!!secret, onClose, sourceKeyQuestion());
   const rotate = useApiMutation({
     mutationFn: async () =>
       data(
@@ -371,40 +377,44 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
     onSuccess: (c) => setSecret(c.key),
   });
   return (
-    <StepDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={t("project.sources.rotateTitle", "Give {name} a new key?", { name: source.name })}
-      submitLabel={t("project.sources.rotate", "Give it a new key")}
-      submitting={rotate.isPending}
-      onSubmit={() => rotate.mutate()}
-      result={
-        secret
-          ? {
-              size: "lg",
-              title: t("project.sources.rotated", "New key for {name}", { name: source.name }),
-              description: t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client."),
-              footer: <Button onClick={onClose}>{common.finish()}</Button>,
-              content: (
-                <SecretReveal
-                  secret={secret}
-                  name={source.name}
-                  baseUrl={instanceOrigin()}
-                  snippets={setupSnippets({ kind: source.kind, ingestUrl: source.ingest_url, secret, content: source.content })}
-                />
-              ),
-            }
-          : undefined
-      }
-      steps={[
-        {
-          id: "confirm",
-          title: t("project.sources.rotateConfirm", "Replace the key"),
-          description: t("project.sources.rotateConfirmHint", "The old key stops at once; events the client sends with it are refused until you update it."),
-          content: <Text tone="secondary">{t("project.sources.rotateNote", "Its logged requests and settings stay as they are.")}</Text>,
-        },
-      ]}
-    />
+    <>
+      <StepDialog
+        open
+        onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
+        title={t("project.sources.rotateTitle", "Give {name} a new key?", { name: source.name })}
+        submitLabel={t("project.sources.rotate", "Give it a new key")}
+        submitting={rotate.isPending}
+        onSubmit={() => rotate.mutate()}
+        result={
+          secret
+            ? {
+                size: "lg",
+                title: t("project.sources.rotated", "New key for {name}", { name: source.name }),
+                description: t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client."),
+                footer: <Button onClick={once.done}>{common.finish()}</Button>,
+                content: (
+                  <SecretReveal
+                    secret={secret}
+                    name={source.name}
+                    baseUrl={instanceOrigin()}
+                    onCopied={once.onCopied}
+                    snippets={setupSnippets({ kind: source.kind, ingestUrl: source.ingest_url, secret, content: source.content })}
+                  />
+                ),
+              }
+            : undefined
+        }
+        steps={[
+          {
+            id: "confirm",
+            title: t("project.sources.rotateConfirm", "Replace the key"),
+            description: t("project.sources.rotateConfirmHint", "The old key stops at once; events the client sends with it are refused until you update it."),
+            content: <Text tone="secondary">{t("project.sources.rotateNote", "Its logged requests and settings stay as they are.")}</Text>,
+          },
+        ]}
+      />
+      {once.confirm}
+    </>
   );
 }
 
@@ -433,7 +443,7 @@ function ArchiveDialog({
     invalidates: [sourcesKey(org, project)],
     onSuccess: () => {
       toast(t("project.sources.archived", "Source archived"));
-      onArchived();
+      leaveUnsaved(onArchived);
     },
   });
   return (

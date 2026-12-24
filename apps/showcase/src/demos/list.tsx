@@ -288,6 +288,34 @@ export function States() {
           </InsetContent>
         </div>
       </StateSection>
+      <StateSection title="Comfortable: people, with a picture">
+        <div className="w-560">
+          <InsetContent>
+            <List
+              aria-label="Members"
+              density="comfortable"
+              items={[
+                {
+                  id: "mb_1",
+                  title: "Ada Okafor",
+                  subtitle: "ada@example.com",
+                  leading: <Avatar name="Ada Okafor" size={32} decorative />,
+                  meta: <Badge>Owner</Badge>,
+                  date: "16 Jul 2026",
+                },
+                {
+                  id: "mb_2",
+                  title: "Lin Park",
+                  subtitle: "lin@example.com",
+                  leading: <Avatar name="Lin Park" size={32} decorative />,
+                  meta: <Badge>Developer</Badge>,
+                  date: "5 Aug 2026",
+                },
+              ]}
+            />
+          </InsetContent>
+        </div>
+      </StateSection>
       <StateSection title="In a card: a long badge gives way to the title">
         <Column>
           <List

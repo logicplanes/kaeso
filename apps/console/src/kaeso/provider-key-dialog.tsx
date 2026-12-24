@@ -19,6 +19,7 @@ import { isApiError } from "~/api/errors";
 import type { AccountAttempt, AccountPending, AccountSignInView, CredentialView, ProviderView, ServiceAccountSignInView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { tRich } from "~/i18n/rich";
 import { toast } from "~/shell/toast";
 import { openBlankTab } from "./blank-tab";
@@ -112,6 +113,7 @@ export function ProviderKeyDialog({
   const [accountId, setAccountId] = useState("");
   const [gatewayId, setGatewayId] = useState("");
   const [endpoint, setEndpoint] = useState("");
+  const unsaved = useEdited([name, secret, aws, principal, accountId, gatewayId, endpoint]);
   const [attempt, setAttempt] = useState<AccountAttempt | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [callback, setCallback] = useState("");
@@ -789,6 +791,7 @@ export function ProviderKeyDialog({
       size={replace ? "sm" : "md"}
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       title={
         replace && signingIn
           ? t("kaeso.providerKey.signInAgainTitle", "Sign in again to {provider} · {name}", { provider: label, name: replace.name })

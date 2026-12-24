@@ -129,7 +129,7 @@ function NameRow({ org, name, canUpdate }: { org: string; name: string; canUpdat
       description={t("org.general.nameHint", "Shown to members and in emails.")}
       control={
         <div className="flex min-w-0 items-center gap-8">
-          <div className="w-240 min-w-0">
+          <div className="w-full min-w-0 sm:w-240">
             <Input
               aria-label={t("org.general.name", "Organization name")}
               size="sm"
@@ -210,7 +210,7 @@ function LimitsZoneRow({ org, zone, canUpdate }: { org: string; zone: string | n
       description={t("org.general.limitsZoneHint", "Daily, weekly and monthly limits start over in it.")}
       control={
         canUpdate ? (
-          <div className="w-240">
+          <div className="w-full sm:w-240">
             <Combobox
               aria-label={t("org.general.limitsZone", "Time zone for limits")}
               size="sm"

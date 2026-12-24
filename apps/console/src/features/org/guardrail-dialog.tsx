@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  AlertDialog,
   Button,
   Checkbox,
   CheckboxGroup,
@@ -19,6 +18,7 @@ import type { GuardrailKind, GuardrailOnError, GuardrailPhase, GuardrailStreams,
 import { guardrailsKey } from "~/api/queries/guardrails";
 import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
+import { useEdited, useShownOnce } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
@@ -165,6 +165,7 @@ export function GuardrailDialog({ org, guardrail, onClose }: { org: string; guar
 
 function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void }) {
   const [draft, setDraft] = useState(draftOf());
+  const unsaved = useEdited(draft);
   const [created, setCreated] = useState<GuardrailWithSecret | null>(null);
   const set = (d: Partial<Draft>) => setDraft((x) => ({ ...x, ...d }));
   const create = useApiMutation({
@@ -190,6 +191,7 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
     <>
       <StepDialog
         open
+        unsaved={unsaved}
         size="md"
         onOpenChange={(o) => !o && (created ? reveal.done() : onClose())}
         result={reveal.result}
@@ -265,6 +267,7 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
 
 function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardrail: GuardrailView; onClose: () => void }) {
   const [draft, setDraft] = useState(draftOf(guardrail));
+  const unsaved = useEdited(draft);
   const set = (d: Partial<Draft>) => setDraft((x) => ({ ...x, ...d }));
   const save = useApiMutation({
     mutationFn: async () =>
@@ -293,6 +296,7 @@ function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardra
   return (
     <Dialog
       open
+      unsaved={unsaved}
       busy={save.isPending}
       onOpenChange={(o) => !o && onClose()}
       title={t("org.guardrails.editTitle", "Edit {name}", { name: guardrail.name })}
@@ -331,9 +335,10 @@ function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardra
 }
 
 function useSecretReveal(created: GuardrailWithSecret | null, rotated: boolean, onDone: () => void) {
-  const [copied, setCopied] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const done = () => (copied ? onDone() : setConfirm(true));
+  const once = useShownOnce(!!created, onDone, {
+    title: t("org.guardrails.copiedConfirm", "Did you copy the secret?"),
+    description: t("org.guardrails.copiedConfirmHint", "It can't be shown again; without it, give the guardrail a new one."),
+  });
   const result: StepDialogResult | undefined = created
     ? {
         size: "lg",
@@ -341,33 +346,16 @@ function useSecretReveal(created: GuardrailWithSecret | null, rotated: boolean, 
         description: t("org.guardrails.secretHint", "Copy the signing secret for {name} now; your service checks requests with it.", {
           name: created.guardrail.name,
         }),
-        footer: <Button onClick={done}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.finish()}</Button>,
         content: (
-          <SecretReveal
-            secret={String(created.secret)}
-            name={created.guardrail.name}
-            baseUrl={instanceOrigin()}
-            snippets={false}
-            onCopied={() => setCopied(true)}
-          />
+          <SecretReveal secret={String(created.secret)} name={created.guardrail.name} baseUrl={instanceOrigin()} snippets={false} onCopied={once.onCopied} />
         ),
       }
     : undefined;
   return {
     result,
-    done,
-    confirm: (
-      <AlertDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        tone="warning"
-        title={t("org.guardrails.copiedConfirm", "Did you copy the secret?")}
-        description={t("org.guardrails.copiedConfirmHint", "It can't be shown again; without it, give the guardrail a new one.")}
-        confirmLabel={t("org.platformKeys.closeWithoutCopying", "Close without copying")}
-        cancelLabel={t("org.platformKeys.goBack", "Go back")}
-        onConfirm={onDone}
-      />
-    ),
+    done: once.done,
+    confirm: once.confirm,
   };
 }
 

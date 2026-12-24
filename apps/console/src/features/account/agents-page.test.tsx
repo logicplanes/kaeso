@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { ORG, OTHER_PROJECT, PROJECT, signedIn } from "~/test/fixtures";
 import { AGENT, agentView, agents, grantable } from "~/test/fixtures/agents";
 import { apiError, noContent, on, page, requests } from "~/test/network";
@@ -155,6 +155,20 @@ describe("the agents tab", () => {
     expect(requests("PATCH", "me/agents/:agent"), "an Enter that confirms an input method's word doesn't save").toHaveLength(0);
     await user.type(name, "{Enter}");
     await waitFor(() => expect(requests("PATCH", "me/agents/:agent").map((r) => r.body)).toEqual([{ name: "Ops" }]));
+  });
+
+  it("lets go of a right the agent asked for without a question, and asks once a name was entered", async () => {
+    signedIn();
+    agentApi();
+    const { user, router } = await renderApp(`/settings/account/agents/${AGENT}?add=limits.manage&org=${ORG}&project=${PROJECT}`);
+    await user.click(within(await screen.findByRole("dialog", { name: "Customize Release helper" })).getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(() => router.navigate({ to: "/settings/account/agents" }));
+    expect(router.state.location.pathname).toBe("/settings/account/agents");
+    await act(() => router.navigate({ to: "/settings/account/agents/$agent", params: { agent: AGENT } }));
+    await user.type(await screen.findByRole("textbox", { name: "Name" }), " 2");
+    act(() => void router.navigate({ to: "/settings/account/agents" }));
+    expect(await screen.findByRole("alertdialog", { name: "Close without saving?" })).toBeInTheDocument();
   });
 
   it("adds the right an agent asked for once the person saves", async () => {

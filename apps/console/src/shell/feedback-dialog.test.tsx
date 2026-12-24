@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { ORG, signedIn, whoAmI } from "~/test/fixtures";
 import { feedbackInfo, instanceFeedback, updates } from "~/test/fixtures/instance-account";
 import { apiError, on, page, requests } from "~/test/network";
@@ -140,6 +140,17 @@ describe("the feedback dialog", () => {
     expect(requests("POST", "me/feedback")).toHaveLength(0);
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send feedback" })).not.toBeInTheDocument());
+  });
+
+  it("keeps what was written when Escape closes it, until it is sent", async () => {
+    signedIn({ session: whoAmI({ feedback: true }) });
+    on("GET", "me/feedback", feedbackInfo());
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByRole("textbox", { name: "Message" }), "The chart is empty");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send feedback" })).not.toBeInTheDocument());
+    act(openFeedback);
+    expect(await screen.findByRole("textbox", { name: "Message" })).toHaveValue("The chart is empty");
   });
 
   it("opens when it was asked for before the shell's listeners loaded", async () => {

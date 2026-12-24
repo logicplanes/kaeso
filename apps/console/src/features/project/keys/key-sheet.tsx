@@ -40,6 +40,7 @@ import { useProjectRights } from "~/auth/rights";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
+import { leaveUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
@@ -130,8 +131,11 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
       }),
   });
   if (key.isPending) return <Skeleton announce shape="fields" />;
-  if (key.isError) {
-    return isApiError(key.error) && key.error.type === "not_found" ? (
+  const k = key.data;
+  const gone = isApiError(key.error) && key.error.type === "not_found";
+  // A failed reload keeps what is here: a new key may be on the screen, and it is shown only once.
+  if (!k || gone) {
+    return gone ? (
       <Empty
         size="md"
         icon={icons.key}
@@ -142,7 +146,6 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
       <LoadFailed size="md" query={key} title={t("keys.loadFailed", "Couldn't load this key.")} />
     );
   }
-  const k = key.data;
   const forAccount = k.principal.kind === "service_account";
   const rotatable = (own || forAccount) && !k.replaced_by;
   const manageRight = forAccount ? "keys.all.manage" : rights.has("keys.all.manage") ? null : "keys.own.manage";
@@ -298,7 +301,7 @@ function ArchiveKeyDialog({
     ],
     onSuccess: () => {
       toast(t("keys.archived", "Key archived"));
-      onArchived();
+      leaveUnsaved(onArchived);
     },
   });
   return (

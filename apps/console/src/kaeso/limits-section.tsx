@@ -15,6 +15,7 @@ import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
 import { alertMarks } from "~/format/alert-marks";
 import { limitAmount, limitUse, type LimitFigureText } from "~/format/limit-use";
 import { locale, t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { parentConflict, parentFilters, type ParentLimit } from "./limit-checks";
 import { LimitFigure } from "./limit-figure";
 import { useOrgCurrency } from "./org-money";
@@ -266,6 +267,7 @@ export function EditLimitDialog({
   const models = scopeModels(catalogue.data ?? []);
   const currency = useOrgCurrency(org);
   const [editing, setEditing] = useState<LimitDraft>(() => draftOf(limit));
+  const unsaved = useEdited(editing);
   const update = useApiMutation({
     mutationFn: async (d: LimitDraft) =>
       data(
@@ -294,6 +296,7 @@ export function EditLimitDialog({
       busy={update.isPending}
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       size="sm"
       title={t("kaeso.limits.edit", "Edit limit")}
       description={t("kaeso.limits.editHint", "The {limit}; to change its kind or period, remove it and add another.", {

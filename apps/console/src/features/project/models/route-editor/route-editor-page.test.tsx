@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ORG, PROJECT, USER, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, apiKey, catalogueModel, modelRoute, modelsApi, projectData, projectMember, projectPath } from "~/test/fixtures/project";
@@ -366,6 +366,28 @@ describe("RouteEditorPage", () => {
     await renderApp(projectPath("models/aliases/al_fast"));
     expect(await screen.findByRole("heading", { name: "fast" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "See its requests" })).not.toBeInTheDocument();
+  });
+
+  it("on a phone, doesn't repeat the alias in the rows of its own audit log", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    setUp();
+    const actor = { kind: "user", id: USER };
+    on("GET", AUDIT, page([{ id: "evt_1", at: "2026-11-01T10:00:00Z", action: "alias.update", actor, ip: null, target_kind: "alias", target_id: "al_fast" }]));
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+    await user.click(await screen.findByRole("tab", { name: "Audit log" }));
+    const log = await screen.findByRole("grid", { name: "Audit log" });
+    expect(await within(log).findByText("Alias changed")).toBeInTheDocument();
+    expect(log).not.toHaveTextContent("al_fast");
   });
 
   it("shows the alias's own audit log and restores a version from an event", async () => {
