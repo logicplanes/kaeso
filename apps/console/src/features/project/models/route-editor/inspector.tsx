@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Banner,
@@ -25,8 +24,10 @@ import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { RouteFailure, RouteFeature, RouteFormat, RouteRule, TraceRanking } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
+import { useModelApiOrigin } from "~/auth/addresses";
 import { dialectLabel } from "~/format/labels";
 import { t } from "~/i18n";
+import { CodeText } from "~/kaeso/code-text";
 import { tRich } from "~/i18n/rich";
 import {
   BEST_BY,
@@ -897,7 +898,7 @@ export function AliasPanel({
   templates?: { value: Template | null; onPick: (template: Template) => void } | undefined;
 }) {
   const shown = name.trim() || t("models.alias.nameExample", "fast");
-  const base = useMemo(() => `${window.location.origin}/v1`, []);
+  const base = `${useModelApiOrigin()}/v1`;
   const tabs = [
     {
       label: SNIPPETS.curl,
@@ -931,7 +932,7 @@ export function AliasPanel({
       />
       {shadows && name.trim() && (
         <Banner tone="warning">
-          {t("models.alias.shadows", "Apps that send `{name}` get this alias, not the model with the same name.", { name: name.trim() })}
+          <CodeText text={t("models.alias.shadows", "Apps that send `{name}` get this alias, not the model with the same name.", { name: name.trim() })} />
         </Banner>
       )}
       {templates && (

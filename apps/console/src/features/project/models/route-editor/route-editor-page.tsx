@@ -586,6 +586,7 @@ function Editor({
     <>
       <PageHeader
         start={<Start org={org} project={project} />}
+        wideTabs
         title={saved?.name ?? (doc.name.trim() || t("models.route.newAlias", "New alias"))}
         tabs={
           <Tabs variant="pill" value={tab} onValueChange={(v) => setTab(v === "audit" || v === "test" ? v : "editor")}>

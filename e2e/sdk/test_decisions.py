@@ -80,7 +80,7 @@ def test_google_genai_decides_through_gemini_decisions(gd: genai.Client, model):
 
 def test_each_sdk_reads_kaesos_refusals_in_its_own_format(oa, ts, gd):
     with pytest.raises(openai.BadRequestError) as refused:
-        oa.decisions.create(model="gpt-4o", input=STATE, questions=[{"type": "predicate", "instructions": "A refund?"}])
+        oa.decisions.create(model="gpt-5.6-luna", input=STATE, questions=[{"type": "predicate", "instructions": "A refund?"}])
     assert "generation model" in refused.value.message
     with pytest.raises(TypeSafeAPIError) as refused:
         ts.system_one(STATE, {"where": {"type": "box", "instructions": "the receipt"}}, model="gpt-6-luna")

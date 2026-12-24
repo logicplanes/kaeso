@@ -28,9 +28,31 @@ services:
           :*|http://*|*:80) : > /site/tls.caddy ;;
           *) printf 'tls {\n\tcurves x25519mlkem768 x25519 secp256r1 secp384r1\n}\n' > /site/tls.caddy ;;
         esac
+        # The model API's own site, on the port and with the TLS of KAESO_DOMAIN: what Docker
+        # publishes and a proxy in front may give KAESO_API_URL another.
+        host() { printf %s "$$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]' | sed -E 's#^[a-z]+://##; s#/$$##; s#:[0-9]*$$##; s#\.$$##'; }
+        first="$${KAESO_DOMAIN%%,*}"
+        api="$$(host "$$KAESO_API_URL")"
+        : > /site/api.caddy
+        if [ -n "$$api" ] && [ "$$api" != "$$(host "$${KAESO_PUBLIC_URL:-$$first}")" ]; then
+          case "$$api" in
+            *[!a-z0-9._-]*) echo "KAESO_API_URL must be an address such as https://llm.example.com, other letters in their xn-- form, not $$KAESO_API_URL" >&2; exit 1 ;;
+          esac
+          for name in $$(printf %s "$$KAESO_DOMAIN" | tr , ' '); do
+            [ "$$(host "$$name")" != "$$api" ] || { echo "Take $$api out of KAESO_DOMAIN: Kaeso serves KAESO_API_URL by itself" >&2; exit 1; }
+          done
+          port="$$(printf %s "$$first" | sed -nE 's#.*:([0-9]+)$$#\1#p')"
+          # A site for plain HTTP may serve every name, the hostname with its final dot too, which
+          # Caddy takes for another one.
+          site="https://$$api$${port:+:$$port}"
+          [ -s /site/tls.caddy ] || site="http://$$api$${port:+:$$port}, http://$$api.$${port:+:$$port}"
+          printf '%s {\n\timport model-api\n}\n' "$$site" > /site/api.caddy
+        fi
         exec chown -R 65532:65532 /data /config
     environment:
       KAESO_DOMAIN: ${KAESO_DOMAIN:?set KAESO_DOMAIN in .env}
+      KAESO_PUBLIC_URL: ${KAESO_PUBLIC_URL:-}
+      KAESO_API_URL: ${KAESO_API_URL:-}
     configs:
       - source: caddyfile
         target: /site/Caddyfile
@@ -57,6 +79,8 @@ services:
     command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
     environment:
       KAESO_DOMAIN: ${KAESO_DOMAIN:?set KAESO_DOMAIN in .env}
+      # Caddy reads it from the site caddy-init writes; here, a change of it starts Caddy again.
+      KAESO_API_URL: ${KAESO_API_URL:-}
       XDG_DATA_HOME: /data
       XDG_CONFIG_HOME: /config
     ports:
@@ -100,6 +124,8 @@ services:
     logging: *logging
     environment:
       KAESO_PUBLIC_URL: ${KAESO_PUBLIC_URL:-https://${KAESO_DOMAIN:?set KAESO_DOMAIN in .env}}
+      KAESO_API_URL: ${KAESO_API_URL:-}
+      KAESO_PUBLIC_URL_SERVES_API: ${KAESO_PUBLIC_URL_SERVES_API:-}
       KAESO_POSTGRES_URL: postgres://kaeso:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/kaeso
       KAESO_CLICKHOUSE_URL: ${KAESO_CLICKHOUSE_URL-http://kaeso:${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in .env}@clickhouse:8123}
       KAESO_VALKEY_URL: redis://:${VALKEY_PASSWORD:?set VALKEY_PASSWORD in .env}@valkey:6379
@@ -387,49 +413,24 @@ configs:
       	admin off
       }
 
-      {$$KAESO_DOMAIN} {
-      	import tls*.caddy
-      	header {
-      		Strict-Transport-Security "max-age=31536000"
-      		-Server
-      	}
-      	@updating file {
-      		root /srv/maintenance
-      		try_files /active
-      	}
-      	@api path /v1/* /v1beta/* /v2/* /platform/* /mcp /mcp/* /oauth/* /ingest/* /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
-      	route {
-      		handle /kaeso-maintenance.json {
-      			header Cache-Control "no-store"
-      			header X-Robots-Tag "noindex, nofollow"
-      			header Content-Type "application/json"
-      			root * /srv/maintenance
-      			rewrite * /active
-      			file_server
+      (gateway) {
+      	reverse_proxy {
+      		dynamic a {
+      			name gateway
+      			port 8080
+      			refresh 1s
       		}
-      		handle @updating {
-      			error 503
-      		}
-      		handle @api {
-      			reverse_proxy {
-      				dynamic a {
-      					name gateway
-      					port 8080
-      					refresh 1s
-      				}
-      				lb_policy least_conn
-      				fail_duration 5s
-      				flush_interval -1
-      				transport http {
-      					keepalive 25s
-      					keepalive_idle_conns_per_host 512
-      				}
-      			}
-      		}
-      		handle {
-      			reverse_proxy console:3000
+      		lb_policy least_conn
+      		fail_duration 5s
+      		flush_interval -1
+      		transport http {
+      			keepalive 25s
+      			keepalive_idle_conns_per_host 512
       		}
       	}
+      }
+
+      (unavailable) {
       	handle_errors 502 503 504 {
       		header {
       			Strict-Transport-Security "max-age=31536000"
@@ -488,6 +489,71 @@ configs:
       		}
       	}
       }
+
+      # The whole site of the model API's own hostname, which api.caddy adds with KAESO_API_URL.
+      (model-api) {
+      	import tls*.caddy
+      	header {
+      		Strict-Transport-Security "max-age=31536000"
+      		-Server
+      	}
+      	@updating file {
+      		root /srv/maintenance
+      		try_files /active
+      	}
+      	@model_api path /v1 /v1/* /v1beta /v1beta/* /v2 /v2/*
+      	route {
+      		handle @model_api {
+      			handle @updating {
+      				error 503
+      			}
+      			handle {
+      				import gateway
+      			}
+      		}
+      		handle {
+      			header Content-Type "application/json"
+      			header X-Robots-Tag "noindex, nofollow"
+      			respond `{"error":{"type":"not_found","message":"This address serves only the model API."}}` 404
+      		}
+      	}
+      	import unavailable
+      }
+
+      {$$KAESO_DOMAIN} {
+      	import tls*.caddy
+      	header {
+      		Strict-Transport-Security "max-age=31536000"
+      		-Server
+      	}
+      	@updating file {
+      		root /srv/maintenance
+      		try_files /active
+      	}
+      	@api path /v1/* /v1beta/* /v2/* /platform/* /mcp /mcp/* /oauth/* /ingest/* /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+      	route {
+      		handle /kaeso-maintenance.json {
+      			header Cache-Control "no-store"
+      			header X-Robots-Tag "noindex, nofollow"
+      			header Content-Type "application/json"
+      			root * /srv/maintenance
+      			rewrite * /active
+      			file_server
+      		}
+      		handle @updating {
+      			error 503
+      		}
+      		handle @api {
+      			import gateway
+      		}
+      		handle {
+      			reverse_proxy console:3000
+      		}
+      	}
+      	import unavailable
+      }
+
+      import api*.caddy
 
       http://127.0.0.1:2080 {
       	bind 127.0.0.1

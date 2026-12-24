@@ -70,6 +70,22 @@ async fn same_provider_calls_send_the_credential_and_only_kpp_output() {
     assert_eq!(sent.json()["store"], false);
 }
 
+// Every test that calls a built-in model relies on it (`common::kpmr::snapshot`).
+#[tokio::test]
+async fn the_models_of_the_tests_answer_after_their_providers_have_shut_them_down() {
+    let env = env().await;
+    env.app.clock.advance(time::Duration::days(3 * 365));
+    let a = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(chat("gpt-4o", "Hello")),
+    )
+    .await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.text());
+}
+
 #[tokio::test]
 async fn an_anthropic_end_user_id_longer_than_openai_takes_reaches_it_hashed() {
     use sha2::{Digest, Sha256};

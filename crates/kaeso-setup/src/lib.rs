@@ -92,7 +92,10 @@ pub enum Scope {
 
 #[derive(Clone, Debug)]
 pub struct Target {
+    // Where the tool sends its requests: the address of the instance's model API.
     pub origin: String,
+    // The instance's other addresses, which an earlier setup or the person may have written.
+    pub other_origins: Vec<String>,
     pub key_command: Vec<String>,
     pub headers_program: String,
     // The command Claude Code runs for its status line, as program and arguments; empty for
@@ -104,6 +107,19 @@ pub struct Target {
     pub models: Vec<Model>,
     pub default_model: Option<String>,
     pub web_search: bool,
+}
+
+impl Target {
+    pub(crate) fn origins(&self) -> Vec<&str> {
+        std::iter::once(&self.origin)
+            .chain(&self.other_origins)
+            .map(String::as_str)
+            .collect()
+    }
+
+    pub(crate) fn is_already_at(&self, address: &str) -> bool {
+        self.origins().contains(&address.trim_end_matches('/'))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -177,11 +193,13 @@ pub struct Plan {
     pub provider: Option<String>,
 }
 
-// Whether an address a tool has is this instance's, with or without `/v1` and a final slash.
-pub(crate) fn same_instance(address: &str, origin: &str) -> bool {
+// Whether an address a tool has is one of this instance's, with or without `/v1` and a final slash.
+pub(crate) fn same_instance(address: &str, origins: &[&str]) -> bool {
     let address = address.trim_end_matches('/');
     let address = address.strip_suffix("/v1").unwrap_or(address);
-    address.eq_ignore_ascii_case(origin.trim_end_matches('/'))
+    origins
+        .iter()
+        .any(|origin| address.eq_ignore_ascii_case(origin.trim_end_matches('/')))
 }
 
 // The key a tool that reads it from a file has there now: OpenCode's key file, Gemini CLI's

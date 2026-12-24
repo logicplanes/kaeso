@@ -33,6 +33,7 @@ import { fieldError } from "~/api/field-error";
 import type { ExternalSourceView, SourceUpdate } from "~/api/generated/types";
 import { serviceAccountsQuery } from "~/api/queries/members";
 import { sourceQuery } from "~/api/queries/sources";
+import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
@@ -388,7 +389,7 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
                 <SecretReveal
                   secret={secret}
                   name={source.name}
-                  baseUrl={window.location.origin}
+                  baseUrl={instanceOrigin()}
                   snippets={setupSnippets({ kind: source.kind, ingestUrl: source.ingest_url, secret, content: source.content })}
                 />
               ),
