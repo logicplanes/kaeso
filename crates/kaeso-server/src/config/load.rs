@@ -679,6 +679,7 @@ mod tests {
             "KAESO_UPDATER_URL",
             "KAESO_OTEL_ENDPOINT",
             "KAESO_PUBLIC_URL",
+            "KAESO_API_URL",
             "KAESO_PROVIDERS_OPENAI_BASE_URL",
         ] {
             let address = "https://mirror:pa/ss10777@mirror.example.com/";
