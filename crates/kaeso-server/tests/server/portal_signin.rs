@@ -378,6 +378,67 @@ async fn a_metadata_client_trimmed_after_its_document_was_read_still_signs_in() 
 }
 
 #[tokio::test]
+async fn the_cleanup_keeps_apps_that_are_signed_in_and_drops_the_rest_after_a_day() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options::default()).await;
+    let e = env(&s, &mock).await;
+    let cookie = &e.owner.cookie;
+    let mut portal = common::clients::portal(&e.app, cookie, &e.project).await;
+    let mut agent = common::clients::agent(&e.app, cookie, &e.owner.org_id).await;
+    let ended = common::clients::portal(&e.app, cookie, &e.project).await;
+    let grants = format!(
+        "/orgs/{}/projects/{}/portal-grants",
+        e.owner.org_id, e.project
+    );
+    let newest = e.app.get(&grants, cookie).await.body["data"][0]["id"].clone();
+    e.app
+        .call(
+            Method::DELETE,
+            &format!("{grants}/{}", newest.as_str().unwrap()),
+            None,
+            Some(cookie),
+        )
+        .await
+        .expect_status(StatusCode::NO_CONTENT);
+    common::clients::register(&e.app).await;
+    let cleanup = kaeso_server::jobs::all()
+        .into_iter()
+        .find(|j| j.name == "cleanup")
+        .unwrap();
+    let clean = async || {
+        kaeso_server::jobs::run_once(&e.app.state, cleanup)
+            .await
+            .unwrap();
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM agent_clients")
+            .fetch_one(&s.pg)
+            .await
+            .unwrap()
+    };
+
+    e.app.clock.advance(time::Duration::hours(23));
+    assert_eq!(
+        clean().await,
+        5,
+        "within a day, every app may still sign in"
+    );
+    for _ in 0..3 {
+        e.app.clock.advance(time::Duration::hours(26));
+        assert_eq!(clean().await, 2, "one portal sign-in and one agent");
+        portal.renew(&e.app).await;
+        agent.renew(&e.app).await;
+        assert_eq!(portal.ping(&e.app).await, StatusCode::OK);
+        assert_eq!(agent.ping(&e.app).await, StatusCode::OK);
+    }
+    assert!(ended.stopped(&e.app).await);
+    let expiring: Vec<String> =
+        sqlx::query_scalar("SELECT kind FROM portal_tokens WHERE expires_at IS NOT NULL")
+            .fetch_all(&s.pg)
+            .await
+            .unwrap();
+    assert_eq!(expiring, ["access"], "only the token in use is left");
+}
+
+#[tokio::test]
 async fn a_portal_token_request_without_redirect_uri_signs_in() {
     let s = TestServices::start().await;
     let mock = MockMcp::start(Options::default()).await;
