@@ -109,7 +109,7 @@
   "org.keyLifetime.noLimit": "Unbegrenzte Schlüssellaufzeit",
   "org.keyLifetime.saved": "Schlüssellaufzeit gespeichert",
   "org.keyLifetime.title": "Maximale Schlüssellaufzeit",
-  "org.keyLifetime.within": "Neue Schlüssel laufen nach höchstens {days} ab; Projekte dürfen kürzer wählen.",
+  "org.keyLifetime.within": "Neue Schlüssel gelten höchstens {days}; Projekte auch kürzer.",
   "org.logging.asReceived": "Wie empfangen",
   "org.logging.backupText": "Als Instanz-Admin bewahren Sie die Hauptschlüssel getrennt von Datenbank-Backups auf; {backups} erklärt, wie.",
   "org.logging.backupTitle": "Hauptschlüssel sichern",

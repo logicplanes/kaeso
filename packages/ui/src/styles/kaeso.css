@@ -1409,7 +1409,7 @@
     max-width: var(--container-settings);
   }
 }
-/* Deprecated, goes with 0.12.0: a settings section's heading beside its rows. The library's headings stand above them. */
+/* Deprecated, goes with the next minor release: a settings section's heading beside its rows. The library's headings stand above them. */
 @utility section-beside {
   @variant @settings-split {
     display: grid;
