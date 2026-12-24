@@ -7,6 +7,12 @@ import { TextProvider } from "~/i18n/text";
 import { Markdown, diagramMinWidth, tableAsEntries } from "./render";
 import { CODE_TAB_STORAGE_KEY, forgetCodeTab } from "./code-tab";
 
+function drawingOf(id: string): string {
+  const d = PROVIDER_MARKS[id]?.d;
+  if (!d) throw new Error(`no drawing for ${id}`);
+  return d;
+}
+
 const draw = (blocks: Block[]) => render(<Markdown blocks={blocks} />).container;
 
 describe("Markdown", () => {
@@ -32,17 +38,17 @@ describe("Markdown", () => {
         head: [text("Provider"), text("Key")],
         rows: [
           [link("Cartesia", "https://kpmr.kaeso.app/de/providers/cartesia"), link("Groq", "https://kpmr.kaeso.app/providers/groq")],
-          [link("Docker Model Runner", MODEL_SERVER_SITES["docker-model-runner"]!), text("none")],
+          [link("Docker Model Runner", MODEL_SERVER_SITES["docker-model-runner"] ?? ""), text("none")],
           [link("Example", "https://example.com"), text("none")],
         ],
       },
     ]);
-    const cells = [...c.querySelectorAll("tbody td:first-child")];
-    expect(cells[0]!.querySelector("[aria-hidden] path")).toHaveAttribute("d", PROVIDER_MARKS.cartesia!.d);
+    const cell = (row: number) => within(c).getAllByRole("row")[row + 1]?.firstElementChild as Element;
+    expect(cell(0).querySelector("[aria-hidden] path")).toHaveAttribute("d", drawingOf("cartesia"));
     // Docker's guidelines leave no room for its symbol in a table, so its row keeps the provider icon.
-    expect(cells[1]!.querySelectorAll("[aria-hidden] [role=img] svg")).toHaveLength(1);
-    expect(cells[1]!.querySelector(`path[d="${PROVIDER_MARKS["docker-model-runner"]!.d}"]`)).toBeNull();
-    expect(cells[2]!.querySelector("[role=img]")).toBeNull();
+    expect(cell(1).querySelectorAll("[aria-hidden] [role=img] svg")).toHaveLength(1);
+    expect(cell(1).querySelector(`path[d="${drawingOf("docker-model-runner")}"]`)).toBeNull();
+    expect(cell(2).querySelector("[role=img]")).toBeNull();
     expect(c.querySelectorAll("[role=img]")).toHaveLength(2);
     expect(screen.queryByRole("img")).toBeNull();
   });

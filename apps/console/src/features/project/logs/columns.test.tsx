@@ -12,6 +12,12 @@ import type { LiveRow } from "./running";
 const OPTIONAL = ["source", "request", "agent", "client", "alias", "formats", "cache", "fallbacks", "upstream"];
 const shown = COLUMNS.filter((c) => !OPTIONAL.includes(c));
 
+function drawingOf(id: string): string {
+  const d = PROVIDER_MARKS[id]?.d;
+  if (!d) throw new Error(`no drawing for ${id}`);
+  return d;
+}
+
 describe("logsLayout", () => {
   it("keeps the provider's name while the columns people compare fit, and its mark alone below that", () => {
     expect(logsLayout(0, false, true, shown)).toBe("wide");
@@ -62,7 +68,7 @@ describe("logColumns", () => {
   });
 
   it("shows the provider icon for a server that runs Docker Model Runner, never Docker's symbol, at every width", () => {
-    const symbol = PROVIDER_MARKS["docker-model-runner"]!.d!;
+    const symbol = drawingOf("docker-model-runner");
     for (const layout of ["wide", "medium", "narrow", "phone"] as const) {
       const { container } = render(
         <ProviderMarksProvider markOf={(id) => (id === "build-02" ? "docker-model-runner" : undefined)}>

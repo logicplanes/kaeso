@@ -8,6 +8,12 @@ import { apiKey, catalogueModel, externalSource, listed, projectData, projectMem
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
+function drawingOf(id: string): string {
+  const d = PROVIDER_MARKS[id]?.d;
+  if (!d) throw new Error(`no drawing for ${id}`);
+  return d;
+}
+
 const USAGE = "orgs/:org/projects/:project/usage";
 const PERIOD = "from=2026-10-01&to=2026-10-14";
 async function breakdown() {
@@ -105,19 +111,20 @@ describe("AnalyticsPage", () => {
     signedIn();
     projectData({ models: [catalogueModel({ provider: "build-02", model_id: "ai/gemma4" })] });
     const [first] = providers;
+    if (!first) throw new Error("the fixtures list providers");
     on("GET", "orgs/:org/providers", {
-      data: [...providers, { ...first!, id: "build-02", name: "Build server", custom: true, server: "docker_model_runner" }],
+      data: [...providers, { ...first, id: "build-02", name: "Build server", custom: true, server: "docker_model_runner" }],
     });
     usage({ model: [usageRow({ key: "build-02/ai/gemma4" })] });
     await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model`));
     const table = await breakdown();
     await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("ai/gemma4"));
     expect(
-      within(bodyRows(table)[0]!)
+      within(bodyRows(table)[0] as HTMLElement)
         .getByRole("img", { name: /Build server$/ })
         .querySelectorAll("svg"),
     ).toHaveLength(1);
-    expect(document.querySelector(`path[d="${PROVIDER_MARKS["docker-model-runner"]!.d}"]`)).toBeNull();
+    expect(document.querySelector(`path[d="${drawingOf("docker-model-runner")}"]`)).toBeNull();
   });
 
   it("widens the number columns for German headers and values", async () => {

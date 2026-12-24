@@ -9,6 +9,12 @@ import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { deleteConsequence, idFromName } from "./custom-providers";
 
+function drawingOf(id: string): string {
+  const d = PROVIDER_MARKS[id]?.d;
+  if (!d) throw new Error(`no drawing for ${id}`);
+  return d;
+}
+
 const PATH = `/orgs/${ORG}/providers?tab=custom`;
 const LIST = "orgs/:org/custom-providers";
 const ONE = "orgs/:org/custom-providers/:provider";
@@ -176,7 +182,7 @@ describe("custom providers", () => {
         { server: "xinference", name: "Xinference", port: 9997, path: "", detected: true, media: [] },
       ]),
     );
-    const symbols = () => document.querySelectorAll(`path[d="${PROVIDER_MARKS["docker-model-runner"]!.d}"]`);
+    const symbols = () => document.querySelectorAll(`path[d="${drawingOf("docker-model-runner")}"]`);
     const { user } = await renderApp(PATH);
     const row = (await within(await table()).findByText("Model Runner on build-02")).closest('[role="row"]') as HTMLElement;
     await waitFor(() => expect(row).toHaveTextContent("Docker Model Runner"));
