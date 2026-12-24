@@ -4,7 +4,7 @@ import { CellInset, DataTable, Dashboard, DashboardCell, Delta, Empty, ModelLabe
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
-import { previousPeriod } from "~/format/period";
+import { previousPeriod, shiftDay, utcDay } from "~/format/period";
 import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { ProjectPicture } from "~/kaeso/project-picture";
@@ -12,12 +12,15 @@ import { totalTokens } from "~/kaeso/tokens";
 import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
-import type { Overview } from "./data";
+import { useServiceAccounts, type Overview } from "./data";
 import { cacheHit, change, type Dimension } from "./metrics";
 import { formatShare, logsRange } from "./parts";
+import { serviceAccountName } from "~/features/project/keys/party";
 import { keyLogFilter } from "~/features/project/sources/names";
 
 const VALUE_MAX = 168;
+// How long the request log keeps a request unless told otherwise: older days have nothing to open.
+const LOG_DAYS = 90;
 const fit = (header: string, values: string[], min: number) => columnWidth(header, values, { min, max: VALUE_MAX });
 
 interface Entity {
@@ -191,24 +194,35 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
         : undefined;
   const openFailed = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key)}&failed=true` }) : open;
 
-  // What had requests before and has none now has no row in this period, though nothing changed more.
+  // What had requests before and has none now has no row in this period, though nothing changed more. Until this period's
+  // rows are in, or when they can't load, nobody knows what stopped.
   const listed = new Set(rows.map((r) => r.key));
-  const stopped = (prev.data ?? [])
-    .filter((r) => r.requests > 0 && !listed.has(r.key))
-    .map((r) => ({ key: r.key, name: nameOf(r), before: r.requests, delta: -r.requests }));
-  const openMover = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key, listed.has(key) ? o : before)}` }) : open;
-  const moved = [...entities.filter((e) => e.before !== undefined && e.delta !== 0), ...stopped];
+  const stopped = now.data && !now.isPlaceholderData ? (prev.data ?? []).filter((r) => r.requests > 0 && !listed.has(r.key)) : [];
+  const active = new Set(rows.filter((r) => r.requests > 0).map((r) => r.key));
+  const beforeLogged = before.to > shiftDay(utcDay(new Date()), -LOG_DAYS);
+  const openMover = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key, active.has(key) ? o : before)}` }) : open;
+  // Named after the cut to the few that show: a name can cost a request of its own.
+  const moved = [
+    ...entities.filter((e) => e.before !== undefined && e.delta !== 0).map((e) => ({ row: e.row, before: e.before, delta: e.delta })),
+    ...stopped.map((row) => ({ row, before: row.requests, delta: -row.requests })),
+  ]
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+    .slice(0, TOP);
+  const accountOf = (key: string) => (dim === "member" && !o.project && !listed.has(key) && key.startsWith("service_account:") ? key.slice(16) : undefined);
+  const accounts = useServiceAccounts(o.org, moved.flatMap((e) => accountOf(e.row.key) ?? []).sort(), dim === "member" && !o.project);
+  const movedName = (row: UsageRow) => {
+    const found = accounts.data?.find((a) => a.account.id === accountOf(row.key));
+    return found ? serviceAccountName(found.account.name) : nameOf(row);
+  };
   const mover = (e: (typeof moved)[number]): RankItem => ({
-    id: e.key,
-    label: label(e),
+    id: e.row.key,
+    label: label({ key: e.row.key, name: movedName(e.row) }),
     value: `${e.delta > 0 ? "+" : "−"}${formatNumber(Math.abs(e.delta))}`,
     secondary: e.before ? `${e.delta > 0 ? "↑" : "↓"}${formatPercent(Math.abs(e.delta) / e.before, 0)}` : t("kaeso.analytics.newInPeriod", "New"),
     share: Math.abs(e.delta),
+    opens: dim === "project" || active.has(e.row.key) || beforeLogged,
   });
-  const movers = [...moved]
-    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-    .slice(0, TOP)
-    .map(mover);
+  const movers = moved.map(mover);
   const ranked = (value: (e: Entity) => number, all: number, format: (e: Entity) => string): RankItem[] =>
     entities
       .filter((e) => value(e) > 0)
@@ -226,7 +240,10 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       secondary: t("kaeso.analytics.failedCount", "{errors} of {requests}", { errors: formatNumber(e.errors), requests: formatNumber(e.requests) }),
       share: e.errors / e.requests,
     }));
-  const loading = now.isPending || o.namesLoading;
+  // A project's member it doesn't list is looked up by id. Only the cards that show one wait for its name.
+  const unnamed = (row: UsageRow) => dim !== "member" || !o.project || nameOf(row).includes(row.key.split(":")[1] ?? "");
+  const loading = now.isPending || (o.namesLoading && rows.some(unnamed));
+  const moversLoading = prev.isPending || accounts.isLoading || (o.namesLoading && moved.some((e) => unnamed(e.row)));
 
   const cellProps = { busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
 
@@ -397,7 +414,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
             title={t("kaeso.analytics.movers", "Changed the most, {compare}", { compare: o.compare })}
             items={movers}
             onOpen={openMover}
-            loading={prev.isPending}
+            loading={moversLoading}
             failed={now.isError || prev.isError}
             onRetry={() => void (now.isError ? now : prev).refetch()}
             empty={t("kaeso.analytics.noneMoved", "Nothing changed")}

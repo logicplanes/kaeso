@@ -692,6 +692,39 @@ describe("the analytics views", () => {
     );
   });
 
+  it("names a service account that stopped among what changed the most", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", listed([member()]));
+    on("GET", "orgs/:org/projects/:project/service-accounts", ({ params }: { params: Record<string, string> }) =>
+      page(params.project === PROJECT ? [serviceAccount({ id: "sa_ci", name: "ci-runner" })] : []),
+    );
+    usage(ORG_USAGE, { member: [orgRow("user:usr_ada", { requests: 9 })] }, { member: [orgRow("service_account:sa_ci", { requests: 40 })] });
+    await renderApp(`/orgs/${ORG}/analytics/members?${PERIOD}`);
+    await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent(/ci-runner \(service account\).*↓100%.*−40/));
+  });
+
+  it("keeps a project's other cards while someone who stopped is looked up", async () => {
+    signedIn();
+    projectData();
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    const asked: string[] = [];
+    on("GET", "orgs/:org/members/:user", async ({ params }: { params: Record<string, string> }) => {
+      asked.push(params.user ?? "");
+      await answered;
+      return member({ user: { id: params.user ?? "", name: `Name of ${params.user}` } });
+    });
+    const strangers = Array.from({ length: 9 }, (_, i) => usageRow({ key: `user:usr_away${i}`, requests: 100 - i }));
+    usage(USAGE, { member: [usageRow({ key: "user:usr_ada", requests: 9 })] }, { member: strangers });
+    await renderApp(projectPath(`analytics/members?${PERIOD}`));
+    await waitFor(() => expect(asked).toHaveLength(5));
+    expect(cell("Share of requests")).toHaveTextContent(/Ada Okafor \(you\)100%9/);
+    expect(cell(/^Changed the most/)).not.toHaveTextContent("usr_away0");
+    answer();
+    await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent(/Name of usr_away0.*−100/));
+    expect(asked).toHaveLength(5);
+  });
+
   it("says when an organization's view doesn't exist", async () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/analytics/routes`);
@@ -900,6 +933,19 @@ describe("the analytics views", () => {
     fail = false;
     await user.click(within(place()).getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("row", { name: /gpt-5\.4-mini/ })).toBeInTheDocument();
+  });
+
+  it("doesn't call everything stopped when only this period couldn't load", async () => {
+    signedIn();
+    projectData();
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
+      query.get("from") === "2026-10-01"
+        ? apiError(500, "api_error", "ClickHouse is down.")
+        : { data: [usageRow({ key: "openai/gpt-5.4-mini", requests: 7 })] },
+    );
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await waitFor(() => expect(within(cell(/^Changed the most/)).getByRole("button", { name: "Try again" })).toBeInTheDocument());
+    expect(screen.queryByText(/100%/)).not.toBeInTheDocument();
   });
 
   it("doesn't say nothing changed when only the period before couldn't load", async () => {

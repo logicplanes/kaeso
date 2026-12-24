@@ -159,7 +159,7 @@ function General({
           control={
             <Field error={fieldError(rename.error, "name")}>
               <div className="flex min-w-0 items-center gap-8">
-                <div className="w-240 min-w-0">
+                <div className="w-full min-w-0 sm:w-240">
                   <Input
                     aria-label={t("project.settings.projectName", "Project name")}
                     size="sm"

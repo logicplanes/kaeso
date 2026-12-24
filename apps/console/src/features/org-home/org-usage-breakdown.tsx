@@ -228,12 +228,26 @@ export function OrgUsageBreakdown({
       {
         id: "errors",
         header: t("orgHome.errors", "Errors"),
-        size: fit(t("orgHome.errors", "Errors"), [errorsText(WIDEST_ERRORS), ...rows.map(errorsText)], ERRORS_WIDTH),
+        size: phone
+          ? fit(
+              t("orgHome.errors", "Errors"),
+              rows.map((r) => formatNumber(r.errors)),
+              NUMBER_WIDTH,
+            )
+          : fit(t("orgHome.errors", "Errors"), [errorsText(WIDEST_ERRORS), ...rows.map(errorsText)], ERRORS_WIDTH),
         priority: usagePriority("errors", metric, phone),
         tone: (r: UsageRow) => (notable(r) ? "danger" : undefined),
       },
       (r: UsageRow) => r.errors,
-      (_v, r) => <Errors errors={r.errors} requests={r.requests} />,
+      // A phone has room for the count alone; with the rate beside it the column would be the first to go.
+      (_v, r) =>
+        phone ? (
+          <Text tone="inherit" tabular>
+            {formatNumber(r.errors)}
+          </Text>
+        ) : (
+          <Errors errors={r.errors} requests={r.requests} />
+        ),
       { align: "end" },
     ),
     col.custom(
@@ -288,7 +302,11 @@ export function OrgUsageBreakdown({
         o={o}
         by={by}
         metric={metric}
-        onMetric={setMetric}
+        onMetric={(next) => {
+          setMetric(next);
+          // A phone's table swaps its count for the chosen one: it can't stay sorted by a column that left.
+          if (phone) setSorting([]);
+        }}
         rows={{
           data: ranked,
           label: rankLabel,

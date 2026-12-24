@@ -40,6 +40,37 @@ afterEach(() => {
 });
 
 describe("organization MCP servers", () => {
+  it("on a phone, shows each server's address, connection and tools in its row, which opens it", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }));
+    try {
+      signedIn();
+      serve([
+        mcpServer({ tools: { total: 12, changed: 1 } }),
+        mcpServer({ id: "mcp_github", name: "GitHub", status: "unreachable", tools: { total: 0, changed: 0 } }),
+      ]);
+      const { user } = await renderApp(PATH);
+      const x = await row("X");
+      expect(x).toHaveTextContent("mcp.x.example");
+      expect(x).toHaveTextContent("Connected as @kaesoapp");
+      expect(x).toHaveTextContent("1 changed");
+      expect(x).toHaveTextContent("12 tools");
+      const github = await row("GitHub");
+      expect(github).toHaveTextContent("Unreachable");
+      expect(github).not.toHaveTextContent("changed");
+      await user.click(within(x).getByText("X"));
+      expect(await sheet("X")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("lists each server with its connection, tools, projects and last check", async () => {
     signedIn();
     serve([

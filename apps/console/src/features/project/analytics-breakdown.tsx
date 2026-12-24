@@ -386,7 +386,11 @@ export function Breakdown({
         o={o}
         by={by}
         metric={metric}
-        onMetric={setMetric}
+        onMetric={(next) => {
+          setMetric(next);
+          // A phone's table swaps its count for the chosen one: it can't stay sorted by a column that left.
+          if (phone) setSorting([]);
+        }}
         rows={{ data: ranked, label: rankLabel, href: logs ? logHref : undefined, loading: waiting, failed, onRetry }}
       />
       <Section
