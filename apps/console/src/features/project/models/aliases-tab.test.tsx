@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ORG, OTHER_PROJECT, PROJECT, signedIn, without } from "~/test/fixtures";
-import { hoverReason, notifications } from "~/test/fixtures/org";
+import { notifications } from "~/test/fixtures/org";
 import type { AliasView } from "~/api/generated/types";
 import { alias, catalogueModel, modelRoute, modelsApi, projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
@@ -44,7 +44,8 @@ describe("AliasesTab", () => {
     const fast = await screen.findByRole("gridcell", { name: /^fast/ });
     expect(fast).toHaveTextContent("Claude Sonnet 4.5");
     const haiku = screen.getByRole("gridcell", { name: /^claude-haiku-4-5/ });
-    await hoverReason(user, within(haiku).getByText("Shadows a model"), "Apps that send `claude-haiku-4-5` get this alias, not the model with the same name.");
+    await user.hover(within(haiku).getByText("Shadows a model"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Apps that send claude-haiku-4-5 get this alias, not the model with the same name.");
   });
 
   it("warns about aliases whose names differ only in case, `_` or `-`", async () => {
@@ -58,16 +59,16 @@ describe("AliasesTab", () => {
     const { user } = await renderApp(projectPath("models?tab=aliases"));
 
     const opus = await screen.findByRole("gridcell", { name: /^opus-5\.5/ });
-    await hoverReason(
-      user,
-      within(opus).getByText("Name clash"),
-      "Apps that send a display name can't tell this alias from `Opus_5.5`; only case, `_` or `-` differ, so rename one.",
+    await user.hover(within(opus).getByText("Name clash"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Apps that send a display name can't tell this alias from Opus_5.5; only case, _ or - differ, so rename one.",
     );
+    await user.unhover(within(opus).getByText("Name clash"));
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
     const three = screen.getByRole("gridcell", { name: /^three/ });
-    await hoverReason(
-      user,
-      within(three).getByText("Name clash"),
-      "Apps that send a display name can't tell this alias from `Three` and `THREE`; only case, `_` or `-` differ, so rename one.",
+    await user.hover(within(three).getByText("Name clash"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Apps that send a display name can't tell this alias from Three and THREE; only case, _ or - differ, so rename one.",
     );
     expect(within(screen.getByRole("gridcell", { name: /^Opus_5\.5/ })).getByText("Name clash")).toBeInTheDocument();
   });
@@ -264,7 +265,7 @@ describe("AliasesTab", () => {
     await user.click(screen.getByRole("button", { name: "Actions for Opus_5.5" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias Opus_5.5?" });
-    expect(within(confirm).getByText("Requests for this name then reach `opus-5.5`, which differs only in case, `_` or `-`.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("Requests for this name then reach opus-5.5, which differs only in case, _ or -.");
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 

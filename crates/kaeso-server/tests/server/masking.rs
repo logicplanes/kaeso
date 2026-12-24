@@ -27,7 +27,7 @@ fn guardrails_path(env: &Env) -> String {
     format!("/orgs/{}/guardrails", env.owner.org_id)
 }
 
-async fn rules(env: &Env, rules: Value) -> String {
+pub(crate) async fn rules(env: &Env, rules: Value) -> String {
     let r = env
         .app
         .post(
@@ -112,6 +112,33 @@ async fn a_provider_key_in_a_prompt_reaches_the_provider_and_the_log_as_a_placeh
 }
 
 #[tokio::test]
+async fn a_request_with_more_values_than_a_guardrail_keeps_is_refused_and_logged_without_content() {
+    let env = env().await;
+    rules(&env, json!({ "detectors": { "ip": "mask" } })).await;
+    let mut text = String::new();
+    for i in 0..=kaeso_core::masking::MAX_VALUES {
+        text.push_str(&format!("10.{}.{}.{} ", i >> 16, (i >> 8) & 255, i & 255));
+    }
+    let a = ask(&env, &text).await;
+    assert_eq!(a.status, StatusCode::BAD_REQUEST, "{}", a.text());
+    assert!(
+        a.text().contains(
+            "The guardrail `Built-in` blocked this request: it holds more than 250000 values the guardrail looks for."
+        ),
+        "{}",
+        a.text()
+    );
+    assert!(env.mock.last().is_none(), "nothing reached the provider");
+    let e = entry(&env, &a).await;
+    assert_eq!(e["guardrails"][0]["action"], "block");
+    assert!(
+        !e["content"].to_string().contains("10."),
+        "{}",
+        e["content"]
+    );
+}
+
+#[tokio::test]
 async fn tool_call_arguments_and_tool_results_are_masked() {
     let env = env().await;
     rules(&env, json!({ "detectors": { "email": "mask" } })).await;
@@ -166,6 +193,34 @@ async fn the_log_only_switch_masks_the_log_and_sends_the_request_unchanged() {
     let logged = e["content"]["request"].to_string();
     assert!(logged.contains("write to [EMAIL_1]"), "{logged}");
     assert!(!logged.contains("ada@example.com"), "{logged}");
+}
+
+#[tokio::test]
+async fn the_log_keeps_no_value_that_the_model_or_the_provider_repeats() {
+    let env = env().await;
+    rules(
+        &env,
+        json!({
+            "custom": [{ "name": "term", "pattern": "Euclid-style|could not be found", "action": "flag" }],
+            "mask_log": true
+        }),
+    )
+    .await;
+    let a = ask(
+        &env,
+        "A Euclid-style proof, please [mock:fixture=thinking-enabled-budget]",
+    )
+    .await;
+    assert!(a.text().contains("Euclid-style"), "{}", a.text());
+    let logged = entry(&env, &a).await["content"].to_string();
+    assert!(logged.contains("the classic [TERM_1] argument"), "{logged}");
+    assert!(!logged.contains("Euclid-style"), "{logged}");
+
+    let a = ask(&env, "The page could not be found [mock:error=not-found]").await;
+    assert!(a.text().contains("could not be found"), "{}", a.text());
+    let logged = entry(&env, &a).await.to_string();
+    assert!(logged.contains("resource [TERM_1]"), "{logged}");
+    assert!(!logged.contains("could not be found"), "{logged}");
 }
 
 #[tokio::test]

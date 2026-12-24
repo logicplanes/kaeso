@@ -72,7 +72,7 @@ def test_a_model_outside_the_keys_access_is_refused(install):
 
 def test_a_model_that_is_not_a_realtime_model_is_refused(oa):
     with pytest.raises(InvalidStatus) as e:
-        with oa.realtime.connect(model="gpt-4o"):
+        with oa.realtime.connect(model="gpt-5.6-luna"):
             pass
     assert e.value.response.status_code == 400
     assert b'"invalid_request_error"' in e.value.response.body
@@ -82,7 +82,7 @@ def test_a_changed_model_gets_an_error_event_and_the_session_goes_on(oa):
     with oa.realtime.connect(model=MODEL) as connection:
         assert connection.recv().type == "session.created"
         connection.session.update(
-            session={"type": "realtime", "model": "gpt-4o"}, event_id="event_change_model"
+            session={"type": "realtime", "model": "gpt-5.6-luna"}, event_id="event_change_model"
         )
         event = connection.recv()
         assert event.type == "error" and event.error.type == "invalid_request_error"
