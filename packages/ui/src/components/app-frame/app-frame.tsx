@@ -1,15 +1,12 @@
 import {
-  createContext,
   forwardRef,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type HTMLAttributes,
   type ReactNode,
   type RefObject,
@@ -24,6 +21,8 @@ import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { whenIdle } from "../../utils/when-idle.js";
 import { useUiText } from "../../i18n/context.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
+import { PageHeader } from "../page-header/page-header.js";
+import { createTops, FrameCtx, useAppFrame, useWide } from "./frame-context.js";
 
 export const KAESO_APP_FRAME_VARIANTS = {
   fill: {
@@ -32,13 +31,6 @@ export const KAESO_APP_FRAME_VARIANTS = {
   },
 } as const;
 export const KAESO_APP_FRAME_DEFAULT_VARIANTS = { fill: "screen" } as const;
-
-const Ctx = createContext<{ openNav: () => void; embedded: boolean; sheetReady: RefObject<boolean> }>({
-  openNav: () => undefined,
-  embedded: false,
-  sheetReady: { current: false },
-});
-export const useAppFrame = () => useContext(Ctx);
 
 export interface AppFrameProps {
   sidebar: ReactNode;
@@ -55,19 +47,6 @@ export interface AppFrameProps {
   className?: string | undefined;
 }
 
-const WIDE = "(min-width: 1024px)";
-const watchWide = (change: () => void) => {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
-const useWide = () =>
-  useSyncExternalStore(
-    watchWide,
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
-
 const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneLead, phoneActions, band, bandStart = 0, className },
   ref,
@@ -79,14 +58,27 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   const sheetReady = useRef(false);
   const mainId = `k-main-${useId().replace(/[^\w-]/g, "")}`;
   const Main = fill === "screen" ? "main" : "div";
-  const frame = useMemo(() => ({ openNav: () => setNavOpen(true), embedded: fill === "parent", sheetReady }), [fill]);
+  const [tops] = useState(createTops);
+  const frame = useMemo(
+    () => ({
+      openNav: (from?: HTMLButtonElement) => {
+        if (from) toggle.current = from;
+        setNavOpen(true);
+      },
+      navOpen,
+      embedded: fill === "parent",
+      sheetReady,
+      tops,
+    }),
+    [fill, navOpen, tops],
+  );
   const sheet = (
     <FrameSheet navOpen={navOpen} setNavOpen={setNavOpen} toggle={toggle} ready={sheetReady}>
       {sidebar}
     </FrameSheet>
   );
   return (
-    <Ctx.Provider value={frame}>
+    <FrameCtx.Provider value={frame}>
       <div
         ref={ref}
         data-app-frame={fill}
@@ -128,7 +120,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         {corner && <div className={cn(fill === "parent" ? "absolute" : "fixed", "right-16 bottom-16 z-10 flex items-center gap-8")}>{corner}</div>}
         {fill === "parent" ? <PortalContainer className="contents">{sheet}</PortalContainer> : sheet}
       </div>
-    </Ctx.Provider>
+    </FrameCtx.Provider>
   );
 });
 Root.displayName = "AppFrame";
@@ -332,12 +324,12 @@ function usePendingDismiss(pending: boolean, toggle: RefObject<HTMLElement | nul
 }
 
 const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function AppFrameMenuButton({ className }, ref) {
-  const { openNav, sheetReady } = useAppFrame();
+  const { openNav, navOpen, sheetReady } = useAppFrame();
+  const wide = useWide();
   const { collapsed, setCollapsed, peeking, setPeeking, shortcut } = useSidebar();
   const intent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(intent.current), []);
   const t = useUiText();
-  const wide = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
   return (
     <Button
       variant="ghost"
@@ -345,7 +337,7 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
       ref={ref}
       onPointerEnter={() => {
         clearTimeout(intent.current);
-        if (collapsed && wide() && !peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
+        if (collapsed && wide && !peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
       }}
       onPointerLeave={(e) => {
         clearTimeout(intent.current);
@@ -355,16 +347,18 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
           if (!doc.querySelector("[data-nav-sheet]")?.matches(":hover")) setPeeking(false);
         }, PEEK_LEAVE);
       }}
-      icon={icons.sidebar}
+      icon={wide ? icons.sidebar : icons.menu}
       data-sidebar-expand=""
-      aria-label={collapsed ? t("appFrame.expandSidebar", "Expand sidebar") : t("appFrame.openNavigation", "Open navigation")}
-      shortcut={collapsed && shortcut ? ["["] : undefined}
+      aria-label={wide && collapsed ? t("appFrame.expandSidebar", "Expand sidebar") : t("appFrame.openNavigation", "Open navigation")}
+      {...(wide ? {} : { "aria-haspopup": "dialog" as const, "aria-expanded": navOpen, tooltip: false })}
+      shortcut={wide && collapsed && shortcut ? ["["] : undefined}
       onClick={(e) => {
         clearTimeout(intent.current);
-        if (collapsed && wide()) setCollapsed(false, { animate: e.detail > 0 });
-        else openNav();
+        if (collapsed && wide) setCollapsed(false, { animate: e.detail > 0 });
+        else openNav(e.currentTarget);
       }}
-      className={cn("hidden", collapsed && "lg:inline-flex", className)}
+      // In the bar its picture, not its box, stands on the gutter.
+      className={cn("max-lg:-ml-8 lg:hidden", collapsed && "lg:inline-flex", className)}
     />
   );
 });
@@ -373,21 +367,32 @@ MenuButton.displayName = "AppFrame.MenuButton";
 export const KAESO_APP_FRAME_BODY_VARIANTS = {
   padding: {
     none: { classes: "", description: "Edge to edge: lists and tables that bring their own row insets (default)" },
-    list: { classes: "pt-8 pb-24", description: "A list or table under the header: 8px above the first row; rows bring their own side insets" },
+    list: {
+      classes: "pt-8 pb-24 [--k-body-top:8px]",
+      description: "A list or table under the header: 8px above the first row; rows bring their own side insets",
+    },
     page: {
-      classes: "px-gutter pt-16 pb-48",
+      classes: "px-gutter pt-16 pb-48 [--k-body-top:16px]",
       description: "A content page (overviews, charts, sections): the gutter at its sides, 16px under the header, 48px at the end",
     },
-    cards: { classes: "px-gutter pt-4 pb-48", description: "Cards under the header, such as an overview's: as `page`, but the first card starts 4px under it" },
+    cards: {
+      classes: "px-gutter pt-4 pb-48 [--k-body-top:4px]",
+      description: "Cards under the header, such as an overview's: as `page`, but the first card starts 4px under it",
+    },
   },
 } as const;
 export const KAESO_APP_FRAME_BODY_DEFAULT_VARIANTS = { padding: "none" } as const;
 
 export interface AppFrameBodyProps extends HTMLAttributes<HTMLDivElement> {
   padding?: keyof typeof KAESO_APP_FRAME_BODY_VARIANTS.padding | undefined;
+  top?: ReactNode | undefined;
 }
 
-const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody({ className, padding = "none", children, ...props }, ref) {
+const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody({ className, padding = "none", top, children, ...props }, ref) {
+  const wide = useWide();
+  const { tops } = useAppFrame();
+  const slot = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => (slot.current ? tops.body(slot.current) : undefined), [tops, wide]);
   const own = useRef<HTMLDivElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
   useEffect(() => {
@@ -408,42 +413,74 @@ const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody
       band?.removeAttribute("data-k-content-under");
     };
   }, []);
-  return (
+  const body = (
     <div
       ref={refs}
       data-frame-body=""
       className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet", KAESO_APP_FRAME_BODY_VARIANTS.padding[padding].classes, className)}
       {...props}
     >
+      {!wide && (
+        <div className="phone-top">
+          <div ref={slot} />
+          {top}
+        </div>
+      )}
       <GutterContent padded={padding === "page" || padding === "cards"}>{children}</GutterContent>
     </div>
+  );
+  return wide && top ? (
+    <>
+      {top}
+      {body}
+    </>
+  ) : (
+    body
   );
 });
 Body.displayName = "AppFrame.Body";
 
 export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   title: ReactNode;
+  place?: ReactNode | undefined;
   description?: ReactNode | undefined;
   actions?: ReactNode | undefined;
 }
 
-const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings({ title, description, actions, className, children, ...props }, ref) {
-  return (
+const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings(
+  { title, place, description, actions, className, children, ...props },
+  ref,
+) {
+  const wide = useWide();
+  const about = description && <p className="basis-full text-body text-fg-secondary lg:text-body-lg lg:font-regular">{description}</p>;
+  const page = (
     <Body ref={ref} className="relative">
-      <MenuButton className="absolute top-10 left-gutter z-10" />
-      <div className={cn("w-full px-gutter pt-16 pb-96 lg:mx-auto lg:max-w-settings lg:pt-56", className)} {...props}>
-        <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
-          <h1 className="min-w-0 grow text-title-lg font-semibold text-fg text-balance sm:flex-1">{title}</h1>
-          {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
-          {description && <p className="basis-full text-body-lg font-regular text-fg-secondary">{description}</p>}
-        </header>
-        <div className="mt-24">
+      {wide && <MenuButton className="absolute top-10 left-gutter z-10" />}
+      <div className={cn("w-full px-gutter pt-8 pb-96 lg:mx-auto lg:max-w-settings lg:pt-56", className)} {...props}>
+        {wide ? (
+          <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
+            <h1 className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</h1>
+            {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
+            {about}
+          </header>
+        ) : (
+          about
+        )}
+        <div className={cn(wide ? "mt-24" : "mt-0", !wide && !about && "-mt-16")}>
           <InsetContent>
             <GutterContent>{children}</GutterContent>
           </InsetContent>
         </div>
       </div>
     </Body>
+  );
+  return wide ? (
+    page
+  ) : (
+    <>
+      <PageHeader start={<MenuButton />} title={title} place={place} actions={actions} />
+      {page}
+    </>
   );
 });
 Settings.displayName = "AppFrame.Settings";

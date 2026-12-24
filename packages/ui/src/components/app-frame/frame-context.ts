@@ -1,0 +1,74 @@
+import { createContext, useContext, useSyncExternalStore, type RefObject } from "react";
+
+const WIDE = "(min-width: 1024px)";
+
+const watchWide = (change: () => void) => {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+};
+
+/** Whether the sidebar stands beside the page; under this width the page's header is the bar that opens it. */
+export const useWide = () =>
+  useSyncExternalStore(
+    watchWide,
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+
+const pageOf = (el: Element) => el.closest("[data-tab]");
+
+/**
+ * Under 1024px a page's tabs scroll away with what they switch, but the header that draws them stands above the scroller.
+ * So the header keeps them in an element of its own, which stands in the page's `AppFrame.Body` while there is one: a page
+ * may swap its body with every tab, and its tabs keep their state and the keyboard's place.
+ */
+export function createTops() {
+  const slots = new Set<HTMLElement>();
+  const heads = new Map<HTMLElement, HTMLElement>();
+  const place = () => {
+    for (const [host, home] of heads) {
+      const to = [...slots].findLast((slot) => pageOf(slot) === pageOf(home)) ?? home;
+      if (host.parentNode === to) continue;
+      const focused = host.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+      to.append(host);
+      focused?.focus({ preventScroll: true });
+    }
+  };
+  return {
+    head: (host: HTMLElement, home: HTMLElement) => {
+      heads.set(host, home);
+      place();
+      return () => {
+        heads.delete(host);
+        host.remove();
+      };
+    },
+    body: (slot: HTMLElement) => {
+      slots.add(slot);
+      place();
+      return () => {
+        slots.delete(slot);
+        place();
+      };
+    },
+  };
+}
+
+export interface FrameContext {
+  /** Opens the navigation; the button that asked gets the focus back when it closes. */
+  openNav: (from?: HTMLButtonElement) => void;
+  navOpen: boolean;
+  embedded: boolean;
+  sheetReady: RefObject<boolean>;
+  tops: ReturnType<typeof createTops>;
+}
+
+export const FrameCtx = createContext<FrameContext>({
+  openNav: () => undefined,
+  navOpen: false,
+  embedded: false,
+  sheetReady: { current: false },
+  tops: createTops(),
+});
+export const useAppFrame = () => useContext(FrameCtx);

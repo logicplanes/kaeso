@@ -284,35 +284,39 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           </span>
         }
       />
-      {!bare && (
-        <Toolbar aria-label={t("limits.filter", "Filter limits")}>
-          {scoped.length > 1 && (
-            <ProviderPicker
-              appearance="select"
-              size="sm"
-              aria-label={t("limits.provider", "Provider")}
-              allLabel={t("limits.allProviders", "All providers")}
-              providers={scoped}
-              value={search.provider ?? null}
-              onValueChange={(p) => go({ level: search.level, sort: search.sort, provider: p ?? undefined })}
-            />
-          )}
-          {protectionButton}
-          <Toolbar.Spacer />
-          <Select
-            aria-label={t("limits.sort", "Sort")}
-            size="sm"
-            icon={icons.sort}
-            value={search.sort ?? "level"}
-            onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
-            options={[
-              { value: "level", label: t("limits.sortLevel", "Level") },
-              { value: "used", label: t("limits.sortUsed", "Most used") },
-            ]}
-          />
-        </Toolbar>
-      )}
-      <AppFrame.Body padding="list">
+      <AppFrame.Body
+        padding="list"
+        top={
+          !bare && (
+            <Toolbar aria-label={t("limits.filter", "Filter limits")}>
+              {scoped.length > 1 && (
+                <ProviderPicker
+                  appearance="select"
+                  size="sm"
+                  aria-label={t("limits.provider", "Provider")}
+                  allLabel={t("limits.allProviders", "All providers")}
+                  providers={scoped}
+                  value={search.provider ?? null}
+                  onValueChange={(p) => go({ level: search.level, sort: search.sort, provider: p ?? undefined })}
+                />
+              )}
+              {protectionButton}
+              <Toolbar.Spacer />
+              <Select
+                aria-label={t("limits.sort", "Sort")}
+                size="sm"
+                icon={icons.sort}
+                value={search.sort ?? "level"}
+                onValueChange={(v) => go({ level: search.level, sort: v === "used" ? "used" : undefined, provider: search.provider })}
+                options={[
+                  { value: "level", label: t("limits.sortLevel", "Level") },
+                  { value: "used", label: t("limits.sortUsed", "Most used") },
+                ]}
+              />
+            </Toolbar>
+          )
+        }
+      >
         {limits.isError || forProvider.isError ? (
           <LoadFailed query={limits.isError ? limits : forProvider} title={t("limits.loadFailed", "The limits couldn't load")} size="md" />
         ) : (

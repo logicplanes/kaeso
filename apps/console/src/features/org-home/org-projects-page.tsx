@@ -138,36 +138,40 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
           ) : null
         }
       />
-      {!bare && (
-        <FilterRow>
-          <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
-            <Input
-              type="search"
-              size="sm"
-              aria-label={t("orgHome.searchProjects", "Search projects")}
-              placeholder={t("orgHome.projectName", "Project name")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onClear={() => setQuery("")}
-            />
-          </div>
-          {seesUsage && (
-            <Select
-              aria-label={t("orgHome.sort", "Sort")}
-              size="sm"
-              icon={icons.sort}
-              value={sort ?? "name"}
-              onValueChange={setSort}
-              options={[
-                { value: "name", label: t("orgHome.sortName", "Name") },
-                { value: "requests", label: t("orgHome.sortRequests", "Most requests") },
-                ...(seesCost ? [{ value: "cost", label: t("orgHome.sortCost", "Highest cost") }] : []),
-              ]}
-            />
-          )}
-        </FilterRow>
-      )}
-      <AppFrame.Body padding="list">
+      <AppFrame.Body
+        padding="list"
+        top={
+          !bare && (
+            <FilterRow>
+              <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
+                <Input
+                  type="search"
+                  size="sm"
+                  aria-label={t("orgHome.searchProjects", "Search projects")}
+                  placeholder={t("orgHome.projectName", "Project name")}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onClear={() => setQuery("")}
+                />
+              </div>
+              {seesUsage && (
+                <Select
+                  aria-label={t("orgHome.sort", "Sort")}
+                  size="sm"
+                  icon={icons.sort}
+                  value={sort ?? "name"}
+                  onValueChange={setSort}
+                  options={[
+                    { value: "name", label: t("orgHome.sortName", "Name") },
+                    { value: "requests", label: t("orgHome.sortRequests", "Most requests") },
+                    ...(seesCost ? [{ value: "cost", label: t("orgHome.sortCost", "Highest cost") }] : []),
+                  ]}
+                />
+              )}
+            </FilterRow>
+          )
+        }
+      >
         {projects.isError && all.length === 0 ? (
           <LoadFailed query={projects} title={t("orgHome.projectsFailed", "The projects couldn't load")} />
         ) : (

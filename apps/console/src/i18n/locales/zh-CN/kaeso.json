@@ -701,5 +701,6 @@
   "kaeso.filters": "筛选",
   "kaeso.filtersSet": "筛选，已设置 {count} 项",
   "kaeso.rowUsage.costPhone": "30 天费用",
-  "kaeso.rowUsage.requestsPhone": "30 天请求数"
+  "kaeso.rowUsage.requestsPhone": "30 天请求数",
+  "kaeso.home.lastDays": "最近 {count} 天"
 }

@@ -139,22 +139,3 @@ function LegalMenuItems({ legal }: { legal: LegalLinksView }) {
     </>
   );
 }
-
-// On a phone the sidebar that heads a project's pages with its name is closed, so the bar says which project they are in.
-export function PhoneProject() {
-  const { org, project } = useShellParams();
-  return org && project ? <ProjectName org={org} project={project} /> : null;
-}
-
-function ProjectName({ org, project }: { org: string; project: string }) {
-  const name = useQuery(projectQuery(org, project)).data?.name;
-  if (!name) return null;
-  return (
-    <span className="flex min-w-0 items-center gap-8">
-      <Icon icon={icons.chevronRight} size="xs" className="shrink-0" />
-      <Text truncate weight="medium" className="min-w-0">
-        {name}
-      </Text>
-    </span>
-  );
-}

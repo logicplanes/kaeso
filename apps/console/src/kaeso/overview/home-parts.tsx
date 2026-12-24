@@ -5,9 +5,10 @@ import { partialBuckets } from "~/format/buckets";
 import { dayFormat, dayLabel, shiftDay, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { totals } from "~/kaeso/usage-panels";
-import { usePhone } from "~/shell/use-phone";
+import { useBar, usePhone } from "~/shell/use-phone";
 import type { Home } from "./home";
 import { WINDOWS, type HomeMetric, type Window } from "./home-search";
+import { PeriodButton } from "./period-button";
 import { cacheHit, forecast, formatWith, METRICS, metricTotal, PREVIOUS, runningTotal } from "./metrics";
 
 // The trends draw only once their numbers arrive, so their chart code loads beside the data instead of with the page.
@@ -21,7 +22,15 @@ const TREND_HEIGHT = 48;
 // A count in full while it is short enough to read at a glance.
 const short = (n: number) => (n < 100_000 ? formatNumber(n) : formatTokens(n));
 
+const PeriodMenu = lazy(() => import("./period-menu").then((m) => ({ default: m.PeriodMenu })));
+
 export function PeriodSwitch({ home }: { home: Home }) {
+  if (useBar())
+    return (
+      <Suspense fallback={<PeriodButton home={home} />}>
+        <PeriodMenu home={home} />
+      </Suspense>
+    );
   return (
     <Segmented
       aria-label={t("kaeso.home.window", "Days shown")}

@@ -19,7 +19,7 @@ export function SettingsPage({
 }) {
   usePageTitle(title, context, { project });
   return (
-    <AppFrame.Settings title={title} {...(description ? { description } : {})} {...(actions ? { actions } : {})}>
+    <AppFrame.Settings title={title} place={context} {...(description ? { description } : {})} {...(actions ? { actions } : {})}>
       {children}
     </AppFrame.Settings>
   );

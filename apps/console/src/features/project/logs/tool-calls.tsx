@@ -279,25 +279,29 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
           onOpenChange={setExporting}
         />
       )}
-      <Toolbar aria-label={t("logs.tools.filtersLabel", "Filter tool calls")}>
-        <KindSwitch value="tools" onChange={(kind) => setSearch({ kind, call: undefined })} />
-        {phone && <Toolbar.Spacer />}
-        <RangeControls value={search} onChange={setSearch} />
-        <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-        {!phone && <Toolbar.Spacer />}
-        <IdSearch
-          label={t("logs.tools.openById", "Open a tool call by id")}
-          placeholder={t("logs.tools.callId", "Call id")}
-          onOpen={(id) => setSearch({ call: id })}
-        />
-        {!phone && (
-          <>
-            <LiveButton live={!!search.live} onChange={(on) => setSearch({ live: on || undefined })} />
-            <DisplayOptions rows={[densityRow(density, setDensity)]} />
-          </>
-        )}
-      </Toolbar>
-      <AppFrame.Body padding="none">
+      <AppFrame.Body
+        padding="none"
+        top={
+          <Toolbar aria-label={t("logs.tools.filtersLabel", "Filter tool calls")}>
+            <KindSwitch value="tools" onChange={(kind) => setSearch({ kind, call: undefined })} />
+            {phone && <Toolbar.Spacer />}
+            <RangeControls value={search} onChange={setSearch} />
+            <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
+            {!phone && <Toolbar.Spacer />}
+            <IdSearch
+              label={t("logs.tools.openById", "Open a tool call by id")}
+              placeholder={t("logs.tools.callId", "Call id")}
+              onOpen={(id) => setSearch({ call: id })}
+            />
+            {!phone && (
+              <>
+                <LiveButton live={!!search.live} onChange={(on) => setSearch({ live: on || undefined })} />
+                <DisplayOptions rows={[densityRow(density, setDensity)]} />
+              </>
+            )}
+          </Toolbar>
+        }
+      >
         <div ref={scroller} className="flex min-h-0 flex-col">
           {pending.length > 0 && (
             <div className="my-8 flex justify-center">

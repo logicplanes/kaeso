@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 const PHONE = "(max-width: 639px)";
+const BAR = "(max-width: 1023px)";
 const BELOW_DESKTOP = "(max-width: 1279px)";
 const BELOW_WIDE = "(max-width: 1439px)";
 
@@ -29,6 +30,11 @@ export function useMediaQuery(query: string): boolean {
 
 export function usePhone(): boolean {
   return useMediaQuery(PHONE);
+}
+
+/** Under the width the sidebar docks at, a page has one bar, which holds two controls at most. */
+export function useBar(): boolean {
+  return useMediaQuery(BAR);
 }
 
 export function useBelowDesktop(): boolean {

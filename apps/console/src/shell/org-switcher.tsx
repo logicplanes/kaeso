@@ -15,8 +15,7 @@ export function deletionCaption(iso: string | null | undefined, now = new Date()
   return t("shell.deletion.on", "Deletion on {day}", { day: date });
 }
 
-/** On a phone `compact` shows the organization's picture alone, where a project's name needs the room beside it. */
-export function OrgSwitcher({ org, compact = false }: { org: string; compact?: boolean }) {
+export function OrgSwitcher({ org }: { org: string }) {
   const session = useSession();
   const current = session.memberships.find((m) => m.org_id === org);
   const name = current?.org_name ?? t("common.organization", "Organization");
@@ -29,8 +28,6 @@ export function OrgSwitcher({ org, compact = false }: { org: string; compact?: b
       <Sidebar.Switcher
         side="bottom"
         avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={20} decorative />}
-        // An organization on its way out says so everywhere.
-        className={compact && !caption ? "switcher-picture" : undefined}
         label={name}
         {...(caption ? { caption, captionTone: "danger" as const } : {})}
         aria-label={t("shell.orgSwitcher.description", "Switch or open settings")}

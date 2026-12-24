@@ -74,28 +74,32 @@ export function ServersTab({
   const list = servers.data ?? [];
   return (
     <>
-      <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")}>
-        <Select
-          aria-label={t("project.tools.sort", "Sort")}
-          size="sm"
-          icon={icons.sort}
-          value={sort}
-          onValueChange={(v) => setSearch({ sort: v === "calls" || v === "used" || v === "on" ? v : undefined })}
-          options={[
-            { value: "name", label: t("project.tools.sortName", "Name") },
-            { value: "calls", label: t("project.tools.sortCalls", "Calls in 7 days") },
-            { value: "used", label: t("project.tools.sortUsed", "Last used") },
-            { value: "on", label: t("project.tools.sortOn", "Tools on") },
-          ]}
-        />
-        {!phone && (
-          <>
-            <Toolbar.Spacer />
-            <UseServer org={org} project={project} />
-          </>
-        )}
-      </Toolbar>
-      <AppFrame.Body padding="list">
+      <AppFrame.Body
+        padding="list"
+        top={
+          <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")}>
+            <Select
+              aria-label={t("project.tools.sort", "Sort")}
+              size="sm"
+              icon={icons.sort}
+              value={sort}
+              onValueChange={(v) => setSearch({ sort: v === "calls" || v === "used" || v === "on" ? v : undefined })}
+              options={[
+                { value: "name", label: t("project.tools.sortName", "Name") },
+                { value: "calls", label: t("project.tools.sortCalls", "Calls in 7 days") },
+                { value: "used", label: t("project.tools.sortUsed", "Last used") },
+                { value: "on", label: t("project.tools.sortOn", "Tools on") },
+              ]}
+            />
+            {!phone && (
+              <>
+                <Toolbar.Spacer />
+                <UseServer org={org} project={project} />
+              </>
+            )}
+          </Toolbar>
+        }
+      >
         <Servers
           list={sorted(list, sort)}
           pending={servers.isPending}

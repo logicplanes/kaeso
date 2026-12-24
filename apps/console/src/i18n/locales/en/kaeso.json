@@ -178,6 +178,7 @@
   "kaeso.home.days": "{count}d",
   "kaeso.home.failed": "{count} failed",
   "kaeso.home.inOutPrice": "{input} in, {output} out",
+  "kaeso.home.lastDays": "Last {count} days",
   "kaeso.home.monthSpend": "{month} spend",
   "kaeso.home.newModels": "New models",
   "kaeso.home.newModelsHint": "Newest first, from the model catalogue Kaeso keeps up to date.",

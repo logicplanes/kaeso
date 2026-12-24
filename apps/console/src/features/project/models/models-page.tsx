@@ -398,24 +398,28 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
       />
       {tab === "catalogue" ? (
         <>
-          {!bare && (
-            <Toolbar aria-label={t("models.filter", "Filter models")}>
-              {phone ? (
-                <PhoneFilters alone set={filtersSet}>
-                  {filters(true)}
-                  {order}
-                </PhoneFilters>
-              ) : (
-                <>
-                  {filters(false)}
-                  <Toolbar.Spacer />
-                  {recheck}
-                  {order}
-                </>
-              )}
-            </Toolbar>
-          )}
-          <AppFrame.Body padding="list">
+          <AppFrame.Body
+            padding="list"
+            top={
+              !bare && (
+                <Toolbar aria-label={t("models.filter", "Filter models")}>
+                  {phone ? (
+                    <PhoneFilters alone set={filtersSet}>
+                      {filters(true)}
+                      {order}
+                    </PhoneFilters>
+                  ) : (
+                    <>
+                      {filters(false)}
+                      <Toolbar.Spacer />
+                      {recheck}
+                      {order}
+                    </>
+                  )}
+                </Toolbar>
+              )
+            }
+          >
             <RetiringBanner count={retiring.data?.soon ?? 0} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
             {catalogue.isError ? (
               <LoadFailed query={catalogue} title={t("models.catalogueFailed", "The catalogue couldn't load")} />

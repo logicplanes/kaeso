@@ -35,20 +35,6 @@ export function BackToApp({ org }: { org: string | undefined }) {
   return <Sidebar.BackLink href={last ? placePath(last) : org ? orgPath(org) : "/"}>{t("shell.backToApp", "Back to app")}</Sidebar.BackLink>;
 }
 
-export function PlaceLead({ settings }: { settings: boolean }) {
-  const org = useShellOrg();
-  const { project } = useShellParams();
-  const menus = useSidebarMenus();
-  if (settings) return <BackToApp org={org} />;
-  if (!org) return null;
-  return (
-    <>
-      <OrgSwitcher org={org} compact={!!project} />
-      {menus && <menus.PhoneProject />}
-    </>
-  );
-}
-
 export function AppSidebar() {
   const params = useShellParams();
   const org = useShellOrg();

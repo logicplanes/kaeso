@@ -9,6 +9,7 @@ import type { AliasView, CatalogueModelView, RouteStep } from "~/api/generated/t
 import { allKeysQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { aliasQuery, aliasesQuery, catalogueQuery } from "~/api/queries/models";
+import { projectQuery } from "~/api/queries/projects";
 import { projectCatalogue } from "~/api/queries/invalidation";
 import { useApiMutation } from "~/auth/mutation";
 import { useRequestLogs, useSession } from "~/auth/session";
@@ -20,7 +21,7 @@ import { useOrgPrices } from "~/kaeso/org-prices";
 import { useModelPickerProviders, useProviders } from "~/kaeso/providers";
 import { toast } from "~/shell/toast";
 import { useLeaveQuestion } from "~/kaeso/unsaved";
-import { useBelowDesktop, usePhone } from "~/shell/use-phone";
+import { useBar, useBelowDesktop } from "~/shell/use-phone";
 import { usePageTitle } from "~/shell/title";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -142,22 +143,29 @@ export function RouteEditorPage({ org, project, alias, from }: { org: string; pr
 function Frame({ org, project, title, children }: { org: string; project: string; title: string; children: React.ReactNode }) {
   return (
     <>
-      <PageHeader start={<Start org={org} project={project} />} title={title} />
+      <PageHeader start={<Start org={org} project={project} />} title={title} place={useProjectName(org, project)} />
       {children}
     </>
   );
 }
 
+function useProjectName(org: string, project: string): string {
+  return useQuery(projectQuery(org, project)).data?.name ?? "\u00a0";
+}
+
 function Start({ org, project }: { org: string; project: string }) {
   const navigate = useNavigate();
+  const bar = useBar();
   return (
     <span className="flex items-center gap-4">
-      <AppFrame.MenuButton />
+      {!bar && <AppFrame.MenuButton />}
       <Button
         icon={icons.chevronLeft}
         size="sm"
         variant="ghost"
         aria-label={t("models.route.back", "Back to aliases")}
+        // In the bar its picture stands on the gutter.
+        className="max-lg:-ml-8"
         onClick={() => void navigate({ to: "/orgs/$org/projects/$project/models", params: { org, project }, search: { tab: "aliases" } })}
       />
     </span>
@@ -207,7 +215,8 @@ function Editor({
   const logs = useRequestLogs();
   // Below 1280px the header can't hold the name, the tabs and every action in one row.
   const narrow = useBelowDesktop();
-  const phone = usePhone();
+  const bar = useBar();
+  const place = useProjectName(org, project);
   const sender = useRouteSend(org, project);
   const [started, setStarted] = useState<{ kind: Template; root: DraftStep } | null>(() => (start ? null : { kind: "single", root: history.present.root }));
   const [json, setJson] = useState(false);
@@ -592,6 +601,7 @@ function Editor({
       <PageHeader
         start={<Start org={org} project={project} />}
         className="wide-tabs"
+        place={place}
         title={saved?.name ?? (doc.name.trim() || t("models.route.newAlias", "New alias"))}
         tabs={
           <Tabs variant="pill" value={tab} onValueChange={(v) => setTab(v === "audit" || v === "test" ? v : "editor")}>
@@ -604,7 +614,7 @@ function Editor({
         }
         actions={
           <span className="flex flex-wrap items-center justify-end gap-8">
-            {!readOnly && !phone && (
+            {!readOnly && !bar && (
               <>
                 <Button
                   size="sm"
@@ -637,7 +647,7 @@ function Editor({
                   />
                 </Menu.Trigger>
                 <Menu.Content align="end">
-                  {phone && !readOnly && tab === "editor" && (
+                  {bar && !readOnly && tab === "editor" && (
                     <>
                       <Menu.Item icon={icons.undo} disabled={!history.canUndo} onClick={history.undo}>
                         {t("models.route.undo", "Undo")}

@@ -21,5 +21,14 @@ export function ProjectHeader({
 }) {
   const current = useQuery(projectQuery(org, project));
   usePageTitle(page, current.data?.name ?? t("common.project", "Project"), { project: true });
-  return <PageHeader start={<AppFrame.MenuButton />} title={page} {...(tabs ? { tabs } : {})} {...(actions ? { actions } : {})} />;
+  return (
+    <PageHeader
+      start={<AppFrame.MenuButton />}
+      title={page}
+      // Its line stands from the start, so the title doesn't move when the name arrives.
+      place={current.data?.name ?? "\u00a0"}
+      {...(tabs ? { tabs } : {})}
+      {...(actions ? { actions } : {})}
+    />
+  );
 }

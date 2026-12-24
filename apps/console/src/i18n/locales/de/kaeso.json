@@ -701,5 +701,6 @@
   "kaeso.filters": "Filter",
   "kaeso.filtersSet": "Filter, {count} gesetzt",
   "kaeso.rowUsage.costPhone": "Kosten, 30 Tage",
-  "kaeso.rowUsage.requestsPhone": "Anfragen, 30 Tage"
+  "kaeso.rowUsage.requestsPhone": "Anfragen, 30 Tage",
+  "kaeso.home.lastDays": "Letzte {count} Tage"
 }

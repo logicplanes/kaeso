@@ -638,33 +638,6 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           onOpenChange={setExporting}
         />
       )}
-      <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")}>
-        <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
-        {phone && <Toolbar.Spacer />}
-        <RangeControls value={filters} onChange={setSearch} />
-        <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-        {!phone && <Toolbar.Spacer />}
-        <IdSearch
-          label={t("logs.openById", "Open a request by id")}
-          placeholder={t("logs.column.requestId", "Request id")}
-          onOpen={(id) => setSearch({ log: id })}
-        />
-        {!phone && <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />}
-        <DisplayOptions
-          trigger={phone ? "ghost" : "secondary"}
-          rows={phone ? [] : [densityRow(density, setDensity)]}
-          properties={{
-            value: columns,
-            onChange: (v) => {
-              const next = v as ColumnId[];
-              setColumns(next);
-              storeColumns(next);
-            },
-            options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
-            hidden: squeezed,
-          }}
-        />
-      </Toolbar>
       <LogsBody
         org={org}
         project={project}
@@ -679,6 +652,35 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         columnsFor={columnsFor}
         keyName={keyName}
         setSearch={setSearch}
+        toolbar={
+          <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")}>
+            <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
+            {phone && <Toolbar.Spacer />}
+            <RangeControls value={filters} onChange={setSearch} />
+            <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
+            {!phone && <Toolbar.Spacer />}
+            <IdSearch
+              label={t("logs.openById", "Open a request by id")}
+              placeholder={t("logs.column.requestId", "Request id")}
+              onOpen={(id) => setSearch({ log: id })}
+            />
+            {!phone && <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />}
+            <DisplayOptions
+              trigger={phone ? "ghost" : "secondary"}
+              rows={phone ? [] : [densityRow(density, setDensity)]}
+              properties={{
+                value: columns,
+                onChange: (v) => {
+                  const next = v as ColumnId[];
+                  setColumns(next);
+                  storeColumns(next);
+                },
+                options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
+                hidden: squeezed,
+              }}
+            />
+          </Toolbar>
+        }
         above={
           <>
             <LogVolume org={org} project={project} filters={filters} live={!!live} onFailed={() => setSearch({ failed: true, log: undefined })} />
@@ -782,6 +784,7 @@ function LogsBody({
   columnsFor,
   keyName,
   setSearch,
+  toolbar,
   above,
   table,
 }: {
@@ -798,6 +801,7 @@ function LogsBody({
   columnsFor: (output: ReadonlyMap<string, Output>) => LogColumn[];
   keyName: (id: string) => string;
   setSearch: (patch: SearchPatch<LogsSearch>) => void;
+  toolbar: ReactNode;
   above: ReactNode;
   table: TableProps;
 }) {
@@ -818,7 +822,7 @@ function LogsBody({
   const { error, ...rest } = table;
   return (
     <>
-      <AppFrame.Body padding="none">
+      <AppFrame.Body padding="none" top={toolbar}>
         <div ref={scroller} className="flex min-h-0 flex-col">
           {waiting > 0 && (
             <div className="my-8 flex justify-center">
