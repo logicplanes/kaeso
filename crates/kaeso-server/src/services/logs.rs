@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::ops::Range;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -56,9 +57,20 @@ impl Entry {
 // sequence number so taking and trimming still go oldest first across all shards.
 const SHARDS: usize = 16;
 
+type PartKey = (Uuid, ch_parts::Hash);
+
+// The text of a part that entries wait or are written with: an agent resends its whole history
+// each turn, so until a part is written, every request that names it would hold a copy of its own.
+struct Waiting {
+    body: Arc<str>,
+    queued: usize,
+}
+
 #[derive(Default)]
 pub struct Buffer {
     shards: [Mutex<VecDeque<Entry>>; SHARDS],
+    // Locked with nothing else locked after it.
+    parts: Mutex<HashMap<PartKey, Waiting>>,
     next: AtomicU64,
     rows: AtomicUsize,
     bytes: AtomicU64,
@@ -82,6 +94,16 @@ impl std::fmt::Debug for Buffer {
             .field("bytes", &self.bytes.load(Ordering::Relaxed))
             .finish_non_exhaustive()
     }
+}
+
+enum Left {
+    // For a write, which holds the parts until it ends, for the entries that arrive meanwhile.
+    ToWrite,
+    Dropped,
+}
+
+fn part_bytes(body: &str) -> u64 {
+    body.len() as u64 + held::<(PartKey, Waiting)>()
 }
 
 type Shard<'a> = MutexGuard<'a, VecDeque<Entry>>;
@@ -114,20 +136,108 @@ impl Buffer {
     }
 
     // The counters grow before a row is queued and shrink after it leaves, so they never
-    // fall below what the queues hold.
-    fn counted(&self, e: &Entry) {
+    // fall below what the queues hold. A part counts once, however many rows wait with it.
+    fn counted(&self, e: &mut Entry) {
         self.rows.fetch_add(1, Ordering::Relaxed);
-        self.bytes.fetch_add(e.size, Ordering::Relaxed);
+        self.bytes
+            .fetch_add(e.size + self.parts_queued(&mut e.parts), Ordering::Relaxed);
     }
 
-    fn uncounted(&self, e: &Entry) {
+    fn uncounted(&self, e: &Entry, then: Left) {
         self.rows.fetch_sub(1, Ordering::Relaxed);
-        self.bytes.fetch_sub(e.size, Ordering::Relaxed);
+        self.bytes
+            .fetch_sub(e.size + self.parts_left(&e.parts, then), Ordering::Relaxed);
+    }
+
+    fn lock_parts(&self) -> MutexGuard<'_, HashMap<PartKey, Waiting>> {
+        self.parts.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    // Returns the bytes of the parts no queued row held before.
+    fn parts_queued(&self, rows: &mut [PartRow]) -> u64 {
+        if rows.is_empty() {
+            return 0;
+        }
+        let mut waiting = self.lock_parts();
+        let mut added = 0;
+        for row in rows {
+            let part = waiting
+                .entry((row.project_id, row.hash))
+                .or_insert_with(|| Waiting {
+                    body: row.body.clone(),
+                    queued: 0,
+                });
+            row.body = part.body.clone();
+            if part.queued == 0 {
+                added += part_bytes(&part.body);
+            }
+            part.queued += 1;
+        }
+        added
+    }
+
+    // Returns the bytes of the parts no queued row holds any more.
+    fn parts_left(&self, rows: &[PartRow], then: Left) -> u64 {
+        if rows.is_empty() {
+            return 0;
+        }
+        let mut waiting = self.lock_parts();
+        let mut freed = 0;
+        for row in rows {
+            let key = (row.project_id, row.hash);
+            let Some(part) = waiting.get_mut(&key) else {
+                continue;
+            };
+            part.queued = part.queued.saturating_sub(1);
+            if part.queued == 0 {
+                freed += part_bytes(&part.body);
+                if matches!(then, Left::Dropped) {
+                    waiting.remove(&key);
+                }
+            }
+        }
+        freed
+    }
+
+    // The parts of a write that ended, but for those that rows wait with again.
+    fn release_parts(&self, keys: &[PartKey]) {
+        if keys.is_empty() {
+            return;
+        }
+        let mut waiting = self.lock_parts();
+        for key in keys {
+            if waiting.get(key).is_some_and(|part| part.queued == 0) {
+                waiting.remove(key);
+            }
+        }
+    }
+
+    // Texts of `body` to keep, each the one that other entries hold already where there is one.
+    fn shared(
+        &self,
+        project: Uuid,
+        body: &str,
+        parts: &[(ch_parts::Hash, Range<usize>)],
+    ) -> Vec<Arc<str>> {
+        let held: Vec<Option<Arc<str>>> = {
+            let waiting = self.lock_parts();
+            parts
+                .iter()
+                .map(|(hash, _)| waiting.get(&(project, *hash)).map(|p| p.body.clone()))
+                .collect()
+        };
+        parts
+            .iter()
+            .zip(held)
+            .map(|((_, at), held)| {
+                held.unwrap_or_else(|| Arc::from(body.get(at.clone()).unwrap_or_default()))
+            })
+            .collect()
     }
 
     fn push(&self, mut entry: Entry, cap: u64, flush_rows: usize) {
         entry.seq = self.next.fetch_add(1, Ordering::Relaxed);
-        self.counted(&entry);
+        self.counted(&mut entry);
         let shard = crate::shard::of_this_thread(SHARDS);
         if let Some(q) = self.shards.get(shard) {
             q.lock()
@@ -147,7 +257,7 @@ impl Buffer {
     fn trim(&self, shards: &mut [Shard<'_>], cap: u64) {
         while self.bytes.load(Ordering::Relaxed) > cap {
             let Some(old) = oldest(shards) else { break };
-            self.uncounted(&old);
+            self.uncounted(&old, Left::Dropped);
             self.dropped.fetch_add(1, Ordering::Relaxed);
             metrics::counter!(crate::metrics::LOG_ROWS_DROPPED).increment(1);
         }
@@ -194,7 +304,7 @@ impl Buffer {
         // misses them in between.
         self.in_write.fetch_add(batch.len(), Ordering::SeqCst);
         for e in &batch {
-            self.uncounted(e);
+            self.uncounted(e, Left::ToWrite);
         }
         self.gauges(self.len());
         batch
@@ -205,11 +315,11 @@ impl Buffer {
     fn put_back(&self, batch: Vec<Entry>, cap: u64) {
         let mut being_written = self.lock_being_written();
         let mut shards = self.lock_all();
-        for e in batch {
+        for mut e in batch {
             if e.log.is_some() {
                 being_written.remove(&e.seq);
             }
-            self.counted(&e);
+            self.counted(&mut e);
             let shard = usize::try_from(e.seq % SHARDS as u64).unwrap_or(0);
             if let Some(q) = shards.get_mut(shard) {
                 let at = q.partition_point(|held| held.seq < e.seq);
@@ -469,6 +579,7 @@ struct InWrite<'a> {
     buffer: &'a Buffer,
     rows: usize,
     logs: Vec<u64>,
+    parts: Vec<PartKey>,
 }
 
 impl<'a> InWrite<'a> {
@@ -482,6 +593,10 @@ impl<'a> InWrite<'a> {
             buffer,
             rows: batch.len(),
             logs,
+            parts: batch
+                .iter()
+                .flat_map(|e| e.parts.iter().map(|p| (p.project_id, p.hash)))
+                .collect(),
         }
     }
 
@@ -506,6 +621,7 @@ impl Drop for InWrite<'_> {
         if !self.logs.is_empty() {
             self.buffer.release(&self.logs);
         }
+        self.buffer.release_parts(&self.parts);
     }
 }
 
@@ -1138,7 +1254,7 @@ async fn logged_content(o: &Outcome, body: Option<Bytes>, keep: Keep) -> (String
     if size < crate::model_api::pipeline::OFF_THREAD_BYTES && !media {
         return content.logged();
     }
-    tokio::task::spawn_blocking(move || content.logged())
+    crate::off_thread::compute(move || content.logged())
         .await
         .unwrap_or_else(|e| {
             tracing::error!(error = %e, %request_id, "cannot prepare a request's content for the log; it is logged without it");
@@ -1417,10 +1533,11 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
     let size = held::<Entry>()
         + held::<LogRow>()
         + content.as_ref().map_or(0, |c| {
-            held::<ContentRow>() + c.prompt_variables.len() as u64
+            // Without the history cut from the body, whose parts the buffer counts itself.
+            held::<ContentRow>()
+                + (c.request_body.len() + c.reply.len() + c.prompt_variables.len()) as u64
         })
         + parts.len() as u64 * held::<PartRow>()
-        + logical
         + text_bytes(&log);
     let cfg = &state.config.logs;
     state.logs.push(
@@ -1521,7 +1638,7 @@ async fn tool_call_content(
     if small {
         return strip();
     }
-    tokio::task::spawn_blocking(strip).await.unwrap_or_else(|e| {
+    crate::off_thread::compute(strip).await.unwrap_or_else(|e| {
         tracing::error!(error = %e, "cannot prepare a tool call's content for the log; it is logged without it");
         Default::default()
     })
@@ -1546,7 +1663,7 @@ async fn split_history(
         let split = log_parts::split(&body, keys);
         (body, split)
     } else {
-        match tokio::task::spawn_blocking(move || {
+        match crate::off_thread::compute(move || {
             let split = log_parts::split(&body, keys);
             (body, split)
         })
@@ -1566,8 +1683,8 @@ async fn split_history(
     // rely on it until the next write, each expiring a little later, are covered too.
     let part_expires = expires_at
         + time::Duration::try_from(ch_parts::REWRITE_EVERY).unwrap_or(time::Duration::HOUR);
-    let mut rows = Vec::new();
-    for (hash, part) in split.parts {
+    let mut unwritten = Vec::new();
+    for (hash, at) in split.parts {
         let covered = state
             .caches
             .log_parts
@@ -1575,17 +1692,24 @@ async fn split_history(
             .await
             .is_some_and(|w| w.covers(o.started_at, expires_at));
         if !covered {
-            rows.push(PartRow {
-                org_id: caller.org_id,
-                project_id: caller.project_id,
-                hash,
-                body: part,
-                first_at: o.started_at,
-                last_at: o.started_at,
-                expires_at: part_expires,
-            });
+            unwritten.push((hash, at));
         }
     }
+    let rows = state
+        .logs
+        .shared(caller.project_id, &body, &unwritten)
+        .into_iter()
+        .zip(&unwritten)
+        .map(|(body, (hash, _))| PartRow {
+            org_id: caller.org_id,
+            project_id: caller.project_id,
+            hash: *hash,
+            body,
+            first_at: o.started_at,
+            last_at: o.started_at,
+            expires_at: part_expires,
+        })
+        .collect();
     (split.skeleton, split.placeholders, rows)
 }
 
@@ -1840,6 +1964,89 @@ mod tests {
             (51..=100).collect::<Vec<_>>()
         );
         assert!(buffer.is_empty());
+    }
+
+    const PROJECT: Uuid = Uuid::from_u128(1);
+
+    fn with_part(size: u64, project: Uuid, text: &str) -> Entry {
+        let mut entry = row(size);
+        entry.parts = vec![PartRow {
+            org_id: Uuid::nil(),
+            project_id: project,
+            hash: log_parts::hash(text),
+            body: text.into(),
+            first_at: OffsetDateTime::UNIX_EPOCH,
+            last_at: OffsetDateTime::UNIX_EPOCH,
+            expires_at: OffsetDateTime::UNIX_EPOCH,
+        }];
+        entry
+    }
+
+    fn bytes(buffer: &Buffer) -> u64 {
+        buffer.bytes.load(Ordering::Relaxed)
+    }
+
+    #[test]
+    fn a_part_that_several_rows_wait_with_is_held_and_counted_once() {
+        let buffer = Buffer::default();
+        let text = "history ".repeat(100);
+        let part = part_bytes(&text);
+        for _ in 0..3 {
+            buffer.push(with_part(10, PROJECT, &text), u64::MAX, usize::MAX);
+        }
+        assert_eq!(bytes(&buffer), 30 + part);
+        buffer.push(
+            with_part(10, Uuid::from_u128(2), &text),
+            u64::MAX,
+            usize::MAX,
+        );
+        assert_eq!(
+            bytes(&buffer),
+            40 + 2 * part,
+            "another project's part is its own"
+        );
+
+        let batch = buffer.take(2);
+        assert!(Arc::ptr_eq(
+            &batch[0].parts[0].body,
+            &batch[1].parts[0].body
+        ));
+        assert_eq!(bytes(&buffer), 20 + 2 * part, "the third row still waits");
+        let writing = InWrite::of(&buffer, &batch);
+        let rest = buffer.take(2);
+        assert_eq!(bytes(&buffer), 0);
+
+        // A request that names a part while it is written holds that text, not one of its own.
+        let hash = log_parts::hash(&text);
+        let again = buffer.shared(PROJECT, &text, &[(hash, 0..text.len())]);
+        assert!(Arc::ptr_eq(&again[0], &batch[0].parts[0].body));
+
+        writing.put_back(batch, u64::MAX);
+        assert_eq!(bytes(&buffer), 20 + part);
+        let batch = buffer.take(2);
+        drop(InWrite::of(&buffer, &batch));
+        drop(InWrite::of(&buffer, &rest));
+        assert!(buffer.lock_parts().is_empty(), "a written part is let go");
+    }
+
+    #[test]
+    fn a_dropped_row_leaves_the_part_a_newer_row_waits_with() {
+        let buffer = Buffer::default();
+        let text = "history ".repeat(100);
+        let cap = 100 + part_bytes(&text);
+        buffer.push(with_part(60, PROJECT, &text), cap, usize::MAX);
+        buffer.push(with_part(60, PROJECT, &text), cap, usize::MAX);
+        assert_eq!((buffer.dropped(), buffer.len()), (1, 1));
+        assert_eq!(bytes(&buffer), 60 + part_bytes(&text));
+        assert_eq!(&*buffer.take(1)[0].parts[0].body, text);
+
+        buffer.push(with_part(cap, PROJECT, "too long"), cap, usize::MAX);
+        assert_eq!((buffer.dropped(), bytes(&buffer)), (2, 0));
+        assert!(
+            !buffer
+                .lock_parts()
+                .contains_key(&(PROJECT, log_parts::hash("too long")))
+        );
     }
 
     #[test]

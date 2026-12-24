@@ -413,7 +413,7 @@ pub async fn record(state: &AppState, o: &Outcome) {
     let mut trace = request_trace(o, trace_id);
     if exporter.content && o.content_kept && matches!(o.kind, RequestKind::Generate) {
         let (ingress, body, reply) = (o.ingress, o.request_body.clone(), o.reply.clone());
-        let found = tokio::task::spawn_blocking(move || content(ingress, body, reply.as_ref()))
+        let found = crate::off_thread::compute(move || content(ingress, body, reply.as_ref()))
             .await
             .unwrap_or_default();
         trace.carrier().add_content(found);

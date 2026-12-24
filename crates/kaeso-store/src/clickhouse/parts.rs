@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use clickhouse::Row;
@@ -81,13 +82,28 @@ pub struct PartRow {
     #[serde(with = "clickhouse::serde::uuid")]
     pub project_id: Uuid,
     pub hash: Hash,
-    pub body: String,
+    #[serde(with = "shared")]
+    pub body: Arc<str>,
     #[serde(with = "clickhouse::serde::time::datetime64::millis")]
     pub first_at: OffsetDateTime,
     #[serde(with = "clickhouse::serde::time::datetime64::millis")]
     pub last_at: OffsetDateTime,
     #[serde(with = "clickhouse::serde::time::datetime")]
     pub expires_at: OffsetDateTime,
+}
+
+mod shared {
+    use std::sync::Arc;
+
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(text: &Arc<str>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(text)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Arc<str>, D::Error> {
+        String::deserialize(d).map(Arc::from)
+    }
 }
 
 pub async fn insert<'a>(
@@ -98,10 +114,7 @@ pub async fn insert<'a>(
     if rows.peek().is_none() {
         return Ok(());
     }
-    let mut insert = ch
-        .client()
-        .insert::<PartRow>("request_content_part")
-        .await?;
+    let mut insert = ch.insert_batch::<PartRow>("request_content_part").await?;
     for r in rows {
         insert.write(r).await?;
     }

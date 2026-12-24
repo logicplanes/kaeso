@@ -71,7 +71,7 @@ pub async fn insert_calls<'a>(
     if rows.peek().is_none() {
         return Ok(());
     }
-    let mut insert = ch.client().insert::<ToolCallRow>("tool_calls").await?;
+    let mut insert = ch.insert_batch::<ToolCallRow>("tool_calls").await?;
     for r in rows {
         insert.write(r).await?;
     }
@@ -88,8 +88,7 @@ pub async fn insert_contents<'a>(
         return Ok(());
     }
     let mut insert = ch
-        .client()
-        .insert::<ToolCallContentRow>("tool_call_content")
+        .insert_batch::<ToolCallContentRow>("tool_call_content")
         .await?;
     for r in rows {
         insert.write(r).await?;

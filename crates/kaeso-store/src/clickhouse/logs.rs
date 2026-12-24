@@ -224,7 +224,7 @@ pub async fn insert_logs<'a>(
     if rows.peek().is_none() {
         return Ok(());
     }
-    let mut insert = ch.client().insert::<LogRow>("request_log").await?;
+    let mut insert = ch.insert_batch::<LogRow>("request_log").await?;
     for r in rows {
         insert.write(r).await?;
     }
@@ -240,7 +240,7 @@ pub async fn insert_contents<'a>(
     if rows.peek().is_none() {
         return Ok(());
     }
-    let mut insert = ch.client().insert::<ContentRow>("request_content").await?;
+    let mut insert = ch.insert_batch::<ContentRow>("request_content").await?;
     for r in rows {
         insert.write(r).await?;
     }

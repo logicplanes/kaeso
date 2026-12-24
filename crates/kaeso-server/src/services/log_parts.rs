@@ -24,8 +24,8 @@ pub(crate) fn history_keys(dialect: DialectId) -> &'static [&'static str] {
 pub(crate) struct Split {
     pub(crate) skeleton: String,
     pub(crate) placeholders: u32,
-    /// Each distinct part once, in the order the body first names it.
-    pub(crate) parts: Vec<(Hash, String)>,
+    /// Where each distinct part is in the body, in the order the body first names it.
+    pub(crate) parts: Vec<(Hash, Range<usize>)>,
 }
 
 pub(crate) fn hash(bytes: &str) -> Hash {
@@ -60,7 +60,7 @@ pub(crate) fn split(body: &str, keys: &[&str]) -> Option<Split> {
         skeleton.push_str(&parts::placeholder(&h));
         from = cut.end;
         if seen.insert(h) {
-            out.push((h, part.to_owned()));
+            out.push((h, cut));
         }
     }
     skeleton.push_str(body.get(from..)?);
@@ -238,7 +238,11 @@ mod tests {
 
     fn round_trip(body: &str, dialect: DialectId) -> Split {
         let s = split(body, history_keys(dialect)).unwrap();
-        let parts: HashMap<Hash, String> = s.parts.iter().cloned().collect();
+        let parts: HashMap<Hash, String> = s
+            .parts
+            .iter()
+            .map(|(h, at)| (*h, body[at.clone()].to_owned()))
+            .collect();
         assert_eq!(parts::splice(&s.skeleton, &parts), body);
         assert_eq!(parts::hashes(&s.skeleton).len(), s.placeholders as usize);
         s

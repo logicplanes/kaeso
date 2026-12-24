@@ -332,6 +332,20 @@ impl ClickHouse {
         &self.client
     }
 
+    // Since 26.3 ClickHouse queues every insert for its asynchronous buffer by default and answers
+    // once the buffer is flushed, up to 200 ms later. A batch the gateway gathered itself gains
+    // nothing there, and its rows wait in the gateway's memory meanwhile.
+    pub(crate) async fn insert_batch<T: clickhouse::Row>(
+        &self,
+        table: &str,
+    ) -> Result<clickhouse::insert::Insert<T>, clickhouse::error::Error> {
+        Ok(self
+            .client
+            .insert::<T>(table)
+            .await?
+            .with_setting("async_insert", "0"))
+    }
+
     pub fn database(&self) -> &str {
         &self.database
     }
@@ -419,8 +433,11 @@ impl ClickHouse {
                     e => e,
                 });
             }
+            // Queued, each of these would wait for the asynchronous buffer, a second or more over
+            // a new database's migrations, while request logs wait in memory for the tables.
             self.client
                 .query("INSERT INTO kaeso_migrations (version, name) VALUES (?, ?)")
+                .with_setting("async_insert", "0")
                 .bind(migration.version)
                 .bind(migration.name)
                 .execute()

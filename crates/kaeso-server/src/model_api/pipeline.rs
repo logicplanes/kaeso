@@ -1218,7 +1218,7 @@ pub(crate) fn in_place<T>(bytes: usize, work: impl FnOnce() -> T) -> T {
 // decoded, so the raw body is let go once both are done instead of being held for the whole
 // call. The allowance it leaves goes with it, so the record writes only the reply.
 fn logged_early(body: Bytes, keep_media: bool) -> tokio::task::JoinHandle<(Bytes, Keep)> {
-    tokio::task::spawn_blocking(move || {
+    let write = move || {
         let mut keep = if keep_media {
             Keep::media()
         } else {
@@ -1226,6 +1226,12 @@ fn logged_early(body: Bytes, keep_media: bool) -> tokio::task::JoinHandle<(Bytes
         };
         let logged = crate::services::log_media::shared_body(body, &mut keep);
         (logged, keep)
+    };
+    tokio::spawn(async move {
+        match crate::off_thread::compute(write).await {
+            Ok(logged) => logged,
+            Err(e) => std::panic::resume_unwind(e.into_panic()),
+        }
     })
 }
 
@@ -1327,7 +1333,7 @@ where
     if bytes < OFF_THREAD_BYTES {
         return Ok(work());
     }
-    tokio::task::spawn_blocking(work).await.map_err(|e| {
+    crate::off_thread::compute(work).await.map_err(|e| {
         tracing::error!(error = %e, "a translation on a blocking thread did not finish");
         error(
             ErrorKind::ProviderError,
