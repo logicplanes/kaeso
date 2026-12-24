@@ -461,6 +461,70 @@ def test_an_upgrade_migrates_first_and_keeps_serving(install, key):
     assert "kaeso-migrate" not in jobs, "the migration ran and its Job went away once it succeeded"
 
 
+def gateways(install) -> dict[str, dict]:
+    selector = f"app.kubernetes.io/instance={install['release']},app.kubernetes.io/component=gateway"
+    pods = json.loads(kubectl("get", "pods", "-l", selector, "-o", "json", namespace=install["namespace"]).stdout)["items"]
+    return {p["metadata"]["name"]: p for p in pods if not p["metadata"].get("deletionTimestamp")}
+
+
+def both_ready(install) -> bool:
+    def ready(pod: dict) -> bool:
+        return any(c["type"] == "Ready" and c["status"] == "True" for c in pod["status"].get("conditions", []))
+
+    return sum(ready(p) for p in gateways(install).values()) == 2
+
+
+def evict(pod: str) -> subprocess.CompletedProcess:
+    """What `kubectl drain` asks for each pod of the node."""
+    body = {"apiVersion": "policy/v1", "kind": "Eviction", "metadata": {"name": pod, "namespace": NAMESPACE}}
+    path = f"/api/v1/namespaces/{NAMESPACE}/pods/{pod}/eviction"
+    return subprocess.run(["kubectl", "create", "--raw", path, "-f", "-"], input=json.dumps(body), text=True, capture_output=True)
+
+
+def test_an_evicted_gateway_finishes_its_request_and_the_budget_keeps_the_other(install, key):
+    poll(lambda: both_ready(install), "two ready gateways")
+    install["forward"]()
+    pod = ready_gateway(NAMESPACE, install["release"])
+    [other] = set(gateways(install)) - {pod}
+    answers = []
+
+    def slow() -> None:
+        # The provider answers after 25 seconds: past the pause before the signal, within the gateway's 30 after it.
+        content = "[mock:fail=gpt-6-luna stream:stream-include-usage 25000] Hello"
+        answers.append(httpx.post(
+            f"{install['url']}/v1/chat/completions", timeout=90, headers={"authorization": f"Bearer {key}", "kaeso-tags": "kind-evicted"},
+            json={"model": "gpt-6-luna", "stream": True, "messages": [{"role": "user", "content": content}]},
+        ))
+
+    asking = threading.Thread(target=slow)
+    asking.start()
+    time.sleep(3)
+    first = evict(pod)
+    assert first.returncode == 0, first.stderr
+    second = evict(other)
+    assert second.returncode != 0 and "disruption budget" in second.stderr, "one gateway at a time"
+    asking.join()
+    assert answers and answers[0].status_code == 200 and "[DONE]" in answers[0].text, answers and answers[0].text
+    poll(lambda: both_ready(install), "a gateway in its place", seconds=180)
+    install["forward"]()
+    poll(lambda: logs(install, tag="kind-evicted"), "the request of the evicted gateway in the request log", seconds=60)
+
+
+def test_a_store_that_loses_its_pod_restarts_no_gateway(install, key):
+    def restarts() -> dict[str, int]:
+        return {name: p["status"]["containerStatuses"][0]["restartCount"] for name, p in gateways(install).items()}
+
+    poll(lambda: both_ready(install), "two ready gateways")
+    before = restarts()
+    for store in ("postgres", "valkey"):
+        kubectl("delete", "pod", f"{install['release']}-{store}-0")
+        kubectl("rollout", "status", f"statefulset/{install['release']}-{store}", "--timeout=5m")
+        poll(lambda: both_ready(install), f"the gateways ready again after {store}")
+    assert restarts() == before
+    install["forward"]()
+    ask(install, key)
+
+
 def connects(name: str, host: str, port: int, labels: str | None = None, namespace: str = NAMESPACE) -> bool:
     console, console_tag = tag_of("KAESO_TEST_CONSOLE_IMAGE", "kaeso-console:ci")
     run_args = ["run", name, f"--image={REGISTRY}/{console}:{console_tag}", "--image-pull-policy=Never", "--restart=Never"]

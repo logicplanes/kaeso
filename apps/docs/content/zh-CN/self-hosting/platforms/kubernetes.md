@@ -141,7 +141,7 @@ valkey: { existingSecret: kaeso-stores, key: valkey }
 kubectl --namespace kaeso get secret kaeso-generated -o jsonpath='{.data.master-keys}' | base64 -d
 ```
 
-使用内置存储时，该 Secret 还包含它们的密码。这时请保存整个 Secret，并像保管密钥一样妥善保管该文件：
+使用内置数据存储时，该 Secret 还包含它们的密码。这时请保存整个 Secret，并像保管密钥一样妥善保管该文件：
 
 ```bash
 kubectl --namespace kaeso get secret kaeso-generated -o yaml > kaeso-generated.yaml
@@ -166,7 +166,7 @@ kubectl --namespace kaeso create secret generic kaeso-master-keys \
    kubectl --namespace kaeso apply -f kaeso-generated.yaml
    ```
 
-   如果只有主密钥，并且使用自己的存储，请用主密钥创建它：
+   如果只有主密钥，并且使用自己的数据存储，请用主密钥创建它：
 
    ```bash
    kubectl --namespace kaeso create secret generic kaeso-generated --from-literal=master-keys='<复制的密钥>'
@@ -196,9 +196,19 @@ chart 设置由 Kubernetes 决定的部分，其余由您设置：
 
 chart 会把 `KAESO_UPDATES_INSTALLED_WITH` 设为 `helm`，因此控制台的**更新**页面会显示 `helm upgrade`，而不是安装脚本。
 
+### 更改 Secret
+
+网关在启动时读取其 Secret。无论是 Secret 发生变化，还是使用相同的值运行 `helm upgrade`，都不会重启网关。在 Secret 中更改数据存储的 URL 或 SMTP 密码后，请逐个重启网关：
+
+```bash
+kubectl --namespace kaeso rollout restart deployment/kaeso-gateway
+```
+
+请先在数据存储中更改其密码。在此期间，运行中的网关会保持已打开的连接。切勿更改 `<release>-generated`：内置数据存储的卷会保留创建时的密码。
+
 ## 扩缩
 
-`gateway.replicaCount` 设置网关数量，或由 `gateway.autoscaling.enabled` 按 CPU 在 `minReplicas` 和 `maxReplicas` 之间扩缩。滚动更新会先启动新网关，再停止旧网关。正在停止的网关会在 Service 将其移除期间继续接受连接 `gateway.preStopSeconds` 秒，然后在 `gateway.terminationGracePeriodSeconds`（75 秒）内结束其流（[扩缩](../scaling.md)）。
+`gateway.replicaCount` 设置网关数量，或由 `gateway.autoscaling.enabled` 按 CPU 在 `minReplicas` 和 `maxReplicas` 之间扩缩。滚动更新会先启动新网关，再停止旧网关。正在停止的网关会在 Service 将其移除期间继续接受连接 `gateway.preStopSeconds` 秒，然后让其流继续运行，直到 `gateway.terminationGracePeriodSeconds` 结束前 35 秒，即在默认的 75 秒下再运行 30 秒（[扩缩](../scaling.md)）。届时仍未结束的流会以错误结束，并提示重新发送请求；其用量会计入。如果流运行时间更长（例如编程智能体的流），请调高 `gateway.terminationGracePeriodSeconds`；此时清空节点和滚动更新最多会等待这么久。
 
 ## 服务网格
 
@@ -294,6 +304,16 @@ gateway:
    ```
 
 迁移 Job 会先运行一次，除非该升级启动了内置数据存储（[只内置部分数据存储](#只内置部分数据存储)）；它成功后，网关才会滚动更新到新版本，迁移失败的升级不会改变任何内容。如果某个版本的说明要求手动步骤，或者是新的主版本，它还可能要求迁移期间不运行任何旧网关：此时请在升级前用 `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` 把网关缩到 0。控制台的**更新**页面会说明某个版本是否有此要求（[升级](../upgrades.md)）。
+
+### 中断的升级
+
+如果升级在迁移成功之前失败或被中断，网关会保持在当前运行的版本。请在输出或 Job 的日志中查看原因，然后再次运行相同的 `helm upgrade`。
+
+如果 Helm 本身被终止，之后的每次升级都会显示 `another operation (install/upgrade/rollback) is in progress`。请把发布恢复到正在运行的版本，然后再次升级：
+
+```bash
+helm rollback kaeso --namespace kaeso --wait
+```
 
 ### 回到较旧的版本
 
