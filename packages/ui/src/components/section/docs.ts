@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   AuthLayout: {
     description:
-      "Sign-in and setup: no chrome, a centered 400px column on the panel, from 640px on a cut plate with a hairline ring, with the title and description centered above the form. The wordmark sits top left exactly where the sidebar header puts it in every other layout: as far in as it is down (28px; centered in a 52px row 8px from the top).",
+      "Sign-in and setup: no chrome, a centered 400px column on the panel with the title and description centered above the form. The wordmark sits top left exactly where the sidebar header puts it in every other layout: as far in as it is down (28px; centered in a 52px row 8px from the top).",
     props: {
       children: "The form or the page's one action; leave it out when the title and description say everything.",
       description: "One sentence under the heading.",

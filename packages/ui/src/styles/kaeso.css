@@ -1404,17 +1404,6 @@
     max-width: var(--container-settings-wide);
   }
 }
-/* The plate a sign-in form stands on; a phone's form fills the window. */
-@utility auth-plate {
-  margin-block: auto;
-  @variant sm {
-    box-sizing: content-box;
-    padding: var(--spacing-40);
-    border-radius: var(--radius-panel);
-    background-color: var(--k-bg-raised);
-    box-shadow: var(--k-shadow-xs);
-  }
-}
 /* A settings section's heading beside its rows. Its rule goes: the two columns already part them. */
 @utility section-beside {
   @variant @settings-split {
