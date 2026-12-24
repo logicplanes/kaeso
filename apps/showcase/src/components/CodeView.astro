@@ -10,7 +10,8 @@ interface Props {
   class?: string;
   copy?: boolean;
 }
-const { code, lang = "tsx", class: className, copy = true } = Astro.props;
+const { lang = "tsx", class: className, copy = true } = Astro.props;
+const code = Astro.props.code.trimEnd();
 const copyLabel = docsText(docsLangOf(Astro.params.lang), "Copy code");
 ---
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { matchReason, nearness, searchKeywords } from "../src/lib/search.ts";
+import { matchReason, nearness, ranked, searchKeywords } from "../src/lib/search.ts";
 import { ALSO } from "../src/lib/search-words.ts";
 
 const button = {
@@ -78,44 +78,76 @@ const pages = readdirSync(at("demos"))
     return { slug: f.slice(0, -4), label: text("title"), entry: { parts: [], props: [], description: text("description"), examples: [] } };
   })
   .sort((a, b) => a.label.localeCompare(b.label));
-const first = (query) =>
-  pages.map((p) => ({ ...p, near: nearness(p.label, p.entry, ALSO[p.slug] ?? [], query, english) })).sort((a, b) => a.near - b.near)[0].label;
+const start = [
+  ["Overview", ""],
+  ["Installation", "installation"],
+  ["Theming", "theming"],
+  ["For agents", "for-agents"],
+  ["Changelog", "changelog"],
+].map(([label, slug]) => ({ label, slug }));
+const found = (query) =>
+  ranked([{ items: start }, { items: pages }], (p) => nearness(p.label, p.entry, ALSO[p.slug] ?? [], query, english)).flatMap((s) =>
+    s.items.map((p) => p.label),
+  );
+const first = (query) => found(query)[0];
 
-test("every page comes first for its own name, also when it is typed with spaces", () => {
-  for (const { label } of pages) {
-    assert.equal(first(label), label);
-    assert.equal(first(label.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()), label);
+test("every page comes first for its own name, however it is written", () => {
+  for (const { label } of [...pages, ...start]) {
+    const spaced = label.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    for (const typed of [label, spaced, spaced.replaceAll(" ", "-"), spaced.replaceAll(" ", "")]) assert.equal(first(typed), label, typed);
   }
 });
 
-test("the words other libraries use lead to the page", () => {
+test("the beginning of a component's name leads to a component", () => {
+  const names = pages.map((p) => p.label);
+  for (const typed of ["com", "set", "mode", "code", "win", "tab", "but"]) assert.ok(names.includes(first(typed)), typed);
+});
+
+test("the words other libraries use lead to the page, with or without a space", () => {
   const asked = {
     modal: "Dialog",
+    wizard: "Dialog",
     drawer: "Sheet",
     dropdown: "Menu",
     accordion: "Collapsible",
     notification: "Toast",
     snackbar: "Toast",
     spinner: "Loader",
+    loading: "Loader",
     "progress bar": "Meter",
+    progressbar: "Meter",
+    datagrid: "DataTable",
     calendar: "DatePicker",
     divider: "Separator",
     "line chart": "TimeseriesChart",
     "pie chart": "Donut",
+    "text field": "Input",
+    form: "Field",
+    label: "Field",
     toggle: "Switch",
     chip: "Tag",
     table: "Table",
     but: "Button",
+    "dark mode": "Theming",
+    tailwind: "Installation",
+    按钮: "Button",
+    通知: "Toast",
+    kalender: "DatePicker",
   };
   for (const [query, label] of Object.entries(asked)) assert.equal(first(query), label, query);
 });
 
 test("a name counts for more than what others call a page, and that for more than a mention", () => {
   const near = (query) => nearness("Button", button, ["cta"], query, german);
-  assert.deepEqual(["button", "cta", "butt", "utto", "ct", "group", "onpressed"].map(near), [0, 1, 2, 4, 5, 6, 7]);
-  assert.equal(near("genau pill"), 8);
-  assert.equal(near("archive"), 9);
+  assert.deepEqual(["button", "cta", "butt", "utto", "ct", "group", "onpressed", "genau pill", "archive"].map(near), [0, 1, 2, 4, 5, 6, 7, 8, 9]);
   assert.equal(nearness("DataTable", undefined, [], "table", english), 3);
+});
+
+test("what a page doesn't hold isn't found, nor a word others use from its middle", () => {
+  assert.equal(nearness("Button", button, ["cta"], "carousel", german), null);
+  assert.equal(nearness("Installation", undefined, ["tailwind"], "win", english), null);
+  assert.deepEqual(found("carousel"), []);
+  assert.equal(found("").length, start.length + pages.length);
 });
 
 test("every word list belongs to a page", () => {

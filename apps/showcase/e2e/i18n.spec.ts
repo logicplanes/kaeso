@@ -111,3 +111,22 @@ test.describe("the visitor's language", () => {
     await expect(page.getByRole("heading", { name: "Nicht gefunden" })).toBeVisible();
   });
 });
+
+test("a German page loads the whole dictionary only for the search, which then finds German words", async ({ page }) => {
+  const errors = failures(page);
+  const SENTENCE = "Startet eine Aktion";
+  const scripts: Promise<string>[] = [];
+  page.on("response", (r) => {
+    if (r.request().resourceType() === "script") scripts.push(r.text().catch(() => ""));
+  });
+  const dictionaries = async () => (await Promise.all(scripts)).filter((text) => text.includes(SENTENCE)).length;
+  await open(page, "/de/components/select");
+  await page.waitForLoadState("networkidle");
+  expect(await dictionaries()).toBe(0);
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog");
+  await palette.getByRole("combobox").fill(SENTENCE);
+  await expect(palette.getByRole("option").first()).toContainText("Button");
+  expect(await dictionaries()).toBe(1);
+  expect(errors).toEqual([]);
+});

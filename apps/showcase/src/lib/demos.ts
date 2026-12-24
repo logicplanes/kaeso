@@ -43,7 +43,7 @@ export interface DocPageData {
   /** Relative to the repository: the file the page's main component is written in, or its folder. */
   source: string;
   importLine: string;
-  /** The imports, data and parts the page's examples share, for Copy page. */
+  /** The imports, data and parts the page's examples share, for Copy page; empty when that is the import line. */
   uses: string;
   /** Each example without them, by id. */
   snippets: Record<string, string>;

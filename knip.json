@@ -31,6 +31,7 @@
         "src/layouts/{DocPage,ExamplesPage,StatesPage}.astro",
         "src/components/Preview.astro",
         "src/demos/*.tsx",
+        "src/guides/code/*.{ts,tsx}",
         "scripts/*.mjs"
       ],
       "project": ["src/**/*.{ts,tsx,astro,mdx,css}", "scripts/**/*.mjs", "e2e/**/*.ts"]

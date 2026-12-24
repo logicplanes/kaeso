@@ -33,8 +33,8 @@ function boundNames(name) {
   return name.elements.flatMap((e) => (ts.isOmittedExpression(e) ? [] : boundNames(e.name)));
 }
 
-// The names a piece of code takes from around it. A name it declares itself, at any depth, is its own.
-function freeNames(node) {
+// The names a piece of code uses: those it takes from around it, and those it declares itself, at any depth.
+function namesIn(node) {
   const used = new Set();
   const own = new Set();
   const visit = (n) => {
@@ -56,7 +56,7 @@ function freeNames(node) {
     ts.forEachChild(n, visit);
   };
   visit(node);
-  return [...used].filter((name) => !own.has(name));
+  return { free: [...used].filter((name) => !own.has(name)), own };
 }
 
 /** Reads demo modules and writes an example with everything it uses: its imports, then the data and parts it is made of. */
@@ -67,6 +67,7 @@ export function exampleReader(srcDir) {
     return modules.get(file);
   };
   const resolve = (from, specifier) => {
+    if (specifier.startsWith("~/lib/")) throw new Error(`${from}: ${specifier} is the showcase's own; an example's data belongs in src/fixtures`);
     const base = specifier.startsWith("~/") ? join(srcDir, specifier.slice(2)) : join(dirname(from), specifier);
     const found = [`${base}.tsx`, `${base}.ts`].find((f) => existsSync(f));
     if (!found) throw new Error(`${from}: ${specifier} is no file an example can use`);
@@ -78,8 +79,12 @@ export function exampleReader(srcDir) {
     const parts = new Map();
     const names = new Map();
     const take = (at, n) => {
-      for (const name of freeNames(n)) {
-        const module = moduleAt(at);
+      const module = moduleAt(at);
+      const { free, own } = namesIn(n);
+      for (const name of own)
+        if ((module.declarations.has(name) && module.declarations.get(name) !== n) || module.imports.has(name))
+          throw new Error(`${at}: ${name} is also a name of the file; rename one, so an example can tell them apart`);
+      for (const name of free) {
         const declared = module.declarations.get(name);
         if (declared) {
           if (declared === n || nodes.includes(declared)) continue;

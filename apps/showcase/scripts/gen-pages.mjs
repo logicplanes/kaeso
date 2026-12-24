@@ -6,6 +6,7 @@ import ts from "typescript";
 import { translationProblem } from "./translation-problems.mjs";
 import { commitOf } from "./source-ref.mjs";
 import { exampleReader, importLines, namedInGuide } from "./example-code.mjs";
+import { interfaceTexts } from "./interface-texts.mjs";
 import { sourcePathOf, missingSources } from "./source-path.mjs";
 import { buildSearchIndex, HIDDEN_PROPS } from "./search-index.mjs";
 import { pagesWithoutVariants } from "../../../packages/ui/scripts/variant-exports.mjs";
@@ -111,6 +112,7 @@ for (const file of files) {
   };
 }
 writeFileSync(join(genDir, "demos.json"), `${JSON.stringify(out, null, 2)}\n`);
+writeFileSync(join(genDir, "titles.json"), `${JSON.stringify(Object.fromEntries(Object.entries(out).map(([slug, page]) => [slug, page.title])))}\n`);
 
 const registryJson = JSON.parse(readFileSync(registry, "utf8"));
 const norm = (t) => t.replace(/\s+/g, " ").trim();
@@ -119,6 +121,11 @@ const typeOf = (t) =>
     .replace(/\s*\|\s*undefined\b/g, "")
     .replace(/\s+/g, " ")
     .trim();
+// What a page's examples share; nothing when that is the import line the page shows already.
+const sharedCode = ({ imports, parts }, importLine) => {
+  const code = [importLines(imports).join("\n"), ...parts].filter(Boolean).join("\n\n");
+  return code === importLine ? "" : code;
+};
 const docPages = {};
 for (const [slug, page] of Object.entries(out)) {
   const entry = page.entry ?? slug;
@@ -128,7 +135,7 @@ for (const [slug, page] of Object.entries(out)) {
   const own = registryJson.components.find((c) => c.entry === entry)?.components.find((c) => c.name === main);
   docPages[slug] = {
     source: sourcePathOf(slug, page, registryJson),
-    uses: [importLines(used[slug].imports).join("\n"), ...used[slug].parts].filter(Boolean).join("\n\n"),
+    uses: sharedCode(used[slug], `import { ${names} } from "${from}";`),
     snippets: used[slug].snippets,
     importLine: `import { ${names} } from "${from}";`,
     props: (own?.props ?? [])
@@ -187,22 +194,24 @@ for (const [slug, page] of Object.entries(out)) {
   writeFileSync(join(shownDir, `${slug}.import.ts`), `${docPages[slug].importLine}\n\nexport default [${names}];\n`);
 }
 
-// The guides' code, and what their text names. Code for another package's setup is tried by hand: the showcase has neither.
-const OTHER_PACKAGES = /from "(?:react-router|vite)"/;
+// What the guides' text names; their code is in src/guides/code, which the type check reads itself.
+const guideProblems = [];
 for (const guide of ["installation", "theming"])
   for (const file of readdirSync(join(root, "src/guides", guide))) {
     const text = readFileSync(join(root, "src/guides", guide, file), "utf8");
-    const name = `guide-${guide}.${file.replace(/\.mdx$/, "")}`;
-    const blocks = [...text.matchAll(/<CodeView\s+(?:lang="(\w+)" )?code=\{`([^`]*)`\}/g)].filter(
-      ([, lang = "tsx", code]) => lang === "tsx" && !OTHER_PACKAGES.test(code),
-    );
-    blocks.forEach(([, , code], i) => writeFileSync(join(shownDir, `${name}.${i + 1}.tsx`), `${code}\n\nexport {};\n`));
+    const lang = file.replace(/\.mdx$/, "");
+    const problem = lang === "en" ? null : translationProblem(lang, "", text);
+    if (problem) guideProblems.push(`${guide}/${file}: ${problem}`);
     const { names, entries } = namedInGuide(text);
     writeFileSync(
-      join(shownDir, `${name}.names.ts`),
+      join(shownDir, `guide-${guide}.${lang}.ts`),
       `import { ${names.join(", ")} } from "@logicplanes/kaeso-ui";\n${entries.map((e, i) => `import * as entry${i} from "${e}";\n`).join("")}\nexport default [${[...names, ...entries.map((_, i) => `entry${i}`)].join(", ")}];\n`,
     );
   }
+if (guideProblems.length) {
+  writeSync(2, `docs: guides with a problem:\n  ${guideProblems.join("\n  ")}\n`);
+  process.exit(1);
+}
 
 const wrapDir = join(genDir, "islands");
 rmSync(wrapDir, { recursive: true, force: true });
@@ -319,20 +328,17 @@ for (const page of Object.values(out).sort((a, b) => a.title.localeCompare(b.tit
         ...fence(d.code),
       );
   }
-  const { imports, parts, snippets } = used[page.slug];
-  guide.push(
-    "### Examples",
-    "",
-    "What the examples below use:",
-    "",
-    "```tsx",
-    [importLines(imports).join("\n"), ...parts].filter(Boolean).join("\n\n"),
-    "```",
-    "",
-  );
+  const { uses, snippets } = docPages[page.slug];
+  guide.push("### Examples", "", ...(uses ? ["What the examples below use:", "", ...fence(uses)] : []));
   for (const ex of page.examples) guide.push(`#### ${ex.title}`, "", ...(ex.description ? [ex.description, ""] : []), ...fence(snippets[ex.id]));
 }
 writeFileSync(join(root, "../../packages/ui/ai/component-guides.md"), `${guide.join("\n").replace(/\n{3,}/g, "\n\n")}\n`);
+// The texts the pages' interactive parts show; the search alone loads the whole dictionary, when it opens.
+const interfaceKeys = readdirSync(join(root, "src/components"))
+  .filter((f) => f.endsWith(".tsx"))
+  .flatMap((f) => interfaceTexts(readFileSync(join(root, "src/components", f), "utf8")));
+mkdirSync(join(genDir, "interface"), { recursive: true });
+
 const shown = new Set();
 for (const page of Object.values(out)) {
   shown.add(norm(page.description ?? ""));
@@ -345,6 +351,10 @@ for (const page of Object.values(out)) {
 const untranslated = [];
 for (const lang of ["de", "zh-CN"]) {
   const dict = JSON.parse(readFileSync(join(root, `src/i18n/${lang}.json`), "utf8"));
+  writeFileSync(
+    join(genDir, "interface", `${lang}.json`),
+    `${JSON.stringify(Object.fromEntries(interfaceKeys.filter((key) => key in dict).map((key) => [key, dict[key]])))}\n`,
+  );
   for (const key of shown) {
     const problem = key ? translationProblem(lang, key, dict[key]) : null;
     if (problem) untranslated.push(`${lang}: ${problem}: ${key}`);
