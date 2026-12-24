@@ -9,7 +9,8 @@ import { orgMembersQuery } from "./orgs";
 
 const AT_ONCE = 100;
 const TRIES = 3;
-const LIST_WAIT_MS = 300;
+// As long as a large project's list of members takes: asking for names it is about to bring costs more than the wait.
+const LIST_WAIT_MS = 2000;
 
 /** What one id stands for; `null` when the list doesn't have it, or the person may not see it. */
 export interface Found<T> {
