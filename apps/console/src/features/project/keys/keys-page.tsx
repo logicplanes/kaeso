@@ -12,6 +12,7 @@ import {
   KeyDisplay,
   Link,
   List,
+  Menu,
   Select,
   Text,
   icons,
@@ -26,6 +27,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { ScopeTabs } from "~/kaeso/scope-tabs";
 import { LoadFailed } from "~/features/org/load-failed";
 import { ProjectHeader } from "~/shell/project-header";
+import { useBelowDesktop } from "~/shell/use-phone";
 import { KeySheet } from "./key-sheet";
 import { asKeyState, serviceAccountName, usePartyLabel } from "./party";
 import { useProjectRights } from "~/auth/rights";
@@ -44,6 +46,8 @@ const STATES = ["active", "disabled", "expired", "archived"] as const;
 export function KeysPage({ org, project, search }: { org: string; project: string; search: KeysSearch }) {
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
+  // Below 1280px the header can't hold the title, the tabs and three buttons in one row.
+  const narrow = useBelowDesktop();
   const [creating, setCreating] = useState(!!search.create);
   const [connecting, setConnecting] = useState(false);
   const owner = search.owner;
@@ -116,6 +120,8 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
     ...(accounts.data ?? []).map((a) => ({ value: `sa:${a.id}`, label: serviceAccountName(a.name) })),
   ];
 
+  const seesTokens = rights.has("keys.all.view");
+  const connects = !bare && rights.has("keys.own.create");
   return (
     <>
       <ProjectHeader
@@ -126,15 +132,29 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         tabs={<ScopeTabs label={t("keys.keys", "Keys")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
         actions={
           <>
-            {rights.has("keys.all.view") && (
-              <Button size="sm" onClick={() => setSearch({ tokenEntry: "all" })}>
-                {t("keys.identityProviderTokens", "Identity provider tokens")}
-              </Button>
-            )}
-            {!bare && rights.has("keys.own.create") && (
-              <Button size="sm" onClick={() => setConnecting(true)}>
-                {t("keys.connectTools", "Connect a coding tool")}
-              </Button>
+            {narrow && seesTokens && connects ? (
+              <Menu>
+                <Menu.Trigger>
+                  <Button size="sm" variant="ghost" icon={icons.more} aria-label={t("keys.moreActions", "More actions")} />
+                </Menu.Trigger>
+                <Menu.Content align="end">
+                  <Menu.Item onClick={() => setSearch({ tokenEntry: "all" })}>{t("keys.identityProviderTokens", "Identity provider tokens")}</Menu.Item>
+                  <Menu.Item onClick={() => setConnecting(true)}>{t("keys.connectTools", "Connect a coding tool")}</Menu.Item>
+                </Menu.Content>
+              </Menu>
+            ) : (
+              <>
+                {seesTokens && (
+                  <Button size="sm" onClick={() => setSearch({ tokenEntry: "all" })}>
+                    {t("keys.identityProviderTokens", "Identity provider tokens")}
+                  </Button>
+                )}
+                {connects && (
+                  <Button size="sm" onClick={() => setConnecting(true)}>
+                    {t("keys.connectTools", "Connect a coding tool")}
+                  </Button>
+                )}
+              </>
             )}
             {!bare &&
               (canCreate ? (

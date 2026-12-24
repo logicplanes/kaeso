@@ -4,9 +4,6 @@ import { membershipsQuery, sessionQuery } from "~/auth/session-queries";
 import { loadRouteGates } from "~/auth/route-gates-load";
 import { AppShell } from "~/shell/app-shell";
 import { GatewayUnreachable } from "~/shell/gateway-unreachable";
-import { lazyPending } from "~/shell/lazy-pending";
-
-const SessionPending = lazyPending(() => import("~/shell/pending").then((m) => m.SessionPending));
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
@@ -19,6 +16,8 @@ export const Route = createFileRoute("/_app")({
       const ended = session?.status === "error" && isApiError(session.error) && session.error.type === "authentication";
       await (ended ? context.queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 }) : context.queryClient.ensureQueryData(sessionQuery));
       await memberships;
+      // In before a slow page needs it, and out of the way of the session every page waits for.
+      void Promise.allSettled([import("~/shell/route-pending").then((m) => m.PagePending.preload())]);
     } catch (error) {
       if (isApiError(error) && error.type === "authentication") {
         void import("~/auth/user-data").then((m) => m.forgetUserData());
@@ -28,6 +27,5 @@ export const Route = createFileRoute("/_app")({
     }
   },
   component: AppShell,
-  pendingComponent: SessionPending,
   errorComponent: GatewayUnreachable,
 });

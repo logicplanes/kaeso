@@ -16,6 +16,8 @@ services:
     environment:
       KAESO_GATEWAY_UPSTREAM: gateway:8080
       KAESO_CONSOLE_UPSTREAM: console:3000
+      KAESO_PUBLIC_URL: ${KAESO_PUBLIC_URL:?set KAESO_PUBLIC_URL}
+      KAESO_API_URL: ${KAESO_API_URL:-}
     # The image's own health check asks the console's port, which the edge doesn't listen on.
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/kaeso-edge/healthz"]
@@ -43,6 +45,8 @@ services:
       nofile: { soft: 65536, hard: 65536 }
     environment:
       KAESO_PUBLIC_URL: ${KAESO_PUBLIC_URL:?set KAESO_PUBLIC_URL}
+      KAESO_API_URL: ${KAESO_API_URL:-}
+      KAESO_PUBLIC_URL_SERVES_API: ${KAESO_PUBLIC_URL_SERVES_API:-}
       KAESO_MASTER_KEYS: ${KAESO_MASTER_KEYS:?set KAESO_MASTER_KEYS}
       KAESO_POSTGRES_URL: postgres://kaeso:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/kaeso
       KAESO_CLICKHOUSE_URL: http://kaeso:${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD}@clickhouse:8123

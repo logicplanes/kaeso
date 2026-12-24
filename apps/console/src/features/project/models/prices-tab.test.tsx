@@ -78,7 +78,7 @@ describe("PricesTab", () => {
     expect(row).toHaveTextContent("$2.40 / $12.00 · Contract 2027");
     expect(within(row).getByText("KPMR changed")).toBeInTheDocument();
     expect(within(row).getByText(/^Scheduled from .*2027/)).toBeInTheDocument();
-    expect(screen.getByRole("gridcell", { name: /Every model of Anthropic/ })).toHaveTextContent("90 % of KPMR");
+    expect(screen.getByRole("gridcell", { name: /Every model of Anthropic/ })).toHaveTextContent("90% of KPMR");
     expect(screen.getByText("Requests cost the project's price, else KPMR's.")).toBeInTheDocument();
   });
 
@@ -406,7 +406,7 @@ describe("PricesTab", () => {
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(requests("POST", `${PRICES}/batch`)).toHaveLength(0);
     await user.upload(picker, new File(["provider,model_id,percent\nanthropic,claude-sonnet-4-5,eighty\n"], "bad.csv", { type: "text/csv" }));
-    expect(await within(dialog).findByText("Line 2: `percent` is eighty; write a number such as 80.")).toBeInTheDocument();
+    expect((await within(dialog).findByText("percent")).parentElement).toHaveTextContent("Line 2: percent is eighty; write a number such as 80.");
     expect(within(dialog).getByText("bad.csv")).toBeInTheDocument();
     await user.upload(picker, new File(["provider,model_id,percent\nanthropic,claude-sonnet-4-5,80\n"], "good.csv", { type: "text/csv" }));
     expect(await within(dialog).findByText("1 price to import.")).toBeInTheDocument();
@@ -469,7 +469,7 @@ describe("PricesTab, more", () => {
     const at = (text: string) => cells.findIndex((c) => c.includes(text));
     expect(at("Every model of Anthropic")).toBeLessThan(at("claude-haiku-4-5"));
     expect(at("claude-haiku-4-5")).toBeLessThan(at("claude-sonnet-4-5"));
-    expect(cells[at("claude-haiku-4-5")]).toContain("70 % of KPMR");
+    expect(cells[at("claude-haiku-4-5")]).toContain("70% of KPMR");
     expect(cells[at("claude-haiku-4-5")]).toMatch(/From 1 Jan 2099/);
   });
 
@@ -675,7 +675,7 @@ describe("versionSummary", () => {
         }),
         usd,
       ),
-    ).toBe("$2.00 / $8.00 · 2 more prices · long prompts · 2 unit prices · 80 % of KPMR");
+    ).toBe("$2.00 / $8.00 · 2 more prices · long prompts · 2 unit prices · 80% of KPMR");
     expect(versionSummary(v({ prices: { input_price: "2", currency: "EUR" } }), usd)).toBe("€2.00 in");
     expect(versionSummary(v({ prices: { input_price: "2", currency: "USD" } }), usd)).toBe("$2.00 in");
   });

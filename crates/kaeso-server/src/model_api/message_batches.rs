@@ -156,7 +156,7 @@ fn shown(state: &AppState, row: &BatchRow) -> Result<MessageBatch, KppError> {
     if batch.results_url.is_some() {
         batch.results_url = Some(format!(
             "{}{}/{}/results",
-            state.config.public_origin(),
+            state.config.api_origin(),
             wire::BATCHES_PATH,
             batch.id
         ));

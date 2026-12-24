@@ -67,6 +67,7 @@ Die verwalteten Stacks auf AWS und Google Cloud sind kein Ein-Klick-Weg: Sie wä
 | --- | --- | --- |
 | `KAESO_GATEWAY_UPSTREAM` | Erforderlich | Host und Port des Gateways, etwa `kaeso-gateway:8080`; es bekommt die Pfade des Gateways |
 | `KAESO_CONSOLE_UPSTREAM` | Erforderlich | Host und Port der Konsole, etwa `kaeso-console:3000`; sie bekommt jeden anderen Pfad |
+| `KAESO_API_URL`, `KAESO_PUBLIC_URL` | Leer | Die Werte des Gateways, wenn die Modell-API [einen eigenen Hostnamen](../domains-and-tls.md#eigener-hostname-für-die-modell-api) hat; der Edge stellt dort dann nichts anderes bereit |
 | `KAESO_EDGE_TRUSTED_PROXIES` | `private_ranges` | Die Netze der Proxys vor dem Edge, durch Leerzeichen getrennt, etwa `private_ranges 192.0.2.0/24`; `private_ranges` umfasst die privaten IPv4- und IPv6-Bereiche. Von jeder anderen Adresse nimmt der Edge diese Adresse als die des Clients |
 | `KAESO_EDGE_CLIENT_IP_HEADERS` | `X-Forwarded-For` | Ein oder mehrere Header mit der Adresse des Clients, durch Leerzeichen getrennt, gelesen bei Anfragen aus diesen Netzen; der Edge nimmt den ersten, den eine Anfrage hat |
 
