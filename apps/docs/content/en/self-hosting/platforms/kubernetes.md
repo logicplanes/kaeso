@@ -309,10 +309,10 @@ The migration Job runs first, once, unless the upgrade starts a bundled store ([
 
 An upgrade that fails or is stopped before its migration succeeded leaves the gateways on the release they run. Read why in the output or in the Job's log, then run the same `helm upgrade` again.
 
-If Helm itself was killed, each further upgrade says `another operation (install/upgrade/rollback) is in progress`. Set the release back to the one that runs, then upgrade again:
+If Helm itself was killed, each further upgrade says `another operation (install/upgrade/rollback) is in progress`. Set the release back, then upgrade again. Leave out `--wait` for the rollback: if the migration had already succeeded, the older gateways refuse to start, and only the upgrade brings them up.
 
 ```bash
-helm rollback kaeso --namespace kaeso --wait
+helm rollback kaeso --namespace kaeso
 ```
 
 ### Go back to an older release

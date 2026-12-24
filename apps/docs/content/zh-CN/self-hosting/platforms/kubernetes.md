@@ -309,10 +309,10 @@ gateway:
 
 如果升级在迁移成功之前失败或被中断，网关会保持在当前运行的版本。请在输出或 Job 的日志中查看原因，然后再次运行相同的 `helm upgrade`。
 
-如果 Helm 本身被终止，之后的每次升级都会显示 `another operation (install/upgrade/rollback) is in progress`。请把发布恢复到正在运行的版本，然后再次升级：
+如果 Helm 本身被终止，之后的每次升级都会显示 `another operation (install/upgrade/rollback) is in progress`。请先回滚发布，然后再次升级。回滚时不要加 `--wait`：如果迁移已经成功，较旧的网关会拒绝启动，只有升级才能让网关恢复运行。
 
 ```bash
-helm rollback kaeso --namespace kaeso --wait
+helm rollback kaeso --namespace kaeso
 ```
 
 ### 回到较旧的版本

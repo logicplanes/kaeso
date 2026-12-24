@@ -309,10 +309,10 @@ Der Migrations-Job läuft zuerst, einmal, außer das Upgrade startet einen mitge
 
 Scheitert ein Upgrade oder wird es abgebrochen, bevor seine Migration gelungen ist, bleiben die Gateways auf dem Release, das sie ausführen. Die Ausgabe oder das Log des Jobs nennt den Grund. Führen Sie danach dasselbe `helm upgrade` erneut aus.
 
-Wurde Helm selbst beendet, meldet jedes weitere Upgrade `another operation (install/upgrade/rollback) is in progress`. Setzen Sie das Release auf das zurück, das läuft, und führen Sie das Upgrade dann erneut aus:
+Wurde Helm selbst beendet, meldet jedes weitere Upgrade `another operation (install/upgrade/rollback) is in progress`. Setzen Sie das Release zurück, und führen Sie das Upgrade dann erneut aus. Lassen Sie `--wait` beim Zurücksetzen weg: War die Migration schon gelungen, starten die älteren Gateways nicht mehr, und erst das Upgrade bringt wieder welche in Gang.
 
 ```bash
-helm rollback kaeso --namespace kaeso --wait
+helm rollback kaeso --namespace kaeso
 ```
 
 ### Zu einem älteren Release zurückgehen
