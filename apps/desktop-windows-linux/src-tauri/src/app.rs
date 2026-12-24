@@ -1215,6 +1215,9 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         window.on_window_event(move |event| match event {
             WindowEvent::CloseRequested { .. } => remember_window(&app),
             WindowEvent::Destroyed => app.exit(0),
+            // On Windows a menu bar keeps the light or dark look the window had when it was set.
+            #[cfg(windows)]
+            WindowEvent::ThemeChanged(_) => refresh_menu(&app),
             _ => {}
         });
     }

@@ -229,9 +229,11 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
             onOpen={(item) => void shell.openInstance(item.id)}
             empty={
               notice ? undefined : (
-                <Text tone="secondary" variant="small">
-                  {t("selector.none")}
-                </Text>
+                <div className="px-20 py-16">
+                  <Text tone="secondary" variant="small">
+                    {t("selector.none")}
+                  </Text>
+                </div>
               )
             }
           />
