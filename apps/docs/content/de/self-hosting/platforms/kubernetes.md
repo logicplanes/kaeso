@@ -141,6 +141,12 @@ Die Master-Keys verschlüsseln Anbieterschlüssel und andere Geheimnisse im Ruhe
 kubectl --namespace kaeso get secret kaeso-generated -o jsonpath='{.data.master-keys}' | base64 -d
 ```
 
+Mit gebündelten Speichern enthält das Secret auch deren Passwörter. Sichern Sie es dann ganz, und bewahren Sie die Datei so sicher auf wie die Schlüssel:
+
+```bash
+kubectl --namespace kaeso get secret kaeso-generated -o yaml > kaeso-generated.yaml
+```
+
 Ein Werkzeug, das das Chart ohne den Cluster rendert, etwa Argo CD, sieht den zuletzt erzeugten Schlüssel nicht. Geben Sie ihm stattdessen ein eigenes Secret, mit der Ausgabe von `master-key generate` unter `masterKeys.key`:
 
 ```bash
@@ -149,6 +155,26 @@ kubectl --namespace kaeso create secret generic kaeso-master-keys \
 ```
 
 Das Gateway liest die Schlüssel als die Datei, die `KAESO_MASTER_KEYS_FILE` nennt, nie aus einer Umgebungsvariablen.
+
+### Die Master-Keys sind weg
+
+`helm upgrade` bricht mit `the Secret kaeso-generated with the master keys is gone` ab, wenn die Gateways ein Secret nutzen, das es nicht mehr gibt. In Releases vor dieser Prüfung konnte ein Upgrade, das im falschen Moment abgebrochen wurde, etwa mit Strg+C, es löschen, und das nächste erzeugte neue Schlüssel. Mit neuen Schlüsseln lässt sich nichts Gespeichertes lesen, stellen Sie also die alten wieder her.
+
+1. Haben Sie das ganze Secret gesichert, wenden Sie es an:
+
+   ```bash
+   kubectl --namespace kaeso apply -f kaeso-generated.yaml
+   ```
+
+   Haben Sie nur die Master-Keys und eigene Speicher, erzeugen Sie es daraus:
+
+   ```bash
+   kubectl --namespace kaeso create secret generic kaeso-generated --from-literal=master-keys='<die kopierten Schlüssel>'
+   ```
+
+2. Führen Sie den Befehl `helm upgrade` erneut aus.
+
+Hat ein Upgrade schon neue Schlüssel erzeugt, beenden sich die Gateways mit `stored secrets are encrypted with master keys that are not configured`. Löschen Sie das neue Secret mit `kubectl --namespace kaeso delete secret kaeso-generated` und folgen Sie den Schritten oben.
 
 ## Routing und lange Streams
 
