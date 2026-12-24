@@ -67,6 +67,7 @@ AWS 和 Google Cloud 上的托管堆栈不是一键部署：您需要选择区�
 | --- | --- | --- |
 | `KAESO_GATEWAY_UPSTREAM` | 必填 | 网关的主机和端口，例如 `kaeso-gateway:8080`；网关的路径发送到这里 |
 | `KAESO_CONSOLE_UPSTREAM` | 必填 | 控制台的主机和端口，例如 `kaeso-console:3000`；其他所有路径发送到这里 |
+| `KAESO_API_URL`、`KAESO_PUBLIC_URL` | 空 | 模型 API 使用[独立主机名](../domains-and-tls.md#模型-api-的独立主机名)时，填写与网关相同的值；边缘服务在该主机名上不再提供其他内容 |
 | `KAESO_EDGE_TRUSTED_PROXIES` | `private_ranges` | 边缘服务前方代理的网段，以空格分隔，例如 `private_ranges 192.0.2.0/24`；`private_ranges` 涵盖私有 IPv4 和 IPv6 网段。对来自其他地址的请求，边缘服务以该地址作为客户端地址 |
 | `KAESO_EDGE_CLIENT_IP_HEADERS` | `X-Forwarded-For` | 对来自这些网段的请求，包含客户端地址的一个或多个请求头，以空格分隔；边缘服务使用请求中出现的第一个 |
 

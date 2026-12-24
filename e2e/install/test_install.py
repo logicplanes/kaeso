@@ -98,6 +98,7 @@ def install(tmp_path_factory):
     env = {
         "KAESO_DOMAIN": ":80",
         "KAESO_PUBLIC_URL": f"http://localhost:{port}",
+        "KAESO_API_URL": f"http://api.localhost:{port}",
         "KAESO_SMTP_FROM": '"Kaeso <kaeso@example.com>"',
         "POSTGRES_PASSWORD": os.urandom(16).hex(),
         "POSTGRES_SUPERUSER_PASSWORD": os.urandom(16).hex(),
@@ -173,12 +174,12 @@ def test_a_fresh_install_serves_both_sdks_and_records_usage(install, owner):
     base = f"/orgs/{org}/projects/{project}"
     post(f"/orgs/{org}/credentials", {"provider": "openai", "name": "OpenAI", "secret": "sk-test-install-openai"})
     post(f"/orgs/{org}/credentials", {"provider": "anthropic", "name": "Anthropic", "secret": "sk-ant-test-install"})
-    post(f"{base}/models", {"provider": "openai", "model_id": "gpt-4o"})
+    post(f"{base}/models", {"provider": "openai", "model_id": "gpt-6-luna"})
     post(f"{base}/models", {"provider": "anthropic", "model_id": "claude-haiku-4-5"})
     key = post(f"{base}/keys", {"name": "first"})["secret"]
 
     oa = openai.OpenAI(base_url=f"{url}/v1", api_key=key, max_retries=0)
-    reply = oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+    reply = oa.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
     assert reply.choices[0].message.content
     an = anthropic.Anthropic(base_url=url, api_key=key, max_retries=0)
     message = an.messages.create(
@@ -228,7 +229,7 @@ def test_the_gateway_logs_the_address_caddy_saw_and_never_one_the_client_sends(i
     key = owner.post(f"{base}/keys", json={"name": "forwarded"}).json()["secret"]
     forged = "203.0.113.7"
     oa = openai.OpenAI(base_url=f"{install.url}/v1", api_key=key, max_retries=0, default_headers={"X-Forwarded-For": forged})
-    oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+    oa.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
 
     def logged() -> list[str] | None:
         rows = owner.get(f"{base}/logs").json().get("data", [])
@@ -267,6 +268,21 @@ def test_two_gateway_replicas_share_the_edge_and_one_serves_while_the_other_is_d
     finally:
         subprocess.run(["docker", "start", f"{PROJECT}-gateway-1"], check=True, capture_output=True)
     poll(lambda: probe() == 200 or None, "the edge serving again", seconds=60)
+
+
+def test_the_model_apis_own_hostname_serves_the_model_api_and_nothing_else(install):
+    port = install.url.rsplit(":", 1)[1]
+    assert httpx.get(f"{install.url}/platform/v1/auth/methods", timeout=10).json()["api_url"] == f"http://api.localhost:{port}"
+    for host in (f"api.localhost:{port}", f"API.localhost:{port}", f"api.localhost.:{port}"):
+        api = httpx.Client(base_url=install.url, headers={"host": host}, timeout=10)
+        for path in ("/", "/sign-in", "/platform/v1/auth/methods", "/mcp", "/oauth/token", "/ingest/v1/events", "/.well-known/oauth-authorization-server", "/kaeso-maintenance.json"):
+            refused = api.get(path)
+            assert refused.status_code == 404, (host, path)
+            assert refused.json() == {"error": {"type": "not_found", "message": "This address serves only the model API."}}, (host, path)
+        assert api.get("/v1/models").status_code == 401
+        assert api.get("/v1beta/models").status_code in (400, 401, 403)
+        assert api.get("/v2/voices").status_code == 401
+    assert httpx.get(f"{install.url}/v1/models", timeout=10).status_code == 401, "the install's own address goes on serving it"
 
 
 def test_everything_outside_the_apis_is_the_console(install):
@@ -606,7 +622,7 @@ def test_the_edge_answers_every_api_in_its_format_while_kaeso_is_away(install, o
 
             oa = openai.OpenAI(base_url=f"{url}/v1", api_key="sk-kso-test", max_retries=0)
             with pytest.raises(openai.APIStatusError) as raised:
-                oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+                oa.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
             assert raised.value.status_code == 503
             assert raised.value.body["message"] == message
             assert raised.value.body["type"] == "service_unavailable_error"

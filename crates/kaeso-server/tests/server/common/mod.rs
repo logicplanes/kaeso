@@ -72,7 +72,11 @@ pub async fn state(s: &TestServices) -> AppState {
 }
 
 pub async fn state_with(s: &TestServices, extra: &[(&str, &str)]) -> AppState {
-    kaeso_server::serve::prepare(config(s, extra))
+    let overrides = Overrides {
+        kpmr: Some(kpmr::snapshot()),
+        ..Overrides::default()
+    };
+    kaeso_server::serve::prepare_with(config(s, extra), overrides)
         .await
         .unwrap()
 }
@@ -199,6 +203,7 @@ impl App {
                 sink,
                 dns: Some(Arc::new(dns.clone())),
                 accounts: accounts.clone(),
+                kpmr: Some(kpmr::snapshot()),
             },
         )
         .await
@@ -219,6 +224,7 @@ impl App {
                 mail: Some(kaeso_mail::Transport::Memory(self.mail.clone())),
                 dns: Some(Arc::new(self.dns.clone())),
                 accounts: self.accounts.clone(),
+                kpmr: Some(kpmr::snapshot()),
                 ..Overrides::default()
             },
         )

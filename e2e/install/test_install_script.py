@@ -2022,6 +2022,46 @@ def test_a_domain_only_this_machine_cannot_resolve_is_a_hint(on_a_domain):
     assert "Kaeso is running at https://kaeso.example.com" in ran.stdout, "with DNS of your own, browsers may well reach it"
 
 
+@pytest.fixture
+def with_an_api_address(on_a_domain, tmp_path) -> WithUpdater:
+    """The domain works; the file `api` holds how curl ends for llm.example.com, and `no-api-dns` says it doesn't resolve."""
+    caddy(on_a_domain, 0, 0)
+    state = on_a_domain.state
+    env = on_a_domain.work / ".env"
+    env.write_text(env.read_text() + "KAESO_API_URL=https://llm.example.com\n")
+    (state / "api").write_text("22")
+    stub(tmp_path, "getent", f'[ "$2" != llm.example.com ] || [ ! -f "{state}/no-api-dns" ]')
+    stub(tmp_path, "curl", f'''echo "$*" >>"{state}/asked"
+case "$*" in *"[::1]"*) exit 7 ;; *llm.example.com*) exit "$(cat "{state}/api")" ;; *) exit 0 ;; esac''')
+    return on_a_domain
+
+
+def test_the_model_apis_own_address_is_asked_too(with_an_api_address):
+    ran = with_an_api_address.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "llm.example.com" not in ran.stdout + ran.stderr, "nothing to say about an address that works"
+    assert "--resolve llm.example.com:443:127.0.0.1 https://llm.example.com:443/" in (with_an_api_address.state / "asked").read_text()
+
+
+@pytest.mark.parametrize(
+    ("code", "no_dns", "said"),
+    [
+        (22, True, "This machine finds no DNS record for llm.example.com, where apps reach the model API."),
+        (35, False, "https://llm.example.com doesn't answer yet: Caddy has no certificate for it."),
+        (60, False, "This machine doesn't trust the certificate Caddy has for llm.example.com"),
+    ],
+    ids=["dns", "certificate", "authority"],
+)
+def test_a_model_api_address_that_does_not_work_yet_is_a_hint(code, no_dns, said, with_an_api_address):
+    (with_an_api_address.state / "api").write_text(str(code))
+    if no_dns:
+        (with_an_api_address.state / "no-api-dns").touch()
+    ran = with_an_api_address.run()
+    assert ran.returncode == 0, "the install itself is up: " + ran.stdout + ran.stderr
+    assert said in ran.stderr
+    assert "Kaeso is running at https://kaeso.example.com" in ran.stdout
+
+
 def test_a_certificate_only_this_machine_doubts_is_no_failure_of_the_domain(on_a_domain):
     caddy(on_a_domain, 60, 0)
     ran = on_a_domain.run()

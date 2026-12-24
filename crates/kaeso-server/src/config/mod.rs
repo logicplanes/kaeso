@@ -13,6 +13,8 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use url::Url;
 
+use crate::http::api_host::url_host;
+
 pub use crate::http::cors::AllowedOrigins;
 
 pub use load::{ConfigError, MapSource, ProcessSource, Source, load, unknown_variables};
@@ -40,6 +42,10 @@ pub struct Config {
     pub listen: SocketAddr,
     pub metrics_listen: SocketAddr,
     pub public_url: Url,
+    // `None` also when it names `public_url` itself, which `load` takes as unset.
+    #[serde(default, deserialize_with = "optional_url")]
+    pub api_url: Option<Url>,
+    pub public_url_serves_api: bool,
     #[serde(deserialize_with = "networks")]
     pub trusted_proxies: Vec<ipnet::IpNet>,
     #[serde(deserialize_with = "duration::deserialize")]
@@ -650,18 +656,44 @@ impl Config {
         self.public_url.origin().ascii_serialization()
     }
 
+    /// Where apps reach the model API: `api_url`, or the install's own origin without one.
+    pub fn api_origin(&self) -> String {
+        self.own_api_origin()
+            .unwrap_or_else(|| self.public_origin())
+    }
+
+    pub fn own_api_origin(&self) -> Option<String> {
+        self.api_url
+            .as_ref()
+            .map(|url| url.origin().ascii_serialization())
+    }
+
     pub(crate) fn validate(&self) -> Result<(), ConfigError> {
         let invalid = |key: &str, reason: String| Err(ConfigError::invalid(key, reason));
-        match self.public_url.scheme() {
-            "https" => {}
-            "http" if is_loopback_host(&self.public_url) => {}
-            _ => {
+        for (key, what, url) in [
+            ("public_url", "install", Some(&self.public_url)),
+            ("api_url", "model API", self.api_url.as_ref()),
+        ] {
+            if let Some(reason) = url.and_then(|url| not_an_origin(url, what)) {
+                return invalid(key, reason);
+            }
+        }
+        match &self.api_url {
+            None if !self.public_url_serves_api => {
                 return invalid(
-                    "public_url",
-                    "must be an https URL (http is only allowed for localhost during development)"
+                    "public_url_serves_api",
+                    "is off, so the model API needs an address of its own: set KAESO_API_URL (api_url)"
                         .into(),
                 );
             }
+            Some(api) if url_host(api) == url_host(&self.public_url) => {
+                return invalid(
+                    "api_url",
+                    "must have another hostname than `public_url`: a port alone doesn't separate the two"
+                        .into(),
+                );
+            }
+            _ => {}
         }
         match self.kpmr.url.scheme() {
             "https" => {}
@@ -687,17 +719,6 @@ impl Config {
             return invalid(
                 "exchange_rates.url",
                 "must end with `/`: the folder that holds the ECB's files".into(),
-            );
-        }
-        if self.public_url.path() != "/"
-            || self.public_url.query().is_some()
-            || self.public_url.fragment().is_some()
-            || !self.public_url.username().is_empty()
-            || self.public_url.password().is_some()
-        {
-            return invalid(
-                "public_url",
-                "must be the bare origin of the install, without a path, query or user".into(),
             );
         }
         if !(Duration::from_secs(1)..=Duration::from_secs(3600))
@@ -1077,6 +1098,25 @@ fn networks<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<ipnet::IpNet>,
                 })
         })
         .collect()
+}
+
+fn not_an_origin(url: &Url, what: &str) -> Option<String> {
+    match url.scheme() {
+        "https" => {}
+        "http" if is_loopback_host(url) => {}
+        _ => {
+            return Some(
+                "must be an https URL (http is only allowed for localhost during development)"
+                    .into(),
+            );
+        }
+    }
+    let bare = url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.username().is_empty()
+        && url.password().is_none();
+    (!bare).then(|| format!("must be the bare origin of the {what}, without a path, query or user"))
 }
 
 pub(crate) fn is_loopback_host(url: &Url) -> bool {

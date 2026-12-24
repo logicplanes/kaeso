@@ -82,7 +82,7 @@ def project(owner) -> tuple[str, str]:
     base = f"/platform/v1/orgs/{org}/projects/{project}"
     for provider, secret in [("openai", "sk-test-edge-openai"), ("anthropic", "sk-ant-test-edge")]:
         assert owner.post(f"/platform/v1/orgs/{org}/credentials", json={"provider": provider, "name": provider, "secret": secret}).status_code == 201
-    for provider, model in [("openai", "gpt-4o"), ("anthropic", "claude-haiku-4-5")]:
+    for provider, model in [("openai", "gpt-6-luna"), ("anthropic", "claude-haiku-4-5")]:
         assert owner.post(f"{base}/models", json={"provider": provider, "model_id": model}).status_code == 201
     key = owner.post(f"{base}/keys", json={"name": "edge"}).json()["secret"]
     return base, key
@@ -121,16 +121,31 @@ def test_api_paths_reach_the_gateway_and_everything_else_the_console(edge):
     assert observed.status_code == 401 and observed.json()["error"]["type"] == "authentication", "what sources report reaches the gateway"
 
 
+def test_the_model_apis_own_hostname_serves_the_model_api_and_nothing_else(edge):
+    port = edge.url.rsplit(":", 1)[1]
+    assert httpx.get(f"{edge.url}/platform/v1/auth/methods", timeout=10).json()["api_url"] == f"http://api.localhost:{port}"
+    for host in (f"api.localhost:{port}", f"API.localhost:{port}", f"api.localhost.:{port}"):
+        api = httpx.Client(base_url=edge.url, headers={"host": host}, timeout=10)
+        for path in ("/", "/sign-in", "/platform/v1/auth/methods", "/mcp", "/oauth/token", "/ingest/v1/events", "/.well-known/oauth-authorization-server", "/kaeso-edge/healthz"):
+            refused = api.get(path)
+            assert refused.status_code == 404, (host, path)
+            assert refused.json() == {"error": {"type": "not_found", "message": "This address serves only the model API."}}, (host, path)
+        assert api.get("/v1/models").status_code == 401
+        assert api.get("/v1beta/models").status_code in (400, 401, 403)
+        assert api.get("/v2/voices").status_code == 401
+    assert httpx.get(f"{edge.url}/v1/models", timeout=10).status_code == 401, "the install's own address goes on serving it"
+
+
 def test_streams_pass_through_the_edge_chunk_by_chunk(edge, project):
     base, key = project
     oa = openai.OpenAI(base_url=f"{edge.url}/v1", api_key=key, max_retries=0)
-    chunks = [c for c in oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}], stream=True)]
+    chunks = [c for c in oa.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}], stream=True)]
     assert len(chunks) > 1
     assert "".join(c.choices[0].delta.content or "" for c in chunks if c.choices)
     an = anthropic.Anthropic(base_url=edge.url, api_key=key, max_retries=0)
     with an.messages.stream(model="claude-haiku-4-5", max_tokens=50, messages=[{"role": "user", "content": "Hello"}]) as stream:
         assert any(stream.text_stream)
-    with httpx.stream("POST", f"{edge.url}/v1/chat/completions", json={"model": "gpt-4o", "messages": [{"role": "user", "content": "Hello"}], "stream": True}, headers={"authorization": f"Bearer {key}"}, timeout=30) as r:
+    with httpx.stream("POST", f"{edge.url}/v1/chat/completions", json={"model": "gpt-6-luna", "messages": [{"role": "user", "content": "Hello"}], "stream": True}, headers={"authorization": f"Bearer {key}"}, timeout=30) as r:
         assert r.headers["content-type"].startswith("text/event-stream")
         assert "content-length" not in r.headers
         assert any(line.startswith("data: ") for line in r.iter_lines())
@@ -140,7 +155,7 @@ def test_a_forged_forwarded_address_is_dropped_by_the_edge(edge, owner, project)
     base, key = project
     forged = "203.0.113.7"
     oa = openai.OpenAI(base_url=f"{edge.url}/v1", api_key=key, max_retries=0, default_headers={"X-Forwarded-For": forged})
-    oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+    oa.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
 
     def logged() -> list[str] | None:
         rows = owner.get(f"{base}/logs").json().get("data", [])
@@ -166,7 +181,7 @@ def test_the_edge_answers_every_api_in_its_format_while_the_gateway_is_away(edge
         assert platform.json() == {"error": {"type": "unavailable", "message": UNREACHABLE}}
         oa = openai.OpenAI(base_url=f"{url}/v1", api_key="sk-kso-test", max_retries=0)
         with pytest.raises(openai.APIStatusError) as raised:
-            oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+            oa.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
         assert raised.value.status_code == 503 and raised.value.body["message"] == UNREACHABLE
         an = anthropic.Anthropic(base_url=url, api_key="sk-kso-test", max_retries=0)
         with pytest.raises(anthropic.APIStatusError) as raised:

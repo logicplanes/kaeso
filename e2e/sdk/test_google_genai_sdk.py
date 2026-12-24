@@ -33,7 +33,7 @@ TIME = types.Tool(
     ("model", "path"),
     [
         ("claude-haiku-4-5", "/v1/messages"),
-        ("gpt-4o", "/v1/responses"),
+        ("gpt-5.6-luna", "/v1/responses"),
         ("gemini-3.5-flash", "/v1beta/models/gemini-3.5-flash:generateContent"),
     ],
 )
@@ -55,7 +55,7 @@ def test_the_key_reaches_google_only_in_its_header(gg: genai.Client, mock):
     assert not sent.get("query")
 
 
-@pytest.mark.parametrize("model", ["claude-haiku-4-5", "gpt-4o", "gemini-3.5-flash"])
+@pytest.mark.parametrize("model", ["claude-haiku-4-5", "gpt-5.6-luna", "gemini-3.5-flash"])
 def test_generate_content_stream(gg: genai.Client, mock, model):
     chunks = list(gg.models.generate_content_stream(model=model, contents="Hello"))
     assert "".join(c.text or "" for c in chunks)
@@ -148,7 +148,7 @@ def test_geminis_own_schemas_reach_other_formats_as_json_schema(gg: genai.Client
         parameters=types.Schema(type="OBJECT", properties={"location": types.Schema(type="STRING")}, required=["location"]),
     )
     config = types.GenerateContentConfig(tools=[types.Tool(function_declarations=[weather])])
-    gg.models.generate_content(model="gpt-4o", contents="Weather? [mock:fixture=tools-function]", config=config)
+    gg.models.generate_content(model="gpt-5.6-luna", contents="Weather? [mock:fixture=tools-function]", config=config)
     assert mock.last()["body"]["tools"][0]["parameters"] == {
         "properties": {"location": {"type": "string"}},
         "required": ["location"],
@@ -178,7 +178,7 @@ def test_automatic_function_calling_works_on_other_formats(gg: genai.Client, moc
 
 def test_tools_reach_other_formats(gg: genai.Client, mock):
     config = types.GenerateContentConfig(tools=[WEATHER])
-    r = gg.models.generate_content(model="gpt-4o", contents="Weather? [mock:fixture=tools-function]", config=config)
+    r = gg.models.generate_content(model="gpt-5.6-luna", contents="Weather? [mock:fixture=tools-function]", config=config)
     assert r.function_calls
     assert mock.last()["body"]["tools"][0]["type"] == "function"
     r = gg.models.generate_content(model="claude-haiku-4-5", contents="Weather? [mock:fixture=tools-single]", config=config)
@@ -187,7 +187,7 @@ def test_tools_reach_other_formats(gg: genai.Client, mock):
 
 def test_top_k_is_left_out_for_a_model_without_it(gg: genai.Client, mock):
     config = types.GenerateContentConfig(temperature=1, top_p=0.95, top_k=64)
-    r = gg.models.generate_content(model="gpt-4o", contents="Hello", config=config)
+    r = gg.models.generate_content(model="gpt-5.6-luna", contents="Hello", config=config)
     assert r.text
     assert r.sdk_http_response.headers["kaeso-left-out"] == "generationConfig.topK"
     sent = mock.last()["body"]
@@ -223,7 +223,7 @@ def test_embeddings_and_generation_models_stay_apart(gg: genai.Client):
 
 def test_models(gg: genai.Client):
     names = [m.name for m in gg.models.list()]
-    assert {"models/gpt-4o", "models/claude-haiku-4-5", "models/gemini-3.5-flash", "models/chat-default"} <= set(names)
+    assert {"models/gpt-5.6-luna", "models/claude-haiku-4-5", "models/gemini-3.5-flash", "models/chat-default"} <= set(names)
     paged = gg.models.list(config={"page_size": 1})
     assert len(paged.page) == 1
     assert [m.name for m in paged] == names
@@ -269,7 +269,7 @@ def test_the_sdks_default_version_is_v1(install, mock):
     assert seen == ["/v1/models/claude-haiku-4-5:generateContent"]
 
 
-@pytest.mark.parametrize("model", ["claude-haiku-4-5", "gpt-4o", "gemini-3.5-flash"])
+@pytest.mark.parametrize("model", ["claude-haiku-4-5", "gpt-5.6-luna", "gemini-3.5-flash"])
 def test_usage_metadata_says_the_cost(install, gg: genai.Client, model):
     r = gg.models.generate_content(model=model, contents="Hello")
     assert r.usage_metadata.prompt_token_count > 0
