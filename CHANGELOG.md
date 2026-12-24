@@ -4,6 +4,22 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-24
+
+Version 0.11.1 fixes two problems. A Helm upgrade that is stopped midway no longer loses the generated master keys, and an upgrade now stops instead of creating new keys if the Secret is gone. The console no longer stays empty now and then when a project's page is opened for the first time over the network.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.11.0...v0.11.1](https://github.com/logicplanes/kaeso/compare/v0.11.0...v0.11.1)
+
+### Fixed
+
+- `helm upgrade` leaves the Secret with the generated master keys alone. Before, every upgrade deleted it and made it again, so an upgrade stopped midway, such as with Ctrl+C or by a cancelled pipeline, left no Secret and the next one made new master keys; the provider keys and other secrets Kaeso had stored could then only be read with a copy of the old ones. If the Secret is gone, an upgrade now stops and says so instead of making new keys. An upgrade that bundles a further store first makes `<release>-generated-copy`, which holds the same secrets in the same namespace and stays only if Helm is stopped in between. Installs with `masterKeys.existingSecret` were never affected, and the Kubernetes page says how to save the whole Secret and put it back. ([#2165](https://github.com/logicplanes/kaeso/pull/2165))
+
+#### Console
+
+- A project's page no longer stays completely empty until it is reloaded the first time a browser opens the console or after an update. It happened in about 1 of 17 first loads of Limits and Request logs over a line with 40 ms and 20 Mbit/s, and never with the server on the same machine. The release before 0.11.0 doesn't have it. The console now shows "Opening Kaeso…" when there is no page yet. ([#2166](https://github.com/logicplanes/kaeso/pull/2166))
+
 ## [0.11.0] - 2026-12-24
 
 This release adds Hetzner Inference as a built-in provider and `KAESO_API_URL`, which gives the model API its own hostname. The console's overview, analytics, settings and list pages are redesigned, with Kaeso's own icons throughout. Built-in guardrail masking is faster and keeps found values out of whole log entries, and the gateway's log no longer holds mirror credentials or long provider error text. One change is breaking, for code that imports single icons from the UI library's `octicons` entry.
@@ -2835,7 +2851,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.1
 [0.11.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.0
 [0.10.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.7
 [0.10.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.6
