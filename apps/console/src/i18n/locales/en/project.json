@@ -559,6 +559,7 @@
   "project.sources.content": "Keep prompts and replies",
   "project.sources.contentHint": "Only what the client sends, and only where the project keeps content.",
   "project.sources.contentRow": "Only where the project keeps content too.",
+  "project.sources.copiedHint": "It can't be shown again; without it, give the source a new key.",
   "project.sources.countsFor": "Counts for",
   "project.sources.countsForAccount": "{name} (service account)",
   "project.sources.countsForHint": "Whom requests count for when an event names nobody Kaeso knows.",

@@ -12,6 +12,7 @@ export const docs = {
       lang: "The language to highlight (`ts` by default), or `text` to show the code plain. `resolveCodeLang` turns a Markdown fence name such as `py` or `sh` into one.",
       lineNumbers: "Shows line numbers.",
       surface: "On a flat plate (`well`) or on the panel itself (`plain`), such as inside a plate of your own.",
+      onCopy: "Called with the code once the copy circle copied it.",
       onTabChange: "Called with the label of the tab a person chooses, to remember it.",
       tab: "The label of the tab to show, such as a language the reader chose before. A label the block lacks leaves its own choice.",
       tabs: "Several versions: \"Python · Node · curl\", shown as pill tabs in the title bar, the chosen one raised on the plate as in a segmented control. Labels stay on one line and the bar scrolls sideways when they don't fit; a tab's `title` names its file beside them.",

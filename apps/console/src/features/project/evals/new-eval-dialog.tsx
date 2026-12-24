@@ -14,6 +14,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import { shownCost } from "~/format/currency";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { catalogueModelOption } from "~/kaeso/model-options";
 import { useModelPickerProviders } from "~/kaeso/providers";
@@ -79,6 +80,7 @@ export function NewEvalDialog({
   const [candidates, setCandidates] = useState<CandidateDraft[]>([freshCandidate()]);
   const [scorers, setScorers] = useState<ScorerDraft[]>([freshScorer()]);
   const [concurrency, setConcurrency] = useState("4");
+  const unsaved = useEdited([name, picked, candidates, scorers, concurrency]);
   const dataset = picked ?? usable[0]?.id;
   const models = useMemo(() => catalogue.data ?? [], [catalogue.data]);
   const options = useMemo(() => models.map((m) => catalogueModelOption(m, prices)), [models, prices]);
@@ -157,6 +159,7 @@ export function NewEvalDialog({
     <Dialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       busy={start.isPending}
       size="lg"
       anchor="top"

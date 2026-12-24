@@ -182,6 +182,7 @@ describe("AddModelsDialog", () => {
     const custom = await screen.findByRole("dialog", { name: /Add a custom model/ });
     await user.type(within(custom).getByRole("textbox", { name: "Model id" }), "acme-internal-1");
     await user.keyboard("{Escape}");
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name: "Close without saving" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     await user.click(screen.getAllByRole("button", { name: "Add models" })[0] as HTMLElement);

@@ -292,7 +292,7 @@ export function AuditLog({
           <List
             aria-label={t("kaeso.audit.title", "Audit log")}
             density="comfortable"
-            groups={dayGroups(rows, (r) => phoneRow(r, partyLabel, nameOf))}
+            groups={dayGroups(rows, (r) => phoneRow(r, partyLabel, about ? undefined : nameOf))}
             onOpen={(item) => set({ event: item.id })}
             loading={log.isPending}
             ghost={{ leading: true }}
@@ -351,10 +351,14 @@ function dayGroups(rows: AuditEventView[], item: (r: AuditEventView) => ListItem
   return [...groups.values()];
 }
 
-function phoneRow(r: AuditEventView, partyLabel: (p: PartyRef) => PartyLabel, nameOf: (kind: string, id: string) => string | undefined): ListItemData {
+function phoneRow(
+  r: AuditEventView,
+  partyLabel: (p: PartyRef) => PartyLabel,
+  nameOf: ((kind: string, id: string) => string | undefined) | undefined,
+): ListItemData {
   const agent = r.actor.agent;
   const label = partyLabel(agent ? { kind: "user", id: r.actor.id } : r.actor);
-  const target = r.target_kind && r.target_id ? (nameOf(r.target_kind, r.target_id) ?? targetKindLabel(r.target_kind)) : undefined;
+  const target = nameOf && r.target_kind && r.target_id ? (nameOf(r.target_kind, r.target_id) ?? r.target_id) : undefined;
   const title = auditActionLabel(r.action);
   return {
     id: r.id,

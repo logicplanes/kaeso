@@ -195,7 +195,7 @@ describe("AuditLog", () => {
         expect.stringContaining("2 Mar 2024"),
       ]);
       expect(rows[1]).toHaveTextContent("Key created");
-      expect(rows[1]).toHaveTextContent("Ada Okafor (you)");
+      expect(rows[1]).toHaveTextContent("Ada Okafor (you) · key_web");
       expect([rows[1], rows[3], rows[5]].map((r) => r?.querySelector("time")?.textContent)).toEqual(["00:05", "09:00", "10:00"]);
     } finally {
       vi.unstubAllGlobals();

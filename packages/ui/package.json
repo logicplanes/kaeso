@@ -56,6 +56,10 @@
       "types": "./dist/types/icons/drawings.d.ts",
       "import": "./dist/drawings.js"
     },
+    "./octicons": {
+      "types": "./dist/types/icons/octicons.d.ts",
+      "import": "./dist/octicons.js"
+    },
     "./ai/component-registry.json": "./ai/component-registry.json",
     "./charts/*": {
       "types": "./dist/types/components/charts/*.d.ts",

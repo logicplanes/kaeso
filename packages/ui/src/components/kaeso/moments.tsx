@@ -60,8 +60,11 @@ export const SecretReveal = forwardRef<HTMLDivElement, SecretRevealProps>(functi
     { label: ".env", lang: "dotenv" as const, code: `KAESO_BASE_URL=${baseUrl}/v1\nKAESO_API_KEY=${secret}` },
     ...sdkSnippets({ baseUrl, ...(model ? { model } : {}) }),
   ];
+  const copiedText = (text: string | undefined) => {
+    if (text?.includes(secret)) onCopied?.();
+  };
   return (
-    <div ref={ref} className={cn("flex flex-col gap-24", className)}>
+    <div ref={ref} className={cn("flex flex-col gap-24", className)} onCopy={() => copiedText(window.getSelection()?.toString())}>
       <div className="flex flex-col items-center gap-16 text-center">
         <div
           tabIndex={0}
@@ -95,7 +98,7 @@ export const SecretReveal = forwardRef<HTMLDivElement, SecretRevealProps>(functi
           {copied ? done : copyKey}
         </Button>
       </div>
-      {snippets !== false && <CodeBlock tabs={tabs} copy />}
+      {snippets !== false && <CodeBlock tabs={tabs} copy onCopy={copiedText} />}
     </div>
   );
 });

@@ -136,6 +136,12 @@ describe("webhooks", () => {
     expect(requests("POST", "orgs/:org/webhooks").map((r) => r.body)).toEqual([
       { name: "Ops", url: "https://hooks.example.com/ops", format: "slack", kinds: ["budget_alerts"], project: PROJECT },
     ]);
+    await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Did you copy the signing secret?" });
+    expect(reveal).toHaveTextContent("whsec_c2VjcmV0");
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await user.click(within(reveal).getByRole("button", { name: "Copy key" }));
     await user.click(within(reveal).getByRole("button", { name: "Finish" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
@@ -172,6 +178,24 @@ describe("webhooks", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(requests("POST", "orgs/:org/webhooks")).toHaveLength(0);
+  });
+
+  it("asks before Escape loses what was entered, and lets Cancel close at once", async () => {
+    signedIn();
+    on("GET", "orgs/:org/webhooks", paged([]));
+    on("GET", "orgs/:org/projects", paged([]));
+    const { user } = await renderApp(PATH);
+    await screen.findByText("No webhooks yet");
+    await user.click(screen.getAllByRole("button", { name: "Add webhook" })[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Add webhook" });
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "On-call");
+    await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("On-call");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("sends a test and says how it went", async () => {
@@ -226,7 +250,13 @@ describe("webhooks", () => {
     await user.click(within(dialog).getByRole("button", { name: "Rotate secret" }));
     const reveal = await screen.findByRole("dialog", { name: "New signing secret" });
     expect(reveal).toHaveTextContent("whsec_bmV3");
+    await user.keyboard("{Escape}");
+    let question = await screen.findByRole("alertdialog", { name: "Did you copy the signing secret?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(within(reveal).getByRole("button", { name: "Finish" }));
+    question = await screen.findByRole("alertdialog", { name: "Did you copy the signing secret?" });
+    await user.click(within(question).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
