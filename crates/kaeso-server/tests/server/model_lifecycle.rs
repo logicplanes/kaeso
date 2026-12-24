@@ -688,6 +688,193 @@ async fn each_retiring_model_has_its_own_callers_days_and_clients() {
     );
 }
 
+// What the view counts for a model, asked for that model alone: by key, by member and by day
+// from PostgreSQL, and by client from ClickHouse.
+async fn counted_alone(env: &Env, model: &str, announced: Date) -> Value {
+    use kaeso_core::id::{ApiKeyId, ServiceAccountId, UserId};
+    use kaeso_store::clickhouse::logs::{Timeline, TimelineGroup, timeline};
+    use kaeso_store::pg::usage::{Filter, GroupBy, Model, UsageGroup, usage};
+
+    let (org, project) = (common::uuid(&env.owner.org_id), common::uuid(&env.project));
+    let filter = Filter {
+        model: Some(Model {
+            provider: Some("openai".into()),
+            id: model.into(),
+        }),
+        ..Filter::default()
+    };
+    let to = today(env);
+    let from = to - Duration::days(29);
+    let by = async |from: Date, group: GroupBy| {
+        usage(
+            &env.app.state.pg,
+            org,
+            Some(project),
+            from,
+            to,
+            group,
+            &filter,
+        )
+        .await
+        .unwrap()
+    };
+    let callers = |mut found: Vec<(String, i64)>| {
+        found.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let callers = found.into_iter();
+        Value::from_iter(callers.map(|(id, requests)| json!({ "id": id, "requests": requests })))
+    };
+    let id = |text: &str| Uuid::parse_str(text).ok().filter(|id| !id.is_nil());
+    let called = |groups: Vec<UsageGroup>| -> Vec<UsageGroup> {
+        groups.into_iter().filter(|g| g.requests > 0).collect()
+    };
+    let keys = called(by(from, GroupBy::Key).await);
+    let keys = keys
+        .iter()
+        .filter_map(|g| Some((ApiKeyId::from_uuid(id(&g.key)?).to_string(), g.requests)));
+    let members = called(by(from, GroupBy::Member).await);
+    let users = members.iter().filter_map(|g| {
+        let user = id(g.key.strip_prefix("user:")?)?;
+        Some((UserId::from_uuid(user).to_string(), g.requests))
+    });
+    let accounts = members.iter().filter_map(|g| {
+        let account = id(g.key.strip_prefix("service_account:")?)?;
+        let account = ServiceAccountId::from_uuid(account).to_string();
+        Some((account, g.requests))
+    });
+    let days = by(announced.min(from), GroupBy::Day).await;
+    let now = env.app.clock.now();
+    let mut clients = std::collections::BTreeMap::<String, i64>::new();
+    for row in timeline(
+        env.app.state.clickhouse.as_ref().unwrap(),
+        org,
+        now - Duration::days(30),
+        now,
+        30 * 86_400,
+        &Timeline {
+            project: Some(project),
+            filter: filter.clone(),
+            group: Some(TimelineGroup::Client),
+            ..Timeline::default()
+        },
+    )
+    .await
+    .unwrap()
+    {
+        if !row.key.is_empty() {
+            *clients.entry(row.key).or_default() += i64::try_from(row.requests).unwrap();
+        }
+    }
+    json!({
+        "requests": by(from, GroupBy::Provider).await.iter().map(|g| g.requests).sum::<i64>(),
+        "keys": callers(keys.collect()),
+        "members": callers(users.collect()),
+        "service_accounts": callers(accounts.collect()),
+        "clients": callers(clients.into_iter().collect()),
+        "daily": Value::from_iter(
+            days.iter().map(|g| json!({ "day": g.key, "requests": g.requests })),
+        ),
+    })
+}
+
+#[tokio::test]
+async fn retiring_models_counted_together_are_counted_as_each_alone() {
+    let env = env().await;
+    let clickhouse = env.app.state.clickhouse.as_ref().unwrap();
+    clickhouse.migrate(&env.app.state.pg).await.unwrap();
+    let now = today(&env);
+    // Announced 85, 60, 29, 10 and 0 days ago.
+    let models = [
+        ("gpt-4o", 5),
+        ("gpt-4o-mini", 30),
+        ("gpt-4.1", 61),
+        ("gpt-4.1-mini", 80),
+        ("gpt-4.1-nano", 90),
+    ];
+    let chain = models.map(|(model, days)| (model, now + Duration::days(days), None));
+    publish(&env, &chain).await;
+    let listed = env
+        .app
+        .get(&format!("{}/models", base(&env)), &env.owner.cookie)
+        .await;
+    for (model, _) in models {
+        let listed = listed.body["data"].as_array().unwrap();
+        if !listed.iter().any(|m| m["model_id"] == model) {
+            add_model(&env, model).await;
+        }
+    }
+
+    // The same rows every time, spread by a fixed sequence.
+    let mut state = 7_u64;
+    let mut pick = |of: usize| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(state >> 33).unwrap() % of
+    };
+    let some = |n: usize| -> Vec<Uuid> { (0..n).map(|_| Uuid::now_v7()).collect() };
+    let (keys, users, accounts, source) = (some(6), some(4), some(3), Uuid::now_v7());
+    let agents = [
+        "",
+        "curl/8.7.1",
+        "claude-cli/2.1.31 (external, cli)",
+        "claude-cli/2.0.0 (external, cli)",
+        "codex_exec/0.179.0 (Debian 13.0.0; x86_64)",
+        "my-app/1.0",
+    ];
+    let (mut rows, mut calls) = (Vec::new(), Vec::new());
+    for _ in 0..600 {
+        let model = models[pick(models.len())].0;
+        let by_user = pick(3) > 0;
+        let observed = pick(8) == 0;
+        rows.push(UsageRow {
+            user_id: by_user.then(|| users[pick(users.len())]),
+            service_account_id: (!by_user).then(|| accounts[pick(accounts.len())]),
+            api_key_id: (!observed && pick(6) > 0).then(|| keys[pick(keys.len())]),
+            source_id: observed.then_some(source),
+            egress_dialect: ["openai_chat", "openai_responses"][pick(2)].into(),
+            provider: ["openai", "openai", "openai", "openrouter"][pick(4)].into(),
+            // Rows without a request carry the cost of a job that started before.
+            ..usage(
+                &env,
+                model,
+                now - Duration::days(i64::try_from(pick(100)).unwrap()),
+                i64::try_from(pick(20)).unwrap(),
+            )
+        });
+        let at = env.app.clock.now() - Duration::hours(i64::try_from(1 + pick(40 * 24)).unwrap());
+        calls.push(LogRow {
+            provider: ["openai", "openai", "openrouter"][pick(3)].into(),
+            resolved_model: model.into(),
+            user_agent: agents[pick(agents.len())].into(),
+            endpoint: ["chat/completions", "chat/completions", "videos/completed"][pick(3)].into(),
+            ..crate::logs::row(
+                common::uuid(&env.owner.org_id),
+                common::uuid(&env.project),
+                at,
+                1,
+            )
+            .0
+        });
+    }
+    add_usage(&env.app.state.pg, &rows).await.unwrap();
+    insert_logs(clickhouse, &calls).await.unwrap();
+
+    let body = retiring(&env).await;
+    for (model, days) in models {
+        let found = body["data"].as_array().unwrap().iter();
+        let together = found.clone().find(|m| m["model_id"] == model).unwrap();
+        let announced = now + Duration::days(days - 90);
+        let alone = counted_alone(&env, model, announced).await;
+        assert_eq!(together["usage"], alone, "{model}");
+        for list in ["keys", "members", "service_accounts", "clients", "daily"] {
+            assert!(
+                alone[list].as_array().unwrap().len() > 1,
+                "{model} has {list} to compare"
+            );
+        }
+    }
+}
+
 // Counts the statements sqlx sends from this thread, which is where a test's requests run.
 #[derive(Clone, Default)]
 struct Statements(Arc<AtomicUsize>);
