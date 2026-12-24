@@ -29,8 +29,7 @@ describe("Identity provider tokens", () => {
     projectData();
     const { user } = await renderApp(projectPath("keys"));
 
-    await user.click(await screen.findByRole("button", { name: "More actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Identity provider tokens" }));
+    await user.click(await screen.findByRole("button", { name: "Identity provider tokens" }));
     expect(await screen.findByText("Connect an OIDC identity provider first")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add token entry" })).not.toBeInTheDocument();
   });

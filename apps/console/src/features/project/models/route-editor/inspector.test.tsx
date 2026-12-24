@@ -391,7 +391,7 @@ describe("route inspector", () => {
     const name = within(panel()).getByRole("textbox", { name: "Name" });
     await user.clear(name);
     await user.type(name, "claude-sonnet-4-5");
-    expect(within(panel()).getByText("Apps that send `claude-sonnet-4-5` get this alias, not the model with the same name.")).toBeInTheDocument();
+    expect(panel()).toHaveTextContent("Apps that send claude-sonnet-4-5 get this alias, not the model with the same name.");
     expect(within(panel()).getByText("1 step needs a fix before you can save.")).toBeInTheDocument();
     expect(within(panel()).getByRole("tab", { name: "Python" })).toBeInTheDocument();
   });

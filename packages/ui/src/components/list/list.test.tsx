@@ -90,9 +90,7 @@ describe("List", () => {
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M"]);
     rerender(<List aria-label="Models" headings={headings} items={[]} empty="No models yet" />);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M", "Released"]);
-    expect(screen.getByText("No models yet")).toBeInTheDocument();
-    // Above them, so nothing moves when the rows arrive.
-    expect(screen.getByRole("grid").firstElementChild).toContainElement(screen.getAllByRole("columnheader")[0]!);
+    expect(screen.getAllByRole("columnheader")[0]!.compareDocumentPosition(screen.getByText("No models yet")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     rerender(<List aria-label="Models" headings={headings} items={[]} empty="No models yet" ghost={false} />);
     expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
   });

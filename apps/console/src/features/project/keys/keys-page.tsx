@@ -48,6 +48,7 @@ const STATES = ["active", "disabled", "expired", "archived"] as const;
 export function KeysPage({ org, project, search }: { org: string; project: string; search: KeysSearch }) {
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
+  // Below 1280px the header can't hold the title, the tabs and three buttons in one row.
   const [creating, setCreating] = useState(!!search.create);
   const [connecting, setConnecting] = useState(false);
   const owner = search.owner;
@@ -162,10 +163,10 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         tabs={<ScopeTabs label={t("keys.keys", "Keys")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
         actions={
           <>
-            {!wide && more.length > 0 ? (
+            {!wide && more.length > 1 ? (
               <Menu>
                 <Menu.Trigger>
-                  <Button size="sm" icon={icons.more} aria-label={t("keys.moreActions", "More actions")} />
+                  <Button size="sm" variant="ghost" icon={icons.more} aria-label={t("keys.moreActions", "More actions")} />
                 </Menu.Trigger>
                 <Menu.Content align="end">
                   {more.map((a) => (
