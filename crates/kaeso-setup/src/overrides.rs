@@ -104,7 +104,7 @@ fn claude(path: &Path, origin: &str, found: &mut Vec<Override>) {
     let root = file.root();
     if let Ok(Some(env)) = root.existing_object("env") {
         if let Ok(Some(url)) = env.string("ANTHROPIC_BASE_URL")
-            && !crate::same_instance(&url, origin)
+            && !crate::same_instance(&url, &[origin])
         {
             note(found, path, "env.ANTHROPIC_BASE_URL");
         }
@@ -143,7 +143,7 @@ fn codex_points_here(name: &str, docs: &[Option<&toml_edit::DocumentMut>], origi
         })
     });
     match defined {
-        Some(url) => url.is_some_and(|u| crate::same_instance(&u, origin)),
+        Some(url) => url.is_some_and(|u| crate::same_instance(&u, &[origin])),
         None => name == crate::codex::PROVIDER,
     }
 }
@@ -208,7 +208,7 @@ fn opencode_points_here(name: &str, files: &[Option<&JsonFile>], origin: &str) -
         )
     });
     match defined {
-        Some(url) => url.is_some_and(|u| crate::same_instance(&u, origin)),
+        Some(url) => url.is_some_and(|u| crate::same_instance(&u, &[origin])),
         None => name == crate::opencode::PROVIDER,
     }
 }

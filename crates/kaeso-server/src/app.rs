@@ -29,11 +29,15 @@ pub fn router(state: AppState) -> Router {
             .merge(crate::scim::router())
             .merge(crate::ingest::router())
     };
+    let router = router.route_layer(middleware::from_fn_with_state(
+        state.clone(),
+        http::metrics::middleware,
+    ));
+    let router = match http::api_host::ApiHost::of(&state.config) {
+        Some(api_host) => router.layer(api_host),
+        None => router,
+    };
     let router = router
-        .route_layer(middleware::from_fn_with_state(
-            state.clone(),
-            http::metrics::middleware,
-        ))
         .layer(middleware::from_fn_with_state(
             http::body_timeout::BodyWaits {
                 between_frames: state.config.server.body_read_timeout,

@@ -98,6 +98,7 @@ def install(tmp_path_factory):
     env = {
         "KAESO_DOMAIN": ":80",
         "KAESO_PUBLIC_URL": f"http://localhost:{port}",
+        "KAESO_API_URL": f"http://api.localhost:{port}",
         "KAESO_SMTP_FROM": '"Kaeso <kaeso@example.com>"',
         "POSTGRES_PASSWORD": os.urandom(16).hex(),
         "POSTGRES_SUPERUSER_PASSWORD": os.urandom(16).hex(),
@@ -267,6 +268,21 @@ def test_two_gateway_replicas_share_the_edge_and_one_serves_while_the_other_is_d
     finally:
         subprocess.run(["docker", "start", f"{PROJECT}-gateway-1"], check=True, capture_output=True)
     poll(lambda: probe() == 200 or None, "the edge serving again", seconds=60)
+
+
+def test_the_model_apis_own_hostname_serves_the_model_api_and_nothing_else(install):
+    port = install.url.rsplit(":", 1)[1]
+    assert httpx.get(f"{install.url}/platform/v1/auth/methods", timeout=10).json()["api_url"] == f"http://api.localhost:{port}"
+    for host in (f"api.localhost:{port}", f"API.localhost:{port}", f"api.localhost.:{port}"):
+        api = httpx.Client(base_url=install.url, headers={"host": host}, timeout=10)
+        for path in ("/", "/sign-in", "/platform/v1/auth/methods", "/mcp", "/oauth/token", "/ingest/v1/events", "/.well-known/oauth-authorization-server", "/kaeso-maintenance.json"):
+            refused = api.get(path)
+            assert refused.status_code == 404, (host, path)
+            assert refused.json() == {"error": {"type": "not_found", "message": "This address serves only the model API."}}, (host, path)
+        assert api.get("/v1/models").status_code == 401
+        assert api.get("/v1beta/models").status_code in (400, 401, 403)
+        assert api.get("/v2/voices").status_code == 401
+    assert httpx.get(f"{install.url}/v1/models", timeout=10).status_code == 401, "the install's own address goes on serving it"
 
 
 def test_everything_outside_the_apis_is_the_console(install):

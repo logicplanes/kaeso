@@ -34,7 +34,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         expected,
         at,
     };
-    let provider_name = existing_provider(read, &target.origin);
+    let provider_name = existing_provider(read, &target.origins());
     let name = provider_name.as_deref().unwrap_or(PROVIDER);
     let mut replaced = Vec::new();
     match read.get("model_provider") {
@@ -149,7 +149,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
 
 // A provider the person added by hand for this instance: it is changed in place, rather than a
 // second one beside it.
-fn existing_provider(read: &toml_edit::Table, origin: &str) -> Option<String> {
+fn existing_provider(read: &toml_edit::Table, origins: &[&str]) -> Option<String> {
     let providers = read.get("model_providers")?.as_table_like()?;
     if providers.get(PROVIDER).is_some() {
         return None;
@@ -162,7 +162,7 @@ fn existing_provider(read: &toml_edit::Table, origin: &str) -> Option<String> {
         .find(|(_, p)| {
             p.get("base_url")
                 .and_then(Item::as_str)
-                .is_some_and(|u| crate::same_instance(u, origin))
+                .is_some_and(|u| crate::same_instance(u, origins))
         })
         .map(|(name, _)| name.to_owned())
 }
@@ -301,6 +301,30 @@ mod tests {
             Some("My gateway")
         );
         assert_eq!(plan.removed, ["model_providers.mygw.env_key"]);
+    }
+
+    #[test]
+    fn a_provider_at_the_instances_address_moves_to_its_model_apis_and_another_stays() {
+        let home = temp_home();
+        let file = home.join(".codex/config.toml");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let mut t = target();
+        t.origin = "https://llm.example.com".into();
+        t.other_origins = vec!["https://kaeso.example.com".into()];
+        std::fs::write(
+            &file,
+            "[model_providers.other]\nbase_url = \"https://other.example.com/v1\"\n\n[model_providers.mygw]\nbase_url = \"https://kaeso.example.com/v1\"\n",
+        )
+        .unwrap();
+        let plan = plan(&Scope::User, &Layout::plain(Os::Linux, &home), &t).unwrap();
+        assert_eq!(plan.provider.as_deref(), Some("mygw"));
+        let after: toml_edit::DocumentMut = String::from_utf8(plan.changes[0].after.clone())
+            .unwrap()
+            .parse()
+            .unwrap();
+        let base_url = |name: &str| after["model_providers"][name]["base_url"].as_str();
+        assert_eq!(base_url("mygw"), Some("https://llm.example.com/v1"));
+        assert_eq!(base_url("other"), Some("https://other.example.com/v1"));
     }
 
     #[test]

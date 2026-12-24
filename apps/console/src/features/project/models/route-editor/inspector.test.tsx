@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { RouteStep } from "~/api/generated/types";
-import { USER, signedIn, without } from "~/test/fixtures";
+import { USER, signedIn, whoAmI, without } from "~/test/fixtures";
 import { alias, apiKey, catalogueModel, me, modelRoute, modelsApi, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -48,8 +48,8 @@ const splitRoute: RouteStep = {
   ],
 };
 
-async function open(route: RouteStep, catalogue = models()) {
-  signedIn();
+async function open(route: RouteStep, catalogue = models(), session = whoAmI()) {
+  signedIn({ session });
   projectData({
     aliases: [routed(route)],
     models: catalogue,
@@ -394,6 +394,13 @@ describe("route inspector", () => {
     expect(panel()).toHaveTextContent("Apps that send claude-sonnet-4-5 get this alias, not the model with the same name.");
     expect(within(panel()).getByText("1 step needs a fix before you can save.")).toBeInTheDocument();
     expect(within(panel()).getByRole("tab", { name: "Python" })).toBeInTheDocument();
+  });
+
+  it("shows apps the model API's own address when it has one", async () => {
+    const { user } = await open(modelRoute("cm_sonnet"), models(), whoAmI({ api_url: "https://llm.example.com" }));
+    await user.click(screen.getByRole("treeitem", { name: /^Start/ }));
+    await waitFor(() => expect(panel()).toHaveTextContent("curl https://llm.example.com/v1/chat/completions"));
+    expect(panel()).not.toHaveTextContent(window.location.origin);
   });
 
   it("names removed models and callers it can't find", async () => {
