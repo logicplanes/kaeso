@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::ops::Range;
 
 use base64::Engine as _;
 use base64::alphabet;
@@ -941,19 +942,24 @@ fn string_end(bytes: &[u8], from: usize) -> (usize, bool) {
     (bytes.len(), false)
 }
 
-struct TooDeep;
+pub(crate) struct TooDeep;
 
 // Reads JSON's strings without parsing it, so a body a parser refuses (cut off, with a lone
-// surrogate or a trailing comma) is searched like any other.
-fn find(text: &str) -> Result<Vec<Finding>, TooDeep> {
+// surrogate or a trailing comma) is searched like any other. Objects that start at one of
+// `skip`, in order, are passed over. `outer` levels are open around the text.
+fn find(text: &str, skip: &[Range<usize>], outer: usize) -> Result<Vec<Finding>, TooDeep> {
     let bytes = text.as_bytes();
+    let mut skip = skip.iter().peekable();
     let mut stack: Vec<Frame<'_>> = Vec::new();
     let mut found = Vec::new();
     let mut i = 0;
     while let Some(&b) = bytes.get(i) {
         match b {
+            b'{' if skip.peek().is_some_and(|at| at.start == i) => {
+                i = skip.next().map_or(i + 1, |at| at.end);
+            }
             b'{' | b'[' => {
-                if stack.len() >= DEPTH_MAX {
+                if stack.len() + outer >= DEPTH_MAX {
                     return Err(TooDeep);
                 }
                 let under = stack.last().and_then(Frame::current_key);
@@ -1008,21 +1014,62 @@ fn nested(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
     swap_runs(spans.as_deref().unwrap_or(text), keep).or(spans)
 }
 
+/// Text the log keeps in place of a JSON string.
+pub(crate) struct Swap {
+    pub(crate) at: Range<usize>,
+    pub(crate) with: String,
+}
+
 fn strip(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
-    let Ok(found) = find(text) else {
+    let Ok(found) = find(text, &[], 0) else {
         let bytes = text.len() as u64;
         return keep
             .left_out(bytes)
             .map(|reason| placeholder("application/json", bytes, None, reason));
     };
-    let mut out = String::new();
+    let swaps = swaps_of(text, found, keep, depth);
+    (!swaps.is_empty()).then(|| swapped(text, &swaps))
+}
+
+pub(crate) fn swapped(text: &str, swaps: &[Swap]) -> String {
+    let mut out = String::with_capacity(text.len().min(64 << 10));
     let mut copied = 0;
+    for swap in swaps {
+        out.push_str(text.get(copied..swap.at.start).unwrap_or_default());
+        out.push_str(&swap.with);
+        copied = swap.at.end;
+    }
+    out.push_str(text.get(copied..).unwrap_or_default());
+    out
+}
+
+/// What [`without_media`] would leave out of `text`, which holds nothing of the kind in the
+/// objects at `skip`. Nothing is taken from `keep` when the text is nested too deep.
+pub(crate) fn media(
+    text: &str,
+    keep: &mut Keep,
+    skip: &[Range<usize>],
+) -> Result<Vec<Swap>, TooDeep> {
+    let found = find(text, skip, 0)?;
+    Ok(swaps_of(text, found, keep, 0))
+}
+
+/// Whether an object inside a request's history, two levels deep, holds no media however much of
+/// it is kept: searching a request finds the same in it as searching it alone, since what decides
+/// is in the object itself.
+pub(crate) fn holds_no_media(object: &str) -> bool {
+    find(object, &[], 2)
+        .is_ok_and(|found| swaps_of(object, found, &mut Keep::nothing(), 0).is_empty())
+}
+
+fn swaps_of(text: &str, found: Vec<Finding>, keep: &mut Keep, depth: usize) -> Vec<Swap> {
+    let mut swaps = Vec::new();
     for Finding { token, kind } in found {
         let Some(raw) = text.get(token.start + 1..token.inner_end) else {
             continue;
         };
         let content = unescaped(raw);
-        let swapped = match kind {
+        let with = match kind {
             Kind::DataUrl => data_url(&content).and_then(|url| {
                 if url.base64 {
                     let reason = keep.left_out(decoded_len(&url.payload))?;
@@ -1047,16 +1094,14 @@ fn strip(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
                 None => None,
             },
         };
-        if let Some(new) = swapped {
-            out.push_str(text.get(copied..token.start).unwrap_or_default());
-            out.push_str(&new);
-            copied = token.end;
+        if let Some(with) = with {
+            swaps.push(Swap {
+                at: token.start..token.end,
+                with,
+            });
         }
     }
-    (copied > 0).then(|| {
-        out.push_str(text.get(copied..).unwrap_or_default());
-        out
-    })
+    swaps
 }
 
 /// JSON as the log keeps it: each image, audio clip, video and file that isn't kept replaced
@@ -1117,12 +1162,6 @@ pub fn shared_body(bytes: Bytes, keep: &mut Keep) -> Bytes {
         Some(stripped) => Bytes::from(stripped),
         None => bytes,
     }
-}
-
-/// [`body`] of a body the log may take: JSON kept whole becomes the logged text without a copy
-/// when nothing else holds its bytes.
-pub fn owned_body(bytes: Bytes, keep: &mut Keep) -> String {
-    into_text(shared_body(bytes, keep))
 }
 
 /// Text the log already keeps, as a `String`, without a copy when nothing else holds it.

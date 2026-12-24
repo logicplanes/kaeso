@@ -957,8 +957,8 @@ fn a_body_written_as_the_log_keeps_it_reads_the_same_when_it_is_written_again() 
     .to_string();
     for keep in [Keep::nothing(), Keep::media()] {
         let (mut first, mut again, mut direct) = (keep, keep, keep);
-        let once = owned_body(Bytes::from(request.clone()), &mut first);
-        let twice = owned_body(Bytes::from(once.clone()), &mut again);
+        let once = into_text(shared_body(Bytes::from(request.clone()), &mut first));
+        let twice = into_text(shared_body(Bytes::from(once.clone()), &mut again));
         assert_eq!(once, twice, "{keep:?}");
         assert_eq!(first, again, "{keep:?}");
         assert_eq!(once, body(request.as_bytes(), &mut direct), "{keep:?}");
@@ -974,8 +974,33 @@ fn a_body_written_as_the_log_keeps_it_reads_the_same_when_it_is_written_again() 
     );
     let kept = Bytes::from(request);
     let at = kept.as_ptr();
-    let logged = owned_body(kept, &mut Keep::media());
+    let logged = into_text(shared_body(kept, &mut Keep::media()));
     assert_eq!(logged.as_ptr(), at, "a body kept whole is not copied");
+}
+
+// What a request's history elements are under decides nothing about the media in them, so one
+// searched alone is searched as in its request.
+#[test]
+fn no_member_that_holds_history_says_that_it_holds_media() {
+    use kaeso_kpp::DialectId;
+    for dialect in [
+        DialectId::AnthropicMessages,
+        DialectId::OpenAiChat,
+        DialectId::OpenAiResponses,
+        DialectId::Gemini,
+    ] {
+        for key in crate::services::log_parts::history_keys(dialect) {
+            assert!(!MEDIA_KEYS.contains(key), "{key}");
+            assert!(!FILE_LISTS.contains(key), "{key}");
+            assert_ne!(*key, "text");
+        }
+    }
+    let nested = |levels: usize| format!("{}1{}", "{\"a\":".repeat(levels), "}".repeat(levels));
+    for levels in [DEPTH_MAX - 2, DEPTH_MAX - 1] {
+        let request = format!("{{\"messages\":[{}]}}", nested(levels));
+        let whole = without_media(&request, &mut Keep::nothing()).is_none();
+        assert_eq!(holds_no_media(&nested(levels)), whole, "{levels} levels");
+    }
 }
 
 mod scans {
