@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TextProvider } from "~/i18n/text";
 import { toast } from "~/shell/toast";
@@ -14,6 +14,10 @@ const draw = (path: string, examples = false) =>
       <PageActions path={path} examples={examples} />
     </TextProvider>,
   );
+
+// Until a menu's code has loaded, a button without it stands in and remembers a click. A press and a release can fall
+// around the moment the real one takes its place, so this clicks the one that is there in one step.
+const clickNow = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -50,15 +54,17 @@ describe("Your address", () => {
   it("takes the address a reader types, refuses what isn't one, and gives the example back", async () => {
     const user = userEvent.setup();
     drawWithExamples();
-    await user.click(await screen.findByRole("button", { name: "Your address" }));
+    clickNow("Your address");
     const field = await screen.findByRole("textbox", { name: "Address" }, { timeout: 5000 });
     expect(screen.getByText("Examples on every page use it in place of kaeso.example.com. It stays in this browser.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use this address" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Use the example" })).toBeDisabled();
-    await user.type(field, "not an address");
+    await user.click(field);
+    await user.paste("not an address");
     expect(screen.getByRole("button", { name: "Use this address" })).toBeDisabled();
     await user.clear(field);
-    await user.type(field, "ai.acme.example{Enter}");
+    await user.paste("ai.acme.example");
+    await user.keyboard("{Enter}");
     expect(screen.getByRole("status")).toHaveTextContent("https://ai.acme.example");
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument());
 
@@ -70,9 +76,8 @@ describe("Your address", () => {
 
   it("shows a plain HTTP address in full", async () => {
     localStorage.setItem("kaeso-docs:address", "http://localhost:8080");
-    const user = userEvent.setup();
     drawWithExamples();
-    await user.click(await screen.findByRole("button", { name: "Your address" }));
+    clickNow("Your address");
     expect(await screen.findByRole("textbox", { name: "Address" }, { timeout: 5000 })).toHaveValue("http://localhost:8080");
   });
 });
@@ -106,9 +111,8 @@ describe("Copy page", () => {
   });
 
   it("offers the page as Markdown and in ChatGPT and Claude, asking them to read it", async () => {
-    const user = userEvent.setup();
     draw("/guides/keys");
-    await user.click(await screen.findByRole("button", { name: "More ways to read this page" }));
+    clickNow("More ways to read this page");
     // The menu's chunk loads on demand, which takes longer than a second on a busy machine.
     expect(await screen.findByRole("menuitem", { name: /View as Markdown/ }, { timeout: 5000 })).toHaveAttribute("href", "/guides/keys.md");
     const ask = encodeURIComponent(`Read ${location.origin}/guides/keys.md and answer my questions about it.`);

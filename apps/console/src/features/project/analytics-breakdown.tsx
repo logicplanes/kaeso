@@ -12,7 +12,7 @@ import { useProviders } from "~/kaeso/providers";
 import { totalTokens } from "~/kaeso/tokens";
 import { costWidth, PHONE_NAME_MIN_WIDTH, hasMedia, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { bucketLabel, lastDay, type Granularity } from "~/format/buckets";
-import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv } from "~/kaeso/usage-table";
+import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv, usagePriority, nameLines } from "~/kaeso/usage-table";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { GroupBy } from "~/kaeso/group-by";
 import { useRequestLogs } from "~/auth/session";
@@ -181,7 +181,7 @@ export function Breakdown({
       filter && `/orgs/${org}/projects/${project}/logs?${new URLSearchParams({ ...filter, utc: "true", ...(failed ? { failed: "true" } : {}) }).toString()}`
     );
   };
-  const label = (r: UsageRow) => {
+  const label = (r: UsageRow, lines = nameLines(phone)) => {
     if (by === "day") return <Text tabular>{bucketLabel(r.key, granularity, withYear)}</Text>;
     if (by === "model") {
       const [provider = "", ...rest] = r.key.split("/");
@@ -194,14 +194,14 @@ export function Breakdown({
           provider={provider}
           providerName={providers.name(provider)}
           model={model}
-          mark={!!provider}
+          mark={!!provider && !!lines.truncate}
+          wrap={!lines.truncate}
           {...(name !== model ? { name } : {})}
         />
       );
     }
-    if (by === "key") return <Text truncate>{keyName(r.key)}</Text>;
-    if (by === "source")
-      return r.key === "gateway" ? <Text truncate>{t("project.overview.gateway", "Gateway")}</Text> : <ReportedBy source={sources.source(r.key)} />;
+    if (by === "key") return <Text {...lines}>{keyName(r.key)}</Text>;
+    if (by === "source") return r.key === "gateway" ? <Text>{t("project.overview.gateway", "Gateway")}</Text> : <ReportedBy source={sources.source(r.key)} />;
     if (by === "route") return <RouteLabel route={r.key} providerName={providers.name} />;
     // The branch leads, as a narrow column cuts the end; its repository goes under it.
     if (by === "branch" && r.key) {
@@ -220,24 +220,24 @@ export function Breakdown({
     }
     if (by === "repository" || by === "branch")
       return (
-        <Text truncate tone={r.key ? undefined : "secondary"}>
+        <Text {...lines} tone={r.key ? undefined : "secondary"}>
           {workspaceKey(r.key, by)}
         </Text>
       );
     if (by === "client")
       return (
-        <Text truncate tone={r.key ? undefined : "secondary"}>
+        <Text {...lines} tone={r.key ? undefined : "secondary"}>
           {clientLabel(r.key)}
         </Text>
       );
     const [kind, id = ""] = r.key.split(":");
     const sa = kind === "service_account";
     const name = partyName({ kind: sa ? "service_account" : "user", id });
-    return <Text truncate>{sa ? serviceAccountName(name) : name}</Text>;
+    return <Text {...lines}>{sa ? serviceAccountName(name) : name}</Text>;
   };
   // One line, as the ranking's rows are; the table under it has room for a second.
   const rankLabel = (r: UsageRow) => {
-    if (by === "model") return label(r);
+    if (by === "model") return label(r, nameLines(false));
     const provider = by === "route" ? r.key.split(":")[2] : undefined;
     return (
       <>
@@ -288,7 +288,7 @@ export function Breakdown({
         id: "requests",
         header: common.requests(),
         size: fit(common.requests(), [widest.count(), ...sorted.map((r) => formatNumber(r.requests))], NUMBER_WIDTH),
-        priority: 1,
+        priority: usagePriority("requests", metric, phone),
       },
       (r: UsageRow) => r.requests,
       (v: number) => formatNumber(v),
@@ -301,7 +301,7 @@ export function Breakdown({
         id: "errors",
         header: errorsHeader,
         size: fit(errorsHeader, [widest.count(), ...sorted.map((r) => formatNumber(r.errors))], NUMBER_WIDTH),
-        priority: 2,
+        priority: usagePriority("errors", metric, phone),
         tone: (r: UsageRow) => (r.errors > 0 && r.errors / r.requests >= NOTABLE_ERROR_RATE ? "danger" : undefined),
       },
       (r: UsageRow) => r.errors,
@@ -322,7 +322,7 @@ export function Breakdown({
         id: "tokens",
         header: common.tokens(),
         size: fit(common.tokens(), [widest.tokens(), ...sorted.map((r) => formatTokens(totalTokens(r)))], NUMBER_WIDTH),
-        priority: 2,
+        priority: usagePriority("tokens", metric, phone),
       },
       (r: UsageRow) => totalTokens(r),
       (v: number) => formatTokens(v),
@@ -386,7 +386,11 @@ export function Breakdown({
         o={o}
         by={by}
         metric={metric}
-        onMetric={setMetric}
+        onMetric={(next) => {
+          setMetric(next);
+          // A phone's table swaps its count for the chosen one: it can't stay sorted by a column that left.
+          if (phone) setSorting([]);
+        }}
         rows={{ data: ranked, label: rankLabel, href: logs ? logHref : undefined, loading: waiting, failed, onRetry }}
       />
       <Section

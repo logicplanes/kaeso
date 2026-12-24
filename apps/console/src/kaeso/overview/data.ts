@@ -39,6 +39,20 @@ const DAY_MS = 86_400_000;
 const HOURLY_DAYS = 62;
 const CHART_HOURS_DAYS = 2;
 
+/** An organization's service accounts by id, which only the projects they belong to can name. */
+export function useServiceAccounts(org: string, ids: readonly string[], enabled: boolean) {
+  const session = useSession();
+  const projects = useQuery({ ...orgProjectsQuery(org, true), enabled });
+  return useQuery({
+    ...serviceAccountLookupQuery(
+      org,
+      (projects.data ?? []).map((p) => ({ id: p.id, name: p.name })),
+      ids,
+    ),
+    enabled: enabled && !!projects.data && ids.length > 0 && everyProjectRights(session, org).has("service_accounts.view"),
+  });
+}
+
 export interface Scope {
   org: string;
   project?: string | undefined;
@@ -121,14 +135,7 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const orgMembers = useQuery({ ...orgMembersQuery(org), enabled: !project && orgRights.has("members.view") });
   const limits = useQuery({ ...limitsQuery(org, project ?? "", { level: "project" }), enabled: !!project && can("limits.view") });
   const accountIds = project ? [] : [...new Set((byThird.data ?? []).flatMap((r) => (r.key.startsWith("service_account:") ? [r.key.slice(16)] : [])))].sort();
-  const accounts = useQuery({
-    ...serviceAccountLookupQuery(
-      org,
-      (projects.data ?? []).map((p) => ({ id: p.id, name: p.name })),
-      accountIds,
-    ),
-    enabled: !project && !!projects.data && accountIds.length > 0 && everyProjectRights(session, org).has("service_accounts.view"),
-  });
+  const accounts = useServiceAccounts(org, accountIds, !project);
   const showErrors = !!project && logsOn && can("logs.metadata.view");
   const providers = useProviders(org);
   const partyName = usePartyName(org, project ?? "");
