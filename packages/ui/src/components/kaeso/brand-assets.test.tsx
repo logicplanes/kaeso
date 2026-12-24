@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { providerMark } from "@logicplanes/kaeso-tokens";
-import { MarkGithub } from "../../icons/octicons/mark-github.js";
+import { MarkGithub } from "../../icons/drawings/mark-github.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { CLIENT_MARK_COLORS, CLIENT_MARKS, type ClientMark } from "./client-marks.js";
 import { ClientButton } from "./client-button.js";
@@ -75,7 +75,7 @@ for (const [key, mark] of Object.entries(PROVIDER_MARKS)) draw(`provider:${key}`
 for (const [key, mark] of Object.entries(VENDOR_MARKS)) draw(`vendor:${key}`, mark);
 for (const [key, d] of Object.entries(CLIENT_MARKS)) draw(`client:${key}`, { d: d!, color: CLIENT_MARK_COLORS[key as ClientMark]! });
 for (const [key, d] of Object.entries(SOURCE_MARKS)) draw(`source:${key}`, SOURCE_MARK_LOOKS[key] ?? { d, color: "text-fg" });
-drawn.set("octicon:mark-github", { hash: sha256(JSON.stringify(MarkGithub)), paths: [MarkGithub[0]![1].d as string] });
+drawn.set("drawing:mark-github", { hash: sha256(JSON.stringify(MarkGithub)), paths: [MarkGithub[0]![1].d as string] });
 
 const codeUses = registry.assets.flatMap((asset) => asset.uses.filter((use) => use.module).map((use) => ({ asset, use, where: `${use.module}:${use.key}` })));
 const held = registry.assets.filter((asset) => asset.distribution.status === "excluded");

@@ -962,7 +962,9 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
       {leading ? (
         <span className="flex size-16 shrink-0 items-center justify-center">{leading}</span>
       ) : (
-        icon && <Icon icon={icon} size="sm" className={cn("text-fg-secondary transition-control group-hover/si:text-fg", active && "text-fg")} />
+        icon && (
+          <Icon icon={icon} size="sm" filled={active} className={cn("text-fg-secondary transition-control group-hover/si:text-fg", active && "text-fg")} />
+        )
       )}
       {rail ? (
         <span className="sr-only">{children}</span>

@@ -62,6 +62,12 @@ test("every security header is set once, in the site's own block, and nowhere ov
   assert.doesNotMatch(caddyfile, /^\s*(?:header\s+(?:@\S+\s+)?)?-(?:Content-Security-Policy|X-Frame-Options)\b/im);
 });
 
+test("errors carry the security headers too, since nothing in their block makes Caddy wait for a handler's answer", () => {
+  const block = /\n\theader \{\n((?:\t\t.*\n)*?\t\tContent-Security-Policy .*\n(?:\t\t.*\n)*)\t\}\n/.exec(caddyfile)?.[1];
+  assert.ok(block, "the site's own header block");
+  assert.doesNotMatch(block, /^\t\t(?:-|\?|>|defer\b|match\b)/m);
+});
+
 test("the console runs only its own scripts, styles and workers, and loads nothing from another origin", () => {
   assert.deepEqual(policy(), POLICY);
 });

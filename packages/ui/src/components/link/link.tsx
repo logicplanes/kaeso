@@ -22,7 +22,7 @@ export const KAESO_LINK_VARIANTS = {
     },
     standalone: {
       classes: "font-medium text-fg no-underline hover:opacity-60",
-      description: "A link on its own line (“Team overview ›”): full text that steps back to 60% on hover",
+      description: "A link on its own line (“Team overview”): full text that steps back to 60% on hover",
     },
     heading: {
       classes: "group/heading text-inherit no-underline",
