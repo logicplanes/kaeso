@@ -561,6 +561,7 @@ pub(crate) fn encode_finish(stop: &StopReason, own: bool) -> &str {
             "max_tokens" | "max_output_tokens" | "model_context_window_exceeded" => "length",
             "tool_use" => "tool_calls",
             "refusal" => "content_filter",
+            other if crate::cross::stopped_broken(other) => "length",
             _ => "stop",
         },
         _ => "stop",

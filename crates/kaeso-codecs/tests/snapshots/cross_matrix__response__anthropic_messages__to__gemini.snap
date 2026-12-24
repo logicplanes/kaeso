@@ -1786,6 +1786,29 @@ expression: outcomes
       "totalTokenCount": 36
     }
   },
+  "schema-enforcement-failed": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\"name\":\"Ada\",\"age\":"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "MALFORMED_RESPONSE",
+        "index": 0
+      }
+    ],
+    "modelVersion": "claude-opus-5-6",
+    "responseId": "msg_01SchemaEnforcement",
+    "usageMetadata": {
+      "candidatesTokenCount": 18,
+      "promptTokenCount": 412,
+      "totalTokenCount": 430
+    }
+  },
   "structured-output-json-schema": {
     "candidates": [
       {

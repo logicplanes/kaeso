@@ -2090,6 +2090,33 @@ expression: outcomes
       "total_tokens": 36
     }
   },
+  "schema-enforcement-failed": {
+    "choices": [
+      {
+        "finish_reason": "length",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "{\"name\":\"Ada\",\"age\":",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "msg_01SchemaEnforcement",
+    "model": "claude-opus-5-6",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 18,
+      "prompt_tokens": 412,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 430
+    }
+  },
   "structured-output-json-schema": {
     "choices": [
       {
