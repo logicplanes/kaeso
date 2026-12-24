@@ -125,10 +125,13 @@ describe("organization providers", () => {
     on(
       "GET",
       "orgs/:org/usage",
-      page([usageRow(production.id, { cost: "12.5", converted_cost: "12.5" }), usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 })]),
+      page([
+        usageRow(production.id, { cost: "12.5", converted_cost: "12.5", requests: 9, unpriced: 2 }),
+        usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 }),
+      ]),
     );
     await renderApp(PATH);
-    await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50 in 30 days"));
+    await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50 in 30 days · +2 unknown"));
     expect(await row("Staging")).toHaveTextContent("$0.00 in 30 days");
     expect(await row("Mistral main")).toHaveTextContent("Cost unknown");
     expect(within(await row("Staging")).getByText("OpenAI")).toBeInTheDocument();

@@ -27,7 +27,7 @@ import {
   col,
   icons,
 } from "@logicplanes/kaeso-ui";
-import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { formatDate, formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { CredentialView } from "~/api/generated/types";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
@@ -300,6 +300,13 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         : t("orgHome.costIn30Days", "{cost} in 30 days", { cost: money.period(row?.converted_cost ?? "0") });
     };
 
+    const unpriced = (k: CredentialView) => {
+      const row = usage.data?.find((r) => r.key === k.id);
+      return row && row.unpriced > 0 && !costUnknown(row)
+        ? { id: "unpriced", label: null, value: t("kaeso.usage.unpricedShort", "+{count} unknown", { count: formatNumber(row.unpriced) }) }
+        : null;
+    };
+
     const all = [
       col.custom(
         { id: "provider", header: t("common.provider", "Provider"), size: 136, minWidth: 128, priority: 1, grow: true },
@@ -339,6 +346,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
               ? { id: "gateway", label: t("orgHome.gateway", "Gateway"), value: r.key.gateway_id ?? t("orgHome.defaultGateway", "default") }
               : null,
             costs && (phone || hidden.includes("cost")) && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
+            costs && (phone || hidden.includes("cost")) ? unpriced(r.key) : null,
             hidden.includes("projects") ? { id: "projects", label: t("common.projects", "Projects"), value: assignment(r.key) } : null,
             hidden.includes("used") ? { id: "used", label: t("common.lastUsed", "Last used"), value: lastUsed(r.key) } : null,
             hidden.includes("added") ? { id: "added", label: t("orgHome.added", "Added"), value: addedBy(r.key) } : null,
