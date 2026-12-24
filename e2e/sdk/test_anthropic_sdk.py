@@ -41,14 +41,14 @@ def test_streaming(an, mock):
 
 
 def test_streaming_from_an_openai_model(an, mock):
-    with an.messages.stream(model="gpt-4o", max_tokens=100, messages=user("Hello")) as s:
+    with an.messages.stream(model="gpt-5.6-luna", max_tokens=100, messages=user("Hello")) as s:
         text = "".join(s.text_stream)
     assert text
     assert mock.last()["path"] == "/v1/responses"
 
 
 def test_streams_through_a_quiet_provider(an, mock):
-    for model in ("claude-haiku-4-5", "gpt-4o"):
+    for model in ("claude-haiku-4-5", "gpt-5.6-luna"):
         with an.messages.stream(model=model, max_tokens=100, messages=user("Hello [mock:silence=2500]")) as s:
             text = "".join(s.text_stream)
             final = s.get_final_message()
@@ -64,7 +64,7 @@ def test_tools(an, mock):
     r = an.messages.create(model="claude-haiku-4-5", max_tokens=200, tools=tools, messages=user("Weather? [mock:fixture=tools-single]"))
     assert r.stop_reason == "tool_use"
     assert any(b.type == "tool_use" for b in r.content)
-    r = an.messages.create(model="gpt-4o", max_tokens=200, tools=tools, messages=user("Weather? [mock:fixture=tools-function]"))
+    r = an.messages.create(model="gpt-5.6-luna", max_tokens=200, tools=tools, messages=user("Weather? [mock:fixture=tools-function]"))
     assert any(b.type == "tool_use" for b in r.content)
     assert mock.last()["body"]["tools"][0]["type"] == "function"
 
@@ -72,7 +72,7 @@ def test_tools(an, mock):
 def test_web_search_on_an_openai_model(an, mock):
     tools = [{"type": "web_search_20250305", "name": "web_search", "allowed_domains": ["blog.rust-lang.org"], "max_uses": 8}]
     with an.messages.stream(
-        model="gpt-4o",
+        model="gpt-5.6-luna",
         max_tokens=1000,
         tools=tools,
         messages=user("Latest Rust? [mock:fixture=plan-web-search-sources-stream]"),
@@ -96,7 +96,7 @@ def test_tool_search_on_an_openai_model(an, mock):
         {"name": "get_weather", "description": "Weather for a place", "input_schema": schema, "defer_loading": True},
     ]
     an.beta.messages.create(
-        model="gpt-4o",
+        model="gpt-5.6-luna",
         max_tokens=200,
         betas=["advanced-tool-use-2025-11-20"],
         tools=tools,
@@ -104,7 +104,7 @@ def test_tool_search_on_an_openai_model(an, mock):
     )
     assert [t["name"] for t in mock.last()["body"]["tools"]] == ["ToolSearch"]
     r = an.beta.messages.create(
-        model="gpt-4o",
+        model="gpt-5.6-luna",
         max_tokens=200,
         betas=["advanced-tool-use-2025-11-20"],
         tools=tools,
@@ -162,14 +162,14 @@ def test_thinking(an, mock):
 def test_count_tokens(an, mock):
     r = an.messages.count_tokens(model="claude-haiku-4-5", messages=user("Hi"))
     assert r.input_tokens > 0
-    r = an.messages.count_tokens(model="gpt-4o", messages=user("Hi"))
+    r = an.messages.count_tokens(model="gpt-5.6-luna", messages=user("Hi"))
     assert r.input_tokens > 0
     assert mock.last()["path"] == "/v1/responses/input_tokens"
 
 
 def test_models(an, install):
     ids = [m.id for m in an.models.list()]
-    assert "claude-haiku-4-5" in ids and "gpt-4o" in ids and "chat-default" in ids
+    assert "claude-haiku-4-5" in ids and "gpt-5.6-luna" in ids and "chat-default" in ids
     m = an.models.retrieve("claude-haiku-4-5")
     assert m.display_name == "Claude Haiku 4.5 (latest)"
     with pytest.raises(anthropic.NotFoundError):
@@ -192,7 +192,7 @@ def test_readable_thinking_from_openai_for_an_anthropic_app(an, mock):
 
 
 def test_usage_says_the_cost(an):
-    for model in ("claude-haiku-4-5", "gpt-4o"):
+    for model in ("claude-haiku-4-5", "gpt-5.6-luna"):
         raw = an.messages.with_raw_response.create(model=model, max_tokens=100, messages=user("Hello"))
         r = raw.parse()
         assert r.usage.input_tokens > 0 and r.usage.output_tokens > 0, model
