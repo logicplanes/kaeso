@@ -29,7 +29,7 @@ const started = app().then((started) => {
   return started;
 });
 
-void Promise.all([started, load(resolve(storedChoice()))]).then(([{ view }, initial]) => {
+void Promise.all([started, load(resolve(storedChoice()), started)]).then(([{ view }, initial]) => {
   apply(initial);
   createRoot(root).render(
     <StrictMode>

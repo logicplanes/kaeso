@@ -438,7 +438,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             hidePlaceholder()
             return
         }
-        if let snapshot = currentSnapshot, snapshot.console, let color = CSSColor.parse(snapshot.panel) {
+        if let snapshot = currentSnapshot, snapshot.console, let color = snapshot.panelColor {
             let card = ChromeLayout.isWide(width: root.bounds.width, zoom: layout.zoom)
             placeholder.cardFrame = cardFrame
             placeholder.cardColor = color
@@ -507,7 +507,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private func applyLook() {
         let style = style
         let amount = appearance.transparency
-        let panel = currentPage?.panelColor ?? CSSColor.parse(currentSnapshot?.panel) ?? .windowBackgroundColor
+        let panel = currentPage?.panelColor ?? currentSnapshot?.panelColor ?? .windowBackgroundColor
         background.isHidden = style == .solid
         background.alphaValue = Translucency.materialAlpha(amount)
         veil.color = panel

@@ -1,3 +1,4 @@
+import { SummaryFacts, type SummaryFact } from "~/kaeso/summary-facts";
 import { useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
@@ -16,8 +17,6 @@ import {
   SettingsRow,
   Section,
   Skeleton,
-  StatGroup,
-  Stat,
   StepDialog,
   Text,
   icons,
@@ -99,52 +98,42 @@ function Usage({ org }: { org: string }) {
       title={t("instance.last30Days", "Last 30 days")}
       description={t("instance.last30DaysHint", "Requests, tokens and cost across its projects, and the logs it stores")}
     >
-      <StatGroup aria-label={t("instance.usage30Days", "Usage in the last 30 days")}>{u ? usageTiles(u) : loadingTiles()}</StatGroup>
+      <SummaryFacts aria-label={t("instance.usage30Days", "Usage in the last 30 days")} loading={!u} items={u ? usageFacts(u) : loadingFacts()} />
     </Section>
   );
 }
 
-function usageTiles(u: InstanceOrgUsage) {
+function usageFacts(u: InstanceOrgUsage): SummaryFact[] {
   const n = u.requests_30d;
   const perRequest = (v: number) => v / n;
   return [
-    <Stat
-      variant="tile"
-      key="requests"
-      label={t("common.requests", "Requests")}
-      value={formatNumber(n)}
-      detail={n ? t("instance.perDay", "{count} per day", { count: formatNumber(Math.round(n / 30)) }) : t("instance.noneInPeriod", "None in this period")}
-    />,
-    <Stat
-      variant="tile"
-      key="tokens"
-      label={t("common.tokens", "Tokens")}
-      value={formatTokens(u.tokens_30d)}
-      detail={n ? t("instance.perRequest", "{value} per request", { value: formatTokens(Math.round(perRequest(u.tokens_30d))) }) : undefined}
-    />,
-    <Stat
-      variant="tile"
-      key="cost"
-      label={t("common.cost", "Cost")}
-      value={formatUSD(u.cost_30d)}
-      detail={
-        n ? t("instance.perRequest", "{value} per request", { value: formatUSD(perRequest(Number(u.cost_30d)).toFixed(8), { significant: 2 }) }) : undefined
-      }
-    />,
-    <Stat
-      variant="tile"
-      key="logs"
-      label={t("instance.logs", "Logs")}
-      value={u.log_logical_bytes == null ? t("instance.logsOffValue", "Off") : formatBytes(u.log_logical_bytes)}
-      detail={u.log_entries == null ? undefined : t("instance.entryCount", "{count, plural, one {# entry} other {# entries}}", { count: u.log_entries })}
-    />,
+    {
+      label: t("common.requests", "Requests"),
+      value: formatNumber(n),
+      detail: n ? t("instance.perDay", "{count} per day", { count: formatNumber(Math.round(n / 30)) }) : t("instance.noneInPeriod", "None in this period"),
+    },
+    {
+      label: t("common.tokens", "Tokens"),
+      value: formatTokens(u.tokens_30d),
+      detail: n ? t("instance.perRequest", "{value} per request", { value: formatTokens(Math.round(perRequest(u.tokens_30d))) }) : undefined,
+    },
+    {
+      label: t("common.cost", "Cost"),
+      value: formatUSD(u.cost_30d),
+      detail: n
+        ? t("instance.perRequest", "{value} per request", { value: formatUSD(perRequest(Number(u.cost_30d)).toFixed(8), { significant: 2 }) })
+        : undefined,
+    },
+    {
+      label: t("instance.logs", "Logs"),
+      value: u.log_logical_bytes == null ? t("instance.logsOffValue", "Off") : formatBytes(u.log_logical_bytes),
+      detail: u.log_entries == null ? undefined : t("instance.entryCount", "{count, plural, one {# entry} other {# entries}}", { count: u.log_entries }),
+    },
   ];
 }
 
-const loadingTiles = () =>
-  [t("common.requests", "Requests"), t("common.tokens", "Tokens"), t("common.cost", "Cost"), t("instance.logs", "Logs")].map((label) => (
-    <Stat variant="tile" key={label} label={label} value={<Skeleton shape="line" className="w-64" />} />
-  ));
+const loadingFacts = (): SummaryFact[] =>
+  [t("common.requests", "Requests"), t("common.tokens", "Tokens"), t("common.cost", "Cost"), t("instance.logs", "Logs")].map((label) => ({ label, value: "" }));
 
 function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
   return (

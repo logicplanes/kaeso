@@ -50,6 +50,13 @@ extension InstancePage {
         return true
     }
 
+    // WebKit answers a load to a port no page may use with an empty page instead of an error, and the window would stay blank.
+    func stoppedAtPort() -> Bool {
+        guard !revealed, webView.url?.absoluteString == "about:blank" else { return false }
+        show(.restrictedPort)
+        return true
+    }
+
     func contentProcessDidTerminate() {
         let now = Date()
         recovery.crashes = recovery.crashes.filter { now.timeIntervalSince($0) < CrashGuard.window } + [now]

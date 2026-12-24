@@ -83,11 +83,13 @@ export const BUDGETS = [
     // 0.05 kB is the request log's group filter in its route's search and the gateway's message about it; 0.1 kB more
     // is room, which it left at 34 B. 0.15 kB are the words of group limits in the shared labels (a group's limit, each
     // member's), and room.
-    ceiling: 225.3,
+    // 1.4 kB (1.6 kB in German, 1.5 kB in Chinese) are the lead chart's head on both overviews: the metric tabs, the legend
+    // and the buckets that are still filling. The chart itself loads beside the data.
+    ceiling: 226.7,
     // 0.1 kB more in Chinese is room for the gateway's messages about what groups give, which left 40 B here.
     // 0.05 kB in German are the gateway's messages about the request log's group filter, as on sign-in.
     // 0.3 kB in German and Chinese are the gateway's messages about the limits of groups, as on sign-in.
-    languages: { de: 286.65, "zh-CN": 285.4 },
+    languages: { de: 288.25, "zh-CN": 286.9 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -120,7 +122,7 @@ export const BUDGETS = [
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
   // 0.05 kB in German and Chinese are the gateway's messages about the search cap, as on sign-in.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227, languages: { de: 288.25, "zh-CN": 287 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 228.4, languages: { de: 289.85, "zh-CN": 288.5 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

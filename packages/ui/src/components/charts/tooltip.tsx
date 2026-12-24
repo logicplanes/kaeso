@@ -21,10 +21,23 @@ export interface SwatchProps {
   color: string;
   shape?: "square" | "line" | undefined;
   off?: boolean | undefined;
+  /** A row of dots in place of the line, for a comparison. */
+  dotted?: boolean | undefined;
 }
 
-export const Swatch = forwardRef<HTMLSpanElement, SwatchProps>(function Swatch({ color, shape = "square", off }, ref) {
+/** The dash of a comparison's line: round dots, so it never reads as the dashed end of a period still running. */
+export const DOTS = { strokeWidth: 2, strokeDasharray: "0.1 4.9", strokeLinecap: "round" } as const;
+
+export const Swatch = forwardRef<HTMLSpanElement, SwatchProps>(function Swatch({ color, shape = "square", off, dotted }, ref) {
   const edge = edgeColor(color);
+  if (dotted)
+    return (
+      <span ref={ref} aria-hidden className="shrink-0">
+        <svg width="12" height="2" className="block overflow-visible">
+          <line x1="1" x2="12" y1="1" y2="1" stroke={color} {...DOTS} />
+        </svg>
+      </span>
+    );
   return (
     <span
       ref={ref}
@@ -49,6 +62,7 @@ export interface TooltipRow {
   color: string;
   value: ReactNode;
   share?: ReactNode | undefined;
+  dotted?: boolean | undefined;
 }
 
 export interface ChartTooltipProps {
@@ -74,7 +88,8 @@ export const ChartTooltip = forwardRef<HTMLDivElement, ChartTooltipProps>(functi
     const next = { w: node?.offsetWidth ?? 0, h: node?.offsetHeight ?? 0, room: (node?.offsetParent as HTMLElement | null)?.clientHeight ?? Infinity };
     if (next.w !== own.w || next.h !== own.h || next.room !== own.room) setOwn(next);
   }, [own, heading, rows, visible]);
-  const flip = x > width / 2;
+  // Ahead of the point first, over what the chart fades, and behind it only where the edge leaves no room.
+  const flip = own.w ? x + 16 + own.w > width : x > width / 2;
   const wanted = flip ? xLeft - 16 - own.w : x + 16;
   const left = own.w ? Math.round(Math.max(0, Math.min(wanted, width - own.w))) : undefined;
   const top = Math.round(Math.max(0, Math.min(y - 24, own.room - own.h)));
@@ -96,7 +111,7 @@ export const ChartTooltip = forwardRef<HTMLDivElement, ChartTooltipProps>(functi
       <div className="flex flex-col gap-4">
         {rows.map((r) => (
           <div key={r.id} className="flex items-center gap-8">
-            <Swatch color={r.color} shape={shape} />
+            <Swatch color={r.color} shape={shape} dotted={r.dotted} />
             <span className="min-w-0 flex-1 truncate pr-12 text-fg-secondary">{r.label}</span>
             <span className="font-medium text-fg tabular">{r.value}</span>
             {r.share !== undefined && <span className="w-40 text-right text-fg-tertiary tabular">{r.share}</span>}
