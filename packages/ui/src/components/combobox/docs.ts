@@ -25,7 +25,7 @@ export const docs = {
   },
   Combobox: {
     description:
-      "A pill input with a filtered list: matched characters highlighted, async, chips for many, create. It shows the first 100 matches and says how many more there are; for lists people scroll through, use `CommandList`.",
+      "A pill input with a filtered list: matched characters highlighted, async, chips for many, create. It shows the first 100 matches and says how many more there are, so people type instead of scrolling.",
     props: {
       "aria-label": "The accessible name, for when there is no visible label.",
       defaultValue: "The value on first render, when the component keeps its own value.",

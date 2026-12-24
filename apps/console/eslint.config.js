@@ -29,11 +29,11 @@ export default tseslint.config(
     rules: { "kaeso/no-literal-text": "off" },
   },
   {
-    files: ["scripts/**/*.mjs", "stack/**/*.mjs", "e2e/**/*.ts", "eslint/**/*.js", "*.config.{js,ts}"],
+    files: ["scripts/**/*.mjs", "stack/**/*.mjs", "e2e/**/*.ts", "first-load/**/*.ts", "eslint/**/*.js", "*.config.{js,ts}"],
     languageOptions: { globals: globals.node },
   },
   {
-    files: ["scripts/demo-page.mjs", "scripts/shots-page.mjs"],
+    files: ["scripts/demo-page.mjs", "scripts/shots-page.mjs", "first-load/browser.js"],
     languageOptions: { globals: globals.browser },
   },
   {
