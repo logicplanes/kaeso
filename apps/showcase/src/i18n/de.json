@@ -1379,5 +1379,6 @@
   "Draws the rows on a raised surface of their own, as in a settings section; inside `AppFrame.Settings` lists already do. Pass it where a short list stands alone, such as under a sign-in form's field.": "Zeichnet die Zeilen auf einer eigenen erhöhten Fläche, wie in einem Einstellungsabschnitt; in `AppFrame.Settings` tun Listen das bereits. Setzen Sie es, wo eine kurze Liste allein steht, etwa unter dem Feld eines Anmeldeformulars.",
   "Draws the filled form, which marks the selected page: the body is filled and its details are cut out. An icon without a body gets a heavier line.": "Zeichnet die gefüllte Form, die die ausgewählte Seite kennzeichnet: Der Körper ist gefüllt, seine Details sind ausgeschnitten. Ein Symbol ohne Körper bekommt eine kräftigere Linie.",
   "The selected page's icon, as in the sidebar.": "Das Symbol der ausgewählten Seite, wie in der Seitenleiste.",
-  "Filled": "Gefüllt"
+  "Filled": "Gefüllt",
+  "For a title people choose themselves, which can be any length: it is cut short once it would leave the tabs less than 260px.": "Für einen Titel, den Menschen selbst wählen und der beliebig lang sein kann: Er wird gekürzt, sobald er den Tabs weniger als 260px ließe."
 }
