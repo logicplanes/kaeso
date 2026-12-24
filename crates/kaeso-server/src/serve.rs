@@ -26,7 +26,7 @@ use tokio_util::task::TaskTracker;
 use tower::ServiceExt;
 
 use crate::config::{Config, MailTransport, SmtpTls};
-use crate::http::connection_timer::ConnectionTimer;
+use crate::http::connection_timer::{ConnectionTimer, IdleConnections};
 use crate::state::{AppState, Parts};
 
 #[derive(Debug, thiserror::Error)]
@@ -73,6 +73,7 @@ const METRICS_MAX_CONNECTIONS: usize = 64;
 #[derive(Clone, Copy, Debug)]
 pub struct Connections {
     pub header_read_timeout: Duration,
+    pub idle_timeout: Duration,
     pub max: usize,
     /// Whether `kaeso_connections_open` and `kaeso_connections_max` count this listener's
     /// connections: the public listener's, not the metrics listener's.
@@ -373,6 +374,7 @@ pub async fn run(
         stopping.evals.close();
     });
     let header_read_timeout = config.server.header_read_timeout;
+    let idle_timeout = config.server.idle_timeout;
     let (public, internal) = tokio::join!(
         serve_until(
             public,
@@ -381,6 +383,7 @@ pub async fn run(
             grace,
             Connections {
                 header_read_timeout,
+                idle_timeout,
                 max: config.server.max_connections,
                 metered: true,
             },
@@ -393,6 +396,7 @@ pub async fn run(
             METRICS_SHUTDOWN_GRACE,
             Connections {
                 header_read_timeout,
+                idle_timeout,
                 max: METRICS_MAX_CONNECTIONS,
                 metered: false,
             },
@@ -526,6 +530,11 @@ async fn accept_until(
     let builder = Arc::new(connection_builder(header_read_timeout));
     let connections = TaskTracker::new();
     let slots = Arc::new(Semaphore::new(limits.max));
+    let idle = Arc::new(IdleConnections {
+        timeout: limits.idle_timeout,
+        slots: slots.clone(),
+        max: limits.max,
+    });
     if limits.metered {
         metrics::gauge!(crate::metrics::CONNECTIONS_MAX).set(limits.max as f64);
     }
@@ -572,11 +581,11 @@ async fn accept_until(
         hold_little_unsent(&stream);
         let served = serve_connection(
             builder.clone(),
-            stream,
-            peer,
+            (stream, peer),
             router.clone(),
             shutdown.clone(),
             header_read_timeout,
+            idle.clone(),
             kill.clone(),
         );
         let open = limits.metered.then(OpenConnection::start);
@@ -624,11 +633,11 @@ fn is_connection_error(e: &std::io::Error) -> bool {
 
 async fn serve_connection(
     builder: Arc<Builder<TokioExecutor>>,
-    stream: tokio::net::TcpStream,
-    peer: SocketAddr,
+    (stream, peer): (tokio::net::TcpStream, SocketAddr),
     router: Router,
     shutdown: CancellationToken,
     first_request_within: Duration,
+    idle: Arc<IdleConnections>,
     kill: CancellationToken,
 ) {
     let (shutdown, kill) = (shutdown.child_token(), kill.child_token());
@@ -644,7 +653,7 @@ async fn serve_connection(
         }
     });
     let mut builder = Builder::clone(&builder);
-    builder.http1().timer(ConnectionTimer::default());
+    builder.http1().timer(ConnectionTimer::new(idle));
     // Realtime sessions upgrade the connection (RFC 6455, section 4.2.2).
     let connection = builder.serve_connection_with_upgrades(TokioIo::new(stream), service);
     let mut connection = std::pin::pin!(connection);
