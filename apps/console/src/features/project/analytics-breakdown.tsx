@@ -134,14 +134,8 @@ export function Breakdown({
       (by === "key" && (keys.isLoading || modelTokens.isLoading || sources.loading)) ||
       (by === "source" && sources.loading) ||
       (by === "member" && partiesLoading));
-  const sorted = waiting
-    ? []
-    : by === "day"
-      ? [...rows].sort((a, b) => b.key.localeCompare(a.key))
-      : sortUsage(
-          [...rows].sort((a, b) => b.requests - a.requests),
-          [{ id: metric, desc: true }],
-        );
+  const ranked = waiting ? [] : [...rows].sort((a, b) => b.requests - a.requests);
+  const sorted = by === "day" ? [...ranked].sort((a, b) => b.key.localeCompare(a.key)) : sortUsage(ranked, [{ id: metric, desc: true }]);
   const shown = sortUsage(sorted, sorting);
   const memberOf = (key: string) => {
     const [kind, id = ""] = key.split(":");
@@ -391,7 +385,7 @@ export function Breakdown({
         by={by}
         metric={metric}
         onMetric={setMetric}
-        rows={{ data: rows, label: rankLabel, href: logs ? logHref : undefined, loading: waiting, failed, onRetry }}
+        rows={{ data: ranked, label: rankLabel, href: logs ? logHref : undefined, loading: waiting, failed, onRetry }}
       />
       <Section
         title={t("project.overview.breakdown", "Breakdown")}

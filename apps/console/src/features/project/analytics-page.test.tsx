@@ -173,8 +173,23 @@ describe("AnalyticsPage", () => {
     await user.click(screen.getByRole("radio", { name: "By route" }));
     await waitFor(() => expect(screen.getByRole("list", { name: "Tokens by route" })).toHaveTextContent("Chat → Messages"));
     const list = screen.getByRole("list", { name: "Tokens by route" });
-    expect(within(list).getByText("Route not recorded")).toBeInTheDocument();
-    expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(list).getByText("Route not recorded").closest("button")).toBeNull();
+    expect(within(list).getByRole("button")).toHaveTextContent("Chat → Messages");
+  });
+
+  it("ranks rows that tie on the metric as the table does, by their requests", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({
+      model: [
+        usageRow({ key: "openai/tie-small", requests: 10, cost: "2", converted_cost: "2" }),
+        usageRow({ key: "openai/tie-large", requests: 90, cost: "2", converted_cost: "2" }),
+      ],
+    });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model&metric=cost`));
+    const table = await breakdown();
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Cost by model" })).getAllByRole("listitem")[0]).toHaveTextContent("tie-large"));
+    expect(bodyRows(table)[0]).toHaveTextContent("tie-large");
   });
 
   it("falls back to requests when the address asks for a cost the person can't see", async () => {
