@@ -83,6 +83,49 @@ async fn a_new_user_sees_nothing_and_an_old_one_sees_every_release_since() {
     s.cleanup().await;
 }
 
+#[tokio::test]
+async fn a_pre_release_shows_only_on_an_install_that_takes_pre_releases() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let flagged = ReleaseRow {
+        prerelease: true,
+        ..release("0.0.2")
+    };
+    let mut tx = app.state.pg.begin().await.unwrap();
+    updates::replace_releases(&mut tx, &[release("0.0.3"), flagged], None, "0.0.3")
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    sqlx::query("UPDATE users SET seen_version = '0.0.1'")
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    for (channel, expected) in [
+        ("stable", vec![RUNNING, "0.0.3"]),
+        ("prerelease", vec![RUNNING, "0.0.3", "0.0.2"]),
+    ] {
+        let set = app
+            .call(
+                axum::http::Method::PATCH,
+                "/instance/updates/settings",
+                Some(json!({ "channel": channel })),
+                Some(&owner.cookie),
+            )
+            .await;
+        assert_eq!(set.status, StatusCode::OK, "{:?}", set.body);
+        let news = app.get("/me/whats-new", &owner.cookie).await;
+        let versions: Vec<&str> = news.body["releases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["version"].as_str().unwrap())
+            .collect();
+        assert_eq!(versions, expected, "{channel}");
+    }
+    s.cleanup().await;
+}
+
 #[test]
 fn the_documented_artwork_fits_every_seed_and_palette() {
     let doc = serde_json::to_value(kaeso_server::platform::openapi()).unwrap();
