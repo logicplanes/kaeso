@@ -88,6 +88,7 @@ export function GroupsPanel({
         density="comfortable"
         aria-label={t("org.groups.title", "Groups")}
         items={items}
+        wrapSubtitle
         loading={groups.isPending}
         ghost={!groups.isError && { meta: 2 }}
         onOpen={(item) => onGroup(item.id)}
