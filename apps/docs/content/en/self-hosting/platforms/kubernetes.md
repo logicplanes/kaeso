@@ -196,9 +196,19 @@ The chart sets what Kubernetes decides, and you set the rest:
 
 The chart sets `KAESO_UPDATES_INSTALLED_WITH` to `helm`, so the console's **Updates** page shows `helm upgrade` instead of the installer.
 
+### Change a Secret
+
+The gateways read their Secrets as they start, and neither a changed Secret nor a `helm upgrade` with the same values starts them again. After you changed a store's URL or the SMTP password in its Secret, restart them, one at a time:
+
+```bash
+kubectl --namespace kaeso rollout restart deployment/kaeso-gateway
+```
+
+Change a store's password in the store first. Gateways that run keep their open connections meanwhile. Never change `<release>-generated`: a bundled store's volume keeps the password it was made with.
+
 ## Scale
 
-`gateway.replicaCount` sets the number of gateways, or `gateway.autoscaling.enabled` scales them between `minReplicas` and `maxReplicas` on CPU. Rollouts start a new gateway before an old one stops. A stopping gateway keeps taking connections for `gateway.preStopSeconds` while the Service drops it, then finishes its streams within `gateway.terminationGracePeriodSeconds`, 75 seconds ([scaling](../scaling.md)).
+`gateway.replicaCount` sets the number of gateways, or `gateway.autoscaling.enabled` scales them between `minReplicas` and `maxReplicas` on CPU. Rollouts start a new gateway before an old one stops. A stopping gateway keeps taking connections for `gateway.preStopSeconds` while the Service drops it, then lets its streams run on until 35 seconds before `gateway.terminationGracePeriodSeconds` ends, so 30 seconds longer with the default of 75 ([scaling](../scaling.md)). A stream still open then ends with an error that asks to send the request again, and what it used is counted. For streams that run longer, such as those of coding agents, raise `gateway.terminationGracePeriodSeconds`; a node drain and a rollout then wait up to that long.
 
 ## Service mesh
 
@@ -294,6 +304,16 @@ The gateway serves Prometheus metrics on port 9100 of the Service `<release>-gat
    ```
 
 The migration Job runs first, once, unless the upgrade starts a bundled store ([bundle some stores](#bundle-some-stores)); the gateways roll over to the new release after it succeeded, and an upgrade whose migration fails changes nothing. A release whose notes ask for steps by hand, or a new major version, can also ask that no old gateway runs while it migrates: then scale the gateways to 0 with `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` before you upgrade. The console's **Updates** page says when a release asks for that ([upgrades](../upgrades.md)).
+
+### An upgrade that broke off
+
+An upgrade that fails or is stopped before its migration succeeded leaves the gateways on the release they run. Read why in the output or in the Job's log, then run the same `helm upgrade` again.
+
+If Helm itself was killed, each further upgrade says `another operation (install/upgrade/rollback) is in progress`. Set the release back, then upgrade again. Leave out `--wait` for the rollback: if the migration had already succeeded, the older gateways refuse to start, and only the upgrade brings them up.
+
+```bash
+helm rollback kaeso --namespace kaeso
+```
 
 ### Go back to an older release
 
