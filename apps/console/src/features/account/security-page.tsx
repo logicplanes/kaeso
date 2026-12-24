@@ -45,10 +45,22 @@ export function SecurityPage() {
       {me.isError ? (
         <LoadFailed query={me} title={t("account.securityFailed", "Your security settings couldn't load")} />
       ) : !m ? (
-        <SettingsLoading sections={[{ title: t("account.signIn", "Sign-in"), rows: 2 }]} />
+        <SettingsLoading
+          sections={[
+            {
+              title: t("account.signIn", "Sign-in"),
+              description: t("account.signInHint", "Single sign-on leaves the second factor to your provider."),
+              rows: 2,
+            },
+          ]}
+        />
       ) : (
         <>
-          <Section spacing="settings" title={t("account.signIn", "Sign-in")}>
+          <Section
+            spacing="settings"
+            title={t("account.signIn", "Sign-in")}
+            description={t("account.signInHint", "Single sign-on leaves the second factor to your provider.")}
+          >
             <SettingsGroup>
               <PasswordRow hasPassword={m.has_password} email={m.email} />
               <TwoFactorRows enabled={m.totp_enabled} codesLeft={m.recovery_codes_left} />

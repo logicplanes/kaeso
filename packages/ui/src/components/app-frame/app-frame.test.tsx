@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRef, useLayoutEffect, useRef, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -24,6 +26,9 @@ function Page(props: { description?: string }) {
     </Sidebar.Provider>
   );
 }
+
+const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+const settingsColumn = css.match(/@utility settings-column \{[\s\S]+?\n\}/)![0];
 
 describe("AppFrame.Settings", () => {
   it("scrolls the page in its body, marked as the page's scroller", () => {
@@ -68,7 +73,8 @@ describe("AppFrame.Settings", () => {
   it("without the sidebar, spans the panel on the phone bar's gutter, and beside it centres a column of its own", () => {
     render(<Page />);
     const column = screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement!;
-    expect(column).toHaveClass("w-full", "px-gutter", "lg:mx-auto", "lg:max-w-settings");
+    expect(column).toHaveClass("w-full", "px-gutter", "settings-column");
+    expect(settingsColumn).toMatch(/@variant lg \{\s*margin-inline: auto;\s*max-width: var\(--container-settings\);/);
   });
 });
 

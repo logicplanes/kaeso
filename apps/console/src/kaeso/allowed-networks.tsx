@@ -16,6 +16,7 @@ export function AllowedNetworks({
   as,
   networks,
   description,
+  note,
   empty,
   hint,
   canEdit,
@@ -27,6 +28,8 @@ export function AllowedNetworks({
   as: "section" | "row";
   networks: readonly string[];
   description?: string;
+  /** What the list applies to, over a row's networks. */
+  note?: string;
   empty: string;
   hint: string;
   canEdit: boolean;
@@ -129,7 +132,22 @@ export function AllowedNetworks({
   if (as === "row")
     return (
       <>
-        <SettingsRow title={title} description={draft === null ? (networks.length === 0 ? empty : list) : undefined} control={edit || undefined}>
+        <SettingsRow
+          title={title}
+          description={
+            draft === null ? (
+              networks.length === 0 ? (
+                empty
+              ) : (
+                <>
+                  {note}
+                  {list}
+                </>
+              )
+            ) : undefined
+          }
+          control={edit || undefined}
+        >
           {form || undefined}
         </SettingsRow>
         {dialogs}

@@ -173,7 +173,7 @@
   "project.settings.loggingOrgOff": "Für die Organisation aus; hier nicht einschaltbar.",
   "project.settings.maxKeyLifetime": "Maximale Schlüssellaufzeit",
   "project.settings.maxLifetime": "Maximale Laufzeit",
-  "project.settings.maxLifetimeHint": "Hier erstellte Schlüssel laufen spätestens dann ab.",
+  "project.settings.maxLifetimeHint": "Nur neue Schlüssel; bestehende behalten ihren Ablauf.",
   "project.settings.orgAllowsAtMost": "Die Organisation erlaubt höchstens {days, plural, one {# Tag} other {# Tage}}.",
   "project.settings.orgNoLimit": "Die Organisation legt keine Obergrenze fest.",
   "project.settings.picture": "Bild",

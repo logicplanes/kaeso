@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Checkbox, Dialog, Empty, List, Section, Text, icons } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -19,13 +19,17 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
   const used = useQuery(projectGuardrailsQuery(org, project));
   const [choosing, setChoosing] = useState(false);
   const list = used.data ?? [];
-  const pencil = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   const some = list.length > 0;
-  const chosenHere = useRef(false);
-  // The first choice replaces the row's button, which opened the dialog, with the heading's: the keyboard goes on from there.
-  useEffect(() => {
-    if (some && chosenHere.current && document.activeElement === document.body) pencil.current?.focus({ preventScroll: true });
-    chosenHere.current = choosing;
+  const button = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+  const opened = useRef(false);
+  const choose = () => {
+    opened.current = true;
+    setChoosing(true);
+  };
+  // The first guardrail chosen, or the last one left out, moves the button that opened the dialog between the heading and
+  // the empty row; the keyboard goes on from the one that is there now.
+  useLayoutEffect(() => {
+    if (opened.current && !choosing && document.activeElement === document.body) button.current?.focus({ preventScroll: true });
   }, [some, choosing]);
   if (used.isSuccess && list.length === 0 && !canManage) return null;
   return (
@@ -34,14 +38,7 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
       title={t("project.guardrails.title", "Guardrails")}
       actions={
         canManage && list.length > 0 ? (
-          <Button
-            ref={pencil}
-            size="sm"
-            variant="quiet"
-            icon={icons.edit}
-            aria-label={t("project.guardrails.choose", "Choose guardrails")}
-            onClick={() => setChoosing(true)}
-          />
+          <Button ref={button} size="sm" variant="quiet" icon={icons.edit} aria-label={t("project.guardrails.choose", "Choose guardrails")} onClick={choose} />
         ) : null
       }
     >
@@ -51,7 +48,7 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
         <EmptyRow
           action={
             canManage && (
-              <Button size="sm" aria-label={t("project.guardrails.choose", "Choose guardrails")} onClick={() => setChoosing(true)}>
+              <Button ref={button} size="sm" aria-label={t("project.guardrails.choose", "Choose guardrails")} onClick={choose}>
                 {t("project.guardrails.chooseShort", "Choose")}
               </Button>
             )

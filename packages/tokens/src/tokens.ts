@@ -456,6 +456,10 @@ export const width = {
   // A summary under a title: about 70 characters of Inter a line, where 68ch ran to 90.
   summary: "52ch",
   settings: 760,
+  /** @deprecated Settings pages have one width, `settings`; goes with 0.12.0. */
+  settingsWide: 1040,
+  /** @deprecated Settings pages have one width, `settings`; goes with 0.12.0. */
+  settingsSplit: 968,
   auth: 400,
   menuMin: 220,
   menuMax: 360,

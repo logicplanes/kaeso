@@ -504,7 +504,7 @@
   "project.settings.loggingOrgOff": "Off for the organization; it can't be turned on here.",
   "project.settings.maxKeyLifetime": "Maximum key lifetime",
   "project.settings.maxLifetime": "Maximum lifetime",
-  "project.settings.maxLifetimeHint": "Keys created here can't expire later than this.",
+  "project.settings.maxLifetimeHint": "New keys only; existing keys keep their expiry.",
   "project.settings.mediaKept": "Images, audio and files are kept with the bodies.",
   "project.settings.mediaLeftOut": "Media is logged as its type and size only.",
   "project.settings.mediaNeedsContent": "Media is kept only where request content is logged.",

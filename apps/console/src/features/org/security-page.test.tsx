@@ -551,9 +551,10 @@ describe("maximum key lifetime", () => {
     serveSecurity(security({ max_key_lifetime_days: 30 }));
     on("PUT", "orgs/:org/security/key-policy", security({ max_key_lifetime_days: 60 }));
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("New keys expire within 30 days at most.")).toBeInTheDocument();
+    expect(await screen.findByText("New keys expire within 30 days; projects can set less.")).toBeInTheDocument();
     const days = screen.getByRole("spinbutton", { name: "Maximum key lifetime" });
     expect(days).toHaveValue("30");
+    expect(screen.getByText("New keys only; existing keys keep their expiry.")).toBeInTheDocument();
     const save = () => screen.getByRole("button", { name: "Save" });
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await user.clear(days);
@@ -567,12 +568,29 @@ describe("maximum key lifetime", () => {
     expect(requests("PUT", "orgs/:org/security/key-policy").map((r) => r.body)).toEqual([{ max_key_lifetime_days: 60 }]);
   });
 
+  it("forgets a number that wasn't saved when the limit is turned off and on again", async () => {
+    signedIn();
+    let current = security({ max_key_lifetime_days: 30 });
+    on("GET", "orgs/:org/security", () => current);
+    on("PUT", "orgs/:org/security/key-policy", ({ body }: { body: { max_key_lifetime_days: number | null } }) => (current = security(body)));
+    const { user } = await renderApp(PATH);
+    const field = () => screen.queryByRole("spinbutton", { name: "Maximum key lifetime" });
+    await waitFor(() => expect(field()).toHaveValue("30"));
+    await user.clear(field() as HTMLElement);
+    await user.type(field() as HTMLElement, "45");
+    await user.click(screen.getByRole("switch", { name: "Unlimited key lifetime" }));
+    await waitFor(() => expect(field()).not.toBeInTheDocument());
+    await user.click(screen.getByRole("switch", { name: "Unlimited key lifetime" }));
+    await waitFor(() => expect(field()).toHaveValue("90"));
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
   it("removes the limit", async () => {
     signedIn();
     serveSecurity(security({ max_key_lifetime_days: 1 }));
     on("PUT", "orgs/:org/security/key-policy", security({ max_key_lifetime_days: null }));
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("New keys expire within 1 day at most.")).toBeInTheDocument();
+    expect(await screen.findByText("New keys expire within 1 day; projects can set less.")).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Unlimited key lifetime" }));
     expect(await notifications().findByText("Key lifetime saved")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/security/key-policy").map((r) => r.body)).toEqual([{ max_key_lifetime_days: null }]);

@@ -104,12 +104,12 @@
   "org.invites.title": "Einladungen",
   "org.keyLifetime.enterDays": "Anzahl der Tage eingeben",
   "org.keyLifetime.max": "Maximale Laufzeit",
-  "org.keyLifetime.maxHint": "Für neue Schlüssel; Projekte können eine kürzere festlegen.",
+  "org.keyLifetime.maxHint": "Nur neue Schlüssel; bestehende behalten ihren Ablauf.",
   "org.keyLifetime.never": "Schlüssel dürfen unbegrenzt gelten.",
   "org.keyLifetime.noLimit": "Unbegrenzte Schlüssellaufzeit",
   "org.keyLifetime.saved": "Schlüssellaufzeit gespeichert",
   "org.keyLifetime.title": "Maximale Schlüssellaufzeit",
-  "org.keyLifetime.within": "Neue Schlüssel gelten höchstens {days}.",
+  "org.keyLifetime.within": "Neue Schlüssel laufen nach höchstens {days} ab; Projekte dürfen kürzer wählen.",
   "org.logging.asReceived": "Wie empfangen",
   "org.logging.backupText": "Als Instanz-Admin bewahren Sie die Hauptschlüssel getrennt von Datenbank-Backups auf; {backups} erklärt, wie.",
   "org.logging.backupTitle": "Hauptschlüssel sichern",
@@ -954,5 +954,6 @@
   "org.general.currencyAndZone": "Währung und Zeitzone",
   "org.ownership.transferShort": "Übertragen",
   "org.sso.copyClientId": "Client-ID kopieren",
-  "org.ssoGroups.projectsHint": "Eine Regel kann auch Rollen in Projekten vergeben."
+  "org.ssoGroups.projectsHint": "Eine Regel kann auch Rollen in Projekten vergeben.",
+  "org.networks.note": "Für API-Schlüssel; Anmeldungen werden nicht geprüft."
 }

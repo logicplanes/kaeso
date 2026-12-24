@@ -50,7 +50,7 @@ describe("project settings", () => {
     await renderApp(projectPath("settings"));
 
     const column = (await screen.findByRole("textbox", { name: "Project name" })).closest("[data-frame-body] > div");
-    expect(column).toHaveClass("w-full", "px-gutter", "lg:max-w-settings");
+    expect(column).toHaveClass("w-full", "px-gutter", "settings-column");
     expect(column).toContainElement(within(screen.getByRole("main")).getByRole("heading", { level: 1, name: "Settings" }));
     expect(document.title).toBe("Settings · Checkout assistant · Kaeso");
   });
@@ -157,7 +157,7 @@ describe("project settings", () => {
     const tries = await screen.findByRole("combobox", { name: "Retries" });
     expect(tries).toHaveTextContent("Once");
     expect(tries).toBeDisabled();
-    expect(screen.getAllByText(/^You need Edit project; ask .+ for it\.$/).length).toBeGreaterThan(0);
+    expect(tries.closest("[role=group] > *")).toHaveTextContent(/After a dropped connection, a 5xx or an overload\.You need Edit project; ask .+ for it\./);
   });
 
   it("locks the name and picture without Edit project and hides the sections that need other rights", async () => {

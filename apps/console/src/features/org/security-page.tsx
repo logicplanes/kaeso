@@ -29,7 +29,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
-import { CopyRow, CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
+import { CopyRow, CopyValue, HintAndReason, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
@@ -798,6 +798,7 @@ function OrgNetworks({ org, networks }: { org: string; networks: string[] }) {
     <AllowedNetworks
       as="row"
       networks={networks}
+      note={t("org.networks.note", "For API keys; sign-ins aren't checked.")}
       empty={t("org.networks.empty", "API keys work from every address; sign-ins aren't checked.")}
       hint={t("org.networks.hint", "One IPv4 or IPv6 network per line, such as 203.0.113.0/24; empty allows every address.")}
       canEdit={rights.has("security.allowed_networks.manage")}
@@ -834,7 +835,7 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
         description={
           days === null
             ? t("org.keyLifetime.never", "Keys may never expire.")
-            : t("org.keyLifetime.within", "New keys expire within {days} at most.", {
+            : t("org.keyLifetime.within", "New keys expire within {days}; projects can set less.", {
                 days: t("org.days", "{count, plural, one {# day} other {# days}}", { count: days }),
               })
         }
@@ -845,14 +846,22 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
             disabled={!canManage}
             {...(canManage ? {} : { disabledReason: needs("security.key_policy.manage") })}
             loading={save.isPending}
-            onCheckedChange={(on) => save.mutate(on ? null : 90)}
+            onCheckedChange={(on) => {
+              draft.reset();
+              save.mutate(on ? null : 90);
+            }}
           />
         }
       />
       {days !== null && (
         <SettingsRow
           title={t("org.keyLifetime.max", "Maximum lifetime")}
-          description={canManage ? t("org.keyLifetime.maxHint", "For new keys; projects can set a shorter one.") : needs("security.key_policy.manage")}
+          description={
+            <HintAndReason
+              hint={t("org.keyLifetime.maxHint", "New keys only; existing keys keep their expiry.")}
+              reason={canManage ? undefined : needs("security.key_policy.manage")}
+            />
+          }
           control={
             <SavedField
               number
