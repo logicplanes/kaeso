@@ -199,6 +199,13 @@ fn cut(body: &str, keys: &[&str], keep: Option<&mut Keep>, before: &ReadBefore) 
         return None;
     }
     let elements = history(body, keys, MIN_PART_BYTES)?;
+    // Without a `keep`, the media has been searched for already.
+    let Some(keep) = keep else {
+        return Some(Cut {
+            text: None,
+            split: split(body, elements, Vec::new()),
+        });
+    };
     let mut known: Vec<(Hash, Range<usize>)> = Vec::new();
     for at in &elements {
         let element = body.get(at.clone())?;
@@ -216,10 +223,7 @@ fn cut(body: &str, keys: &[&str], keep: Option<&mut Keep>, before: &ReadBefore) 
             known.push((h, at.clone()));
         }
     }
-    let swapped = match keep {
-        Some(keep) => log_media::media(body, keep, known.iter().map(|(_, at)| at.clone())).ok()?,
-        None => None,
-    };
+    let swapped = log_media::media(body, keep, known.iter().map(|(_, at)| at.clone())).ok()?;
     let Some(Swapped { text, at }) = swapped else {
         return Some(Cut {
             text: None,
