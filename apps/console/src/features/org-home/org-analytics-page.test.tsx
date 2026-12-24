@@ -125,6 +125,26 @@ describe("organization analytics", () => {
     expect(screen.queryByRole("tab", { name: "Cost" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["errors", "Fehler"],
+    ["tokens", "Token"],
+  ])("keeps the %s a 360px phone is ranked by, in German, and swaps the order with them", async (metric, header) => {
+    onPhone(312);
+    signedIn();
+    usage({
+      project: wrap([usageRow(PROJECT, { requests: 90_000, errors: 1200, cost: "2.00", converted_cost: "2.00" }), usageRow(OTHER_PROJECT, { errors: 0 })]),
+    });
+    const { user } = await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&metric=${metric}`, { locale: "de" });
+    const table = await screen.findByRole("grid", { name: /Zeitraum|Aufschlüsselung|Nutzung/ });
+    const headers = () =>
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent);
+    await waitFor(() => expect(headers()).toEqual(["Projekt", header, "Kosten"]));
+    await user.click(screen.getByRole("tab", { name: "Anfragen" }));
+    await waitFor(() => expect(headers()).toEqual(["Projekt", "Anfragen", "Kosten"]));
+  });
+
   it("keeps requests on a 360px phone beside a cost with a second line, and opens a project from anywhere on its row", async () => {
     onPhone(312);
     signedIn();
