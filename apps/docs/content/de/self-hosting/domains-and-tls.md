@@ -4,7 +4,7 @@ description: Stellen Sie Kaeso mit Zertifikat unter Ihrer Domain bereit oder hin
 order: 5
 ---
 
-Eine Installation antwortet unter einer Domain. Caddy bezieht das Zertifikat, leitet die APIs und den MCP-Server samt seiner Anmeldung an das Gateway weiter und alle anderen Pfade an die Konsole.
+Eine Installation antwortet unter einer Domain, sofern Sie der Modell-API nicht [einen eigenen Hostnamen](#eigener-hostname-für-die-modell-api) geben. Caddy bezieht das Zertifikat, leitet die APIs und den MCP-Server samt seiner Anmeldung an das Gateway weiter und alle anderen Pfade an die Konsole.
 
 ## Domain festlegen
 
@@ -14,7 +14,7 @@ Legen Sie die Domain vor dem ersten Start in der `.env` fest:
 KAESO_DOMAIN=kaeso.example.com
 ```
 
-Die öffentliche URL ist `https://` und die Domain. Einrichtungslinks, E-Mails und die Codebeispiele der Konsole verwenden sie.
+Die öffentliche URL ist `https://` und die Domain. Einrichtungslinks und E-Mails verwenden sie, ebenso die Codebeispiele der Konsole, solange die Modell-API keinen eigenen Hostnamen hat.
 
 Weil Konsole und APIs denselben Origin teilen, gibt es keinen Cross-Origin-Verkehr einzurichten. Nur Web-Apps auf anderen Origins, die die Modell-API aus dem Browser aufrufen, brauchen [`KAESO_CORS_ALLOWED_ORIGINS`](configuration.md#browser-apps).
 
@@ -110,6 +110,106 @@ networks:
 Verbinden Sie den Container Ihres Proxys mit einer festen Adresse wie `172.30.84.2` mit `kaeso-proxy`, setzen Sie `KAESO_TRUSTED_PROXIES=172.30.84.2` in `.env` und leiten Sie an `kaeso-gateway:8080` und `kaeso-console:3000` weiter. Die Aliase sind nötig, weil Compose jeden Dienstnamen in jedem Netzwerk, dem der Dienst beitritt, zu einem DNS-Namen macht. In einem Netzwerk, das andere Stacks mitnutzen, könnte `gateway` sonst den Container eines anderen Stacks erreichen.
 
 Der Updater hält Gateway und Konsole mit ihren Namen und Aliasen in `kaeso-proxy`, tritt aber keinem Netzwerk bei, in dem noch kein Dienst von Kaeso ist ([was der Updater darf](upgrades.md#was-der-updater-darf)). Führen Sie `docker compose up -d --wait` einmal selbst aus, nachdem Sie ein Netzwerk hinzugefügt haben.
+
+## Eigener Hostname für die Modell-API
+
+Standardmäßig dient ein Hostname Personen und Apps. Geben Sie der Modell-API einen eigenen, wenn beide unterschiedliche Zugriffsregeln brauchen, etwa einen Proxy mit Anmeldung (Identity-Aware Proxy) vor der Konsole: SDKs und Coding-Tools können sich dort nicht anmelden. Legen Sie die Adresse neben der Domain fest:
+
+```bash title=".env"
+KAESO_DOMAIN=kaeso.example.com
+KAESO_API_URL=https://llm.example.com
+```
+
+`KAESO_API_URL` ist wie die öffentliche URL ein reiner Origin, aber mit anderem Hostnamen. Das Gateway entscheidet dann nach dem Hostnamen im `Host` einer Anfrage:
+
+| Hostname | `/v1/`, `/v1beta/` und `/v2/` | Jeder andere Pfad |
+| --- | --- | --- |
+| `llm.example.com` | Beantwortet | 404 |
+| `kaeso.example.com` | Beantwortet, bis Sie es abschalten | Beantwortet |
+| Jeder andere, etwa ein Dienstname oder eine IP-Adresse | Beantwortet | Beantwortet |
+
+Die Codebeispiele der Konsole, [`kaeso setup`](../cli/setup.md) und die `results_url` eines Message Batch nennen die neue Adresse. Alles andere bleibt bei der öffentlichen URL: Anmeldung, E-Mails, `kaeso login`, die Plattform-API, der MCP-Server, die Bereitstellung von Konten und was Quellen melden.
+
+> [!WARNING]
+> Das Gateway richtet sich nach dem Hostnamen, den eine Anfrage nennt. Ein Proxy, der einen anderen Namen in `Host` schreibt, schaltet diese Prüfung ab; dann müssen seine eigenen Regeln die Pfade trennen.
+
+### Mit dem mitgelieferten Caddy
+
+1. Richten Sie den DNS-Eintrag von `llm.example.com` auf den Server.
+2. Ergänzen Sie `KAESO_API_URL` in der `.env` und lassen Sie den Hostnamen aus `KAESO_DOMAIN` heraus.
+3. Führen Sie `docker compose up -d --wait` aus.
+
+Caddy bezieht für den Hostnamen ein eigenes Zertifikat und beantwortet dort die drei Pfade. `curl https://llm.example.com/` antwortet dann mit 404 und „This address serves only the model API.“
+
+### Mit dem Helm-Chart
+
+`apiUrl` legt für die drei Pfade ein zweites Ingress an, und eine zweite HTTPRoute, wenn Sie eine nutzen:
+
+```yaml title="values.yaml"
+publicUrl: https://kaeso.example.com
+apiUrl: https://llm.example.com
+ingress:
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: https://access.example.com/oauth2/auth
+  api:
+    tls:
+      secretName: llm-example-com-tls
+```
+
+Das zweite Ingress übernimmt nichts aus `ingress.annotations`, sodass Regeln, die Personen von der Konsole fernhalten, nie Ihre Apps treffen; seine eigenen stehen unter `ingress.api.annotations`. Ohne `ingress.api.tls.secretName` liegt sein Zertifikat im Secret `<release>-api-tls`.
+
+### Mit Ihrem eigenen Proxy
+
+Leiten Sie die drei Pfade des neuen Hostnamens an das Gateway und weisen Sie den Rest ab, etwa mit nginx auf dem Server:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  "" "";
+}
+
+server {
+  listen 443 ssl;
+  server_name llm.example.com;
+  client_max_body_size 64m;
+
+  location ~ ^/(v1|v1beta|v2)(/|$) {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+  }
+
+  location / {
+    return 404;
+  }
+}
+```
+
+Stellen Sie den Proxy mit Anmeldung dann nur vor `kaeso.example.com`. Diese Aufrufer haben keinen Browser zum Anmelden, lassen Sie also die durch, die Sie nutzen; Kaeso prüft ihre eigenen Zugangsdaten:
+
+| Pfad | Wer ihn aufruft |
+| --- | --- |
+| `/platform/` | Der Befehl `kaeso`, Plattform-Schlüssel und die Bereitstellung von Konten |
+| `/mcp`, `/mcp/`, `/oauth/` und `/.well-known/oauth-` | Agenten und MCP-Clients |
+| `/ingest/` | Coding-Tools, die an eine Quelle melden |
+
+Lassen Sie nur den Proxy mit Anmeldung den Hostnamen der Konsole erreichen, mit einem Tunnel oder einer Firewall. Wer Ihren Server direkt erreicht, kann diesen Hostnamen selbst in eine Anfrage schreiben.
+
+Die [Plattformvorlagen](platforms/index.md#einstellungen-des-edge) mit `kaeso-edge` brauchen `KAESO_API_URL` und `KAESO_PUBLIC_URL` auch am Edge und den neuen Hostnamen als zweite Domain des Edge. Ohne sie zeigt der Edge dort die Seiten der Konsole.
+
+### Apps umziehen
+
+1. Setzen Sie `KAESO_API_URL` und starten Sie Kaeso neu. Beide Adressen beantworten jetzt die Modell-API.
+2. Rufen Sie `kaeso setup` auf jedem Rechner mit Coding-Tools erneut auf. Es stellt jedes Tool auf die neue Adresse um und behält seinen Schlüssel.
+3. Ändern Sie die Basis-URL Ihrer anderen Apps in `https://llm.example.com/v1`, bei den SDKs von Anthropic und Gemini in `https://llm.example.com`.
+4. Setzen Sie `KAESO_PUBLIC_URL_SERVES_API=false` in der `.env` oder `publicUrlServesApi: false` in den Werten des Charts und starten Sie Kaeso neu.
+
+Eine übersehene App bekommt dann einen Fehler mit Status 421, der die neue Adresse nennt, im Format der API, die sie aufgerufen hat.
 
 ## Suchmaschinen
 

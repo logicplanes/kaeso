@@ -89,6 +89,30 @@ pub struct Methods {
     pub setup_required: bool,
     #[serde(default)]
     pub demo: bool,
+    // An older gateway doesn't name it; its model API has the instance's address.
+    #[serde(default)]
+    api_url: Option<String>,
+}
+
+// Where apps reach the instance's model API: the address it names, or else its own.
+pub async fn model_api_origin(http: &reqwest::Client, instance: &Instance) -> Outcome<String> {
+    let Some(named) = probe(http, &instance.url).await?.api_url else {
+        return Ok(instance.origin());
+    };
+    match crate::address::normalize(&named) {
+        Ok(url) => Ok(crate::address::origin(&url)),
+        Err(_) => {
+            let host = instance.host();
+            Err(Failure::new(
+                Code::InstanceError,
+                tr!(
+                    "{host} names an address for its model API that kaeso can't use: {named}",
+                    "{host} nennt für seine Modell-API eine Adresse, die kaeso nicht nutzen kann: {named}",
+                    "{host} 给出的模型 API 地址无法使用：{named}"
+                ),
+            ))
+        }
+    }
 }
 
 // The same check as the desktop apps: an address is Kaeso when its sign-in methods answer 200
@@ -118,6 +142,39 @@ pub async fn probe(http: &reqwest::Client, base: &Url) -> Outcome<Methods> {
             "请填写您打开 Kaeso 控制台所用的地址。"
         ))),
     }
+}
+
+// Before any tool moves to the model API's own address: without a key, Kaeso answers there with
+// 401. An address whose DNS record, certificate or route isn't ready yet would stop the tools.
+pub async fn answers_as_model_api(
+    http: &reqwest::Client,
+    instance: &Instance,
+    origin: &str,
+) -> Outcome<()> {
+    let base = Url::parse(origin).map_err(|e| Failure::failed(e.to_string()))?;
+    let reply = http
+        .get(join(&base, "v1/models")?)
+        .timeout(PROBE_TIMEOUT)
+        .send()
+        .await
+        .map_err(|e| unreachable(&base, &e))?;
+    if reply.status() == StatusCode::UNAUTHORIZED {
+        return Ok(());
+    }
+    let (host, status) = (instance.host(), reply.status().as_u16());
+    Err(Failure::new(
+        Code::Unreachable,
+        tr!(
+            "{origin}, which {host} names for its model API, doesn't answer as one ({status}); no tool was changed.",
+            "{origin}, das {host} für seine Modell-API nennt, antwortet nicht als eine ({status}); kein Tool wurde geändert.",
+            "{host} 为其模型 API 指定的 {origin} 没有作为模型 API 响应（{status}）；未更改任何工具。"
+        ),
+    )
+    .hint(tr!(
+        "Ask whoever runs the instance to check that address, then run the command again.",
+        "Bitten Sie die Person, die die Instanz betreibt, diese Adresse zu prüfen, und rufen Sie den Befehl erneut auf.",
+        "请让该实例的运维人员检查此地址，然后重新运行命令。"
+    )))
 }
 
 pub fn request_id(reply: &reqwest::Response) -> Option<String> {

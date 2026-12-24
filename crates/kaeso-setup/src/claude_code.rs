@@ -17,7 +17,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     let mut replaced = Vec::new();
     let env = settings.object("env")?;
     if let Some(was) = env.string("ANTHROPIC_BASE_URL")?
-        && was.trim_end_matches('/') != target.origin
+        && !target.is_already_at(&was)
     {
         replaced.push((
             "env.ANTHROPIC_BASE_URL".to_owned(),
@@ -122,7 +122,7 @@ fn is_kaesos(command: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_support::{target, temp_home};
+    use crate::tests_support::{moved_target, target, temp_home};
     use crate::{Os, Scope};
 
     #[test]
@@ -293,6 +293,37 @@ mod tests {
             "{\n  \"model\": \"opus\",\n  \"env\": {\n    \"DISABLE_TELEMETRY\": \"1\",\n    \"ANTHROPIC_BASE_URL\": \"https://kaeso.example.com\",\n    \"CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY\": \"1\"\n  },\n  \"apiKeyHelper\": \"kaeso setup key claude-code --instance 0190c3b8-0000-7000-8000-000000000001\"\n}"
         );
         assert!(!plan.changes[0].private);
+    }
+
+    #[test]
+    fn settings_at_the_instances_address_move_to_its_model_apis() {
+        let home = temp_home();
+        let layout = Layout::plain(Os::Linux, &home);
+        let file = home.join(".claude/settings.json");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        for (was, replaced) in [
+            ("https://kaeso.example.com/", vec![]),
+            ("https://llm.example.com", vec![]),
+            (
+                "https://other.example.com",
+                vec![(
+                    "env.ANTHROPIC_BASE_URL".to_owned(),
+                    "https://other.example.com".to_owned(),
+                )],
+            ),
+        ] {
+            std::fs::write(
+                &file,
+                format!(r#"{{"env": {{"ANTHROPIC_BASE_URL": "{was}"}}}}"#),
+            )
+            .unwrap();
+            let plan = plan(&Scope::User, &layout, &moved_target()).unwrap();
+            assert_eq!(
+                written(&plan)["env"]["ANTHROPIC_BASE_URL"],
+                "https://llm.example.com"
+            );
+            assert_eq!(plan.replaced, replaced, "{was}");
+        }
     }
 
     #[test]

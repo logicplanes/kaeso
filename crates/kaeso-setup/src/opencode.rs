@@ -14,7 +14,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         config.set_string("$schema", "https://opencode.ai/config.json")?;
     }
 
-    let provider_name = existing_provider(&config, &target.origin)?;
+    let provider_name = existing_provider(&config, &target.origins())?;
     let name = provider_name.as_deref().unwrap_or(PROVIDER);
     let provider = config.object("provider")?.object(name)?;
     provider.set_string("npm", "@ai-sdk/openai-compatible")?;
@@ -97,7 +97,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
 
 // A provider the person added by hand for this instance: it is changed in place, rather than a
 // second one beside it.
-fn existing_provider(config: &Obj<'_>, origin: &str) -> Result<Option<String>, Error> {
+fn existing_provider(config: &Obj<'_>, origins: &[&str]) -> Result<Option<String>, Error> {
     let Some(providers) = config.existing_object("provider")? else {
         return Ok(None);
     };
@@ -117,7 +117,7 @@ fn existing_provider(config: &Obj<'_>, origin: &str) -> Result<Option<String>, E
             .ok()
             .flatten()
             .and_then(|o| o.string("baseURL").ok().flatten());
-        if compatible && url.is_some_and(|u| crate::same_instance(&u, origin)) {
+        if compatible && url.is_some_and(|u| crate::same_instance(&u, origins)) {
             return Ok(Some(name));
         }
     }
@@ -189,7 +189,7 @@ export const KaesoRepository = async ({{ directory }}) => {{
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_support::{target, temp_home};
+    use crate::tests_support::{moved_target, target, temp_home};
     use crate::{Model, Os, Secret};
 
     #[test]
@@ -336,6 +336,40 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn a_provider_at_the_instances_address_moves_to_its_model_apis_and_another_stays() {
+        let home = temp_home();
+        let dir = home.join(".config/opencode");
+        std::fs::create_dir_all(&dir).unwrap();
+        let provider = |url: &str| {
+            format!(
+                r#"{{"npm": "@ai-sdk/openai-compatible", "options": {{"baseURL": "{url}/v1"}}}}"#
+            )
+        };
+        std::fs::write(
+            dir.join("opencode.json"),
+            format!(
+                r#"{{"provider": {{"other": {}, "gw": {}}}}}"#,
+                provider("https://other.example.com"),
+                provider("https://kaeso.example.com")
+            ),
+        )
+        .unwrap();
+        let planned = plan(
+            &Scope::User,
+            &Layout::plain(Os::Linux, &home),
+            &moved_target(),
+        )
+        .unwrap();
+        assert_eq!(planned.provider.as_deref(), Some("gw"));
+        let after =
+            crate::json::to_value(&String::from_utf8(planned.changes[0].after.clone()).unwrap())
+                .unwrap();
+        let base_url = |name: &str| after["provider"][name]["options"]["baseURL"].clone();
+        assert_eq!(base_url("gw"), "https://llm.example.com/v1");
+        assert_eq!(base_url("other"), "https://other.example.com/v1");
     }
 
     #[test]

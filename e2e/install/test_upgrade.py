@@ -119,9 +119,9 @@ def a_release(project: str, work: Path, monkeypatch_module):
         project_id = post(f"/orgs/{org}/projects", {"name": "First project"})["id"]
         base = f"/orgs/{org}/projects/{project_id}"
         post(f"/orgs/{org}/credentials", {"provider": "openai", "name": "OpenAI", "secret": "sk-test-install-openai"})
-        post(f"{base}/models", {"provider": "openai", "model_id": "gpt-4o"})
+        post(f"{base}/models", {"provider": "openai", "model_id": "gpt-6-luna"})
         client = openai.OpenAI(base_url=f"{url}/v1", api_key=post(f"{base}/keys", {"name": "first"})["secret"], max_retries=0)
-        client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+        client.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
         # A gateway writes its request log about once a second, and one stopped in between can lose the rows it
         # was writing. The switch starts once the release has logged the request, so what the test checks is a
         # logged request outliving the switch.
@@ -271,7 +271,7 @@ def test_the_gateway_answers_to_kaeso_instance_alone(switched):
 def test_the_session_the_key_and_the_logged_request_of_the_release_still_work(switched):
     release = switched.release
     assert release.http.get("/platform/v1/auth/session").status_code == 200
-    reply = release.client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+    reply = release.client.chat.completions.create(model="gpt-6-luna", messages=[{"role": "user", "content": "Hello"}])
     assert reply.choices[0].message.content
     poll(
         lambda: len(logged(release.http, release.base)) == 2,
