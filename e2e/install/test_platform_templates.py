@@ -110,6 +110,14 @@ def test_the_deploy_button_keeps_valkey_inside_the_app_and_creates_only_a_dev_da
     assert spec["databases"] == [{"name": "kaeso-postgres", "engine": "PG", "version": "18", "production": False}]
 
 
+def test_the_gateways_connections_fit_digitaloceans_smallest_database(app_spec, deploy_template):
+    for spec in (app_spec, deploy_template["spec"]):
+        [gateway] = [s for s in spec["services"] if s["name"] == "kaeso-gateway"]
+        pool = {e["key"]: e.get("value") for e in gateway["envs"]}["KAESO_POSTGRES_POOL_SIZE"]
+        background_jobs, smallest = 11, 22
+        assert int(pool) + background_jobs <= smallest
+
+
 def test_the_quick_servers_install_the_newest_stable_release_unless_told_a_version():
     for file in ["deploy/aws/quick-server.yaml", "deploy/gcp/quick-server/main.tf", "deploy/azure/quick-server.json"]:
         text = (ROOT / file).read_text()
@@ -608,14 +616,6 @@ def test_the_gateway_keeps_its_usage_spool_on_a_volume_or_turns_it_off_where_no_
     gcp = (ROOT / "deploy/gcp/managed/main.tf").read_text()
     block = gcp[gcp.index('resource "google_cloud_run_v2_service" "gateway"') : gcp.index('resource "google_cloud_run_v2_service" "console"')]
     assert 'name  = "KAESO_USAGE_SPOOL_DIR"\n        value = "off"' in block
-
-
-def test_the_gateways_connections_fit_digitaloceans_smallest_database(app_spec, deploy_template):
-    for spec in (app_spec, deploy_template["spec"]):
-        [gateway] = [s for s in spec["services"] if s["name"] == "kaeso-gateway"]
-        pool = {e["key"]: e.get("value") for e in gateway["envs"]}["KAESO_POSTGRES_POOL_SIZE"]
-        background_jobs, smallest = 11, 22
-        assert int(pool) + background_jobs <= smallest
 
 
 def test_the_quick_server_setup_link_outputs_work_for_an_ssh_user_who_cant_enter_the_install():

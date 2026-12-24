@@ -68,7 +68,7 @@ describe("instance system page", () => {
     await renderApp(PATH);
     const heading = await screen.findByRole("heading", { name: "Settings to check", level: 2 });
     const section = within(heading.closest("section") ?? document.body);
-    expect(section.getAllByText("Check")).toHaveLength(8);
+    expect(section.getAllByText("Warning")).toHaveLength(8);
     for (const [setting, words] of [
       ["KAESO_TRUSTED_PROXIES", "Requests come from 172.18.0.5, which passes them on for others and isn't listed here"],
       ["KAESO_TRUSTED_PROXIES", "0.0.0.0/0 covers every address, so a caller can choose the address Kaeso sees"],

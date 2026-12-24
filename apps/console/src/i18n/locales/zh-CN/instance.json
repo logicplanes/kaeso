@@ -554,5 +554,5 @@
   "instance.check.smtpPasswordWithoutTls": "SMTP 密码以未加密方式发送到 {value}。请使用 starttls 或 tls。",
   "instance.check.signInLinksNotSent": "密码登录已关闭，登录链接只写入网关日志，因此只有使用单点登录的人才能登录。请设置 SMTP 服务器。",
   "instance.check.hint": "这些设置有效，但网关的配置或其存储中很可能有误。",
-  "instance.check.mark": "请检查"
+  "instance.check.mark": "警告"
 }

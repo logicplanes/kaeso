@@ -67,7 +67,7 @@ export function SettingsToCheck({ settings }: { settings: SettingToCheck[] }) {
             key={`${s.setting} ${s.problem}`}
             title={s.setting}
             description={advice(s)}
-            control={<Status tone="warning">{t("instance.check.mark", "Check")}</Status>}
+            control={<Status tone="warning">{t("instance.check.mark", "Warning")}</Status>}
           />
         ))}
       </SettingsGroup>
