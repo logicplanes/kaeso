@@ -1315,7 +1315,7 @@ mod tests {
             generation: None,
             content_type: None,
             guardrails: Vec::new(),
-            log_masks: Vec::new(),
+            log_masks: Default::default(),
             reasoning_effort: None,
             sources_noted: false,
             prompt: None,

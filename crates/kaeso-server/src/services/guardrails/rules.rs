@@ -1,9 +1,12 @@
 use std::collections::{BTreeMap, HashMap};
 
-use kaeso_core::masking::{Masker, Restorer, RuleAction, Scanner, StreamRestore};
-use kaeso_kpp::{Block, Delta, GenerateRequest, RawJson, Request, Response, StreamEvent};
+use kaeso_core::masking::{LogMask, Masker, Restorer, RuleAction, Scanner, StreamRestore};
+use kaeso_kpp::{
+    Block, Delta, Extras, GenerateRequest, RawJson, Reply, Request, Response, StreamEvent,
+};
 
 use super::endpoints::{self, Slot};
+use crate::model_api::hooks::Outcome;
 
 /// What built-in rules found in a request, for its verdict, its log and its reply.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -14,6 +17,8 @@ pub struct Masked {
     pub actions: BTreeMap<String, (String, RuleAction)>,
     /// The kind of the first value a blocking rule found.
     pub blocked: Option<String>,
+    /// Whether the request holds more values than the rules keep.
+    pub too_many: bool,
     /// Whether any value was replaced in the request.
     pub changed: bool,
     /// The values the log masks, each with its placeholder.
@@ -54,10 +59,10 @@ pub fn mask_request(scanner: &Scanner, g: &mut GenerateRequest) -> Masked {
     for message in &mut g.messages {
         changed |= mask_blocks(&mut m, &mut message.blocks);
     }
-    masked(&m, changed)
+    masked(m, changed)
 }
 
-fn masked(m: &Masker<'_>, changed: bool) -> Masked {
+fn masked(m: Masker<'_>, changed: bool) -> Masked {
     Masked {
         found: m.found.iter().map(|(k, f)| (k.clone(), f.count)).collect(),
         actions: m
@@ -66,9 +71,10 @@ fn masked(m: &Masker<'_>, changed: bool) -> Masked {
             .filter_map(|(k, f)| f.action.map(|a| (k.clone(), (f.detector.clone(), a))))
             .collect(),
         blocked: m.blocked.clone(),
+        too_many: m.too_many,
         changed,
-        logged: m.logged().to_vec(),
         restorer: m.restorer(),
+        logged: m.into_logged(),
     }
 }
 
@@ -102,7 +108,7 @@ pub fn mask(scanner: &Scanner, req: &mut Request) -> Masked {
             }
         }
     }
-    masked(&m, changed)
+    masked(m, changed)
 }
 
 /// How the app's error names what a blocking rule found; never the value.
@@ -140,48 +146,256 @@ pub fn restore_reply(r: &Restorer, reply: &mut Response) {
     restore_blocks(r, &mut reply.blocks);
 }
 
-/// Masks the logged values in a reply the log keeps.
-pub fn mask_reply(pairs: &[(String, String)], reply: &mut Response) {
-    for block in &mut reply.blocks {
-        match block {
-            Block::Text(t) => t.text = kaeso_core::masking::mask_text(&t.text, pairs),
-            Block::ToolCall(c) => {
-                let masked = kaeso_core::masking::mask_json_text(c.arguments.get(), pairs);
-                // Arguments that still aren't JSON are kept as a string: the log never keeps
-                // the value.
-                if let Ok(json) = RawJson::from_string(masked.clone())
-                    .or_else(|_| RawJson::from_serialize(&masked))
-                {
-                    c.arguments = json;
+/// How the app's error says that a request holds more values than the rules keep.
+pub fn too_many() -> String {
+    format!(
+        "it holds more than {} values the guardrail looks for",
+        kaeso_core::masking::MAX_VALUES
+    )
+}
+
+/// What the log replaces in a request's content: the values built-in rules found.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum LogMasks {
+    #[default]
+    None,
+    /// Each value with its placeholder.
+    Values(Vec<(String, String)>),
+    /// There were more values than the rules keep, so the log keeps none of the content.
+    TooMany,
+}
+
+impl LogMasks {
+    pub fn add(&mut self, values: Vec<(String, String)>, too_many: bool) {
+        match self {
+            _ if too_many => *self = LogMasks::TooMany,
+            LogMasks::None if !values.is_empty() => *self = LogMasks::Values(values),
+            LogMasks::Values(all) => {
+                // A later guardrail reads the text with the earlier ones' placeholders in it, and
+                // the log keeps the text as the app sent it.
+                let earlier = Restorer::of(all);
+                for (value, placeholder) in values {
+                    let sent = earlier.restore(&value);
+                    if sent != value {
+                        all.push((sent, placeholder.clone()));
+                    }
+                    all.push((value, placeholder));
                 }
             }
+            LogMasks::None | LogMasks::TooMany => {}
+        }
+    }
+}
+
+// Everything the log stores that a value the request held can stand in: the model repeats what
+// it was sent in its reasoning, a provider in its errors.
+#[derive(Default)]
+struct Logged {
+    body: Option<bytes::Bytes>,
+    variables: Option<String>,
+    reply: Option<Response>,
+    media_reply: Option<Reply>,
+    streamed_media: Option<serde_json::Value>,
+    error: Option<String>,
+    fallbacks: Vec<crate::model_api::hooks::FellBack>,
+}
+
+type Mask<'m> = &'m mut dyn FnMut(&str, bool) -> Option<String>;
+
+fn mask_text(text: &mut String, mask: Mask<'_>) {
+    if let Some(masked) = mask(text, false) {
+        *text = masked;
+    }
+}
+
+fn mask_json(raw: &mut RawJson, mask: Mask<'_>) {
+    let Some(masked) = mask(raw.get(), true) else {
+        return;
+    };
+    // What still isn't JSON is kept as a string: the log never keeps the value.
+    if let Ok(json) = RawJson::from_string(masked.clone())
+        .or_else(|_| RawJson::from_string(serde_json::Value::String(masked).to_string()))
+    {
+        *raw = json;
+    }
+}
+
+fn mask_extras(extras: &mut Extras, mask: Mask<'_>) {
+    for field in extras.fields.values_mut() {
+        mask_json(field, mask);
+    }
+}
+
+fn mask_logged_blocks(blocks: &mut [Block], mask: Mask<'_>) {
+    for block in blocks {
+        match block {
+            Block::Text(t) => {
+                mask_text(&mut t.text, mask);
+                for citation in &mut t.citations {
+                    mask_json(&mut citation.raw, mask);
+                }
+                mask_extras(&mut t.extras, mask);
+            }
+            Block::Refusal(r) => {
+                mask_text(&mut r.text, mask);
+                mask_extras(&mut r.extras, mask);
+            }
+            Block::Reasoning(r) => {
+                for text in r.summary.iter_mut().chain(&mut r.text) {
+                    mask_text(text, mask);
+                }
+                mask_extras(&mut r.extras, mask);
+            }
+            Block::ToolCall(c) => {
+                mask_json(&mut c.arguments, mask);
+                mask_extras(&mut c.extras, mask);
+            }
+            Block::ToolResult(r) => {
+                mask_logged_blocks(&mut r.content, mask);
+                mask_extras(&mut r.extras, mask);
+            }
+            Block::Audio(a) => {
+                if let Some(transcript) = &mut a.transcript {
+                    mask_text(transcript, mask);
+                }
+            }
+            Block::Unknown(u) => mask_json(&mut u.raw, mask),
+            Block::Json(j) => mask_json(&mut j.data, mask),
             _ => {}
         }
     }
 }
 
-/// Keeps the values built-in rules found out of what the request log stores: the request body
-/// and the reply.
-pub fn mask_logged(o: &mut crate::model_api::hooks::Outcome) {
-    if o.log_masks.is_empty() {
-        return;
-    }
-    if let Some(body) = &o.request_body
-        && let Ok(text) = std::str::from_utf8(body)
-    {
-        o.request_body = Some(bytes::Bytes::from(masked_body(text, &o.log_masks)));
-    }
-    if let Some(reply) = o.reply.as_mut() {
-        mask_reply(&o.log_masks, reply);
+fn mask_media(reply: &mut Reply, mask: Mask<'_>) {
+    match reply {
+        Reply::Image(r) => {
+            for prompt in r
+                .images
+                .iter_mut()
+                .filter_map(|i| i.revised_prompt.as_mut())
+            {
+                mask_text(prompt, mask);
+            }
+        }
+        Reply::Video(job) => {
+            if let Some(prompt) = &mut job.prompt {
+                mask_text(prompt, mask);
+            }
+        }
+        Reply::Rerank(r) => {
+            for document in r.results.iter_mut().filter_map(|r| r.document.as_mut()) {
+                mask_text(&mut document.text, mask);
+                mask_extras(&mut document.extras, mask);
+            }
+        }
+        Reply::Transcription(r) => {
+            mask_text(&mut r.text, mask);
+            for segment in &mut r.segments {
+                mask_text(&mut segment.text, mask);
+            }
+            for word in &mut r.words {
+                mask_text(&mut word.text, mask);
+            }
+        }
+        _ => {}
     }
 }
 
-fn masked_body(text: &str, pairs: &[(String, String)]) -> String {
-    if text.trim_start().starts_with(['{', '[']) {
-        kaeso_core::masking::mask_json_text(text, pairs)
-    } else {
-        kaeso_core::masking::mask_text(text, pairs)
+impl Logged {
+    fn visit(&mut self, mask: Mask<'_>) {
+        // A body that isn't text was never scanned as text either.
+        let body = self.body.as_deref().and_then(|b| str::from_utf8(b).ok());
+        if let Some(text) = body
+            && let Some(masked) = mask(text, text.trim_start().starts_with(['{', '[']))
+        {
+            self.body = Some(masked.into());
+        }
+        if let Some(variables) = &mut self.variables
+            && let Some(masked) = mask(variables, true)
+        {
+            *variables = masked;
+        }
+        if let Some(reply) = &mut self.reply {
+            mask_logged_blocks(&mut reply.blocks, mask);
+            mask_extras(&mut reply.extras, mask);
+        }
+        if let Some(reply) = &mut self.media_reply {
+            mask_media(reply, mask);
+        }
+        let images = self
+            .streamed_media
+            .as_mut()
+            .and_then(|r| r.pointer_mut("/image/images")?.as_array_mut());
+        for image in images.into_iter().flatten() {
+            if let Some(serde_json::Value::String(prompt)) = image.get_mut("revised_prompt") {
+                mask_text(prompt, mask);
+            }
+        }
+        for message in self
+            .error
+            .iter_mut()
+            .chain(self.fallbacks.iter_mut().map(|f| &mut f.error_message))
+        {
+            mask_text(message, mask);
+        }
     }
+}
+
+/// Keeps the values built-in rules found out of what the request log stores. Large content, or
+/// many values, are masked on a blocking thread.
+pub async fn mask_logged(o: &mut Outcome) {
+    let masks = std::mem::take(&mut o.log_masks);
+    if masks == LogMasks::None {
+        return;
+    }
+    let mut logged = Logged {
+        body: o.request_body.take(),
+        variables: o.prompt.as_mut().and_then(|p| p.variables.take()),
+        reply: o.reply.take(),
+        media_reply: o.media_reply.take(),
+        streamed_media: None,
+        error: o.error_message.take(),
+        fallbacks: std::mem::take(&mut o.fallbacks),
+    };
+    let streamed = o.media_reply_logged.take();
+    let LogMasks::Values(values) = masks else {
+        // It was refused before it reached a provider, and the refusal names no value.
+        (o.error_message, o.fallbacks) = (logged.error, logged.fallbacks);
+        return;
+    };
+    let mut bytes = streamed.as_ref().map_or(0, String::len) + values.len();
+    logged.visit(&mut |text, _| {
+        bytes += text.len();
+        None
+    });
+    let request_id = o.request_id;
+    let done = crate::model_api::pipeline::off_thread(bytes, move || {
+        // Only an image's stream names a prompt; the rest of it is media, not worth reading.
+        let (prompts, other) = match streamed {
+            Some(s) if s.contains("\"revised_prompt\"") => (serde_json::from_str(&s).ok(), None),
+            other => (None, other),
+        };
+        logged.streamed_media = prompts;
+        LogMask::new(&values)
+            .apply(&mut logged, Logged::visit)
+            .then(|| {
+                let streamed = logged.streamed_media.take().map(|r| r.to_string());
+                (logged, streamed.or(other))
+            })
+    });
+    let Ok(Some((logged, streamed))) = done.await else {
+        tracing::warn!(%request_id, "cannot mask a request's content for the log; it is logged without it");
+        return;
+    };
+    o.request_body = logged.body;
+    if let Some(prompt) = &mut o.prompt {
+        prompt.variables = logged.variables;
+    }
+    o.reply = logged.reply;
+    o.media_reply = logged.media_reply;
+    o.media_reply_logged = streamed;
+    o.error_message = logged.error;
+    o.fallbacks = logged.fallbacks;
 }
 
 /// Restores placeholders in a stream's text, block by block. A block's text that may end in
@@ -257,6 +471,107 @@ mod tests {
         }
         .compile()
         .unwrap()
+    }
+
+    fn mask_reply(values: &[(String, String)], reply: &mut Response) {
+        let mut logged = Logged {
+            reply: Some(std::mem::take(reply)),
+            ..Logged::default()
+        };
+        assert!(LogMask::new(values).apply(&mut logged, Logged::visit));
+        *reply = logged.reply.unwrap();
+    }
+
+    const ADA: &str = "ada@example.com";
+
+    async fn logged(mut o: Outcome) -> Outcome {
+        o.log_masks
+            .add(vec![(ADA.to_owned(), "[EMAIL_1]".to_owned())], false);
+        mask_logged(&mut o).await;
+        o
+    }
+
+    fn outcome() -> Outcome {
+        crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new())
+    }
+
+    #[tokio::test]
+    async fn the_log_masks_a_value_wherever_a_reply_repeats_it() {
+        let mut reply = Response::new(
+            "r",
+            "m",
+            vec![
+                Block::text(format!("To {ADA}")),
+                Block::Refusal(kaeso_kpp::RefusalBlock::new(format!("No mail to {ADA}"))),
+                Block::tool_result("c", vec![Block::text(format!("Sent to {ADA}"))], false),
+            ],
+        );
+        let raw = RawJson::from_string(format!(r#"{{"to":"{ADA}"}}"#)).unwrap();
+        let mut reasoning = kaeso_kpp::ReasoningBlock::new(kaeso_kpp::DialectId::AnthropicMessages);
+        reasoning.text.push(format!("They mean {ADA}"));
+        reasoning.summary.push(format!("Mail for {ADA}"));
+        reply.blocks.push(Block::Reasoning(reasoning));
+        reply.extras.fields.insert("instructions".to_owned(), raw);
+        let mut o = outcome();
+        o.reply = Some(reply);
+        o.error_message = Some(format!("cannot reach {ADA}"));
+        let o = logged(o).await;
+        let kept = serde_json::to_string(&o.reply).unwrap();
+        assert_eq!(kept.matches("[EMAIL_1]").count(), 6, "{kept}");
+        assert!(!kept.contains(ADA), "{kept}");
+        assert_eq!(o.error_message.as_deref(), Some("cannot reach [EMAIL_1]"));
+    }
+
+    #[tokio::test]
+    async fn the_log_masks_a_value_in_replies_that_are_no_conversation() {
+        let mut image =
+            kaeso_kpp::GeneratedImage::new(kaeso_kpp::Source::text("text/plain", "drawn"));
+        image.revised_prompt = Some(format!("A card for {ADA}"));
+        let image = Reply::Image(kaeso_kpp::ImageResponse::new("m", vec![image]));
+        let ranked = kaeso_kpp::RerankResult::new(0, 0.5)
+            .with_document(kaeso_kpp::RerankDocument::new(format!("From {ADA}")));
+        let rerank = Reply::Rerank(kaeso_kpp::RerankResponse::new("m", vec![ranked]));
+        let streamed = serde_json::to_string(&image).unwrap();
+        for reply in [image, rerank] {
+            let mut o = outcome();
+            o.media_reply = Some(reply);
+            o.media_reply_logged = Some(streamed.clone());
+            let o = logged(o).await;
+            for kept in [
+                serde_json::to_string(&o.media_reply).unwrap(),
+                o.media_reply_logged.unwrap(),
+            ] {
+                assert!(kept.contains("[EMAIL_1]") && !kept.contains(ADA), "{kept}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_later_guardrails_value_is_masked_as_the_app_sent_it() {
+        let mut masks = LogMasks::None;
+        masks.add(vec![(ADA.to_owned(), "[EMAIL_1]".to_owned())], false);
+        masks.add(
+            vec![(
+                "Customer: Ada [EMAIL_1]".to_owned(),
+                "[CUSTOMER_1]".to_owned(),
+            )],
+            false,
+        );
+        let LogMasks::Values(values) = masks else {
+            panic!()
+        };
+        let mut reply = Response::new(
+            "r",
+            "m",
+            vec![Block::text(format!(
+                "Customer: Ada {ADA}; Customer: Ada [EMAIL_1]"
+            ))],
+        );
+        mask_reply(&values, &mut reply);
+        let Block::Text(t) = &reply.blocks[0] else {
+            panic!()
+        };
+        assert_eq!(t.text, "[CUSTOMER_1]; [CUSTOMER_1]");
     }
 
     #[test]
@@ -383,14 +698,19 @@ mod tests {
             args(&reply),
             r#"{"card":"[CARD_1]","note":"card [CARD_1]"}"#
         );
+        let logged = |body: &'static str| {
+            let mut logged = Logged {
+                body: Some(body.into()),
+                ..Logged::default()
+            };
+            assert!(LogMask::new(&masked.logged).apply(&mut logged, Logged::visit));
+            logged.body.unwrap()
+        };
         assert_eq!(
-            masked_body(r#"{"input":{"card":4111111111111111}}"#, &masked.logged),
+            logged(r#"{"input":{"card":4111111111111111}}"#),
             r#"{"input":{"card":"[CARD_1]"}}"#
         );
-        assert_eq!(
-            masked_body("card=4111111111111111", &masked.logged),
-            "card=[CARD_1]"
-        );
+        assert_eq!(logged("card=4111111111111111"), "card=[CARD_1]");
     }
 
     #[test]
