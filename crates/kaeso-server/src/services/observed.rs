@@ -510,22 +510,23 @@ fn unix_ms(t: OffsetDateTime) -> i64 {
 // Valkey write. A reply's end waits for this, so it stays known while the organization sends
 // requests.
 async fn has_sources(state: &AppState, org: Uuid) -> bool {
-    let pg = state.pg.clone();
-    let active = state
-        .caches
-        .with_sources
-        .get_or_refresh(&org.to_string(), "", move || async move {
-            // While PostgreSQL is away, the answer is kept too, so the requests don't all ask again.
-            let active = kaeso_store::pg::sources::any_active(&pg, org)
+    let (pg, group) = (state.pg.clone(), org.to_string());
+    let sources = &state.caches.with_sources;
+    let active = sources
+        .get_or_refresh(&group, "", move || async move {
+            kaeso_store::pg::sources::any_active(&pg, org)
                 .await
-                .unwrap_or_else(|e| {
-                    tracing::debug!(error = %e, "cannot tell whether an organization has sources");
-                    false
-                });
-            Ok::<_, std::convert::Infallible>(Some(active))
+                .map(Some)
         })
         .await;
-    matches!(active, Ok(Some(active)) if *active)
+    match active {
+        Ok(active) => active.is_some_and(|a| *a),
+        Err(e) => {
+            tracing::debug!(error = %e, "cannot tell whether an organization has sources");
+            sources.assume(&group, "", false).await;
+            false
+        }
+    }
 }
 
 /// Forgets every gateway's answer for the organization once a source is added or changed, so

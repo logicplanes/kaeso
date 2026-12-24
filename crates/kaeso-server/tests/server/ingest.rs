@@ -1016,6 +1016,7 @@ async fn whether_an_organization_has_sources_is_known_after_a_pause_and_on_every
     let at = now_text(&env);
     let r = common::v1::call_app(&other, "/v1/messages", Some(&env.key), true, body()).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    other.state.in_flight.settled().await;
     let copy = json!([{ "id": "copy-1", "started_at": at, "duration_ms": 40, "provider": "anthropic",
         "model": "claude-haiku-4-5", "usage": usage_of(&r.json()["usage"]) }]);
     let answer = events(&env, &key, copy).await;
