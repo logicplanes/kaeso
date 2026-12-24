@@ -4,9 +4,11 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+- **Breaking:** Only for code that uses Kaeso's UI library: `@logicplanes/kaeso-ui/octicons` is gone, and single icons come from `@logicplanes/kaeso-ui/drawings`, 39 of them by a new name, which the pull request lists. A filled icon of your own needs `fill: "currentColor"` and `stroke: "none"` on its shape, or it is drawn as an outline. Every name in `icons` keeps working. ([#2128](https://github.com/logicplanes/kaeso/pull/2128), [#2163](https://github.com/logicplanes/kaeso/pull/2163))
+
 ### Changed
 
-- Every icon in Kaeso is its own drawing, with one thin line, and the selected page's icon is filled. Code that imports single icons from `@logicplanes/kaeso-ui/octicons` keeps working and gets the new drawings; use `@logicplanes/kaeso-ui/drawings` in new code. A filled icon of your own needs `fill: "currentColor"` and `stroke: "none"` on its shape, or it is drawn as an outline. ([#2128](https://github.com/logicplanes/kaeso/pull/2128), [#2159](https://github.com/logicplanes/kaeso/pull/2159))
+- Every icon in Kaeso is its own drawing, with one thin line, and the selected page's icon is filled. ([#2128](https://github.com/logicplanes/kaeso/pull/2128))
 
 ### Security
 
