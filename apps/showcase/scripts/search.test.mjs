@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchReason, searchKeywords } from "../src/lib/search.ts";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { matchReason, nearness, searchKeywords } from "../src/lib/search.ts";
+import { ALSO } from "../src/lib/search-words.ts";
 
 const button = {
   parts: ["Button.Group"],
@@ -65,4 +67,57 @@ test("the keywords carry every text in both languages, so the palette finds what
   const words = searchKeywords(button, german).join(" ");
   for (const w of ["Button.Group", "onPressedChange", "Pill; genau einer", "exactly one per view", "Gefahr", "zerstörerischen", "delete key", "spinner"])
     assert.ok(words.includes(w), w);
+});
+
+const at = (path) => new URL(`../src/${path}`, import.meta.url);
+const pages = readdirSync(at("demos"))
+  .filter((f) => !f.startsWith("_"))
+  .map((f) => {
+    const demo = readFileSync(at(`demos/${f}`), "utf8");
+    const text = (key) => new RegExp(`export const meta = \\{[\\s\\S]*?${key}:\\s*(["'])(.*?)\\1,`).exec(demo)?.[2] ?? "";
+    return { slug: f.slice(0, -4), label: text("title"), entry: { parts: [], props: [], description: text("description"), examples: [] } };
+  })
+  .sort((a, b) => a.label.localeCompare(b.label));
+const first = (query) =>
+  pages.map((p) => ({ ...p, near: nearness(p.label, p.entry, ALSO[p.slug] ?? [], query, english) })).sort((a, b) => a.near - b.near)[0].label;
+
+test("every page comes first for its own name, also when it is typed with spaces", () => {
+  for (const { label } of pages) {
+    assert.equal(first(label), label);
+    assert.equal(first(label.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()), label);
+  }
+});
+
+test("the words other libraries use lead to the page", () => {
+  const asked = {
+    modal: "Dialog",
+    drawer: "Sheet",
+    dropdown: "Menu",
+    accordion: "Collapsible",
+    notification: "Toast",
+    snackbar: "Toast",
+    spinner: "Loader",
+    "progress bar": "Meter",
+    calendar: "DatePicker",
+    divider: "Separator",
+    "line chart": "TimeseriesChart",
+    "pie chart": "Donut",
+    toggle: "Switch",
+    chip: "Tag",
+    table: "Table",
+    but: "Button",
+  };
+  for (const [query, label] of Object.entries(asked)) assert.equal(first(query), label, query);
+});
+
+test("a name counts for more than what others call a page, and that for more than a mention", () => {
+  const near = (query) => nearness("Button", button, ["cta"], query, german);
+  assert.deepEqual(["button", "cta", "butt", "utto", "ct", "group", "onpressed"].map(near), [0, 1, 2, 4, 5, 6, 7]);
+  assert.equal(near("genau pill"), 8);
+  assert.equal(near("archive"), 9);
+  assert.equal(nearness("DataTable", undefined, [], "table", english), 3);
+});
+
+test("every word list belongs to a page", () => {
+  for (const slug of Object.keys(ALSO)) assert.ok(existsSync(at(`demos/${slug}.tsx`)) || existsSync(at(`guides/${slug}`)), slug);
 });

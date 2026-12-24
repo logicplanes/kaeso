@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import ts from "typescript";
 import { translationProblem } from "./translation-problems.mjs";
 import { commitOf } from "./source-ref.mjs";
+import { exampleReader, importLines, namedInGuide } from "./example-code.mjs";
 import { sourcePathOf, missingSources } from "./source-path.mjs";
 import { buildSearchIndex, HIDDEN_PROPS } from "./search-index.mjs";
 import { pagesWithoutVariants } from "../../../packages/ui/scripts/variant-exports.mjs";
@@ -37,10 +38,11 @@ function literal(node, where) {
   throw new Error(`${where}: ${node.getText()} is not a literal`);
 }
 
+// The first line starts where the code does, so the lines after it say how far the whole stands in.
 function dedent(text) {
-  const lines = text.replace(/^\n+|\s+$/g, "").split("\n");
-  const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
-  return lines.map((l) => l.slice(indent)).join("\n");
+  const [first, ...rest] = text.replace(/^\n+|\s+$/g, "").split("\n");
+  const indent = Math.min(...rest.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
+  return [first, ...rest.map((l) => l.slice(Number.isFinite(indent) ? indent : 0))].join("\n");
 }
 
 function codeOf(fn, src) {
@@ -55,7 +57,9 @@ function codeOf(fn, src) {
   return dedent(src.slice(fn.getStart(), fn.getEnd()).replace(/^export\s+/, ""));
 }
 
+const reader = exampleReader(join(root, "src"));
 const out = {};
+const used = {};
 const files = readdirSync(demosDir).filter((f) => f.endsWith(".tsx") && !f.startsWith("_"));
 for (const file of files) {
   const slug = file.replace(/\.tsx$/, "");
@@ -82,10 +86,19 @@ for (const file of files) {
     }
   }
   if (!meta?.title) throw new Error(`${file}: export const meta = { title, description, group, … } is required`);
+  const shown = [];
+  const snippets = {};
   for (const ex of examples) {
     if (!fns[ex.fn]) throw new Error(`${file}: example "${ex.id}" names missing function ${ex.fn}`);
-    ex.code = codeOf(fns[ex.fn], src);
+    const at = join(demosDir, file);
+    const node = reader.moduleAt(at).declarations.get(ex.fn);
+    shown.push(node);
+    snippets[ex.id] = codeOf(fns[ex.fn], src);
+    const { imports, parts } = reader.needs(at, [node]);
+    ex.code = [importLines(imports).join("\n"), ...parts, snippets[ex.id].replace(/^function /, "export function ")].filter(Boolean).join("\n\n");
   }
+  const advice = exportsList.filter((n) => /^(?:Do|Dont)[A-Z]/.test(n)).map((n) => reader.moduleAt(join(demosDir, file)).declarations.get(n));
+  used[slug] = { snippets, ...reader.needs(join(demosDir, file), [...shown, ...advice]) };
   const dos = exportsList.filter((n) => /^Do[A-Z]/.test(n)).map((n) => ({ fn: n, code: codeOf(fns[n], src) }));
   const donts = exportsList.filter((n) => /^Dont[A-Z]/.test(n)).map((n) => ({ fn: n, code: codeOf(fns[n], src) }));
   out[slug] = {
@@ -115,6 +128,8 @@ for (const [slug, page] of Object.entries(out)) {
   const own = registryJson.components.find((c) => c.entry === entry)?.components.find((c) => c.name === main);
   docPages[slug] = {
     source: sourcePathOf(slug, page, registryJson),
+    uses: [importLines(used[slug].imports).join("\n"), ...used[slug].parts].filter(Boolean).join("\n\n"),
+    snippets: used[slug].snippets,
     importLine: `import { ${names} } from "${from}";`,
     props: (own?.props ?? [])
       .filter((p) => !HIDDEN_PROPS.has(p.name) && !p.deprecated)
@@ -135,7 +150,10 @@ const commit = commitOf(root);
 if (!commit) writeSync(2, "docs: no git checkout found; View source links to the release tag instead of the build's commit\n");
 writeFileSync(join(genDir, "source.json"), `${JSON.stringify({ commit })}\n`);
 
-const { index: search, missing: unindexed } = buildSearchIndex(Object.values(out), registryJson);
+const { index: search, missing: unindexed } = buildSearchIndex(
+  Object.values(out).map((page) => ({ ...page, examples: page.examples.map((ex) => ({ ...ex, code: used[page.slug].snippets[ex.id] })) })),
+  registryJson,
+);
 if (unindexed.length) {
   writeSync(
     2,
@@ -158,6 +176,33 @@ if (withoutVariants.length) {
   writeSync(2, `docs: ${withoutVariants.length} pages without variants:\n  ${withoutVariants.join("\n  ")}\n`);
   process.exit(1);
 }
+
+// Every example and import line as the site shows it, for the type check: what a reader copies has to compile by itself.
+const shownDir = join(genDir, "shown");
+rmSync(shownDir, { recursive: true, force: true });
+mkdirSync(shownDir, { recursive: true });
+for (const [slug, page] of Object.entries(out)) {
+  for (const ex of page.examples) writeFileSync(join(shownDir, `${slug}.${ex.id}.tsx`), `${ex.code}\n`);
+  const names = docPages[slug].importLine.match(/\{ (.*) \}/)[1];
+  writeFileSync(join(shownDir, `${slug}.import.ts`), `${docPages[slug].importLine}\n\nexport default [${names}];\n`);
+}
+
+// The guides' code, and what their text names. Code for another package's setup is tried by hand: the showcase has neither.
+const OTHER_PACKAGES = /from "(?:react-router|vite)"/;
+for (const guide of ["installation", "theming"])
+  for (const file of readdirSync(join(root, "src/guides", guide))) {
+    const text = readFileSync(join(root, "src/guides", guide, file), "utf8");
+    const name = `guide-${guide}.${file.replace(/\.mdx$/, "")}`;
+    const blocks = [...text.matchAll(/<CodeView\s+(?:lang="(\w+)" )?code=\{`([^`]*)`\}/g)].filter(
+      ([, lang = "tsx", code]) => lang === "tsx" && !OTHER_PACKAGES.test(code),
+    );
+    blocks.forEach(([, , code], i) => writeFileSync(join(shownDir, `${name}.${i + 1}.tsx`), `${code}\n\nexport {};\n`));
+    const { names, entries } = namedInGuide(text);
+    writeFileSync(
+      join(shownDir, `${name}.names.ts`),
+      `import { ${names.join(", ")} } from "@logicplanes/kaeso-ui";\n${entries.map((e, i) => `import * as entry${i} from "${e}";\n`).join("")}\nexport default [${[...names, ...entries.map((_, i) => `entry${i}`)].join(", ")}];\n`,
+    );
+  }
 
 const wrapDir = join(genDir, "islands");
 rmSync(wrapDir, { recursive: true, force: true });
@@ -248,12 +293,7 @@ const guide = [
   `Version ${pkg.version}. Generated from the showcase's demo modules (apps/showcase/src/demos); do not edit. For each component: what it is for, its import, keyboard, accessibility, do and don't, and every example's code. Props and variants: \`component-registry.md\`.`,
   "",
 ];
-const tidy = (code) => {
-  const [first, ...rest] = code.split("\n");
-  const indent = Math.min(...rest.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length));
-  return [first, ...rest.map((l) => l.slice(Number.isFinite(indent) ? indent : 0))].join("\n");
-};
-const fence = (code) => ["```tsx", tidy(code), "```", ""];
+const fence = (code) => ["```tsx", code, "```", ""];
 for (const page of Object.values(out).sort((a, b) => a.title.localeCompare(b.title))) {
   guide.push(`## ${page.title}`, "", page.description ?? "", "", `\`${docPages[page.slug].importLine}\``, "");
   if (page.keyboard?.length) guide.push("### Keyboard", "", "| Key | Action |", "|---|---|", ...page.keyboard.map(([k, a]) => `| ${k} | ${a} |`), "");
@@ -279,8 +319,18 @@ for (const page of Object.values(out).sort((a, b) => a.title.localeCompare(b.tit
         ...fence(d.code),
       );
   }
-  guide.push("### Examples", "");
-  for (const ex of page.examples) guide.push(`#### ${ex.title}`, "", ...(ex.description ? [ex.description, ""] : []), ...fence(ex.code));
+  const { imports, parts, snippets } = used[page.slug];
+  guide.push(
+    "### Examples",
+    "",
+    "What the examples below use:",
+    "",
+    "```tsx",
+    [importLines(imports).join("\n"), ...parts].filter(Boolean).join("\n\n"),
+    "```",
+    "",
+  );
+  for (const ex of page.examples) guide.push(`#### ${ex.title}`, "", ...(ex.description ? [ex.description, ""] : []), ...fence(snippets[ex.id]));
 }
 writeFileSync(join(root, "../../packages/ui/ai/component-guides.md"), `${guide.join("\n").replace(/\n{3,}/g, "\n\n")}\n`);
 const shown = new Set();

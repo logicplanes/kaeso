@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { navigate } from "astro:transitions/client";
 import { CommandPalette, icons, type CommandGroup, type IconName } from "@logicplanes/kaeso-ui";
 import type { NavSection } from "~/lib/nav";
-import { matchReason, searchKeywords, type MatchLabels, type SearchIndex } from "~/lib/search";
+import { matchReason, nearness, searchKeywords, type MatchLabels, type SearchIndex } from "~/lib/search";
+import { ALSO } from "~/lib/search-words";
 import { docsText, useDocsLang } from "~/lib/locale";
 
 export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSection[]; open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -41,9 +42,16 @@ export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSect
     };
     return sections.map((s) => {
       const section = docsText(lang, s.title);
+      const nearest = s.items
+        .map((it) => {
+          const slug = it.href.split("/").pop() ?? "";
+          const label = s.title === "Overview" ? docsText(lang, it.title) : it.title;
+          return { it, near: nearness(label, index?.[slug], ALSO[slug] ?? [], query, t) };
+        })
+        .sort((a, b) => a.near - b.near);
       return {
         label: section,
-        items: s.items.map((it) => {
+        items: nearest.map(({ it }) => {
           const slug = it.href.split("/").pop() ?? "";
           const overview = s.title === "Overview";
           const label = overview ? docsText(lang, it.title) : it.title;
@@ -55,7 +63,7 @@ export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSect
             icon: it.icon ? icons[it.icon as IconName] : icons.code,
             hint: reason ?? (overview ? undefined : section),
             // The section's name stays searchable when a reason takes the hint's place.
-            keywords: overview ? [] : [section, ...(keywords.get(slug) ?? [])],
+            keywords: [...(ALSO[slug] ?? []), ...(overview ? [] : [section, ...(keywords.get(slug) ?? [])])],
             onSelect: go(it.href),
           };
         }) as CommandGroup["items"],

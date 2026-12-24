@@ -49,7 +49,7 @@ export const meta = {
   description: "44px rows on the panel, no lines, metadata on the right, group headers, keyboard first.",
   group: "Components",
   entry: "list",
-  import: "List, ListRow, GroupHeader",
+  import: "List",
   keyboard: [
     ["Tab", "Enters the list on the last focused row, and the next Tab leaves it"],
     ["Up Down", "Moves between rows and group headers (also j k)"],

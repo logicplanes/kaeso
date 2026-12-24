@@ -17,20 +17,20 @@ With Tailwind CSS v4, import the library's Tailwind entry after Tailwind itself.
 
 <CodeView lang="css" code={`@import "tailwindcss";\n@import "@logicplanes/kaeso-ui/tailwind.css";`} />
 
-Without Tailwind, import the prebuilt stylesheet instead:
+Without Tailwind, import the prebuilt stylesheet instead. It holds the classes the library itself uses; the layout classes in the examples, such as `h-480` or `max-w-640`, need Tailwind or styles of your own.
 
 <CodeView lang="tsx" code={`import "@logicplanes/kaeso-ui/styles.css";`} />
 
 ## Providers
 
-Put the theme script in the document head so the first paint already has the right theme, then mount `ThemeProvider`, `TooltipProvider` and one `Toaster` near the root.
+Put the theme script in the document head so the first paint already has the right theme, then mount `ThemeProvider`, `TooltipProvider` and one `Toaster` near the root. The script sets the theme on `<html>` before React takes over, so `<html>` carries `suppressHydrationWarning`.
 
 <CodeView
   code={`import { ThemeProvider, TooltipProvider, Toaster, themeScript } from "@logicplanes/kaeso-ui";
 
 export function Root({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
@@ -47,6 +47,35 @@ export function Root({ children }: { children: React.ReactNode }) {
 }`}
 />
 
+In a Vite app, `index.html` is the document. A plugin of one line writes the script into it; the providers go around your app:
+
+<CodeView
+  code={`import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { themeScript } from "@logicplanes/kaeso-ui/theme";
+
+export default defineConfig({
+  plugins: [
+    react(),
+    { name: "theme-script", transformIndexHtml: () => [{ tag: "script", children: themeScript, injectTo: "head-prepend" }] },
+  ],
+});`}
+/>
+
+## Server components
+
+The library is marked `"use client"`. A server component, as in Next.js, can render whole components such as `Button`, and use `@logicplanes/kaeso-ui/format`. Parts such as `Menu.Item`, `icons` and event handlers need a file that starts with `"use client"`:
+
+<CodeView
+  code={`"use client";
+
+import { Button, icons } from "@logicplanes/kaeso-ui";
+
+export function CopyKey() {
+  return <Button leadingIcon={icons.copy}>Copy key</Button>;
+}`}
+/>
+
 ## Languages
 
 The components speak English, German and Simplified Chinese. Without a `LocaleProvider` everything is English; with one, the components' own text and the formatters follow its language, and the catalog loads only when it is needed. In your own components, take the formatters from `useFormatters()` so each page formats in its own language, also when a server renders several at once.
@@ -57,18 +86,20 @@ The components speak English, German and Simplified Chinese. Without a `LocalePr
 const locale = resolveUiLocale(navigator.language);
 const messages = await loadUiMessages(locale);
 
-export function Root() {
+export function Localized({ children }: { children: React.ReactNode }) {
   return (
     <LocaleProvider locale={locale} messages={messages}>
-      <App />
+      {children}
     </LocaleProvider>
   );
 }`}
 />
 
+In an app a server renders, resolve the language from the request instead of `navigator.language`.
+
 ## Imports
 
-Import from the barrel, or from a component's own entry point to load only that component. Both are tree-shaken; the entry points keep heavy pieces such as charts and the code highlighter out of pages that do not use them. Each chart has an entry too (`@logicplanes/kaeso-ui/charts/timeseries`, `/bar`, `/sparkline`, `/donut`, `/heatmap`, `/gauge`, `/sankey`). Pickers' popovers, a long list's virtualizer and a selectable list's checkbox load when first needed.
+Import from the barrel, or from a component's own entry point to load only that component. Both are tree-shaken; the entry points keep heavy pieces such as charts and the code highlighter out of pages that do not use them. Each chart has an entry too (`@logicplanes/kaeso-ui/charts/timeseries`, `/bar`, `/sparkline`, `/donut`, `/heatmap`, `/sankey`). Pickers' popovers, a long list's virtualizer and a selectable list's checkbox load when first needed.
 
 <CodeView
   code={`import { Button, Menu } from "@logicplanes/kaeso-ui";
@@ -78,11 +109,17 @@ import { formatUSD } from "@logicplanes/kaeso-ui/format";`}
 
 ## Links
 
-Components that render links (sidebar items, pagination) use a plain anchor by default. Pass your router's link once:
+Components that render links (sidebar items, pagination) use a plain anchor by default. Pass your router's link once. It gets an `href`, which the link of Next.js takes as it is, from a file with `"use client"`. The links of React Router and TanStack Router take `to`:
 
 <CodeView
-  code={`import { LinkProvider } from "@logicplanes/kaeso-ui";
-import { Link } from "your-router";
+  code={`import { LinkProvider, type LinkComponentProps } from "@logicplanes/kaeso-ui";
+import { Link } from "react-router";
 
-<LinkProvider component={Link}>{children}</LinkProvider>`}
+function RouterLink({ href, ...props }: LinkComponentProps) {
+return <Link to={href} {...props} />;
+}
+
+export function Links({ children }: { children: React.ReactNode }) {
+  return <LinkProvider component={RouterLink}>{children}</LinkProvider>;
+}`}
 />

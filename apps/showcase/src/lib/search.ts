@@ -57,3 +57,28 @@ export function matchReason(label: string, entry: SearchEntry, query: string, t:
   }
   return best;
 }
+
+const joined = (text: string) => text.toLowerCase().replace(/[\s.-]+/g, "");
+
+/**
+ * How near a page is to a query, nearest first: its name, then what others call it, its parts, its props, its
+ * description, and last a word somewhere in its examples.
+ */
+export function nearness(label: string, entry: SearchEntry | undefined, also: string[], query: string, t: Translate): number {
+  const q = joined(query);
+  if (!q) return 0;
+  const starts = (names: string[]) => names.some((n) => joined(n).startsWith(q));
+  const name = joined(label);
+  if (name === q) return 0;
+  if (also.some((n) => joined(n) === q)) return 1;
+  if (name.startsWith(q)) return 2;
+  if (starts(label.split(/(?=[A-Z][a-z])/).slice(1))) return 3;
+  if (name.includes(q)) return 4;
+  if (also.some((n) => starts([n, ...n.split(/[\s-]+/)]))) return 5;
+  if (!entry) return 9;
+  if (starts(entry.parts.flatMap((p) => [p, ...p.split(".")]))) return 6;
+  if (starts(entry.props)) return 7;
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const said = `${entry.description} ${t(entry.description)}`.toLowerCase();
+  return words.every((w) => said.includes(w)) ? 8 : 9;
+}

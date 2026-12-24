@@ -8,7 +8,7 @@ export const meta = {
   description: "The console frame: the sidebar on the frame's quiet ground, the content on a panel set 8px inside it and scrolling by itself.",
   group: "Layout",
   entry: "app-frame",
-  import: "AppFrame, NavSheet",
+  import: "AppFrame",
   a11y: [
     "The sidebar is a nav landmark and the panel is main.",
     "The first Tab stop is Skip to content, shown only while it has focus; it moves the focus to the panel, so the next Tab reaches the page's first control without passing the navigation.",
