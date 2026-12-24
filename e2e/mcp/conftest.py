@@ -54,6 +54,33 @@ def stop(process: subprocess.Popen) -> None:
         process.wait()
 
 
+def first_line(process: subprocess.Popen) -> str:
+    line = process.stdout.readline().strip()
+    assert line, "a mock server stopped before it said where it listens"
+    return line
+
+
+# The gateway has to know its port before it starts, and until it listens any connection on the
+# machine can be given that port: then it starts again on another.
+def start_gateway(kaeso: str, env: dict, log_path: Path, ready) -> tuple[subprocess.Popen, str]:
+    for _ in range(5):
+        port = free_port()
+        url = f"http://localhost:{port}"
+        env.update(KAESO_PUBLIC_URL=url, KAESO_LISTEN=f"127.0.0.1:{port}")
+        with open(log_path, "w") as log:
+            server = subprocess.Popen([kaeso, "serve"], env=env, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            wait_until(lambda: server.poll() is not None or ready(url), f"the gateway being ready (log: {log_path})")
+        except TimeoutError:
+            stop(server)
+            raise
+        if server.poll() is None:
+            return server, url
+        if "Address already in use" not in log_path.read_text():
+            break
+    raise RuntimeError(f"the gateway stopped before it was ready (log: {log_path})")
+
+
 @pytest.fixture(scope="session")
 def gateway():
     built = os.environ.get("KAESO_TEST_GATEWAY_BINARY")
@@ -61,16 +88,12 @@ def gateway():
     subprocess.run(["cargo", "build", "--quiet", *packages, "--bins"], cwd=ROOT, check=True)
     LOGS.mkdir(parents=True, exist_ok=True)
     testkit, kaeso = str(BIN / "kaeso-testkit"), built or str(BIN / "kaeso-instance")
-    mcp_addr = f"127.0.0.1:{free_port()}"
-    port = free_port()
-    url = f"http://localhost:{port}"
 
     with open(LOGS / "mock-mcp.log", "w") as mcp_log:
         mcp = subprocess.Popen(
-            [testkit, "mock-mcp", mcp_addr, SERVER_TOKEN],
-            stdout=mcp_log,
-            stderr=subprocess.STDOUT,
+            [testkit, "mock-mcp", "127.0.0.1:0", SERVER_TOKEN], stdout=subprocess.PIPE, stderr=mcp_log, text=True
         )
+    mcp_url = first_line(mcp)
     services = subprocess.run(
         [testkit, "fresh-services", "--temporary"], capture_output=True, text=True, check=True
     ).stdout
@@ -78,9 +101,7 @@ def gateway():
     env.update(line.split("=", 1) for line in services.splitlines() if "=" in line)
     database = env["KAESO_CLICKHOUSE_DATABASE"]
     env.update(
-        KAESO_PUBLIC_URL=url,
-        KAESO_LISTEN=f"127.0.0.1:{port}",
-        KAESO_METRICS_LISTEN=f"127.0.0.1:{free_port()}",
+        KAESO_METRICS_LISTEN="127.0.0.1:0",
         KAESO_MASTER_KEYS=subprocess.check_output([kaeso, "master-key", "generate"], text=True).strip(),
         KAESO_MAIL_TRANSPORT="log",
         KAESO_KPMR_SYNC="false",
@@ -89,16 +110,16 @@ def gateway():
         KAESO_MCP_SERVERS_ALLOWED_NETWORKS="127.0.0.0/8",
     )
     log_path = LOGS / "gateway-mcp.log"
-    with open(log_path, "w") as log:
-        server = subprocess.Popen([kaeso, "serve"], env=env, stdout=log, stderr=subprocess.STDOUT)
+    server = None
     try:
-        wait_until(lambda: ready(f"{url}/readyz"), f"the gateway being ready (log: {log_path})")
+        server, url = start_gateway(kaeso, env, log_path, lambda url: ready(f"{url}/readyz"))
         printed = subprocess.run([kaeso, "setup-link"], env=env, capture_output=True, text=True, check=True).stdout
         token = SETUP_LINK.search(printed).group(1)
-        yield Gateway(url=url, mcp=f"http://{mcp_addr}/mcp", setup_token=token)
+        yield Gateway(url=url, mcp=mcp_url, setup_token=token)
         assert SERVER_TOKEN not in log_path.read_text(), "the server's secret header reached the gateway's log"
     finally:
-        stop(server)
+        if server:
+            stop(server)
         stop(mcp)
         subprocess.run([testkit, "drop-services", database], check=False)
 
