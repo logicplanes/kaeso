@@ -398,7 +398,7 @@ fn usage_value(u: &Usage) -> Value {
             let text = u.cache_read_tokens - image - audio;
             let cached: Vec<Value> = [("text", text), ("image", image), ("audio", audio)]
                 .into_iter()
-                .filter(|(modality, tokens)| *modality == "text" || *tokens > 0)
+                .filter(|(_, tokens)| *tokens > 0)
                 .map(|(modality, tokens)| json!({"modality": modality, "tokens": tokens}))
                 .collect();
             map.insert("cached_tokens_by_modality".into(), Value::Array(cached));

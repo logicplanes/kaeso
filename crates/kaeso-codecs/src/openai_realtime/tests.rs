@@ -308,7 +308,7 @@ fn errors_sessions_audio_and_transcripts_are_read() {
     assert_eq!(cancel_event(""), r#"{"type":"response.cancel"}"#);
     assert_eq!(
         cancel_event("r"),
-        r#"{"type":"response.cancel","response_id":"r"}"#
+        r#"{"response_id":"r","type":"response.cancel"}"#
     );
     let ServerEvent::InputTranscript(heard) =
         read_server_event(&fixture("server", "input-audio-transcription-completed")).unwrap()
