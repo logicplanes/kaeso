@@ -17,6 +17,19 @@ final class WindowPageMemoryTests: XCTestCase {
         XCTAssertEqual(PageMemory(defaults: suite.defaults)[id], snapshot)
     }
 
+    func testThePanelFollowsTheMacWhenItChangedBetweenLightAndDark() throws {
+        func brightness(_ panel: String, in name: NSAppearance.Name) throws -> CGFloat {
+            let color = try XCTUnwrap(PageSnapshot(console: true, sidebarWidth: 248, collapsed: false, panel: panel, theme: nil).panelColor)
+            var shown: NSColor?
+            try XCTUnwrap(NSAppearance(named: name)).performAsCurrentDrawingAppearance { shown = NSColor(cgColor: color.cgColor)?.usingColorSpace(.sRGB) }
+            return try XCTUnwrap(shown).brightnessComponent
+        }
+        XCTAssertEqual(try brightness("rgb(16, 16, 16)", in: .darkAqua), 16 / 255, accuracy: 0.01)
+        XCTAssertGreaterThan(try brightness("rgb(16, 16, 16)", in: .aqua), 0.9)
+        XCTAssertEqual(try brightness("rgb(255, 255, 255)", in: .aqua), 1, accuracy: 0.01)
+        XCTAssertLessThan(try brightness("rgb(255, 255, 255)", in: .darkAqua), 0.3)
+    }
+
     func testInstancesRememberTheirOwnLook() {
         let memory = PageMemory(defaults: suite.defaults)
         let first = UUID()

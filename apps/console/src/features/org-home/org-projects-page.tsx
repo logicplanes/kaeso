@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, Empty, FilterRow, List, Input, Select, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Badge, Button, Empty, FilterRow, List, Input, Select, Sparkline, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { orgUsageQuery } from "~/api/queries/usage";
@@ -9,14 +9,23 @@ import { useOrgRights } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
+import { shiftDay, utcDay } from "~/format/period";
 import { resolvePeriod } from "~/format/presets";
 import { OrgHeader } from "~/shell/org-header";
 import { projectPath } from "~/shell/pages";
 import { CreateProjectDialog } from "./create-project-dialog";
+import { useOrgMoney } from "~/kaeso/org-money";
+import { UsageCost } from "~/kaeso/media-usage";
 import { ProjectPicture } from "~/kaeso/project-picture";
+import { byBucket } from "~/kaeso/usage-panels";
+import { usePhone } from "~/shell/use-phone";
 import { t } from "~/i18n";
 import { compareNames } from "~/format/collate";
 import { Skeleton } from "@logicplanes/kaeso-ui";
+
+// One request per project: beyond this many the rows below stay without a trend.
+const TRENDS = 24;
+const TREND_DAYS = 14;
 
 export type ProjectsSort = "requests" | "cost";
 
@@ -60,6 +69,46 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
   const bare = projects.isSuccess && all.length === 0 && scope !== "archived" && !query.trim();
   const words = query.trim().toLocaleLowerCase();
   const list = all.filter((p) => (scope !== "archived" || p.archived_at) && (!words || p.name.toLocaleLowerCase().includes(words)));
+  const phone = usePhone();
+  const money = useOrgMoney(org);
+  const today = utcDay(new Date());
+  const trendFrom = shiftDay(today, -(TREND_DAYS - 1));
+  const trends = useQueries({
+    queries: list.slice(0, TRENDS).map((p) => ({ ...orgUsageQuery(org, trendFrom, today, "day", p.id), enabled: seesUsage && !phone, retry: false })),
+  });
+  const showsFigures = seesUsage && (!phone || seesCost);
+  const figures = (id: string, name: string, i: number) => {
+    const days = trends[i]?.data;
+    const row = usage.data?.find((r) => r.key === id);
+    return (
+      <span className="flex items-center gap-24">
+        {!phone && (
+          <span className="flex w-120 items-center">
+            {!!days?.length && (
+              <Sparkline
+                values={byBucket(days, trendFrom, today).map((d) => d.row?.requests ?? 0)}
+                fluid
+                aria-label={t("orgHome.projectTrend", "{project}: requests per day, the last 14 days", { project: name })}
+              />
+            )}
+          </span>
+        )}
+        {seesCost && (
+          <span className={phone ? undefined : "flex w-96 justify-end"}>
+            {usage.isPending ? (
+              <Skeleton shape="word" className="w-48" />
+            ) : row ? (
+              <UsageCost row={row} money={money} />
+            ) : (
+              <Text variant="small" tabular>
+                {money.period("0")}
+              </Text>
+            )}
+          </span>
+        )}
+      </span>
+    );
+  };
   const requests = (id: string) => {
     // The line holds its place while the usage loads, so the rows keep their height when it arrives.
     if (seesUsage && usage.isPending) return <Skeleton shape="word" className="w-140" />;
@@ -154,16 +203,26 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
                 />
               )
             }
-            items={list.map((p) => ({
+            items={list.map((p, i) => ({
               id: p.id,
               textValue: p.name,
               title: p.name,
               subtitle: requests(p.id),
               leading: <ProjectPicture org={org} project={p} />,
-              meta: p.archived_at ? <Badge>{t("common.archived", "Archived")}</Badge> : undefined,
-              date: p.archived_at
-                ? t("orgHome.archivedOn", "Archived {date}", { date: formatDate(p.archived_at) })
-                : t("orgHome.createdOn", "Created {date}", { date: formatDate(p.created_at) }),
+              meta:
+                p.archived_at || showsFigures ? (
+                  <>
+                    {p.archived_at && <Badge>{t("common.archived", "Archived")}</Badge>}
+                    {showsFigures && figures(p.id, p.name, i)}
+                  </>
+                ) : undefined,
+              date: (
+                <span className={phone ? undefined : "inline-block min-w-140 text-right"}>
+                  {p.archived_at
+                    ? t("orgHome.archivedOn", "Archived {date}", { date: formatDate(p.archived_at) })
+                    : t("orgHome.createdOn", "Created {date}", { date: formatDate(p.created_at) })}
+                </span>
+              ),
             }))}
             onOpen={(item) => void navigate({ href: projectPath(org, item.id) })}
           />

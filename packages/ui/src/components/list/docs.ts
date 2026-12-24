@@ -16,6 +16,8 @@ export const docs = {
       headings:
         "A quiet row of column headings above the rows, for a list whose metadata is bare figures (a context window, a price, a month): one for the title, one laid out like a row's `meta`, one for the date. Left out on a phone, where the metadata moves under the title.",
       idWidth: "A fixed width for the id column when ids differ in length, so titles align. By default the id takes its own width.",
+      inset:
+        "Draws the rows on a raised surface of their own, as in a settings section; inside `AppFrame.Settings` lists already do. Pass it where a short list stands alone, such as under a sign-in form's field.",
       items: "Rows without groups, or…",
       loading: "Loading rows shaped like items, under a group header's shape when the list has groups, while the rows aren't known yet.",
       onOpen: "Called when a row is opened with a click or Enter. Enter with ⌘ or Ctrl is left to the surrounding form.",

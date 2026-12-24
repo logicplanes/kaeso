@@ -183,7 +183,7 @@ test("a page header keeps a page's name whole beside more tabs than fit, and cut
   expect(long.tabs).toBeGreaterThanOrEqual(160);
 });
 
-test("a dashboard spreads its cells and its totals by its own width, not the window's, and keeps every title whole", async ({ page }) => {
+test("a dashboard spreads its cells by its own width, keeps its metrics on one row, not the window's, and keeps every title whole", async ({ page }) => {
   await open(page, "/components/dashboard/examples");
   const grid = page.getByRole("group", { name: "Usage in the period" }).first();
   const at = async (width: number) => {
@@ -196,7 +196,7 @@ test("a dashboard spreads its cells and its totals by its own width, not the win
       const cells = [...el.querySelectorAll(":scope > section")];
       return {
         columns: columns(el),
-        tabs: columns(el.querySelector("[role=tablist]")!),
+        tabRows: new Set([...el.querySelectorAll("[role=tab]")].map((t) => t.getBoundingClientRect().top)).size,
         fullWidth: cells.filter((c) => Math.abs(c.getBoundingClientRect().width - el.getBoundingClientRect().width) < 1).length,
         cells: cells.length,
         cut: [...el.querySelectorAll<HTMLElement>("h2, h2 *")].filter((h) => h.scrollWidth > h.clientWidth + 1).map((h) => h.textContent),
@@ -204,9 +204,9 @@ test("a dashboard spreads its cells and its totals by its own width, not the win
     });
   };
   const narrow = await at(700);
-  expect(narrow).toMatchObject({ columns: 1, tabs: 2, cut: [] });
+  expect(narrow).toMatchObject({ columns: 1, tabRows: 1, cut: [] });
   expect(narrow.fullWidth).toBe(narrow.cells);
   const wide = await at(1000);
-  expect(wide).toMatchObject({ columns: 12, tabs: 4, cut: [] });
+  expect(wide).toMatchObject({ columns: 12, tabRows: 1, cut: [] });
   expect(wide.fullWidth).toBeLessThan(wide.cells);
 });

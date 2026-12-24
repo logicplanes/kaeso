@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertDialog,
   AuthLayout,
+  Avatar,
   Badge,
   Banner,
   Button,
@@ -93,10 +94,18 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
     const at = instances.indexOf(instance);
     return {
       id: instance.id,
-      title: instance.name,
+      title:
+        instance.id === current ? (
+          <span className="flex min-w-0 items-center gap-8">
+            <span className="min-w-0 truncate">{instance.name}</span>
+            <Badge>{t("selector.current")}</Badge>
+          </span>
+        ) : (
+          instance.name
+        ),
+      leading: <Avatar kind="org" name={instance.name} size={24} decorative />,
       textValue: instance.name,
       subtitle: instance.address === instance.name ? undefined : instance.address,
-      meta: instance.id === current ? <Badge>{t("selector.current")}</Badge> : undefined,
       actions: (
         <Menu>
           <Menu.Trigger>
@@ -205,6 +214,7 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
       {!first && (
         <List
           className="mt-16"
+          inset
           aria-label={t("selector.title")}
           items={items}
           ghost={false}

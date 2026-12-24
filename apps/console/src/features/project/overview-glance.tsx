@@ -32,7 +32,7 @@ export function ProjectGlance({ org, project }: { org: string; project: string }
   const audit = rights.has("project.audit_log.view");
   return (
     <div className="mt-48">
-      <Dashboard aria-label={t("project.home.label", "This project at a glance")} columns={3}>
+      <Dashboard aria-label={t("project.home.label", "This project at a glance")} columns={3} surface="cards">
         {logsOn && <LiveCell org={org} project={project} className={rights.has("limits.view") ? "@dashboard-3:col-span-2" : "@dashboard-3:col-span-3"} />}
         <LimitsCell org={org} project={project} className={logsOn ? "@dashboard-3:col-span-1" : "@dashboard-3:col-span-3"} />
         <ModelsCell org={org} project={project} />
