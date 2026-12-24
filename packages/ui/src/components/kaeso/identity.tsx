@@ -198,17 +198,20 @@ export interface ModelLabelProps {
   capabilities?: Capability[] | undefined;
   mark?: boolean | undefined;
   stacked?: boolean | undefined;
+  wrap?: boolean | undefined;
   className?: string | undefined;
 }
 
 export const ModelLabel = forwardRef<HTMLSpanElement, ModelLabelProps>(function ModelLabel(
-  { provider, providerName: providerDisplayName, model, name, capabilities = [], mark = true, stacked = false, className },
+  { provider, providerName: providerDisplayName, model, name, capabilities = [], mark = true, stacked = false, wrap = false, className },
   ref,
 ) {
   return (
     <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center gap-8", className)}>
       {mark && <ProviderBadge provider={provider} name={providerDisplayName} model={model} />}
-      {name && stacked ? (
+      {wrap ? (
+        <span className={cn("line-clamp-2 min-w-0 text-wrap wrap-anywhere text-fg", name ? "text-body" : "mono text-small")}>{name ?? model}</span>
+      ) : name && stacked ? (
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-body text-fg">{name}</span>
           <span className="truncate mono text-caption text-fg-secondary">{model}</span>

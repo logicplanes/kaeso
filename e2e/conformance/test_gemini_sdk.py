@@ -6,7 +6,7 @@ import pytest
 from google import genai
 from google.genai import errors, types
 
-from conftest import expected
+from conftest import called, expected
 
 SCENARIO_KINDS = ("generate",)
 PROMPT = "What is the weather in Paris?"
@@ -69,7 +69,7 @@ def test_generate_content(base_url, scenario):
         collect(parts_of(c.models.generate_content(model=model, contents=PROMPT)), got)
     if not want.get("refusal"):
         assert got["text"] == want["text"]
-    assert got["tool_calls"] == want["tool_calls"]
+    assert got["tool_calls"] == called(want, lambda text: {"input": text})
     if scenario["source"] == "gemini":
         thoughts = [r for r in want["reasoning"] if r]
         assert "".join(got["reasoning"]) == "".join(thoughts)

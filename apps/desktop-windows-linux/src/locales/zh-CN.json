@@ -62,6 +62,7 @@
   "selector.checking": "正在检查…",
   "selector.demo": "Kaeso 演示",
   "selector.openDemo": "打开演示",
+  "selector.demoUnreachable": "现在无法连接演示。请检查网络连接，然后重试。",
   "selector.open": "打开",
   "selector.current": "当前",
   "selector.back": "返回",

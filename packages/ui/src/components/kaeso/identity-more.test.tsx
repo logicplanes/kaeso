@@ -154,6 +154,13 @@ describe("identity parts", () => {
     expect(screen.getByRole("img", { name: "Anthropic" })).toBeInTheDocument();
   });
 
+  it("wrapped, gives the name two lines and leaves the id out, or the id two lines without a name", () => {
+    const { rerender } = render(<ModelLabel provider="openai" model="text-embedding-3-large" name="Text Embedding 3 Large" mark={false} wrap />);
+    expect(screen.getByText("Text Embedding 3 Large")).toHaveClass("line-clamp-2", "text-wrap");
+    expect(screen.queryByText("text-embedding-3-large")).not.toBeInTheDocument();
+    rerender(<ModelLabel provider="openai" model="text-embedding-3-large" mark={false} wrap />);
+    expect(screen.getByText("text-embedding-3-large")).toHaveClass("line-clamp-2", "mono");
+  });
   it("stacked, puts the whole model id on its own line under the name", () => {
     render(<ModelLabel provider="openai" model="gpt-daybreak-blue-latest" name="Daybreak Blue" mark={false} stacked />);
     const id = screen.getByText("gpt-daybreak-blue-latest");

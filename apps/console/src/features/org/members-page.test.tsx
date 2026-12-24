@@ -63,6 +63,7 @@ describe("organization members", () => {
       const grid = await screen.findByRole("grid", { name: "Members" });
       expect((await within(grid).findAllByText("15 Oct 2026")).length).toBeGreaterThan(0);
       expect(within(grid).queryByText(/Joined/)).toBeNull();
+      expect(within(grid).getByText("Ada Okafor (you)")).toHaveClass("line-clamp-2");
     } finally {
       vi.unstubAllGlobals();
     }

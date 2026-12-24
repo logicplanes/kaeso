@@ -364,6 +364,21 @@ def test_the_bundled_stores_use_the_generated_credentials_and_compose_settings(b
     assert removed and re.findall(r"<(\w+) remove=\"1\"/>", xml) == removed
 
 
+def test_a_longer_time_to_stop_reaches_the_streams():
+    def grace(*args: str) -> str | None:
+        [gateway] = one(render(*STORES, *args), "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]
+        return env_of(gateway).get("KAESO_SHUTDOWN_GRACE", {}).get("value")
+
+    longer = ("--set", "gateway.terminationGracePeriodSeconds=600")
+    assert grace() is None, "the defaults leave the gateway its own 30 seconds"
+    assert grace(*longer) == "555s"
+    assert grace(*longer, "--set", "gateway.preStopSeconds=0") == "565s"
+    assert grace("--set", "gateway.terminationGracePeriodSeconds=40") is None, "never less than the gateway's own"
+    assert grace(*longer, "--set", "gateway.env.KAESO_SHUTDOWN_GRACE=60s") == "60s"
+    assert grace(*longer, "--set", "gateway.config.shutdown_grace=60s") is None
+    assert grace(*longer, "--set", "gateway.extraEnvFrom[0].secretRef.name=more") is None, "it may be set there"
+
+
 def test_settings_render_to_the_configuration_file_the_gateway_reads():
     config = {"upstream": {"request_timeout": "900s"}, "cors": {"allowed_origins": "https://app.example.com"}, "postgres": {"pool_size": 30}}
     docs = render(*STORES, "--set-json", f"gateway.config={json.dumps(config)}")

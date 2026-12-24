@@ -70,6 +70,27 @@ describe("AnalyticsPage", () => {
     expect(bodyRows(table)[0]).toHaveTextContent("$2.50");
   });
 
+  it.each([
+    ["tokens", ["Model", "Tokens", "Cost"]],
+    ["errors", ["Model", "Errors", "Cost"]],
+  ])("shows on a phone the %s its rows are ranked by", async (metric, headers) => {
+    onPhone();
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({ model: [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 120, errors: 4, cost: "2.5" })] });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model&metric=${metric}`));
+
+    const table = await breakdown();
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(headers);
+    expect(within(table).getByText("Claude Sonnet 4.5")).toHaveClass("line-clamp-2");
+    expect(within(table).queryByText("claude-sonnet-4-5")).not.toBeInTheDocument();
+  });
+
   it("gives the model the room the number columns leave, each wide enough for its header and its widest usual value", async () => {
     signedIn();
     projectData({ models: [catalogueModel()] });
@@ -1056,6 +1077,88 @@ describe("the analytics views", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
     // The model with its provider, in the period's days.
     expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&from=2026-10-01&to=2026-10-14&utc=true");
+  });
+
+  it("names a model that had requests before and has none now among those that changed the most", async () => {
+    vi.setSystemTime(new Date("2026-10-15T12:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+      if (query.get("group_by") !== "model") return { data: [] };
+      return query.get("from") === "2026-10-01"
+        ? { data: [usageRow({ key: "openai/gpt-5.4-mini", requests: 12 }), usageRow({ key: "openai/tools-only", requests: 0, tool_calls: 3 })] }
+        : {
+            data: [
+              usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 5000 }),
+              usageRow({ key: "openai/gpt-5.4-mini", requests: 10 }),
+              usageRow({ key: "openai/tools-only", requests: 50 }),
+              usageRow({ key: "openai/idle", requests: 0 }),
+            ],
+          };
+    });
+    const { user, router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+
+    const table = await screen.findByRole("grid", { name: "Models in the period" });
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
+    const movers = async () => {
+      const list = await screen.findByRole("list", { name: /^Changed the most/ });
+      await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
+      return within(screen.getByRole("list", { name: /^Changed the most/ })).getAllByRole("button");
+    };
+    const rows = await movers();
+    expect(rows[0]).toHaveTextContent(/Claude Sonnet 4\.5.*↓100%.*−5,000/);
+    expect(rows[1]).toHaveTextContent(/tools-only.*↓100%.*−50/);
+    expect(rows[2]).toHaveTextContent(/gpt-5\.4-mini.*↑20%.*\+2/);
+
+    // It called tools in this period, but its requests are all in the days before.
+    await user.click(rows[1] as HTMLElement);
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
+    expect(router.state.location.searchStr).toBe("?model=tools-only&provider=openai&from=2026-09-17&to=2026-09-30&utc=true");
+    router.history.back();
+    await user.click((await movers())[0] as HTMLElement);
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
+    // Its requests are in the days before the period.
+    expect(router.state.location.searchStr).toBe("?model=claude-sonnet-4-5&provider=anthropic&from=2026-09-17&to=2026-09-30&utc=true");
+  });
+
+  it("doesn't open the requests of what stopped once the request log is past those days", async () => {
+    vi.setSystemTime(new Date("2027-01-05T12:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => ({
+      data: query.get("group_by") !== "model" ? [] : [usageRow({ key: query.get("from") === "2026-10-01" ? "openai/new" : "openai/old", requests: 5 })],
+    }));
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    const list = await screen.findByRole("list", { name: /^Changed the most/ });
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
+    expect(within(list).getAllByRole("button")).toHaveLength(1);
+    expect(within(list).getByRole("button")).toHaveTextContent("new");
+  });
+
+  it("orders a phone's table by the count it shows once another one is chosen", async () => {
+    onPhone();
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({
+      model: [
+        usageRow({ key: "openai/few-tokens", requests: 90, input_tokens: 10, output_tokens: 0 }),
+        usageRow({ key: "openai/many-tokens", requests: 1, input_tokens: 9000, output_tokens: 0 }),
+        usageRow({ key: "openai/middle", requests: 50, input_tokens: 500, output_tokens: 0 }),
+      ],
+    });
+    const { user } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model`));
+    const names = async () => bodyRows(await breakdown()).map((r) => /few-tokens|many-tokens|middle/.exec(r.textContent ?? "")?.[0]);
+    await waitFor(async () => expect(await names()).toEqual(["few-tokens", "middle", "many-tokens"]));
+    await user.click(within(within(await breakdown()).getByRole("columnheader", { name: /Requests/ })).getByRole("button"));
+    await user.click(screen.getByRole("tab", { name: "Tokens" }));
+    await waitFor(async () => expect(await names()).toEqual(["many-tokens", "middle", "few-tokens"]));
   });
 
   it("sizes the Models view's columns for German headers and values", async () => {

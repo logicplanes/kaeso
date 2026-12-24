@@ -26,7 +26,7 @@ Reasoning settings convert between an effort and a token budget:
 | A budget alone | Claude Opus 4.7 and later, which refuse budgets | Adaptive thinking with the effort the budget stands for (the table below), unless the request names an effort; with the effort `none`, thinking off |
 | An Anthropic budget | OpenAI | An effort from the table below |
 | Anthropic `thinking: {type: "disabled"}` | OpenAI | Effort `none` |
-| Effort `minimal` to `high` | Gemini | `thinkingLevel` with that level; `xhigh` and `max` become `HIGH` |
+| Effort `minimal` to `high` | Gemini | `thinkingLevel` with that level; `xhigh` and `max` become `XHIGH` for a model that takes it, `HIGH` for the others |
 | A budget alone | Gemini | `thinkingBudget` with that budget, which Gemini 3 maps to the nearest level |
 | Effort `none`, or thinking off | Gemini | `thinkingBudget: 0` |
 | Adaptive thinking without an effort | Gemini | `thinkingBudget: -1`, dynamic thinking |

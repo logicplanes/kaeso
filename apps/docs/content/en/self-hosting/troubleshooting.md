@@ -136,7 +136,7 @@ The console and the Platform API answer 503 with "Kaeso cannot reach its databas
 1. Run `docker compose ps postgres` and `docker compose logs postgres`.
 2. Fix the cause. A full disk and a changed password are the usual ones.
 
-Requests work again as soon as the database is back, without a restart. The Platform API answers the same 503 when a request needs Valkey or ClickHouse and can't reach them.
+Requests work again as soon as the database is back, without a restart. On Kubernetes, a gateway that started during a long outage can wait up to five minutes for its next try; `kubectl --namespace kaeso rollout restart deployment/kaeso-gateway` saves that wait. The Platform API answers the same 503 when a request needs Valkey or ClickHouse and can't reach them.
 
 If the gateway's log says the server `takes no writes`, `KAESO_POSTGRES_URL` reaches a standby, as for a while after a failover. Requests work again once that address reaches the primary ([several gateways](scaling.md#when-postgresql-fails-over)).
 

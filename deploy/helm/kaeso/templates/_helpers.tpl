@@ -187,6 +187,14 @@ key: {{ $store.key }}
 - name: {{ $idle }}
   value: 75s
 {{- end }}
+{{- /* The pod's time to stop, less the pause before the signal and what the gateway needs after its last stream. */}}
+{{- $streams := sub (int .Values.gateway.terminationGracePeriodSeconds) (add 35 (int .Values.gateway.preStopSeconds)) }}
+{{- $grace := "KAESO_SHUTDOWN_GRACE" }}
+{{- $graceSet := or (hasKey .Values.gateway.env $grace) (has $grace $extra) .Values.gateway.extraEnvFrom (hasKey .Values.gateway.config "shutdown_grace") }}
+{{- if and (gt $streams 30) (not $graceSet) }}
+- name: {{ $grace }}
+  value: {{ printf "%ds" $streams | quote }}
+{{- end }}
 {{- if .Values.gateway.metrics.enabled }}
 - name: KAESO_METRICS_LISTEN
   value: {{ printf "0.0.0.0:%v" .Values.gateway.metrics.port | quote }}
