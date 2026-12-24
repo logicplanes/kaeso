@@ -1,13 +1,14 @@
 use reqwest::Method;
 use serde_json::Value;
 
+use super::access::USER;
 use super::values::{ERROR_KIND, ORG_ACTION, REQUEST_SOURCES};
 use super::words::{
     Noun, capped, cost_col, filter, from, id, ident, model_head, on_off, provider_head, show, t, to,
 };
 use crate::resources::engine::PROJECT;
 use crate::resources::render;
-use crate::resources::spec::{Cmd, Col, Group, Param, View, col};
+use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
 
 const REQUEST: Noun = Noun {
     a: [
@@ -257,6 +258,14 @@ fn when(item: &Value) -> String {
     render::cell(&col(String::new(), at).time(), item)
 }
 
+fn sender(item: &Value) -> String {
+    let field = |key: &str| item.get(key).and_then(Value::as_str);
+    field("principal_id_name")
+        .or_else(|| field("principal_id"))
+        .unwrap_or_default()
+        .to_owned()
+}
+
 fn request_tokens(item: &Value) -> String {
     let count = |key: &str| {
         item.pointer(key)
@@ -302,7 +311,7 @@ fn request_fields() -> Vec<Col> {
         col(t("FIRST OUTPUT", "ERSTE AUSGABE", "首次输出"), "/ttfb_ms")
             .fmt(crate::resources::spec::Fmt::Ms),
         col(t("KEY", "SCHLÜSSEL", "密钥"), "/key_id"),
-        col(t("SENT BY", "GESENDET VON", "发送者"), "/principal_id"),
+        col(t("SENT BY", "GESENDET VON", "发送者"), "").with(sender),
         col(t("CLIENT", "CLIENT", "客户端"), "/client"),
         col(t("TAGS", "TAGS", "标签"), "/tags"),
         col(t("ERROR", "FEHLER", "错误"), "/error_kind"),
@@ -554,7 +563,8 @@ pub fn request() -> Group {
             "orgs/{org}/projects/{project}/logs/{log}",
             request_fields(),
         )
-        .param(ident("log")),
+        .param(ident("log"))
+        .names("", "principal_id", USER),
     )
     .cmd(
         Cmd::new(
@@ -641,8 +651,7 @@ fn actor(item: &Value) -> String {
     };
     for key in [
         "/actor/agent/name",
-        "/actor/email",
-        "/actor/name",
+        "/actor/id_name",
         "/actor/id",
         "/actor/kind",
     ] {
@@ -681,6 +690,9 @@ fn event_fields() -> Vec<Col> {
     fields
 }
 
+// Who an audit event may name as its actor: a user, an API key or a Platform API key.
+pub const ACTOR_IDS: &str = "usr_|key_|opk_";
+
 fn event_filters() -> Vec<Param> {
     let only =
         |id: &'static str, field: &'static str, value: String, en: &str, de: &str, zh: &str| {
@@ -690,11 +702,15 @@ fn event_filters() -> Vec<Param> {
         only(
             "actor",
             "actor",
-            "ID".to_owned(),
-            "Only what this user, service account or key did, by id",
-            "Nur was dieser Benutzer, dieses Dienstkonto oder dieser Schlüssel tat, nach ID",
-            "仅此用户、服务账号或密钥的操作（ID）",
-        ),
+            t("ACTOR", "AKTEUR", "操作者"),
+            "Only what this member did, by email, name or id, or this key, by id",
+            "Nur was dieses Mitglied tat, nach E-Mail, Name oder ID, oder dieser Schlüssel, nach ID",
+            "仅此成员（邮箱、姓名或 ID）或此密钥（ID）的操作",
+        )
+        .lookup(Lookup {
+            prefix: ACTOR_IDS,
+            ..USER
+        }),
         only(
             "action",
             "action",
@@ -715,9 +731,9 @@ fn event_filters() -> Vec<Param> {
             "by-agents",
             "by_agents",
             on_off(),
-            "Only what agents did (true) or what people did (false)",
-            "Nur was Agenten taten (true) oder was Menschen taten (false)",
-            "仅智能体的操作（true）或人的操作（false）",
+            "With true, only what agents did",
+            "Mit true nur, was Agenten taten",
+            "设为 true 时仅列出智能体的操作",
         )
         .bool(),
         from(),
@@ -737,9 +753,14 @@ pub fn audit() -> Group {
     .cmd(
         capped(EVENT, "orgs/{org}/audit-log", "events", event_columns(), Some(20))
             .alt("project", "orgs/{org}/projects/{project}/audit-log")
-            .params(event_filters()),
+            .params(event_filters())
+            .names("/actor", "id", USER),
     )
-    .cmd(show(EVENT, "orgs/{org}/audit-log/{event}", event_fields()).param(ident("event")))
+    .cmd(
+        show(EVENT, "orgs/{org}/audit-log/{event}", event_fields())
+            .param(ident("event"))
+            .names("/actor", "id", USER),
+    )
     .cmd(
         Cmd::new(
             "export",

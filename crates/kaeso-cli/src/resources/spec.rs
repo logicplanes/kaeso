@@ -50,6 +50,8 @@ pub enum Kind {
     Day,
     // A time as RFC 3339, or a day as above for its start.
     Time,
+    // When a key ends, as days, a day or never: it sets `expires_in_days` or `expires_on`.
+    Expiry,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -67,6 +69,7 @@ pub struct Lookup {
     pub paged: bool,
     pub by: &'static [&'static str],
     pub id: &'static str,
+    // What its ids start with, several set apart by `|`.
     pub prefix: &'static str,
     pub command: &'static str,
 }
@@ -322,6 +325,14 @@ pub enum View {
     Follow,
 }
 
+// A field that holds only an id, inside the object at `within`, and the list its name is in:
+// people get the name, at `<field>_name`, and `--json` the answer as it came.
+pub struct Names {
+    pub within: &'static str,
+    pub field: &'static str,
+    pub lookup: Lookup,
+}
+
 pub struct Cmd {
     pub name: &'static str,
     pub aliases: Vec<&'static str>,
@@ -335,9 +346,7 @@ pub struct Cmd {
     pub done: Option<String>,
     pub body: bool,
     pub fixed: Vec<(&'static str, Value)>,
-    // A field that holds only an id, and the list its name is in: people get the name, at
-    // `<field>_name`, and `--json` the answer as it came.
-    pub names: Option<(&'static str, Lookup)>,
+    pub names: Vec<Names>,
     pub console: Option<Page>,
 }
 
@@ -370,13 +379,17 @@ impl Cmd {
             done: None,
             body: false,
             fixed: Vec::new(),
-            names: None,
+            names: Vec::new(),
             console: None,
         }
     }
 
-    pub fn names(mut self, field: &'static str, lookup: Lookup) -> Cmd {
-        self.names = Some((field, lookup));
+    pub fn names(mut self, within: &'static str, field: &'static str, lookup: Lookup) -> Cmd {
+        self.names.push(Names {
+            within,
+            field,
+            lookup,
+        });
         self
     }
 

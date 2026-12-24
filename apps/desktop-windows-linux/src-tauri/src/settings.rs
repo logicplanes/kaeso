@@ -36,7 +36,7 @@ impl WindowFrame {
         height: 800.0,
         maximized: false,
     };
-    pub const MIN_WIDTH: f64 = 480.0;
+    pub const MIN_WIDTH: f64 = 360.0;
     pub const MIN_HEIGHT: f64 = 480.0;
 
     pub fn usable(self) -> Self {

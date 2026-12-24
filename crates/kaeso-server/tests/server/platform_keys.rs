@@ -252,3 +252,83 @@ async fn can_mint(app: &App, org: &str, cookie: &str) -> Option<bool> {
         .get("can_mint_platform_keys")?
         .as_bool()
 }
+
+#[tokio::test]
+async fn the_audit_log_is_filtered_by_the_key_that_acted() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let other = app
+        .post(
+            "/instance/orgs",
+            json!({ "name": "Other" }),
+            Some(&owner.cookie),
+        )
+        .await;
+    assert_eq!(other.status, StatusCode::CREATED, "{:?}", other.body);
+    let other = other.body["id"].as_str().unwrap();
+    let mut keys = Vec::new();
+    for org in [owner.org_id.as_str(), other] {
+        let created = app
+            .post(
+                &format!("/orgs/{org}/platform-keys"),
+                json!({ "name": "Automation", "expires_in_days": 30 }),
+                Some(&owner.cookie),
+            )
+            .await;
+        assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.body);
+        let project = app
+            .with_key(
+                Method::POST,
+                &format!("/orgs/{org}/projects"),
+                Some(json!({ "name": "From the key" })),
+                created.body["secret"].as_str().unwrap(),
+            )
+            .await;
+        assert_eq!(project.status, StatusCode::CREATED, "{:?}", project.body);
+        keys.push(created.body["id"].as_str().unwrap().to_owned());
+    }
+    let project = format!(
+        "/orgs/{}/projects/{}",
+        owner.org_id,
+        common::first_project(&app, &owner).await
+    );
+    let created = app
+        .post(
+            &format!("{project}/keys"),
+            json!({ "name": "Script", "access": "platform" }),
+            Some(&owner.cookie),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.body);
+    let renamed = app
+        .with_key(
+            Method::PATCH,
+            &project,
+            Some(json!({ "name": "By the script" })),
+            created.body["secret"].as_str().unwrap(),
+        )
+        .await;
+    assert_eq!(renamed.status, StatusCode::OK, "{:?}", renamed.body);
+    let script = created.body["id"].as_str().unwrap();
+
+    let org = format!("/orgs/{}", owner.org_id);
+    for (log, actor, action) in [
+        (&org, keys[0].as_str(), Some("project.create")),
+        (&org, script, Some("project.update")),
+        (&project, script, Some("project.update")),
+        (&project, keys[0].as_str(), None),
+        // Another organization's key acted there, not here.
+        (&org, keys[1].as_str(), None),
+        (&"/instance".to_owned(), script, None),
+    ] {
+        let events = app
+            .get(&format!("{log}/audit-log?actor={actor}"), &owner.cookie)
+            .await;
+        assert_eq!(events.status, StatusCode::OK, "{:?}", events.body);
+        let events = events.body["data"].as_array().unwrap();
+        let actions: Vec<_> = events.iter().filter_map(|e| e["action"].as_str()).collect();
+        assert_eq!(actions, Vec::from_iter(action), "{log} {actor}");
+        assert!(events.iter().all(|e| e["actor"]["id"] == actor));
+    }
+}

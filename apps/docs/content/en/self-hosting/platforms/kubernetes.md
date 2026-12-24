@@ -269,6 +269,15 @@ The gateway serves Prometheus metrics on port 9100 of the Service `<release>-gat
 
 The migration Job runs first, once, unless the upgrade starts a bundled store ([bundle some stores](#bundle-some-stores)); the gateways roll over to the new release after it succeeded, and an upgrade whose migration fails changes nothing. A release whose notes ask for steps by hand, or a new major version, can also ask that no old gateway runs while it migrates: then scale the gateways to 0 with `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` before you upgrade. The console's **Updates** page says when a release asks for that ([upgrades](../upgrades.md)).
 
+### Go back to an older release
+
+`helm rollback` alone doesn't bring back a release whose successor migrated the databases: its gateways refuse to start. Restore the backup first:
+
+1. Scale the gateways to 0 with `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0`.
+2. [Restore PostgreSQL](../backups.md#restore-postgresql) into an empty database, and [set ClickHouse back](../backups.md#set-clickhouse-back) if the newer release migrated it. For bundled stores, leave out `docker compose stop gateway` and run the other commands with `kubectl --namespace kaeso exec -i statefulset/kaeso-postgres --` in place of `docker compose exec -T postgres`, and the same way for `clickhouse` and `valkey`.
+3. Run the `helm upgrade` command above with the older release as `--version`.
+4. When the gateways stay at 0, as with autoscaling, scale them up again.
+
 ## Uninstall
 
 `helm uninstall kaeso --namespace kaeso` removes the workloads. It keeps the Secret `<release>-generated` with the master keys, and the bundled stores' volumes, so installing again in the namespace finds both.

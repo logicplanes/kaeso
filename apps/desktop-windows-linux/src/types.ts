@@ -39,6 +39,7 @@ export interface Shell {
   checkAddress: (text: string) => Promise<AddressCheck>;
   addInstance: (address: string) => Promise<string>;
   openInstance: (id: string) => Promise<void>;
+  retryInstance: (id: string) => Promise<void>;
   renameInstance: (id: string, name: string) => Promise<void>;
   removeInstance: (id: string) => Promise<void>;
   moveInstance: (id: string, to: number) => Promise<void>;

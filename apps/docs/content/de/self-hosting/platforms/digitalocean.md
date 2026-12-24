@@ -78,7 +78,7 @@ Beide Specs lassen diese Werte leer:
 6. Öffnen Sie den Einrichtungslink aus der E-Mail, um den ersten Benutzer anzulegen.
 7. Für Ihre eigene Domain tragen Sie sie unter `domains` in der Spec mit `type: PRIMARY` ein, wenden die Spec mit `doctl apps update` an und richten den DNS-Eintrag so ein, wie der Tab **Networking** der App es sagt.
 
-Die Dev-Datenbank kostet wenig und hält keine Backups. Für die Produktion legen Sie einen verwalteten PostgreSQL-Cluster an und zeigen mit `production: true` und seinem `cluster_name` von `kaeso-postgres` darauf ([Backups und Hauptschlüssel](../backups.md)).
+Die Dev-Datenbank kostet wenig und hält keine Backups. Für die Produktion legen Sie einen verwalteten PostgreSQL-Cluster an und zeigen mit `production: true` und seinem `cluster_name` von `kaeso-postgres` darauf ([Backups und Hauptschlüssel](../backups.md)). Die App hält den Pool des Gateways bei 8 Verbindungen, da der kleinste Cluster 22 annimmt und Hintergrundjobs bis zu 11 brauchen; erhöhen Sie `KAESO_POSTGRES_POOL_SIZE` bei einem größeren Cluster.
 
 ## Aktualisieren und zurückrollen
 

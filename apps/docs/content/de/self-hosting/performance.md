@@ -6,7 +6,35 @@ order: 17
 
 Kaeso 0.10.5 lief in [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench), dem Benchmark von BerriAI, der Firma hinter LiteLLM. LiteLLM, Bifrost und Portkey liefen daneben auf derselben Maschine, ebenso Kaeso 0.10.4, 0.10.3 und 0.8.0. Nutzen Sie die Zahlen, um einen Server zu bemessen und Kaeso mit dem Gateway zu vergleichen, das Sie heute betreiben. [kaeso.app/benchmarks](https://kaeso.app/de/benchmarks) zeigt sie als Diagramme und behält jeden Lauf, jeweils mit seinen Skripten und Rohdaten.
 
-Jede Zahl ist der Median aus drei Runden, außer im 20-Runden-Test der Kaeso-Versionen. Der Mock-Anbieter des Benchmarks steht für den Modellanbieter, daher zeigen die Zahlen die Kosten des Gateways selbst, nicht die eines Modells.
+Jede Zahl ist der Median aus drei Runden, außer in den 20-Runden-Tests der Kaeso-Versionen. Der Mock-Anbieter des Benchmarks steht für den Modellanbieter, daher zeigen die Zahlen die Kosten des Gateways selbst, nicht die eines Modells.
+
+## 0.10.7 gegen 0.10.6
+
+Die veröffentlichten Images von Kaeso 0.10.7, 0.10.6 und 0.8.0 liefen über 20 gepaarte Runden gegeneinander, auf einer anderen Maschine als der Rest dieser Seite. Ohne Anfrageprotokolle schafft 0.10.7 59 % mehr Anfragen pro Sekunde als 0.10.6 und braucht 37 % weniger CPU pro Anfrage. Dies sind die Mittelwerte ohne Anfrageprotokolle, jede Differenz mit ihrem 99-%-Intervall:
+
+| Ohne Anfrageprotokolle | 0.10.6 | 0.10.7 | Differenz |
+| --- | --- | --- | --- |
+| Anfragen/s unter Volllast | 5.004 | 7.957 | +59,0 % (+48,3 bis +69,7) |
+| CPU pro Anfrage unter Volllast | 401 µs | 252 µs | −37,2 % (−43,0 bis −31,3) |
+| Höchster Speicher unter Volllast | 154 MB | 132 MB | −14,1 % (−25,4 bis −2,9) |
+| Zusätzlich p50, 1 Client | 1,34 ms | 0,92 ms | −0,42 ms (−0,49 bis −0,35) |
+| Zusätzlich p99, 16 Clients | 2,23 ms | 1,56 ms | −0,67 ms (−0,92 bis −0,41) |
+
+Mit Anfrageprotokollen wurde eine der Reserveprüfungen verfehlt, die vor dem Lauf festgelegt waren. In 8 weiteren Runden mit nur der Hälfte der CPUs für die Last änderten sich die Anfragen pro Sekunde von 0.10.7 um −6,7 %, und die Grenze war 5 % ([was das bedeutet](https://kaeso.app/de/benchmarks/0.10.7#room)). Dieselben Mittelwerte mit Anfrageprotokollen:
+
+| Mit Anfrageprotokollen | 0.10.6 | 0.10.7 | Differenz |
+| --- | --- | --- | --- |
+| Anfragen/s unter Volllast | 4.187 | 6.904 | +64,9 % (+53,0 bis +76,8) |
+| CPU pro Anfrage unter Volllast | 477 µs | 291 µs | −39,0 % (−43,9 bis −34,1) |
+| Höchster Speicher unter Volllast | 245 MB | 300 MB | +22,5 % (+5,1 bis +39,9) |
+| Zusätzlich p50, 1 Client | 1,27 ms | 0,92 ms | −0,35 ms (−0,40 bis −0,30) |
+| Zusätzlich p99, 16 Clients | 2,75 ms | 1,76 ms | −0,99 ms (−1,30 bis −0,68) |
+
+- **Speicher:** Der höchste Speicher des Gateways sank ohne Anfrageprotokolle und stieg mit ihnen.
+- **0.10.6 gegen 0.8.0:** kein Unterschied in diesem Lauf, bis auf einen um 12 % höheren Spitzenwert beim Speicher ohne Anfrageprotokolle. Im [früheren Test über 20 Runden](#0106-gegen-ältere-versionen-über-20-runden) auf einer anderen Maschine war 0.10.6 unter Volllast langsamer.
+- **Maschine:** ein Basic-Droplet von DigitalOcean mit Premium-AMD-CPUs, 8 geteilten vCPUs und 16 GB Speicher, in New York am 23. Dezember 2026. Das Gateway hatte zwei der vCPUs.
+
+Vergleichen Sie diese Zahlen nicht mit den anderen auf dieser Seite. Die Last hatte hier mehr CPUs als in früheren Läufen: sechs für ihre Teile und die Datenbanken statt zwei. [kaeso.app/benchmarks/0.10.7](https://kaeso.app/de/benchmarks/0.10.7) zeigt die Vergleiche, die Rohdaten und die Skripte.
 
 ## Kapazität
 
@@ -96,7 +124,7 @@ Jede Zelle ist die mittlere Änderung von der älteren Version zu 0.10.6, mit ih
 | Zusätzlich p50, 16 Clients | +0,05 ms (−0,04 bis +0,14) | +0,10 ms (+0,03 bis +0,17) | +0,06 ms (−0,02 bis +0,15) |
 | Zusätzlich p99, 16 Clients | +0,15 ms (−0,10 bis +0,40) | +0,20 ms (−0,02 bis +0,48) | +0,07 ms (−0,35 bis +0,41) |
 
-- **Volllast:** 0.10.6 ist langsamer als 0.8.0 und mit Anfrageprotokollen auch langsamer als 0.10.3. In diesen Vergleichen braucht es mehr CPU und Speicher.
+- **Volllast:** In diesem Test war 0.10.6 langsamer als 0.8.0 und mit Anfrageprotokollen auch langsamer als 0.10.3. In diesen Vergleichen brauchte es mehr CPU und Speicher.
 - **Zusätzliche Latenz mit Anfrageprotokollen:** Bei 16 Clients zeigen die 20 Runden keinen Unterschied. Die drei Runden hatten 0.10.5 dort über 0.8.0 gezeigt: 0,59 gegen 0,43 ms (p50) und 2,25 gegen 1,59 ms (p99). Bei 1 und 4 Clients fügt 0.10.6 im p50 0,05 ms mehr hinzu als 0.8.0.
 - **Zusätzliche Latenz ohne Anfrageprotokolle:** 0.10.6 fügt im p50 bei 16 Clients 0,10 ms mehr hinzu als 0.8.0, bei 1 Client 0,07 ms.
 - **Zweiter Test mit 20 Runden, ohne Anfrageprotokolle:** 0.10.6 schaffte 3,4 % weniger Anfragen pro Sekunde als 0.8.0 (−7,4 bis +0,3 %) und 1,9 % weniger als 0.10.3 (−5,2 bis +1,6 %). Beide Intervalle enthalten die Null, die für CPU und Speicher ebenso.

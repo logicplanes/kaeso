@@ -25,6 +25,7 @@ export function fakeShell(overrides: Partial<Shell> = {}) {
     checkAddress: vi.fn<Shell["checkAddress"]>((text) => Promise.resolve({ status: "kaeso", url: `https://${text}` })),
     addInstance: vi.fn<Shell["addInstance"]>(() => Promise.resolve("new")),
     openInstance: vi.fn<Shell["openInstance"]>(() => Promise.resolve()),
+    retryInstance: vi.fn<Shell["retryInstance"]>(() => Promise.resolve()),
     renameInstance: vi.fn<Shell["renameInstance"]>(() => Promise.resolve()),
     removeInstance: vi.fn<Shell["removeInstance"]>(() => Promise.resolve()),
     moveInstance: vi.fn<Shell["moveInstance"]>(() => Promise.resolve()),

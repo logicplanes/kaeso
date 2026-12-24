@@ -120,7 +120,7 @@ kaeso instance list --json
 
 ```bash
 kaeso key list --project "Checkout assistant"
-kaeso key create deploy --expires-in-days 90
+kaeso key create deploy --expires 90
 ```
 
 ### 各命令的共同之处
@@ -213,7 +213,7 @@ CLI 以智能体身份登录。即使您是组织所有者，智能体也无法�
 
 动词：`list`、`show`、`create`、`rename`、`rotate`、`networks`、`enable`、`disable`、`archive`
 
-项目的 API 密钥。`list --mine` 列出您在所有项目中的密钥，`archive --mine` 可归档其中一个，无需管理项目密钥的权限。`create --service-account` 让密钥归属于服务账号。`rotate` 替换密钥，`--grace-hours` 让旧密钥在这段时间内继续有效。
+项目的 API 密钥。`list --mine` 列出您在所有项目中的密钥，`archive --mine` 可归档其中一个，无需管理项目密钥的权限。`create --service-account` 让密钥归属于服务账号。`--expires` 让新密钥在 1、7、30 或 90 天后，或在 `2027-03-31` 这样的日期（UTC）开始时失效；不指定则永不过期，组织或项目可禁止这样做。`rotate` 替换密钥，`--grace-hours` 让旧密钥在这段时间内继续有效。
 
 #### `kaeso service-account`
 
@@ -295,7 +295,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`list`、`show`、`export`
 
-组织的审计事件，加上 `--project` 则是项目的。`--actor`、`--action`、`--target`、`--from` 和 `--to` 用于筛选。`export` 写出 NDJSON。
+组织的审计事件，加上 `--project` 则是项目的。`--actor`、`--action`、`--target`、`--from` 和 `--to` 用于筛选；`--actor` 接受成员的邮箱地址，或者用户或密钥的 ID。表格以邮箱地址显示成员，以名称显示智能体。`export` 写出 NDJSON。
 
 ### 项目的其他资源
 

@@ -482,14 +482,7 @@ async fn check(
         .extensions
         .get::<ConnectInfo<SocketAddr>>()
         .map(|c| c.0.ip());
-    let forwarded = req
-        .headers
-        .get_all("x-forwarded-for")
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .collect::<Vec<_>>()
-        .join(",");
-    let ip = client_ip::resolve(peer, &forwarded, &state.config.trusted_proxies);
+    let ip = client_ip::of(state, peer, &req.headers);
     let user_agent = req
         .headers
         .get(header::USER_AGENT)
