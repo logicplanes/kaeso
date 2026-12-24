@@ -125,13 +125,13 @@ Comma-separated networks of proxies whose `X-Forwarded-For` the gateway believes
 
 `shutdown_grace` · text · default `30s`
 
-How long requests and streams in flight may run after a shutdown signal. Those still open then end with 503 and are charged and logged. Compose gives the gateway 75 seconds to stop; when you raise this, raise the `gateway` service's `stop_grace_period` in `compose.override.yaml` by as much. A gateway that gets the signal while it starts finishes the PostgreSQL migrations it is running and exits.
+How long requests and streams in flight may run after a shutdown signal. Those still open then end with 503 and are charged and logged. Compose gives the gateway 75 seconds to stop; when you raise this, raise the `gateway` service's `stop_grace_period` in `compose.override.yaml` by as much. On a platform of your own, give it at least 45 seconds more than this: a gateway that is killed earlier can't record what the requests it cut off cost. A gateway that gets the signal while it starts finishes the PostgreSQL migrations it is running and exits.
 
 #### `KAESO_SERVER_HEADER_READ_TIMEOUT`
 
 `server.header_read_timeout` · text · default `30s`
 
-How long a client may take to send a request's headers, or leave a connection idle between requests; 1s to 10m. It never cuts off a reply in progress.
+How long a client may take to send a request's headers, or leave a connection idle between requests; 1s to 10m. It never cuts off a reply in progress. A proxy or load balancer in front must give up its idle connections first, or it answers a request it just sent on one with 502: keep its idle timeout for the gateway shorter, or raise this above it. The bundled Caddy, `kaeso-edge`, the AWS template and, with ingress-nginx, the Helm chart are set up that way.
 
 #### `KAESO_SERVER_BODY_READ_TIMEOUT`
 

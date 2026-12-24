@@ -56,6 +56,14 @@ CapRover 的 nginx 会追加调用方的 `X-Forwarded-For`，因此边缘服务�
 ## 限制
 
 - CapRover 只读取一键应用中的部分 Compose 字段。健康检查、去除的权能、只读根文件系统和内存限制都不会作用到这些应用上，因此它们以镜像的默认设置运行。
+- CapRover 在发出信号 10 秒后就强制结束应用，而网关会给未完成的请求 30 秒，然后再记录它们。请在应用 `kaeso-gateway` 的 **Service Update Override** 中给它 75 秒（单位为纳秒），否则更新时可能丢失未完成请求的用量：
+
+  ```yaml
+  TaskTemplate:
+    ContainerSpec:
+      StopGracePeriod: 75000000000
+  ```
+
 - nginx 默认等待回复 60 秒。流会发送保活数据，但耗时更长的非流式请求会得到 `504`。如需更长时间，请在边缘应用的 nginx 配置中调高 `proxy_read_timeout`。
 - Kaeso 的更新器在这里不运行，因此控制台无法更新 Kaeso；每个版本都需要您在 CapRover 中部署。
 

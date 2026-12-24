@@ -125,13 +125,13 @@ Kommagetrennte Netze von Proxys, deren `X-Forwarded-For` das Gateway vertraut. `
 
 `shutdown_grace` · Text · Standard `30s`
 
-Wie lange laufende Anfragen und Streams nach dem Signal zum Beenden noch laufen dürfen. Was dann noch offen ist, endet mit 503 und wird abgerechnet und protokolliert. Compose gibt dem Gateway 75 Sekunden zum Beenden; wenn Sie diesen Wert erhöhen, erhöhen Sie `stop_grace_period` des Dienstes `gateway` in `compose.override.yaml` um ebenso viel. Bekommt ein Gateway das Signal beim Start, schließt es laufende PostgreSQL-Migrationen ab und beendet sich.
+Wie lange laufende Anfragen und Streams nach dem Signal zum Beenden noch laufen dürfen. Was dann noch offen ist, endet mit 503 und wird abgerechnet und protokolliert. Compose gibt dem Gateway 75 Sekunden zum Beenden; wenn Sie diesen Wert erhöhen, erhöhen Sie `stop_grace_period` des Dienstes `gateway` in `compose.override.yaml` um ebenso viel. Auf einer eigenen Plattform geben Sie ihm mindestens 45 Sekunden mehr als diesen Wert: Ein Gateway, das früher beendet wird, kann nicht festhalten, was die abgebrochenen Anfragen gekostet haben. Bekommt ein Gateway das Signal beim Start, schließt es laufende PostgreSQL-Migrationen ab und beendet sich.
 
 #### `KAESO_SERVER_HEADER_READ_TIMEOUT`
 
 `server.header_read_timeout` · Text · Standard `30s`
 
-Wie lange ein Client für die Header einer Anfrage brauchen oder eine Verbindung zwischen Anfragen ruhen lassen darf; 1s bis 10m. Eine laufende Antwort bricht es nie ab.
+Wie lange ein Client für die Header einer Anfrage brauchen oder eine Verbindung zwischen Anfragen ruhen lassen darf; 1s bis 10m. Eine laufende Antwort bricht es nie ab. Ein vorgeschalteter Proxy oder Load Balancer muss seine ruhenden Verbindungen zuerst aufgeben, sonst beantwortet er eine Anfrage, die er gerade auf einer davon gesendet hat, mit 502: Halten Sie sein Idle-Timeout zum Gateway kürzer, oder setzen Sie diesen Wert höher als dieses Timeout. Das mitgelieferte Caddy, `kaeso-edge`, die AWS-Vorlage und, mit ingress-nginx, das Helm-Chart sind so eingerichtet.
 
 #### `KAESO_SERVER_BODY_READ_TIMEOUT`
 
