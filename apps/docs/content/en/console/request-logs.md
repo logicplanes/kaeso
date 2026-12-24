@@ -13,7 +13,7 @@ Find any request a project served, see what it cost and why it failed, and expor
 
 Open a project's **Request logs** page. It lists requests newest first, from the last hour, 24 hours, 7 days or 30 days, or a range you choose.
 
-With the right to see usage, a chart above the list shows how many of these requests came when. Choose the number of failed ones to list only those. The chart is hidden while a filter is set that it can't count by.
+With the right to see usage, a chart above the list shows how many of these requests came when. Choose the number of failed ones to list only those. The chart is hidden for a range over 62 days and while a filter is set that it can't count by.
 
 ![The Request logs page of a project, a table of requests with their time, model, status, tokens, cost and duration](images/request-logs.webp "Request logs: one row per request, newest first.")
 

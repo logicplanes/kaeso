@@ -48,7 +48,6 @@ const STATES = ["active", "disabled", "expired", "archived"] as const;
 export function KeysPage({ org, project, search }: { org: string; project: string; search: KeysSearch }) {
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
-  // Below 1280px the header can't hold the title, the tabs and three buttons in one row.
   const [creating, setCreating] = useState(!!search.create);
   const [connecting, setConnecting] = useState(false);
   const owner = search.owner;
@@ -70,6 +69,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   };
 
   const phone = usePhone();
+  // Below 1280px the header can't hold the title, the tabs and three buttons in one row.
   const wide = !useBelowDesktop();
   const [query, setQuery] = useState("");
   const list = useMemo(() => findKeys(keys.data ?? [], query, search.sort), [keys.data, query, search.sort]);

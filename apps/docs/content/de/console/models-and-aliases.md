@@ -27,7 +27,7 @@ Die Installation hält die Daten von KPMR selbst aktuell und fragt standardmäß
 
 Der Tab **Katalog** gruppiert die Modelle nach Anbieter. Grenzen Sie ihn auf einen Anbieter ein, auf eine Fähigkeit wie **Tool-Aufrufe** oder **Bildeingabe**, nach **Status** auf die Modelle, die der Anbieter nicht bereitstellt (**Nicht verfügbar**) oder die KPMR als veraltet markiert oder nicht mehr listet, oder mit **Nur angepasste** auf Modelle, deren Werte in diesem Projekt geändert sind. Findet **Verfügbarkeit prüfen** nicht verfügbare Modelle, listet **Anzeigen** in seiner Meldung sie auf. Auf einem Smartphone liegen diese Filter unter **Filter**. Das Sortiermenü ordnet die Modelle jedes Anbieters nach **Modell-ID**, **Eingabepreis** oder **Neueste zuerst**.
 
-Mit dem Recht, die Nutzung zu sehen, zeigt jedes Modell seine Anfragen der letzten 30 Tage, mit dem Recht, Kosten zu sehen, auch deren Kosten. Ab 1.280 Pixeln Fensterbreite kommt eine Linie der letzten 14 Tage dazu.
+Mit dem Recht, die Nutzung zu sehen, zeigt jedes Modell seine Anfragen der letzten 30 Tage, mit dem Recht, Kosten zu sehen, auch deren Kosten. Ab 1.280 Pixeln Fensterbreite kommt eine Linie der letzten 14 Tage dazu; ein schmaleres Fenster zeigt keine dieser Zahlen, außer auf dem Smartphone.
 
 ## Verfügbarkeit
 

@@ -13,7 +13,7 @@ Finden Sie jede Anfrage, die ein Projekt bedient hat, sehen Sie, was sie gekoste
 
 Öffnen Sie die Seite **Anfrageprotokolle** eines Projekts. Sie listet Anfragen, die neuesten zuerst, aus der letzten Stunde, den letzten 24 Stunden, 7 Tagen oder 30 Tagen oder einem selbst gewählten Zeitraum.
 
-Mit dem Recht, die Nutzung zu sehen, zeigt ein Diagramm über der Liste, wann wie viele dieser Anfragen kamen. Wählen Sie die Zahl der fehlgeschlagenen, um nur diese aufzulisten. Das Diagramm ist ausgeblendet, solange ein Filter gesetzt ist, nach dem es nicht zählen kann.
+Mit dem Recht, die Nutzung zu sehen, zeigt ein Diagramm über der Liste, wann wie viele dieser Anfragen kamen. Wählen Sie die Zahl der fehlgeschlagenen, um nur diese aufzulisten. Das Diagramm ist ausgeblendet, wenn der Zeitraum länger als 62 Tage ist oder ein Filter gesetzt ist, nach dem es nicht zählen kann.
 
 ![Die Seite Anfrageprotokolle eines Projekts, eine Tabelle der Anfragen mit Zeit, Modell, Status, Token, Kosten und Dauer](images/request-logs.webp "Anfrageprotokolle: eine Zeile pro Anfrage, die neueste zuerst.")
 
