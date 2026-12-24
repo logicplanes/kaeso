@@ -147,6 +147,42 @@ fn a_usage_names_what_isnt_billed_at_the_list_price() {
     }
 }
 
+#[test]
+fn a_streams_last_usage_keeps_the_passes_the_first_one_named_unless_it_names_its_own() {
+    let read = |usage: Value, base: Option<&kaeso_kpp::Usage>| {
+        let raw = serde_json::value::to_raw_value(&usage).unwrap();
+        super::super::response::decode_usage_with(&raw, &Origin::new(A), base).unwrap()
+    };
+    let compaction =
+        |input: u64| json!({ "type": "compaction", "input_tokens": input, "output_tokens": 30 });
+    let first = read(
+        json!({ "input_tokens": 10, "output_tokens": 1,
+            "iterations": [compaction(500), { "type": "advisor_message" }] }),
+        None,
+    );
+    assert_eq!((first.input_tokens, first.output_tokens), (510, 31));
+
+    let kept = read(json!({ "output_tokens": 8 }), Some(&first));
+    assert_eq!((kept.input_tokens, kept.output_tokens), (510, 38));
+    assert_eq!(kept.passes, first.passes);
+    assert_eq!(kept.billed_as, ["advisor_message"]);
+
+    let own = read(
+        json!({ "output_tokens": 8, "iterations": [compaction(700)] }),
+        Some(&first),
+    );
+    assert_eq!((own.input_tokens, own.output_tokens), (710, 38));
+    assert_eq!(own.passes.len(), 1);
+    assert!(own.billed_as.is_empty());
+
+    let none = read(
+        json!({ "output_tokens": 8, "iterations": [] }),
+        Some(&first),
+    );
+    assert_eq!((none.input_tokens, none.output_tokens), (10, 8));
+    assert!(none.passes.is_empty() && none.billed_as.is_empty());
+}
+
 fn usage_of(usage: &Value) -> kaeso_kpp::Usage {
     let body = json!({ "id": "msg_1", "type": "message", "role": "assistant", "content": [],
         "model": "claude-opus-5-6", "stop_reason": "end_turn", "stop_sequence": null, "usage": usage });

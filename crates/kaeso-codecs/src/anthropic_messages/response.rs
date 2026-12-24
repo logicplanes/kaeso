@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use kaeso_kpp::{
     CountTokensResponse, KppError, Origin, Pass, RawJson, RawUsage, Reply, Response, StopReason,
     Usage,
@@ -148,8 +150,15 @@ pub(crate) fn decode_usage_with(
     let w: UsageW = serde_json::from_str(raw.get())
         .map_err(|e| format!("invalid `usage`: {}", without_position(&e)))?;
     let value: Value = serde_json::from_str(raw.get()).map_err(|e| without_position(&e))?;
-    let own = base.map(Usage::without_passes);
-    let base = own.as_ref();
+    let first = base;
+    let base = first.map(|b| {
+        if b.passes.is_empty() {
+            Cow::Borrowed(b)
+        } else {
+            Cow::Owned(b.without_passes())
+        }
+    });
+    let base = base.as_deref();
     let or_base = |v: Option<u64>, f: fn(&Usage) -> u64| v.or(base.map(f)).unwrap_or(0);
     let mut u = Usage::new(
         or_base(w.input_tokens, |b| b.input_tokens),
@@ -168,7 +177,8 @@ pub(crate) fn decode_usage_with(
         .and_then(|s| s.web_search_requests)
         .or_else(|| base.and_then(|b| b.web_searches))
         .filter(|n| *n > 0);
-    // `standard` and `global` are the list price; a last usage without the field keeps the first's.
+    // `standard` and `global` are the list price. Here and below, a last usage without the field
+    // keeps what the first said.
     for (field, rate) in [("speed", FAST), ("inference_geo", US_ONLY)] {
         let applies = match value.get(field) {
             Some(says) => says.as_str() == Some(rate),
@@ -181,8 +191,16 @@ pub(crate) fn decode_usage_with(
     // The counts above leave out a compaction and the advisor, which Anthropic bills too:
     // https://platform.claude.com/docs/en/build-with-claude/compaction-threshold#understanding-usage
     // https://platform.claude.com/docs/en/agents-and-tools/tool-use/advisor-tool
-    let iterations = value.get("iterations").and_then(Value::as_array);
-    for iteration in iterations.into_iter().flatten() {
+    let iterations = value.get("iterations");
+    if let (None, Some(first)) = (iterations, first) {
+        for pass in &first.passes {
+            u.add_pass(*pass);
+        }
+        if first.billed_as.iter().any(|r| r == ADVISOR) {
+            u.billed_as.push(ADVISOR.to_owned());
+        }
+    }
+    for iteration in iterations.and_then(Value::as_array).into_iter().flatten() {
         match iteration.get("type").and_then(Value::as_str) {
             Some("compaction") => {
                 if let Some(pass) = pass_of(iteration) {
