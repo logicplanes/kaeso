@@ -33,7 +33,7 @@ Alles andere liest die Version, statt sie zu nennen. Eine Seite schreibt `\{{ver
 
 ## Das Changelog
 
-`CHANGELOG.md` folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und Pull Requests ändern die Datei nie. Der Release-Workflow schreibt den Abschnitt jeder Version aus den Pull Requests, die seit dem letzten veröffentlichten Release gemergt wurden. Eine Version, die einen Tag bekam und nie veröffentlicht wurde, gibt ihren Abschnitt an die nächste weiter, und auch ihre Schritte von Hand zählen dort. Der Titel jedes Pull Requests, wie er gemergt wurde, wird zu seiner Zeile, mit einem Link auf den Pull Request, und seine Labels bestimmen, wo die Zeile steht.
+`CHANGELOG.md` folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und Pull Requests ändern die Datei nie. Der Release-Workflow schreibt den Abschnitt jeder Version aus den Pull Requests, die seit dem letzten veröffentlichten Release gemergt wurden. Eine Version, die einen Tag bekam und nie veröffentlicht wurde ([Release zurückziehen](#release-zurückziehen)), gibt ihren Abschnitt an die nächste weiter, und auch ihre Schritte von Hand zählen dort. Der Titel jedes Pull Requests, wie er gemergt wurde, wird zu seiner Zeile, mit einem Link auf den Pull Request, und seine Labels bestimmen, wo die Zeile steht.
 
 Dieser Titel ist der Betreff des Squash-Commits des Pull Requests auf `prod`, daher ändert eine Bearbeitung nach dem Merge nichts. Für einen auf andere Weise gemergten Pull Request ist es der Titel zum Zeitpunkt des Merges. Die Pull Requests eines gesperrten oder markierten Kontos liefert GitHub nicht mehr aus; die Zeile eines solchen Pull Requests entsteht dann allein aus seinem Squash-Commit, ohne Labels: Das erste Wort des Titels wählt den Abschnitt, und ein Thema hat sie nicht. Eine Zeile unter `[Unreleased]`, die ihn verlinkt, setzt ihn an die richtige Stelle; ohne sie hält ein Pull Request, den GitHub nicht per Squash gemergt hat oder dessen Nummer ein Issue ist, das Release an.
 
@@ -366,6 +366,34 @@ Ein Hotfix korrigiert das neueste Release ohne das, was sich seitdem auf `dev` g
 
 4. Starten Sie den Release-Workflow auf `prod` mit der Version des Hotfixes.
 5. Bringen Sie den Hotfix nach `dev`, wie unter [Release erstellen](#release-erstellen). Gibt es einen Konflikt in `CHANGELOG.md`, behalten Sie die Zeilen von `dev` unter `[Unreleased]` und den Abschnitt des Hotfixes darunter.
+
+## Release zurückziehen
+
+Zeigt sich ein Fehler, nachdem Sie ein Release gestartet haben, halten Sie den Lauf an: Brechen Sie ihn ab, oder lehnen Sie den Job ab, der wartet. Installationen, die Apps und die Installer erfahren von einer Version nur durch ihr GitHub-Release, und das veröffentlicht ein Lauf zuletzt. Ein Release, das vorher angehalten wurde, bekommt also keine von ihnen. Was schon öffentlich ist, bleibt, denn jemand kann es haben: Löschen oder verschieben Sie nie einen Tag, und ersetzen Sie nie ein Image oder ein Paket.
+
+| Angehalten | Schon öffentlich | Nächste Nummer |
+| --- | --- | --- |
+| Bevor **Tag** lief | Nichts | Dieselbe |
+| Nach **Tag** | Der Tag, mit dem Release-Commit auf `prod` und `claude-plugin` | Die nächste |
+| Nach den Images, den Paketen oder den Vorlagen | Auch diese, und `latest` zeigt auf sie: bei den Images samt `MAJOR.MINOR`, auf npm und in den Vorlagen, die der Button „Launch on AWS“ öffnet | Die nächste |
+| Nach **GitHub release** | Alles, und Installationen können damit laufen. Ziehen Sie es nicht zurück, sondern machen Sie einen [Hotfix](#hotfix-erstellen) | Die nächste |
+
+Nach **Tag**:
+
+1. Mergen Sie den Tag in `dev` wie in Schritt 5 von [Release erstellen](#release-erstellen). Sonst hält das nächste Release in **Validate** an.
+2. Beheben Sie den Fehler auf `dev`, und machen Sie bald das nächste Release, denn nur das bewegt jedes `latest` weiter. Dauert es länger als einen Tag, stellen Sie die Images und npm auf die letzte veröffentlichte Version zurück, etwa 0.2.0:
+
+   ```bash
+   for image in gateway console updater; do
+     docker buildx imagetools create -t "ghcr.io/logicplanes/kaeso-$image:latest" "ghcr.io/logicplanes/kaeso-$image:0.2.0"
+   done
+   npm dist-tag add @logicplanes/kaeso-tokens@0.2.0 latest
+   npm dist-tag add @logicplanes/kaeso-ui@0.2.0 latest
+   ```
+
+3. Steckt der Fehler in einem Paket selbst, warnen Sie alle, die es haben: mit `npm deprecate` auf npm und mit `cargo yank` auf crates.io.
+
+Den Rest macht das nächste Release: Seine Notizen enthalten alles seit dem letzten veröffentlichten Release, und ein Schritt von Hand aus dem zurückgezogenen zählt weiter. Um öffentlich zu sagen, dass eine Version zurückgezogen wurde, geben Sie ihrem Tag ein GitHub-Release, das als Vorabversion markiert ist, mit einem Satz zum Grund und ohne Dateien. Sie gilt weiter als zurückgezogen.
 
 ## Websites verteilen
 
