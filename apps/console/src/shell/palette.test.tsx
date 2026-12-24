@@ -135,7 +135,7 @@ describe("the command palette", () => {
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
     const found = await screen.findByRole("option", { name: /north-batch/ });
     const list = screen.getByRole("listbox", { name: "Results" });
-    expect(within(list).getByText("Find (in the first 100 of each list)")).toBeInTheDocument();
+    expect(within(list).getByText("Find")).toBeInTheDocument();
     expect(within(list).getByRole("option", { name: /north-web/ })).toHaveTextContent("Key");
     expect(await within(list).findByRole("option", { name: /north-chat/ })).toHaveTextContent("Model");
     expect(within(list).getByRole("option", { name: /Grace Hopper/ })).toHaveTextContent("Member");
@@ -144,6 +144,33 @@ describe("the command palette", () => {
     await user.click(found);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/service-accounts`));
     expect(router.state.location.search).toMatchObject({ account: "sa_north" });
+  });
+
+  it("finds a key past the first page of keys", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/keys", ({ query }: { query: URLSearchParams }) =>
+      query.get("after") === "cur_2" ? paged([apiKey({ id: "key_late", name: "late-worker" })]) : paged([apiKey({ name: "north-web" })], "cur_2"),
+    );
+    const { user } = await renderApp(LIMITS);
+    await openPalette(user);
+    await user.type(screen.getByPlaceholderText(PLACEHOLDER), "late-w");
+    expect(await screen.findByRole("option", { name: /late-worker/ })).toHaveTextContent("Key");
+  });
+
+  it("gives every kind a place among many matches, and says how many there are", async () => {
+    signedIn({ projects: [project(), ...Array.from({ length: 30 }, (_, i) => project({ id: `proj_n${i}`, name: `north-${i}` }))] });
+    projectData({
+      keys: Array.from({ length: 30 }, (_, i) => apiKey({ id: `key_n${i}`, name: `north-key-${i}` })),
+      accounts: [serviceAccount({ id: "sa_north", name: "north-batch" })],
+    });
+    const { user } = await renderApp(LIMITS);
+    await openPalette(user);
+    await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
+    expect(await screen.findByText("Find (20 of 61; type more to narrow them down)")).toBeInTheDocument();
+    const found = within(screen.getByRole("listbox", { name: "Results" })).getAllByRole("option", { name: /north/ });
+    const of = (kind: string) => found.filter((o) => o.textContent.endsWith(kind)).length;
+    expect([of("Project"), of("Key"), of("Service account")]).toEqual([10, 9, 1]);
   });
 
   it("opens a pasted request id in the project's request log", async () => {
@@ -262,7 +289,7 @@ describe("the command palette", () => {
     await waitFor(() => expect(screen.queryByPlaceholderText(PLACEHOLDER)).not.toBeInTheDocument());
     const list = await openPalette(user);
     expect(screen.getByPlaceholderText(PLACEHOLDER)).toHaveValue("");
-    expect(within(list).queryByText("Find (in the first 100 of each list)")).not.toBeInTheDocument();
+    expect(within(list).queryByText("Find")).not.toBeInTheDocument();
     expect(within(list).queryByRole("option", { name: /north-web/ })).not.toBeInTheDocument();
   });
 

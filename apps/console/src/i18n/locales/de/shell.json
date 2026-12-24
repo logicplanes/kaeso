@@ -1,6 +1,7 @@
 {
   "shell.account": "Konto",
   "shell.allProjects": "Alle Projekte",
+  "shell.allProjectsCount": "Alle {count} Projekte",
   "shell.backToApp": "Zurück zur App",
   "shell.connection.retryNow": "Jetzt erneut versuchen",
   "shell.connection.retrying": "Gateway nicht erreichbar; neuer Versuch läuft",
@@ -65,7 +66,8 @@
   "shell.page.sources": "Quellen",
   "shell.palette.darkTheme": "Dunkles Design verwenden",
   "shell.palette.empty": "Keine Treffer. Versuchen Sie ein anderes Wort.",
-  "shell.palette.find": "Suchen (in den ersten 100 jeder Liste)",
+  "shell.palette.find": "Suchen",
+  "shell.palette.foundSome": "Suchen ({shown} von {total} Treffern; weitertippen grenzt ein)",
   "shell.palette.goTo": "Wechseln zu",
   "shell.palette.help": "Hilfe",
   "shell.palette.lightTheme": "Helles Design verwenden",

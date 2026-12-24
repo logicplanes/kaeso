@@ -2,7 +2,8 @@ import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { CommandPalette, icons, useTheme, type CommandGroup, type CommandItem } from "@logicplanes/kaeso-ui";
-import { keysPageQuery } from "~/api/queries/keys";
+import { formatNumber } from "@logicplanes/kaeso-ui/format";
+import { allKeysQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
@@ -70,6 +71,28 @@ export default function PaletteUI({
   );
 }
 
+const FOUND = 20;
+
+/** The matches of every list in turn, so a word that many projects share doesn't push every key and model out. */
+function fairly(lists: CommandItem[][]): { items: CommandItem[]; total: number } {
+  const total = lists.reduce((n, list) => n + list.length, 0);
+  let room = Math.min(FOUND, total);
+  const taken = lists.map(() => 0);
+  while (room > 0)
+    lists.forEach((list, i) => {
+      if (room > 0 && (taken[i] ?? 0) < list.length) {
+        taken[i] = (taken[i] ?? 0) + 1;
+        room -= 1;
+      }
+    });
+  return { items: lists.flatMap((list, i) => list.slice(0, taken[i])), total };
+}
+
+const foundLabel = (shown: number, total: number): string =>
+  shown < total
+    ? t("shell.palette.foundSome", "Find ({shown} of {total}; type more to narrow them down)", { shown, total: formatNumber(total) })
+    : t("shell.palette.find", "Find");
+
 // A request's id as the gateway gives it in `kaeso-request-id`: `req_` and 26 characters of
 // Kaeso's base32 alphabet.
 const REQUEST_ID = /^req_[0-9a-hjkmnp-tv-z]{26}$/;
@@ -82,7 +105,7 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
   const requestId = on && requestLogs && rights.has("logs.metadata.view") && REQUEST_ID.test(query.trim()) ? query.trim() : null;
   const named = useQuery({ ...projectQuery(org, project), enabled: !!requestId });
   const projects = useQuery({ ...orgProjectsQuery(org), enabled: on });
-  const keys = useQuery({ ...keysPageQuery(org, project, {}), enabled: on && rights.has("keys.all.view") });
+  const keys = useQuery({ ...allKeysQuery(org, project), enabled: on && rights.has("keys.all.view") });
   const models = useQuery({ ...catalogueQuery(org, project), enabled: on && rights.has("models.view") });
   const members = useQuery({ ...projectMembersQuery(org, project), enabled: on && rights.has("project.members.view") });
   const accounts = useQuery({ ...serviceAccountsQuery(org, project), enabled: on && rights.has("service_accounts.view") });
@@ -107,9 +130,9 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
         },
       ]
     : [];
-  const items: CommandItem[] = [
-    ...opened,
-    ...(projects.data ?? [])
+  const { items, total } = fairly([
+    opened,
+    (projects.data ?? [])
       .filter((p) => p.id !== project && has(p.name))
       .map((p) => ({
         id: `find:project:${p.id}`,
@@ -119,7 +142,7 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
         keywords: [query],
         onSelect: go(projectPath(org, p.id)),
       })),
-    ...(keys.data?.data ?? [])
+    (keys.data ?? [])
       .filter((k) => has(k.name, k.redacted))
       .map((k) => ({
         id: `find:key:${k.id}`,
@@ -129,7 +152,7 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
         keywords: [query],
         onSelect: go(`${base}/keys?key=${k.id}`),
       })),
-    ...(models.data ?? [])
+    (models.data ?? [])
       .filter((m) => has(m.model_id, m.effective.display_name))
       .map((m) => ({
         id: `find:model:${m.id}`,
@@ -139,7 +162,7 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
         keywords: [query],
         onSelect: go(`${base}/models?model=${m.id}`),
       })),
-    ...(members.data ?? [])
+    (members.data ?? [])
       .filter((m) => has(m.user.name, m.user.email))
       .map((m) => ({
         id: `find:member:${m.user.id}`,
@@ -149,7 +172,7 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
         keywords: [query],
         onSelect: go(`${base}/members?member=${m.user.id}`),
       })),
-    ...(accounts.data ?? [])
+    (accounts.data ?? [])
       .filter((a) => has(a.name))
       .map((a) => ({
         id: `find:sa:${a.id}`,
@@ -159,9 +182,9 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
         keywords: [query],
         onSelect: go(`${base}/service-accounts?account=${a.id}`),
       })),
-  ].slice(0, 20);
+  ]);
   return {
-    label: t("shell.palette.find", "Find (in the first 100 of each list)"),
+    label: foundLabel(items.length, total),
     items,
     loading: projects.isFetching || keys.isFetching || models.isFetching || members.isFetching || accounts.isFetching,
   };
@@ -182,8 +205,8 @@ function useOrgFindGroup(org: string, query: string, enabled: boolean, close: ()
     close();
     void navigate({ href });
   };
-  const items: CommandItem[] = [
-    ...(projects.data ?? [])
+  const { items, total } = fairly([
+    (projects.data ?? [])
       .filter((p) => has(p.name))
       .map((p) => ({
         id: `find:project:${p.id}`,
@@ -193,7 +216,7 @@ function useOrgFindGroup(org: string, query: string, enabled: boolean, close: ()
         keywords: [query],
         onSelect: go(projectPath(org, p.id)),
       })),
-    ...(members.data ?? [])
+    (members.data ?? [])
       .filter((m) => has(m.user.name, m.user.email))
       .map((m) => ({
         id: `find:org-member:${m.user.id}`,
@@ -203,7 +226,7 @@ function useOrgFindGroup(org: string, query: string, enabled: boolean, close: ()
         keywords: [query],
         onSelect: go(`/settings/orgs/${org}/members?member=${m.user.id}`),
       })),
-    ...(platformKeys.data ?? [])
+    (platformKeys.data ?? [])
       .filter((k) => has(k.name))
       .map((k) => ({
         id: `find:platform-key:${k.id}`,
@@ -213,7 +236,7 @@ function useOrgFindGroup(org: string, query: string, enabled: boolean, close: ()
         keywords: [query],
         onSelect: go(`/settings/orgs/${org}/platform-keys`),
       })),
-    ...(providerKeys.data ?? [])
+    (providerKeys.data ?? [])
       .filter((c) => has(c.name))
       .map((c) => ({
         id: `find:provider-key:${c.id}`,
@@ -223,9 +246,9 @@ function useOrgFindGroup(org: string, query: string, enabled: boolean, close: ()
         keywords: [query],
         onSelect: go(`/orgs/${org}/providers`),
       })),
-  ].slice(0, 20);
+  ]);
   return {
-    label: t("shell.palette.find", "Find (in the first 100 of each list)"),
+    label: foundLabel(items.length, total),
     items,
     loading: projects.isFetching || members.isFetching || platformKeys.isFetching || providerKeys.isFetching,
   };

@@ -6,26 +6,26 @@ order: 2
 
 The console is a static React app in `apps/console`, served on the gateway's domain. Its session cookie is therefore first-party and it needs no CORS; only web apps that call the model API from a browser need their origins in `KAESO_CORS_ALLOWED_ORIGINS`. The console keeps nothing but the HttpOnly cookie the gateway sets. Lists, filters, periods and open details live in the address, so links can be shared and the back button works.
 
-| Part | Where |
-| --- | --- |
-| Routes, loaders and pages | `src/routes`, `src/features` |
-| The Platform API client, typed from `openapi.json`, and its queries | `src/api` |
-| Session, rights and route guards | `src/auth` |
-| The app frame, sidebar, command palette and shortcuts | `src/shell` |
-| Console-only compositions of library parts | `src/kaeso` |
-| The languages and their catalogs | `src/i18n` |
-| Money, periods, labels and other values as the console writes them | `src/format` |
-| Generators, the stacks, sample data, the translation check, budgets and licenses | `scripts` |
-| The lint rules for layout-only classes and translated text | `eslint` |
-| The end-to-end suite | `e2e` |
-| The development stack's mock provider, identity provider, releases and master key | `stack` |
+| Part                                                                              | Where                        |
+| --------------------------------------------------------------------------------- | ---------------------------- |
+| Routes, loaders and pages                                                         | `src/routes`, `src/features` |
+| The Platform API client, typed from `openapi.json`, and its queries               | `src/api`                    |
+| Session, rights and route guards                                                  | `src/auth`                   |
+| The app frame, sidebar, command palette and shortcuts                             | `src/shell`                  |
+| Console-only compositions of library parts                                        | `src/kaeso`                  |
+| The languages and their catalogs                                                  | `src/i18n`                   |
+| Money, periods, labels and other values as the console writes them                | `src/format`                 |
+| Generators, the stacks, sample data, the translation check, budgets and licenses  | `scripts`                    |
+| The lint rules for layout-only classes and translated text                        | `eslint`                     |
+| The end-to-end suite                                                              | `e2e`                        |
+| The development stack's mock provider, identity provider, releases and master key | `stack`                      |
 
 ## Rules
 
 - **Only the Platform API**, and every call through the client in `src/api`. Nothing the API can't do is shown, and nothing is faked.
 - **Rights come from the API, never guessed.** Organization rights come from `auth/session`, project rights from `GET …/projects/{project}/my-rights`, and each right's name, description, category and needs from `GET orgs/{org}/rights`. A `403` is final: an area a person can't see is hidden, and so is every action they have no right to. A setting they can read but not change stays visible and locked, with the right's name and who can give it (`useNeedsRight`). **View as** shows an administrator the console with another member's or a role's rights; the client refuses every change while it is on.
 - **Providers come from the API too.** Each provider's name, key page, key prefix and formats come from `GET orgs/{org}/providers`, which the organization's route loads once and keeps for an hour. The console names no provider in its code, so a provider the gateway adds appears without a new console. An id the gateway no longer lists, such as in old logs, shows as the id with a capital first letter.
-- **No secrets in the browser.** The console never reads the session cookie, and it shows key secrets once and never stores them. `localStorage` holds only the last organization and project, recently opened items, the theme, the language, the sidebar's width and state, the request log's columns, the playground's unsent prompts and the release whose banner was closed. `sessionStorage` holds an invitation's token, or an agent's request for access, only while the person signs in to answer it. Other tokens from links, and the secrets a mutation returns, stay in memory and are dropped once used or once their dialog closes.
+- **No secrets in the browser.** The console never reads the session cookie, and it shows key secrets once and never stores them. `localStorage` holds only the last organization and project, recently opened items, the theme, the language, the sidebar's width and state and how many rows its projects took, the request log's columns, the playground's unsent prompts and the release whose banner was closed. `sessionStorage` holds an invitation's token, or an agent's request for access, only while the person signs in to answer it. Other tokens from links, and the secrets a mutation returns, stay in memory and are dropped once used or once their dialog closes.
 - **Dialogs open fresh.** Everything a dialog keeps lives in a component that mounts anew on every open: inside a `DialogScope`, or rendered only while the dialog is open. That includes fields, the step, a result or a secret shown once. A sheet for one row never shows another row's data.
 - **Tokens in links travel in the fragment.** The console reads `location.hash` once, calls the API, and replaces the address without it.
 - **Every visible element comes from `@logicplanes/kaeso-ui`**, and `className` holds layout only: margin, width, grid, flex, gap and position. `pnpm lint` enforces it with the rules in `apps/console/eslint/kaeso.js`.

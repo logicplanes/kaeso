@@ -6,6 +6,7 @@ describe("forgetting a person's data", () => {
   it("removes what they did in this browser and keeps the device's settings", () => {
     const local = {
       "kaeso:recent": "[]",
+      "kaeso:sidebar-projects": "11",
       "kaeso:last": JSON.stringify({ org: "org_northwind" }),
       [playgroundDraftKey("proj_checkout")]: "Summarise order 4471",
       [playgroundDraftKey("proj_search")]: "Rank these results",

@@ -16,12 +16,14 @@ import {
 import { notifications } from "~/test/fixtures/org";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { queryClient } from "~/query";
 import { setViewAs } from "~/auth/view-as";
 import { atFixtureTime } from "~/test/clock";
 import { expectDisabledBecause } from "~/test/disabled";
 
 atFixtureTime();
 
+const projectsGroup = async () => (await screen.findByRole("button", { name: "Projects" })).parentElement as HTMLElement;
 const sidebar = () => screen.getByRole("navigation", { name: "Console" });
 
 describe("the sidebar in a project", () => {
@@ -201,6 +203,30 @@ describe("the sidebar in an organization", () => {
     const nav = await screen.findByRole("navigation", { name: "Console" });
     expect(await within(nav).findByRole("link", { name: "Late project" })).toHaveAttribute("href", `/orgs/${ORG}/projects/proj_late`);
     expect(within(nav).getByRole("link", { name: "Checkout assistant" })).toBeInTheDocument();
+  });
+
+  it("lists the first of very many projects and a way to all of them, so Administration stays near", async () => {
+    signedIn({ projects: Array.from({ length: 1200 }, (_, i) => project({ id: `proj_${i}`, name: `Team ${9999 - i}` })) });
+    await renderApp(`/orgs/${ORG}`);
+    const group = await projectsGroup();
+    expect(await within(group).findByRole("link", { name: "All 1,200 projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    const shown = within(group).getAllByRole("link", { name: /^Team/ });
+    expect(shown).toHaveLength(10);
+    expect(shown[0]).toHaveTextContent("Team 8800");
+    expect(window.localStorage.getItem("kaeso:sidebar-projects")).toBe("11");
+  });
+
+  it("holds the rows the projects took last time while they load, so nothing below them moves", async () => {
+    signedIn({ projects: Array.from({ length: 6 }, (_, i) => project({ id: `proj_${i}`, name: `Team ${i}` })) });
+    const first = await renderApp(`/settings/orgs/${ORG}/general`);
+    await act(() => first.router.navigate({ to: "/orgs/$org", params: { org: ORG } }));
+    await screen.findByRole("link", { name: "Team 5" });
+    first.unmount();
+    queryClient.clear();
+    on("GET", "orgs/:org/projects", () => new Promise(() => {}));
+    await renderApp(`/orgs/${ORG}`);
+    const group = await projectsGroup();
+    expect(within(group).getByRole("status").children).toHaveLength(6);
   });
 
   it("opens the command palette from the search button", async () => {

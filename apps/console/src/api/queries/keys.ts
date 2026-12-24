@@ -18,18 +18,6 @@ export function keyFilter({ owner, archived }: { owner?: string | undefined; arc
   };
 }
 
-export const keysPageQuery = (org: string, project: string, filter: KeyFilter = {}) =>
-  queryOptions({
-    queryKey: ["orgs", org, "projects", project, "keys", filter],
-    staleTime: fresh.moving,
-    queryFn: async () =>
-      data(
-        await api.GET("/platform/v1/orgs/{org}/projects/{project}/keys", {
-          params: { path: { org, project }, query: { ...filter, limit: 100 } },
-        }),
-      ),
-  });
-
 const unarchivedKeys = (keys: KeyView[]): KeyView[] => keys.filter((k) => k.state !== "archived");
 
 export const allKeysQuery = (org: string, project: string, { include_archived, ...owner }: KeyFilter = {}) =>

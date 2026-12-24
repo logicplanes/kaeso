@@ -1,6 +1,7 @@
 import { readStoredJson, writeStored } from "~/storage";
 
 export const LAST_PLACE_KEY = "kaeso:last";
+export const PROJECT_ROWS_KEY = "kaeso:sidebar-projects";
 
 export interface LastPlace {
   org: string;

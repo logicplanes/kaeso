@@ -6,26 +6,26 @@ order: 2
 
 Die Konsole ist eine statische React-App in `apps/console`, ausgeliefert unter der Domain des Gateways. Ihr Sitzungscookie ist deshalb ein First-Party-Cookie, und sie braucht kein CORS; nur Web-Apps, die die Modell-API aus einem Browser aufrufen, brauchen ihre Origins in `KAESO_CORS_ALLOWED_ORIGINS`. Die Konsole hält nichts außer dem HttpOnly-Cookie, das das Gateway setzt. Listen, Filter, Zeiträume und geöffnete Details stehen in der Adresse, sodass sich Links teilen lassen und die Zurück-Taste funktioniert.
 
-| Teil | Wo |
-| --- | --- |
-| Routen, Loader und Seiten | `src/routes`, `src/features` |
-| Der Client der Platform API, typisiert aus `openapi.json`, und seine Abfragen | `src/api` |
-| Sitzung, Rechte und Routen-Guards | `src/auth` |
-| Der App-Rahmen, die Seitenleiste, die Befehlspalette und die Tastenkürzel | `src/shell` |
-| Zusammenstellungen aus Bibliotheksteilen, die nur die Konsole braucht | `src/kaeso` |
-| Die Sprachen und ihre Kataloge | `src/i18n` |
-| Geldbeträge, Zeiträume, Beschriftungen und andere Werte, wie die Konsole sie schreibt | `src/format` |
-| Generatoren, die Stacks, Beispieldaten, die Übersetzungsprüfung, Budgets und Lizenzen | `scripts` |
-| Die Lint-Regeln für reine Layout-Klassen und übersetzten Text | `eslint` |
-| Die End-to-End-Suite | `e2e` |
-| Mock-Anbieter, Identitätsanbieter, Releases und Hauptschlüssel des Entwicklungs-Stacks | `stack` |
+| Teil                                                                                   | Wo                           |
+| -------------------------------------------------------------------------------------- | ---------------------------- |
+| Routen, Loader und Seiten                                                              | `src/routes`, `src/features` |
+| Der Client der Platform API, typisiert aus `openapi.json`, und seine Abfragen          | `src/api`                    |
+| Sitzung, Rechte und Routen-Guards                                                      | `src/auth`                   |
+| Der App-Rahmen, die Seitenleiste, die Befehlspalette und die Tastenkürzel              | `src/shell`                  |
+| Zusammenstellungen aus Bibliotheksteilen, die nur die Konsole braucht                  | `src/kaeso`                  |
+| Die Sprachen und ihre Kataloge                                                         | `src/i18n`                   |
+| Geldbeträge, Zeiträume, Beschriftungen und andere Werte, wie die Konsole sie schreibt  | `src/format`                 |
+| Generatoren, die Stacks, Beispieldaten, die Übersetzungsprüfung, Budgets und Lizenzen  | `scripts`                    |
+| Die Lint-Regeln für reine Layout-Klassen und übersetzten Text                          | `eslint`                     |
+| Die End-to-End-Suite                                                                   | `e2e`                        |
+| Mock-Anbieter, Identitätsanbieter, Releases und Hauptschlüssel des Entwicklungs-Stacks | `stack`                      |
 
 ## Regeln
 
 - **Nur die Platform API**, und jeder Aufruf über den Client in `src/api`. Was die API nicht kann, wird nicht gezeigt, und nichts wird vorgetäuscht.
 - **Rechte kommen von der API, nie geraten.** Organisationsrechte kommen aus `auth/session`, Projektrechte aus `GET …/projects/{project}/my-rights` und Name, Beschreibung, Kategorie und Voraussetzungen jedes Rechts aus `GET orgs/{org}/rights`. Ein `403` ist endgültig: Ein Bereich, den jemand nicht sehen darf, ist ausgeblendet, ebenso jede Aktion, für die das Recht fehlt. Eine Einstellung, die jemand lesen, aber nicht ändern darf, bleibt sichtbar und gesperrt, mit dem Namen des Rechts und dem Hinweis, wer es vergeben kann (`useNeedsRight`). **Ansehen als** zeigt Administratoren die Konsole mit den Rechten eines anderen Mitglieds oder einer Rolle; solange es aktiv ist, lehnt der Client jede Änderung ab.
 - **Auch Anbieter kommen von der API.** Name, Schlüsselseite, Schlüsselpräfix und Formate jedes Anbieters kommen aus `GET orgs/{org}/providers`, das die Route der Organisation einmal lädt und eine Stunde lang behält. Die Konsole nennt keinen Anbieter in ihrem Code, also erscheint ein Anbieter, den das Gateway hinzufügt, ohne neue Konsole. Eine ID, die das Gateway nicht mehr listet, etwa in alten Protokollen, erscheint als die ID mit großem Anfangsbuchstaben.
-- **Keine Geheimnisse im Browser.** Die Konsole liest das Sitzungscookie nie, und sie zeigt Geheimnisse von Schlüsseln einmal und speichert sie nie. `localStorage` enthält nur die letzte Organisation und das letzte Projekt, zuletzt geöffnete Einträge, das Theme, die Sprache, Breite und Zustand der Seitenleiste, die Spalten der Anfrageprotokolle, die noch nicht gesendeten Prompts des Playgrounds und die Version, deren Banner geschlossen wurde. `sessionStorage` enthält das Token einer Einladung oder der Zugriffsanfrage eines Agenten nur, während sich die Person anmeldet, um darauf zu antworten. Andere Tokens aus Links und die Geheimnisse, die eine Mutation zurückgibt, bleiben im Speicher und werden verworfen, sobald sie verwendet sind oder ihr Dialog geschlossen ist.
+- **Keine Geheimnisse im Browser.** Die Konsole liest das Sitzungscookie nie, und sie zeigt Geheimnisse von Schlüsseln einmal und speichert sie nie. `localStorage` enthält nur die letzte Organisation und das letzte Projekt, zuletzt geöffnete Einträge, das Theme, die Sprache, Breite und Zustand der Seitenleiste und die Zahl der Zeilen ihrer Projekte, die Spalten der Anfrageprotokolle, die noch nicht gesendeten Prompts des Playgrounds und die Version, deren Banner geschlossen wurde. `sessionStorage` enthält das Token einer Einladung oder der Zugriffsanfrage eines Agenten nur, während sich die Person anmeldet, um darauf zu antworten. Andere Tokens aus Links und die Geheimnisse, die eine Mutation zurückgibt, bleiben im Speicher und werden verworfen, sobald sie verwendet sind oder ihr Dialog geschlossen ist.
 - **Dialoge öffnen frisch.** Alles, was ein Dialog hält, lebt in einer Komponente, die bei jedem Öffnen neu eingehängt wird: in einem `DialogScope` oder nur gerendert, solange der Dialog offen ist. Dazu gehören Felder, der Schritt, ein Ergebnis oder ein einmal gezeigtes Geheimnis. Ein Sheet für eine Zeile zeigt nie die Daten einer anderen.
 - **Tokens in Links stehen im Fragment.** Die Konsole liest `location.hash` einmal, ruft die API auf und ersetzt die Adresse durch eine ohne Fragment.
 - **Jedes sichtbare Element stammt aus `@logicplanes/kaeso-ui`**, und `className` enthält nur Layout: Margin, Breite, Grid, Flex, Gap und Position. `pnpm lint` setzt das mit den Regeln in `apps/console/eslint/kaeso.js` durch.

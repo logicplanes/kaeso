@@ -267,10 +267,13 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   };
   const [active, setActive] = useState(initialActive);
   const signature = useMemo(() => `${query.trim()}\u0000${options.map((o) => o.item.value).join("\u0000")}`, [options, query]);
-  const [shownFor, setShownFor] = useState(signature);
-  if (shownFor !== signature) {
-    setShownFor(signature);
-    setActive(query.trim() ? firstEnabled(0, 1) : initialActive());
+  const [shownFor, setShownFor] = useState({ signature, query, options });
+  if (shownFor.signature !== signature) {
+    setShownFor({ signature, query, options });
+    // Results that arrive for the same search leave the highlight on the option someone moved it to.
+    const moved = shownFor.query === query && active > 0 ? shownFor.options[active]?.item.value : undefined;
+    const still = moved === undefined ? -1 : options.findIndex((o) => o.item.value === moved && !o.item.disabled);
+    setActive(still >= 0 ? still : query.trim() ? firstEnabled(0, 1) : initialActive());
   }
   const activeRef = useRef(active);
   activeRef.current = active;
