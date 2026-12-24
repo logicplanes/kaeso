@@ -705,7 +705,7 @@ async fn rejections_are_json_errors_that_name_the_parameter() {
             status: invalid,
             kind: "invalid_request",
             param: Some("actor"),
-            message: "`actor` must be an id starting with `usr_`.",
+            message: "`actor` must be the id of a user, an API key or a platform key.",
         },
         Rejection {
             req: get(format!("/orgs/{org}/audit-log?actor=usr_x"), c),

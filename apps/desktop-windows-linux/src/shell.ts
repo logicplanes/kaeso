@@ -7,6 +7,7 @@ export const shell: Shell = {
   checkAddress: (text) => invoke("check_address", { text }),
   addInstance: (address) => invoke("add_instance", { address }),
   openInstance: (id) => invoke("open_instance", { id }),
+  retryInstance: (id) => invoke("retry_instance", { id }),
   renameInstance: (id, name) => invoke("rename_instance", { id, name }),
   removeInstance: (id) => invoke("remove_instance", { id }),
   moveInstance: (id, to) => invoke("move_instance", { id, to }),

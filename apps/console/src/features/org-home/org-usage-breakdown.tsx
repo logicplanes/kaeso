@@ -18,6 +18,9 @@ import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv } from "~/kaeso/u
 import { useOrgMoney } from "~/kaeso/org-money";
 import { columnWidth } from "~/format/text-width";
 import { GroupBy } from "~/kaeso/group-by";
+import { BreakdownLead, breakdownMetrics } from "~/kaeso/overview/breakdown-lead";
+import type { Overview } from "~/kaeso/overview/data";
+import type { MetricId } from "~/kaeso/overview/metrics";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { t } from "~/i18n";
 
@@ -47,6 +50,8 @@ const NUMBER_WIDTH = 88;
 const VALUE_MAX = 168;
 
 export function OrgUsageBreakdown({
+  o,
+  initial,
   org,
   from,
   to,
@@ -56,6 +61,9 @@ export function OrgUsageBreakdown({
   showCost,
   ready = true,
 }: {
+  o: Overview;
+  /** The metric the address names. */
+  initial?: MetricId | undefined;
   org: string;
   from: string;
   to: string;
@@ -92,7 +100,10 @@ export function OrgUsageBreakdown({
     (by === "member" && (members.isLoading || accounts.isLoading)) ||
     (by === "billed_to" && keys.isLoading);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const rows = sortUsage(loading ? [] : [...(usage.data ?? [])].sort((a, b) => b.requests - a.requests || a.key.localeCompare(b.key)), sorting);
+  const [picked, setMetric] = useState<MetricId>(initial ?? "requests");
+  const metric = breakdownMetrics(o).includes(picked) ? picked : "requests";
+  const ranked = loading ? [] : [...(usage.data ?? [])].sort((a, b) => b.requests - a.requests || a.key.localeCompare(b.key));
+  const rows = sortUsage(sortUsage(ranked, [{ id: metric, desc: true }]), sorting);
   // A row as text, for the download.
   const labelText = (r: UsageRow): string => {
     if (by === "project") return projects?.find((x) => x.id === r.key)?.name ?? r.key;
@@ -179,6 +190,23 @@ export function OrgUsageBreakdown({
     );
   };
 
+  // One line, as the ranking's rows are; the table under it has room for a second.
+  const rankLabel = (r: UsageRow) => {
+    if (by === "model") return label(r);
+    const project = by === "project" ? projects?.find((p) => p.id === r.key) : undefined;
+    const paid = by === "billed_to" ? paidBy(r.key) : undefined;
+    const member = by === "member" ? members.data?.find((m) => `user:${m.user.id}` === r.key)?.user : undefined;
+    return (
+      <>
+        {project && <ProjectPicture org={org} project={project} />}
+        {paid && <ProviderBadge provider={paid.provider} name={providers.name(paid.provider)} />}
+        {member && <Avatar name={member.name} size={20} decorative {...(member.avatar_url ? { src: member.avatar_url } : {})} />}
+        <span className="min-w-0 truncate">{labelText(r)}</span>
+      </>
+    );
+  };
+  const projectHref = (r: UsageRow) => (projects?.some((p) => p.id === r.key) ? projectPath(org, r.key) : undefined);
+
   const columns = [
     col.custom(
       { id: "key", header: heading(by), size: LABEL_WIDTH, minWidth: phone ? PHONE_NAME_MIN_WIDTH : LABEL_MIN_WIDTH, priority: 1, grow: true },
@@ -252,44 +280,61 @@ export function OrgUsageBreakdown({
     );
 
   return (
-    <Section
-      title={t("orgHome.breakdown", "Breakdown")}
-      description={
-        showCost
-          ? t("orgHome.breakdownHintCost", "Requests, errors, tokens and cost in the period")
-          : t("orgHome.breakdownHint", "Requests, errors and tokens in the period")
-      }
-      actions={
-        <span className="flex max-w-full min-w-0 flex-wrap items-center gap-8">
-          <GroupBy label={t("orgHome.groupBy", "Group by")} value={by} onChange={onByChange} options={options()} />
+    <>
+      <div className="mb-12 flex min-w-0">
+        <GroupBy label={t("orgHome.groupBy", "Group by")} value={by} onChange={onByChange} options={options()} />
+      </div>
+      <BreakdownLead
+        o={o}
+        by={by}
+        metric={metric}
+        onMetric={setMetric}
+        rows={{
+          data: ranked,
+          label: rankLabel,
+          href: by === "project" ? projectHref : undefined,
+          loading,
+          failed: usage.isError,
+          onRetry: () => void usage.refetch(),
+        }}
+      />
+      <Section
+        title={t("orgHome.breakdown", "Breakdown")}
+        description={
+          showCost
+            ? t("orgHome.breakdownHintCost", "Requests, errors, tokens and cost in the period")
+            : t("orgHome.breakdownHint", "Requests, errors and tokens in the period")
+        }
+        actions={
           <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={rows.length === 0} onClick={download}>
             {t("orgHome.downloadCsv", "Download CSV")}
           </Button>
-        </span>
-      }
-    >
-      <DataTable
-        aria-label={t("orgHome.usageBreakdown", "Usage breakdown")}
-        data={rows}
-        columns={columns}
-        getRowId={(r) => r.key}
-        sorting={sorting}
-        onSortingChange={setSorting}
-        manualSorting
-        // The whole row opens the project, so a phone gets a row-high target instead of the name's line.
-        {...(by === "project"
-          ? {
-              onRowClick: (r: UsageRow) => {
-                if (projects?.some((p) => p.id === r.key)) void navigate({ href: projectPath(org, r.key) });
-              },
-            }
-          : {})}
-        loading={loading}
-        error={usage.isError}
-        onRetry={() => void usage.refetch()}
-        empty={<Empty size="compact" title={t("orgHome.noRequests", "No requests in this period")} />}
-      />
-    </Section>
+        }
+      >
+        <DataTable
+          aria-label={t("orgHome.usageBreakdown", "Usage breakdown")}
+          data={rows}
+          columns={columns}
+          getRowId={(r) => r.key}
+          sorting={sorting}
+          onSortingChange={setSorting}
+          manualSorting
+          // The whole row opens the project, so a phone gets a row-high target instead of the name's line.
+          {...(by === "project"
+            ? {
+                onRowClick: (r: UsageRow) => {
+                  const href = projectHref(r);
+                  if (href) void navigate({ href });
+                },
+              }
+            : {})}
+          loading={loading}
+          error={usage.isError}
+          onRetry={() => void usage.refetch()}
+          empty={<Empty size="compact" title={t("orgHome.noRequests", "No requests in this period")} />}
+        />
+      </Section>
+    </>
   );
 }
 

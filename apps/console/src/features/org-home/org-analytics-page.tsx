@@ -81,6 +81,8 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
           ) : view === "breakdown" ? (
             <Suspense fallback={null}>
               <OrgUsageBreakdown
+                o={o}
+                {...(search.metric ? { initial: search.metric } : {})}
                 org={org}
                 from={o.from}
                 to={o.to}

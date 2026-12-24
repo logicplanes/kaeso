@@ -10,6 +10,7 @@
     "allow-check-address",
     "allow-add-instance",
     "allow-open-instance",
+    "allow-retry-instance",
     "allow-rename-instance",
     "allow-remove-instance",
     "allow-move-instance",
