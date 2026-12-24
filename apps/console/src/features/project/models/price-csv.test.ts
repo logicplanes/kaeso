@@ -102,6 +102,13 @@ describe("price list files", () => {
     expect(parsePricesCsv(dollars, NOW, known).sets[0]?.prices).toEqual({ input_price: "2.00", output_price: "8", currency: "USD" });
   });
 
+  it("leave a provider's own percentage alone when the file repeats it, and take a new one", () => {
+    const known = [row({ model_id: null, current: version({ model_id: null, percent: "90" }) })];
+    const exported = pricesCsv(known);
+    expect(parsePricesCsv(exported, NOW, known)).toEqual({ sets: [], lines: [], unchanged: 1, problem: null });
+    expect(parsePricesCsv(exported.replace(",90,", ",85,"), NOW, known).sets).toEqual([{ provider: "openai", percent: "85" }]);
+  });
+
   it("name a line by its place in the file, past empty lines and line breaks in quotes", () => {
     const text = 'provider,model_id,percent,note\n\nopenai,gpt-4o,80,"two\nlines"\n\nopenai,gpt-4o-mini,eighty,\n';
     expect(parsePricesCsv(text, NOW).problem).toEqual({ line: 6, message: "`percent` is eighty; write a number such as 80." });
