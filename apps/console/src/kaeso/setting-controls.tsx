@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode }
 import { Button, CopyButton, Field, SettingsGroup, SettingsRow, Text } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { common } from "~/i18n/common";
+import { CodeText } from "./code-text";
 
 /** What a field holds until it is saved: what someone typed, and until then the setting itself, also when it changes elsewhere. */
 export function useDraft(saved: string) {
@@ -57,7 +58,7 @@ export function SavedField({
     else if (e.key === "Escape") onReset();
   };
   return (
-    <Field error={error}>
+    <Field error={error ? <CodeText text={error} /> : undefined}>
       <div ref={box} role="presentation" className="flex w-full min-w-0 items-center gap-8 sm:flex-row-reverse" onKeyDown={onKeyDown}>
         <div className={`min-w-0 flex-1 sm:flex-none ${number ? "sm:w-160" : "sm:w-240"}`}>{children}</div>
         {shown && (

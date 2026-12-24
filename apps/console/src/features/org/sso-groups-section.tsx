@@ -11,6 +11,7 @@ import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { rolesOfScope, useRoles } from "~/kaeso/roles";
+import { CodeText } from "~/kaeso/code-text";
 import { refusal } from "~/kaeso/setting-controls";
 import { useUnsaved } from "~/kaeso/unsaved";
 import { toast } from "~/shell/toast";
@@ -78,6 +79,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
   });
   const refused = JSON.stringify(save.variables) === JSON.stringify(settings) ? refusal(save.error) : undefined;
   const field = refused && isApiError(save.error) ? save.error.param : undefined;
+  const why = refused ? <CodeText text={refused} /> : undefined;
   const unsaved = useUnsaved(changed);
   const edit = (i: number, rule: Rule) => setRules(rules.map((r, j) => (j === i ? rule : r)));
   const editProject = (i: number, rule: Rule, k: number, change: Partial<GroupRuleProject>) =>
@@ -94,7 +96,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
           title={t("org.ssoGroups.claim", "Groups claim")}
           control={
             <div className="sm:w-240">
-              <Field error={field === "claim" ? refused : undefined}>
+              <Field error={field === "claim" ? why : undefined}>
                 <Input
                   size="sm"
                   aria-label={t("org.ssoGroups.claim", "Groups claim")}
@@ -110,7 +112,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
           title={t("org.ssoGroups.scopes", "Extra scopes")}
           control={
             <div className="sm:w-240">
-              <Field error={field === "scopes" ? refused : undefined}>
+              <Field error={field === "scopes" ? why : undefined}>
                 <Input
                   size="sm"
                   aria-label={t("org.ssoGroups.scopes", "Extra scopes")}
@@ -259,7 +261,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
         ))}
         {refused && field !== "claim" && field !== "scopes" && (
           <Text variant="small" tone="danger" role="alert">
-            {refused}
+            {why}
           </Text>
         )}
         {canManage && (
