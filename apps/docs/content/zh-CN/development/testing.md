@@ -349,7 +349,7 @@ cargo +nightly fuzz run decode_openai_chat \
   -- -max_total_time=600 -rss_limit_mb=2048 -max_len=65536
 ```
 
-**Fuzz** 工作流每晚让每个目标运行 10 分钟；每个修改 KPP、`crates/kaeso-mcp` 或 `fuzz/` 的拉取请求，则由四个作业分担各目标，让每个目标运行 30 秒。出现崩溃时它会失败，并把输入保存为制品：夜间为 `fuzz-crash-<target>`，拉取请求中为 `fuzz-crash-<shard>`。崩溃会写入 `fuzz/artifacts/<target>/`。用 `cargo +nightly fuzz run <target> <file>` 复现它，把它变成编解码器中的回归测试，然后修复编解码器。
+**Fuzz** 工作流每晚让每个目标运行 10 分钟；每个修改 KPP、`crates/kaeso-mcp` 或 `fuzz/` 的拉取请求，则由两个作业分担各目标，让每个目标运行 30 秒。出现崩溃时它会失败，并把输入保存为制品：夜间为 `fuzz-crash-<target>`，拉取请求中为 `fuzz-crash-<shard>`。崩溃会写入 `fuzz/artifacts/<target>/`。用 `cargo +nightly fuzz run <target> <file>` 复现它，把它变成编解码器中的回归测试，然后修复编解码器。
 
 ## Mac 版应用
 
@@ -382,7 +382,7 @@ pnpm --filter kaeso-desktop test
 
 ## 持续集成
 
-CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 时运行，也在 Release 工作流中运行，后者在打标签之前运行全部作业。在拉取请求和合并组上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像和安装测试）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。GitHub 能提供的 Mac 很少，因此在 Mac 上运行的作业只在其测试的内容有改动时运行：Mac 版应用的作业在 `apps/desktop` 有改动时运行，`kaeso` 命令的作业在该命令、构建它所用的 crate 或打包它的脚本有改动时运行。两者在其所在的工作流有改动时也会运行。在 `dev` 上和发布中，每个作业都会运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求或 `dev` 的新推送会取消之前的运行，因此 `dev` 只为最新提交运行全部作业。
+CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 时运行，也在 Release 工作流中运行，后者在打标签之前运行全部作业。在拉取请求和合并组上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。网关的测试、镜像、安装测试和 Kubernetes 测试在构建网关所用的 crate 有改动时运行，只改动 `kaeso` 命令专用的 crate 时不运行；已发布的 crate 有各自的作业。如果某个文件会被另一部分的测试读取，例如控制台的错误文本，它也属于那一部分的领域；`scripts/ci-jobs.test.mjs` 列出了这些文件。GitHub 能提供的 Mac 很少，因此在 Mac 上运行的作业只在其测试的内容有改动时运行：Mac 版应用的作业在 `apps/desktop` 有改动时运行，`kaeso` 命令的作业在该命令、构建它所用的 crate 或打包它的脚本有改动时运行。两者在其所在的工作流有改动时也会运行。搭载 Apple 处理器的 Mac 最为稀缺，作业可能要等上几个小时，因此在拉取请求中，只有对 Mac 版应用的改动才会占用它：`kaeso` 命令在 Intel Mac 上构建、安装和升级；依赖、构建或打包有改动时，那里还会为 Apple 处理器编译它。在 `dev` 上由 **Arm Macs** 使用这些 Mac，因此那里的 CI 无需等待。其他每个作业都会在 `dev` 上运行，只有为该命令的压缩包写出校验和与清单的作业除外，因为它需要全部压缩包。在发布中，每个作业都在 **Tag** 之前运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求的新推送会取消之前的运行。`dev` 上的运行会一直执行到结束，期间到来的推送中最新的一个随后运行，因此 `dev` 总有某个提交经过完整测试。
 
 唯一必需的检查是 **CI**。当 **Changes** 和 **Repository checks** 通过，且其他每个作业都通过或被跳过时，它才通过。指向 `dev` 的拉取请求在它变绿之前无法合并（[合并](contributing.md#合并)）。
 
@@ -391,22 +391,22 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | Changes | 判断拉取请求改动了哪些领域 |
 | Repository checks | 注释中没有 `TODO`、`FIXME`、`XXX` 或 `HACK` 备注，Markdown 代码块中没有注释；工作流有改动时运行 `actionlint` 和 `zizmor`；`deploy/` 有改动时对两个 Compose 文件运行 `docker compose config` |
 | Rust checks | 对工作区和 `fuzz/` 运行 `cargo fmt` 和 `cargo clippy`，对模糊测试目标运行 `cargo check`，然后执行 PostgreSQL 迁移并运行 `cargo sqlx prepare --workspace --check` |
-| Test KPP | `cargo coverage-kpp` 以及 `kaeso-kpp` 和 `kaeso-codecs` 的文档测试 |
-| Test CLI | 在 macOS（Intel Mac）和 Windows 上运行 `cargo test -p kaeso-cli`；Linux 上随网关的测试一起运行 |
+| Test KPP | `cargo coverage-kpp` 以及 `kaeso-kpp` 和 `kaeso-codecs` 的文档测试，在其中之一有改动时运行 |
+| Test CLI | 在 macOS（Intel Mac）和 Windows 上运行 `cargo test -p kaeso-cli`；Linux 上随网关的测试一起运行，网关没有改动时则在 **Repository tooling** 中运行 |
 | Minimum Rust version | 用各自的 `rust-version` 对每个 KPP crate 运行 `cargo check` 和 `cargo test` |
-| Test gateway | 在开发栈上运行 `cargo coverage-gateway`，分为四个分片，另一个作业合并它们的行覆盖率，并按该别名的阈值检查 |
-| Repository tooling | `node scripts/version.mjs check` 和 `cargo test -p xtask -p kpp-conformance` |
-| Rust dependencies | 用工作区和 KPP 的政策运行 `cargo deny check` |
+| Test gateway | 在开发栈上运行 `cargo coverage-gateway`，分为两个分片，另一个作业合并它们的行覆盖率，并按该别名的阈值检查 |
+| Repository tooling | `node scripts/version.mjs check`、CI 各领域和发布工作流的测试，以及 `cargo test -p xtask -p kpp-conformance`；**Test gateway** 不运行时，还会运行 `kaeso` 命令、支持的服务商页面以及邮件中权限名称的测试，它们会读取文档和控制台 |
+| Rust dependencies | 用工作区和 KPP 的政策运行 `cargo deny check`，在某个 `Cargo.toml`、`Cargo.lock` 或政策有改动时运行 |
 | Advisories | `osv-scanner scan source --recursive .`：用 [OSV](https://osv.dev) 数据库检查每个锁文件（`Cargo.lock`、`fuzz/Cargo.lock`、Windows 和 Linux 版应用的 `Cargo.lock`、`pnpm-lock.yaml`、每个 `requirements.txt`，以及构建镜像中 Caddy 所用的 `go.mod`），覆盖所有严重级别。该数据库收录 GitHub、RustSec、PyPA 和 Go 的安全公告。在拉取请求中，只有锁文件或 `osv-scanner.toml` 改动时才运行 |
 | Published crates | 为 `kaeso-kpp` 和 `kaeso-codecs` 运行 `cargo publish --dry-run` 和把警告视为错误的 `cargo doc`，并运行 `cargo semver-checks`：对照最近发布的版本检查是否适合次版本发布；在拉取请求中对照其基础提交检查是否适合补丁发布，除非它带有 `breaking` 标签 |
-| Fuzz runs | KPP、`crates/kaeso-mcp` 或 `fuzz/` 有变化时，在四个作业中以每个目标 30 秒运行 **Fuzz** 工作流；推送到 `dev` 时不运行，由夜间运行覆盖 |
+| Fuzz runs | KPP、`crates/kaeso-mcp` 或 `fuzz/` 有变化时，在两个作业中以每个目标 30 秒运行 **Fuzz** 工作流；推送到 `dev` 时不运行，由夜间运行覆盖 |
 | SDK conformance | `pytest -q e2e/conformance` |
 | SDK end-to-end and OpenAPI document | 构建一次网关，检查 `openapi.json` 是最新的，然后运行 `pytest -q e2e/sdk` 和 `pytest -q e2e/mcp` |
-| Images（gateway、mock provider、updater、console） | 构建四个镜像；控制台的作业还检查其镜像以内容安全策略提供控制台。拉取请求和合并组用 `Cargo.toml` 中的 `pr` 配置构建三个 Rust 镜像，它像 `dev` 一样编译，只需一小部分时间；`dev` 和发布用 `release` 构建它们，在 `dev` 上 **Images (pull request cache)** 还会用 `pr` 再构建一次，以填充拉取请求读取的缓存 |
+| Images（gateway、mock provider、updater、console） | 构建四个镜像；控制台的作业还检查其镜像以内容安全策略提供控制台。拉取请求和合并组用 `Cargo.toml` 中的 `pr` 配置构建三个 Rust 镜像，它像 `dev` 一样编译，只需一小部分时间；`dev` 和发布用 `release` 构建它们，在 `dev` 上 **Images (pull request cache)** 还会用 `pr` 再构建一次，以填充拉取请求读取的缓存。如果拉取请求没有改动构建某个镜像所用的任何内容，就直接从那里取用整个镜像 |
 | Install test | 用这些镜像运行 `pytest -q e2e/install` |
 | Kubernetes test | 在 kind 集群上用网关、模拟服务商和控制台的镜像运行 `pytest -q e2e/kubernetes` |
 | TypeScript checks | 先运行 `pnpm knip`，再同时运行 `pnpm format:check`、`pnpm lint` 和 `pnpm i18n`，最后运行 `pnpm typecheck` |
-| TypeScript test | `pnpm test`：UI 库在一个作业中，令牌、文档站点、展示站点、脚本和 MCP 视图在另一个作业中，控制台分六个分片，其覆盖率由另一个作业合并并检查 |
+| TypeScript test | `pnpm test`：UI 库在一个作业中，令牌、文档站点、展示站点、脚本、MCP 视图以及 Windows 和 Linux 版应用的页面在另一个作业中，控制台分三个分片，其覆盖率由另一个作业合并并检查 |
 | TypeScript build | `pnpm build`、`pnpm licenses:check` 和 `pnpm release:check` |
 | End-to-end console、docs 和 showcase | 每个包的 `e2e`；控制台分五部分，其中一部分还会构建控制台并运行其首次加载套件，展示站点分多个分片，其无障碍检查使用单独的分片，其 WebKit 测试在单独的一个作业中运行 |
 | App for Mac | 在最新的 macOS 镜像上使用 Xcode 27：检查 Xcode 项目没有被提交，用 XcodeGen 生成项目，并以临时签名运行[应用的测试](#mac-版应用) |
@@ -416,14 +416,15 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 
 端到端分片失败时，**End-to-end console report** 或 **End-to-end showcase report** 作业会把各分片的结果合并成一份 HTML 报告，即制品 `playwright-console` 或 `playwright-showcase`。
 
-有五个工作流按计划运行：
+有六个工作流按计划运行：
 
 - **Fuzz** 每晚运行，见[模糊测试](#模糊测试)。
+- **Arm Macs** 每晚运行，并在推送到 `dev` 的改动涉及 Mac 版应用或 `kaeso` 命令时运行：在搭载 Apple 处理器的 Mac 上运行应用的测试，并构建、安装和升级该命令。
 - **Stability** 每晚以及每次推送到 `prod` 时运行：完整的[稳定性测试套件](#稳定性测试套件)，包括耗时数分钟的场景。
 - **Gateway trial** 每晚运行，并在改动录制过程或镜像构建方式的拉取请求上运行：像发布版本一样，在 amd64 和 arm64 上用[录制的性能配置文件](releasing.md#网关的性能配置文件)构建网关，但不发布任何内容。如果该网关处理每个请求时都会单次复制超过 16 KiB 的数据，该工作流就会失败，计数由 `scripts/benchmark/count-copies.sh` 完成：请求的 future 应直接在各自的 Box 中构建，而是否真的如此，只有从最终的程序中才能看出。
 - **Audits** 每小时运行一次：对工作区和 KPP 运行 `cargo deny check`，并对每个锁文件运行 **Advisories** 的 OSV 检查。即使没有任何改动，`dev` 上某个依赖出现新的安全公告时，也会在发布后的一小时内让一次运行失败，大约与 GitHub 的 Dependabot 警报同时。
 - **Scorecard** 每周二以及每次推送到 `dev` 后运行。[OpenSSF Scorecard](https://scorecard.dev) 检查仓库的安全实践，例如固定版本的 Action、令牌权限和分支保护。它会发布评分，并在 **Security › Code scanning** 下显示其发现。
 
-**Unstarted jobs** 在 CI 或 Release 运行失败后运行。如果大约 15 分钟内没有机器接手某个作业（多半是需要 arm64 Mac 的作业），GitHub 会将其作为已取消结束，整个运行也随之失败。如果这是该运行唯一的问题，并且其分支没有更新的运行，该工作流会重新启动这些作业，最多六次。有其他失败的运行，或被人取消的运行，则保持原样。在发布中，受保护环境的作业会再次等待您批准，该工作流总共等待三个半小时。
+**Unstarted jobs** 在 CI、Arm Macs 或 Release 运行失败后运行。如果大约 15 分钟内没有机器接手某个作业（多半是需要 arm64 Mac 的作业），GitHub 会将其作为已取消结束，整个运行也随之失败。如果这是该运行唯一的问题，并且其分支没有更新的运行，该工作流会重新启动这些作业，最多六次。有其他失败的运行，或被人取消的运行，则保持原样。在发布中，受保护环境的作业会再次等待您批准，该工作流总共等待三个半小时。
 
 **Claude Security** 在仓库变量 `CLAUDE_SECURITY` 为 `on` 时，在本仓库分支发起的每个非草稿拉取请求上运行，Dependabot 的拉取请求除外。[Claude Security 插件](https://code.claude.com/docs/en/claude-security)扫描改动中的漏洞并发布一条评审，有修复建议时一并附上。严重或高危的发现会使该作业失败；来自 fork 的拉取请求不经扫描即通过，因为它们的运行拿不到机密和变量。每次扫描都按机密 `ANTHROPIC_API_KEY` 中的 Claude API 密钥计费。
