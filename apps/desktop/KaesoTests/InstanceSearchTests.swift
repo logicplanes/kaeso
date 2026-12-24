@@ -282,7 +282,7 @@ final class InstanceSearchTests: XCTestCase {
         XCTAssertEqual(model.problem, .notKaeso)
         XCTAssertEqual(model.problemTitle, "No Kaeso install answers at this address.")
         XCTAssertEqual(model.problemDetail, "Check the address, or add it anyway.")
-        XCTAssertEqual(model.problemSymbol, "questionmark.circle")
+        XCTAssertEqual(model.problemIcon, .help16)
         XCTAssertEqual(store.instances.count, 3)
         XCTAssertEqual(opened, [])
     }
@@ -300,7 +300,7 @@ final class InstanceSearchTests: XCTestCase {
         await model.verify(url("https://kaeso.example.org"))
         XCTAssertEqual(model.problemTitle, "Can’t reach this address.")
         let reason = try XCTUnwrap(model.problemDetail)
-        XCTAssertEqual(model.problemSymbol, "exclamationmark.triangle")
+        XCTAssertEqual(model.problemIcon, .warning16)
         XCTAssertEqual(model.problem, .unreachable(reason))
         XCTAssertFalse(reason.isEmpty)
         XCTAssertEqual(store.instances.count, 3)

@@ -9,6 +9,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { joinList } from "~/format/labels";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SHEET_PARAMS, useUnsaved } from "./unsaved";
 
 export type ToolSubject = { principal: string; owner?: string | null | undefined };
 
@@ -39,6 +40,8 @@ export function ToolAccessSection({ org, project, subject, canEdit }: { org: str
   });
 
   const a = access.data;
+  const picked = (v: { all: boolean; tools: string[] }) => JSON.stringify([v.all, ...[...v.tools].sort()]);
+  const unsaved = useUnsaved(!!editing && !!a && picked(editing) !== picked(a), SHEET_PARAMS);
   return (
     <Section
       title={t("kaeso.toolAccess.title", "Tools")}
@@ -51,6 +54,7 @@ export function ToolAccessSection({ org, project, subject, canEdit }: { org: str
         ) : undefined
       }
     >
+      {unsaved.confirm}
       {editing !== null ? (
         <div className="flex flex-col gap-12">
           <Switch label={above} checked={editing.all} onCheckedChange={(all) => setEditing({ ...editing, all })} />

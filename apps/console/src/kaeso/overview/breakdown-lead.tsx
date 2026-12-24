@@ -9,6 +9,7 @@ import { previousPeriod } from "~/format/period";
 import { t } from "~/i18n";
 import { ChartCell, UsageTabs } from "./control-room";
 import type { Overview } from "./data";
+import { formatShare } from "./parts";
 import { change, METRICS, type MetricId } from "./metrics";
 import { isTimelineBy, type AnalyticsSearch, type OrgAnalyticsSearch } from "./views";
 
@@ -71,7 +72,7 @@ function RankingCell({ o, by, metric, rows }: { o: Overview; by: BreakdownBy; me
             id: r.key,
             label: rows.label(r),
             value: m.formatRank(m.rank(r), o.money),
-            secondary: metric === "errors" ? formatPercent(r.errors / r.requests) : formatPercent(m.rank(r) / total, 0),
+            secondary: metric === "errors" ? formatPercent(r.errors / r.requests) : formatShare(m.rank(r) / total),
             ...moved(r),
             share: m.rank(r) / total,
             opens: hrefs.get(r.key) !== undefined,

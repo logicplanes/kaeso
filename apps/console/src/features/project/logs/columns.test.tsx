@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { loadUiMessages } from "@logicplanes/kaeso-ui/i18n";
 import { DataTable } from "@logicplanes/kaeso-ui";
 import { logRow } from "~/test/fixtures/project-logs";
 import { externalSource } from "~/test/fixtures/project";
@@ -32,7 +33,7 @@ describe("logsLayout", () => {
   });
 });
 
-function table(layout: LogsLayout, spansDays = true) {
+function table(layout: LogsLayout, spansDays = true, row = logRow()) {
   const all = logColumns({
     sourceOf: () => undefined,
     spansDays,
@@ -41,7 +42,7 @@ function table(layout: LogsLayout, spansDays = true) {
     partyName: (p) => p.id ?? "",
     providerName: (id) => ({ openai: "OpenAI" })[id] ?? id,
   });
-  render(<DataTable aria-label="Requests" data={[logRow()]} columns={COLUMNS.map((c) => all[c])} getRowId={(r) => r.id} />);
+  render(<DataTable aria-label="Requests" data={[row]} columns={COLUMNS.map((c) => all[c])} getRowId={(r) => r.id} />);
   return screen.getAllByRole("cell");
 }
 
@@ -103,6 +104,19 @@ describe("logColumns", () => {
       expect(screen.getAllByRole("row")[1]?.style.gridTemplateColumns).toMatch(/^96px 80px /);
     } finally {
       await applyLanguage("en");
+    }
+  });
+
+  it("writes a phone's tokens the shorter way, so a German thousand doesn't push the output out of its cell", async () => {
+    setFormatLocale("de", await loadUiMessages("de"));
+    try {
+      const usage = { ...logRow().usage, input_tokens: 2124, cache_read_tokens: 0, cache_write_tokens: 0, output_tokens: 96 };
+      const figures = (row: ReturnType<typeof logRow>) => table("phone", true, row)[COLUMNS.indexOf("cost")];
+      expect(figures(logRow({ usage }))).toHaveTextContent(/2\.124 \/ 96$/);
+      cleanup();
+      expect(figures(logRow({ usage: { ...usage, input_tokens: 1_234_567 } }))).toHaveTextContent(/1,23 Mio\. \/ 96$/);
+    } finally {
+      setFormatLocale("en");
     }
   });
 

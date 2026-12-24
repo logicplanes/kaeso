@@ -7,6 +7,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { serviceAccountName, usePartyName } from "../keys/party";
 
 const NAME = /^[a-z0-9._:-]{1,64}$/;
@@ -116,6 +117,7 @@ function ScoreDialog({
   const [number, setNumber] = useState("");
   const [name, setName] = useState(DEFAULT_NAME);
   const [comment, setComment] = useState("");
+  const unsaved = useEdited([number, name, comment]);
   const value = Number(number.replace(",", "."));
   const numberOk = number.trim() !== "" && Number.isFinite(value) && value >= 0 && value <= 1;
   const save = useApiMutation({
@@ -144,6 +146,7 @@ function ScoreDialog({
       busy={save.isPending}
       open={open}
       onOpenChange={onOpenChange}
+      unsaved={unsaved}
       size="sm"
       title={t("logs.feedback.dialogTitle", "Score this request")}
       description={t("logs.feedback.dialogHint", "Yes counts as 1 and No as 0. A score replaces the request's score of the same name.")}

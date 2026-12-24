@@ -75,9 +75,24 @@ final class WindowTitlebarTests: XCTestCase {
         harness.fromTop(button.superview!, button.alignmentRect(forFrame: button.frame))
     }
 
-    // Where a button's symbol starts and ends, the edges the sidebar's rows line up with.
-    private func symbol(of button: TitlebarButton) -> NSRect {
-        square(of: button).insetBy(dx: ((Titlebar.buttonSize - button.image!.size.width) / 2).rounded(), dy: 0)
+    // Where a button's icon is drawn, the edges the sidebar's rows line up with.
+    private func icon(of button: TitlebarButton) -> NSRect {
+        let image = button.image!
+        let scale = 8
+        let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(image.size.width) * scale, pixelsHigh: Int(image.size.height) * scale, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        )!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        image.draw(in: NSRect(x: 0, y: 0, width: bitmap.pixelsWide, height: bitmap.pixelsHigh))
+        NSGraphicsContext.restoreGraphicsState()
+        let drawn = (0 ..< bitmap.pixelsWide).filter { x in (0 ..< bitmap.pixelsHigh).contains { bitmap.colorAt(x: x, y: $0)!.alphaComponent > 0.5 } }
+        let start = (Titlebar.buttonSize - image.size.width) / 2
+        var rect = square(of: button)
+        rect.origin.x += start + CGFloat(drawn.first!) / CGFloat(scale)
+        rect.size.width = CGFloat(drawn.last! + 1 - drawn.first!) / CGFloat(scale)
+        return rect
     }
 
     private var sidebar: TitlebarButton { harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:))) }
@@ -100,13 +115,13 @@ final class WindowTitlebarTests: XCTestCase {
         harness.settle {
             harness.window.contentView?.layoutSubtreeIfNeeded()
             guard !harness.controller.placementQueued else { return false }
-            return collapsed == true ? page.sidebarWidth == 0 : abs(symbol(of: forward).maxX - firstRow().right) < 0.5
+            return collapsed == true ? page.sidebarWidth == 0 : abs(icon(of: forward).maxX - firstRow().right) < 0.5
         }
         harness.window.contentView?.layoutSubtreeIfNeeded()
     }
 
     private func assertBackAndForwardEndWithTheFirstRow(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(symbol(of: forward).maxX, firstRow().right, accuracy: 0.5, what, file: file, line: line)
+        XCTAssertEqual(icon(of: forward).maxX, firstRow().right, accuracy: 0.5, what, file: file, line: line)
         XCTAssertEqual(square(of: back).maxX + Titlebar.buttonGap, square(of: forward).minX, accuracy: 0.01, what, file: file, line: line)
         XCTAssertEqual(square(of: history).maxX + Titlebar.buttonGap, square(of: back).minX, accuracy: 0.01, what, file: file, line: line)
         XCTAssertEqual(square(of: back).midY, square(of: sidebar).midY, accuracy: 0.01, what, file: file, line: line)
@@ -275,9 +290,9 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertEqual(harness.string(titlebarVariable), bar)
         XCTAssertEqual(try XCTUnwrap(Double(harness.string(pageTop))), Double(band))
 
-        let start = symbol(of: sidebar).minX
+        let start = icon(of: sidebar).minX
         setSidebar(collapsed: true)
-        XCTAssertEqual(symbol(of: sidebar).minX, start)
+        XCTAssertEqual(icon(of: sidebar).minX, start)
         assertBackAndForwardFollowTheSidebarButton("full screen, sidebar hidden")
         setSidebar(collapsed: false)
         assertBackAndForwardEndWithTheFirstRow("full screen, sidebar shown again")
@@ -314,7 +329,7 @@ final class WindowTitlebarTests: XCTestCase {
         harness.evaluate("document.querySelector('.sidebar-motion').style.display = ''")
         harness.settle(seconds: 3) {
             window.contentView?.layoutSubtreeIfNeeded()
-            return abs(symbol(of: forward).maxX - firstRow().right) < 0.5
+            return abs(icon(of: forward).maxX - firstRow().right) < 0.5
         }
         window.contentView?.layoutSubtreeIfNeeded()
         assertBackAndForwardEndWithTheFirstRow("after full screen")

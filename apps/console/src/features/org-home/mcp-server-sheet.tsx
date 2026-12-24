@@ -38,6 +38,7 @@ import { useOrgRights } from "~/auth/session";
 import { useOrgPartyName } from "~/features/org/party";
 import type { PartyRef } from "~/kaeso/party";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { HANDLE, MAX_HANDLE, type Word, toolPrefix, connectionWord, hostOf, serverInfoText, statusWord, toolStateWord } from "~/kaeso/mcp-servers";
 import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
@@ -470,6 +471,7 @@ function ReviewActions({
 function EditServerDialog({ org, server, open, onClose }: { org: string; server: McpServerView; open: boolean; onClose: () => void }) {
   const [name, setName] = useState(server.name);
   const [handle, setHandle] = useState(server.handle);
+  const unsaved = useEdited([name, handle]);
   const save = useApiMutation({
     mutationFn: async () =>
       data(
@@ -497,6 +499,7 @@ function EditServerDialog({ org, server, open, onClose }: { org: string; server:
       busy={save.isPending}
       open={open}
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       size="sm"
       title={t("orgHome.mcp.editTitle", "Edit {name}", { name: server.name })}
       onSubmit={() => !blocked && save.mutate()}
@@ -596,6 +599,7 @@ function ServerProjectsDialog({
 function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; server: McpServerView; open: boolean; onClose: () => void }) {
   const [name, setName] = useState(server.connection?.header_name ?? "Authorization");
   const [value, setValue] = useState("");
+  const unsaved = useEdited([name, value]);
   const save = useApiMutation({
     mutationFn: async () =>
       data(
@@ -621,6 +625,7 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
       busy={save.isPending}
       open={open}
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       size="sm"
       title={t("orgHome.mcp.replaceTitle", "Replace the secret of {name}", { name: server.name })}
       description={t("orgHome.mcp.replaceHint", "Kaeso sends the new header with every call from now on.")}

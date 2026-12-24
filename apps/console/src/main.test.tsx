@@ -1,6 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
+import type { Root } from "react-dom/client";
 import { signedIn } from "~/test/fixtures";
+
+// The console starts itself, so nothing here holds its root: left running, it would draw on after the test's window is gone.
+const roots = vi.hoisted(() => [] as Root[]);
+vi.mock("react-dom/client", async (importOriginal) => {
+  const client = await importOriginal<typeof import("react-dom/client")>();
+  return {
+    ...client,
+    createRoot: (...args: Parameters<typeof client.createRoot>) => {
+      const root = client.createRoot(...args);
+      roots.push(root);
+      return root;
+    },
+  };
+});
 
 // The tabs' code comes after the German texts, as it can over a network.
 vi.mock("./shell/tabs/start", async (importOriginal) => {
@@ -11,6 +26,7 @@ vi.mock("./shell/tabs/start", async (importOriginal) => {
 });
 
 afterEach(() => {
+  act(() => roots.splice(0).forEach((root) => root.unmount()));
   cleanup();
   delete (window as { kaesoShell?: unknown }).kaesoShell;
   document.body.replaceChildren();

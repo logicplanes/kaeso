@@ -11,6 +11,7 @@ pub mod jobs;
 pub mod mcp;
 pub mod metrics;
 pub mod model_api;
+mod off_thread;
 pub mod platform;
 pub mod portal;
 pub mod scim;

@@ -62,6 +62,8 @@ test("an admin can't create a role with a right they don't hold", async ({ page 
   await dialog.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(dialog.getByRole("checkbox", { name: "Manage billing", exact: true })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog", { name: "Close without saving?" }).getByRole("button", { name: "Close without saving" }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test("a custom project role is created, with what its rights need", async ({ page }) => {
