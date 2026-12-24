@@ -1,0 +1,73 @@
+import { Banner, Code } from "@logicplanes/kaeso-ui";
+import { formatNumber } from "@logicplanes/kaeso-ui/format";
+import type { SettingToCheck } from "~/api/generated/types";
+import { t } from "~/i18n";
+
+function advice({ problem, found, limit }: SettingToCheck): string {
+  const value = found ?? "";
+  switch (problem) {
+    case "proxy_not_trusted":
+      return t(
+        "instance.check.proxyNotTrusted",
+        "Requests come through a proxy at {value} that this setting doesn't list, so allowed networks and limits per address see the proxy instead of the caller. Add the proxy's network.",
+        { value },
+      );
+    case "every_proxy_trusted":
+      return t(
+        "instance.check.everyProxyTrusted",
+        "{value} covers every address, so a caller can choose the address Kaeso sees, past allowed networks and limits per address. List only your proxies' networks.",
+        { value },
+      );
+    case "every_network_allowed":
+      return t("instance.check.everyNetworkAllowed", "{value} covers every address, your private networks included. List only the networks that are needed.", {
+        value,
+      });
+    case "valkey_evicts_keys":
+      return t(
+        "instance.check.valkeyEvictsKeys",
+        "With its policy {value}, a full Valkey drops keys, and limits and budgets then start again from zero. Set its maxmemory-policy to noeviction.",
+        { value },
+      );
+    case "too_few_postgres_connections":
+      return t(
+        "instance.check.tooFewPostgresConnections",
+        "The gateways may open {needed} connections, but PostgreSQL takes {limit}. Lower the pool size or raise max_connections.",
+        { needed: formatNumber(Number(value)), limit: formatNumber(limit ?? 0) },
+      );
+    case "sender_is_localhost":
+      return t(
+        "instance.check.senderIsLocalhost",
+        "Emails are sent from {value}, which most mail servers refuse. Use an address your mail server may send for.",
+        {
+          value,
+        },
+      );
+    case "smtp_password_without_tls":
+      return t("instance.check.smtpPasswordWithoutTls", "The SMTP password goes to {value} without encryption. Use starttls or tls.", { value });
+    case "sign_in_links_not_sent":
+      return t(
+        "instance.check.signInLinksNotSent",
+        "Passwords are off, and sign-in links only go to the gateway's log, so people can sign in only through single sign-on. Set up an SMTP server.",
+      );
+  }
+}
+
+/** Settings of the gateway or its stores that are likely a mistake, on the System page. */
+export function SettingsToCheck({ settings }: { settings: SettingToCheck[] }) {
+  if (settings.length === 0) return null;
+  return (
+    <Banner
+      tone="warning"
+      title={t("instance.check.title", "{count, plural, one {# setting to check} other {# settings to check}}", { count: settings.length })}
+    >
+      <ul className="flex flex-col gap-8">
+        {settings.map((s) => (
+          <li key={`${s.setting} ${s.problem}`} className="flex flex-col items-start gap-2">
+            <Code>{s.setting}</Code>
+            <span>{advice(s)}</span>
+          </li>
+        ))}
+      </ul>
+    </Banner>
+  );
+}

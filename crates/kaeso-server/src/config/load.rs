@@ -146,6 +146,11 @@ pub fn load(source: &dyn Source) -> Result<Config, ConfigError> {
             let path = e.path().to_string();
             let message = e.inner().message();
             match setting(&path) {
+                // Serde quotes the value it could not take, such as a password of digits without quotes.
+                Some(s) if s.secret => ConfigError::invalid(
+                    &s.key,
+                    "is invalid: the configuration file must hold it as text in quotes".into(),
+                ),
                 Some(s) => ConfigError::invalid(&s.key, format!("is invalid: {message}")),
                 None => ConfigError::invalid(
                     "configuration",
@@ -614,6 +619,34 @@ mod tests {
             load(&m).unwrap_err().to_string(),
             "unknown setting `providers.openai.url` in /k.toml; see https://docs.kaeso.app/self-hosting/configuration for every setting"
         );
+    }
+
+    #[test]
+    fn a_secret_of_the_wrong_type_is_refused_without_quoting_it() {
+        for (toml, setting) in [
+            (
+                "[smtp]\nuser = \"kaeso\"\npassword = 90210777\n",
+                "KAESO_SMTP_PASSWORD (smtp.password)",
+            ),
+            (
+                "[updater]\ntoken = 90210777\n",
+                "KAESO_UPDATER_TOKEN (updater.token)",
+            ),
+            (
+                "[otel]\nheaders = [\"authorization=Bearer 90210777\"]\n",
+                "KAESO_OTEL_HEADERS (otel.headers)",
+            ),
+        ] {
+            let m = Map::minimal()
+                .set("KAESO_CONFIG", "/k.toml")
+                .file("/k.toml", toml);
+            assert_eq!(
+                load(&m).unwrap_err().to_string(),
+                format!(
+                    "{setting} is invalid: the configuration file must hold it as text in quotes"
+                )
+            );
+        }
     }
 
     #[test]

@@ -33,6 +33,7 @@ use super::pipeline::{self, Incoming, Recording};
 use crate::http::client_ip::ClientIp;
 use crate::services::credentials::Resolved;
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 const D: DialectId = DialectId::OpenAiVideos;
 
@@ -997,13 +998,13 @@ async fn refresh(asking: &Asking<'_>, row: VideoRow) -> Result<VideoRow, KppErro
                 VideoJob::new(row.upstream_id.clone(), VideoStatus::Failed)
             }
             Err(e) => {
-                tracing::warn!(provider = %row.provider, kind = e.kind.as_str(), error = %e.message, "a provider did not say how a video job stands");
+                tracing::warn!(provider = %row.provider, kind = e.kind.as_str(), error = %Said(&e.message), "a provider did not say how a video job stands");
                 return Ok(row);
             }
         },
         Err(e) if matches!(e.status, Some(409 | 429)) => return Err(e),
         Err(e) => {
-            tracing::warn!(provider = %row.provider, error = %e.message, "cannot reach a video job's provider");
+            tracing::warn!(provider = %row.provider, error = %Said(&e.message), "cannot reach a video job's provider");
             return Ok(row);
         }
     };
@@ -1119,7 +1120,7 @@ async fn last_word(asking: &Asking<'_>, row: &VideoRow) -> Option<VideoJob> {
             Some(VideoJob::new(row.upstream_id.clone(), VideoStatus::Failed))
         }
         Err(e) => {
-            tracing::warn!(provider = %row.provider, kind = e.kind.as_str(), error = %e.message, "a provider did not say how a video job stands");
+            tracing::warn!(provider = %row.provider, kind = e.kind.as_str(), error = %Said(&e.message), "a provider did not say how a video job stands");
             None
         }
     }

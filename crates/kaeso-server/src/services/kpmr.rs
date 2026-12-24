@@ -18,6 +18,7 @@ use url::Url;
 use crate::config::KpmrInterval;
 use crate::platform::audit::Action;
 use crate::state::AppState;
+use crate::telemetry::{shown, unsent};
 
 pub const EMBEDDED_SOURCE: &str = "embedded";
 
@@ -748,14 +749,21 @@ fn keep_skipped(new: &mut Catalogue, old: &Catalogue, skipped: &[String]) {
 }
 
 fn redirect_refusal(from: &Url, to: &Url, hops: usize) -> Option<String> {
+    let (shown_from, shown_to) = (shown(from), shown(to));
     if hops > MAX_REDIRECTS {
-        return Some(format!("{from} redirected more than {MAX_REDIRECTS} times"));
+        return Some(format!(
+            "{shown_from} redirected more than {MAX_REDIRECTS} times"
+        ));
     }
     if to.host() != from.host() {
-        return Some(format!("{from} redirected to another host, {to}"));
+        return Some(format!(
+            "{shown_from} redirected to another host, {shown_to}"
+        ));
     }
     if to.scheme() != "https" && to.scheme() != from.scheme() {
-        return Some(format!("{from} redirected to {to}, which is not https"));
+        return Some(format!(
+            "{shown_from} redirected to {shown_to}, which is not https"
+        ));
     }
     None
 }
@@ -827,22 +835,18 @@ async fn fetch_from(
     if let Some(etag) = etag {
         request = request.header(reqwest::header::IF_NONE_MATCH, etag);
     }
-    let mut resp = request.send().await.map_err(|e| {
-        let mut message = e.to_string();
-        let mut cause = std::error::Error::source(&e);
-        while let Some(c) = cause {
-            message = format!("{message}: {c}");
-            cause = c.source();
-        }
-        FetchError::new(message)
-    })?;
+    let address = shown(url);
+    let mut resp = request
+        .send()
+        .await
+        .map_err(|e| FetchError::new(format!("{address}: {}", unsent(e))))?;
     let status = resp.status();
     if status == reqwest::StatusCode::NOT_MODIFIED && etag.is_some() {
         return Ok(Fetched::NotModified);
     }
     if status == reqwest::StatusCode::NOT_ACCEPTABLE {
         return Err(FetchError::new(format!(
-            "{url} does not serve catalogue format {}",
+            "{address} does not serve catalogue format {}",
             kpmr::FORMAT
         )));
     }
@@ -859,8 +863,8 @@ async fn fetch_from(
             && asked.query().is_some()
             && detail.as_deref().is_some_and(|d| d.contains("providers"));
         let message = match detail {
-            Some(detail) => format!("{url} answered {status}: {detail}"),
-            None => format!("{url} answered {status}"),
+            Some(detail) => format!("{address} answered {status}: {detail}"),
+            None => format!("{address} answered {status}"),
         };
         return Err(FetchError {
             message,
@@ -885,11 +889,11 @@ async fn fetch_from(
     while let Some(chunk) = resp
         .chunk()
         .await
-        .map_err(|e| FetchError::new(e.to_string()))?
+        .map_err(|e| FetchError::new(format!("{address}: {}", unsent(e))))?
     {
         if bytes.len() + chunk.len() > MAX_DOCUMENT {
             return Err(FetchError::new(format!(
-                "{url} sent more than {} MiB",
+                "{address} sent more than {} MiB",
                 MAX_DOCUMENT >> 20
             )));
         }
@@ -923,7 +927,8 @@ fn decoded(
             Box::new(flate2::read::MultiGzDecoder::new(bytes.as_slice()))
         } else {
             return Err(FetchError::new(format!(
-                "{url} sent the catalogue as {encoding}, which this gateway does not decode"
+                "{} sent the catalogue as {encoding}, which this gateway does not decode",
+                shown(url)
             )));
         };
     let mut out = Vec::new();
@@ -931,11 +936,15 @@ fn decoded(
         .take(u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1))
         .read_to_end(&mut out)
         .map_err(|e| {
-            FetchError::new(format!("{url} sent a catalogue that does not decode: {e}"))
+            FetchError::new(format!(
+                "{} sent a catalogue that does not decode: {e}",
+                shown(url)
+            ))
         })?;
     if out.len() > limit {
         return Err(FetchError::new(format!(
-            "{url} sent more than {} MiB",
+            "{} sent more than {} MiB",
+            shown(url),
             limit >> 20
         )));
     }

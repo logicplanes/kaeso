@@ -64909,6 +64909,101 @@
           }
         }
       },
+      "SettingProblem": {
+        "oneOf": [
+          {
+            "type": "string",
+            "description": "Requests come through a proxy that isn't in the trusted ones, so every caller has the proxy's address.",
+            "enum": [
+              "proxy_not_trusted"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "The trusted proxies cover every address, so a caller can choose the address Kaeso sees.",
+            "enum": [
+              "every_proxy_trusted"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "The allowed networks cover every address, private ones included.",
+            "enum": [
+              "every_network_allowed"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "Valkey may evict keys when it is full, and limit counters with them.",
+            "enum": [
+              "valkey_evicts_keys"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "The gateways may open more PostgreSQL connections than the server takes.",
+            "enum": [
+              "too_few_postgres_connections"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "Emails are sent from an address at `localhost`, which mail servers refuse.",
+            "enum": [
+              "sender_is_localhost"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "The SMTP password is sent without TLS to a server outside this network.",
+            "enum": [
+              "smtp_password_without_tls"
+            ]
+          },
+          {
+            "type": "string",
+            "description": "Passwords are off and sign-in links are only logged, so only single sign-on lets people in.",
+            "enum": [
+              "sign_in_links_not_sent"
+            ]
+          }
+        ],
+        "description": "Why a setting is likely a mistake."
+      },
+      "SettingToCheck": {
+        "type": "object",
+        "description": "A setting that is likely a mistake.",
+        "required": [
+          "problem",
+          "setting"
+        ],
+        "properties": {
+          "found": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the gateway found: an address, a network, a host, Valkey's eviction policy or a number of connections."
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The most PostgreSQL takes, for `too_few_postgres_connections`."
+          },
+          "problem": {
+            "$ref": "#/components/schemas/SettingProblem",
+            "description": "What is likely wrong."
+          },
+          "setting": {
+            "type": "string",
+            "description": "The environment variable of the setting.",
+            "example": "KAESO_TRUSTED_PROXIES"
+          }
+        }
+      },
       "SettingsUpdate": {
         "type": "object",
         "description": "Changes to the instance settings.",
@@ -66840,7 +66935,8 @@
           "clickhouse",
           "storage",
           "log_buffer",
-          "model_data"
+          "model_data",
+          "settings_to_check"
         ],
         "properties": {
           "clickhouse": {
@@ -66858,6 +66954,13 @@
           "postgres": {
             "type": "string",
             "description": "`ok` or `down`."
+          },
+          "settings_to_check": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingToCheck"
+            },
+            "description": "Settings of the gateway or its stores that are likely a mistake."
           },
           "status": {
             "type": "string",

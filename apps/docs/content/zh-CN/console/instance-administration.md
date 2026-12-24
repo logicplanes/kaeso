@@ -70,6 +70,18 @@ Claude Code 或 Codex 等智能体通过 [MCP 服务器](../api/mcp.md)代表其
 
 **系统**显示网关的版本和状态，以及 PostgreSQL、ClickHouse 和 Valkey 是否正常运行。实例不保存请求日志时，ClickHouse 显示为已关闭。它还显示请求日志缓冲区、存储情况以及网关发送邮件的方式。页面每 10 秒刷新一次。
 
+如果某项设置很可能有误，页面顶部会显示**需要检查的设置**。网关启动时也会把同样的内容记为警告 `a setting to check`：
+
+| 设置 | Kaeso 何时提示 |
+| --- | --- |
+| `KAESO_TRUSTED_PROXIES` | 有请求经由私有网络中未列出的代理到达，因此[允许的网络](api-keys.md#允许的网络)和按地址的限额看到的是代理，而不是调用方；或者列表涵盖所有地址，调用方可以任意指定 Kaeso 看到的地址 |
+| `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS`、`KAESO_MCP_SERVERS_ALLOWED_NETWORKS`、`KAESO_WEBHOOKS_ALLOWED_NETWORKS`、`KAESO_GUARDRAILS_ALLOWED_NETWORKS` | 列表涵盖所有地址，即 `0.0.0.0/0` 或 `::/0` |
+| `KAESO_VALKEY_URL` | Valkey 设有 `maxmemory`，并且可能丢弃键，其中包括限额计数器；需要 `maxmemory-policy noeviction` |
+| `KAESO_POSTGRES_POOL_SIZE` | 所有网关合计可打开的连接数超过 PostgreSQL 的 `max_connections` |
+| `KAESO_SMTP_FROM` | 邮件从 `localhost` 的地址发出 |
+| `KAESO_SMTP_TLS` | SMTP 密码以未加密方式发送到此网络之外的服务器 |
+| `KAESO_MAIL_TRANSPORT` | 密码登录已关闭，登录链接只写入日志 |
+
 **模型数据**显示当前使用的 [KPMR](../kpmr/index.md) 数据：来源、获取时间、包含的模型数量、是否自动同步，以及上次同步及其错误（如有）。网关会自行保持数据最新，只有[配置](../self-hosting/configuration.md#kpmr)能改变其方式。**立即同步**会立即获取数据，并显示有多少价格发生了变化；这需要开启自动同步。如果无法访问 KPMR，则继续使用当前数据。
 
 ## 更新 Kaeso

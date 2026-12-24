@@ -7,6 +7,7 @@ use utoipa::ToSchema;
 
 use crate::platform::error::{ApiError, ApiResult};
 use crate::services::kpmr::Synced;
+use crate::services::settings_to_check::{self, SettingToCheck};
 use crate::state::AppState;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -42,6 +43,8 @@ pub struct SystemView {
     pub log_buffer: LogBufferView,
     #[doc = "The model data from KPMR, the Kaeso Provider & Model Registry."]
     pub model_data: ModelDataView,
+    #[doc = "Settings of the gateway or its stores that are likely a mistake."]
+    pub settings_to_check: Vec<SettingToCheck>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -119,7 +122,7 @@ pub async fn get(State(state): State<AppState>) -> ApiResult<Json<SystemView>> {
         },
         model_data: ModelDataView {
             sync_enabled: state.config.kpmr.sync,
-            url: state.config.kpmr.url.to_string(),
+            url: crate::telemetry::shown(&state.config.kpmr.url),
             built_in: kpmr.source == crate::services::kpmr::EMBEDDED_SOURCE,
             revision: kpmr.snapshot.revision.clone(),
             fetched_at: kpmr.fetched_at,
@@ -127,6 +130,7 @@ pub async fn get(State(state): State<AppState>) -> ApiResult<Json<SystemView>> {
             last_attempt_at: sync.as_ref().and_then(|r| r.last_attempt_at),
             last_error: sync.and_then(|r| r.last_error),
         },
+        settings_to_check: settings_to_check::all(&state).await,
     }))
 }
 

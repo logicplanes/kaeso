@@ -341,6 +341,7 @@ pub async fn run(
     crate::services::usage_report::announce(&state).await;
     // A restarted gateway says whether it is outdated before the update check's next run.
     crate::services::updates::report_available(&state).await;
+    crate::services::settings_to_check::announce(&state).await;
 
     let config = &state.config;
     let public = bind(config.listen).await?;

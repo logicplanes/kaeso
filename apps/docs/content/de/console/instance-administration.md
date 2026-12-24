@@ -70,6 +70,18 @@ Nur die Konsolensitzung eines Instanz-Admins ändert die Richtlinie; kein Agent 
 
 **System** zeigt Version und Zustand des Gateways und ob PostgreSQL, ClickHouse und Valkey laufen. ClickHouse erscheint als aus, wenn die Installation keine Anfrageprotokolle speichert. Es zeigt außerdem den Puffer der Anfrageprotokolle, den Speicher und wie das Gateway E-Mails sendet. Die Seite aktualisiert sich alle 10 Sekunden.
 
+Ist eine Einstellung wahrscheinlich ein Versehen, beginnt die Seite mit **Einstellungen prüfen**. Das Gateway protokolliert dasselbe beim Start als Warnung, `a setting to check`:
+
+| Einstellung | Wann Kaeso sie nennt |
+| --- | --- |
+| `KAESO_TRUSTED_PROXIES` | Eine Anfrage kam über einen Proxy in einem privaten Netzwerk, der nicht in der Liste steht, sodass [erlaubte Netzwerke](api-keys.md#erlaubte-netzwerke) und Limits pro Adresse den Proxy statt des Aufrufers sehen; oder die Liste umfasst jede Adresse, sodass ein Aufrufer die Adresse wählen kann, die Kaeso sieht |
+| `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS`, `KAESO_MCP_SERVERS_ALLOWED_NETWORKS`, `KAESO_WEBHOOKS_ALLOWED_NETWORKS`, `KAESO_GUARDRAILS_ALLOWED_NETWORKS` | Die Liste umfasst jede Adresse, `0.0.0.0/0` oder `::/0` |
+| `KAESO_VALKEY_URL` | Valkey hat ein `maxmemory` und darf Schlüssel verwerfen, auch die Zähler der Limits; es braucht `maxmemory-policy noeviction` |
+| `KAESO_POSTGRES_POOL_SIZE` | Alle Gateways zusammen dürfen mehr Verbindungen öffnen, als `max_connections` von PostgreSQL erlaubt |
+| `KAESO_SMTP_FROM` | E-Mails werden von einer Adresse bei `localhost` gesendet |
+| `KAESO_SMTP_TLS` | Das SMTP-Passwort geht unverschlüsselt an einen Server außerhalb dieses Netzwerks |
+| `KAESO_MAIL_TRANSPORT` | Passwörter sind aus, und Anmeldelinks landen nur im Protokoll |
+
 **Modelldaten** zeigt die Daten von [KPMR](../kpmr/index.md), die in Gebrauch sind: ihre Quelle, wann sie abgerufen wurden, wie viele Modelle sie enthalten, ob sie automatisch synchronisiert werden, und die letzte Synchronisierung mit gegebenenfalls ihrem Fehler. Das Gateway hält die Daten selbst aktuell; nur die [Konfiguration](../self-hosting/configuration.md#kpmr) ändert, wie. **Jetzt synchronisieren** ruft sie sofort ab und sagt, wie viele Preise sich geändert haben; dafür muss die automatische Synchronisierung an sein. Ist KPMR nicht erreichbar, bleiben die aktuellen Daten in Gebrauch.
 
 ## Kaeso aktualisieren

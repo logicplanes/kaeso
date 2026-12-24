@@ -1,6 +1,7 @@
+use std::net::IpAddr;
 use std::ops::Deref;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use kaeso_core::clock::SharedClock;
 use kaeso_crypto::KeyRing;
@@ -62,6 +63,7 @@ pub struct Inner {
     pub provider_series: crate::metrics::ProviderSeries,
     clickhouse_migrated: AtomicBool,
     clickhouse_intercepted: AtomicBool,
+    untrusted_proxy: OnceLock<IpAddr>,
 }
 
 #[derive(Debug)]
@@ -187,6 +189,7 @@ impl AppState {
             provider_series: crate::metrics::ProviderSeries::default(),
             clickhouse_migrated: AtomicBool::new(false),
             clickhouse_intercepted: AtomicBool::new(false),
+            untrusted_proxy: OnceLock::new(),
         }))
     }
 
@@ -203,6 +206,20 @@ impl AppState {
         self.0
             .clickhouse_intercepted
             .swap(intercepted, Ordering::AcqRel)
+    }
+
+    /// Notes, and says once in the log, that requests come through a proxy that isn't trusted.
+    pub(crate) fn note_proxy(&self, peer: IpAddr, forwarded: &str) {
+        use crate::services::settings_to_check;
+        if settings_to_check::untrusted_proxy(peer, forwarded, &self.0.config.trusted_proxies)
+            && self.0.untrusted_proxy.set(peer).is_ok()
+        {
+            settings_to_check::warn_about_proxy(peer);
+        }
+    }
+
+    pub(crate) fn untrusted_proxy(&self) -> Option<IpAddr> {
+        self.0.untrusted_proxy.get().copied()
     }
 
     pub(crate) fn set_clickhouse_migrated(&self) {

@@ -349,3 +349,12 @@ pub async fn ping(pool: &PgPool) -> Result<(), StoreError> {
     sqlx::query("SELECT 1").execute(pool).await?;
     Ok(())
 }
+
+/// How many connections the server takes from everyone together.
+pub async fn max_connections(pool: &PgPool) -> Result<i64, StoreError> {
+    Ok(
+        sqlx::query_scalar("SELECT current_setting('max_connections')::bigint")
+            .fetch_one(pool)
+            .await?,
+    )
+}

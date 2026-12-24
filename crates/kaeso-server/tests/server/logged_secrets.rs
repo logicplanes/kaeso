@@ -735,3 +735,69 @@ async fn entra_id_client_secrets_and_tokens_never_reach_the_log() {
         "an access token reached the log"
     );
 }
+
+#[tokio::test]
+async fn what_signs_in_to_a_mirror_reaches_neither_the_log_nor_the_console() {
+    let logs = Captured::default();
+    let subscriber = tracing_subscriber::fmt()
+        .json()
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(logs.clone())
+        .finish();
+    let _logging = tracing::subscriber::set_default(subscriber);
+    let s = TestServices::start().await;
+    let app = App::start_with(
+        &s,
+        &[
+            (
+                "KAESO_KPMR_URL",
+                "http://mirror:password-LOGGEDSECRET@127.0.0.1:1/v1/catalogue?token=query-LOGGEDSECRET",
+            ),
+            ("KAESO_KPMR_SYNC", "true"),
+            (
+                "KAESO_EXCHANGE_RATES_URL",
+                "http://mirror:password-LOGGEDSECRET@127.0.0.1:1/rates/",
+            ),
+            (
+                "KAESO_UPDATES_RELEASES_URL",
+                "https://mirror:password-LOGGEDSECRET@127.0.0.1:1/v1/releases.json?token=query-LOGGEDSECRET",
+            ),
+        ],
+    )
+    .await;
+    let owner = app.setup().await;
+    let failed = kaeso_server::services::kpmr::sync(&app.state)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        failed.contains("http://127.0.0.1:1/v1/catalogue?…"),
+        "the address still says where: {failed}"
+    );
+    kaeso_server::services::exchange_rates::sync(&app.state)
+        .await
+        .unwrap();
+    kaeso_server::services::usage_report::announce(&app.state).await;
+
+    let system = app.get("/instance/system", &owner.cookie).await;
+    assert_eq!(
+        system.body["model_data"]["url"],
+        "http://127.0.0.1:1/v1/catalogue?…"
+    );
+    let report = app.get("/instance/usage-report", &owner.cookie).await;
+    assert_eq!(
+        report.body["destination"], "https://127.0.0.1:1/v1/reports",
+        "{:?}",
+        report.body
+    );
+    for body in [&system.body, &report.body] {
+        assert!(!body.to_string().contains("LOGGEDSECRET"), "{body}");
+    }
+    let text = logs.text();
+    assert!(text.contains("KPMR sync failed"), "the sync is logged");
+    assert!(
+        text.contains("cannot fetch the ECB reference rates"),
+        "the rates are logged"
+    );
+    assert!(!text.contains("LOGGEDSECRET"));
+}

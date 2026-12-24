@@ -27,6 +27,9 @@ impl FromRequestParts<AppState> for ClientIp {
             .filter_map(|v| v.to_str().ok())
             .collect::<Vec<_>>()
             .join(",");
+        if let Some(peer) = peer {
+            state.note_proxy(peer.to_canonical(), &forwarded);
+        }
         Ok(ClientIp(resolve(
             peer,
             &forwarded,
