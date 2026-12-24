@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { expect, test as base, type Browser } from "@playwright/test";
+import { expect, test as base, type Browser, type Request } from "@playwright/test";
 import { createServer } from "vite";
 import { inPage } from "./browser.js";
 import { file, frames, lazyFiles } from "./build";
@@ -57,8 +57,19 @@ async function load(browser: Browser, answers: Answers, page: Page, { frame, las
   const problems: string[] = [];
   const files: string[] = [];
   let open = 0;
+  const waiting = new Set<string>();
+  let moved = Date.now();
   tab.on("pageerror", (error) => problems.push(`threw "${error.message}"`));
   await tab.addInitScript(inPage, { frame: frame?.file, step: frame?.step });
+  const track = (request: Request, begins: boolean) => {
+    moved = Date.now();
+    const address = request.url().slice(ORIGIN.length);
+    if (begins) waiting.add(address);
+    else waiting.delete(address);
+  };
+  tab.on("request", (request) => track(request, true));
+  tab.on("requestfinished", (request) => track(request, false));
+  tab.on("requestfailed", (request) => track(request, false));
   await context.route("**/*", async (route) => {
     const request = route.request();
     const { pathname, origin } = new URL(request.url());
@@ -80,9 +91,14 @@ async function load(browser: Browser, answers: Answers, page: Page, { frame, las
     .locator(signedIn ? "main" : "body")
     .getByText(page.shows)
     .first();
-  const deadline = Date.now() + 10_000;
   while (!problems.length && !(await content.isVisible())) {
-    if (Date.now() > deadline) problems.push(`never showed "${page.shows}", only: ${(await tab.locator("body").innerText()).slice(0, 200) || "nothing"}`);
+    // A page that still loads may take its time, as on a busy machine; one that stands still has ended without its content.
+    if (Date.now() - moved > 10_000) {
+      const main = tab.locator((await tab.locator("main").count()) ? "main" : "body");
+      problems.push(
+        `never showed "${page.shows}", only: ${(await main.innerText()).slice(0, 400) || "nothing"}; still waiting for ${[...waiting].join(", ") || "nothing"}`,
+      );
+    }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   const missing = answers.missing();

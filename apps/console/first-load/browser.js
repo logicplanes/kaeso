@@ -22,6 +22,7 @@ export function inPage({ frame, step }) {
   let turn = Promise.resolve();
   const ask = window.fetch;
   window.fetch = (...request) => {
+    if (arrived) return ask(...request);
     const answer = turn.then(calm).then(() => ask(...request));
     turn = answer.catch(() => {});
     return answer;
