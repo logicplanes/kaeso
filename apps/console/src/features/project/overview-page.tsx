@@ -1,19 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
-import { AppFrame, Button } from "@logicplanes/kaeso-ui";
+import { AppFrame, Dashboard } from "@logicplanes/kaeso-ui";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
-import { HomeMetrics } from "~/kaeso/overview/home-parts";
+import { GlancePending } from "~/kaeso/overview/glance-pending";
+import { useHome } from "~/kaeso/overview/home";
+import { HomeChart, HomeFigures, PeriodSwitch, type FiguresLayout } from "~/kaeso/overview/home-parts";
 import { ProjectHeader } from "~/shell/project-header";
 import { projectPath } from "~/shell/pages";
-import { Limit, ProjectGlance, ShareCard } from "./overview-parts";
+import { Limit, ProjectGlance, ProjectStep, ShareCard } from "./overview-parts";
 
 export function OverviewPage({ org, project }: { org: string; project: string }) {
   const rights = useProjectRights(org, project);
-  const base = projectPath(org, project);
+  const home = useHome({ org, project, canUsage: true, showCost: rights.has("costs.view"), analytics: `${projectPath(org, project)}/analytics` });
   const limits = useQuery({ ...limitsQuery(org, project, { level: "project" }), enabled: rights.has("limits.view") });
   const spend = monthSpendBudget(limits.data);
+  // Without requests the newest ones are one sentence, as tall as a figure.
+  const layout: FiguresLayout = home.showCost && home.idle ? { side: "row" } : { side: "stack", below: home.showCost || home.idle ? undefined : 120 };
   return (
     <>
       <ProjectHeader
@@ -25,32 +29,35 @@ export function OverviewPage({ org, project }: { org: string; project: string })
             <Suspense fallback={null}>
               <ShareCard org={org} project={project} />
             </Suspense>
-            <Button size="sm" href={`${base}/analytics`}>
-              {t("project.home.openAnalytics", "Open analytics")}
-            </Button>
+            <PeriodSwitch home={home} />
           </>
         }
       />
-      <AppFrame.Body padding="page">
-        <div className="flex flex-col">
-          <HomeMetrics
-            org={org}
-            project={project}
-            canUsage
-            showCost={rights.has("costs.view")}
-            analytics={`${base}/analytics`}
+      <AppFrame.Body padding="cards">
+        <Dashboard aria-label={t("project.home.label", "This project at a glance")} columns={3} surface="cards" busy={home.now.isPlaceholderData}>
+          <HomeChart
+            home={home}
+            unused={(text) => (
+              <ProjectStep org={org} project={project}>
+                {text}
+              </ProjectStep>
+            )}
+          />
+          <HomeFigures
+            home={home}
+            layout={layout}
             monthExtra={
-              spend ? (
+              spend && (
                 <Suspense fallback={null}>
                   <Limit limit={spend} />
                 </Suspense>
-              ) : undefined
+              )
             }
           />
-          <Suspense fallback={null}>
-            <ProjectGlance org={org} project={project} />
+          <Suspense fallback={<GlancePending className="@dashboard-3:col-span-2" />}>
+            <ProjectGlance org={org} project={project} home={home} narrow={layout.side === "row"} latest={spend ? 7 : 5} />
           </Suspense>
-        </div>
+        </Dashboard>
       </AppFrame.Body>
     </>
   );

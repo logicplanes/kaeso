@@ -9,11 +9,10 @@ export const ReleaseBanner = lazyReady(() => import("./release-banner").then((m)
 export const RetiringProjects = lazyReady(() => import("./retiring-projects").then((m) => m.RetiringProjects));
 export const CostByProject = lazyReady(() => import("./cost-by-project").then((m) => m.CostByProject));
 const glance = () => import("./org-glance");
-const news = () => import("./home-news");
+export const OrgStep = lazy(() => import("~/kaeso/overview/first-step").then((m) => ({ default: m.OrgStep })));
 export const OrgGlance = lazy(() => glance().then((m) => ({ default: m.OrgGlance })));
-export const NewModels = lazy(() => news().then((m) => ({ default: m.NewModels })));
 
 // A part that fails to load here tries again when the page draws it.
 export function preloadOrgOverview(): void {
-  void Promise.allSettled([ReleaseBanner.preload(), RetiringProjects.preload(), CostByProject.preload(), glance(), news()]);
+  void Promise.allSettled([ReleaseBanner.preload(), RetiringProjects.preload(), CostByProject.preload(), glance()]);
 }

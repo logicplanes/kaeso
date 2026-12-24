@@ -7,10 +7,10 @@ import { errorKindLabel } from "~/format/labels";
 import { dayFormat, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
-import { DayContext, formatShare, hourLabel, logsRange, MetricChart, rank, useOpenRow } from "./parts";
+import { DayContext, hourLabel, logsRange, MetricChart, rank, useOpenRow } from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
-import { cacheHit, METRICS, metricTotal, PREVIOUS } from "./metrics";
+import { cacheHit, formatShare, METRICS, metricTotal, PREVIOUS } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 const monthName = dayFormat({ month: "long" });

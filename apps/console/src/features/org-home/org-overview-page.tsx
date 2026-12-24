@@ -1,63 +1,71 @@
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AppFrame, Button } from "@logicplanes/kaeso-ui";
+import { AppFrame, Dashboard } from "@logicplanes/kaeso-ui";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
-import { HomeMetrics } from "~/kaeso/overview/home-parts";
+import { GlancePending } from "~/kaeso/overview/glance-pending";
+import { useHome } from "~/kaeso/overview/home";
+import { HomeChart, HomeFigures, PeriodSwitch, type FiguresLayout } from "~/kaeso/overview/home-parts";
 import { OrgHeader } from "~/shell/org-header";
 import { orgPath } from "~/shell/pages";
-import { CostByProject, NewModels, OrgGlance, ReleaseBanner, RetiringProjects } from "./org-overview-parts";
+import { CostByProject, OrgGlance, OrgStep, ReleaseBanner, RetiringProjects } from "./org-overview-parts";
 import { ReleaseBannerPending } from "./release-banner-pending";
+
+const FEW = 3;
+
+// A list of up to three projects is as tall as one figure, a longer one as tall as both, one above the other.
+function orgLayout(projects: number | undefined, showCost: boolean): FiguresLayout {
+  const few = projects !== undefined && projects <= FEW;
+  if (projects === 1) return { side: showCost ? "row" : "stack" };
+  if (!few) return { side: "stack", below: showCost ? undefined : 150 };
+  return { side: showCost ? "row" : "stack", below: 64 };
+}
 
 export function OrgOverviewPage({ org }: { org: string }) {
   const rights = useOrgRights(org);
   const canUsage = rights.has("usage.org.view");
   const showCost = rights.has("costs.org.view");
+  const home = useHome({ org, canUsage, showCost, analytics: `${orgPath(org)}/analytics` });
   const projects = useQuery(orgProjectsQuery(org, true));
-  const first = projects.data?.find((p) => !p.archived_at);
+  const count = projects.data?.filter((p) => !p.archived_at).length;
+  const layout = orgLayout(count, showCost);
   return (
     <>
-      <OrgHeader
-        org={org}
-        page={t("orgHome.overview", "Overview")}
-        actions={
-          canUsage && (
-            <Button size="sm" href={`${orgPath(org)}/analytics`}>
-              {t("project.home.openAnalytics", "Open analytics")}
-            </Button>
-          )
-        }
-      />
-      <AppFrame.Body padding="page">
-        <div className="flex flex-col">
-          <div className="mb-24 flex flex-col gap-24 empty:hidden">
-            <Suspense fallback={<ReleaseBannerPending />}>
-              <ReleaseBanner />
-            </Suspense>
-            <Suspense fallback={null}>
-              <RetiringProjects org={org} />
-            </Suspense>
-          </div>
-          <div>
-            <HomeMetrics
-              org={org}
-              canUsage={canUsage}
-              showCost={showCost}
-              analytics={`${orgPath(org)}/analytics`}
-              monthExtra={
-                showCost ? (
-                  <Suspense fallback={null}>
-                    <CostByProject org={org} />
-                  </Suspense>
-                ) : undefined
-              }
-            />
-          </div>
-          <Suspense fallback={null}>
-            <OrgGlance org={org} />
-            {first && <NewModels org={org} project={first.id} projectName={first.name} />}
+      <OrgHeader org={org} page={t("orgHome.overview", "Overview")} actions={canUsage && <PeriodSwitch home={home} />} />
+      <AppFrame.Body padding="cards">
+        <div className="flex flex-col gap-12">
+          <Suspense fallback={<ReleaseBannerPending />}>
+            <ReleaseBanner />
           </Suspense>
+          <Suspense fallback={null}>
+            <RetiringProjects org={org} />
+          </Suspense>
+          <Dashboard aria-label={t("orgHome.label", "This organization at a glance")} columns={3} surface="cards" busy={home.now.isPlaceholderData}>
+            {canUsage && (
+              <>
+                <HomeChart home={home} unused={(text) => <OrgStep org={org}>{text}</OrgStep>} />
+                <HomeFigures
+                  home={home}
+                  layout={layout}
+                  monthExtra={
+                    count !== undefined && count < 2 ? undefined : (
+                      <Suspense fallback={null}>
+                        <CostByProject org={org} />
+                      </Suspense>
+                    )
+                  }
+                />
+              </>
+            )}
+            <Suspense
+              fallback={
+                <GlancePending className={!canUsage ? "col-span-full" : layout.side === "row" ? "@dashboard-3:col-span-1" : "@dashboard-3:col-span-2"} />
+              }
+            >
+              <OrgGlance org={org} home={home} narrow={canUsage && layout.side === "row"} />
+            </Suspense>
+          </Dashboard>
         </div>
       </AppFrame.Body>
     </>

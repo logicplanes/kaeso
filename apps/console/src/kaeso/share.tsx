@@ -9,19 +9,21 @@ const ShareButton = lazy(() => import("./share-button").then((m) => ({ default: 
 
 export function ShareTrigger({
   compact,
+  quiet,
   disabled,
   disabledReason,
   onClick,
 }: {
   compact?: boolean | undefined;
+  quiet?: boolean | undefined;
   disabled: boolean;
   disabledReason?: string | undefined;
   onClick?: (() => void) | undefined;
 }) {
   const phone = usePhone();
   const state = { disabled, ...(disabledReason ? { disabledReason } : {}), ...(onClick ? { onClick } : {}) };
-  return compact && phone ? (
-    <Button size="sm" icon={icons.alias} aria-label={t("kaeso.share.share", "Share")} {...state} />
+  return quiet || (compact && phone) ? (
+    <Button size="sm" {...(quiet ? { variant: "quiet" as const } : {})} icon={icons.alias} aria-label={t("kaeso.share.share", "Share")} {...state} />
   ) : (
     <Button size="sm" leadingIcon={icons.alias} {...state}>
       {t("kaeso.share.share", "Share")}

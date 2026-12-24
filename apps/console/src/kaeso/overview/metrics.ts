@@ -1,4 +1,4 @@
-import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
+import { formatLocale, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { shiftDay } from "~/format/period";
 import { t } from "~/i18n";
@@ -25,6 +25,13 @@ export function cacheHit(rows: UsageRow[]): number | null {
   const read = rows.reduce((a, r) => a + r.cache_read_tokens, 0);
   const all = rows.reduce((a, r) => a + r.input_tokens + r.cache_read_tokens + r.cache_write_tokens, 0);
   return all ? read / all : null;
+}
+
+/** A share in whole percents; one that isn't nothing but rounds to it reads "<1%", and one that isn't everything ">99%". */
+export function formatShare(share: number): string {
+  if (share > 0 && share < 0.005) return `<${formatPercent(0.01, 0)}`;
+  if (share < 1 && share >= 0.995) return `>${formatPercent(0.99, 0)}`;
+  return formatPercent(share, 0);
 }
 
 /** The line of the period before, beside a metric's own color. */
@@ -102,6 +109,42 @@ export const METRICS: Record<MetricId, Metric> = {
 export const formatWith = (id: MetricId, money: Money) => (v: number) => METRICS[id].format(v, money);
 
 export const change = (now: number, before: number | undefined) => (before ? (now - before) / before : undefined);
+
+// Ten times as much says that the days before were hardly used, not how much more this period is.
+const MOST_CHANGE = 10;
+
+/** A period up to today against the one before, day for day: today is still running, so it and its counterpart stay out. */
+export function changeSoFar(id: MetricId, days: { row: UsageRow | undefined }[], before: { row: UsageRow | undefined }[]): number | undefined {
+  const whole = (list: typeof days) => list.slice(0, days.length - 1).flatMap((d) => (d.row ? [d.row] : []));
+  const [now, then] = [whole(days), whole(before)];
+  if (!now.length || !then.length) return undefined;
+  // A percentage of a percentage is misread, so a rate changes by points, and by nothing where they round to nothing.
+  if (id === "errors") {
+    const points = metricTotal(id, now) - metricTotal(id, then);
+    return Math.abs(points) < 0.00005 ? undefined : points;
+  }
+  const c = change(metricTotal(id, now), metricTotal(id, then));
+  return c !== undefined && c < MOST_CHANGE ? c : undefined;
+}
+
+export function runningTotal(values: number[]): number[] {
+  const out: number[] = [];
+  for (const v of values) out.push((out.at(-1) ?? 0) + v);
+  return out;
+}
+
+export type Ranked = Exclude<Dimension, "member">;
+
+const RANKED_BY: Record<Ranked, (by: string) => string> = {
+  project: (by) => t("kaeso.overview.topProjects", "Projects by {metric}", { metric: by }),
+  model: (by) => t("kaeso.overview.topModels", "Models by {metric}", { metric: by }),
+  key: (by) => t("kaeso.overview.topKeys", "Keys by {metric}", { metric: by }),
+};
+// German nouns keep their capital inside a sentence.
+const inSentence = (label: string) => (formatLocale().startsWith("de") ? label : label.toLowerCase());
+
+export const rankedBy = (dim: Ranked, metric: MetricId) =>
+  RANKED_BY[dim](metric === "errors" ? t("kaeso.overview.failures", "failed requests") : inSentence(METRICS[metric].label()));
 
 export function metricTotal(id: MetricId, rows: UsageRow[]): number {
   const s = totals(rows);

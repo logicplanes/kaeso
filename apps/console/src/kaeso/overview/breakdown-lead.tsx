@@ -9,8 +9,7 @@ import { previousPeriod } from "~/format/period";
 import { t } from "~/i18n";
 import { ChartCell, UsageTabs } from "./control-room";
 import type { Overview } from "./data";
-import { formatShare } from "./parts";
-import { change, METRICS, type MetricId } from "./metrics";
+import { change, formatShare, type MetricId, METRICS } from "./metrics";
 import { isTimelineBy, type AnalyticsSearch, type OrgAnalyticsSearch } from "./views";
 
 export type BreakdownBy = NonNullable<AnalyticsSearch["by"] | OrgAnalyticsSearch["by"]>;

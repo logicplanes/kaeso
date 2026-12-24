@@ -6,6 +6,7 @@ import { lazyReady } from "~/shell/lazy-ready";
 export const ShareCard = lazyReady(() => import("./share-card").then((m) => m.ShareCard));
 export const Limit = lazyReady(() => import("~/kaeso/overview/limit").then((m) => m.Limit));
 const glance = () => import("./overview-glance");
+export const ProjectStep = lazy(() => import("~/kaeso/overview/first-step").then((m) => ({ default: m.ProjectStep })));
 export const ProjectGlance = lazy(() => glance().then((m) => ({ default: m.ProjectGlance })));
 
 // A part that fails to load here tries again when the page draws it.
