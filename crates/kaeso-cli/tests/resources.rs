@@ -530,6 +530,40 @@ async fn a_new_secret_is_shown_once_and_apart_from_the_rest() {
 }
 
 #[tokio::test]
+async fn a_keys_end_is_given_as_days_a_day_or_never() {
+    let stand = stand("key-expires", keys).await;
+    for (given, sent) in [
+        ("30", json!({ "name": "Deploy", "expires_in_days": 30 })),
+        (
+            "2027-03-31",
+            json!({ "name": "Deploy", "expires_on": "2027-03-31" }),
+        ),
+        ("never", json!({ "name": "Deploy" })),
+    ] {
+        let made = stand
+            .run(&["key", "create", "Deploy", "--expires", given])
+            .await;
+        assert_eq!(made.code, 0, "{given}: {}", made.err);
+        assert_eq!(stand.mock.last().body, sent, "{given}");
+    }
+
+    stand.mock.forget();
+    for args in [
+        &["--expires", "45"][..],
+        &["--expires", "30", "--expires-on", "2027-03-31"],
+    ] {
+        let refused = stand
+            .run(&[&["key", "create", "Deploy"], args].concat())
+            .await;
+        assert_eq!(refused.code, 2, "{args:?}: {}", refused.err);
+        assert!(
+            !stand.mock.calls().iter().any(|c| c.starts_with("POST")),
+            "{args:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_destructive_command_asks_first_and_takes_yes_from_scripts() {
     let stand = stand("confirm", keys).await;
     let archive = format!("POST orgs/{ORG}/projects/{PROJECT}/keys/key_1/archive");
@@ -1012,6 +1046,12 @@ async fn every_group_explains_itself_in_three_languages() {
     }
     let german = stand.run_in("de", &["key", "create", "--help"]).await;
     assert!(german.out.contains("Einen API-Schlüssel"), "{}", german.out);
+    let english = stand.run(&["key", "create", "--help"]).await;
+    let help = english.out.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        help.contains("Stop working when this day starts in UTC"),
+        "{help}"
+    );
     let chinese = stand.run_in("zh-CN", &["key", "create", "--help"]).await;
     assert!(chinese.out.contains("密钥"), "{}", chinese.out);
     assert_eq!(stand.mock.calls(), Vec::<String>::new());
@@ -1303,6 +1343,151 @@ async fn a_groups_limit_names_the_group_and_whether_each_member_counts() {
         !stand.mock.calls().iter().any(|c| c.contains("groups")),
         "scripts get the answer as it came, with no extra call"
     );
+}
+
+fn events(seen: &Seen) -> Option<Answer> {
+    let event = |id: &str, actor: Value| {
+        json!({
+            "id": id, "at": "2026-12-01T09:00:00Z", "action": "project.create", "actor": actor,
+            "target_kind": "project", "target_id": PROJECT
+        })
+    };
+    let user = |id: &str| json!({ "id": id, "email": format!("{}@example.com", &id[4..]) });
+    match (seen.method.as_str(), seen.path.as_str()) {
+        ("GET", path) if path == org_path("members") => {
+            // The second page, as a large organization answers.
+            Some(if seen.query.contains("after=") {
+                let mut desk = user("usr_desk");
+                desk["email"] = json!("key_desk@example.com");
+                page(json!([{ "user": user("usr_ada") }, { "user": desk }]))
+            } else {
+                ok(json!({
+                    "data": [{ "user": user("usr_grace") }], "has_more": true, "next_cursor": "usr_grace"
+                }))
+            })
+        }
+        ("GET", "/platform/v1/instance/users") => {
+            let mut desk = user("usr_desk");
+            desk["email"] = json!("key_desk@example.com");
+            Some(page(json!([user("usr_ada"), desk])))
+        }
+        ("GET", path) if path.ends_with("/audit-log/evt_1") => Some(ok(event(
+            "evt_1",
+            json!({ "kind": "user", "id": "usr_ada" }),
+        ))),
+        ("GET", path) if path.ends_with("/audit-log") => Some(page(json!([
+            event(
+                "evt_4",
+                json!({ "kind": "agent", "id": "usr_ada", "agent": { "id": "agt_1", "name": "Release helper" } })
+            ),
+            event(
+                "evt_3",
+                json!({ "kind": "org_platform_key", "id": "opk_1" })
+            ),
+            event("evt_2", json!({ "kind": "user", "id": "usr_gone" })),
+            event("evt_1", json!({ "kind": "user", "id": "usr_ada" })),
+        ]))),
+        _ => scope(seen),
+    }
+}
+
+#[tokio::test]
+async fn an_audit_event_names_who_acted() {
+    let stand = stand("audit-actors", events).await;
+    for args in [&["audit", "list"][..], &["system", "audit"]] {
+        let listed = stand.run(args).await;
+        assert_eq!(listed.code, 0, "{}", listed.err);
+        for (id, by) in [
+            ("evt_1", "ada@example.com"),
+            ("evt_2", "usr_gone"),
+            ("evt_3", "opk_1"),
+            ("evt_4", "Release helper"),
+        ] {
+            let line = listed.out.lines().find(|l| l.ends_with(id)).unwrap();
+            assert!(line.contains(&format!("  {by}  ")), "{}", listed.out);
+        }
+    }
+    let shown = stand.run(&["audit", "show", "evt_1"]).await;
+    assert!(shown.out.contains("ada@example.com"), "{}", shown.out);
+
+    stand.mock.forget();
+    let json = stand.run(&["audit", "list", "--json"]).await.json();
+    assert_eq!(
+        json["events"][3]["actor"],
+        json!({ "kind": "user", "id": "usr_ada" })
+    );
+    assert!(!stand.mock.calls().iter().any(|c| c.contains("/members?")));
+}
+
+#[tokio::test]
+async fn an_audit_event_shows_the_id_of_who_acted_when_members_cant_be_listed() {
+    let stand = stand("audit-actors-narrow", |seen| {
+        if seen.path == org_path("members") {
+            return Some(refused(403, "permission_denied", "Not for you."));
+        }
+        events(seen)
+    })
+    .await;
+    let listed = stand.run(&["audit", "list"]).await;
+    assert_eq!(listed.code, 0, "{}", listed.err);
+    let line = listed.out.lines().find(|l| l.ends_with("evt_1")).unwrap();
+    assert!(line.contains("  usr_ada  "), "{}", listed.out);
+}
+
+#[tokio::test]
+async fn a_members_limit_and_a_request_name_the_member() {
+    let stand = stand("member-names", |seen| {
+        if seen.path == org_path("limits") {
+            return Some(page(json!([{
+                "id": "lim_1", "kind": "requests_per_minute", "amount": "60",
+                "subject": { "type": "member", "id": "usr_ada" }
+            }])));
+        }
+        if seen.path == project_path("logs/req_1") {
+            return Some(ok(json!({ "id": "req_1", "principal_id": "usr_ada" })));
+        }
+        events(seen)
+    })
+    .await;
+    let limits = stand.run(&["limit", "list"]).await;
+    assert!(
+        limits.out.contains("  member ada@example.com  "),
+        "{}{}",
+        limits.out,
+        limits.err
+    );
+    let request = stand.run(&["request", "show", "req_1"]).await;
+    assert!(
+        request.out.contains("ada@example.com"),
+        "{}{}",
+        request.out,
+        request.err
+    );
+}
+
+#[tokio::test]
+async fn audit_events_are_filtered_by_a_members_email_or_a_keys_id() {
+    let stand = stand("audit-filter", events).await;
+    for (actor, id) in [
+        ("ada@example.com", "usr_ada"),
+        ("usr_gone", "usr_gone"),
+        ("key_desk@example.com", "usr_desk"),
+        ("opk_1", "opk_1"),
+        ("key_1", "key_1"),
+    ] {
+        for args in [
+            &["audit", "list", "--json", "--actor", actor][..],
+            &["system", "audit", "--json", "--actor", actor],
+        ] {
+            let listed = stand.run(args).await;
+            assert_eq!(listed.code, 0, "{}", listed.err);
+            assert!(
+                stand.mock.last().query.contains(&format!("actor={id}")),
+                "{}",
+                stand.mock.last().query
+            );
+        }
+    }
 }
 
 #[tokio::test]
