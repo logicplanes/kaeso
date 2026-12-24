@@ -728,10 +728,14 @@ async fn a_time_zone_edit_that_leaves_the_window_in_place_keeps_what_is_held() {
 async fn every_request_counts_once_in_its_day_and_month_where_the_clocks_change() {
     let env = common::v1::env(None, None).await;
     env.app.clock.set(datetime!(2027-10-30 21:50 UTC));
-    sqlx::query("UPDATE sessions SET expires_at = '2100-01-01', last_used_at = '2027-10-30'")
-        .execute(&env.app.state.pg)
-        .await
-        .unwrap();
+    // The setup's requests left the session in the cache as it was ten months before.
+    let sessions: Vec<Vec<u8>> = sqlx::query_scalar(
+        "UPDATE sessions SET expires_at = '2100-01-01', last_used_at = '2027-10-30' RETURNING token_hash",
+    )
+    .fetch_all(&env.app.state.pg)
+    .await
+    .unwrap();
+    kaeso_server::auth::sessions::forget(&env.app.state, &sessions).await;
     set_zone(&env, json!("Europe/Berlin")).await;
     let (secret, key) = key_of(&env, "autumn", json!({})).await;
     let mut ids = Vec::new();
