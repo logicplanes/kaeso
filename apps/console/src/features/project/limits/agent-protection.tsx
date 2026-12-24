@@ -9,6 +9,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 
 export const agentProtectionQuery = (org: string, project: string) =>
   queryOptions({
@@ -98,6 +99,7 @@ function Editor({
 }) {
   const needs = useNeedsRight(org, project);
   const [draft, setDraft] = useState<AgentProtectionSettings>(() => toUpdate(view));
+  const unsaved = useEdited(draft);
   const save = useApiMutation({
     mutationFn: async (d: AgentProtectionSettings): Promise<AgentProtectionView> =>
       data(
@@ -121,6 +123,7 @@ function Editor({
       open
       busy={save.isPending}
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       size="md"
       title={t("limits.protection.title", "Agent protection")}
       description={t("limits.protection.hint", "Brakes for agents that keep going; each rule watches a session's requests through Kaeso in a row.")}

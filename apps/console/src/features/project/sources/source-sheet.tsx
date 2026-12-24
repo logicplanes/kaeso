@@ -41,6 +41,7 @@ import { useSession } from "~/auth/session";
 import { compareNames } from "~/format/collate";
 import { useShownOnce } from "~/kaeso/shown-once";
 import { t } from "~/i18n";
+import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { dayLabel } from "~/format/period";
@@ -68,6 +69,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
   const partyName = usePartyName(org, project);
   const session = useSession();
   const [name, setName] = useState<string | null>(null);
+  const unsaved = useUnsaved(name !== null && !!source.data && name.trim() !== source.data.name, "source");
   const [rotating, setRotating] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const update = useApiMutation({
@@ -133,6 +135,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
 
   return (
     <div className="flex flex-col gap-24">
+      {unsaved.confirm}
       {archived && s.archived_at && (
         <Banner tone="neutral">
           {t("project.sources.archivedOn", "Archived {date}. Its key no longer works; its requests stay.", { date: formatDate(s.archived_at) })}
@@ -441,7 +444,7 @@ function ArchiveDialog({
     invalidates: [sourcesKey(org, project)],
     onSuccess: () => {
       toast(t("project.sources.archived", "Source archived"));
-      onArchived();
+      leaveUnsaved(onArchived);
     },
   });
   return (

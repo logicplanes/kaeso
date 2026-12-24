@@ -36,6 +36,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { compareNames } from "~/format/collate";
 import { useShownOnce } from "~/kaeso/shown-once";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { ScopeTabs } from "~/kaeso/scope-tabs";
 import { patchSearch, type SearchPatch } from "~/search";
@@ -191,6 +192,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
   const [created, setCreated] = useState<SourceCreated | null>(null);
   const shownName = name ?? kindName(kind);
   const once = useShownOnce(!!created, onClose, sourceKeyQuestion());
+  const unsaved = useEdited([name, owner, matchMembers, content]);
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -246,6 +248,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
     <>
       <StepDialog
         open
+        unsaved={unsaved}
         onOpenChange={(o) => !o && (created ? once.done() : onClose())}
         result={result}
         title={t("project.sources.add", "Add source")}

@@ -22,6 +22,7 @@ import { ServiceAccountSheet } from "./service-account-sheet";
 import { useProjectRights } from "~/auth/rights";
 import { useProjectGiver } from "~/auth/givers";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { compareNames } from "~/format/collate";
 import { LoadFailed } from "~/features/org/load-failed";
 import { common } from "~/i18n/common";
@@ -172,6 +173,7 @@ function CreateServiceAccountDialog({
   const roles = useRoles(org);
   const [name, setName] = useState("");
   const [grant, setGrant] = useState<Grant>({ role: "developer", rights_added: [], rights_removed: [] });
+  const unsaved = useEdited([name, grant]);
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -191,6 +193,7 @@ function CreateServiceAccountDialog({
     <StepDialog
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       title={t("project.serviceAccounts.create", "Create service account")}
       submitLabel={t("project.serviceAccounts.create", "Create service account")}
       submitting={create.isPending}

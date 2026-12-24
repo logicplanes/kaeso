@@ -170,7 +170,7 @@ describe("AuditLog", () => {
     expect(header()).toMatch(/^144px 168px 264px minmax\(152px, 1fr\)/);
   });
 
-  it("on a phone, keeps who acted as a named picture and shortens the time", async () => {
+  it("on a phone, names who acted by their picture and puts a short time and the target under the action", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
@@ -185,21 +185,34 @@ describe("AuditLog", () => {
         auditEvent({ id: "evt_today", action: "key.create", at: "2026-10-15T00:05:00Z", target_kind: "key", target_id: "key_web" }),
         auditEvent({ id: "evt_jan", action: "key.archive", at: "2026-01-01T09:00:00Z" }),
         auditEvent({ id: "evt_old", action: "key.create", at: "2024-03-02T10:00:00Z", target_kind: "key", target_id: "key_web" }),
+        auditEvent({
+          id: "evt_agent",
+          action: "project.create",
+          at: "2024-03-01T10:00:00Z",
+          actor: { kind: "agent", id: OTHER_USER, agent: { id: "agt_release", name: "Release helper", model: "gpt" } },
+          target_kind: "project",
+          target_id: "proj_new",
+          after: values({ name: "Checkout assistant" }),
+        }),
       ]);
       await renderApp(PATH);
       const rows = within(await table())
         .getAllByRole("row")
         .slice(1);
       expect(within(rows[0] as HTMLElement).getByRole("img", { name: "Ada Okafor (you)" })).toBeInTheDocument();
-      expect(rows.map((r) => r.querySelector("time")?.textContent)).toEqual(["00:05", "1 Jan", "2 Mar 24"]);
+      expect(rows.map((r) => r.querySelector("time")?.textContent)).toEqual(["00:05", "1 Jan", "2 Mar 24", "1 Mar 24"]);
       expect(rows[0]).toHaveTextContent("Key created");
+      expect(rows[0]).toHaveTextContent("key_web");
+      expect(within(rows[0] as HTMLElement).getAllByRole("gridcell")).toHaveLength(1);
+      expect(await within(rows[3] as HTMLElement).findByRole("img", { name: /Grace Hopper.*Release helper/ })).toBeInTheDocument();
+      expect(within(rows[3] as HTMLElement).getByText("Checkout assistant")).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();
     }
   });
 
-  it("on a phone, widens the time to hold a Chinese date with its year", async () => {
+  it("on a phone, writes a Chinese date with its year whole", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
@@ -219,7 +232,6 @@ describe("AuditLog", () => {
         .getAllByRole("row")
         .slice(1);
       expect(rows.map((r) => r.querySelector("time")?.textContent)).toEqual(["00:05", "25年12月28日"]);
-      expect((rows[0] as HTMLElement).style.gridTemplateColumns.split(" ")[0]).toBe("128px");
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();

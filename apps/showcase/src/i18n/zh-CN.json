@@ -1378,5 +1378,5 @@
   "Columns once the dashboard is wide enough for them: two from 768px of its own width, three and twelve from 960px, four from 1024px, five from 1280px, six from 1536px. 12 for free layouts.": "仪表板宽度足够时的列数：按其自身宽度，768px 起两列，960px 起三列和十二列，1024px 起四列，1280px 起五列，1536px 起六列。自由布局用 12。",
   "How the cells meet: `grid` joins them on one surface split by hairlines, for totals with the chart they pick; `cards` sets each apart, for lists and charts that stand alone.": "单元格如何相接：`grid` 将它们合在一个由细线分隔的表面上，用于总计及其所选的图表；`cards` 让每个单元格各自独立，用于单独成立的列表和图表。",
   "Draws the rows on a raised surface of their own, as in a settings section; inside `AppFrame.Settings` lists already do. Pass it where a short list stands alone, such as under a sign-in form's field.": "将各行绘制在自己的凸起表面上，如同设置分区；`AppFrame.Settings` 内的列表已经如此。用于短列表单独出现的地方，例如登录表单的字段下方。",
-  "For a title people choose themselves, which can be any length: it is cut short once it would leave the tabs less than 260px.": "用于由用户自行填写、长度不限的标题：一旦留给标签页的宽度不足 260px，标题就会被截断。"
+  "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.": "立即关闭会丢失用户已输入的内容时要询问的问题。设置后，按 Escape、点击关闭圆钮或点击外部都会先询问；“取消”按钮则直接关闭。"
 }

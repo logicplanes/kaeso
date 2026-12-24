@@ -126,7 +126,7 @@ describe("LimitsPage", () => {
         .find(Boolean);
       expect(figure).toHaveClass("md:text-right", "md:whitespace-nowrap");
       expect(figure?.className).not.toMatch(/(^|\s)(md:)?w-\d/);
-      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-64", "sm:w-120");
+      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-64", "xl:w-120");
       expect(
         within(row)
           .getByText(/^(Last minute|Never resets|Resets )/)
@@ -142,7 +142,7 @@ describe("LimitsPage", () => {
 
     const reset = await screen.findAllByText(/zurückgesetzt$/);
     expect(reset.length).toBeGreaterThan(0);
-    for (const text of reset) expect(text).toHaveClass("md:min-w-180");
+    for (const text of reset) expect(text).toHaveClass("xl:min-w-180");
   });
 
   it("writes large counts short, with the exact count in a tooltip and for screen readers, and keeps money exact", async () => {
@@ -248,6 +248,20 @@ describe("LimitsPage", () => {
     expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
     await user.click(buttons[0] as HTMLElement);
     expect(await screen.findByRole("dialog", { name: /Add limit/ })).toBeInTheDocument();
+  });
+
+  it("asks before Escape loses a budget that was entered", async () => {
+    signedIn();
+    stubProject({ limits: [] });
+    const { user } = await renderApp(projectPath("limits?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.type(await within(dialog).findByRole("spinbutton", { name: "Amount" }), "25");
+    await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(within(dialog).getByRole("spinbutton", { name: "Amount" })).toHaveValue("25");
   });
 
   it("adds a project spend budget", async () => {

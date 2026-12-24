@@ -34,6 +34,7 @@ import { useOrgRights } from "~/auth/session";
 import { joinList } from "~/format/labels";
 import { useShownOnce } from "~/kaeso/shown-once";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { kindName } from "~/kaeso/notification-kinds";
 import { usePageCreateAction } from "~/shell/create-action";
@@ -281,6 +282,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
   const [project, setProject] = useState("");
   const [secret, setSecret] = useState<{ name: string; secret: string } | null>(null);
   const once = useShownOnce(!!secret, onClose, secretQuestion());
+  const unsaved = useEdited([name, url, format, kinds, project]);
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -307,6 +309,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
     <>
       <StepDialog
         open
+        unsaved={unsaved}
         onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
         result={result}
         title={t("org.webhooks.add", "Add webhook")}

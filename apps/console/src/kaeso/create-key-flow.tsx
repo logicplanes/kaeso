@@ -33,6 +33,7 @@ import { catalogueModelOption, keepChosen } from "./model-options";
 import { useModelPickerProviders } from "./providers";
 import { useShownOnce } from "./shown-once";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { ExpiryPicker, defaultExpiry, expiryRequest, type Expiry } from "./expiry-picker";
 import { useOrgCurrency } from "./org-money";
 import { useOrgPrices } from "./org-prices";
@@ -94,6 +95,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
   const access: Access | null = inference && platform ? "both" : inference ? "inference" : platform ? "platform" : null;
   const [models, setModels] = useState<string[]>([]);
   const [limits, setLimits] = useState<LimitDraft[]>([]);
+  const unsaved = useEdited([name, picked, date, inference, platform, tools, models, limits]);
   const lastLimit = useRef<HTMLElement>(null);
   const [created, setCreated] = useState<{ key: CreatedKey_KeyView; models: string[] } | null>(null);
   const reveal = useKeyReveal(org, project, created, onClose);
@@ -208,6 +210,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
       <StepDialog
         open={open}
         onOpenChange={(o) => !o && (created ? reveal.done() : onClose())}
+        unsaved={unsaved}
         result={reveal.result}
         title={t("kaeso.createKey.title", "Create key")}
         submitLabel={t("kaeso.createKey.title", "Create key")}
