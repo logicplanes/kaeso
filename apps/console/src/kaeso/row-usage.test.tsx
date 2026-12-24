@@ -54,6 +54,40 @@ describe("what a key or a model did", () => {
     expect(requests("GET", USAGE).map((r) => r.query.get("group_by"))).not.toContain("day");
   });
 
+  it("shows only the cost between a phone and a wide window, or the requests without the right to see costs", async () => {
+    windowOf(1024);
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    answers("key_web");
+    const { unmount } = await renderApp(projectPath("keys"));
+    expect(await screen.findByText("$4.32")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Cost, 30 d/ })).toBeInTheDocument();
+    expect(screen.queryByText("1,200")).not.toBeInTheDocument();
+    unmount();
+    queryClient.clear();
+
+    signedIn({ projectRights: without("costs.view") });
+    await renderApp(projectPath("keys"));
+    expect(await screen.findByText("1,200")).toBeInTheDocument();
+    expect(screen.queryByText("$4.32")).not.toBeInTheDocument();
+  });
+
+  it("gives a model's cost the place of its release in a narrow window, unless the list is sorted by release", async () => {
+    windowOf(1024);
+    signedIn();
+    projectData();
+    modelsApi({ models: [catalogueModel()] });
+    answers("anthropic/claude-sonnet-4-5");
+    const { unmount } = await renderApp(projectPath("models"));
+    expect(await screen.findByText("$4.32")).toBeInTheDocument();
+    expect(screen.queryByText("Sep 2025")).not.toBeInTheDocument();
+    unmount();
+    queryClient.clear();
+
+    await renderApp(projectPath("models?sort=release"));
+    expect(await screen.findByText("Sep 2025")).toBeInTheDocument();
+  });
+
   it("names no figures for a model line, whose requests count for the model they went to", async () => {
     signedIn();
     projectData();

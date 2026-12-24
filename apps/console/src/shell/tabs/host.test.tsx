@@ -5,7 +5,7 @@ import { queryClient } from "~/query";
 import { ORG, PROJECT, signedIn, signedOut } from "~/test/fixtures";
 import { methods } from "~/test/fixtures/public";
 import { apiKey, projectData } from "~/test/fixtures/project";
-import { on, requests } from "~/test/network";
+import { on, page, requests } from "~/test/network";
 import { renderView } from "~/test/render";
 import { connectBridge, startingState, type TabsMessage } from "./bridge";
 import { TabsApp, copyLink } from "./host";
@@ -151,6 +151,7 @@ describe("a window that draws its pages in tabs", () => {
   });
 
   it("brings a tab forward with its data at once, asking again quietly only for what is older than its kind allows", async () => {
+    on("GET", "orgs/:org/projects/:project/usage", page([]));
     const { send } = await renderTabs(KEYS, saved(KEYS, MEMBERS));
     await screen.findByPlaceholderText("Name or key");
     send({ type: "tab", action: "select", number: 2 });

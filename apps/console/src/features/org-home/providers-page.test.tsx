@@ -901,9 +901,9 @@ describe("organization providers", () => {
       );
       await renderApp(PATH);
       await waitFor(async () =>
-        expect(await row(production.name)).toHaveTextContent(/Default · Projects: Checkout assistant.* · Cost, 30 d: \$12\.50 · \+2 unknown$/),
+        expect(await row(production.name)).toHaveTextContent(/Cost, 30 d: \$12\.50 · \+2 unknown · Default · Projects: Checkout assistant/),
       );
-      expect(await row("Staging")).toHaveTextContent(/Projects: No project.* · Cost, 30 d: \$0\.00$/);
+      expect(await row("Staging")).toHaveTextContent(/Cost, 30 d: \$0\.00 · Projects: No project/);
     });
   });
 
