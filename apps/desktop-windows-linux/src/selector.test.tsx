@@ -50,6 +50,15 @@ describe("the first start", () => {
     await waitFor(() => expect(shell.addInstance).toHaveBeenCalledExactlyOnceWith("https://demo.kaeso.app"));
   });
 
+  it("says that the demo can't be reached, and not that the empty address field is wrong", async () => {
+    const shell = show({}, { checkAddress: async (text) => ({ status: "problem", url: `https://${text}`, address: text, problem: { kind: "unreachable" } }) });
+    await userEvent.click(screen.getByRole("button", { name: "Open the demo" }));
+    expect((await screen.findAllByText("Can’t reach the demo right now. Check your connection, then try again."))[0]).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Address of your Kaeso install" })).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("button", { name: "Add anyway" })).not.toBeInTheDocument();
+    expect(shell.addInstance).not.toHaveBeenCalled();
+  });
+
   it("can't be closed with Escape, because there is no instance to go back to", async () => {
     const shell = show();
     await userEvent.keyboard("{Escape}");
