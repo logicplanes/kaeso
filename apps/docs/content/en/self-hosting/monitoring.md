@@ -28,6 +28,18 @@ The gateway's image has no shell or `curl`, so a platform that probes by running
 | `kaeso-instance healthcheck` | `/healthz` | while the process answers | a liveness check, which restarts the container: a database outage must not restart every gateway |
 | `kaeso-instance healthcheck --ready` | `/readyz`, and prints its answer | on `ready` and `degraded`, not on `not_ready` | a readiness check, which keeps traffic away from a gateway that can't reach PostgreSQL or Valkey |
 
+### When a store is away
+
+The gateway starts, runs on and recovers without a restart, whichever store is missing:
+
+| Store | Meanwhile | Once it is back |
+| --- | --- | --- |
+| PostgreSQL | Model requests go on for up to 30 seconds with the keys and limits the gateway has just read. After that they wait up to 10 seconds for PostgreSQL, then get 503. The console and the Platform API answer 503 | Waiting requests go on. Usage counted meanwhile is written, each request once |
+| Valkey | Requests under a hard budget get 503, 529 in the Anthropic format. All others pass, without rate limits | Budget counters are rebuilt from PostgreSQL, also when Valkey comes back empty. Rate windows start over |
+| ClickHouse | Requests go on as usual. The console shows no request logs | Rows that waited in memory are written, each request once. Beyond [`KAESO_LOGS_BUFFER_SIZE`](configuration.md#request-logs), the oldest are lost |
+
+A gateway that stops while ClickHouse is away tries for 10 seconds more and then loses the rows it holds. Usage survives a stop in the [usage spool](configuration.md#usage-spool).
+
 ## Metrics
 
 The gateway serves Prometheus metrics at `/metrics` on port 9100 (`KAESO_METRICS_LISTEN`). Never route that port publicly. On Kubernetes, the [Helm chart](platforms/kubernetes.md#metrics) gives the port a Service of its own and, as an option, a `ServiceMonitor`.

@@ -1540,7 +1540,7 @@ expression: outcomes
     "model": "gpt-5.5-2026-04-23",
     "role": "assistant",
     "stop_details": null,
-    "stop_reason": "end_turn",
+    "stop_reason": "refusal",
     "stop_sequence": null,
     "type": "message",
     "usage": {

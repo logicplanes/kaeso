@@ -740,7 +740,7 @@ Platform API 请求体的上限，包括 Playground 的语音、音效、音乐�
 
 `logs.buffer_size` · 文本 · 默认值 `256MiB`
 
-等待写入 ClickHouse 的请求日志行所占内存。超出时丢弃最旧的行。
+等待写入 ClickHouse 的请求日志行所占内存，约可容纳 50,000 个各含 2 KB 提示词的请求。超出时丢弃最旧的行：网关日志会说明这一点，最多每分钟一次，`kaeso_log_rows_dropped_total` 会计数。
 
 #### `KAESO_LOGS_FLUSH_INTERVAL`
 

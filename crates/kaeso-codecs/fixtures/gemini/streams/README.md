@@ -8,3 +8,4 @@
 | `recorded-stream-thinking-high.sse` | a thought part, then text, `gemini-3.5-flash-lite` | RECORDED.md |
 | `recorded-stream-speech.sse` | 16 chunks of 16-bit PCM speech, then an empty text part with `finishReason`, `gemini-3.8-flash-lite-tts` | RECORDED.md |
 | `recorded-stream-tools.sse` | two function calls in two chunks, the first with the thought signature | RECORDED.md |
+| `counts-on-the-last-chunk.sse` | text in chunks whose `usageMetadata` holds only `trafficType`, or the cached tokens beside it, with the token counts on the last one, as Gemini Enterprise Agent Platform streams | **Constructed**: `trafficType` from its [`UsageMetadata`](https://cloud.google.com/vertex-ai/generative-ai/docs/reference/rest/v1/GenerateContentResponse#UsageMetadata), read 2026-12-24; which chunk counts follows public reports of its streams, not a recording |
