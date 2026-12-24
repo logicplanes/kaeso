@@ -279,7 +279,7 @@ describe("addresses and HTML", () => {
     const docs = buildDocs(join(root, "content"), root, "1.4.0");
     writeLastmod(
       join(root, "lastmod.json"),
-      Object.fromEntries([...pageHashes(docs.sites)].map(([path, hash]) => [path, { hash, date: dates[path] ?? "2026-12-01", since: "1.4.0" }])),
+      Object.fromEntries([...pageHashes(docs.sites)].map(([path, hash]) => [path, { hash, date: dates[path] ?? "2026-12-01" }])),
     );
     const dated = buildDocs(join(root, "content"), root, "1.4.0");
     expect(dated.problems).toEqual([]);
