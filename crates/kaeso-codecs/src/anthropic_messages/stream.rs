@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use kaeso_kpp::{
     Block, BlockDelta, BlockHeader, BlockStart, BlockStop, Citation, Delta, Extras, KppError,
     Opaque, OpaqueKind, Origin, RawItem, RawJson, ReasoningHeader, ResponseDelta, ResponseStart,
-    ResponseStop, StreamEvent, ToolCallHeader, Usage,
+    ResponseStop, StopReason, StreamEvent, ToolCallHeader, Usage,
 };
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
@@ -24,8 +24,14 @@ use crate::wire::{Ext, add_nested_extra, extras_from, type_tag, verbatim_into_fo
 pub(crate) const IN_START_FORM: &str = "in_start";
 pub(crate) const CONTENT_BLOCK_FORM: &str = "content_block";
 pub(crate) const INDEX_FORM: &str = "index";
+const LEFT_OPEN_FORM: &str = "left_open";
 pub(crate) const EVENT_FORM: &str = "event";
 pub(crate) const SSE_FORM: &str = "sse";
+
+/// Whether a `BlockStop` ends a block Claude left open, whose tool call is cut off.
+pub(crate) fn left_open(stop: &Extras) -> bool {
+    stop.form_flag(D, LEFT_OPEN_FORM)
+}
 
 const KNOWN_EVENTS: [&str; 7] = [
     "message_start",
@@ -83,6 +89,7 @@ struct Open {
     kpp: u32,
     kind: Kind,
     closed: bool,
+    left_open: bool,
 }
 
 pub(crate) struct Decoder {
@@ -239,6 +246,10 @@ impl Decoder {
                     extra,
                     verbatim,
                 } = Ext::<BlockStopW>::from_raw(&data).map_err(parse_err)?;
+                if let Some(late) = self.blocks.get_mut(&known.index).filter(|o| o.left_open) {
+                    late.left_open = false;
+                    return self.extra(&ev, out);
+                }
                 let open = self.open(known.index)?;
                 open.closed = true;
                 let mut stop = BlockStop::new(open.kpp);
@@ -265,6 +276,11 @@ impl Decoder {
                 );
                 let usage = decode_usage_with(&known.usage, &origin, self.start_usage.as_ref())
                     .map_err(|e| bad(&e))?;
+                if let Some(stop) = &stop
+                    && !matches!(stop, StopReason::EndTurn | StopReason::ToolUse)
+                {
+                    self.close_left_open(out);
+                }
                 let mut delta = ResponseDelta::new(stop, Some(usage));
                 framing(&ev, &ty, &mut extras);
                 delta.extras = extras;
@@ -323,6 +339,22 @@ impl Decoder {
             return Err(bad(&format!("`{ty}` arrived before `message_start`")));
         }
         Ok(())
+    }
+
+    // Claude leaves the block of a strict tool call open, without a `content_block_stop`, when the
+    // reply stops early inside it
+    // (https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use#streaming-strict-tool-calls).
+    fn close_left_open(&mut self, out: &mut Vec<StreamEvent>) {
+        let mut left: Vec<&mut Open> = self.blocks.values_mut().filter(|o| !o.closed).collect();
+        left.sort_unstable_by_key(|o| o.kpp);
+        for open in left {
+            open.closed = true;
+            open.left_open = true;
+            let mut stop = BlockStop::new(open.kpp);
+            stop.extras =
+                Extras::new(self.origin.clone()).with_form(LEFT_OPEN_FORM, Value::Bool(true));
+            out.push(StreamEvent::BlockStop(stop));
+        }
     }
 
     fn open_block(&self) -> Option<u32> {
@@ -448,6 +480,7 @@ impl Decoder {
                 kpp,
                 kind,
                 closed: false,
+                left_open: false,
             },
         );
         Ok(())

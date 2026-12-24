@@ -12,6 +12,7 @@ use super::error::stream_error_data;
 use super::response::{UsageShape, add_default, encode_stop, encode_usage, with_web_searches};
 use super::stream::{
     CONTENT_BLOCK_FORM, EVENT_FORM, IN_START_FORM, INDEX_FORM, SSE_FORM, default_start_block,
+    left_open,
 };
 use super::wire::{
     BlockDeltaW, BlockStartW, BlockStopW, CitationsDeltaW, InputJsonDeltaW, MessageDeltaDeltaW,
@@ -84,6 +85,8 @@ pub(crate) struct Encoder {
     active: Option<u32>,
     pending: VecDeque<u32>,
     merged: Option<ResponseDelta>,
+    calls: bool,
+    refused: bool,
     delta_sent: bool,
     last_usage: Option<Usage>,
     pricer: Option<crate::cost::Pricer>,
@@ -106,6 +109,8 @@ impl Encoder {
             active: None,
             pending: VecDeque::new(),
             merged: None,
+            calls: false,
+            refused: false,
             delta_sent: false,
             last_usage: None,
             pricer: ctx.pricer.clone(),
@@ -167,6 +172,7 @@ impl Encoder {
         if self.slots.contains_key(&s.index) {
             return Err(stream_error(format!("block {} started twice", s.index)));
         }
+        self.calls |= matches!(s.block, BlockHeader::ToolCall(_));
         let header = |h: &kaeso_kpp::ReasoningHeader| {
             let mut block = ReasoningBlock::default();
             block.origin.clone_from(&h.origin);
@@ -222,6 +228,7 @@ impl Encoder {
     }
 
     fn block_delta(&mut self, d: &BlockDelta, out: &mut Vec<u8>) -> Result<(), KppError> {
+        self.refused |= matches!(&d.delta, Delta::Refusal(text) if !text.is_empty());
         let Some(slot) = self.slots.get_mut(&d.index) else {
             return Err(stream_error(format!(
                 "delta for block {} before it started",
@@ -261,7 +268,9 @@ impl Encoder {
             }
             State::Active => {
                 slot.state = State::Closed;
-                write_block_stop(slot, extras, out)?;
+                if !left_open(extras) {
+                    write_block_stop(slot, extras, out)?;
+                }
                 self.active = None;
                 self.activate_pending(false, out)
             }
@@ -448,7 +457,10 @@ impl Encoder {
             StreamEvent::ResponseStop(s) => {
                 self.ensure_started(&mut out)?;
                 self.close_all(&mut out)?;
-                if let Some(merged) = self.merged.take() {
+                if let Some(mut merged) = self.merged.take() {
+                    merged.stop = merged.stop.map(|stop| {
+                        crate::cross::stop_told_by_blocks(&stop, self.calls, self.refused)
+                    });
                     self.message_delta(&merged, &mut out)?;
                 } else if !self.delta_sent {
                     self.message_delta(&ResponseDelta::default(), &mut out)?;
