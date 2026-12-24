@@ -553,7 +553,7 @@
   "instance.check.senderIsLocalhost": "邮件从 {value} 发出，大多数邮件服务器会拒收。请使用您的邮件服务器有权代发的地址。",
   "instance.check.smtpPasswordWithoutTls": "SMTP 密码以未加密方式发送到 {value}。请使用 starttls 或 tls。",
   "instance.check.signInLinksNotSent": "密码登录已关闭，登录链接只写入网关日志，因此只有使用单点登录的人才能登录。请设置 SMTP 服务器。",
-  "instance.check.hint": "网关的设置、服务器或存储中出现的问题，或很可能有误的地方。",
+  "instance.check.hint": "设置、服务器或存储中的问题，以及看起来有误的地方。",
   "instance.check.mark": "警告",
   "instance.check.wrong": "问题",
   "instance.check.clock": "服务器时钟",

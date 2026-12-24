@@ -104,7 +104,7 @@ export function SettingsToCheck({ settings }: { settings: SettingToCheck[] }) {
     <Section
       spacing="settings"
       title={t("instance.check.title", "What to check")}
-      description={t("instance.check.hint", "What is wrong or likely a mistake in the gateway's settings, its server or its stores.")}
+      description={t("instance.check.hint", "What is wrong or looks like a mistake in the settings, server or stores.")}
     >
       <SettingsGroup>
         {settings.map((s) => (

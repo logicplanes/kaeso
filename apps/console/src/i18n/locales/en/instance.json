@@ -61,7 +61,7 @@
   "instance.check.clockSlow": "The clock of the gateway's server is {time} slow. Codes from authenticator apps and single sign-on can fail, and times in logs and usage are wrong. Turn on the server's time synchronization (NTP).",
   "instance.check.everyNetworkAllowed": "{value} covers every address, your private networks included. List only the networks that are needed.",
   "instance.check.everyProxyTrusted": "{value} covers every address, so a caller can choose the address Kaeso sees, past allowed networks and limits per address. List only your proxies' networks.",
-  "instance.check.hint": "What is wrong or likely a mistake in the gateway's settings, its server or its stores.",
+  "instance.check.hint": "What is wrong or looks like a mistake in the settings, server or stores.",
   "instance.check.mark": "Warning",
   "instance.check.postgresDiskFull": "Its disk was full within the last 10 minutes. New entries can't be saved then, and PostgreSQL may stop. Make room or enlarge the disk; Kaeso needs no restart.",
   "instance.check.proxyNotTrusted": "Requests come from {value}, which passes them on for others and isn't listed here, so allowed networks and limits per address see it instead of the caller. If it is your proxy, add its address.",
