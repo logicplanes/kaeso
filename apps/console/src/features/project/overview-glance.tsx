@@ -5,7 +5,7 @@ import { formatDuration, formatNumber, formatRelative } from "@logicplanes/kaeso
 import type { LogView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
-import { latestLogsQuery } from "~/api/queries/logs";
+import { latestLogsQuery } from "~/api/queries/latest-logs";
 import { projectMembersQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
 import { projectUsageQuery } from "~/api/queries/usage";
@@ -278,7 +278,7 @@ function LiveCell({ org, project, latest, className }: CellProps) {
       <ModelLabel className="min-w-0" provider={provider} providerName={providers.name(provider)} model={model} {...(name && name !== model ? { name } : {})} />
     );
   };
-  const rows = (logs.data?.rows ?? []).slice(0, latest);
+  const rows = (logs.data ?? []).slice(0, latest);
   const sources = useSourceNames(org, project, !phone && rows.some((l) => !!l.source_id));
   // Neither a Playground request nor a reported one has a key, so the source field tells them apart.
   const sentWith = (l: LogView) => {

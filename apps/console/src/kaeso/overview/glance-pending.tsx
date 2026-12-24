@@ -1,13 +1,18 @@
-import { DashboardCell, RankList } from "@logicplanes/kaeso-ui";
-import { t } from "~/i18n";
+import { CellInset, DashboardCell, Skeleton } from "@logicplanes/kaeso-ui";
 
 export const LEAD_ROWS = 6;
 
-/** The room of a glance's first list while its code loads, so the figures beside it keep their height. */
+/** The room of a glance's first list while its code loads; the list itself would weigh on the first load it waits behind. */
 export function GlancePending({ className }: { className: string }) {
   return (
     <DashboardCell className={className} title={" "}>
-      <RankList aria-label={t("kaeso.home.loading", "Loading")} items={[]} loading rows={LEAD_ROWS} onOpen={() => undefined} />
+      <CellInset>
+        <div aria-busy className="mt-12 flex flex-col gap-24">
+          {Array.from({ length: LEAD_ROWS }, (_, i) => (
+            <Skeleton key={i} shape="line" className={i % 2 ? "w-120" : "w-160"} />
+          ))}
+        </div>
+      </CellInset>
     </DashboardCell>
   );
 }

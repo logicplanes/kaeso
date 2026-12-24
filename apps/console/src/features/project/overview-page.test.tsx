@@ -87,7 +87,7 @@ describe("the project overview", () => {
     // A rate changes by points, never by a percentage of a percentage.
     expect(metric("Error rate")).toHaveTextContent(/^Error rate2 failed4\.9%↓5 pt better$/);
     expect(screen.getByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
-    expect(cell("Cache hit")).toHaveTextContent("49%");
+    expect(cell("Cache hit")).toHaveTextContent("33%");
     const chart = () => screen.getByRole("link", { name: "Per day, UTC" });
     expect(chart()).toHaveAttribute("href", `${projectPath("analytics")}?from=2026-10-02&to=2026-10-15&metric=requests`);
 

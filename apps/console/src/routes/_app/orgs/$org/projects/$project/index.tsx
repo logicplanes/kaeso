@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { inTime } from "~/api/in-time";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
-import { latestLogsQuery } from "~/api/queries/logs";
+import { latestLogsQuery } from "~/api/queries/latest-logs";
 import { projectRightsQuery, sessionQuery } from "~/auth/session";
 import { Limit, preloadProjectOverview, ShareCard } from "~/features/project/overview-parts";
 import { OverviewPage } from "~/features/project/overview-page";

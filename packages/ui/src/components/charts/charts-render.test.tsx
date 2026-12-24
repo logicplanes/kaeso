@@ -45,7 +45,7 @@ describe("TimeseriesChart", () => {
       />,
     );
     const labels = [...container.querySelectorAll("svg text")];
-    const values = labels.filter((l) => /K$/.test(l.textContent ?? ""));
+    const values = labels.filter((l) => l.textContent?.endsWith("K"));
     expect(values.length).toBeGreaterThan(1);
     // The page's colour stands around the letters, so a line passing under them leaves them readable.
     for (const v of values) expect([v.getAttribute("x"), v.getAttribute("paint-order")]).toEqual(["0", "stroke"]);

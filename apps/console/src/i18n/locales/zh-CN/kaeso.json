@@ -112,7 +112,6 @@
   "kaeso.home.runningPrerelease": "预发布版本，当前运行",
   "kaeso.home.seeAll": "查看全部 {count} 个",
   "kaeso.home.window": "显示天数",
-  "kaeso.home.loading": "正在加载",
   "kaeso.home.unpriced": "{count} 个无价格",
   "kaeso.home.failed": "{count} 个失败",
   "kaeso.home.viewTable": "以表格查看",

@@ -112,7 +112,6 @@
   "kaeso.home.runningPrerelease": "Vorabversion, läuft jetzt",
   "kaeso.home.seeAll": "Alle {count} ansehen",
   "kaeso.home.window": "Angezeigte Tage",
-  "kaeso.home.loading": "Wird geladen",
   "kaeso.home.unpriced": "{count} ohne Preis",
   "kaeso.home.failed": "{count} Fehler",
   "kaeso.home.viewTable": "Als Tabelle anzeigen",
