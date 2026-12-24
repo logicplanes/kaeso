@@ -339,6 +339,7 @@ pub async fn run(
     crate::services::running::publish::spawn(state.clone(), shutdown.clone());
     crate::services::measurements::spawn_writer(state.clone(), flushing.clone());
 
+    crate::services::settings_to_check::spawn_announce(state.clone(), shutdown.clone());
     crate::setup::announce(&state).await;
     crate::services::usage_report::announce(&state).await;
     // A restarted gateway says whether it is outdated before the update check's next run.

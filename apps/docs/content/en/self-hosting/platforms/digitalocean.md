@@ -78,7 +78,7 @@ Both specs leave these values empty:
 6. Open the setup link from the email to create the first user.
 7. For your own domain, add it under `domains` in the spec with `type: PRIMARY`, apply the spec with `doctl apps update`, and point the DNS record where the app's **Networking** tab says.
 
-The dev database costs little and keeps no backups. For production, create a managed PostgreSQL cluster and point `kaeso-postgres` at it with `production: true` and its `cluster_name` ([backups and master keys](../backups.md)).
+The dev database costs little and keeps no backups. For production, create a managed PostgreSQL cluster and point `kaeso-postgres` at it with `production: true` and its `cluster_name` ([backups and master keys](../backups.md)). The app keeps the gateway's pool at 8 connections, since the smallest cluster takes 22 and background jobs need up to 11; raise `KAESO_POSTGRES_POOL_SIZE` with a larger cluster.
 
 ## Update and roll back
 

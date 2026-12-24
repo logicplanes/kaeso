@@ -55,13 +55,17 @@ export function translateRoutes(routers: () => readonly AnyRouter[]): void {
   routes = routers;
 }
 
-export async function load(next: Locale): Promise<Loaded> {
+/** `started` is the app's start, which names its routers: read before that, they would be none and their pages stay in English. */
+export async function load(next: Locale, started?: Promise<unknown>): Promise<Loaded> {
   const english: Loaded = { locale: "en", messages: {}, ui: {}, provider };
   if (next === "en") return english;
   try {
     const translated = import("./translated");
-    const own = catalogs[next]().catch(() => undefined);
-    const loaded = await (await translated).translate(next, own, routes());
+    const own = Promise.all([catalogs[next](), started]).then(
+      ([catalog]) => catalog,
+      () => undefined,
+    );
+    const loaded = await (await translated).translate(next, own, () => routes());
     provider = loaded.provider;
     return loaded;
   } catch {

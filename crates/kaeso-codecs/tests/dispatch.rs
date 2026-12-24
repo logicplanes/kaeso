@@ -169,6 +169,41 @@ fn should_retry_of(dialect: DialectId, err: &kaeso_kpp::KppError) -> Option<Stri
 }
 
 #[test]
+fn every_dialect_writes_a_gateways_own_conflict_as_409() {
+    use kaeso_kpp::{KppError, Retry};
+    let busy = KppError::new(ErrorKind::InvalidRequest, "Try again shortly.").with_status(409);
+    for dialect in DialectId::ALL {
+        assert_eq!(
+            dispatch::encode_error(dialect, &busy).status,
+            409,
+            "{dialect:?}"
+        );
+        assert_eq!(should_retry_of(dialect, &busy), None, "{dialect:?}");
+        let lasting = busy.clone().with_retry(Retry::Futile);
+        assert_eq!(
+            dispatch::encode_error(dialect, &lasting).status,
+            409,
+            "{dialect:?}"
+        );
+        assert_eq!(should_retry_of(dialect, &lasting).as_deref(), Some("false"));
+    }
+    let body = dispatch::encode_error(DialectId::AnthropicMessages, &busy).body;
+    let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(body["error"]["type"], "conflict_error");
+
+    // A provider's conflict names its format, and reaches an app of another as its kind says.
+    for dialect in DialectId::ALL {
+        let theirs = dispatch::decode_error(dialect, 409, &HeaderList::new(), b"{}");
+        assert!(theirs.origin.is_some(), "{dialect:?}");
+    }
+    let theirs = busy.with_origin(DialectId::OpenAiChat);
+    assert_eq!(
+        dispatch::encode_error(DialectId::AnthropicMessages, &theirs).status,
+        400
+    );
+}
+
+#[test]
 fn every_dialect_tells_clients_not_to_retry_what_a_retry_cant_fix() {
     use kaeso_kpp::KppError;
     let lasting = [

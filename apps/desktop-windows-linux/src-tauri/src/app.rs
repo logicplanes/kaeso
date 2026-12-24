@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::ipc::CapabilityBuilder;
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
-use tauri::window::WindowBuilder;
+use tauri::window::{Color, WindowBuilder};
 use tauri::{
     AppHandle, Emitter, Manager, RunEvent, State, Url, Webview, WebviewUrl, WebviewWindowBuilder,
     Window, WindowEvent,
@@ -248,6 +248,14 @@ fn set_title(app: &AppHandle, name: Option<&str>) {
         |name| state(app).locale.with("window.title", &[("name", name)]),
     );
     let _ = window.set_title(&title);
+}
+
+// What the app's own page stands on before it has loaded, so a dark desktop never sees a white window first.
+const fn ground(theme: tauri::Theme) -> Color {
+    match theme {
+        tauri::Theme::Dark => Color(0, 0, 0, 255),
+        _ => Color(255, 255, 255, 255),
+    }
 }
 
 fn set_theme(app: &AppHandle, theme: Option<Theme>) {
@@ -587,29 +595,34 @@ fn open(app: &AppHandle, id: Uuid) {
     let Some(known) = instance(app, id) else {
         return show_ui(app, Front::Selector);
     };
-    show_ui(app, Front::Connecting { instance: id });
+    let front = Front::Connecting { instance: id };
+    show_ui(app, front);
     let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        let result = probe::check(&known.url).await;
-        let kaeso = state(&app);
-        if *lock(&kaeso.front) != (Front::Connecting { instance: id }) {
-            return;
+    tauri::async_runtime::spawn(async move { connect(&app, known, front).await });
+}
+
+async fn connect(app: &AppHandle, known: Instance, from: Front) {
+    let result = probe::check(&known.url).await;
+    let kaeso = state(app);
+    if *lock(&kaeso.front) != from {
+        return;
+    }
+    match result {
+        Ok(methods) => {
+            lock(&kaeso.handoff).insert(known.id, methods.app_handoff);
+            show_page(app, &known);
         }
-        match result {
-            Ok(methods) => {
-                lock(&kaeso.handoff).insert(id, methods.app_handoff);
-                show_page(&app, &known);
+        Err(problem) if problem.has_page() => show_page(app, &known),
+        Err(problem) => {
+            let found = Front::Problem {
+                instance: known.id,
+                problem,
+            };
+            if found != from {
+                show_ui(app, found);
             }
-            Err(problem) if problem.has_page() => show_page(&app, &known),
-            Err(problem) => show_ui(
-                &app,
-                Front::Problem {
-                    instance: id,
-                    problem,
-                },
-            ),
         }
-    });
+    }
 }
 
 fn sign_in(app: &AppHandle, id: Uuid, recent: bool) {
@@ -948,6 +961,18 @@ async fn open_instance(app: AppHandle, id: Uuid) {
     open(&app, id);
 }
 
+// The problem stays on screen while the app asks again, so an install that is still down changes nothing.
+#[tauri::command]
+async fn retry_instance(app: AppHandle, id: Uuid) {
+    let front = *lock(&state(&app).front);
+    if front.instance() != Some(id) || !matches!(front, Front::Problem { .. }) {
+        return;
+    }
+    if let Some(known) = instance(&app, id) {
+        connect(&app, known, front).await;
+    }
+}
+
 #[tauri::command]
 fn rename_instance(app: AppHandle, id: Uuid, name: String) -> Result<(), Refused> {
     lock(&state(&app).store).rename(id, &name)?;
@@ -1178,6 +1203,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .build()?;
     let ui = WebviewBuilder::new(UI, WebviewUrl::App("index.html".into()))
         .zoom_hotkeys_enabled(false)
+        .background_color(ground(window.theme().unwrap_or(tauri::Theme::Light)))
         .devtools(cfg!(debug_assertions))
         .auto_resize();
     let ui = layout::add_child(&window, ui)?;
@@ -1189,6 +1215,9 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         window.on_window_event(move |event| match event {
             WindowEvent::CloseRequested { .. } => remember_window(&app),
             WindowEvent::Destroyed => app.exit(0),
+            // On Windows a menu bar keeps the light or dark look the window had when it was set.
+            #[cfg(windows)]
+            WindowEvent::ThemeChanged(_) => refresh_menu(&app),
             _ => {}
         });
     }
@@ -1253,6 +1282,7 @@ pub fn run_app() {
             check_address,
             add_instance,
             open_instance,
+            retry_instance,
             rename_instance,
             remove_instance,
             move_instance,

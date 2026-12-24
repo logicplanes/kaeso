@@ -70,6 +70,18 @@ Only an instance admin's console session changes the policy; no agent can. An ag
 
 **System** shows the gateway's version and state, and whether PostgreSQL, ClickHouse and Valkey are up. ClickHouse shows as off when the install keeps no request logs. It also shows the request log buffer, the storage and how the gateway sends email. The page refreshes every 10 seconds.
 
+When a setting is likely a mistake, the page starts with **Settings to check**. The gateway logs the same as a warning, `a setting to check`: at its start, for a proxy with the first request that comes through it, and for the connections again a few minutes later, once it has counted every gateway.
+
+| Setting | When Kaeso names it |
+| --- | --- |
+| `KAESO_TRUSTED_PROXIES` | An address on a private network passes requests on for others and isn't listed, so [allowed networks](api-keys.md#allowed-networks) and limits per address see it instead of the caller. If it is your proxy, add its exact address ([your own reverse proxy](../self-hosting/domains-and-tls.md#use-your-own-reverse-proxy)); if not, leave the list as it is. Or the list holds every address, so a caller can choose the address Kaeso sees |
+| `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS`, `KAESO_MCP_SERVERS_ALLOWED_NETWORKS`, `KAESO_WEBHOOKS_ALLOWED_NETWORKS`, `KAESO_GUARDRAILS_ALLOWED_NETWORKS` | The list holds every address, `0.0.0.0/0` or `::/0` |
+| `KAESO_VALKEY_URL` | Valkey has a `maxmemory` and may evict keys, limit counters among them; it needs `maxmemory-policy noeviction` |
+| `KAESO_POSTGRES_POOL_SIZE` | All gateways together may open more connections than PostgreSQL's `max_connections`. Behind a pooler such as PgBouncer, which shares the server's connections, that is fine |
+| `KAESO_SMTP_FROM` | Emails are sent from an address at `localhost` |
+| `KAESO_SMTP_TLS` | The SMTP password goes unencrypted to a server outside this network |
+| `KAESO_MAIL_TRANSPORT` | Passwords are off and sign-in links only go to the log |
+
 **Model data** shows the data from [KPMR](../kpmr/index.md) in use: its source, when it was fetched, how many models it holds, whether it syncs automatically, and the last sync and its error, if any. The gateway keeps the data current by itself; only the [configuration](../self-hosting/configuration.md#kpmr) changes how. **Sync now** fetches it at once and says how many prices changed; it needs automatic sync on. If KPMR can't be reached, the current data stays in use.
 
 ## Update Kaeso

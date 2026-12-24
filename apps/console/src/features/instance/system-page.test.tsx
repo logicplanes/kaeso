@@ -1,7 +1,8 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { signedIn, whoAmI, user as account } from "~/test/fixtures";
 import { instanceSettings, system } from "~/test/fixtures/instance-account";
+import type { SettingProblem } from "~/api/generated/types";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { hoverReason, notifications } from "~/test/fixtures/org";
@@ -43,6 +44,53 @@ describe("instance system page", () => {
     expect(screen.getByText("37")).toBeInTheDocument();
     expect(screen.getByText("The buffer was full: these requests have no log entry.")).toBeInTheDocument();
     expect(screen.getAllByText("Unknown")).toHaveLength(2);
+  });
+
+  it("lists the settings that are likely a mistake, each with what to do", async () => {
+    signedIn();
+    const check = (problem: SettingProblem, setting: string, found: string | null = null, limit: number | null = null) => ({ problem, setting, found, limit });
+    on(
+      "GET",
+      "instance/system",
+      system({
+        settings_to_check: [
+          check("proxy_not_trusted", "KAESO_TRUSTED_PROXIES", "172.18.0.5"),
+          check("every_proxy_trusted", "KAESO_TRUSTED_PROXIES", "0.0.0.0/0"),
+          check("every_network_allowed", "KAESO_WEBHOOKS_ALLOWED_NETWORKS", "::/0"),
+          check("valkey_evicts_keys", "KAESO_VALKEY_URL", "allkeys-lru"),
+          check("too_few_postgres_connections", "KAESO_POSTGRES_POOL_SIZE", "1240", 100),
+          check("sender_is_localhost", "KAESO_SMTP_FROM", "Kaeso <kaeso@localhost>"),
+          check("smtp_password_without_tls", "KAESO_SMTP_TLS", "smtp.example.com"),
+          check("sign_in_links_not_sent", "KAESO_MAIL_TRANSPORT"),
+        ],
+      }),
+    );
+    await renderApp(PATH);
+    const heading = await screen.findByRole("heading", { name: "Settings to check", level: 2 });
+    const section = within(heading.closest("section") ?? document.body);
+    expect(section.getAllByText("Warning")).toHaveLength(8);
+    for (const [setting, words] of [
+      ["KAESO_TRUSTED_PROXIES", "Requests come from 172.18.0.5, which passes them on for others and isn't listed here"],
+      ["KAESO_TRUSTED_PROXIES", "0.0.0.0/0 covers every address, so a caller can choose the address Kaeso sees"],
+      ["KAESO_WEBHOOKS_ALLOWED_NETWORKS", "::/0 covers every address, your private networks included."],
+      ["KAESO_VALKEY_URL", "With its policy allkeys-lru, a full Valkey drops keys"],
+      ["KAESO_POSTGRES_POOL_SIZE", "The gateways may open 1,240 connections, but PostgreSQL takes 100."],
+      ["KAESO_SMTP_FROM", "Emails are sent from Kaeso <kaeso@localhost>, which most mail servers refuse."],
+      ["KAESO_SMTP_TLS", "The SMTP password goes to smtp.example.com without encryption."],
+      ["KAESO_MAIL_TRANSPORT", "Passwords are off, and sign-in links only go to the gateway's log"],
+    ] as const) {
+      const said = section.getByText((text) => text.startsWith(words));
+      expect(said.parentElement).toHaveTextContent(setting);
+    }
+  });
+
+  it("says nothing about settings when there is nothing to check", async () => {
+    signedIn();
+    const { settings_to_check: _, ...before } = system();
+    on("GET", "instance/system", before);
+    await renderApp(PATH);
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+    expect(screen.queryByText("Settings to check")).not.toBeInTheDocument();
   });
 
   it("shows the model data from KPMR and how it stays current", async () => {

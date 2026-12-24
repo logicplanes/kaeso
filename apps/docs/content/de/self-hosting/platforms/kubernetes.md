@@ -269,6 +269,15 @@ Das Gateway liefert Prometheus-Metriken auf Port 9100 des Service `<release>-gat
 
 Der Migrations-Job läuft zuerst, einmal, außer das Upgrade startet einen mitgelieferten Datenspeicher ([einzelne Datenspeicher mitliefern](#einzelne-datenspeicher-mitliefern)); die Gateways wechseln auf das neue Release, nachdem er gelungen ist, und ein Upgrade, dessen Migration scheitert, ändert nichts. Ein Release, dessen Notes Schritte von Hand verlangen, oder eine neue Hauptversion kann außerdem verlangen, dass kein altes Gateway läuft, während es migriert: Skalieren Sie die Gateways dann vor dem Upgrade mit `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` auf 0. Die Seite **Updates** der Konsole sagt, wenn ein Release das verlangt ([Upgrades](../upgrades.md)).
 
+### Zu einem älteren Release zurückgehen
+
+`helm rollback` allein bringt kein Release zurück, dessen Nachfolger die Datenbanken migriert hat: Seine Gateways starten nicht. Stellen Sie zuerst das Backup wieder her:
+
+1. Skalieren Sie die Gateways mit `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` auf 0.
+2. [Stellen Sie PostgreSQL](../backups.md#postgresql-wiederherstellen) in einer leeren Datenbank wieder her, und [setzen Sie ClickHouse zurück](../backups.md#clickhouse-zurücksetzen), wenn das neuere Release es migriert hat. Bei mitgelieferten Datenspeichern lassen Sie `docker compose stop gateway` weg und führen die anderen Befehle mit `kubectl --namespace kaeso exec -i statefulset/kaeso-postgres --` statt `docker compose exec -T postgres` aus, für `clickhouse` und `valkey` genauso.
+3. Führen Sie den Befehl `helm upgrade` von oben mit dem älteren Release als `--version` aus.
+4. Bleiben die Gateways bei 0, wie mit Autoscaling, skalieren Sie sie wieder hoch.
+
 ## Deinstallieren
 
 `helm uninstall kaeso --namespace kaeso` entfernt die Workloads. Es behält das Secret `<release>-generated` mit den Master-Keys und die Volumes der mitgelieferten Datenspeicher, sodass eine erneute Installation im Namespace beide findet.

@@ -185,6 +185,14 @@ impl Valkey {
         Ok(())
     }
 
+    /// The `# Memory` section of `INFO`: what is used, `maxmemory` and its policy.
+    pub async fn memory_info(&self) -> Result<String, StoreError> {
+        Ok(redis::cmd("INFO")
+            .arg("memory")
+            .query_async(&mut self.conn())
+            .await?)
+    }
+
     pub async fn publish_invalidation(&self, message: &str) -> Result<(), StoreError> {
         let _: i64 = redis::cmd("PUBLISH")
             .arg(self.key(INVALIDATE))
