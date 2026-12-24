@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM agent_clients c WHERE c.created_at < $1 AND NOT EXISTS (SELECT 1 FROM agents a WHERE a.client_id = c.id) AND NOT EXISTS (SELECT 1 FROM agent_requests r WHERE r.client_id = c.id) AND NOT EXISTS (SELECT 1 FROM portal_grants g JOIN portal_tokens t ON t.grant_id = g.id WHERE g.client_id = c.id AND g.revoked_at IS NULL AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > $2))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4f3c3d98f8f421865524b3275baf556905abba9cf620bc8d262323a399808377"
+}
