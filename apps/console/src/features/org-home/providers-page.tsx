@@ -511,7 +511,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         <>
           {canView && searchable && (
             <FilterRow>
-              <div className="w-240">
+              <div className="min-w-0 max-sm:flex-1 sm:w-240">
                 <Input
                   type="search"
                   size="sm"

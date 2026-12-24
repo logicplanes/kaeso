@@ -281,7 +281,7 @@ async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: n
   return box;
 }
 
-test("on a phone, the bar shows the organization at its left and opens the sidebar's menu under it", async ({ page }) => {
+test("on a phone, the bar shows the organization at its left and opens the sidebar's menu from the foot of the screen", async ({ page }) => {
   await signInAsOwner(page);
   const org = orgOf(page);
   const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_id: string; org_name: string }[] };
@@ -294,17 +294,23 @@ test("on a phone, the bar shows the organization at its left and opens the sideb
   await expect(switcher).toHaveAccessibleDescription("Switch or open settings");
   await expect(bar.getByRole("img")).toHaveCount(0);
   const [own, end] = [await boxOf(switcher), await boxOf(toggle)];
-  expect(own.x, "the switcher starts on the 16px gutter").toBe(16);
-  expect(Math.round(end.x + end.width), "the navigation button ends on the gutter").toBe(390 - 16);
+  expect(Math.round(end.x + end.width), "the navigation button's drawing, 8px inside it, ends on the 16px gutter").toBe(390 - 16 + 8);
   expect(Math.abs(own.y + own.height / 2 - (end.y + end.height / 2)), "both on one line").toBeLessThanOrEqual(1);
   const avatar = await boxOf(switcher.locator("span").first());
-  expect(avatar.x, "the avatar 12px into the switcher").toBe(28);
+  expect(avatar.x, "the picture starts on the gutter").toBe(16);
 
   await switcher.tap();
   const menu = phone.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: "Organization settings" })).toBeVisible();
-  await expect.poll(async () => (await boxOf(menu)).y, { message: "the menu opens under the switcher" }).toBeGreaterThanOrEqual(own.y + own.height);
-  await expect.poll(async () => Math.round((await boxOf(menu)).x), { message: "the menu starts under the switcher" }).toBe(16);
+  await expect
+    .poll(
+      async () => {
+        const at = await boxOf(menu);
+        return [Math.round(at.x), Math.round(at.width), Math.round(at.y + at.height)];
+      },
+      { message: "the menu stands at the foot of the screen, from edge to edge" },
+    )
+    .toEqual([0, 390, 844]);
   await phone.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 
@@ -342,10 +348,10 @@ for (const [locale, description] of [
       true,
     );
     const [own, end, whole] = [await boxOf(switcher), await boxOf(bar.locator('button[aria-haspopup="dialog"]')), await boxOf(bar)];
-    expect(own.x).toBe(16);
+    expect((await boxOf(switcher.locator("span").first())).x).toBe(16);
     expect(own.y + own.height, "one line, inside the bar").toBeLessThanOrEqual(whole.y + whole.height);
     expect(own.x + own.width, "the name stops 8px before the navigation button").toBeLessThanOrEqual(end.x - 8 + 0.5);
-    expect(Math.round(end.x + end.width)).toBe(390 - 16);
+    expect(Math.round(end.x + end.width)).toBe(390 - 16 + 8);
     expect(await phone.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
     await phone.context().close();
   });

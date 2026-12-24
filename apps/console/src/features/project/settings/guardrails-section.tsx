@@ -61,6 +61,7 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
         </EmptyRow>
       ) : (
         <List
+          stackOnPhone
           aria-label={t("project.guardrails.title", "Guardrails")}
           loading={used.isPending}
           items={list.map((g: ProjectGuardrailView, i) => ({

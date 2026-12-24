@@ -206,5 +206,6 @@
   "shell.usageReport.decline": "不发送",
   "shell.usageReport.agree": "发送报告",
   "shell.tabs.linkCopied": "已复制链接",
-  "shell.tabs.untitled": "Kaeso"
+  "shell.tabs.untitled": "Kaeso",
+  "shell.orgSwitcher.named": "{name}，切换或打开设置"
 }

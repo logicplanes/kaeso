@@ -5,6 +5,7 @@ import type { UsageRow } from "~/api/generated/types";
 import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, myMembership, project, signedIn, withRights } from "~/test/fixtures";
 import { credential, member, notifications, serviceAccount, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
+import { chosenFigure } from "~/test/charted";
 import { renderApp } from "~/test/render";
 
 const PERIOD = "from=2026-10-01&to=2026-10-07";
@@ -81,11 +82,11 @@ describe("organization analytics", () => {
     const { user, router } = await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}`);
     const items = async (name: string) => within(await screen.findByRole("list", { name })).findAllByRole("listitem");
     await waitFor(async () => expect((await items("Requests by project"))[0]).toHaveTextContent(/Checkout assistant.*75%.*30$/));
-    await user.click(screen.getByRole("tab", { name: "Cost" }));
+    await user.click(screen.getByRole("tab", { name: /^Cost(?! and)/ }));
     expect((await items("Cost by project"))[1]).toHaveTextContent(/Checkout assistant.*25%.*\$2\.00$/);
 
     await user.click(screen.getByRole("radio", { name: "By member" }));
-    await user.click(screen.getByRole("tab", { name: "Requests" }));
+    await user.click(screen.getByRole("tab", { name: /^Requests/ }));
     const members = await items("Requests by member");
     expect(members[0]).toHaveTextContent("Former member");
     expect(within(members[0] as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
@@ -122,7 +123,7 @@ describe("organization analytics", () => {
     usage({ project: wrap([usageRow(PROJECT, { requests: 30 })]) });
     await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&metric=cost`);
     expect(await screen.findByRole("list", { name: "Requests by project" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Cost" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^Cost(?! and)/ })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -141,7 +142,27 @@ describe("organization analytics", () => {
         .getAllByRole("columnheader")
         .map((h) => h.textContent);
     await waitFor(() => expect(headers()).toEqual(["Projekt", header, "Kosten"]));
-    await user.click(screen.getByRole("tab", { name: "Anfragen" }));
+    await user.click(screen.getByRole("tab", { name: /^Anfragen/ }));
+    await waitFor(() => expect(headers()).toEqual(["Projekt", "Anfragen", "Kosten"]));
+  });
+
+  it.each([
+    ["errors", "Fehler"],
+    ["tokens", "Token"],
+  ])("keeps the %s a 360px phone is ranked by, in German, and swaps the order with them", async (metric, header) => {
+    onPhone(312);
+    signedIn();
+    usage({
+      project: wrap([usageRow(PROJECT, { requests: 90_000, errors: 1200, cost: "2.00", converted_cost: "2.00" }), usageRow(OTHER_PROJECT, { errors: 0 })]),
+    });
+    const { user } = await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&metric=${metric}`, { locale: "de" });
+    const table = await screen.findByRole("grid", { name: /Zeitraum|Aufschlüsselung|Nutzung/ });
+    const headers = () =>
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent);
+    await waitFor(() => expect(headers()).toEqual(["Projekt", header, "Kosten"]));
+    await user.click(screen.getByRole("tab", { name: /^Anfragen/ }));
     await waitFor(() => expect(headers()).toEqual(["Projekt", "Anfragen", "Kosten"]));
   });
 
@@ -225,8 +246,8 @@ describe("organization analytics", () => {
     });
     await renderApp(`/orgs/${ORG}/analytics?${PERIOD}`);
 
-    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
-    await waitFor(() => expect(document.querySelector("[data-metric-headline]")).toHaveTextContent(/£2\.06/));
+    fireEvent.click(await screen.findByRole("tab", { name: /^Cost(?! and)/ }));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/£2\.06/));
     expect(screen.getByText("In GBP at each day's ECB rate; the latest is of 13 Nov 2026.")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("$");
     expect(usageQueries().some((q) => "currency" in q)).toBe(false);
@@ -252,10 +273,10 @@ describe("organization analytics", () => {
     });
     const { user, router } = await renderApp(`/orgs/${ORG}/analytics?${PERIOD}`);
 
-    await waitFor(() => expect(document.querySelector("[data-metric-headline]")).toHaveTextContent("45"));
-    await user.click(screen.getByRole("tab", { name: "Cost" }));
-    expect(document.querySelector("[data-metric-headline]")).toHaveTextContent("$2.75");
-    await user.click(screen.getByRole("tab", { name: "Requests" }));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent("45"));
+    await user.click(screen.getByRole("tab", { name: /^Cost(?! and)/ }));
+    expect(chosenFigure()).toHaveTextContent("$2.75");
+    await user.click(screen.getByRole("tab", { name: /^Requests/ }));
 
     const list = await screen.findByRole("list", { name: "Projects by requests" });
     await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
@@ -594,7 +615,7 @@ describe("organization analytics", () => {
       await waitFor(() => expect(retries().length).toBeLessThan(left));
     }
     expect(usageQueries().slice(before)).toContainEqual({ from: "2026-10-01", to: "2026-10-07", group_by: "day" });
-    expect(document.querySelector("[data-metric-headline]")).toHaveTextContent("12");
+    expect(chosenFigure()).toHaveTextContent("12");
   });
 
   it("leaves out costs for people who can't see them", async () => {

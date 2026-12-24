@@ -272,7 +272,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         }
         actions={
           <span className="flex items-center gap-8">
-            <Share org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
+            <Share compact org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
             {/* The header keeps two buttons, so a phone fits them beside the title: with limits, agent protection waits in the toolbar. */}
             {bare && protectionButton}
             {!bare &&
@@ -317,6 +317,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           <LoadFailed query={limits.isError ? limits : forProvider} title={t("limits.loadFailed", "The limits couldn't load")} size="md" />
         ) : (
           <List
+            stackOnPhone
             aria-label={t("limits.title", "Limits")}
             groups={groups}
             loading={limits.isPending || (!!search.provider && forProvider.isPending)}

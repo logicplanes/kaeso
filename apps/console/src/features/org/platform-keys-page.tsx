@@ -178,6 +178,7 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
     >
       <FilterRow tabs={<ScopeTabs label={t("org.platformKeys.title", "Platform keys")} value={scope} onChange={setScope} />} />
       <List
+        stackOnPhone
         aria-label={t("org.platformKeys.title", "Platform keys")}
         items={items}
         loading={keys.isPending}

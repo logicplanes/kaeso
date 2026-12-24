@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ORG, PROJECT, USER, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
@@ -342,6 +342,23 @@ describe("RouteEditorPage", () => {
     const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
     await user.click(within(ask).getByRole("button", { name: "Leave" }));
     await waitFor(() => expect(window.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models`));
+  });
+
+  it("goes one page back after Leave, however often Back was pressed while it asked", async () => {
+    setUp();
+    const { user, router } = await renderApp(projectPath("limits"));
+    await act(() => router.navigate({ href: projectPath("keys") }));
+    await act(() => router.navigate({ href: projectPath("models/aliases/al_fast") }));
+    await user.click(await step(/Claude Haiku 4\.5/));
+    await user.click(screen.getByRole("button", { name: "Remove step" }));
+    act(() => router.history.back());
+    const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    // The address is the editor's again while it asks, so another Back asks the same question.
+    await waitFor(() => expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast")));
+    act(() => router.history.back());
+    await waitFor(() => expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast")));
+    await user.click(within(ask).getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("keys")));
   });
 
   it("shows the route as JSON", async () => {

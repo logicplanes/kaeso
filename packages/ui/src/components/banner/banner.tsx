@@ -76,7 +76,13 @@ export const Banner = forwardRef<HTMLDivElement, BannerProps>(function Banner(
       )}
     >
       <div className={cn("flex items-start gap-8", actions && "@banner:items-center")}>
-        <div className="flex min-w-0 flex-1 flex-col gap-12 @banner:flex-row @banner:items-center @banner:gap-24">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 @banner:flex-row @banner:items-center @banner:gap-24",
+            // A title alone leaves room beside it, so its action stays on its line however narrow the place.
+            children ? "flex-col gap-12" : "items-center gap-12",
+          )}
+        >
           <div className="flex min-w-0 flex-1 items-start gap-8">
             {mark && <Icon icon={mark} size="sm" className={cn("mt-2", ICON_TONE[tone])} />}
             <div className="flex min-w-0 flex-1 flex-col gap-2 text-body">
@@ -84,7 +90,7 @@ export const Banner = forwardRef<HTMLDivElement, BannerProps>(function Banner(
               {children && <div className={cn("text-pretty", title ? "text-fg-secondary" : "text-fg")}>{children}</div>}
             </div>
           </div>
-          {actions && <div className={cn("flex shrink-0 flex-wrap items-center gap-8 @banner:ml-0", mark && "ml-24")}>{actions}</div>}
+          {actions && <div className={cn("flex shrink-0 flex-wrap items-center gap-8 @banner:ml-0", mark && children && "ml-24")}>{actions}</div>}
         </div>
         {dismissible && (
           <Button

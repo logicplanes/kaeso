@@ -118,6 +118,8 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
   const locale = useLocale();
   const choices = givenGroups ? givenGroups.reduce((n, g) => n + g.items.length, 0) : (values?.length ?? 0);
   const usable = choices > 0 || !!freeText;
+  // With nothing to choose, all a chip can do is go: the whole of it is the button that takes it away.
+  const plain = !usable && !operators?.length && !!onRemove;
   const [open, setOwnOpen] = useState(!!defaultValuesOpen && usable);
   const setOpen = (o: boolean) => {
     setOwnOpen(o);
@@ -148,7 +150,8 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
       role="group"
       aria-label={typeof property === "string" ? t("filterChip.filterNamed", "Filter: {property}", { property }) : t("filterChip.filter", "Filter")}
       className={cn(
-        "group/fc inline-flex max-w-full shrink-0 items-stretch overflow-hidden rounded-pill bg-raised text-fg ring-over",
+        "group/fc inline-flex max-w-full shrink-0 items-stretch rounded-pill bg-raised text-fg ring-over",
+        plain ? "relative" : "overflow-hidden",
         KAESO_FILTER_CHIP_VARIANTS.size.sm.classes,
         className,
       )}
@@ -181,7 +184,11 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
           )}
         </Menu>
       )}
-      {long && (givenGroups || values) ? (
+      {plain ? (
+        <span className="flex min-w-0 items-center px-10 font-medium whitespace-nowrap divider-l">
+          <span className={VALUE}>{value}</span>
+        </span>
+      ) : long && (givenGroups || values) ? (
         <PickerPopover
           title={typeof property === "string" ? property : t("filterChip.filter", "Filter")}
           open={open}
@@ -229,6 +236,7 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
           </Menu.Trigger>
           {values && (
             <Menu.Content
+              {...(typeof property === "string" ? { title: property } : {})}
               {...(searchable ? { className: "w-280" } : {})}
               {...(searchable
                 ? {
@@ -299,7 +307,10 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
               typeof property === "string" ? t("filterChip.removeNamed", "Remove the {property} filter", { property }) : t("filterChip.remove", "Remove filter")
             }
             onClick={onRemove}
-            className="relative inline-flex size-24 cursor-pointer items-center justify-center rounded-pill text-fg-tertiary transition-control hover:bg-raised-hover hover:text-fg active:bg-raised-pressed focus-ring tap-target"
+            className={cn(
+              "inline-flex size-24 cursor-pointer items-center justify-center rounded-pill text-fg-tertiary transition-control hover:bg-raised-hover hover:text-fg active:bg-raised-pressed focus-ring",
+              plain ? "chip-tap" : "relative tap-target",
+            )}
           >
             <Icon icon={icons.close} size="xs" />
           </button>

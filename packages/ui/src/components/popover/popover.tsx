@@ -1,8 +1,10 @@
-import { InsetContent } from "../../utils/inset.js";
+import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, useMemo, useRef, type ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { cn } from "../../utils/cn.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
+import { PhoneLayerHead, usePhoneLayer } from "../../utils/phone-layer.js";
 import { devWarn } from "../../utils/dev.js";
 import { PopoverClose, PopoverRoot, PopoverTrigger } from "./popover-root.js";
 
@@ -10,12 +12,15 @@ export type { PopoverProps } from "./popover-root.js";
 
 export const KAESO_POPOVER_VARIANTS = {
   padding: {
-    form: { classes: "p-12", description: "12px: forms and free content (default)" },
-    list: { classes: "p-6", description: "6px: lists of rows, concentric with 4px items" },
+    form: { classes: "p-12 max-sm:px-16 max-sm:pt-0 max-sm:pb-16", description: "12px: forms and free content (default)" },
+    list: { classes: "p-6 max-sm:pt-0", description: "6px: lists of rows, concentric with 4px items" },
     none: { classes: "p-0", description: "No padding: calendars and custom layouts" },
   },
 } as const;
 export const KAESO_POPOVER_DEFAULT_VARIANTS = { padding: "form" } as const;
+
+// The head's words stand on the same edge as the content under them: 16px in, whatever part of it the popup pads.
+const HEAD = { form: "px-0", list: "px-10", none: "px-16" } as const;
 
 type Side = "top" | "bottom" | "left" | "right";
 type Align = "start" | "center" | "end";
@@ -38,6 +43,9 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
   { children, side = "bottom", align = "start", sideOffset = 6, padding = "form", title, className, "aria-label": ariaLabel },
   ref,
 ) {
+  const layer = usePhoneLayer<HTMLDivElement>();
+  const popup = useRef<HTMLDivElement | null>(null);
+  const refs = useMemo(() => mergeRefs(popup, layer.ref, ref), [layer.ref, ref]);
   if (!title && !ariaLabel) devWarn("Popover.Content: pass a title or an aria-label, so the popover's dialog has a name.");
   return (
     <BasePopover.Portal container={usePortalContainer()}>
@@ -48,15 +56,21 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
         align={align}
         sideOffset={sideOffset}
         collisionPadding={8}
-        className="z-50 outline-none"
+        className="max-sm:phone-sheet z-50 outline-none"
       >
         <BasePopover.Popup
-          ref={ref}
+          ref={refs}
+          // On a phone a field that took the focus by itself would bring the keyboard up over the list it searches.
+          {...(layer.phone ? { initialFocus: popup } : {})}
+          data-phone-layer=""
           {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
-          className={cn(POPOVER_POPUP, KAESO_POPOVER_VARIANTS.padding[padding].classes, className)}
+          className={cn(POPOVER_POPUP, "max-sm:phone-sheet-popup", KAESO_POPOVER_VARIANTS.padding[padding].classes, className)}
         >
-          {title && <BasePopover.Title className="mb-8 text-body font-semibold text-fg wrap-anywhere">{title}</BasePopover.Title>}
-          <InsetContent inset={false}>{children}</InsetContent>
+          {layer.phone && <PhoneLayerHead className={HEAD[padding]}>{title ?? ariaLabel}</PhoneLayerHead>}
+          {title && <BasePopover.Title className="max-sm:sr-only mb-8 text-body font-semibold text-fg wrap-anywhere">{title}</BasePopover.Title>}
+          <InsetContent inset={false}>
+            <GutterContent padded={padding === "form"}>{children}</GutterContent>
+          </InsetContent>
         </BasePopover.Popup>
       </BasePopover.Positioner>
     </BasePopover.Portal>

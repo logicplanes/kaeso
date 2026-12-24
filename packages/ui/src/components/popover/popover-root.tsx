@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
+import { usePhone } from "../../hooks/use-phone.js";
 
 export interface PopoverProps {
   children: ReactNode;
@@ -10,12 +11,13 @@ export interface PopoverProps {
 }
 
 export function PopoverRoot({ open, defaultOpen, onOpenChange, trapFocus, children }: PopoverProps) {
+  const phone = usePhone();
   return (
     <BasePopover.Root
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       {...(onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {})}
-      modal={trapFocus ? "trap-focus" : false}
+      modal={trapFocus && !phone ? "trap-focus" : phone}
     >
       {children}
     </BasePopover.Root>

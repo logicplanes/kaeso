@@ -171,6 +171,7 @@ export function LogInspector({
   // reaches only what apps send through the model API, so a Playground request can't stop a session.
   const stoppable = running && summary?.source === "api" && rights.has("sessions.stop") ? summary.client_session?.id : undefined;
   const [copying, setCopying] = useState(false);
+  const phone = usePhone();
   return (
     <>
       <Sheet
@@ -180,19 +181,19 @@ export function LogInspector({
         size="lg"
         title={
           head ? (
-            <span className="flex min-w-0 items-center gap-8">
+            <span className="flex min-w-0 items-baseline gap-8">
               {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} className="shrink-0" />}
-              <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
+              <span className="min-w-0 sm:truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
             </span>
           ) : (
             t("logs.inspector.title", "Request")
           )
         }
-        subtitle={head?.model ? `${head.endpoint} · ${logId}` : logId}
+        subtitle={[...(head?.model ? [head.endpoint] : []), ...(phone && head?.stream ? [t("logs.inspector.streamed", "Streamed")] : []), logId].join(" · ")}
         actions={
-          stoppable || head?.stream || playground || toDataset ? (
+          stoppable || (head?.stream && !phone) || playground || toDataset ? (
             <span className="flex items-center gap-8">
-              {head?.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
+              {head?.stream && !phone && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
               {stoppable && <SessionStop org={org} project={project} session={stoppable} />}
               {toDataset && (
                 <Button

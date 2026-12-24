@@ -1,12 +1,14 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { closeTopLayer, hasTopLayer } from "@logicplanes/kaeso-ui/utils";
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import { SignInWhenSessionEnds } from "~/auth/session-end";
 import { useSession } from "~/auth/session";
 import { useWhatsNewAsked } from "./whats-new-request";
 import { ConnectionToast } from "./connection-banner";
 import { ShortcutsHost } from "./shortcuts";
+import { usePhone } from "./use-phone";
 import { FeedbackHost } from "./feedback-host";
 import { LocaleSync } from "~/i18n/sync";
 
@@ -21,6 +23,26 @@ function BackScroll() {
       traversal = action.type !== "PUSH" && action.type !== "REPLACE";
     });
   }, [router]);
+  return null;
+}
+
+// On a phone the back gesture closes what lies on the page before it leaves the page, as in an app.
+function BackClosesLayers() {
+  const router = useRouter();
+  const phone = usePhone();
+  useEffect(() => {
+    if (!phone) return;
+    return router.history.block({
+      blockerFn: ({ action }) => {
+        if (action !== "BACK" || !hasTopLayer()) return false;
+        // The browser stands on the page before by now, and the router leads it back. Only then may the layer close: one
+        // that stands in the address, such as a key's sheet, takes itself out of the entry it is on.
+        window.addEventListener("popstate", () => setTimeout(closeTopLayer), { once: true });
+        return true;
+      },
+      enableBeforeUnload: false,
+    });
+  }, [router, phone]);
   return null;
 }
 
@@ -49,6 +71,7 @@ export default function ShellListeners() {
       <ConnectionToast />
       <ShortcutsHost />
       <BackScroll />
+      <BackClosesLayers />
       <LocaleSync />
       <UsageReportNoticeHost />
       <FeedbackHost />

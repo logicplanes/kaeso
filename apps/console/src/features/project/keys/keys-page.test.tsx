@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { NOW, ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, listed, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const KEYS = "orgs/:org/projects/:project/keys";
@@ -48,6 +49,48 @@ describe("KeysPage", () => {
     expect(within(grid).getByRole("gridcell", { name: /old-key/ })).toHaveTextContent(/Expired/);
     expect(within(within(grid).getByRole("gridcell", { name: /nightly-batch/ })).getByRole("img", { name: "ci-deploy" })).toBeInTheDocument();
     expect(within(grid).getByRole("gridcell", { name: /nightly-batch/ })).not.toHaveTextContent("Disabled");
+  });
+
+  it("on a phone, says in place of the last use that a key stops within two weeks or has expired, and for whom", async () => {
+    asPhone();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    signedIn();
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+    projectData({
+      members: [projectMember()],
+      keys: [
+        apiKey({ last_used_at: "2026-10-15T11:00:00Z", expires_at: inDays(15) }),
+        apiKey({ id: "key_soon", name: "expiring-soon", expires_at: inDays(5) }),
+        apiKey({ id: "key_new", name: "replaced", expires_at: inDays(20), replaced_by: "key_web" }),
+        apiKey({ id: "key_old", name: "old-key", state: "expired", expires_at: "2026-09-01T12:00:00Z" }),
+        apiKey({ id: "key_off", name: "switched-off", state: "disabled", expires_at: "2026-09-01T12:00:00Z" }),
+      ],
+    });
+    await renderApp(projectPath("keys?scope=all"));
+
+    const row = async (name: RegExp) => within(await screen.findByRole("gridcell", { name }));
+    expect((await row(/expiring-soon/)).getByText("Expires in 5 days")).toHaveClass("text-warning-text");
+    expect((await row(/replaced/)).getByText(/^Replaced; stops/)).toHaveClass("text-warning-text");
+    expect((await row(/old-key/)).getByText("Expired")).toHaveClass("text-danger-text");
+    expect((await row(/checkout-web/)).queryByText(/Expires/)).toBeNull();
+    expect((await row(/checkout-web/)).getByText(/^Used/)).toBeInTheDocument();
+    expect((await row(/switched-off/)).queryByText("Expired")).toBeNull();
+    expect((await row(/checkout-web/)).getByText("Ada Okafor")).toBeInTheDocument();
+  });
+
+  it("on a phone, names the owner the keys are narrowed to under the bar, and a tap shows everyone's again", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    const { user, router } = await renderApp(projectPath("keys?owner=user:usr_ada&sort=used"));
+
+    const chip = await screen.findByRole("button", { name: "Remove the Owner filter" });
+    // The order isn't a filter: it hides no key.
+    expect(screen.getByRole("button", { name: "Filters, 1 set" })).toHaveTextContent("1");
+    await user.click(chip);
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("owner"));
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
   });
 
   it("shows an owner's picture on their keys, or their initial without one", async () => {

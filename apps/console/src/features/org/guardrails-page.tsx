@@ -125,6 +125,7 @@ export function GuardrailsPage({ org }: { org: string }) {
       }
     >
       <List
+        stackOnPhone
         aria-label={t("org.guardrails.title", "Guardrails")}
         items={items}
         loading={guardrails.isPending}

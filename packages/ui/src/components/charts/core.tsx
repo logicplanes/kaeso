@@ -7,9 +7,11 @@ import { Skeleton } from "../skeleton/skeleton.js";
 import { Button } from "../button/button.js";
 import { Empty } from "../empty/empty.js";
 import { icons } from "../../icons/vocabulary.js";
+import { Icon } from "../icon/icon.js";
 import { SwapText } from "../swap-text/swap-text.js";
 import { Table } from "../table/table.js";
 import { useRaised } from "../../utils/inset.js";
+import { usePhone } from "../../hooks/use-phone.js";
 
 import { ChartTooltip, Swatch, useSize, type TooltipRow } from "./tooltip.js";
 
@@ -195,6 +197,7 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
 ) {
   const [toggled, setAsTable] = useState(false);
   const asTable = view === undefined ? toggled : view === "table";
+  const phone = usePhone();
   const idle = useIdle();
   const quiet = useDeferredValue(table);
   const t = useUiText();
@@ -256,16 +259,21 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
         </div>
       )}
       {!failed && (legend || (toggle && table)) && (
-        <div className="flex flex-col gap-8 @chart-legend:flex-row @chart-legend:gap-12">
+        <div className="flex flex-col gap-8 max-sm:order-first max-sm:flex-row @chart-legend:flex-row @chart-legend:gap-12">
           {!showTable && legend && <div className="min-w-0 @chart-legend:flex-1">{legend}</div>}
           {toggle && table && blank && <span aria-hidden className="ml-auto h-28 shrink-0 self-end" />}
           {toggle && table && !blank && (
             <button
               type="button"
+              {...(phone ? { "aria-label": showTable ? toChart : toTable } : {})}
               onClick={() => setAsTable((v) => !v)}
-              className="relative ml-auto inline-flex h-28 shrink-0 cursor-pointer items-center self-end rounded-pill px-10 text-small font-medium text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg focus-ring tap-target"
+              className="relative ml-auto inline-flex h-28 shrink-0 cursor-pointer items-center self-end rounded-pill px-10 text-small font-medium text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg focus-ring tap-target max-sm:-mr-6 max-sm:px-6"
             >
-              <SwapText reserve={[toTable, toChart]}>{showTable ? toChart : toTable}</SwapText>
+              {phone ? (
+                <Icon icon={showTable ? icons.chart : icons.list} size="sm" />
+              ) : (
+                <SwapText reserve={[toTable, toChart]}>{showTable ? toChart : toTable}</SwapText>
+              )}
             </button>
           )}
         </div>
@@ -557,6 +565,8 @@ type HitEvent = React.PointerEvent<SVGElement>;
 
 /** Room above a plot, and below it for its time or category labels; the value axis spaces its ticks in what is left. */
 export const PLOT = { top: 8, bottom: 28 } as const;
+/** The same where the values are written on their lines, the highest one's too. */
+export const INSIDE_TOP = 22;
 
 /**
  * The touch action a chart's hit area takes: the page still scrolls up and down and zooms, and a finger that slides

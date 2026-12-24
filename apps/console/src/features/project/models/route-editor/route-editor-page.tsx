@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { AlertDialog, AppFrame, Button, DialogScope, Loader, Menu, PageHeader, Tabs, icons } from "@logicplanes/kaeso-ui";
 import { FlowCanvas, FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
 import { formatDuration } from "@logicplanes/kaeso-ui/format";
@@ -19,7 +19,8 @@ import { catalogueModelOption } from "~/kaeso/model-options";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import { useModelPickerProviders, useProviders } from "~/kaeso/providers";
 import { toast } from "~/shell/toast";
-import { useBelowDesktop } from "~/shell/use-phone";
+import { useLeaveQuestion } from "~/kaeso/unsaved";
+import { useBelowDesktop, usePhone } from "~/shell/use-phone";
 import { usePageTitle } from "~/shell/title";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -206,6 +207,7 @@ function Editor({
   const logs = useRequestLogs();
   // Below 1280px the header can't hold the name, the tabs and every action in one row.
   const narrow = useBelowDesktop();
+  const phone = usePhone();
   const sender = useRouteSend(org, project);
   const [started, setStarted] = useState<{ kind: Template; root: DraftStep } | null>(() => (start ? null : { kind: "single", root: history.present.root }));
   const [json, setJson] = useState(false);
@@ -371,7 +373,10 @@ function Editor({
           : undefined;
   const canSave = !saveReason;
 
-  const blocker = useBlocker({ shouldBlockFn: () => dirty && !leaving.current && !readOnly, enableBeforeUnload: () => dirty && !readOnly, withResolver: true });
+  const question = useLeaveQuestion(
+    () => dirty && !leaving.current && !readOnly,
+    () => dirty && !readOnly,
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -599,7 +604,7 @@ function Editor({
         }
         actions={
           <span className="flex flex-wrap items-center justify-end gap-8">
-            {!readOnly && (
+            {!readOnly && !phone && (
               <>
                 <Button
                   size="sm"
@@ -632,6 +637,16 @@ function Editor({
                   />
                 </Menu.Trigger>
                 <Menu.Content align="end">
+                  {phone && !readOnly && tab === "editor" && (
+                    <>
+                      <Menu.Item icon={icons.undo} disabled={!history.canUndo} onClick={history.undo}>
+                        {t("models.route.undo", "Undo")}
+                      </Menu.Item>
+                      <Menu.Item icon={icons.redo} disabled={!history.canRedo} onClick={history.redo}>
+                        {t("models.route.redo", "Redo")}
+                      </Menu.Item>
+                    </>
+                  )}
                   {seeRequests && (
                     <Menu.Item icon={icons.requestLog} onClick={seeRequests}>
                       {t("models.route.seeRequests", "See its requests")}
@@ -763,13 +778,13 @@ function Editor({
         </DialogScope>
       )}
       <AlertDialog
-        open={blocker.status === "blocked"}
-        onOpenChange={(o) => !o && blocker.reset?.()}
+        open={question.asked}
+        onOpenChange={(o) => !o && question.stay()}
         tone="danger"
         title={t("models.route.leaveTitle", "Leave without saving?")}
         description={t("models.route.leaveHint", "Your changes to this route are lost; requests keep taking the saved route.")}
         confirmLabel={t("models.route.leave", "Leave")}
-        onConfirm={() => blocker.proceed?.()}
+        onConfirm={question.leave}
       />
     </>
   );

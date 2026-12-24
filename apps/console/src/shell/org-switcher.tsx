@@ -15,11 +15,14 @@ export function deletionCaption(iso: string | null | undefined, now = new Date()
   return t("shell.deletion.on", "Deletion on {day}", { day: date });
 }
 
-export function OrgSwitcher({ org }: { org: string }) {
+/** `compact` leaves the organization its picture alone, where a project's name needs the room beside it. */
+export function OrgSwitcher({ org, compact = false }: { org: string; compact?: boolean }) {
   const session = useSession();
   const current = session.memberships.find((m) => m.org_id === org);
   const name = current?.org_name ?? t("common.organization", "Organization");
   const caption = current?.org_state === "scheduled_for_deletion" ? deletionCaption(current.org_deletion_due_at) : null;
+  // An organization on its way out says so everywhere.
+  const bare = compact && !caption;
   const menus = useSidebarMenus();
   useEffect(() => preloadPictures(session.memberships.map((m) => m.org_avatar_url)), [session.memberships]);
 
@@ -28,9 +31,12 @@ export function OrgSwitcher({ org }: { org: string }) {
       <Sidebar.Switcher
         side="bottom"
         avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={20} decorative />}
-        label={name}
+        className={bare ? "gap-2" : undefined}
+        label={bare ? "" : name}
         {...(caption ? { caption, captionTone: "danger" as const } : {})}
-        aria-label={t("shell.orgSwitcher.description", "Switch or open settings")}
+        aria-label={
+          bare ? t("shell.orgSwitcher.named", "{name}, switch or open settings", { name }) : t("shell.orgSwitcher.description", "Switch or open settings")
+        }
       >
         {menus && <menus.OrgMenu org={org} onCreate={openCreateOrg} />}
       </Sidebar.Switcher>

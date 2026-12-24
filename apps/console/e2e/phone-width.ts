@@ -14,13 +14,24 @@ const byFullPath = tree.slice(tree.indexOf("export interface FileRoutesByFullPat
 const ROUTES = [
   ...new Set([...byFullPath.slice(0, byFullPath.indexOf("\n}")).matchAll(/^ {2}'(\/[^']*)': typeof /gm)].map((m) => (m[1] ?? "").replace(/(.)\/$/, "$1"))),
 ];
+// The other widths a page is read at: a small and a large phone, both sides of the phone's and the tablet's bar, and a phone on its side.
+const WIDTHS = [
+  [360, 740],
+  [430, 932],
+  [600, 900],
+  [640, 900],
+  [768, 1024],
+  [1023, 768],
+  [844, 390],
+] as const;
 const PUBLIC = /^\/(authorize|invite|setup|sign-in|sign-up|signed-in-again|unsubscribe|auth\/|me\/email\/|share\/)/;
 const viewsSource = readFileSync(new URL("../src/kaeso/overview/views.ts", import.meta.url), "utf8");
 const views = (name: string) => [...(new RegExp(`${name} = \\[([^\\]]*)\\]`).exec(viewsSource)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "");
 const VIEWS = { org: views("ORG_VIEWS"), project: views("PROJECT_VIEWS") };
 const TABS: Record<string, string[]> = {
-  "/orgs/$org/projects/$project/models": ["?tab=aliases", "?tab=retiring"],
-  "/settings/orgs/$org/members": ["?tab=invites", "?tab=roles"],
+  "/orgs/$org/projects/$project/models": ["?tab=aliases", "?tab=prices", "?tab=retiring", "?cap=tools&status=unavailable&overridden=true"],
+  "/orgs/$org/projects/$project/audit-log": ["?by_agents=true&from=2026-01-01&to=2026-01-31"],
+  "/settings/orgs/$org/members": ["?tab=groups", "?tab=invites", "?tab=roles"],
   "/settings/orgs/$org/logging": ["?tab=storage", "?tab=deletions"],
   "/orgs/$org/providers": ["?tab=custom"],
   "/orgs/$org/projects/$project/tools": ["?tab=servers", "?tab=connect"],
@@ -125,6 +136,8 @@ const SCROLL_TO_THE_END = `(async () => {
   }
 })()`;
 
+const TWO_FRAMES = `new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null))))`;
+
 // The page shows its data once the console's requests to the gateway have been quiet for a moment.
 async function settled(page: Page): Promise<void> {
   const open = new Set<unknown>();
@@ -208,6 +221,14 @@ async function check(page: Page, url: string, signedIn: boolean): Promise<void> 
         `${url}: serious accessibility problems`,
       )
       .toEqual([]);
+    const wide: string[] = [];
+    for (const [width, height] of WIDTHS) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(TWO_FRAMES);
+      for (const problem of await page.evaluate<string[]>(SIDEWAYS_SCROLLERS_AND_WHAT_STICKS_OUT)) wide.push(`${width}px: ${problem}`);
+    }
+    await page.setViewportSize(PHONE.viewport);
+    expect.soft(wide, `${url} at other widths`).toEqual([]);
     expect.soft(problems, `${url}: warnings and failed requests`).toEqual([]);
     if (signedIn) expect.soft(new URL(page.url()).pathname, `${url}: the session held`).not.toBe("/sign-in");
   } finally {

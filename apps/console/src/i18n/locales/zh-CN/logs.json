@@ -506,5 +506,11 @@
   "logs.stop.bySomeone": "有人停止了它",
   "logs.inspector.onlyGroup": "仅显示来自此组的请求",
   "logs.inspector.searchCap": "网页搜索",
-  "logs.inspector.searchCapSet": "因支出预算，Kaeso 将其限制为 {count, plural, other {# 次搜索}}"
+  "logs.inspector.searchCapSet": "因支出预算，Kaeso 将其限制为 {count, plural, other {# 次搜索}}",
+  "logs.range.shortHour": "1 小时",
+  "logs.range.shortDay": "24 小时",
+  "logs.range.shortWeek": "7 天",
+  "logs.range.shortMonth": "30 天",
+  "logs.findFilter": "查找筛选条件",
+  "logs.noSuchFilter": "没有这个名称的筛选条件"
 }

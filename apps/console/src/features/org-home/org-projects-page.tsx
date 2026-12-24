@@ -218,13 +218,15 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
                     {showsFigures && figures(p.id, p.name, i)}
                   </>
                 ) : undefined,
-              date: (
-                <span className={phone ? undefined : "inline-block min-w-140 text-right"}>
-                  {p.archived_at
-                    ? t("orgHome.archivedOn", "Archived {date}", { date: formatDate(p.archived_at) })
-                    : t("orgHome.createdOn", "Created {date}", { date: formatDate(p.created_at) })}
-                </span>
-              ),
+              // A phone's row has no room for a date nobody acts on beside the requests.
+              date:
+                phone && !p.archived_at ? undefined : (
+                  <span className={phone ? undefined : "inline-block min-w-140 text-right"}>
+                    {p.archived_at
+                      ? t("orgHome.archivedOn", "Archived {date}", { date: formatDate(p.archived_at) })
+                      : t("orgHome.createdOn", "Created {date}", { date: formatDate(p.created_at) })}
+                  </span>
+                ),
             }))}
             onOpen={(item) => void navigate({ href: projectPath(org, item.id) })}
           />

@@ -34,6 +34,8 @@ export const docs = {
       canSelectRow: "Whether a row can be selected; a row that can't keeps a disabled checkbox, and select all skips it.",
       selection: "The selected rows, when you control them.",
       sorting: "The sort order, when you control it.",
+      listOnPhone:
+        "On a phone the column headings are read only by screen readers, for a table whose cells there hold two lines that need no heading, such as a request over its time. Its columns can't be sorted there, so offer the order elsewhere.",
       stickyFirstColumn: "Keeps the first column in view while scrolling sideways.",
       virtualizeAbove: "Above this many rows (50), only the visible rows are rendered.",
     },

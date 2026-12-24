@@ -1,7 +1,9 @@
-import { forwardRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { forwardRef, useMemo, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { cn } from "../../utils/cn.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
+import { usePhoneLayer } from "../../utils/phone-layer.js";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
@@ -45,6 +47,8 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
   const t = useUiText();
   const container = usePortalContainer();
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
+  const layer = usePhoneLayer<HTMLDivElement>();
+  const refs = useMemo(() => mergeRefs(layer.ref, ref), [layer.ref, ref]);
   const change = onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {};
   const state = open !== undefined ? { open } : {};
   if (narrow)
@@ -54,11 +58,15 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
         <BaseDialog.Portal container={container}>
           <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay opacity-50 backdrop-motion" />
           <BaseDialog.Popup
-            ref={ref}
+            ref={refs}
+            data-phone-layer=""
             data-side="bottom"
-            className="fixed inset-safe-8 z-50 flex flex-col overflow-hidden rounded-sheet bg-raised text-fg shadow-dialog outline-none sheet-motion"
+            className="max-sm:phone-picker fixed inset-safe-8 z-50 flex flex-col overflow-hidden rounded-sheet bg-raised text-fg shadow-dialog outline-none sheet-motion"
           >
-            <div className="flex min-h-60 shrink-0 items-center gap-12 px-24 py-12 hairline-b-strong">
+            <div
+              data-layer-handle=""
+              className="max-sm:phone-layer-grip relative flex min-h-60 shrink-0 items-center gap-12 px-24 py-12 hairline-b-strong max-sm:px-16 max-sm:pb-4 max-sm:shadow-none"
+            >
               <BaseDialog.Title className="min-w-0 flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</BaseDialog.Title>
               <BaseDialog.Close
                 render={<Button variant="ghost" size="sm" icon={icons.close} aria-label={t("pickerPopover.close", "Close")} tooltip={false} />}

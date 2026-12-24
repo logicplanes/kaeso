@@ -150,9 +150,9 @@ function ProjectName({ org, project }: { org: string; project: string }) {
   const name = useQuery(projectQuery(org, project)).data?.name;
   if (!name) return null;
   return (
-    <span className="ml-4 flex max-w-[60%] shrink-0 items-center gap-4">
+    <span className="flex min-w-0 items-center gap-8">
       <Icon icon={icons.chevronRight} size="xs" className="shrink-0" />
-      <Text truncate className="min-w-0">
+      <Text truncate weight="medium" className="min-w-0">
         {name}
       </Text>
     </span>

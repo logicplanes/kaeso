@@ -206,5 +206,6 @@
   "shell.usageReport.decline": "Nicht senden",
   "shell.usageReport.agree": "Bericht senden",
   "shell.tabs.linkCopied": "Link kopiert",
-  "shell.tabs.untitled": "Kaeso"
+  "shell.tabs.untitled": "Kaeso",
+  "shell.orgSwitcher.named": "{name}, wechseln oder Einstellungen öffnen"
 }

@@ -4,6 +4,7 @@ import { ALL_PROJECT_RIGHTS, exchangeRates, myMembership, signedIn } from "~/tes
 import type { PriceVersionView, ProjectPriceView } from "~/api/generated/types";
 import { catalogueModel, modelsApi, projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { hoverReason } from "~/test/fixtures/org";
 import { moneyIn } from "~/format/currency";
@@ -426,13 +427,31 @@ describe("PricesTab", () => {
     expect(await within(dialog).findByText("1 price to import. 1 line repeats a price the project has and stays as it is.")).toBeInTheDocument();
   });
 
+  it("on a phone, sets a price with the button beside the title and keeps the CSV behind the menu", async () => {
+    asPhone();
+    setUp();
+    const { user } = await renderApp(projectPath("models?tab=prices"));
+    await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ });
+    await user.click(screen.getByRole("button", { name: "Set price" }));
+    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Export CSV" })).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "Import CSV" }));
+    expect(await screen.findByRole("dialog", { name: /Import/ })).toBeInTheDocument();
+  });
+
+  it("on a phone, offers no price to set without the right", async () => {
+    asPhone();
+    setUp({ rights: ALL_PROJECT_RIGHTS.filter((r) => r !== "prices.manage") });
+    await renderApp(projectPath("models?tab=prices"));
+    await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ });
+    expect(screen.queryByRole("button", { name: "Set price" })).toBeNull();
+  });
+
   it("on a phone, says a price is scheduled without its date and leaves the price column out", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
+    asPhone();
     setUp({ list: [priced({ scheduled: [version({ id: "price_02", starts_at: "2099-01-01T00:00:00Z" })] })] });
     await renderApp(projectPath("models?tab=prices"));
     const row = await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ });

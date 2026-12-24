@@ -13,12 +13,12 @@ The column centres in the panel, never in the window, and only beside the sideba
 
 ## The gutter
 
-| Where                                         | Gutter                                                                                                                  |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| The content panel                             | 24px, and 16px below 640px: page header, toolbar, page body, lists, tables, the phone bar; dialogs and sheets keep 24px |
-| The sidebar                                   | 16px; its items pad their content 12px, so icons and the wordmark sit 28px in                                           |
-| Settings groups, inset lists and inset tables | 20px inside the group                                                                                                   |
-| Menus, selects and the command palette        | Their own inset (6px), with rows padded 10px; a popup is a surface, not part of the page                                |
+| Where                                         | Gutter                                                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| The content panel                             | 24px, and 16px below 640px: page header, toolbar, page body, lists, tables, the phone bar, dialogs and sheets |
+| The sidebar                                   | 16px; its items pad their content 12px, so icons and the wordmark sit 28px in                                 |
+| Settings groups, inset lists and inset tables | 20px inside the group                                                                                         |
+| Menus, selects and the command palette        | Their own inset (6px), with rows padded 10px; a popup is a surface, not part of the page                      |
 
 ## Boxes sit on the gutter
 
@@ -33,12 +33,25 @@ A surface that already pads its content by the gutter, such as a dialog, a sheet
 
 The same holds at the right edge: the last box ends on the gutter, the last column's text 12px inside it.
 
+## On a phone
+
+Below 640px a page has one vertical line, the 16px gutter, and everything starts on it: the phone bar's picture, the title, a section's heading, a chart, the text of a row.
+
+- **No box in a box.** A section gives up its frame and its padding; room parts it from the next one. Rows run from edge to edge, so a press fills the screen's width, and their rule starts with their text.
+- **A row has two lines on both sides:** a name over what tells it apart, a figure over its date. A table keeps its columns only where comparing them is the point.
+- **A title has one action beside it.** The filled button shows its icon alone, and what else the page can do waits behind "…". What ends a line ends on the gutter with its words or its drawing, not with the empty box around them.
+- **One bar for filters.** The search and one button that brings the rest up as a sheet.
+- **A chart takes the whole width,** its values on their lines inside the plot.
+- **Everything that opens comes from the foot of the screen:** a menu, a select, a picker, a popover, a dialog. Its head says what it is and drags it away; Escape, a press outside and, with `closeTopLayer`, the back gesture close it too, and it stands on the keyboard, never under it.
+
+The components do this by themselves; a page chooses what goes into a row and which action stays.
+
 ## Exceptions
 
 - **Text in running text.** A link or an inline copyable value inside a sentence keeps its 2 to 4px of hit padding around the text. It is part of the line, not a box.
 - **Controls inside a box on the gutter.** Inside a box that already sits on the gutter, such as a table's header cell, a settings group's header or a banner, a control may use that box's own padding and keep its label on the box's text line: a column's sort button keeps its label on the column's edge.
 - **Pane dividers.** Hairlines that split the panel into panes, such as the playground's columns, run from edge to edge; each pane keeps the gutter inside it.
-- **The wordmark** sits 28px in and 28px down in the sidebar and on sign-in screens, on the sidebar's content line. On the phone bar it sits on the page's 16px gutter (an app with places gives that spot to the sidebar's switcher, `AppFrame`'s `phoneLead`, a box on the gutter with its avatar 12px in), and on a sign-in screen narrower than 640px on the form's 16px gutter, like everything under it.
+- **The wordmark** sits 28px in and 28px down in the sidebar and on sign-in screens, on the sidebar's content line. On the phone bar it sits on the page's 16px gutter (an app with places gives that spot to the sidebar's switcher, `AppFrame`'s `phoneLead`, whose avatar stands on the gutter, its box reaching 12px beyond), and on a sign-in screen narrower than 640px on the form's 16px gutter, like everything under it.
 
 ## Vertical rhythm
 
@@ -54,4 +67,4 @@ The same holds at the right edge: the last box ends on the gutter, the last colu
 
 - Numeric columns are right-aligned and use tabular figures, so digits line up from row to row.
 - A column is wide enough for its header in every language, and for the values people compare: a provider's name, a status, a cost. Truncate only what is long by nature (ids, messages, user agents), and show the whole value on hover.
-- On a phone, drop columns before truncating the ones that stay.
+- On a phone, drop columns before truncating the ones that stay, or fold them into rows of two lines.

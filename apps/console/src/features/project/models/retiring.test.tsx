@@ -4,6 +4,7 @@ import { signedIn } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, projectData, projectPath, retiringModel, retiringReplacement, retiringUsage, serviceAccount } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import type { RetiringModelView } from "~/api/generated/types";
 
@@ -48,6 +49,26 @@ describe("retiring models", () => {
     expect(screen.getAllByText("Replace with gpt-5.5")).toHaveLength(2);
     expect(screen.getByText("No replacement named")).toBeInTheDocument();
     expect(screen.getAllByText("12 requests in 30 days")).toHaveLength(3);
+  });
+
+  it("on a phone, warn in one line, and list the requests that still need a move over the day they stop", async () => {
+    asPhone();
+    setUp(
+      [
+        retiringModel(),
+        retiringModel({ id: "model_gone", model_id: "gpt-4", state: "retired", days_left: -3 }),
+        retiringModel({ id: "model_old", model_id: "gpt-3.5-turbo", days_left: null, lifecycle: { ...retiringModel().lifecycle, shutdown_on: null } }),
+      ],
+      { soon: 2 },
+    );
+    const { user } = await renderApp(projectPath("models"));
+    expect(await screen.findByText("2 models shut down soon")).toBeInTheDocument();
+    expect(screen.queryByText(/Their providers retire them/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    expect(await screen.findByText("in 20 days")).toHaveClass("text-warning-text");
+    expect(screen.getByText("retired 3 days ago")).toHaveClass("text-danger-text");
+    expect(within(screen.getByRole("gridcell", { name: /gpt-3\.5-turbo/ })).getByText("Deprecated")).toBeInTheDocument();
+    expect(within(screen.getByRole("gridcell", { name: /gpt-4o/ })).getByText("12")).toBeInTheDocument();
   });
 
   it("are counted in the tabs and warned about from the page's first frame, however late their list arrives", async () => {

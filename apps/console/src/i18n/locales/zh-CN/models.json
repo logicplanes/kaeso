@@ -49,7 +49,6 @@
   "models.cacheReadWrite": "缓存读取 {read}，缓存写入 {write}",
   "models.cacheWrite": "缓存写入 {write}",
   "models.contextHint": "上下文窗口：{tokens} 个 Token",
-  "models.contextOf": "{tokens} 上下文",
   "models.cap.pdf": "PDF 输入",
   "models.cap.reasoning": "推理",
   "models.cap.structuredOutput": "结构化输出",
@@ -105,8 +104,6 @@
   "models.field.timeout": "超时",
   "models.fieldReset": "{field}已恢复为 KPMR 的值",
   "models.filter": "筛选模型",
-  "models.filters": "筛选",
-  "models.filtersCount": "筛选 · {count}",
   "models.heading.model": "模型",
   "models.heading.price": "每百万 Token 价格",
   "models.inCatalogue": "已在目录",
@@ -795,5 +792,6 @@
   "models.source.project": "项目价格",
   "models.prices.keptHint": "通过 API 设置的长提示词价格和按单位价格会保留在新价格中，货币不变。",
   "models.prices.importUnchanged": "{count, plural, other {# 行与项目现有价格相同，保持不变。}}",
-  "models.prices.followsTokens": "一旦设置了输入、输出或缓存价格，留空的推理、图像、音频、长提示词和按单位价格改为按您的 Token 价格计算，而不是 KPMR 的价格。"
+  "models.prices.followsTokens": "一旦设置了输入、输出或缓存价格，留空的推理、图像、音频、长提示词和按单位价格改为按您的 Token 价格计算，而不是 KPMR 的价格。",
+  "models.retiring.showShort": "查看"
 }

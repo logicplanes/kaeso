@@ -750,5 +750,8 @@
   "project.settings.saveName": "Projektnamen speichern",
   "project.settings.saveLifetime": "Schlüssellaufzeit speichern",
   "project.usageCost.hint": "Ergänzt usage.cost, wenn der Schlüsselinhaber Kosten sehen darf.",
-  "project.responseCache.hint": "Beantwortet wiederholte Anfragen ohne Stream aus dem Speicher."
+  "project.responseCache.hint": "Beantwortet wiederholte Anfragen ohne Stream aus dem Speicher.",
+  "project.tools.everyServer": "Jeder Server",
+  "project.tools.anyState": "Jeder Zustand",
+  "project.tools.anyHint": "Jeder Hinweis"
 }

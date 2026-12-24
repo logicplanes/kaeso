@@ -14,6 +14,7 @@ import { icons } from "../../icons/vocabulary.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { phone } from "../../../test/phone.js";
 
 const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
 
@@ -390,6 +391,36 @@ describe("List", () => {
     rect.mockRestore();
     offset.mockRestore();
     client.mockRestore();
+  });
+
+  it("on a phone, says each row in two lines on both sides, under one line that names the figure", () => {
+    phone();
+    const offset = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(390);
+    const items = [
+      {
+        id: "web",
+        title: "checkout-web",
+        subtitle: "sk-kso-1a2b",
+        meta: <span>$5.89</span>,
+        date: "Used yesterday",
+        actions: <button type="button">More</button>,
+      },
+    ];
+    const headings = { title: "Key", meta: "Owner and cost", date: "Last used" };
+    const { rerender } = render(<List aria-label="Keys" items={items} headings={{ ...headings, phone: "Cost, 30 days" }} />);
+    const end = screen.getByText("Used yesterday").parentElement;
+    expect(end).toHaveClass("items-end", "flex-col");
+    expect(end).toContainElement(screen.getByText("$5.89"));
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Key", "Cost, 30 days"]);
+    // Without a name for the figure a phone draws no headings.
+    rerender(<List aria-label="Keys" items={items} headings={headings} />);
+    expect(screen.queryByRole("columnheader")).toBeNull();
+    // What needs the row's width, such as a meter, takes a line of its own under the text.
+    rerender(<List aria-label="Keys" stackOnPhone items={items} />);
+    expect(screen.getByText("$5.89").parentElement).not.toContainElement(screen.queryByText("checkout-web"));
+    expect(screen.getByText("Used yesterday").closest(".flex-wrap")).toContainElement(screen.getByText("$5.89"));
+    offset.mockRestore();
+    vi.restoreAllMocks();
   });
 
   it("narrow (a phone), puts a row's metadata and date on a line under its title, and grows to hold them", () => {

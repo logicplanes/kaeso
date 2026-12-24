@@ -76,7 +76,12 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: s
       ref={refs}
       role="toolbar"
       aria-orientation="horizontal"
-      className={cn("flex shrink-0 items-center", KAESO_TOOLBAR_VARIANTS.size[size].classes, KAESO_TOOLBAR_VARIANTS.overflow[overflow].classes, className)}
+      className={cn(
+        "max-sm:phone-ends-flush phone-controls-soft flex shrink-0 items-center",
+        KAESO_TOOLBAR_VARIANTS.size[size].classes,
+        KAESO_TOOLBAR_VARIANTS.overflow[overflow].classes,
+        className,
+      )}
       onFocus={(e) => {
         onFocus?.(e);
         const bar = own.current;

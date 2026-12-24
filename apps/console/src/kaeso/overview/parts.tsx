@@ -1,12 +1,27 @@
 import { useNavigate } from "@tanstack/react-router";
 import { keyLogFilter } from "~/features/project/sources/names";
-import { BarChart, ModelLabel, Text, TimeseriesChart, wholeShares, type RankItem, type TimeSeries } from "@logicplanes/kaeso-ui";
+import {
+  BarChart,
+  ModelLabel,
+  Text,
+  TimeseriesChart,
+  wholeShares,
+  type RankItem,
+  type TimeSeries,
+  Button,
+  Legend,
+  icons,
+  type BarChartProps,
+  type ModelLabelProps,
+  type TimeseriesChartProps,
+} from "@logicplanes/kaeso-ui";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketAxisLabel, bucketLabel, partialBuckets, spansYears } from "~/format/buckets";
 import { dayLabel, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
+import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
 import { change, formatRate, METRICS, PREVIOUS, type MetricId, type Ranked } from "./metrics";
 import { utcTimeFormat } from "./timeline";
@@ -33,8 +48,67 @@ function series(o: Overview, id: MetricId): TimeSeries[] {
   ];
 }
 
+export type ChartView = "chart" | "table";
+
+/** What a chart draws a point for; a single day without the request log stands among the fourteen days up to it. */
+export const perBucket = (o: Overview, context = false) =>
+  context
+    ? t("kaeso.overview.lastDays", "Per day, the last 14 days, UTC")
+    : t("kaeso.overview.per", "Per {granularity, select, hour {hour} week {week} month {month} other {day}}, UTC", { granularity: o.step ?? o.g });
+
+/** What stands at the end of the line above every chart: the dotted line's name, and the way to the numbers as a table. */
+export function ChartActions({ o, compared, view, onView }: { o: Overview; compared: boolean; view: ChartView; onView: (view: ChartView) => void }) {
+  return (
+    <>
+      {compared && (o.prevRows || (o.compare && o.loading)) && <Legend items={[{ id: "before", label: o.compareLabel, color: PREVIOUS, dashed: true }]} />}
+      <Button
+        size="sm"
+        variant="quiet"
+        icon={view === "chart" ? icons.list : icons.chart}
+        aria-label={view === "chart" ? t("kaeso.home.viewTable", "View as table") : t("kaeso.home.viewChart", "View as chart")}
+        disabled={o.pointsLoading || o.daily.isError || o.rows.length === 0}
+        onClick={() => onView(view === "chart" ? "table" : "chart")}
+      />
+    </>
+  );
+}
+
+/** The same line inside a cell, between its figure and its chart. */
+export function ChartLine({
+  context = false,
+  ...actions
+}: {
+  o: Overview;
+  context?: boolean;
+  compared: boolean;
+  view: ChartView;
+  onView: (view: ChartView) => void;
+}) {
+  return (
+    <div className="mt-12 flex min-w-0 items-center justify-between gap-12">
+      <Text variant="small" tone="secondary" truncate className="min-w-0">
+        {perBucket(actions.o, context)}
+      </Text>
+      <span className="flex shrink-0 items-center gap-4 max-sm:-mr-8">
+        <ChartActions {...actions} />
+      </span>
+    </div>
+  );
+}
+
 /** The period's chart of one metric: by the hour for a day or two, by the day, week or month beyond. */
-export function MetricChart({ o, id, height, previous = true }: { o: Overview; id: MetricId; height: number; previous?: boolean }) {
+export function MetricChart({
+  o,
+  id,
+  height,
+  previous = true,
+  ...look
+}: {
+  o: Overview;
+  id: MetricId;
+  height: number;
+  previous?: boolean;
+} & Pick<TimeseriesChartProps, "view">) {
   const m = METRICS[id];
   const withYear = spansYears(o.from, o.to, o.g);
   return (
@@ -44,6 +118,7 @@ export function MetricChart({ o, id, height, previous = true }: { o: Overview; i
       kind="area"
       height={height}
       hideLegend
+      {...look}
       shares={false}
       formatValue={(v) => m.format(v, o.money)}
       loading={o.pointsLoading}
@@ -65,7 +140,18 @@ export function MetricChart({ o, id, height, previous = true }: { o: Overview; i
 }
 
 /** A single day without the request log has one point, so it stands among the fourteen days up to it. */
-export function DayContext({ o, context, metric, height }: { o: Overview; context: NonNullable<Overview["context"]>; metric: MetricId; height: number }) {
+export function DayContext({
+  o,
+  context,
+  metric,
+  height,
+  ...look
+}: {
+  o: Overview;
+  context: NonNullable<Overview["context"]>;
+  metric: MetricId;
+  height: number;
+} & Pick<BarChartProps, "view">) {
   const m = METRICS[metric];
   const days = context.days;
   const last = days.length - 1;
@@ -84,6 +170,8 @@ export function DayContext({ o, context, metric, height }: { o: Overview; contex
         { id: "today", label: dayLabel(o.to), color: m.color, values: days.map((d, i) => (i === last ? m.of(d.row) : 0)) },
       ]}
       layout="stacked"
+      {...look}
+      hideLegend={look.view !== undefined}
       shares={false}
       height={height}
       formatValue={(v) => m.format(v, o.money)}
@@ -94,6 +182,11 @@ export function DayContext({ o, context, metric, height }: { o: Overview; contex
   );
 }
 
+/** A model in a ranking: on a phone its id stands under its name instead of losing its end beside it. */
+export function RankModel(props: ModelLabelProps) {
+  return <ModelLabel {...props} stacked={usePhone()} />;
+}
+
 function entityLabel(o: Overview, dim: Ranked, { key, name: kpmrName }: UsageRow) {
   if (dim === "model") {
     const [provider = "", ...rest] = key.split("/");
@@ -101,7 +194,7 @@ function entityLabel(o: Overview, dim: Ranked, { key, name: kpmrName }: UsageRow
     if (!model) return <Text tone="secondary">{o.modelName(key)}</Text>;
     const name = o.modelName(key, kpmrName);
     return (
-      <ModelLabel
+      <RankModel
         className="max-w-full"
         provider={provider}
         providerName={o.providers.name(provider)}
