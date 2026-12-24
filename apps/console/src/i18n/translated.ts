@@ -1,5 +1,5 @@
 import type { AnyRoute, AnyRouter } from "@tanstack/react-router";
-import { locale, type Loaded, type Locale } from "./index";
+import { locale, used, type Loaded, type Locale } from "./index";
 import { LocaleProvider, loadUiMessages } from "./library";
 
 export type Catalog = typeof import("virtual:kaeso-catalog/de");
@@ -8,6 +8,7 @@ interface Language {
   catalog: Catalog;
   messages: Record<string, string>;
   routes: Map<string, Promise<void>>;
+  errors: Promise<void> | undefined;
 }
 
 const languages = new Map<Locale, Language>();
@@ -28,6 +29,21 @@ function routeTexts(of: Locale, id: string): Promise<void> | undefined {
     language.routes.set(id, loading);
   }
   return loading;
+}
+
+// Merged into its language's messages as a route's texts are.
+function errorsOf(language: Language): Promise<void> {
+  language.errors ??= language.catalog.errors().then(
+    (texts) => void Object.assign(language.messages, texts.default),
+    () => void (language.errors = undefined),
+  );
+  return language.errors;
+}
+
+/** Loads the texts of the gateway's errors, which only an error needs, in the console's language. */
+export async function errorTexts(): Promise<void> {
+  const language = languages.get(locale());
+  if (language) await errorsOf(language);
 }
 
 type BeforeLoad = (context: { matches: readonly { routeId: string }[] }) => unknown;
@@ -52,11 +68,12 @@ function follow(router: AnyRouter): void {
 async function withRoutes(next: Locale, catalog: Catalog, routers: readonly AnyRouter[]): Promise<Record<string, string>> {
   let language = languages.get(next);
   if (!language) {
-    language = { catalog, messages: { ...catalog.shell }, routes: new Map() };
+    language = { catalog, messages: { ...catalog.shell }, routes: new Map(), errors: undefined };
     languages.set(next, language);
   }
   for (const router of routers) follow(router);
-  await Promise.all(routers.flatMap((router) => router.getMatchedRoutes(router.latestLocation.pathname)[0].map((route) => routeTexts(next, route.id))));
+  const routes = routers.flatMap((router) => router.getMatchedRoutes(router.latestLocation.pathname)[0].map((route) => routeTexts(next, route.id)));
+  await Promise.all(used.errors ? [...routes, errorsOf(language)] : routes);
   return language.messages;
 }
 

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
+import { loadGatewayErrors, type GatewayErrors } from "~/api/gateway-rules";
 
-type GatewayErrors = typeof import("~/api/gateway-errors");
 let gatewayErrors: GatewayErrors | undefined;
-const loadGatewayErrors = () => import("~/api/gateway-errors").then((m) => (gatewayErrors = m));
 
 export interface LogMessage {
   text: string;
@@ -25,15 +24,19 @@ export function logMessage(
   return provider ? { text: message, provider: providerName(provider) } : { text: message };
 }
 
-export function useGatewayErrors(): GatewayErrors | undefined {
+/** The gateway's messages in the console's language, once they are `wanted`; `undefined` while they load. */
+export function useGatewayErrors(wanted = true): GatewayErrors | undefined {
   const [errors, setErrors] = useState(gatewayErrors);
   useEffect(() => {
-    if (errors) return;
+    if (errors || !wanted) return;
     let live = true;
-    void loadGatewayErrors().then((m) => live && setErrors(m));
+    void loadGatewayErrors().then((m) => {
+      gatewayErrors = m;
+      if (live) setErrors(m);
+    });
     return () => {
       live = false;
     };
-  }, [errors]);
+  }, [errors, wanted]);
   return errors;
 }

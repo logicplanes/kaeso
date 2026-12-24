@@ -63,8 +63,11 @@ export const networkError = () => new ApiError({ type: "network", status: 0, mes
 
 export async function translateGatewayMessage(message: string): Promise<string> {
   if (locale() === "en") return message;
+  // Everyone who opens the console signed out gets this one, which is no reason to load the others.
+  if (message === "Sign in first.") return t("errors.signInFirst", "Sign in first.");
   try {
-    return (await import("./gateway-errors")).translateMessage(message);
+    const [rules] = await Promise.all([import("./gateway-errors"), import("~/i18n/translated").then((m) => m.errorTexts())]);
+    return rules.translateMessage(message);
   } catch {
     return message;
   }

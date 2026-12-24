@@ -1,5 +1,6 @@
 import { t } from "~/i18n";
 import english from "~/i18n/locales/en/rights.json";
+import { loadGatewayErrors } from "./gateway-rules";
 
 const rights: Readonly<Record<string, () => [string, string]>> = {
   "org.view": () => [t("rights.orgView.name", "View organization"), t("rights.orgView.description", "See the organization, its settings and its roles.")],
@@ -480,7 +481,7 @@ export async function translateBody(body: unknown): Promise<boolean> {
   if (body !== null && typeof body === "object" && !Array.isArray(body)) {
     const top = body as Node;
     if (typeof top.message === "string" && typeof top.status === "string") {
-      const { translateMessage } = await import("./gateway-errors");
+      const { translateMessage } = await loadGatewayErrors();
       const message = translateMessage(top.message);
       if (message !== top.message) {
         top.message = message;

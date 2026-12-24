@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isApiError } from "~/api/errors";
+import { loadGatewayErrors } from "~/api/gateway-rules";
 import type { RouteStep, RouteUnclassified } from "~/api/generated/types";
-import { translateMessage } from "~/api/gateway-errors";
 import { streamPlayground, type PlaygroundRequest } from "~/api/playground";
 import { t } from "~/i18n";
 import { applyEvent, endResponse, isLive, newResponse, type ResponseState } from "../../playground/responses";
@@ -151,6 +151,13 @@ export type Sent = {
   requestId: string | null;
 };
 
+// As the gateway wrote it when the texts can't be fetched.
+const inWords = (message: string): Promise<string> =>
+  loadGatewayErrors().then(
+    (errors) => errors.translateMessage(message),
+    () => message,
+  );
+
 export function useRouteSend(org: string, project: string) {
   const [sent, setSent] = useState<Sent | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -219,18 +226,14 @@ export function useRouteSend(org: string, project: string) {
       const state = current.response;
       if (!isLive(state)) return;
       const now = performance.now();
+      const refused = isApiError(failure) ? await inWords(failure.message) : null;
+      // Another request may have been sent meanwhile.
+      if (controller.current !== abort) return;
       const ended = abort.signal.aborted
         ? endResponse(state, "stopped", now)
         : failure === null
           ? endResponse(state, "failed", now, t("playground.streamEnded", "The stream ended before the model finished. Try again."))
-          : endResponse(
-              state,
-              "failed",
-              now,
-              isApiError(failure)
-                ? translateMessage(failure.message)
-                : t("playground.connectionClosed", "The connection closed before the reply finished. Try again."),
-            );
+          : endResponse(state, "failed", now, refused ?? t("playground.connectionClosed", "The connection closed before the reply finished. Try again."));
       publish((s) => ({ ...s, response: ended }), true);
     },
     [org, project, flush],
