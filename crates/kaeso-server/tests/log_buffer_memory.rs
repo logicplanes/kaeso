@@ -51,7 +51,7 @@ async fn log_rows_that_wait_for_clickhouse_hold_no_more_memory_than_the_buffer_a
     let short = [json!({"role": "user", "content": "Hello"})];
     chat(&env, &short).await;
     assert_eq!(env.app.state.logs.len(), 1, "nothing writes the rows");
-    let before = ALLOC.current_usage();
+    let mut before = ALLOC.current_usage();
     // Enough requests to fill the buffer several times over, so it holds as much as it ever will.
     while env.app.state.logs.dropped() < 2000 {
         chat(&env, &short).await;
@@ -65,19 +65,31 @@ async fn log_rows_that_wait_for_clickhouse_hold_no_more_memory_than_the_buffer_a
 
     // A conversation sent again every turn, 40 KB in the end: the rows that wait share its history,
     // so many more of them fit than its size says.
-    let rows = env.app.state.logs.len();
     let turn = |i: usize| json!({"role": "user", "content": format!("{i} ").repeat(300)});
+    let turned_over = env.app.state.logs.len() as u64 + 1;
+    // The first long request leaves more behind than its row, such as larger buffers of the
+    // connection to the provider. With short rows in the buffer again, that is all that was added.
+    let short_rows = ALLOC.current_usage();
+    chat(&env, &(0..60).map(turn).collect::<Vec<_>>()).await;
+    let dropped = env.app.state.logs.dropped();
+    while env.app.state.logs.dropped() < dropped + turned_over {
+        chat(&env, &short).await;
+    }
+    before += ALLOC.current_usage().saturating_sub(short_rows);
+
     let mut conversation: Vec<serde_json::Value> = (0..40).map(turn).collect();
     let dropped = env.app.state.logs.dropped();
-    while env.app.state.logs.dropped() < dropped + rows as u64 {
+    while env.app.state.logs.dropped() < dropped + turned_over {
         chat(&env, &conversation).await;
     }
     for i in 40..60 {
         conversation.push(turn(i));
         chat(&env, &conversation).await;
     }
-    let held = ALLOC.current_usage().saturating_sub(before);
     let sent = serde_json::to_vec(&conversation).unwrap().len();
+    // The test's own copy, 90 KB of it.
+    drop(conversation);
+    let held = ALLOC.current_usage().saturating_sub(before);
     let waiting = env.app.state.logs.len();
     assert!(
         held <= BUFFER_BYTES * 5 / 4,
