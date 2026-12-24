@@ -62,10 +62,14 @@ describe("logVolumeQuery", () => {
         { start: "2026-12-01T00:00:00Z", requests: 9, errors: 9 },
       ]),
     );
-    for (const zone of [{}, { utc: true }]) {
+    setFormatTimeZone("Europe/Berlin");
+    for (const [zone, start] of [
+      [{}, "2026-10-15T02:00:00Z"],
+      [{ utc: true }, "2026-10-15T04:00:00Z"],
+    ] as const) {
       const volume = await load({ range: "7d", ...zone });
       expect(volume).toMatchObject({ requests: 2, errors: 1, size: 4 * HOUR });
-      expect(volume?.buckets.find((b) => b.requests)).toMatchObject({ start: Date.parse("2026-10-15T04:00:00Z") });
+      expect(volume?.buckets.find((b) => b.requests)).toMatchObject({ start: Date.parse(start) });
     }
   });
 
