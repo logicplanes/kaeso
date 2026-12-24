@@ -62,6 +62,11 @@ export function RangeControls({ value, onChange }: { value: RangeSearch; onChang
   );
 }
 
+type ValuesChip = (values: FilterChipChoice[], loading: boolean) => ReactNode;
+
+// A menu that opens by itself mustn't take the keys someone is typing elsewhere meanwhile.
+const typesElsewhere = () => !!document.activeElement?.matches("input, textarea, [contenteditable=true]");
+
 export interface FilterDef {
   id: string;
   label: string;
@@ -73,7 +78,7 @@ export interface FilterDef {
   /** Builds the groups only while the chip is shown, for choices too costly to build on every render of the page. */
   withGroups?: (chip: (groups: FilterChipProps["groups"]) => ReactNode) => ReactNode;
   /** Loads the values once the chip is there, for lists nobody needs before. */
-  withValues?: (chip: (values: FilterChipChoice[]) => ReactNode) => ReactNode;
+  withValues?: (chip: ValuesChip) => ReactNode;
   width?: FilterChipProps["width"];
   searchable?: boolean;
   /** How the value compares, such as “contains”; “is” when left out. */
@@ -115,16 +120,22 @@ export function FilterBar({
             />
           );
         const picked = { current: false };
-        const chip = (groups = f.groups, values = f.values) => (
+        const chip = (groups = f.groups, values = f.values, loading = false) => (
           <FilterChip
             key={id}
             property={f.label}
             operator={f.operator ?? t("logs.filter.is", "is")}
-            value={f.value ? (f.valueLabel?.(f.value) ?? values?.find((c) => c.value === f.value)?.label ?? f.value) : t("logs.filter.any", "any")}
+            value={
+              f.value
+                ? (f.valueLabel?.(f.value) ?? values?.find((c) => c.value === f.value)?.label ?? f.value)
+                : loading
+                  ? t("shell.loading", "Loading")
+                  : t("logs.filter.any", "any")
+            }
             {...(groups ? { groups, width: f.width } : { values, searchable: !!f.searchable, width: f.width })}
             {...(f.freeText ? { freeText: f.freeText } : {})}
             selected={f.value ? [f.value] : []}
-            defaultValuesOpen={adding === id}
+            defaultValuesOpen={adding === id && !typesElsewhere()}
             onValuesOpenChange={(open) => {
               if (!open && !picked.current && adding === id) setAdding(null);
             }}
@@ -139,7 +150,7 @@ export function FilterBar({
             }}
           />
         );
-        if (f.withValues) return <Fragment key={id}>{f.withValues((values) => chip(undefined, values))}</Fragment>;
+        if (f.withValues) return <Fragment key={id}>{f.withValues((values, loading) => chip(undefined, values, loading))}</Fragment>;
         return f.withGroups ? <Fragment key={id}>{f.withGroups(chip)}</Fragment> : chip();
       })}
       <Menu>
@@ -213,23 +224,25 @@ export function IdSearch({ label, placeholder, onOpen }: { label: string; placeh
 interface ChoicesProps {
   org: string;
   project: string;
-  chip: (values: FilterChipChoice[]) => ReactNode;
+  chip: ValuesChip;
 }
 
 // Drawn anew once the values are in, so the menu of a filter just added opens with them.
-const Loaded = ({ loading, children }: { loading: boolean; children: ReactNode }) => <Fragment key={loading ? "loading" : "in"}>{children}</Fragment>;
+const loaded = (chip: ValuesChip, values: FilterChipChoice[], loading: boolean) => (
+  <Fragment key={loading ? "loading" : "in"}>{chip(loading ? [] : values, loading)}</Fragment>
+);
 
 function KeyChoices({ org, project, chip }: ChoicesProps) {
   const rights = useProjectRights(org, project);
   const keys = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: rights.has("keys.all.view") });
   const modelTokens = useQuery({ ...modelTokensQuery(org, project), enabled: rights.has("keys.all.view") });
-  return (
-    <Loaded loading={keys.isLoading || modelTokens.isLoading}>
-      {chip([
-        ...(keys.data ?? []).map((k) => ({ value: k.id, label: keyLabel(k) })),
-        ...(modelTokens.data?.items ?? []).map((token) => ({ value: token.id, label: token.name })),
-      ])}
-    </Loaded>
+  return loaded(
+    chip,
+    [
+      ...(keys.data ?? []).map((k) => ({ value: k.id, label: keyLabel(k) })),
+      ...(modelTokens.data?.items ?? []).map((token) => ({ value: token.id, label: token.name })),
+    ],
+    keys.isLoading || modelTokens.isLoading,
   );
 }
 
@@ -237,13 +250,13 @@ function MemberChoices({ org, project, chip }: ChoicesProps) {
   const rights = useProjectRights(org, project);
   const members = useQuery({ ...projectMembersQuery(org, project), enabled: rights.has("project.members.view") });
   const accounts = useQuery({ ...serviceAccountsQuery(org, project, true), enabled: rights.has("service_accounts.view") });
-  return (
-    <Loaded loading={members.isLoading || accounts.isLoading}>
-      {chip([
-        ...(members.data ?? []).map((m) => ({ value: `user:${m.user.id}`, label: m.user.name })),
-        ...(accounts.data ?? []).map((a) => ({ value: `sa:${a.id}`, label: accountLabel(a.name) })),
-      ])}
-    </Loaded>
+  return loaded(
+    chip,
+    [
+      ...(members.data ?? []).map((m) => ({ value: `user:${m.user.id}`, label: m.user.name })),
+      ...(accounts.data ?? []).map((a) => ({ value: `sa:${a.id}`, label: accountLabel(a.name) })),
+    ],
+    members.isLoading || accounts.isLoading,
   );
 }
 

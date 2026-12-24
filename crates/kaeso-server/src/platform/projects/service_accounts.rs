@@ -1,6 +1,3 @@
-use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
-
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -14,7 +11,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 
 use super::{ARCHIVED, ensure_active};
-use crate::platform::access::{Ctx, rights_in};
+use crate::platform::access::{Ctx, projects_with};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{
@@ -77,7 +74,7 @@ pub struct AccountFilter {
         default,
         deserialize_with = "crate::platform::params::ids::<ServiceAccountId, _>"
     )]
-    #[param(value_type = Option<String>, example = "sa_01k7a3f8m2xq4v9c5r6t8w0yz1,sa_01k7a3f8m2xq4v9c5r6t8w0yz2")]
+    #[param(value_type = Option<String>, example = "svc_01k7a3f8m2xq4v9c5r6t8w0yz1,svc_01k7a3f8m2xq4v9c5r6t8w0yz2")]
     pub ids: Option<Vec<uuid::Uuid>>,
 }
 
@@ -85,10 +82,10 @@ pub struct AccountFilter {
 #[into_params(parameter_in = Query)]
 pub struct OrgAccountFilter {
     #[doc = "The service accounts: 1 to 100 ids separated by commas. One that doesn't exist,\n\
-        or whose project the caller has no `service_accounts.view` in, is left out; `limit`\n\
-        is 100 by default."]
+        or whose project the caller has no `service_accounts.view` in, is left out. They\n\
+        come on one page: `limit` is 100 by default here."]
     #[serde(deserialize_with = "required_ids")]
-    #[param(value_type = String, example = "sa_01k7a3f8m2xq4v9c5r6t8w0yz1,sa_01k7a3f8m2xq4v9c5r6t8w0yz2")]
+    #[param(value_type = String, example = "svc_01k7a3f8m2xq4v9c5r6t8w0yz1,svc_01k7a3f8m2xq4v9c5r6t8w0yz2")]
     pub ids: Vec<uuid::Uuid>,
     #[doc = "Include archived accounts (default false)."]
     pub include_archived: Option<bool>,
@@ -125,16 +122,11 @@ pub async fn list_in_org(
         page.after,
     )
     .await?;
-    let mut readable = BTreeMap::new();
-    for account in &found {
-        if let Entry::Vacant(e) = readable.entry(account.project_id) {
-            let rights = rights_in(&state, &ctx, ProjectId::from_uuid(account.project_id)).await?;
-            e.insert(rights.is_some_and(|r| r.contains(ProjectRight::ServiceAccountsView)));
-        }
-    }
+    let projects = found.iter().map(|a| a.project_id).collect();
+    let readable = projects_with(&state, &ctx, ProjectRight::ServiceAccountsView, projects).await?;
     let rows = found
         .into_iter()
-        .filter(|a| readable.get(&a.project_id) == Some(&true))
+        .filter(|a| readable.contains(&a.project_id))
         .collect();
     let list = List::from_rows(&page, rows, |s| s.id, |s| s);
     Ok(Json(List {

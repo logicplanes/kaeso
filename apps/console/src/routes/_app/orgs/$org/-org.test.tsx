@@ -16,7 +16,7 @@ describe("the organization analytics address", () => {
   it("breaks usage down by member over the period it names", async () => {
     signedIn();
     usageApi();
-    await renderApp(`/orgs/${ORG}/analytics?by=member&period=90d`);
+    await renderApp(`/orgs/${ORG}/analytics/breakdown?by=member&period=90d`);
     expect(await screen.findByRole("heading", { name: "Analytics", level: 1 })).toBeInTheDocument();
     await waitFor(() => expect(groups()).toContain("member"));
     expect(screen.getAllByText("Last 90 days").length).toBeGreaterThan(0);
