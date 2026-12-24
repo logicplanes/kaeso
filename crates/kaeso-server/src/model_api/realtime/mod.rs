@@ -588,13 +588,15 @@ async fn run<R: Relay>(
     drop(client);
     if !gone {
         last_count(&mut relay, &mut session.opened.upstream).await;
-        wrote(CLOSING, session.opened.upstream.close(app_frame)).await;
     }
     relay.count_unfinished();
     // The rest of the session's usage counts in the periods it ended in; its log entry then
     // counts the request in the period its admission reserved it in.
     let used = used_so_far(&relay, &state, opened_at);
     session.add_usage(&used).await;
+    if !gone {
+        wrote(CLOSING, session.opened.upstream.close(app_frame)).await;
+    }
     let Running { opened, settled } = session;
     let Opened {
         state,
