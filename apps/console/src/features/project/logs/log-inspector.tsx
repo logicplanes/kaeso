@@ -399,9 +399,9 @@ function Long({ children, mono }: { children: string; mono?: boolean }) {
 function Named({ name, id }: { name: string; id: string }) {
   if (name === id) return <Long mono>{id}</Long>;
   return (
-    <span className="flex min-w-0 items-baseline gap-8">
+    <span className="flex min-w-0 items-baseline gap-x-8 max-sm:flex-wrap">
       <span className="shrink-0">{name}</span>
-      <Text mono variant="small" tone="secondary" truncate>
+      <Text mono variant="small" tone="secondary" truncate className="max-w-full">
         {id}
       </Text>
     </span>
