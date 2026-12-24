@@ -110,23 +110,31 @@ pub(crate) struct Read {
 ///
 /// The body isn't cut when it is no JSON object, has no such element, or already reads like one
 /// with placeholders.
-pub(crate) fn read(body: Bytes, keys: &[&str], mut keep: Option<&mut Keep>) -> Read {
-    let done = std::str::from_utf8(&body)
-        .ok()
-        .and_then(|text| cut(text, keys, keep.as_deref_mut(), &READ_BEFORE));
-    match done {
-        Some(Cut { text, split }) => Read {
+pub(crate) fn read(body: Bytes, keys: &[&str], keep: Option<&mut Keep>) -> Read {
+    read_with(body, keys, keep, &READ_BEFORE)
+}
+
+fn read_with(body: Bytes, keys: &[&str], mut keep: Option<&mut Keep>, before: &ReadBefore) -> Read {
+    let cut_of = |body: &Bytes, keep: Option<&mut Keep>| {
+        let text = std::str::from_utf8(body).ok()?;
+        cut(text, keys, keep, before)
+    };
+    if let Some(Cut { text, split }) = cut_of(&body, keep.as_deref_mut()) {
+        return Read {
             text: text.map_or(body, Bytes::from),
             split,
-        },
-        None => Read {
-            text: match keep {
-                Some(keep) => log_media::shared_body(body, keep),
-                None => body,
-            },
-            split: None,
-        },
+        };
     }
+    let Some(keep) = keep else {
+        return Read {
+            text: body,
+            split: None,
+        };
+    };
+    // Nested too deep to be searched, a body is still cut where the log keeps it whole.
+    let text = log_media::shared_body(body, keep);
+    let split = cut_of(&text, None).and_then(|cut| cut.split);
+    Read { text, split }
 }
 
 struct Cut {
@@ -714,13 +722,10 @@ mod tests {
             let (text, split) = plainly(body, keys, &mut left);
             for turn in ["first", "next"] {
                 let mut ours = keep;
-                let Some(cut) = cut(body, keys, Some(&mut ours), &before) else {
-                    assert_eq!(ours, keep, "nothing is taken before the plain way");
-                    assert_eq!(split, None, "{turn}: {body:.200}");
-                    continue;
-                };
-                assert_eq!(cut.text.as_deref().unwrap_or(body), text, "{turn}");
-                assert_eq!(cut.split, split, "{turn}: {body:.200}");
+                let body = Bytes::from(body.to_owned());
+                let read = read_with(body.clone(), keys, Some(&mut ours), &before);
+                assert_eq!(read.text, text, "{turn}");
+                assert_eq!(read.split, split, "{turn}: {body:.200?}");
                 assert_eq!(ours, left, "{turn}");
             }
         }
@@ -853,7 +858,7 @@ mod tests {
             "]".repeat(200)
         );
         reads_as_plainly(&deep, &KEYS);
-        assert!(kept(&deep, &KEYS).is_some());
+        assert!(kept(&deep, &KEYS).is_some(), "cut where it is kept whole");
         for levels in [100, 124, 125, 126, 127, 128, 129, 140] {
             let nested = format!("{}{}", "[".repeat(levels), "]".repeat(levels));
             for deep in [
