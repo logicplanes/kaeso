@@ -79,6 +79,7 @@
   "keys.addToken": "Tokeneintrag hinzufügen",
   "keys.archiveTokenConfirm": "Apps verlieren sofort den Zugriff, der Anfrageverlauf bleibt verfügbar.",
   "keys.connectTools": "Coding-Tool anbinden",
+  "keys.moreActions": "Weitere Aktionen",
   "keys.connectToolsHint": "Führen Sie dies in einem Terminal auf Ihrem Rechner aus. Es meldet Sie an, gibt jedem gefundenen Coding-Tool einen eigenen Schlüssel für dieses Projekt und richtet das Tool auf Kaeso aus.",
   "keys.connectToolsWhich": "Es richtet Claude Code, Codex, OpenCode und Gemini CLI ein, sichert ihre Einstellungen und stellt sie mit kaeso setup --undo wieder her.",
   "keys.copySetup": "Einrichtungsbefehl kopieren",
