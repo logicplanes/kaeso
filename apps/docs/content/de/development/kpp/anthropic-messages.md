@@ -180,6 +180,8 @@ Schema `Message`.
 | `usage.output_tokens` | `usage.output_tokens` | Enthält das Thinking. |
 | `usage.output_tokens_details.thinking_tokens` | `usage.reasoning_tokens` | |
 | `usage.server_tool_use.web_search_requests` | `usage.web_searches` | Die Suchen, die Anthropic pro Suche abrechnet; die letzte Nutzung eines Streams zählt jede Suche der Antwort. |
+| `usage.iterations` vom Typ `compaction` | `usage.passes`, und zu den Token-Zahlen addiert | Anthropic berechnet eine Komprimierung, lässt sie in den Zahlen auf oberster Ebene aber aus. Jede andere Iteration ist darin schon enthalten. |
+| `usage.speed: "fast"`, `usage.inference_geo: "us"`, eine Iteration `advisor_message` | `usage.billed_as`: `fast`, `us`, `advisor_message` | Was nicht zum Listenpreis des Modells berechnet wird. |
 | das ganze `usage` (mit `server_tool_use`, `service_tier`, `inference_geo`, `iterations` und unbekannten Schlüsseln) | `usage.raw` (an seinen Ursprung gebunden) | Wird für Anthropic-Antworten mit denselben Schlüsseln und Werten wieder geschrieben. |
 
 Mit einem Pricer in `EncodeCtx` schreibt der Encoder die Kosten der Anfrage als `cost`, `cost_partial`, `cost_currency`, `cost_in_currency` in `usage` und in das letzte Nutzungsereignis eines Streams ([Kosten in der Nutzung](cross-format.md#kosten-in-der-nutzung)).

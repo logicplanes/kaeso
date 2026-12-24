@@ -882,12 +882,15 @@ pub async fn flush_at_shutdown(state: &AppState, wait: Duration) -> AtShutdown {
 }
 
 /// Whether the provider served the request, so it may cost something. A request Kaeso refused
-/// before sending it, or one the provider refused or failed, costs nothing: none of the
-/// providers bills a failed request. An app that disconnects is billed for what the provider
-/// was sent, and a realtime session (status 101) for what it spoke or heard before it ended.
+/// before sending it, or one the provider refused, costs nothing: none of the providers bills a
+/// request it answers with an error. One that ended early costs what the provider had done by
+/// then, whoever ended it: the app, the provider, a timeout, a stopped session, a guardrail that
+/// blocked the reply or a restart. A realtime session (status 101) costs what it spoke or heard.
 pub fn served(outcome: &Outcome) -> bool {
     !outcome.is_error()
-        || (outcome.status == 499 && (outcome.ttfb.is_some() || outcome.usage_estimated))
+        || outcome.answered
+        || outcome.usage_estimated
+        || (outcome.status == 499 && outcome.ttfb.is_some())
 }
 
 /// Whether the request's cost is known; the start of a video job or an image generation is
@@ -919,6 +922,9 @@ pub fn cost_known(outcome: &Outcome) -> bool {
     }
     if charged_by_provider(outcome, &usage).is_some() {
         return true;
+    }
+    if cost::served_unpriced(outcome.provider, &usage) {
+        return false;
     }
     cost::is_priced(&usage, outcome.prices.as_ref(), outcome.media.as_ref())
 }
@@ -961,7 +967,13 @@ pub fn logged_prices(outcome: &Outcome) -> String {
         return String::new();
     }
     let usage = usage_of(outcome);
-    let chosen = cost::prices_for_prompt(prices, usage.total_input_tokens());
+    let prices = cost::as_served(Cow::Borrowed(prices), outcome.provider, &usage);
+    let prompt = if usage.passes.is_empty() {
+        usage.total_input_tokens()
+    } else {
+        usage.without_passes().total_input_tokens()
+    };
+    let chosen = cost::prices_for_prompt(&prices, prompt);
     let token = cost::token_prices(&chosen);
     if token.is_empty() {
         return String::new();
@@ -1054,7 +1066,10 @@ pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
                 outcome.price_origin.as_ref(),
             )
         },
-        |p| cost::cost_with_media(&usage, p, outcome.media.as_ref()),
+        |p| {
+            let p = cost::as_served(Cow::Borrowed(p), outcome.provider, &usage);
+            cost::cost_with_media(&usage, &p, outcome.media.as_ref())
+        },
     );
     (usage, c)
 }
@@ -1121,10 +1136,15 @@ impl<'a> ShownCost<'a> {
             && usage.input_tokens == 0
             && usage.output_tokens == 0;
         match (self.prices.as_deref(), self.observed) {
-            (Some(prices), _) => Some((
-                cost::cost_with_media(usage, prices, media),
-                unmeasured || !cost::is_priced(usage, Some(prices), media),
-            )),
+            (Some(prices), _) => {
+                let prices = cost::as_served(Cow::Borrowed(prices), self.provider, usage);
+                Some((
+                    cost::cost_with_media(usage, &prices, media),
+                    unmeasured
+                        || cost::served_unpriced(self.provider, usage)
+                        || !cost::is_priced(usage, Some(&prices), media),
+                ))
+            }
             (None, Some(observed)) => {
                 Some((at_share(observed, self.origin.as_deref()), unmeasured))
             }

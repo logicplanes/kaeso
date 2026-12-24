@@ -89,6 +89,75 @@ fn usage_follows_d1_with_cache_breakdown_and_raw() {
 }
 
 #[test]
+fn a_compactions_tokens_count_though_anthropic_leaves_them_out_of_the_totals() {
+    let u = decode_reply("compaction-on-demand").usage;
+    assert_eq!((u.input_tokens, u.output_tokens), (144, 276));
+    assert_eq!(u.passes.len(), 1);
+    assert_eq!(u.without_passes().input_tokens, 0);
+
+    // https://platform.claude.com/docs/en/build-with-claude/compaction-threshold#understanding-usage
+    let at_a_threshold = json!({
+        "input_tokens": 23000, "output_tokens": 1000, "cache_read_input_tokens": 500,
+        "iterations": [
+            { "type": "compaction", "input_tokens": 180000, "output_tokens": 3500,
+              "cache_creation_input_tokens": 40, "cache_creation": { "ephemeral_1h_input_tokens": 40 } },
+            { "type": "message", "input_tokens": 23000, "output_tokens": 1000 }
+        ]
+    });
+    let u = usage_of(&at_a_threshold);
+    assert_eq!((u.input_tokens, u.output_tokens), (203_000, 4_500));
+    assert_eq!((u.cache_read_tokens, u.cache_write_tokens), (500, 40));
+    assert_eq!(u.cache_write_breakdown.unwrap().ephemeral_1h, 40);
+    let own = u.without_passes();
+    assert_eq!((own.input_tokens, own.output_tokens), (23_000, 1_000));
+    assert_eq!((own.cache_read_tokens, own.cache_write_tokens), (500, 0));
+    assert!(own.passes.is_empty());
+    assert_eq!(
+        u.raw_for(A).unwrap(),
+        &at_a_threshold,
+        "an Anthropic app gets the counts as they came"
+    );
+}
+
+#[test]
+fn a_usage_names_what_isnt_billed_at_the_list_price() {
+    let billed_as = |more: Value| {
+        let mut usage = json!({ "input_tokens": 1, "output_tokens": 1 });
+        usage
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        usage_of(&usage).billed_as
+    };
+    assert_eq!(billed_as(json!({ "speed": "fast" })), ["fast"]);
+    assert_eq!(billed_as(json!({ "inference_geo": "us" })), ["us"]);
+    assert_eq!(
+        billed_as(
+            json!({ "iterations": [{ "type": "advisor_message", "model": "claude-opus-5-6",
+            "input_tokens": 823, "output_tokens": 1612 }] })
+        ),
+        ["advisor_message"]
+    );
+    for list_price in [
+        json!({ "speed": "standard", "inference_geo": "global", "service_tier": "standard" }),
+        json!({ "speed": 12.5, "inference_geo": null, "iterations": null }),
+        json!({ "inference_geo": "not_available", "iterations": [{ "type": "message" }, 7] }),
+    ] {
+        assert!(billed_as(list_price.clone()).is_empty(), "{list_price}");
+    }
+}
+
+fn usage_of(usage: &Value) -> kaeso_kpp::Usage {
+    let body = json!({ "id": "msg_1", "type": "message", "role": "assistant", "content": [],
+        "model": "claude-opus-5-6", "stop_reason": "end_turn", "stop_sequence": null, "usage": usage });
+    let body = serde_json::to_vec(&body).unwrap();
+    match AnthropicMessages::decode_response(200, &HeaderList::new(), &body, &generate_ctx()) {
+        Ok(kaeso_kpp::Reply::Generate(r)) => r.usage,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
 fn stop_reasons_are_typed() {
     use kaeso_kpp::StopReason as S;
     for (name, stop) in [

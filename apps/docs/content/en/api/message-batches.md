@@ -114,7 +114,7 @@ The body must fit the model API's body limit (`body_limits.model_api`). Like any
 ## Costs, limits and logs
 
 - Creating a batch counts as one request against the key's rates. Its requests don't count against per-minute rates. Creating a batch checks and holds its worst-case tokens and half-price spend against hard token and spend budgets until the batch ends, and refuses features a spend budget can't price.
-- When a batch ends, Kaeso records each request that ran as a request of the batch's model, at half the live price. The [request log](../console/request-logs.md) has one entry for each, with Anthropic's usage, its cost, the provider key that paid and its `custom_id` as the provider's request id.
+- When a batch ends, Kaeso records each request that ran as a request of the batch's model, at half the live price. The [request log](../console/request-logs.md) has one entry for each, with Anthropic's usage, its cost, the provider key that paid and its `custom_id` as the provider's request id. Web searches cost the full price, as Anthropic [bills them](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool#batch-requests).
 - Each request is recorded once. When a gateway stops while it records a batch, the next one records only the rest.
 - A request Anthropic failed is recorded with its status and no usage. A request that was canceled or expired never ran and is not recorded.
 - Kaeso asks Anthropic about open batches every five minutes, and whenever an app asks for a batch or its results. An app doesn't wait while Kaeso records the results.

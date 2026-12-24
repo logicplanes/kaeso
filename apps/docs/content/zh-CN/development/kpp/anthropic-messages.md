@@ -180,6 +180,8 @@ Schema `Message`。
 | `usage.output_tokens` | `usage.output_tokens` | 包含思考。 |
 | `usage.output_tokens_details.thinking_tokens` | `usage.reasoning_tokens` | |
 | `usage.server_tool_use.web_search_requests` | `usage.web_searches` | Anthropic 按次计费的搜索；流的最后一次用量统计该回复的所有搜索。 |
+| 类型为 `compaction` 的 `usage.iterations` | `usage.passes`，并计入 Token 数量 | Anthropic 对压缩计费，但顶层计数不包含它。其他迭代已包含在内。 |
+| `usage.speed: "fast"`、`usage.inference_geo: "us"`、`advisor_message` 迭代 | `usage.billed_as`：`fast`、`us`、`advisor_message` | 不按模型目录价格计费的内容。 |
 | 整个 `usage`（含 `server_tool_use`、`service_tier`、`inference_geo`、`iterations` 和未知键） | `usage.raw`（绑定到其来源） | 对 Anthropic 回复会以相同的键和值重新写出。 |
 
 `EncodeCtx` 中有 pricer 时，编码器把请求的费用以 `cost`、`cost_partial`、`cost_currency`、`cost_in_currency` 写入 `usage`，流式回复则写入最后一个用量事件（见[用量中的费用](cross-format.md#用量中的费用)）。

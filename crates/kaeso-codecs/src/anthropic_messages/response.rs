@@ -1,7 +1,8 @@
 use kaeso_kpp::{
-    CacheWriteBreakdown, CountTokensResponse, KppError, Origin, RawJson, RawUsage, Reply, Response,
-    StopReason, Usage,
+    CountTokensResponse, KppError, Origin, Pass, RawJson, RawUsage, Reply, Response, StopReason,
+    Usage,
 };
+use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
@@ -10,7 +11,7 @@ use super::common::{
     D, record_spelling, request_kind_name, spelling, stop_from_wire, stop_to_wire, to_raw,
 };
 use super::error::decode_error;
-use super::wire::{CountTokensRespW, MessageRespW, UsageW};
+use super::wire::{CacheCreationW, CountTokensRespW, MessageRespW, UsageW};
 use crate::codec::{EgressCtx, EncodeCtx, HeaderList};
 use crate::cost::Pricer;
 use crate::wire::without_position;
@@ -147,6 +148,8 @@ pub(crate) fn decode_usage_with(
     let w: UsageW = serde_json::from_str(raw.get())
         .map_err(|e| format!("invalid `usage`: {}", without_position(&e)))?;
     let value: Value = serde_json::from_str(raw.get()).map_err(|e| without_position(&e))?;
+    let own = base.map(Usage::without_passes);
+    let base = own.as_ref();
     let or_base = |v: Option<u64>, f: fn(&Usage) -> u64| v.or(base.map(f)).unwrap_or(0);
     let mut u = Usage::new(
         or_base(w.input_tokens, |b| b.input_tokens),
@@ -156,7 +159,7 @@ pub(crate) fn decode_usage_with(
     u.cache_write_tokens = or_base(w.cache_creation_input_tokens, |b| b.cache_write_tokens);
     u.cache_write_breakdown = w
         .cache_creation
-        .map(|c| CacheWriteBreakdown::new(c.ephemeral_5m_input_tokens, c.ephemeral_1h_input_tokens))
+        .map(CacheCreationW::breakdown)
         .or_else(|| base.and_then(|b| b.cache_write_breakdown));
     u.reasoning_tokens = w.output_tokens_details.and_then(|d| d.thinking_tokens);
     // A stream's last usage counts every search of the reply, as the first one did up to then.
@@ -165,8 +168,51 @@ pub(crate) fn decode_usage_with(
         .and_then(|s| s.web_search_requests)
         .or_else(|| base.and_then(|b| b.web_searches))
         .filter(|n| *n > 0);
+    // `standard` and `global` are the list price; a last usage without the field keeps the first's.
+    for (field, rate) in [("speed", FAST), ("inference_geo", US_ONLY)] {
+        let applies = match value.get(field) {
+            Some(says) => says.as_str() == Some(rate),
+            None => base.is_some_and(|b| b.billed_as.iter().any(|r| r == rate)),
+        };
+        if applies {
+            u.billed_as.push(rate.to_owned());
+        }
+    }
+    // The counts above leave out a compaction and the advisor, which Anthropic bills too:
+    // https://platform.claude.com/docs/en/build-with-claude/compaction-threshold#understanding-usage
+    // https://platform.claude.com/docs/en/agents-and-tools/tool-use/advisor-tool
+    let iterations = value.get("iterations").and_then(Value::as_array);
+    for iteration in iterations.into_iter().flatten() {
+        match iteration.get("type").and_then(Value::as_str) {
+            Some("compaction") => {
+                if let Some(pass) = pass_of(iteration) {
+                    u.add_pass(pass);
+                }
+            }
+            // Billed at the advisor model's own prices, not at this model's.
+            Some(ADVISOR) if !u.billed_as.iter().any(|r| r == ADVISOR) => {
+                u.billed_as.push(ADVISOR.to_owned());
+            }
+            _ => {}
+        }
+    }
     u.raw = Some(RawUsage::new(origin.clone(), value));
     Ok(u)
+}
+
+const FAST: &str = "fast";
+const US_ONLY: &str = "us";
+const ADVISOR: &str = "advisor_message";
+
+fn pass_of(iteration: &Value) -> Option<Pass> {
+    let w = UsageW::deserialize(iteration).ok()?;
+    let mut pass = Pass::default();
+    pass.input_tokens = w.input_tokens.unwrap_or(0);
+    pass.cache_read_tokens = w.cache_read_input_tokens.unwrap_or(0);
+    pass.cache_write_tokens = w.cache_creation_input_tokens.unwrap_or(0);
+    pass.cache_write_breakdown = w.cache_creation.map(CacheCreationW::breakdown);
+    pass.output_tokens = w.output_tokens.unwrap_or(0);
+    (pass != Pass::default()).then_some(pass)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
