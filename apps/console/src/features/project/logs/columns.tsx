@@ -410,7 +410,7 @@ function PhoneRequest({
           </Text>
         ) : (
           shown.includes("duration") && (
-            <Text variant="small" tone="tertiary" tabular className="shrink-0 max-[374px]:hidden">
+            <Text variant="small" tone="tertiary" tabular className={shown.includes("time") ? "shrink-0 max-[374px]:hidden" : "shrink-0"}>
               {row.running ? <RunningDuration running={row.running} bare /> : took === null ? "—" : formatDuration(took)}
             </Text>
           )

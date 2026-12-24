@@ -398,7 +398,7 @@ describe("observed requests", () => {
 describe("a phone's row", () => {
   beforeEach(() => setFormatTimeZone("UTC"));
 
-  function phone(row: LiveRow, chosen: readonly ColumnId[] = shown) {
+  function phoneTable(row: LiveRow, chosen: readonly ColumnId[]) {
     const all = logColumns({
       sourceOf: () => undefined,
       spansDays: true,
@@ -409,13 +409,26 @@ describe("a phone's row", () => {
       partyName: (p) => p.id ?? "",
       providerName: (id) => ({ openai: "OpenAI" })[id] ?? id,
     });
-    const { unmount } = render(
-      <DataTable aria-label="Requests" data={[row]} columns={drawnColumns(chosen, "phone").map((c) => all[c])} getRowId={(r) => r.id} />,
-    );
+    return <DataTable aria-label="Requests" data={[row]} columns={drawnColumns(chosen, "phone").map((c) => all[c])} getRowId={(r) => r.id} />;
+  }
+
+  function phone(row: LiveRow, chosen: readonly ColumnId[] = shown) {
+    const { unmount } = render(phoneTable(row, chosen));
     const read = { heads: screen.getAllByRole("columnheader").map((h) => h.textContent), cells: screen.getAllByRole("cell").map((c) => c.textContent) };
     unmount();
     return read;
   }
+
+  it("gives up the duration on the narrowest phones only beside the start", () => {
+    const hides = (chosen: readonly ColumnId[]) => {
+      const { container, unmount } = render(phoneTable(logRow(), chosen));
+      const hidden = container.querySelector('[class*="max-[374px]:hidden"]') !== null;
+      unmount();
+      return hidden;
+    };
+    expect(hides(["time", "duration"])).toBe(true);
+    expect(hides(["duration"])).toBe(false);
+  });
 
   it("draws only what is chosen, and the provider's name once the model is not", () => {
     expect(drawnColumns(["key"], "phone")).toEqual(["key"]);
