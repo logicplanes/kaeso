@@ -79,7 +79,7 @@ describe("the search over the real pages", () => {
 
   it.each(LANGUAGES)("names pages that say a word differently only under Related while others have the word itself (%s)", (locale, site) => {
     const { same, near } = SEARCH_WORDS[locale];
-    for (const word of Object.keys({ ...same, ...near }).map((key) => key.replace("*", ""))) {
+    for (const word of Object.keys({ ...same, ...near }).map((key) => key.replace(/\*$/, ""))) {
       const own = site.search.filter((e) => {
         const all = [e.title, e.description, ...e.sections.flatMap((s) => [s.label, s.text, s.more])].join(" ").toLowerCase();
         return /^[a-z0-9äöüß]+$/.test(word) ? new RegExp(`(?<![\\p{L}\\p{N}])${word}`, "u").test(all) : all.includes(word);

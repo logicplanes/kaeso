@@ -25,10 +25,21 @@ const ELSEWHERE = {
   ],
 };
 
+// "Turn <b>on</b>" without its marks, over and over until none is left.
+function untagged(message) {
+  let text = message;
+  let before;
+  do {
+    before = text;
+    text = text.replace(/<\/?\w+\/?>/g, "");
+  } while (text !== before);
+  return text;
+}
+
 // "{count, plural, one {# key} other {# keys}}" reads as either form.
 function forms(message) {
   const open = /\{\w+, (?:plural|select|selectordinal),/.exec(message);
-  if (!open) return [message.replace(/<\/?\w+\/?>/g, "")];
+  if (!open) return [untagged(message)];
   let depth = 0;
   let end = open.index;
   do {
@@ -94,4 +105,5 @@ test("a path is read label by label, and never from code", () => {
   assert.deepEqual(paths("Under **Settings** → **Shared links**."), [["Settings", "Shared links"]]);
   assert.deepEqual(forms("{count, plural, one {# key} other {# keys}} left"), ["# key left", "# keys left"]);
   assert.deepEqual(forms("Turn <b>on</b>"), ["Turn on"]);
+  assert.deepEqual(forms("Turn <<b>b>on"), ["Turn on"]);
 });
