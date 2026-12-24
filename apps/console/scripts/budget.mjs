@@ -8,18 +8,16 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // `languages` caps the same first load in German and Chinese, which adds the console's first texts, the route's own and
 // the UI library's (see .vite/catalogs.json); the gateway's error messages load with the first error. 1.2 kB of each
-// language's ceiling are the feedback dialog's texts and the gateway's feedback messages (1.15 kB in German, 1.2 kB in Chinese).
+// language's ceiling are the feedback dialog's texts.
 export const BUDGETS = [
   // The entry names each route's loader, so the sign-in page grows a little with each route.
   // 2.1 kB of the ceiling (2.7 kB in German and Chinese) are the app for Mac's browser sign-in: the check for the app's
   // shell, the Continue in browser screen with its texts, and the link to a password instead. 0.1 kB (up to 0.35 kB in German
-  // and Chinese) are the /device route's name and the gateway's two messages about a device's code, on every budget here.
+  // and Chinese) are the /device route's name, on every budget here.
   // 0.15 kB are the route of the Kaeso apps' Desktop page, its name in German and Chinese, and the bridge's check for updates.
-  // 0.1 kB in German and Chinese covers the gateway message about agents granting tools.use, which loads with the entry.
   // 0.5 kB (0.6 kB in German and Chinese) are View as: the previewed rights in place of the session's and the client's
   // refusal of every change, with its message; they sit in the client, so every budget here carries them.
-  // 0.05 kB (0.35 kB in German, 0.3 kB in Chinese) are the gateway's six messages about keys created for other members
-  // and the audit log's names for those keys.
+  // 0.05 kB are the audit log's names for keys created for other members.
   // 0.6 kB (0.7 kB in German and Chinese) are the app for Mac's tabs, as far as a browser loads them: the tab a page's title
   // reports to, the start that loads the tabs only in a window that draws them, and the library's measuring hooks, which
   // keep their numbers while a tab behind another hides its page.
@@ -33,12 +31,12 @@ export const BUDGETS = [
   // shares with pages (the Collapsible, React Query's mutations, browser names), which the entry's preload lists carry.
   // 0.15 kB are Vite 8.4's preload helper, which loads a failed CSS file again when its import is retried
   // (vitejs/vite#23710), and React Query 5.108.4's fixes for select and placeholder results. 0.04 kB are the request
-  // log's client session filters, which its address takes, and the gateway's messages about them. 0.8 kB are the
+  // log's client session filters, which its address takes. 0.8 kB are the
   // sidebar's head and foot: switchers with a 28px picture, a letter on each project's tile in the ink that keeps 4.5:1
   // on it, the quiet up link with its rail tooltip, the settings filter row, menus as wide as their row, and the watch
   // that drops the scroll lines when the rows change. 0.1 kB are the app for Mac's bridge in the shell (its appearance and
   // the Switch item in the account menu) and the sidebar head's tooltip with a cut name. 0.2 kB (0.4 kB in German) are the
-  // app's browser sign-in in the shell and the gateway's messages about it. 0.05 kB are sidebar groups that can open
+  // app's browser sign-in in the shell. 0.05 kB are sidebar groups that can open
   // around the current page (the docs site's sidebar). 0.1 kB (0.15 kB in German and Chinese) are the route of the Kaeso
   // apps' Desktop page and its name.
   // 0.05 kB (0.1 kB in Chinese) are buttons that say to screen readers they open a new tab, as links do.
@@ -58,7 +56,7 @@ export const BUDGETS = [
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    // 0.05 kB is the request log's group filter in its route's search and the gateway's message about it; 0.1 kB more
+    // 0.05 kB is the request log's group filter in its route's search; 0.1 kB more
     // is room, which it left at 34 B. 0.15 kB are the words of group limits in the shared labels (a group's limit, each
     // member's), and room.
     ceiling: 225.3,
@@ -78,8 +76,7 @@ export const BUDGETS = [
   // are View as and 0.1 kB (0.15 kB in German) the Administration group, as on the project overview.
   // 1.35 kB (1.45 kB in German and Chinese) are the app for Mac's tabs, their title band and the frame, as on the project overview.
   // 0.1 kB are the phone bar's lead and 0.15 kB the formatters' cache, as on the project overview.
-  // 0.05 kB (and 0.05 kB more in German and Chinese) are the request log's group filter in its route's search and the
-  // gateway's messages about it, as on the project overview; 0.1 kB more is room, which it left at 45 B.
+  // 0.05 kB (and 0.05 kB more in German and Chinese) are the request log's group filter in its route's search, as on the project overview; 0.1 kB more is room, which it left at 45 B.
   // 0.1 kB are the words of group limits in the shared labels, as on the project overview.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.

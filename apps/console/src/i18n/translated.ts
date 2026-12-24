@@ -8,7 +8,7 @@ interface Language {
   catalog: Catalog;
   messages: Record<string, string>;
   routes: Map<string, Promise<void>>;
-  errors: Promise<void> | undefined;
+  errors: Promise<boolean> | undefined;
 }
 
 const languages = new Map<Locale, Language>();
@@ -31,19 +31,25 @@ function routeTexts(of: Locale, id: string): Promise<void> | undefined {
   return loading;
 }
 
-// Merged into its language's messages as a route's texts are.
-function errorsOf(language: Language): Promise<void> {
+// Merged into its language's messages as a route's texts are; whether they are in.
+function errorsOf(language: Language): Promise<boolean> {
   language.errors ??= language.catalog.errors().then(
-    (texts) => void Object.assign(language.messages, texts.default),
-    () => void (language.errors = undefined),
+    (texts) => {
+      Object.assign(language.messages, texts.default);
+      return true;
+    },
+    () => {
+      language.errors = undefined;
+      return false;
+    },
   );
   return language.errors;
 }
 
-/** Loads the texts of the gateway's errors, which only an error needs, in the console's language. */
-export async function errorTexts(): Promise<void> {
+/** Loads the texts of the gateway's errors, which only an error needs, in the console's language; whether they are in. */
+export async function errorTexts(): Promise<boolean> {
   const language = languages.get(locale());
-  if (language) await errorsOf(language);
+  return language ? errorsOf(language) : false;
 }
 
 type BeforeLoad = (context: { matches: readonly { routeId: string }[] }) => unknown;

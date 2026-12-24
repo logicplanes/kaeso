@@ -6,13 +6,13 @@ order: 6
 
 Kaeso 向用户展示的每个词都有英语、德语和简体中文版本（`en`、`de`、`zh-CN`）。英语是源语言：修改英语文本时，要在同一个拉取请求中附上对应的德语和中文，缺少任何一种时检查都会失败。
 
-| 部分 | 文案所在位置 | 检查方式 |
-| --- | --- | --- |
-| 控制台 | `apps/console/src/i18n/locales/<locale>/<area>.json` | `pnpm i18n`、`pnpm lint` |
-| UI 库 | `packages/ui/src/i18n/locales/` | 库的测试 |
-| 展示站点 | `apps/showcase/src/i18n/` 以及 `apps/showcase/src/lib/locale.tsx` 中的 `DOCS_TEXT` | `pnpm --filter kaeso-showcase gen` |
-| 邮件 | `crates/kaeso-mail/src/templates.rs` 中每封邮件各一个函数 | 邮件 crate 的测试（[邮件](architecture/emails.md#语言)） |
-| 本文档 | `apps/docs/content/<locale>/` 和 `apps/docs/src/i18n/messages` | `check:content` 和类型检查（[编写文档](documentation.md#翻译)） |
+| 部分     | 文案所在位置                                                                       | 检查方式                                                        |
+| -------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 控制台   | `apps/console/src/i18n/locales/<locale>/<area>.json`                               | `pnpm i18n`、`pnpm lint`                                        |
+| UI 库    | `packages/ui/src/i18n/locales/`                                                    | 库的测试                                                        |
+| 展示站点 | `apps/showcase/src/i18n/` 以及 `apps/showcase/src/lib/locale.tsx` 中的 `DOCS_TEXT` | `pnpm --filter kaeso-showcase gen`                              |
+| 邮件     | `crates/kaeso-mail/src/templates.rs` 中每封邮件各一个函数                          | 邮件 crate 的测试（[邮件](architecture/emails.md#语言)）        |
+| 本文档   | `apps/docs/content/<locale>/` 和 `apps/docs/src/i18n/messages`                     | `check:content` 和类型检查（[编写文档](documentation.md#翻译)） |
 
 网关用英语撰写自己的应答，例如错误消息和权限名称；控制台会翻译它认识的部分（[网关写入的内容](#网关写入的内容)）。
 
@@ -20,15 +20,15 @@ Kaeso 向用户展示的每个词都有英语、德语和简体中文版本（`e
 
 每种语言都使用同样的语气：简短、平实、没有赘语。翻译意思而不是逐词翻译，并保持与英语一样简短。
 
-| | 英语 | 德语 | 简体中文 |
-| --- | --- | --- | --- |
-| 称呼 | 不称呼，或用“you” | 用“Sie”及“Ihr”“Ihre”“Ihnen”，从不用“du”；标题、按钮、菜单项和简短提示保持不定式（“Schlüssel erstellen”“gleich erneut versuchen”） | 直接面向某个人时用“您”，从不用“你”；其他情况使用中性表达 |
-| 按钮 | 动词在前：“Create key” | 不定式，动词在后：„Schlüssel erstellen“ | 动词在前：“创建密钥” |
-| 标题 | 句首大写 | 遵循德语的大小写规则，其余按句子格式 | 末尾不加标点 |
-| 省略号 | “Loading…”，一个字符 | „Wird geladen…“ | “加载中…” |
-| 数字和日期 | 来自 `@logicplanes/kaeso-ui/format`，从不手动格式化 | 同左 | 同左 |
-| 引号 | "…" | „…“ | “…” |
-| 标点 | | | 全角（，。：；？（）），前后不加空格；中文与拉丁字母、数字或代码之间加一个空格（`3 个密钥`、`API 密钥`） |
+|            | 英语                                                | 德语                                                                                                                              | 简体中文                                                                                                 |
+| ---------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 称呼       | 不称呼，或用“you”                                   | 用“Sie”及“Ihr”“Ihre”“Ihnen”，从不用“du”；标题、按钮、菜单项和简短提示保持不定式（“Schlüssel erstellen”“gleich erneut versuchen”） | 直接面向某个人时用“您”，从不用“你”；其他情况使用中性表达                                                 |
+| 按钮       | 动词在前：“Create key”                              | 不定式，动词在后：„Schlüssel erstellen“                                                                                           | 动词在前：“创建密钥”                                                                                     |
+| 标题       | 句首大写                                            | 遵循德语的大小写规则，其余按句子格式                                                                                              | 末尾不加标点                                                                                             |
+| 省略号     | “Loading…”，一个字符                                | „Wird geladen…“                                                                                                                   | “加载中…”                                                                                                |
+| 数字和日期 | 来自 `@logicplanes/kaeso-ui/format`，从不手动格式化 | 同左                                                                                                                              | 同左                                                                                                     |
+| 引号       | "…"                                                 | „…“                                                                                                                               | “…”                                                                                                      |
+| 标点       |                                                     |                                                                                                                                   | 全角（，。：；？（）），前后不加空格；中文与拉丁字母、数字或代码之间加一个空格（`3 个密钥`、`API 密钥`） |
 
 德语通常比英语长约三分之一。布局必须容纳得下：标签不被截断，描述仍放在一行内，按钮保持宽度，表格不溢出。中文更短，但需要完整的行高；绝不能把它缩小。德语保留 Token、Playground 和 Budget 等约定俗成的术语，而不是为它们另造德语词。
 
@@ -46,102 +46,102 @@ Kaeso 向用户展示的每个词都有英语、德语和简体中文版本（`e
 
 Kaeso 所对接的产品改名后，所有面向用户的文字都使用新名称。在每个页面首次提及时，以及在标题和描述中，旧名称写在新名称旁边，方便按旧名称搜索的人找到页面。产品自身仍在使用的标识符保留旧词，Kaeso 自己存储的值、API 字段和文件名也一样。已发布的更新日志条目和文章保持原样。
 
-| 旧名称 | 现名称 | 英文、德文和中文的首次提及 | 保持不变 |
-| --- | --- | --- | --- |
-| Cursor | Grok Build | Grok Build (formerly Cursor), Grok Build (früher Cursor), Grok Build（原 Cursor） | `cursor://anysphere.cursor-deeplink/…` 链接、`.cursor/mcp.json`、`.cursor-plugin/`、`plugins/kaeso-cursor`、客户端标志 `cursor` |
-| Cursor CLI、Grok CLI | Grok Build TUI | Grok Build TUI，即 Grok Build 的终端应用 | `grok` 命令、来源类型 `grok` |
+| 旧名称               | 现名称         | 英文、德文和中文的首次提及                                                        | 保持不变                                                                                                                        |
+| -------------------- | -------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Cursor               | Grok Build     | Grok Build (formerly Cursor), Grok Build (früher Cursor), Grok Build（原 Cursor） | `cursor://anysphere.cursor-deeplink/…` 链接、`.cursor/mcp.json`、`.cursor-plugin/`、`plugins/kaeso-cursor`、客户端标志 `cursor` |
+| Cursor CLI、Grok CLI | Grok Build TUI | Grok Build TUI，即 Grok Build 的终端应用                                          | `grok` 命令、来源类型 `grok`                                                                                                    |
 
 如果某句话只提旧产品名而不提新名称，`scripts/product-names.test.mjs` 就会失败；每次更名都要在其 `RENAMED` 列表中加一行。
 
 ## 术语表
 
-| 英语 | 德语 | 简体中文 |
-| --- | --- | --- |
-| organization | Organisation | 组织 |
-| project | Projekt | 项目 |
-| member | Mitglied | 成员 |
-| owner | Inhaber | 所有者 |
-| admin | Admin | 管理员 |
-| developer | Entwickler | 开发者 |
-| viewer | Betrachter | 查看者 |
-| auditor | Prüfer | 审计员 |
-| role | Rolle | 角色 |
-| right (permission) | Recht | 权限 |
-| key | Schlüssel | 密钥 |
-| API key | API-Schlüssel | API 密钥 |
-| platform key | Plattform-Schlüssel | 平台密钥 |
-| provider key | Anbieter-Schlüssel | 服务商密钥 |
-| master key | Hauptschlüssel | 主密钥 |
-| provider | Anbieter | 服务商 |
-| model | Modell | 模型 |
-| model line | Modelllinie | 模型系列 |
-| alias | Alias | 别名 |
-| route (of an alias) | Route | 路由 |
-| fallback | Fallback | 回退 |
-| retries (of a step or project) | Wiederholungen | 重试 |
-| condition (of a route) | Bedingung | 条件 |
-| split (of a route) | Aufteilung | 分流 |
-| limit | Limit | 限额 |
-| budget | Budget | 预算 |
-| rate limit | Ratenlimit | 速率限制 |
-| guardrail | Guardrail | 防护规则 |
-| webhook | Webhook | Webhook |
-| usage | Nutzung | 用量 |
-| cost | Kosten | 费用 |
-| request | Anfrage | 请求 |
-| request logs | Anfrageprotokolle | 请求日志 |
-| logs | Protokolle | 日志 |
-| token | Token | Token |
-| reasoning | Reasoning | 推理 |
-| playground | Playground | 试验场 |
-| service account | Dienstkonto | 服务账号 |
-| invite, invitation | einladen, Einladung | 邀请 |
-| sign in, sign out | anmelden, abmelden | 登录、退出登录 |
-| account | Konto | 账户 |
-| user | Benutzer | 用户 |
-| session | Sitzung | 会话 |
-| settings | Einstellungen | 设置 |
-| instance | Instanz | 实例 |
-| install (a Kaeso installation) | Installation | 实例 |
-| active (key, account) | aktiv | 有效 |
-| release | Release | 版本 |
-| pre-release | Vorabversion | 预发布版本 |
-| update | Update | 更新 |
-| updater | Updater | 更新器 |
-| catalogue | Katalog | 目录 |
-| availability | Verfügbarkeit | 可用性 |
-| identity provider | Identitätsanbieter | 身份提供商 |
-| issuer URL | Issuer-URL | 颁发者 URL |
-| holder of a role | Träger einer Rolle | 持有者 |
-| inference | Inferenz | 模型调用 |
-| two-factor authentication | Zwei-Faktor-Authentifizierung | 双重验证 |
-| single sign-on (SSO) | Single Sign-on (SSO) | 单点登录（SSO） |
-| audit log | Audit-Log | 审计日志 |
-| agent (connected through the MCP server) | Agent | 智能体 |
-| MCP server (an upstream server Kaeso takes tools from) | MCP-Server | MCP 服务器 |
-| tool (of an MCP server) | Tool | 工具 |
-| portal (a project's MCP address) | Portal | 门户 |
-| client (an app signed in to a portal) | Client | 客户端 |
-| model family (of an agent) | Modellfamilie | 模型系列 |
-| preset (of an agent's rights) | Vorlage | 预设 |
-| scheduled for deletion | zur Löschung vorgemerkt | 已计划删除 |
-| restore | wiederherstellen | 恢复 |
-| archive | archivieren | 归档 |
-| revoke | widerrufen | 撤销 |
-| disable | deaktivieren | 停用 |
-| default | Standard | 默认 |
-| streamed | gestreamt | 流式 |
-| tooltip | Tooltip | 提示框 |
-| toast | Toast | 提示消息 |
-| label | Beschriftung | 标签 |
-| button | Button | 按钮 |
-| accessible name | zugänglicher Name | 无障碍名称 |
-| panel | Panel | 面板 |
-| sheet | Sheet | 侧滑面板 |
-| pill | Pille | 胶囊 |
-| toolbar | Werkzeugleiste | 工具栏 |
-| when you control it | bei gesteuertem Wert/Zustand | 受控时 |
-| on first render | beim ersten Rendern | 首次渲染时 |
+| 英语                                                   | 德语                          | 简体中文        |
+| ------------------------------------------------------ | ----------------------------- | --------------- |
+| organization                                           | Organisation                  | 组织            |
+| project                                                | Projekt                       | 项目            |
+| member                                                 | Mitglied                      | 成员            |
+| owner                                                  | Inhaber                       | 所有者          |
+| admin                                                  | Admin                         | 管理员          |
+| developer                                              | Entwickler                    | 开发者          |
+| viewer                                                 | Betrachter                    | 查看者          |
+| auditor                                                | Prüfer                        | 审计员          |
+| role                                                   | Rolle                         | 角色            |
+| right (permission)                                     | Recht                         | 权限            |
+| key                                                    | Schlüssel                     | 密钥            |
+| API key                                                | API-Schlüssel                 | API 密钥        |
+| platform key                                           | Plattform-Schlüssel           | 平台密钥        |
+| provider key                                           | Anbieter-Schlüssel            | 服务商密钥      |
+| master key                                             | Hauptschlüssel                | 主密钥          |
+| provider                                               | Anbieter                      | 服务商          |
+| model                                                  | Modell                        | 模型            |
+| model line                                             | Modelllinie                   | 模型系列        |
+| alias                                                  | Alias                         | 别名            |
+| route (of an alias)                                    | Route                         | 路由            |
+| fallback                                               | Fallback                      | 回退            |
+| retries (of a step or project)                         | Wiederholungen                | 重试            |
+| condition (of a route)                                 | Bedingung                     | 条件            |
+| split (of a route)                                     | Aufteilung                    | 分流            |
+| limit                                                  | Limit                         | 限额            |
+| budget                                                 | Budget                        | 预算            |
+| rate limit                                             | Ratenlimit                    | 速率限制        |
+| guardrail                                              | Guardrail                     | 防护规则        |
+| webhook                                                | Webhook                       | Webhook         |
+| usage                                                  | Nutzung                       | 用量            |
+| cost                                                   | Kosten                        | 费用            |
+| request                                                | Anfrage                       | 请求            |
+| request logs                                           | Anfrageprotokolle             | 请求日志        |
+| logs                                                   | Protokolle                    | 日志            |
+| token                                                  | Token                         | Token           |
+| reasoning                                              | Reasoning                     | 推理            |
+| playground                                             | Playground                    | 试验场          |
+| service account                                        | Dienstkonto                   | 服务账号        |
+| invite, invitation                                     | einladen, Einladung           | 邀请            |
+| sign in, sign out                                      | anmelden, abmelden            | 登录、退出登录  |
+| account                                                | Konto                         | 账户            |
+| user                                                   | Benutzer                      | 用户            |
+| session                                                | Sitzung                       | 会话            |
+| settings                                               | Einstellungen                 | 设置            |
+| instance                                               | Instanz                       | 实例            |
+| install (a Kaeso installation)                         | Installation                  | 实例            |
+| active (key, account)                                  | aktiv                         | 有效            |
+| release                                                | Release                       | 版本            |
+| pre-release                                            | Vorabversion                  | 预发布版本      |
+| update                                                 | Update                        | 更新            |
+| updater                                                | Updater                       | 更新器          |
+| catalogue                                              | Katalog                       | 目录            |
+| availability                                           | Verfügbarkeit                 | 可用性          |
+| identity provider                                      | Identitätsanbieter            | 身份提供商      |
+| issuer URL                                             | Issuer-URL                    | 颁发者 URL      |
+| holder of a role                                       | Träger einer Rolle            | 持有者          |
+| inference                                              | Inferenz                      | 模型调用        |
+| two-factor authentication                              | Zwei-Faktor-Authentifizierung | 双重验证        |
+| single sign-on (SSO)                                   | Single Sign-on (SSO)          | 单点登录（SSO） |
+| audit log                                              | Audit-Log                     | 审计日志        |
+| agent (connected through the MCP server)               | Agent                         | 智能体          |
+| MCP server (an upstream server Kaeso takes tools from) | MCP-Server                    | MCP 服务器      |
+| tool (of an MCP server)                                | Tool                          | 工具            |
+| portal (a project's MCP address)                       | Portal                        | 门户            |
+| client (an app signed in to a portal)                  | Client                        | 客户端          |
+| model family (of an agent)                             | Modellfamilie                 | 模型系列        |
+| preset (of an agent's rights)                          | Vorlage                       | 预设            |
+| scheduled for deletion                                 | zur Löschung vorgemerkt       | 已计划删除      |
+| restore                                                | wiederherstellen              | 恢复            |
+| archive                                                | archivieren                   | 归档            |
+| revoke                                                 | widerrufen                    | 撤销            |
+| disable                                                | deaktivieren                  | 停用            |
+| default                                                | Standard                      | 默认            |
+| streamed                                               | gestreamt                     | 流式            |
+| tooltip                                                | Tooltip                       | 提示框          |
+| toast                                                  | Toast                         | 提示消息        |
+| label                                                  | Beschriftung                  | 标签            |
+| button                                                 | Button                        | 按钮            |
+| accessible name                                        | zugänglicher Name             | 无障碍名称      |
+| panel                                                  | Panel                         | 面板            |
+| sheet                                                  | Sheet                         | 侧滑面板        |
+| pill                                                   | Pille                         | 胶囊            |
+| toolbar                                                | Werkzeugleiste                | 工具栏          |
+| when you control it                                    | bei gesteuertem Wert/Zustand  | 受控时          |
+| on first render                                        | beim ersten Rendern           | 首次渲染时      |
 
 ## 控制台
 
@@ -162,11 +162,7 @@ import { tRich } from "~/i18n/rich";
 toast.success(t("keys.revoked", "{name} revoked", { name: key.name }));
 t("keys.count", "{count, plural, one {# key} other {# keys}}", { count });
 tRich("signIn.newHere", "New here? {link}", {
-  link: (
-    <Link href="/sign-up">
-      {t("signIn.createAccount", "Create an account")}
-    </Link>
-  ),
+  link: <Link href="/sign-up">{t("signIn.createAccount", "Create an account")}</Link>,
 });
 ```
 
@@ -187,7 +183,8 @@ tRich("signIn.newHere", "New here? {link}", {
 
 文案目录文件按区域划分，但每种语言按构建时依路由切分的片段加载文本（`scripts/catalogs.mjs`），因此用户只加载其打开的页面可能显示的内容：
 
-- **首先**，在首次绘制之前：入口、根框架和登录后框架、`src/shell` 以及通用词汇（`src/i18n/common.ts`）通过其导入能触及的所有文本。网关的错误消息也在其中，因为任何页面都可能显示它们。
+- **首先**，在首次绘制之前：入口、根框架和登录后框架、`src/shell` 以及通用词汇（`src/i18n/common.ts`）通过其导入能触及的所有文本。
+- **随第一个错误**：网关的错误消息，以及识别它们的规则（`src/api/gateway-errors.ts`）。要显示错误消息的代码用 `loadGatewayErrors()` 一并加载两者；API 客户端抛出的错误已经翻译好。只有 `Sign in first.` 属于首先加载的文本，因为每个未登录就打开控制台的人都会收到它。
 - **随每个路由**：其路由文件通过导入能触及的所有文本，包括它稍后加载的对话框和侧滑面板，减去首批文本。文本相同的路由共用一个片段。
 - 路由在其 `beforeLoad` 之前等待自己的文本（`src/i18n/translated.ts`），因此页面及其加载中和出错视图都不会先以英语绘制。页面切换中的第一个路由会启动它所到达的每个路由的文本，与它们的代码和数据并行；指向链接时也会连同其余内容一起获取它们。
 
@@ -208,14 +205,7 @@ import { useUiText } from "../../i18n/context";
 export function CopyButton({ value, label: labelProp }: CopyButtonProps) {
   const t = useUiText();
   const label = labelProp ?? t("copyButton.copy", "Copy");
-  return (
-    <Button
-      shape="circle"
-      icon={icons.copy}
-      aria-label={label}
-      onClick={() => copy(value)}
-    />
-  );
+  return <Button shape="circle" icon={icons.copy} aria-label={label} onClick={() => copy(value)} />;
 }
 ```
 
@@ -232,12 +222,7 @@ export function CopyButton({ value, label: labelProp }: CopyButtonProps) {
 ### 在应用中
 
 ```tsx
-import {
-  LocaleProvider,
-  loadUiMessages,
-  resolveUiLocale,
-  type UiMessages,
-} from "@logicplanes/kaeso-ui/i18n";
+import { LocaleProvider, loadUiMessages, resolveUiLocale, type UiMessages } from "@logicplanes/kaeso-ui/i18n";
 
 const locale = resolveUiLocale(navigator.language);
 const messages: UiMessages = await loadUiMessages(locale);

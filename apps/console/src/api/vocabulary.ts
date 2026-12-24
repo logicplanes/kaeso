@@ -481,8 +481,8 @@ export async function translateBody(body: unknown): Promise<boolean> {
   if (body !== null && typeof body === "object" && !Array.isArray(body)) {
     const top = body as Node;
     if (typeof top.message === "string" && typeof top.status === "string") {
-      const { translateMessage } = await loadGatewayErrors();
-      const message = translateMessage(top.message);
+      const { rules } = await loadGatewayErrors();
+      const message = rules.translateMessage(top.message);
       if (message !== top.message) {
         top.message = message;
         changed = true;
