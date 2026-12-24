@@ -176,7 +176,7 @@ async fn an_organizations_service_accounts_are_named_only_where_the_caller_may_s
         );
     }
     let agent = clients::agent(&app, &owner.cookie, &org).await;
-    let r = app.with_key(Method::GET, &all, None, &agent.access).await;
+    let r = app.with_key(Method::GET, &all, None, agent.access_token()).await;
     assert_eq!(ids(&r), sorted([]), "an agent without the right");
 
     for (query, message) in [
