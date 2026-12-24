@@ -120,6 +120,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               usage.cells(k.id, k.name)
             ) : (
               <span className="flex items-center gap-24">
+                {!wide && <Avatar name={who.name} src={who.avatarUrl} size={20} />}
                 {wide && (
                   <span className="flex w-140 min-w-0 items-center gap-8">
                     <Avatar name={who.name} src={who.avatarUrl} size={20} />
@@ -133,7 +134,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               </span>
             ),
             date: <LastUsed at={k.last_used_at} />,
-            ...(wide ? {} : { avatar: <Avatar name={who.name} src={who.avatarUrl} size={20} /> }),
+            ...(phone ? { avatar: <Avatar name={who.name} src={who.avatarUrl} size={20} /> } : {}),
           };
         }),
     }))
