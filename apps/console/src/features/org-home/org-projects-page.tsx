@@ -18,7 +18,7 @@ import { useOrgMoney } from "~/kaeso/org-money";
 import { UsageCost } from "~/kaeso/media-usage";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { byBucket } from "~/kaeso/usage-panels";
-import { usePhone } from "~/shell/use-phone";
+import { useBelowDesktop, usePhone } from "~/shell/use-phone";
 import { t } from "~/i18n";
 import { compareNames } from "~/format/collate";
 import { Skeleton } from "@logicplanes/kaeso-ui";
@@ -70,19 +70,21 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
   const words = query.trim().toLocaleLowerCase();
   const list = all.filter((p) => (scope !== "archived" || p.archived_at) && (!words || p.name.toLocaleLowerCase().includes(words)));
   const phone = usePhone();
+  // Beside a sidebar on a narrower window the trend would cut the requests and the names short.
+  const showsTrend = !useBelowDesktop();
   const money = useOrgMoney(org);
   const today = utcDay(new Date());
   const trendFrom = shiftDay(today, -(TREND_DAYS - 1));
   const trends = useQueries({
-    queries: list.slice(0, TRENDS).map((p) => ({ ...orgUsageQuery(org, trendFrom, today, "day", p.id), enabled: seesUsage && !phone, retry: false })),
+    queries: list.slice(0, TRENDS).map((p) => ({ ...orgUsageQuery(org, trendFrom, today, "day", p.id), enabled: seesUsage && showsTrend, retry: false })),
   });
-  const showsFigures = seesUsage && (!phone || seesCost);
+  const showsFigures = seesUsage && (showsTrend || seesCost);
   const figures = (id: string, name: string, i: number) => {
     const days = trends[i]?.data;
     const row = usage.data?.find((r) => r.key === id);
     return (
       <span className="flex items-center gap-24">
-        {!phone && (
+        {showsTrend && (
           <span className="flex w-120 items-center">
             {!!days?.length && (
               <Sparkline
@@ -100,11 +102,9 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
             ) : row ? (
               <UsageCost row={row} money={money} />
             ) : (
-              usage.data && (
-                <Text variant="small" tabular>
-                  {money.period("0")}
-                </Text>
-              )
+              <Text variant="small" tabular>
+                {usage.data ? money.period("0") : "—"}
+              </Text>
             )}
           </span>
         )}
