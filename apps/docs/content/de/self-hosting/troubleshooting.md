@@ -140,6 +140,43 @@ Anfragen funktionieren wieder, sobald die Datenbank zurück ist, ohne Neustart. 
 
 Steht im Log des Gateways, dass der Server `takes no writes`, erreicht `KAESO_POSTGRES_URL` einen Standby, wie eine Weile nach einem Failover. Anfragen funktionieren wieder, sobald diese Adresse den Primary erreicht ([Mehrere Gateways](scaling.md#bei-einem-postgresql-failover)).
 
+## Die Festplatte ist voll
+
+Die Konsole meldet „Die Datenbank von Kaeso hat keinen Platz mehr auf ihrer Festplatte“, oder **Instanz** › **System** nennt unter [**Was zu prüfen ist**](../console/instance-administration.md#system-prüfen) eine volle Festplatte. Im Log des Gateways steht die Meldung des Speichers selbst, `No space left on device` von PostgreSQL oder `NOT_ENOUGH_SPACE` von ClickHouse.
+
+- **PostgreSQL:** Modellanfragen laufen weiter, aber was mehr Platz braucht, lässt sich nicht speichern. Fehlt der Platz für das Write-Ahead-Log, stoppt PostgreSQL, und [Kaeso erreicht seine Datenbank nicht](#kaeso-erreicht-seine-datenbank-nicht).
+- **ClickHouse:** Anfragen laufen weiter, ihre Protokolle warten im Speicher des Gateways. Stoppt das Gateway in dieser Zeit, gehen sie verloren.
+
+1. Finden Sie mit `df -h` und `docker system df`, was den Platz belegt.
+2. Schaffen Sie Platz: `docker image prune -a` löscht Images, die kein Container nutzt, etwa die älterer Releases. Oder vergrößern Sie die Festplatte. Löschen Sie nie von Hand Dateien im Volume von PostgreSQL oder ClickHouse.
+3. Hat PostgreSQL gestoppt, führen Sie `docker compose up -d --wait` aus.
+
+Sobald Platz ist, läuft Kaeso von selbst weiter. Damit Anfrageprotokolle die Festplatte nicht wieder füllen, verkürzen Sie ihre Aufbewahrung ([Aufbewahrung](../console/log-retention.md#aufbewahrung)).
+
+## Die Uhr des Servers geht falsch
+
+Jeder Code aus einer Authenticator-App wird abgelehnt, Single Sign-on schlägt fehl oder die Zeiten in den Anfrageprotokollen stimmen nicht. Kaeso vergleicht seine Uhr mit den Servern, bei denen es Modelldaten und Releases abfragt. Weicht sie mehr als eine Minute ab, zeigt **Instanz** › **System** unter [**Was zu prüfen ist**](../console/instance-administration.md#system-prüfen), um wie viel, und im Log des Gateways steht `a setting to check` mit `clock` und den Sekunden.
+
+1. Führen Sie auf dem Server `timedatectl` aus und suchen Sie nach `System clock synchronized: yes`.
+2. Steht dort `no`, führen Sie `sudo timedatectl set-ntp true` aus. Bleibt die Uhr falsch, erlauben Sie ausgehendes UDP auf Port 123 oder tragen Sie einen Zeitserver Ihres Netzwerks ein.
+
+Container nutzen die Uhr des Servers, ein Neustart ist also nicht nötig. Eine Installation, die weder KPMR noch die Releases erreicht, kann eine falsche Uhr nicht bemerken.
+
+## Der Updater ist weg
+
+**Instanz** › **Updates** meldet, dass der Updater aus ist oder nicht antwortet, und neue Releases installieren sich nicht mehr von selbst. Meist fehlt eine Zeile in der `.env`, etwa weil sie neu geschrieben oder aus einer alten Kopie wiederhergestellt wurde. Ohne `COMPOSE_PROFILES=updater` lässt Docker Compose den Updater weg und sagt nichts dazu.
+
+1. Führen Sie im Ordner der Installation `docker compose config --services` aus. Der Updater gehört zur Installation, wenn `updater`, `updater-init`, `docker-proxy` und `docker-filter` in der Liste stehen.
+2. Fehlen sie, schalten Sie den Updater wieder ein. Der Installer ergänzt, was in der `.env` fehlt:
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater
+```
+
+3. Stehen sie da, führen Sie `docker compose ps -a updater docker-proxy docker-filter` aus und lesen Sie das Log des Dienstes, der nicht läuft. Stoppt der Updater, weil `KAESO_UPDATER_TOKEN` oder `KAESO_DIR` fehlt, nennt er die Einstellung.
+
+Von Hand setzen Sie die Zeilen wieder ein, wie [Updater einschalten](upgrades.md#updater-einschalten) zeigt.
+
 ## Jemand hat seinen zweiten Faktor verloren
 
 Ein Instanz-Admin setzt ihn unter **Instanz** › **Benutzer** zurück, im Sheet der Person, mit **Zwei-Faktor zurücksetzen**. Ohne einen Instanz-Admin, der sich anmelden kann, setzen Sie ihn auf dem Server zurück:

@@ -140,6 +140,43 @@ docker compose exec gateway kaeso-instance setup-link
 
 如果网关日志显示服务器 `takes no writes`，说明 `KAESO_POSTGRES_URL` 连到了备库，故障切换后的一段时间内会出现这种情况。一旦该地址指向主库，请求就会恢复正常（见[多个网关](scaling.md#postgresql-故障切换时)）。
 
+## 磁盘已满
+
+控制台显示“Kaeso 数据库的磁盘已满”，或者**实例** › **系统**在[**需要检查的事项**](../console/instance-administration.md#检查系统)中指出磁盘已满。网关日志中有存储自身的报错：PostgreSQL 为 `No space left on device`，ClickHouse 为 `NOT_ENOUGH_SPACE`。
+
+- **PostgreSQL：** 模型请求照常进行，但需要更多空间的内容无法保存。如果预写日志没有空间，PostgreSQL 会停止运行，这时 [Kaeso 无法连接数据库](#kaeso-无法连接数据库)。
+- **ClickHouse：** 请求照常进行，其日志在网关内存中等待。如果网关在此期间停止，这些日志就会丢失。
+
+1. 用 `df -h` 和 `docker system df` 找出占用空间的内容。
+2. 腾出空间：`docker image prune -a` 会删除没有容器使用的镜像，例如旧版本的镜像。也可以扩大磁盘。切勿手动删除 PostgreSQL 或 ClickHouse 卷中的文件。
+3. 如果 PostgreSQL 已停止，请运行 `docker compose up -d --wait`。
+
+有了空间后，Kaeso 会自行恢复。为避免请求日志再次写满磁盘，请缩短其保留时间（[保留期](../console/log-retention.md#保留期)）。
+
+## 服务器时钟不准确
+
+身份验证器应用的每个验证码都被拒绝、单点登录失败，或者请求日志中的时间不正确。Kaeso 会将自己的时钟与提供模型数据和版本信息的服务器进行比较。偏差超过一分钟时，**实例** › **系统**会在[**需要检查的事项**](../console/instance-administration.md#检查系统)中显示偏差多少，网关日志中也会出现 `a setting to check`，并附上 `clock` 和偏差秒数。
+
+1. 在服务器上运行 `timedatectl`，查看是否有 `System clock synchronized: yes`。
+2. 如果显示 `no`，请运行 `sudo timedatectl set-ntp true`。如果时钟仍不准确，请放行 UDP 123 端口的出站流量，或指定您网络中的时间服务器。
+
+容器使用服务器的时钟，因此无需重启。既无法访问 KPMR 也无法获取版本信息的实例，无法发现时钟不准确。
+
+## 更新器不见了
+
+**实例** › **更新**显示更新器已关闭或没有响应，新版本也不再自动安装。通常是 `.env` 少了一行，例如重新编写了该文件，或从旧副本恢复了它。没有 `COMPOSE_PROFILES=updater` 时，Docker Compose 会略过更新器，而且不给出任何提示。
+
+1. 在安装目录中运行 `docker compose config --services`。如果列表中有 `updater`、`updater-init`、`docker-proxy` 和 `docker-filter`，说明更新器属于该实例。
+2. 如果没有，请重新开启更新器。安装程序会补上 `.env` 中缺少的内容：
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater
+```
+
+3. 如果有，请运行 `docker compose ps -a updater docker-proxy docker-filter`，并查看未运行的那个服务的日志。如果更新器因缺少 `KAESO_UPDATER_TOKEN` 或 `KAESO_DIR` 而停止，日志会指出该设置。
+
+也可以手动补上这些行，见[开启更新器](upgrades.md#开启更新器)。
+
 ## 有人丢失了双重验证
 
 实例管理员可以在**实例** › **用户**中，在该用户的侧滑面板里选择**重置双重验证**。如果没有能登录的实例管理员，就在服务器上重置：
