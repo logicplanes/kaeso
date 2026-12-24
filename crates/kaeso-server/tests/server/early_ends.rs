@@ -129,7 +129,7 @@ async fn streams_that_break_off_use_up_a_hard_budget() {
         }
         assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     }
-    panic!("40 streams passed a budget of $0.0004");
+    panic!("a budget of $0.0004 lasted for 40 streams");
 }
 
 #[tokio::test]
