@@ -1390,8 +1390,8 @@
     box-sizing: content-box;
     padding: var(--spacing-40);
     border-radius: var(--radius-panel);
-    background-color: var(--color-raised);
-    box-shadow: var(--shadow-xs);
+    background-color: var(--k-bg-raised);
+    box-shadow: var(--k-shadow-xs);
   }
 }
 /* A settings section's heading beside its rows. Its rule goes: the two columns already part them. */
