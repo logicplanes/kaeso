@@ -148,7 +148,7 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
   const [open, setOpen] = useState(false);
   const list = grants.data ?? [];
   return (
-    <Section title={t("project.tools.connected", "Connected clients")} spacing="settings">
+    <Section title={t("project.tools.connected", "Connected clients")} spacing="settings" rule={false}>
       <List
         inset
         density="comfortable"

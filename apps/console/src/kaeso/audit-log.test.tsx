@@ -387,6 +387,35 @@ describe("AuditLog", () => {
     expect(logQuery()).toContainEqual({ limit: "100", after: "cur_2" });
   });
 
+  it("on a phone, names the agent that acted and loads the next page of events", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }));
+    try {
+      orgLog();
+      const byAgent = auditEvent({
+        id: "evt_cli",
+        target_kind: null,
+        target_id: null,
+        actor: { kind: "agent", id: OTHER_USER, agent: { id: "agt_cli", name: "Kaeso CLI", model: "unknown" } },
+      });
+      on("GET", ORG_LOG, ({ query }: { query: URLSearchParams }) =>
+        query.get("after") === "cur_2" ? paged([auditEvent({ id: "evt_3", action: "project.created" })]) : paged([byAgent], "cur_2"),
+      );
+      const { user } = await renderApp(PATH);
+      expect(await within(await table()).findByRole("img", { name: "Grace Hopper via Kaeso CLI" })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Load more" }));
+      expect(await screen.findByText("project.created")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("says when the audit log couldn't load", async () => {
     orgLog();
     on("GET", ORG_LOG, apiError(403, "permission_denied", "You can't read the audit log."));

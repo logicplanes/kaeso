@@ -17,6 +17,7 @@ import { InvitesPanel } from "./invites-panel";
 import { emptyDraft, type RoleDraft } from "./role-dialog";
 import { RolesPanel } from "./roles-page";
 import { OrgMemberSheet } from "./member-sheet";
+import { usePhone } from "~/shell/use-phone";
 import { usePageCreateAction } from "~/shell/create-action";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
@@ -151,6 +152,7 @@ function MembersPanel({
         .sort((a, b) => compareNames(a.user.name, b.user.name)),
     [members.data, role, words],
   );
+  const phone = usePhone();
   const items = list.map((m) => ({
     id: m.user.id,
     textValue: m.user.name,
@@ -164,7 +166,7 @@ function MembersPanel({
         <Badge shrink>{grantLabel(m.grant)}</Badge>
       </>
     ),
-    date: t("org.members.joined", "Joined {date}", { date: formatDate(m.joined_at) }),
+    date: phone ? formatDate(m.joined_at) : t("org.members.joined", "Joined {date}", { date: formatDate(m.joined_at) }),
   }));
 
   return (
