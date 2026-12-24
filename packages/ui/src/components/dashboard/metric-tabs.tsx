@@ -97,7 +97,7 @@ export const MetricTabs = forwardRef<
                   ) : (
                     // A change without room beside its figure wraps out of sight; the figure itself is never cut short for it.
                     <span className="flex h-32 min-w-0 flex-wrap items-baseline gap-8">
-                      <SwapValue text={textOf(item.value)} className={cn("truncate text-title font-medium text-fg sm:text-metric", figures(item.value))}>
+                      <SwapValue text={textOf(item.value)} className={cn("truncate text-title font-medium text-fg @tabs-4:text-metric", figures(item.value))}>
                         {item.value}
                       </SwapValue>
                       {item.change && <Delta value={item.change.value} unit={item.change.unit} better={item.change.better ?? "up"} />}

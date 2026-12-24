@@ -32,6 +32,39 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("TimeseriesChart", () => {
+  it("writes its values on their lines inside the plot, with a date at each end of its steps, for a chart as wide as a phone", () => {
+    const [now] = series(days(14));
+    const { container } = render(
+      <TimeseriesChart
+        axis="inside"
+        tickAt="points"
+        timeZone="UTC"
+        aria-label="Requests"
+        series={[{ ...now!, points: now!.points.map((p) => ({ ...p, v: p.v * 1000 })) }]}
+        formatAxis={formatTokens}
+      />,
+    );
+    const labels = [...container.querySelectorAll("svg text")];
+    const values = labels.filter((l) => /K$/.test(l.textContent ?? ""));
+    expect(values.length).toBeGreaterThan(1);
+    // The page's colour stands around the letters, so a line passing under them leaves them readable.
+    for (const v of values) expect([v.getAttribute("x"), v.getAttribute("paint-order")]).toEqual(["0", "stroke"]);
+    expect(labels.some((l) => l.textContent === "0")).toBe(false);
+    const dates = labels.filter((l) => /Jan/.test(l.textContent ?? ""));
+    expect(dates.map((l) => l.textContent)).toEqual(["Jan 4", "Jan 9", "Jan 14"]);
+    expect(dates.at(-1)).toHaveAttribute("text-anchor", "end");
+    // The line reaches the edge the values would otherwise take.
+    expect(dates.at(-1)).toHaveAttribute("x", "640");
+  });
+  it("shows its table where the page asks for it, without a button of its own", () => {
+    const chart = (view: "chart" | "table") => <TimeseriesChart aria-label="Requests" series={series(days(3)).slice(0, 1)} view={view} />;
+    const { rerender } = render(chart("chart"));
+    expect(screen.queryByRole("button", { name: "View as table" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Requests, table" })).not.toBeInTheDocument();
+    rerender(chart("table"));
+    expect(screen.getByRole("region", { name: "Requests, table" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View as chart" })).not.toBeInTheDocument();
+  });
   it("draws a comparison series as a thin dashed line without an area", () => {
     const [now, before] = series(days(30));
     const { container } = render(<TimeseriesChart aria-label="Requests" kind="area" series={[now!, { ...before!, dashed: true }]} hideLegend />);

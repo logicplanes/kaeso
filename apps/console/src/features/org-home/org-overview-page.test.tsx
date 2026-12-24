@@ -54,6 +54,14 @@ function models(n: number) {
   });
 }
 
+const fourProjects = [
+  project(),
+  project({ id: OTHER_PROJECT, name: "Support triage" }),
+  project({ id: "proj_search", name: "Search ranking" }),
+  project({ id: "proj_tools", name: "Internal tools" }),
+];
+const glance = () => screen.getByRole("group", { name: "This organization at a glance" });
+
 describe("the organization overview", () => {
   it("shows a model's release day as the catalogue has it, west of UTC too", async () => {
     signedIn({ session: whoAmI({ timezone: "America/Los_Angeles" }) });
@@ -99,17 +107,12 @@ describe("the organization overview", () => {
     const news = await screen.findByRole("group", { name: "News" });
     await user.click(within(news).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
-    const activity = screen.getByRole("group", { name: "Activity" });
-    let section: HTMLElement | null = activity;
-    while (section && !section.previousElementSibling?.classList.contains("empty:hidden")) section = section.parentElement;
-    const banners = section?.previousElementSibling;
-    expect(banners).toBeEmptyDOMElement();
-    expect(banners).toHaveClass("mb-24", "empty:hidden");
-    expect(section).not.toHaveClass("mt-48");
+    // Nothing stays above the figures, so they move up into the banner's place.
+    expect(glance().parentElement?.previousElementSibling).toBeNull();
     cleanup();
 
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("group", { name: "Activity" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^Requests/ })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
   });
 
@@ -146,25 +149,45 @@ describe("the organization overview", () => {
     expect(next).toHaveTextContent("New pre-release");
   });
 
-  it("leaves the release banner out when what's new can't load, and shows the activity", async () => {
+  it("leaves the release banner out when what's new can't load, and shows the figures", async () => {
     signedIn();
     usage();
     models(0);
     on("GET", "me/whats-new", () => apiError(503, "unavailable", "Try again in a minute."));
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("group", { name: "Activity" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^Requests/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument());
   });
 
-  it("holds the cache hit trend's place while the activity loads, so its cell doesn't grow when the line draws", async () => {
+  it("tells loading, failed and empty cells apart", async () => {
     signedIn();
     on("GET", "orgs/:org/usage", () => new Promise(() => {}));
     on("GET", "orgs/:org/usage/timeline", () => new Promise(() => {}));
+    on("GET", "orgs/:org/credentials", page([]));
+    on("GET", "orgs/:org/mcp-servers", () => apiError(403, "permission_denied", "Not now."));
     models(0);
     await renderApp(`/orgs/${ORG}`);
-    const activity = await screen.findByRole("group", { name: "Activity" });
-    // The cache hit's line; the metrics share the chart, which holds its own height.
-    expect(activity.querySelectorAll("[aria-hidden].h-48")).toHaveLength(1);
+    const cellOf = (name: string) => screen.getByRole("heading", { name }).closest("section") as HTMLElement;
+    await waitFor(() => expect(cellOf("Provider keys")).toHaveTextContent("No provider key yet; Kaeso needs one to call models"));
+    expect(cellOf("Provider keys").querySelector("[aria-hidden]:not(svg)")).toBeNull();
+    expect(within(cellOf("Provider keys")).getByRole("link", { name: "Add provider key" })).toHaveAttribute("href", `/orgs/${ORG}/providers`);
+    expect(within(cellOf("Provider keys")).queryByRole("link", { name: "Manage" })).not.toBeInTheDocument();
+    expect(await within(cellOf("MCP servers")).findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    // The line under a figure keeps its height while its numbers load, so its cell doesn't grow when they arrive.
+    expect(cellOf("Cache hit").querySelector("svg[height='48'], .h-48")).not.toBeNull();
+    expect(cellOf("Cache hit")).not.toHaveTextContent("—");
+  });
+
+  it("offers an empty cell's next step only to people who may take it", async () => {
+    withRights(["org.view", "provider_credentials.view", "mcp_servers.view"]);
+    on("GET", "orgs/:org/credentials", page([]));
+    on("GET", "orgs/:org/mcp-servers", page([]));
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByText("No MCP server yet; one gives your apps tools to call")).toBeInTheDocument();
+    expect(screen.getByText("No provider key yet; Kaeso needs one to call models")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add MCP server" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add provider key" })).not.toBeInTheDocument();
   });
 
   it("shows a dash, not zero, for figures that couldn't load", async () => {
@@ -174,8 +197,9 @@ describe("the organization overview", () => {
     models(0);
     await renderApp(`/orgs/${ORG}`);
     expect(await screen.findByText("Couldn't load this chart")).toBeInTheDocument();
-    expect(document.querySelector("[data-metric-headline]")).toHaveTextContent(/^—$/);
-    await waitFor(() => expect(screen.getByRole("heading", { name: /spend$/ }).closest("section")).toHaveTextContent(/spend—$/));
+    expect(screen.getByRole("tab", { name: /^Requests/ })).toHaveTextContent(/^Requests—$/);
+    await waitFor(() => expect(screen.getByRole("heading", { name: /spend$/ }).closest("section")).toHaveTextContent(/spend—Couldn't load$/));
+    expect(screen.getByRole("heading", { name: "Cache hit" }).closest("section")).toHaveTextContent(/^Cache hit—Couldn't load$/);
     expect(within(await screen.findByRole("list", { name: "Projects" })).getAllByRole("button")[0]).toHaveTextContent(/—$/);
   });
 
@@ -185,11 +209,11 @@ describe("the organization overview", () => {
     models(0);
     on("GET", "orgs/:org/projects", () => new Promise(() => {}));
     await renderApp(`/orgs/${ORG}`);
-    const cell = (await screen.findByRole("link", { name: /Projects, requests in the last 14 days/ })).closest("section") as HTMLElement;
+    const cell = (await screen.findByRole("link", { name: "Projects by requests" })).closest("section") as HTMLElement;
     expect(within(cell).getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 
-  it("lists the projects by their requests in the 14 days their trends draw, and opens one", async () => {
+  it("lists the projects by their requests in the page's period, and opens one", async () => {
     signedIn();
     usage();
     models(0);
@@ -202,12 +226,12 @@ describe("the organization overview", () => {
   });
 
   it("draws each project's trend beside it, and on a phone gives that room to the project's name", async () => {
-    signedIn();
+    signedIn({ projects: fourProjects });
     usage();
     models(0);
     const { unmount } = await renderApp(`/orgs/${ORG}`);
     const projects = await screen.findByRole("list", { name: "Projects" });
-    expect(await within(projects).findByRole("img", { name: "Checkout assistant: requests per day, the last 14 days" })).toBeInTheDocument();
+    expect(await within(projects).findByRole("img", { name: "Checkout assistant: Requests per day" })).toBeInTheDocument();
     unmount();
 
     vi.stubGlobal("matchMedia", (query: string) => ({
@@ -221,33 +245,118 @@ describe("the organization overview", () => {
     await renderApp(`/orgs/${ORG}`);
     const onPhone = await screen.findByRole("list", { name: "Projects" });
     await waitFor(() => expect(within(onPhone).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
-    expect(within(onPhone).queryByRole("img", { name: /requests per day/ })).not.toBeInTheDocument();
+    expect(within(onPhone).queryByRole("img", { name: /per day$/ })).not.toBeInTheDocument();
   });
 
-  it("shows each project's requests over the 14 days its trend draws, not today's alone", async () => {
-    signedIn();
-    usage();
-    on("GET", "orgs/:org/projects/:project/usage", ({ params }: { params: Record<string, string> }) => ({
-      data: [usageRow("2026-10-15", { requests: params.project === PROJECT ? 12 : 265 })],
+  it("ranks the projects by the chosen metric over the chosen period, the one the figures count", async () => {
+    signedIn({ projects: fourProjects });
+    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => ({
+      data:
+        query.get("group_by") === "project"
+          ? [usageRow(PROJECT, { requests: 996, cost: "1", errors: 1 }), usageRow(OTHER_PROJECT, { requests: 4, cost: "3", errors: 2 })]
+          : [usageRow("2026-10-14", { requests: 1000, cost: "4", errors: 3 })],
     }));
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    models(0);
+    const { user } = await renderApp(`/orgs/${ORG}`);
+    const first = () => within(screen.getByRole("list", { name: "Projects" })).getAllByRole("button")[0];
+    await waitFor(() => expect(first()).toHaveTextContent(/Checkout assistant.*>99%.*996/));
+    expect(screen.getByRole("link", { name: "Projects by requests" })).toHaveAttribute(
+      "href",
+      `/orgs/${ORG}/analytics/projects?from=2026-10-02&to=2026-10-15&metric=requests`,
+    );
+    await user.click(screen.getByRole("tab", { name: /^Cost/ }));
+    expect(screen.getByRole("link", { name: "Projects by cost" })).toBeInTheDocument();
+    expect(first()).toHaveTextContent(/Support triage.*75%.*\$3\.00/);
+    await user.click(screen.getByRole("tab", { name: /^Error rate/ }));
+    expect(screen.getByRole("link", { name: "Projects by failed requests" })).toBeInTheDocument();
+    expect(first()).toHaveTextContent(/Support triage.*50%.*2$/);
+
+    await user.click(screen.getByRole("radio", { name: "30d" }));
+    await waitFor(() =>
+      expect(
+        requests("GET", "orgs/:org/usage")
+          .filter((r) => r.query.get("group_by") === "project")
+          .map((r) => r.query.get("from")),
+      ).toContain("2026-09-16"),
+    );
+    expect(requests("GET", "orgs/:org/projects/:project/usage").map((r) => r.query.get("from"))).toContain("2026-09-16");
+    expect(screen.getByRole("link", { name: "Projects by failed requests" })).toHaveAttribute(
+      "href",
+      `/orgs/${ORG}/analytics/projects?period=30d&metric=errors`,
+    );
+  });
+
+  it.each([
+    [1, "@dashboard-3:col-span-1"],
+    [3, "@dashboard-3:col-span-1"],
+    [4, "@dashboard-3:col-span-2"],
+  ])("gives %i projects a cell that ends with the figures beside it", async (count, span) => {
+    signedIn({ projects: fourProjects.slice(0, count) });
+    usage();
     models(0);
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("link", { name: /Projects, requests in the last 14 days/ })).toBeInTheDocument();
-    const list = await screen.findByRole("list", { name: "Projects" });
-    await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
-    expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*10/);
-    expect(screen.getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    const cell = (await screen.findByRole("link", { name: "Projects by requests" })).closest("section") as HTMLElement;
+    expect(cell).toHaveClass(span);
+    const list = await within(cell).findByRole("list", { name: "Projects" });
+    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(count));
+    // The rows share the cell's height, and no empty ones are kept under them.
+    expect(list).toHaveClass("flex-1");
+    expect(list.nextElementSibling).toBeNull();
   });
 
-  it("shows the two newest models as cards and every new one in a dialog", async () => {
+  it("leaves out everything about costs for people who can't see them", async () => {
+    withRights(["org.view", "usage.org.view"]);
+    usage();
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    await waitFor(() =>
+      expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/[^A-Za-z ].*$/, ""))).toEqual(["Requests", "Tokens", "Error rate"]),
+    );
+    expect(screen.getByRole("heading", { name: "Cache hit" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /spend$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /^Cost by project/ })).not.toBeInTheDocument();
+  });
+
+  it("leads a new organization to its first provider key, then into its project", async () => {
+    signedIn();
+    on("GET", "orgs/:org/usage", { data: [] });
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    on("GET", "orgs/:org/credentials", page([]));
+    models(0);
+    const { unmount } = await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByRole("heading", { name: "Add a provider key" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open providers" })).toHaveAttribute("href", `/orgs/${ORG}/providers`);
+    unmount();
+
+    on("GET", "orgs/:org/credentials", page([credential()]));
+    await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByRole("heading", { name: "No requests yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Checkout assistant" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
+  });
+
+  it("only says there were no requests to someone who can't take the next step", async () => {
+    withRights(["org.view", "usage.org.view"]);
+    on("GET", "orgs/:org/usage", { data: [] });
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    const chart = (await screen.findByRole("link", { name: "Per day, UTC" })).closest("section") as HTMLElement;
+    expect(await within(chart).findByText("No requests in this period")).toBeInTheDocument();
+    expect(within(chart).queryByRole("heading", { name: "No requests yet" })).not.toBeInTheDocument();
+  });
+
+  it("lists the newest models with their prices, and every new one in a dialog", async () => {
     signedIn();
     usage();
     models(8);
     const { user } = await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("heading", { name: "Model 0" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Model 1" })).toBeInTheDocument();
-    const more = screen.getByRole("list", { name: "More new models" });
-    expect(within(more).getAllByRole("button")).toHaveLength(4);
+    const list = await screen.findByRole("list", { name: "New models" });
+    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(4));
+    expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Model 0.*in, .*out.*14 Oct 2026/);
     expect(requests("GET", "orgs/:org/projects/:project/models/search")[0]?.query.get("current")).toBe("true");
     await user.click(screen.getByRole("button", { name: "See all 8" }));
     const dialog = await screen.findByRole("dialog", { name: "New models" });
@@ -262,7 +371,8 @@ describe("the organization overview", () => {
     expect(await within(list).findByRole("button", { name: "Checkout assistant" })).toBeInTheDocument();
     expect(within(list).getByRole("button", { name: "Support triage" })).toBeInTheDocument();
     expect(within(list).getAllByRole("button")).toHaveLength(2);
-    expect(screen.queryByRole("heading", { name: "Activity" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "14d" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/usage")).toHaveLength(0);
   });
 
@@ -317,6 +427,20 @@ describe("the organization overview", () => {
     expect(bar).not.toHaveAccessibleName(/proj_free/);
   });
 
+  it("names the two projects that cost most and adds up the rest", async () => {
+    signedIn({ projects: fourProjects });
+    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => ({
+      data: query.get("group_by") === "project" ? [990, 5, 3, 2].map((cost, i) => usageRow(fourProjects[i]!.id, { cost: String(cost) })) : [],
+    }));
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByRole("img", { name: /^Cost by project:/ })).toHaveAccessibleName(
+      /Checkout assistant \$990\.00 \(99%\).*Support triage \$5\.00.*Others \$5\.00/,
+    );
+  });
+
   it("colours each project's share of the month's cost as its tile in the sidebar, an archived project's too", async () => {
     signedIn({
       projects: [
@@ -351,7 +475,7 @@ describe("the organization overview", () => {
     expect(segments).toEqual(["var(--k-swatch-3)", "var(--k-swatch-2)", "var(--k-swatch-1)"]);
   });
 
-  it("lists provider keys by last use with the ones that need attention", async () => {
+  it("lists the provider keys that need attention first, then by last use", async () => {
     signedIn();
     usage();
     models(0);
@@ -359,7 +483,8 @@ describe("the organization overview", () => {
     const { user, router } = await renderApp(`/orgs/${ORG}`);
     const list = await screen.findByRole("list", { name: "Providers" });
     await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(4));
-    const [used, signedOut, plan, idle] = within(list).getAllByRole("button");
+    // Keys their providers turn away come first: they are what needs someone.
+    const [signedOut, plan, used, idle] = within(list).getAllByRole("button");
     expect(used).toHaveTextContent(/OpenAI.*OpenAI production.*1 h ago/);
     // A long key name gives way first: it starts from no width, so the provider's name keeps its own.
     expect(within(used as HTMLElement).getByText("OpenAI production")).toHaveClass("flex-1");
@@ -396,13 +521,16 @@ describe("the organization overview", () => {
     await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(2));
     expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Ada Okafor \(you\).*Owner/);
     expect(screen.getByText("2 members, 1 invited")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "2 members, 1 invited" })).toHaveAttribute("href", `/orgs/${ORG}/analytics/members`);
+    expect(screen.getByRole("link", { name: "2 members, 1 invited" })).toHaveAttribute(
+      "href",
+      `/orgs/${ORG}/analytics/members?from=2026-10-02&to=2026-10-15&metric=requests`,
+    );
     await user.click(within(list).getByRole("button", { name: /Grace Hopper/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/members`));
   });
 
   it("spreads the glance over three columns by its own width, not the window's, and keeps a German title whole", async () => {
-    signedIn();
+    signedIn({ projects: fourProjects });
     usage();
     models(0);
     around();
@@ -439,7 +567,7 @@ describe("the organization overview", () => {
     await renderApp(`/orgs/${ORG}`);
     await screen.findByRole("list", { name: "Projects" });
     await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/models/search")).toHaveLength(1));
-    expect(screen.queryByRole("heading", { name: "More new models" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "New models" })).not.toBeInTheDocument());
   });
 
   it("announces a release newer than the one running", async () => {
@@ -498,32 +626,31 @@ describe("the organization overview", () => {
     expect(news).not.toHaveTextContent("Faster lists.");
   });
 
-  it("cards models without a date, a context or prices, and opens the catalogue from the list and the dialog", async () => {
+  it("lists models without a name, a date or prices, and opens one in the catalogue from the list and the dialog", async () => {
     signedIn({ projects: [project({ avatar_url: "https://avatars.example/checkout.png" })] });
     usage();
     on("GET", "orgs/:org/projects/:project/models/search", {
       data: [
         searchHit({ model_id: "mystery", name: "", release_date: null, context_limit: null, input_price: null, catalogue_model_id: "cm_mystery" }),
-        searchHit({ provider: "anthropic", model_id: "claude-old", name: "claude-old", release_date: "2026-01-02" }),
-        searchHit({ provider: "anthropic", model_id: "claude-plain", name: "claude-plain", release_date: null }),
+        ...Array.from({ length: 4 }, (_, i) => searchHit({ provider: "anthropic", model_id: `claude-${i}`, name: `claude-${i}`, release_date: "2026-01-02" })),
       ],
       has_more: false,
       not_in_catalogue: 0,
-      total: 3,
+      total: 5,
     });
     const { user, router } = await renderApp(`/orgs/${ORG}`);
-    const mystery = (await screen.findByRole("heading", { name: "mystery" })).closest("article, section") as HTMLElement;
-    expect(mystery).toHaveTextContent("OpenAI");
-    expect(within(mystery).getByRole("link", { name: "Open in Checkout assistant" })).toBeInTheDocument();
-    const old = screen.getByRole("heading", { name: "claude-old" }).closest("article, section") as HTMLElement;
-    expect(within(old).getByRole("link", { name: "Add to Checkout assistant" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}/models`);
-    expect(screen.queryByText("New")).not.toBeInTheDocument();
-    const more = screen.getByRole("list", { name: "More new models" });
-    await user.click(within(more).getByRole("button", { name: /claude-plain/ }));
-    const dialog = await screen.findByRole("dialog", { name: "New models" });
-    await user.click(within(dialog).getByRole("button", { name: /claude-old/ }));
+    const list = await screen.findByRole("list", { name: "New models" });
+    await user.click(await within(list).findByRole("button", { name: /claude-0/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?provider=anthropic"));
     expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models`);
+
+    await router.navigate({ to: `/orgs/${ORG}` });
+    await user.click(await screen.findByRole("button", { name: "See all 5" }));
+    const dialog = await screen.findByRole("dialog", { name: "New models" });
+    const mystery = within(dialog).getByRole("button", { name: /mystery/ });
+    expect(mystery).not.toHaveTextContent(/ in, /);
+    await user.click(mystery);
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?provider=openai"));
   });
 
   it("links to all the projects when there are more than it lists", async () => {

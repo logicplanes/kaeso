@@ -1377,10 +1377,17 @@
   "What stands at the left of the phone bar in the wordmark's place: the same switcher or back link as `Sidebar.Brand`'s `lead`, so the place the app is in is one tap away; it fits its content, a long name ends in an ellipsis before the buttons, and a switcher's menu opens below it. Given, it takes the wordmark's place even where it shows nothing, so leave it out where the bar should keep the wordmark.": "手机顶栏左侧代替文字标志显示的内容：与 `Sidebar.Brand` 的 `lead` 相同的切换器或返回链接，让应用当前所在的位置一触即达；其宽度随内容而定，过长的名称会在按钮之前以省略号结尾，切换器的菜单在其下方打开。一旦传入，即使不显示任何内容也会占据文字标志的位置，因此在顶栏应保留文字标志的地方不要传入。",
   "Called with the code once the copy circle copied it.": "复制圆钮复制代码后以该代码调用。",
   "Columns once the dashboard is wide enough for them: two from 768px of its own width, three and twelve from 960px, four from 1024px, five from 1280px, six from 1536px. 12 for free layouts.": "仪表板宽度足够时的列数：按其自身宽度，768px 起两列，960px 起三列和十二列，1024px 起四列，1280px 起五列，1536px 起六列。自由布局用 12。",
-  "How the cells meet: `grid` joins them on one surface split by hairlines, for totals with the chart they pick; `cards` sets each apart, for lists and charts that stand alone.": "单元格如何相接：`grid` 将它们合在一个由细线分隔的表面上，用于总计及其所选的图表；`cards` 让每个单元格各自独立，用于单独成立的列表和图表。",
   "Draws the rows on a raised surface of their own, as in a settings section; inside `AppFrame.Settings` lists already do. Pass it where a short list stands alone, such as under a sign-in form's field.": "将各行绘制在自己的凸起表面上，如同设置分区；`AppFrame.Settings` 内的列表已经如此。用于短列表单独出现的地方，例如登录表单的字段下方。",
   "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.": "立即关闭会丢失用户已输入的内容时要询问的问题。设置后，按 Escape、点击关闭圆钮或点击外部都会先询问；“取消”按钮则直接关闭。",
   "Draws the filled form, which marks the selected page: the body is filled and its details are cut out. An icon without a body gets a heavier line.": "绘制填充形式，用来标示所选页面：主体填充，细节镂空。没有主体的图标使用更粗的线条。",
   "The selected page's icon, as in the sidebar.": "所选页面的图标，与侧边栏中相同。",
-  "Filled": "填充"
+  "Filled": "填充",
+  "How the cells meet: `grid` joins them on one surface split by hairlines, for totals with the chart they pick; `cards` sets each apart, for lists and charts that stand alone, and on a phone leaves the surfaces out, so they run from margin to margin.": "单元格如何相接：`grid` 将它们合在一个由细线分隔的表面上，用于总计及其所选的图表；`cards` 让每个单元格各自独立，用于单独成立的列表和图表；在手机上则去掉表面，使其从一侧边距延伸到另一侧边距。",
+  "Writes the values along the axis, such as 2.5M where `formatValue` writes 2,500,000 in the tooltip and the table.": "书写坐标轴上的数值，例如 `formatValue` 在提示和表格中写 2,500,000 时，这里写 2.5M。",
+  "Where the values stand: `beside` the plot on its right (the default), or `inside` it on their lines, for a chart as wide as a phone: the plot then takes the whole width, with a date at its end and two or three before it.": "数值的位置：`beside` 在绘图区右侧（默认），或 `inside` 在绘图区内各自的线上，用于与手机同宽的图表：此时绘图区占满整个宽度，末端有一个日期，之前还有两到三个。",
+  "Shows the chart or its table as the page says, in place of the chart's own View as table, for a page whose header holds that button.": "按页面的指示显示图表或其表格，取代图表自带的“以表格查看”，用于在标题栏放置该按钮的页面。",
+  "What stands above the title, across the cell: `MetricTabs` with `figures` over the chart they pick.": "标题上方、横跨整个单元格的内容：带 `figures` 的 `MetricTabs`，位于其所选图表之上。",
+  "Every total under its name with its change, in one row of equal columns, two by two on a phone. Put it in a `DashboardCell`'s `lead`.": "每个总计及其变化都位于其名称下方，排成一行等宽的列，在手机上两两排列。放在 `DashboardCell` 的 `lead` 中。",
+  "Shares the cell's height among the rows, up to 56px each, so a short list ends with the cells beside it; `rows` then only shapes loading and empty.": "将单元格的高度分配给各行，每行最多 56px，使短列表与旁边的单元格一同结束；此时 `rows` 只决定加载和空状态。",
+  "`percent` (the default), or `points` for a share such as an error rate: a value of -0.0003 then reads \"↓0.03 pt\", since a percentage of a percentage is misread.": "`percent`（默认），或用于错误率等占比的 `points`：值 -0.0003 显示为“↓0.03 个百分点”，因为百分比的百分比容易被误读。"
 }

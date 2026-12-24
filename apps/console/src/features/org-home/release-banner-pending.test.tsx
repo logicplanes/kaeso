@@ -34,7 +34,7 @@ const preRelease = {
 };
 
 describe("the release banner's place while its code loads", () => {
-  it("is a slim row for a release, so the activity below doesn't drop when the banner arrives", async () => {
+  it("is a slim row for a release, so the figures below doesn't drop when the banner arrives", async () => {
     overview();
     await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
@@ -58,7 +58,7 @@ describe("the release banner's place while its code loads", () => {
     window.localStorage.setItem("kaeso:release-dismissed", "40.4.2");
     overview();
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("group", { name: "Activity" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^Requests/ })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
   });
 });

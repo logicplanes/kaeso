@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
 import { atFixtureTime } from "~/test/clock";
@@ -33,7 +33,6 @@ function usage(byFrom: Record<string, UsageRow[]>, byGroup: Partial<Record<strin
 }
 
 const metric = (name: string) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
-const headline = () => document.querySelector("[data-metric-headline]");
 const cell = (title: string) => screen.getByRole("link", { name: title }).closest("section") as HTMLElement;
 
 describe("the project overview", () => {
@@ -65,27 +64,103 @@ describe("the project overview", () => {
     projectData();
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage({
-      "2026-10-02": [usageRow({ key: "2026-10-14", requests: 40, errors: 2, cost: "1.5", cache_read_tokens: 1000 })],
-      "2026-09-18": [usageRow({ key: "2026-09-20", requests: 20, errors: 2, cost: "1", cache_read_tokens: 500 })],
+      "2026-10-02": [
+        usageRow({ key: "2026-10-14", requests: 40, errors: 2, cost: "1.5", cache_read_tokens: 1000 }),
+        usageRow({ key: "2026-10-15", requests: 1, errors: 0, cost: "0.1", cache_read_tokens: 0 }),
+      ],
+      "2026-09-18": [
+        usageRow({ key: "2026-09-20", requests: 20, errors: 2, cost: "1", cache_read_tokens: 500 }),
+        usageRow({ key: "2026-10-01", requests: 500, errors: 0, cost: "9" }),
+      ],
     });
     const { user } = await renderApp(projectPath());
 
-    expect(await screen.findByRole("heading", { name: "Activity", level: 2 })).toBeInTheDocument();
-    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+    // Today still runs, so neither it nor the day it would be held against counts as a change.
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests41↑100%$/));
+    expect(metric("Requests")).toHaveAccessibleDescription("2 Oct to 14 Oct against 18 Sept to 30 Sept: whole days only, without today");
+    expect(metric("Cost")).toHaveTextContent(/^Cost\$1\.60↑50%$/);
+    // A rate changes by points, never by a percentage of a percentage.
+    expect(metric("Error rate")).toHaveTextContent(/^Error rate2 failed4\.9%↓5 pt better$/);
     expect(screen.getByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
-    expect(cell("Cache hit")).toHaveTextContent("50%");
-    await user.click(metric("Error rate"));
-    expect(headline()).toHaveTextContent(/5%.*2 requests failed/);
-    await user.click(metric("Requests"));
-    expect(screen.getByRole("link", { name: "Requests per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=30d&metric=requests`);
+    expect(cell("Cache hit")).toHaveTextContent("49%");
+    const chart = () => screen.getByRole("link", { name: "Per day, UTC" });
+    expect(chart()).toHaveAttribute("href", `${projectPath("analytics")}?from=2026-10-02&to=2026-10-15&metric=requests`);
 
     await user.click(metric("Tokens"));
-    expect(screen.getByRole("link", { name: "Tokens per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=30d&metric=tokens`);
+    expect(chart()).toHaveAttribute("href", `${projectPath("analytics")}?from=2026-10-02&to=2026-10-15&metric=tokens`);
     await user.click(metric("Requests"));
 
     await user.click(screen.getByRole("radio", { name: "7d" }));
     await waitFor(() => expect(requests("GET", USAGE).map((r) => r.query.get("from"))).toContain("2026-10-09"));
-    expect(screen.getByRole("link", { name: "Requests per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=7d&metric=requests`);
+    expect(chart()).toHaveAttribute("href", `${projectPath("analytics")}?period=7d&metric=requests`);
+    expect(screen.queryByRole("heading", { name: "Activity" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open analytics" })).not.toBeInTheDocument();
+  });
+
+  it("shows no change where there is nothing to hold the days against, and none for a rate that stayed", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({
+      "2026-10-02": [usageRow({ key: "2026-10-14", requests: 4000, errors: 40, cost: "1" })],
+      "2026-09-18": [usageRow({ key: "2026-09-20", requests: 100, errors: 1, cost: "0" })],
+    });
+    await renderApp(projectPath());
+    await waitFor(() => expect(metric("Error rate")).toHaveTextContent(/^Error rate40 failed1%$/));
+    // Forty times as much says the days before were hardly used, not how much more these are.
+    expect(metric("Requests")).toHaveTextContent(/^Requests4,000$/);
+    expect(metric("Requests")).not.toHaveAccessibleDescription();
+    expect(metric("Cost")).toHaveTextContent(/^Cost\$1\.00$/);
+  });
+
+  it("moves through the figures with the arrow keys, and shows the days as a table", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({ "2026-10-02": [usageRow({ key: "2026-10-14", requests: 40, cost: "1.5" })] });
+    const { user } = await renderApp(projectPath());
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent("40"));
+    act(() => metric("Requests").focus());
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(metric("Cost")).toHaveFocus();
+    expect(metric("Cost")).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{End}");
+    expect(metric("Error rate")).toHaveFocus();
+    await user.click(await screen.findByRole("button", { name: "View as table" }));
+    expect(await screen.findByRole("region", { name: "Error rate, table" })).toHaveTextContent("14 Oct");
+    await user.click(screen.getByRole("button", { name: "View as chart" }));
+    expect(screen.queryByRole("region", { name: "Error rate, table" })).not.toBeInTheDocument();
+  });
+
+  it("leads a new project through its first steps, one at a time", async () => {
+    const start = async (data: Parameters<typeof projectData>[0]) => {
+      signedIn();
+      projectData(data);
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      usage({});
+      return renderApp(projectPath());
+    };
+    const none = await start({ models: [], keys: [] });
+    expect(await screen.findByRole("heading", { name: "Add the first models" })).toBeInTheDocument();
+    expect(cell("Per day, UTC")).toContainElement(screen.getAllByRole("link", { name: "Add models" })[0] ?? null);
+    expect(screen.queryByRole("heading", { name: "Create an API key" })).not.toBeInTheDocument();
+    expect(await screen.findByText("No requests yet; they show here as they arrive")).toBeInTheDocument();
+    none.unmount();
+
+    const listedModels = await start({ models: [catalogueModel()], keys: [] });
+    expect(await screen.findByRole("heading", { name: "Create an API key" })).toBeInTheDocument();
+    expect(within(cell("Per day, UTC")).getByRole("link", { name: "Create key" })).toHaveAttribute("href", `${projectPath("keys")}?create=true`);
+    listedModels.unmount();
+
+    const unused = await start({ models: [catalogueModel()], keys: [apiKey({ last_used_at: null })] });
+    expect(await screen.findByRole("heading", { name: "Send the first request" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open playground" })).toHaveAttribute("href", projectPath("playground"));
+    unused.unmount();
+
+    // A project that only rests has nothing to set up.
+    await start({ models: [catalogueModel()], keys: [apiKey()] });
+    expect(await within(await waitFor(() => cell("Per day, UTC"))).findByText("No requests in this period")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Send the first request" })).not.toBeInTheDocument();
   });
 
   it("still charts the days before when the period itself had no requests", async () => {
@@ -105,8 +180,7 @@ describe("the project overview", () => {
     usage({ "2026-10-02": [usageRow({ key: "2026-10-14", requests: 40, cost: "1.5", unpriced: 2 })] });
     await renderApp(projectPath());
 
-    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
-    await waitFor(() => expect(headline()).toHaveTextContent(/\$1\.50.*2 requests unknown/));
+    await waitFor(() => expect(metric("Cost")).toHaveTextContent(/^Cost2 without a price\$1\.50$/));
   });
 
   it("loads the days again after their chart failed", async () => {
@@ -118,11 +192,11 @@ describe("the project overview", () => {
     on("GET", `${USAGE}/timeline`, { data: [] });
     const { user } = await renderApp(projectPath());
 
-    const chart = await waitFor(() => cell("Requests per day"));
+    const chart = await waitFor(() => cell("Per day, UTC"));
     expect(await within(chart).findByText("Couldn't load this chart")).toBeInTheDocument();
     fail = false;
     await user.click(within(chart).getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests40$/));
   });
 
   it("lists the latest requests with their models and keys, and opens one in the request logs", async () => {
@@ -144,7 +218,7 @@ describe("the project overview", () => {
     expect(router.state.location.pathname).toBe(projectPath("logs"));
     // It polls every few seconds, so it asks only for the rows it shows.
     const asked = requests("GET", "orgs/:org/projects/:project/logs").map((r) => r.query.get("limit"));
-    expect(asked[0]).toBe("7");
+    expect(asked[0]).toBe("5");
   });
 
   it("on a phone, gives the latest requests' models the room their keys and durations took", async () => {
@@ -231,8 +305,8 @@ describe("the project overview", () => {
     const limits = screen.getByRole("heading", { name: "Limits" }).closest("section") as HTMLElement;
     expect(screen.getAllByText("Hard limit")).toHaveLength(1);
     expect(limits).toHaveTextContent("No other project limits. Keys and members can still have their own.");
+    expect(within(limits).getByRole("link", { name: "Add limit" })).toHaveAttribute("href", `${projectPath("limits")}?add=true`);
     expect(screen.getAllByRole("link", { name: "Manage" }).map((l) => l.getAttribute("href"))).toEqual([
-      projectPath("limits"),
       projectPath("models"),
       projectPath("keys"),
       projectPath("members"),
@@ -455,7 +529,7 @@ describe("the project overview", () => {
     expect(router.state.location.searchStr).toBe("?event=evt_1");
   });
 
-  it("gives the latest requests the whole row without the right to see limits", async () => {
+  it("leaves the limits and the changes out without the right to see them", async () => {
     signedIn({ projectRights: without("limits.view", "project.audit_log.view") });
     projectData();
     usage({});

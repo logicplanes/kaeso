@@ -176,6 +176,7 @@ function ProvidersCell({ org, className }: CellProps) {
   const list = [...(keys.data ?? [])].sort(
     (a, b) => Number(!!b.auth_error) - Number(!!a.auth_error) || (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""),
   );
+  const none = keys.data?.length === 0;
   return (
     <DashboardCell
       className={className}
@@ -185,14 +186,14 @@ function ProvidersCell({ org, className }: CellProps) {
           : t("orgHome.home.providerKeysTitle", "Provider keys")
       }
       actions={
-        list.length > 0 && (
+        !none && (
           <Button size="sm" variant="quiet" href={`${orgPath(org)}/providers`}>
             {t("project.home.manage", "Manage")}
           </Button>
         )
       }
     >
-      {keys.data && list.length === 0 ? (
+      {none ? (
         <CellEmpty
           text={t("orgHome.home.noProviderKeys", "No provider key yet; Kaeso needs one to call models")}
           action={rights.has("provider_credentials.create") && { label: t("orgHome.addProviderKey", "Add provider key"), href: `${orgPath(org)}/providers` }}
@@ -238,6 +239,7 @@ function McpCell({ org, className }: CellProps) {
   const navigate = useNavigate();
   const servers = useQuery(mcpServersQuery(org));
   const list = servers.data ?? [];
+  const none = servers.data?.length === 0;
   return (
     <DashboardCell
       className={className}
@@ -247,14 +249,14 @@ function McpCell({ org, className }: CellProps) {
           : t("shell.page.mcpServers", "MCP servers")
       }
       actions={
-        list.length > 0 && (
+        !none && (
           <Button size="sm" variant="quiet" href={`${orgPath(org)}/mcp-servers`}>
             {t("project.home.manage", "Manage")}
           </Button>
         )
       }
     >
-      {servers.data && list.length === 0 ? (
+      {none ? (
         <CellEmpty
           text={t("orgHome.home.noMcp", "No MCP server yet; one gives your apps tools to call")}
           action={rights.has("mcp_servers.manage") && { label: t("orgHome.home.addMcp", "Add MCP server"), href: `${orgPath(org)}/mcp-servers?add=true` }}

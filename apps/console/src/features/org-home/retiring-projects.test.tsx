@@ -36,19 +36,19 @@ describe("the overview's retiring models", () => {
     expect(within(banner).getByText("2 more projects")).toBeInTheDocument();
   });
 
-  it("is above the activity from the page's first frame, however late its list arrives", async () => {
+  it("is above the figures from the page's first frame, however late its list arrives", async () => {
     signedIn();
     let answer: (value: unknown) => void = () => undefined;
     const late = new Promise((resolve) => (answer = resolve));
     on("GET", "orgs/:org/deprecations", () => late);
     const drawn = renderApp(`/orgs/${ORG}`);
     await waitFor(() => expect(requests("GET", "orgs/:org/deprecations")).toHaveLength(1));
-    expect(screen.queryByRole("heading", { name: "Activity" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     answer({ data: [{ project_id: "proj_support", name: "Support bot", models: 2, retired: 0, next_shutdown_on: "2026-11-05" }] });
     await drawn;
-    const activity = await screen.findByRole("heading", { name: "Activity" });
+    const figures = await screen.findByRole("tab", { name: /^Requests/ });
     const banner = screen.getByText("1 project uses retiring models");
-    expect(banner.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banner.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("stays away while no project uses one", async () => {

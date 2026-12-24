@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Avatar, Button, CellInset, DashboardCell, ModelLabel, RankList, StatusCode, Text, type RankItem } from "@logicplanes/kaeso-ui";
-import { formatDuration, formatPercent, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { formatDuration, formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { LogView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
@@ -71,7 +71,7 @@ function ModelsCell({ org, project, home, className }: CellProps) {
   const sorted = (models.data ?? [])
     .map((model) => {
       const row = rows.get(`${model.provider}/${model.model_id}`);
-      return { model, row, amount: row ? m.rank(row) : 0 };
+      return { model, amount: row ? m.rank(row) : 0 };
     })
     .sort((a, b) => b.amount - a.amount || a.model.model_id.localeCompare(b.model.model_id));
   return (
@@ -100,7 +100,7 @@ function ModelsCell({ org, project, home, className }: CellProps) {
           loading={models.isPending || usage.isPending}
           error={models.isError}
           onRetry={models.refetch}
-          items={sorted.slice(0, ROWS).map(({ model, row, amount }) => ({
+          items={sorted.slice(0, ROWS).map(({ model, amount }) => ({
             id: `${model.provider}/${model.model_id}`,
             label: (
               <ModelLabel
@@ -111,9 +111,7 @@ function ModelsCell({ org, project, home, className }: CellProps) {
                 {...(model.effective.display_name && model.effective.display_name !== model.model_id ? { name: model.effective.display_name } : {})}
               />
             ),
-            ...(usage.data
-              ? { share: amount, value: home.metric === "errors" ? formatPercent(row?.requests ? row.errors / row.requests : 0) : formatShare(amount / all) }
-              : {}),
+            ...(usage.data ? { share: amount, value: home.metric === "errors" ? formatNumber(amount) : formatShare(amount / all) } : {}),
           }))}
           rows={ROWS}
           onOpen={(id) => void navigate({ href: `${base}/models?provider=${encodeURIComponent(id.slice(0, id.indexOf("/")))}` })}
@@ -129,6 +127,7 @@ function KeysCell({ org, project, home, className }: CellProps) {
   const base = projectPath(org, project);
   const keys = useQuery(allKeysQuery(org, project));
   const list = [...(keys.data ?? [])].sort((a, b) => (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""));
+  const none = keys.data?.length === 0;
   return (
     <DashboardCell
       className={className}
@@ -139,14 +138,14 @@ function KeysCell({ org, project, home, className }: CellProps) {
       }
       href={home.link({ view: "keys", metric: home.metric })}
       actions={
-        list.length > 0 && (
+        !none && (
           <Button size="sm" variant="quiet" href={`${base}/keys`}>
             {t("project.home.manage", "Manage")}
           </Button>
         )
       }
     >
-      {keys.data && list.length === 0 ? (
+      {none ? (
         <CellEmpty
           text={t("project.home.noKeysHint", "No API key yet; apps send one with every request")}
           action={
@@ -222,12 +221,13 @@ function LimitsCell({ org, project, className }: CellProps) {
   const limits = useQuery(limitsQuery(org, project, { level: "project" }));
   const above = rights.has("costs.view") ? monthSpendBudget(limits.data) : undefined;
   const list = (limits.data ?? []).filter((l) => l !== above);
+  const none = !!limits.data && list.length === 0;
   return (
     <DashboardCell
       className={className}
       title={t("project.overview.limits", "Limits")}
       actions={
-        (list.length > 0 || !rights.has("limits.manage")) && (
+        !(none && rights.has("limits.manage")) && (
           <Button size="sm" variant="quiet" href={`${base}/limits`}>
             {t("project.home.manage", "Manage")}
           </Button>
@@ -236,7 +236,7 @@ function LimitsCell({ org, project, className }: CellProps) {
     >
       {limits.isPending ? (
         <RankList aria-label={t("project.overview.limits", "Limits")} items={[]} loading rows={2} />
-      ) : !limits.isError && list.length === 0 ? (
+      ) : none ? (
         <CellEmpty
           text={
             above

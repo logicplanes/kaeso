@@ -222,6 +222,7 @@ function FigureCell({
 /** What the month costs so far and how much the cache saves, beside the page's main list. */
 export function HomeFigures({ home, layout, monthExtra }: { home: Home; layout: FiguresLayout; monthExtra?: ReactNode }) {
   const { month, money, today, monthDays } = home;
+  const below = usePhone() ? undefined : layout.below;
   const spent = totals(monthDays.flatMap((d) => (d.row ? [d.row] : []))).cost ?? "0";
   const ahead = month.data ? forecast(month.data, home.monthFrom, today) : undefined;
   const hit = cacheHit(home.rows);
@@ -249,7 +250,7 @@ export function HomeFigures({ home, layout, monthExtra }: { home: Home; layout: 
               : undefined
           }
           state={month.isPending ? "loading" : month.isLoadingError ? "failed" : "ready"}
-          below={layout.below}
+          below={below}
           trend={{
             label: t("kaeso.home.spendTrend", "Spend so far in {month}, day by day", { month: name }),
             color: METRICS.cost.color,
@@ -275,7 +276,7 @@ export function HomeFigures({ home, layout, monthExtra }: { home: Home; layout: 
             : t("kaeso.home.cacheRead", "{tokens} read from cache", { tokens: formatTokens(cached) })
         }
         state={home.now.isPending ? "loading" : home.now.isLoadingError ? "failed" : "ready"}
-        below={layout.below}
+        below={below}
         trend={{
           label: t("kaeso.home.perDay", "{metric} per day", { metric: METRICS.cache.label() }),
           color: METRICS.cache.color,
