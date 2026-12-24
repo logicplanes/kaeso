@@ -29,6 +29,7 @@ import { fieldError } from "~/api/field-error";
 import type { SourceCreated, SourceKindView } from "~/api/generated/types";
 import { serviceAccountsQuery } from "~/api/queries/members";
 import { sourcesQuery } from "~/api/queries/sources";
+import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -226,7 +227,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
             <SecretReveal
               secret={created.key}
               name={created.source.name}
-              baseUrl={window.location.origin}
+              baseUrl={instanceOrigin()}
               snippets={setupSnippets({
                 kind: created.source.kind,
                 ingestUrl: created.source.ingest_url,

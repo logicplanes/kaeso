@@ -67,6 +67,7 @@ The managed stacks on AWS and Google Cloud are not one click: you choose a regio
 | --- | --- | --- |
 | `KAESO_GATEWAY_UPSTREAM` | Required | The gateway's host and port, such as `kaeso-gateway:8080`; it gets the gateway's paths |
 | `KAESO_CONSOLE_UPSTREAM` | Required | The console's host and port, such as `kaeso-console:3000`; it gets every other path |
+| `KAESO_API_URL`, `KAESO_PUBLIC_URL` | Empty | The gateway's own values, when the model API has [a hostname of its own](../domains-and-tls.md#separate-hostname-for-the-model-api); the edge then serves nothing else there |
 | `KAESO_EDGE_TRUSTED_PROXIES` | `private_ranges` | The networks of the proxies in front of the edge, separated by spaces, such as `private_ranges 192.0.2.0/24`; `private_ranges` covers the private IPv4 and IPv6 ranges. From any other address, the edge takes that address as the client's |
 | `KAESO_EDGE_CLIENT_IP_HEADERS` | `X-Forwarded-For` | One or more headers with the client's address, separated by spaces, read on requests from those networks; the edge uses the first one a request has |
 

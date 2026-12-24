@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Button, ClientButton, CodeBlock, Dialog, Text, type ClientMark } from "@logicplanes/kaeso-ui";
+import { instanceOrigin } from "~/auth/addresses";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 
-export const mcpUrl = (): string => `${window.location.origin}/mcp`;
+export const mcpUrl = (): string => `${instanceOrigin()}/mcp`;
 
 const VSCODE_CONFIG = ".vscode/mcp.json";
 const CLIENTS: readonly ClientMark[] = ["claude", "cursor", "github-copilot"];
@@ -18,7 +19,7 @@ const claudeLink = (): string =>
 const vscodeLink = (): string => `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "kaeso", type: "http", url: mcpUrl() }))}`;
 
 function Steps({ client }: { client: ClientMark }) {
-  const origin = window.location.origin;
+  const origin = instanceOrigin();
   if (client === "claude")
     return (
       <div className="flex flex-col gap-12">

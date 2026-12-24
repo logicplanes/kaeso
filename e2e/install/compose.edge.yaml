@@ -17,6 +17,8 @@ services:
       PORT: "8080"
       KAESO_GATEWAY_UPSTREAM: gateway:8080
       KAESO_CONSOLE_UPSTREAM: console:3000
+      KAESO_PUBLIC_URL: http://localhost:${KAESO_TEST_PORT}
+      KAESO_API_URL: http://api.localhost:${KAESO_TEST_PORT}
       KAESO_EDGE_TRUSTED_PROXIES: ${KAESO_TEST_EDGE_TRUSTED_PROXIES:-198.51.100.0/24}
     ports:
       - "127.0.0.1:${KAESO_TEST_PORT}:8080"
@@ -36,6 +38,7 @@ services:
     image: ${KAESO_TEST_GATEWAY_IMAGE}
     environment:
       KAESO_PUBLIC_URL: http://localhost:${KAESO_TEST_PORT}
+      KAESO_API_URL: http://api.localhost:${KAESO_TEST_PORT}
       KAESO_MAIL_TRANSPORT: log
       KAESO_SMTP_FROM: Kaeso <kaeso@example.com>
       KAESO_KPMR_SYNC: "false"

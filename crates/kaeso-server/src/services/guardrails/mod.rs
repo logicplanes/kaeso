@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
+use kaeso_core::masking::Restorer;
 use kaeso_crypto::{CryptoError, ExposeSecret, SecretBox, SecretString};
 use kaeso_kpp::{ErrorKind, GenerateRequest, KppError, Request, Response};
 use kaeso_store::StoreError;
@@ -332,14 +333,6 @@ pub struct Context {
     pub request_bytes: usize,
 }
 
-/// What built-in rules leave for later steps of a request: the values its log masks and the
-/// placeholders its reply gets back.
-#[derive(Clone, Debug, Default)]
-pub struct Masks {
-    pub logged: Vec<(String, String)>,
-    pub restorer: Option<kaeso_core::masking::Restorer>,
-}
-
 /// A guardrail's answer, or why there is none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Answer {
@@ -532,7 +525,8 @@ async fn apply_rules(
     scanner: &Arc<kaeso_core::masking::Scanner>,
     req: &mut Request,
     runs: &mut Vec<Run>,
-    masks: &mut Masks,
+    masks: &mut rules::LogMasks,
+    restorer: &mut Option<Restorer>,
     bytes: usize,
 ) -> Step {
     let started = Instant::now();
@@ -557,18 +551,18 @@ async fn apply_rules(
         metrics::counter!(crate::metrics::MASKED_VALUES, "detector" => detector.clone(), "action" => action.as_str())
             .increment(u64::from(n));
     }
-    masks.logged.extend(masked.logged.iter().cloned());
-    if let Some(r) = &masked.restorer {
-        masks
-            .restorer
-            .get_or_insert_with(kaeso_core::masking::Restorer::default)
-            .extend(r);
+    masks.add(masked.logged, masked.too_many);
+    if let Some(r) = masked.restorer {
+        match restorer {
+            Some(all) => all.extend(&r),
+            none => *none = Some(r),
+        }
     }
     let run = Run {
         guardrail: g.id,
         name: g.name.clone(),
         phase: Phase::Request,
-        action: if masked.blocked.is_some() {
+        action: if masked.blocked.is_some() || masked.too_many {
             Action::Block
         } else if masked.changed {
             Action::Replace
@@ -583,14 +577,16 @@ async fn apply_rules(
     };
     record(&run);
     runs.push(run);
-    match masked.blocked {
-        Some(kind) => Step::Stop(blocked(
-            &g.name,
-            Phase::Request,
-            contract::message(Some(&rules::what(&kind))),
-        )),
-        None => Step::Pass,
-    }
+    let why = match masked.blocked {
+        Some(kind) => rules::what(&kind),
+        None if masked.too_many => rules::too_many(),
+        None => return Step::Pass,
+    };
+    Step::Stop(blocked(
+        &g.name,
+        Phase::Request,
+        contract::message(Some(&why)),
+    ))
 }
 
 fn asked<'a>(ctx: &'a Context, id: &'a str, phase: Phase, messages: Vec<Said>) -> Asked<'a> {
@@ -613,14 +609,17 @@ fn asked<'a>(ctx: &'a Context, id: &'a str, phase: Phase, messages: Vec<Said>) -
 }
 
 /// Runs a project's request-phase guardrails in order on a request, applying replacements.
-/// The first block, or a failure of a guardrail that blocks on errors, ends the check.
+/// The first block, or a failure of a guardrail that blocks on errors, ends the check. What the
+/// log masks is in `masks` as soon as a rule found it, so it is there for a request whose app
+/// leaves while a later guardrail is asked; `restorer` puts placeholders in the reply back.
 pub async fn check_request(
     state: &AppState,
     armed: &Armed,
     ctx: &Context,
     g: &mut Request,
     runs: &mut Vec<Run>,
-    masks: &mut Masks,
+    masks: &mut rules::LogMasks,
+    restorer: &mut Option<Restorer>,
 ) -> Result<(), KppError> {
     let id = format!("{}.request", ctx.request_id);
     for guardrail in armed.0.iter().filter(|x| x.request) {
@@ -632,6 +631,7 @@ pub async fn check_request(
                     g,
                     runs,
                     masks,
+                    restorer,
                     ctx.request_bytes,
                 ))
                 .await

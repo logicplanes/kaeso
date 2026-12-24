@@ -4,7 +4,7 @@ description: Serve Kaeso on your domain with a certificate, or behind a proxy yo
 order: 5
 ---
 
-An install answers on one domain. Caddy gets the certificate, sends the APIs and the MCP server with its sign-in to the gateway, and sends every other path to the console.
+An install answers on one domain, unless you give the model API [a hostname of its own](#separate-hostname-for-the-model-api). Caddy gets the certificate, sends the APIs and the MCP server with its sign-in to the gateway, and sends every other path to the console.
 
 ## Set the domain
 
@@ -14,7 +14,7 @@ Set the domain in `.env` before the first start:
 KAESO_DOMAIN=kaeso.example.com
 ```
 
-The public URL is `https://` and the domain. Setup links, emails and the console's code samples use it.
+The public URL is `https://` and the domain. Setup links and emails use it, and so do the console's code samples while the model API has no hostname of its own.
 
 Because the console and the APIs share one origin, there is no cross-origin traffic to set up. Only web apps on other origins that call the model API from a browser need [`KAESO_CORS_ALLOWED_ORIGINS`](configuration.md#browser-apps).
 
@@ -110,6 +110,106 @@ networks:
 Join your proxy's container to `kaeso-proxy` at a fixed address, such as `172.30.84.2`, set `KAESO_TRUSTED_PROXIES=172.30.84.2` in `.env`, and route to `kaeso-gateway:8080` and `kaeso-console:3000`. The aliases matter because Compose makes every service name a DNS name on each network it joins. On a network that other stacks share, `gateway` could reach another stack's container.
 
 The updater keeps the gateway and the console on `kaeso-proxy` with the names and aliases they have there, but joins no network that no service of Kaeso is on yet ([what the updater may do](upgrades.md#what-the-updater-may-do)). After you add a network, run `docker compose up -d --wait` once yourself.
+
+## Separate hostname for the model API
+
+One hostname serves people and apps by default. Give the model API its own when the two need different access rules, such as an identity-aware proxy in front of the console: SDKs and coding tools can't sign in to one. Set its address beside the domain:
+
+```bash title=".env"
+KAESO_DOMAIN=kaeso.example.com
+KAESO_API_URL=https://llm.example.com
+```
+
+`KAESO_API_URL` is a bare origin like the public URL, on another hostname. The gateway then decides by the hostname in a request's `Host`:
+
+| Hostname | `/v1/`, `/v1beta/` and `/v2/` | Every other path |
+| --- | --- | --- |
+| `llm.example.com` | Served | 404 |
+| `kaeso.example.com` | Served, until you turn it off | Served |
+| Any other, such as a service name or an IP address | Served | Served |
+
+The console's code samples, [`kaeso setup`](../cli/setup.md) and the `results_url` of a Message Batch name the new address. Everything else stays at the public URL: sign-in, emails, `kaeso login`, the Platform API, the MCP server, provisioning and what sources report.
+
+> [!WARNING]
+> The gateway goes by the hostname a request names. A proxy that puts another name into `Host` turns this check off; the proxy's own rules then have to keep the paths apart.
+
+### With the bundled Caddy
+
+1. Point the DNS record of `llm.example.com` at the server.
+2. Add `KAESO_API_URL` to `.env`, and leave its hostname out of `KAESO_DOMAIN`.
+3. Run `docker compose up -d --wait`.
+
+Caddy gets a certificate of its own for the hostname and serves the three paths there. `curl https://llm.example.com/` then answers with 404 and "This address serves only the model API."
+
+### With the Helm chart
+
+`apiUrl` adds a second Ingress, and a second HTTPRoute when you use one, for the three paths:
+
+```yaml title="values.yaml"
+publicUrl: https://kaeso.example.com
+apiUrl: https://llm.example.com
+ingress:
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: https://access.example.com/oauth2/auth
+  api:
+    tls:
+      secretName: llm-example-com-tls
+```
+
+The second Ingress takes none of `ingress.annotations`, so rules that keep people out of the console never reach your apps; its own go under `ingress.api.annotations`. Without `ingress.api.tls.secretName`, its certificate is in the Secret `<release>-api-tls`.
+
+### With your own proxy
+
+Route the new hostname's three paths to the gateway and refuse the rest, such as with nginx on the server:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  "" "";
+}
+
+server {
+  listen 443 ssl;
+  server_name llm.example.com;
+  client_max_body_size 64m;
+
+  location ~ ^/(v1|v1beta|v2)(/|$) {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+  }
+
+  location / {
+    return 404;
+  }
+}
+```
+
+Then put the identity-aware proxy in front of `kaeso.example.com` alone. These callers have no browser to sign in with, so let the ones you use through; Kaeso checks their own credentials:
+
+| Path | Who calls it |
+| --- | --- |
+| `/platform/` | The `kaeso` command, platform keys and provisioning |
+| `/mcp`, `/mcp/`, `/oauth/` and `/.well-known/oauth-` | Agents and MCP clients |
+| `/ingest/` | Coding tools that report to a source |
+
+Let nothing but the identity-aware proxy reach the console's hostname, with a tunnel or a firewall. Whoever reaches your server directly can put that hostname into a request themselves.
+
+The [platform templates](platforms/index.md#settings-of-the-edge) that run `kaeso-edge` need `KAESO_API_URL` and `KAESO_PUBLIC_URL` on the edge too, and the new hostname as a second domain of the edge. Without them, the edge shows the console's pages at that hostname.
+
+### Move your apps
+
+1. Set `KAESO_API_URL` and start Kaeso again. Both addresses serve the model API now.
+2. Run `kaeso setup` again on every machine that has coding tools. It moves each tool to the new address and keeps its key.
+3. Change the base URL in your other apps to `https://llm.example.com/v1`, or to `https://llm.example.com` for the Anthropic and Gemini SDKs.
+4. Set `KAESO_PUBLIC_URL_SERVES_API=false` in `.env`, or `publicUrlServesApi: false` in the chart's values, and start Kaeso again.
+
+An app you missed then gets an error with status 421 that names the new address, in the format of the API it called.
 
 ## Search engines
 
