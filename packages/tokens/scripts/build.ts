@@ -200,6 +200,8 @@ theme.push(
   `  --container-banner: ${t.width.banner}px;`,
   `  --container-kv: ${t.width.kv}px;`,
   `  --container-settings-row: ${t.width.settingsRow}px;`,
+  `  --container-settings-wide: ${t.width.settingsWide}px;`,
+  `  --container-settings-split: ${t.width.settingsSplit}px;`,
   `  --container-chart-legend: ${t.width.chartLegend}px;`,
   `  --container-cell-sm: ${t.width.cellSm}px;`,
   `  --container-cell-md: ${t.width.cellMd}px;`,

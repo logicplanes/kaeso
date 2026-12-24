@@ -85,6 +85,7 @@ export function GroupsPanel({
         </div>
       </FilterRow>
       <List
+        density="comfortable"
         aria-label={t("org.groups.title", "Groups")}
         items={items}
         loading={groups.isPending}

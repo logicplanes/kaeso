@@ -422,12 +422,12 @@ export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, 
 
 const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings({ title, description, actions, className, children, ...props }, ref) {
   return (
-    <Body ref={ref} className="relative">
+    <Body ref={ref} className="@container relative">
       <MenuButton className="absolute top-10 left-gutter z-10" />
-      <div className={cn("w-full px-gutter pt-16 pb-96 lg:mx-auto lg:max-w-settings lg:pt-64", className)} {...props}>
-        <header className="flex flex-wrap items-start justify-between gap-x-16 gap-y-8 pb-24 rule-b">
-          <h1 className="min-w-0 text-title-lg font-semibold text-fg text-balance sm:flex-1">{title}</h1>
-          {actions && <div className="order-last flex min-h-32 shrink-0 items-center gap-8 sm:order-none sm:ml-auto">{actions}</div>}
+      <div className={cn("settings-column w-full px-gutter pt-16 pb-96 lg:pt-64", className)} {...props}>
+        <header className="flex flex-wrap items-start gap-x-16 gap-y-8 pb-24 rule-b">
+          <h1 className="min-w-0 grow text-title-lg font-semibold text-fg text-balance sm:flex-1">{title}</h1>
+          {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
           {description && <p className="basis-full text-body-lg font-regular text-fg-secondary">{description}</p>}
         </header>
         <div className="mt-8">
