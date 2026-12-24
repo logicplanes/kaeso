@@ -140,6 +140,8 @@ Ein Projekt kann mehrere Schlüssel eines Anbieters nutzen, etwa Konten, deren R
 
 Die Liste zeigt zu jedem Schlüssel seinen Namen, die letzten vier Zeichen, die Projekte, die ihn nutzen, wer ihn hinzugefügt hat und wann er zuletzt genutzt wurde. Ein Konto zeigt statt der letzten vier Zeichen seine E-Mail-Adresse und sein Produkt, etwa **ChatGPT** oder **Grok**; ein Grok-Konto ist zusätzlich als **Experimentell** markiert. Das Menü eines Schlüssels hat diese Aktionen:
 
+Mit den Rechten, Nutzung und Kosten der Organisation zu sehen, zeigt die Liste auch, was jeder Schlüssel in den letzten 30 Tagen gekostet hat.
+
 - **Schlüssel testen.** Fragt den Anbieter, ob er den Schlüssel annimmt, indem es seine Modellliste damit liest: Es meldet, dass der Anbieter den Schlüssel annimmt und wie viele Modelle er dafür führt, oder zeigt die Ablehnung des Anbieters. Nichts wird abgerechnet. Ein Anbieter, der dort, wo der Schlüssel ihn aufruft, keine Modelle führt, etwa Amazon Bedrock, kann es nicht sagen; nur eine Modellanfrage bestätigt den Schlüssel.
 - **Ersetzen.** Nimmt ein neues Secret für denselben Schlüssel an, etwa nachdem Sie ihn beim Anbieter rotiert haben; bei einem Dienstkonto-Schlüssel eine neue JSON-Schlüsseldatei.
 - **Erneut anmelden.** Für ein Konto: meldet dasselbe Konto erneut an, etwa nachdem es **Abgemeldet** oder **Kein API-Zugang** zeigt, und beendet seine vorherige Sitzung bei OpenAI oder xAI.

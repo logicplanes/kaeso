@@ -13,6 +13,8 @@ Finden Sie jede Anfrage, die ein Projekt bedient hat, sehen Sie, was sie gekoste
 
 Öffnen Sie die Seite **Anfrageprotokolle** eines Projekts. Sie listet Anfragen, die neuesten zuerst, aus der letzten Stunde, den letzten 24 Stunden, 7 Tagen oder 30 Tagen oder einem selbst gewählten Zeitraum.
 
+Mit dem Recht, die Nutzung zu sehen, zeigt ein Diagramm über der Liste, wann wie viele dieser Anfragen kamen. Wählen Sie die Zahl der fehlgeschlagenen, um nur diese aufzulisten. Das Diagramm ist ausgeblendet, solange ein Filter gesetzt ist, nach dem es nicht zählen kann.
+
 ![Die Seite Anfrageprotokolle eines Projekts, eine Tabelle der Anfragen mit Zeit, Modell, Status, Token, Kosten und Dauer](images/request-logs.webp "Anfrageprotokolle: eine Zeile pro Anfrage, die neueste zuerst.")
 
 - **Filter hinzufügen** grenzt die Liste nach Schlüssel, Mitglied, Modell, dem Modell- oder Aliasnamen, den die App sendete (auch einem, den es nicht mehr gibt), Anbieter, Alias, App- und Anbieterformat, Endpunkt, Status, Ergebnis (**Fehlgeschlagen** oder **Erfolgreich**), Fehlerart, Streaming, Quelle (die API, der Playground, die Aufrufe eines [Evals](evals.md) als **Eval**, **Beobachtet**, die Anfragen, die [Quellen](../sources/index.md) gemeldet haben, oder **Route**, die Entscheidungsanfragen, die der Klassifizierungsschritt einer Route sendete), **Gemeldet von** (eine Quelle), **Routen-Label** (das Label, das ein [Klassifizierungsschritt](../concepts/alias-routes.md#klassifizierung) vergab, oder **Sonst**), der Antwort des [Antwort-Caches](response-cache.md), einer Dauer ab **Langsamer als** und Kosten ab einem Betrag ein.
