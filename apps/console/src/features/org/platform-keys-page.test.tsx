@@ -393,6 +393,7 @@ describe("creating a platform key", () => {
     expect((await notifications().findAllByText("That name is taken.")).length).toBeGreaterThan(0);
     expect(screen.getByRole("dialog", { name: "Create platform key" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name: "Close without saving" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create platform key" })).not.toBeInTheDocument());
   });
 });

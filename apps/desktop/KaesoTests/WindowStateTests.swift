@@ -198,9 +198,9 @@ final class WindowStateTests: XCTestCase {
     }
 
     // The button draws into a bitmap of its own at twice its size, so every display gives the same pixels; its most opaque
-    // pixel is the symbol's ink where the stroke covers it whole.
+    // pixel is the icon's ink where the stroke covers it whole.
     private func drawnInk(enabled: Bool, inFront: Bool, in appearance: NSAppearance) -> NSColor {
-        let button = TitlebarButton(symbol: "chevron.left", label: String(localized: "Back"), shortcut: "⌘[", target: nil, action: #selector(MainWindowController.goBack(_:)))
+        let button = TitlebarButton(icon: .chevronLeft18, label: String(localized: "Back"), shortcut: "⌘[", target: nil, action: #selector(MainWindowController.goBack(_:)))
         button.isInFront = { _ in inFront }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80), styleMask: [.borderless], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false

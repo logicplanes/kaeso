@@ -14,6 +14,7 @@ import { useProjectPages } from "./project-pages";
 import { readRecent, type RecentIcons } from "./recent";
 import { useViewAs } from "~/auth/view-as";
 import { useShellParams } from "./params";
+import { useSidebarMenus } from "./sidebar-menus-load";
 
 const RECENT_ICON: RecentIcons = {
   key: icons.key,
@@ -36,8 +37,15 @@ export function BackToApp({ org }: { org: string | undefined }) {
 
 export function PlaceLead({ settings }: { settings: boolean }) {
   const org = useShellOrg();
+  const menus = useSidebarMenus();
   if (settings) return <BackToApp org={org} />;
-  return org ? <OrgSwitcher org={org} /> : null;
+  if (!org) return null;
+  return (
+    <>
+      <OrgSwitcher org={org} />
+      {menus && <menus.PhoneProject />}
+    </>
+  );
 }
 
 export function AppSidebar() {

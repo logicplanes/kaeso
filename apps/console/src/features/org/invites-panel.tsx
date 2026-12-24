@@ -158,6 +158,7 @@ export function InvitesPanel({ org }: { org: string }) {
         }
       />
       <List
+        density="comfortable"
         aria-label={t("org.invites.title", "Invitations")}
         items={items}
         selectable={!all && canRevoke}

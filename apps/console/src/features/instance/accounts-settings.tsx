@@ -5,6 +5,7 @@ import type { AccountCreation, OrgCreation, SettingsView, SettingsUpdate } from 
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 
 const accountOptions = (): { value: AccountCreation; label: string; description: string }[] => [
   {
@@ -112,7 +113,7 @@ export function AccountsSettings({ settings }: { settings: SettingsView }) {
           title={t("instance.accountCreation", "Account creation")}
           description={t("instance.accountCreationHint", "Invited people can always create their account.")}
           control={
-            <div className="w-240">
+            <div className="w-full sm:w-240">
               <Select
                 aria-label={t("instance.accountCreation", "Account creation")}
                 size="sm"
@@ -140,7 +141,7 @@ export function AccountsSettings({ settings }: { settings: SettingsView }) {
           title={t("instance.orgCreation", "Organization creation")}
           description={t("instance.orgCreationHint", "Instance admins can always create organizations.")}
           control={
-            <div className="w-240">
+            <div className="w-full sm:w-240">
               <Select
                 aria-label={t("instance.orgCreation", "Organization creation")}
                 size="sm"
@@ -184,6 +185,7 @@ function DomainsDialog({
   const adding = pending !== null;
   const onSave = (allowed_domains: string[]) => save.mutate({ ...pending, allowed_domains });
   const [domains, setDomains] = useState(current);
+  const unsaved = useEdited(domains);
   const reason = domains.some((d) => !looksLikeDomain(d))
     ? t("instance.removeNonDomains", "Remove the entries that aren't domains")
     : required && domains.length === 0
@@ -196,6 +198,7 @@ function DomainsDialog({
       busy={save.isPending}
       open={open}
       onOpenChange={onOpenChange}
+      unsaved={unsaved}
       size="sm"
       title={adding ? t("instance.allowDomainsTitle", "Allow email domains") : t("instance.allowedDomains", "Allowed domains")}
       description={t("instance.domainsHint", "People with an address on these domains qualify; *.example.com covers its subdomains.")}

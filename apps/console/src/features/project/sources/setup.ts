@@ -271,3 +271,10 @@ const SNIPPETS: Record<SourceKindView, (t: SetupTarget) => CodeTab[]> = {
 export function setupSnippets(target: SetupTarget): CodeTab[] {
   return SNIPPETS[target.kind](target);
 }
+
+export function sourceKeyQuestion() {
+  return {
+    title: t("kaeso.createKey.copied", "Did you copy the key?"),
+    description: t("project.sources.copiedHint", "It can't be shown again; without it, give the source a new key."),
+  };
+}

@@ -13,6 +13,7 @@ import { useSession } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { agentDates, agentLabel } from "~/format/agent";
 import { t } from "~/i18n";
+import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
@@ -96,7 +97,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
     invalidates: AGENTS,
     onSuccess: async () => {
       toast(t("account.agentRevoked", "Agent revoked"));
-      await navigate({ to: "/settings/account/agents" });
+      await leaveUnsaved(() => navigate({ to: "/settings/account/agents" }));
     },
   });
 
@@ -106,6 +107,11 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
     : name.trim() === agent.name
       ? t("account.noChange", "No change to save")
       : undefined;
+  const stored = rights.isSuccess && JSON.stringify(toGrant(rights.variables)) === JSON.stringify(toGrant(draft));
+  // A right the address asked for is filled in, not entered.
+  const entered = JSON.stringify(toGrant(draft)) !== JSON.stringify(toGrant(requested?.draft ?? saved));
+  const renamed = name.trim() !== agent.name && details.data?.name !== name.trim();
+  const unsaved = useUnsaved((changedRights && entered && !stored) || renamed);
   const unchanged = changedRights ? {} : { disabledReason: t("account.noChange", "No change to save") };
   const saveRights = () => {
     const sensitive = gainedSensitive(cat, saved, draft);
@@ -124,6 +130,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
         </Button>
       }
     >
+      {unsaved.confirm}
       {requested && (
         <Banner
           tone={requested.held ? "info" : "warning"}
@@ -145,7 +152,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
             description={t("account.agentNameHint", "Shown in your agent list and the audit log.")}
             control={
               <div className="flex min-w-0 items-start gap-8">
-                <div className="w-240 min-w-0">
+                <div className="w-full min-w-0 sm:w-240">
                   <Input
                     aria-label={t("common.name", "Name")}
                     size="sm"

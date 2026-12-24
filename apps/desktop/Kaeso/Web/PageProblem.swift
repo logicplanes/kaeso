@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 enum PageProblem: Equatable, Sendable {
     case offline
@@ -73,16 +73,16 @@ enum PageProblem: Equatable, Sendable {
         }
     }
 
-    var symbol: String {
+    var icon: ImageResource {
         switch self {
-        case .offline: "wifi.slash"
-        case .hostNotFound: "questionmark.circle"
-        case .unreachable, .timedOut: "network.slash"
-        case .gateway: "server.rack"
-        case .certificate, .secureConnection: "lock.trianglebadge.exclamationmark"
-        case .restrictedPort: "nosign"
-        case .crashed: "exclamationmark.triangle"
-        case .other: "exclamationmark.circle"
+        case .offline: .offline24
+        case .hostNotFound: .help24
+        case .unreachable, .timedOut: .unreachable24
+        case .gateway: .instance24
+        case .certificate, .secureConnection: .insecure24
+        case .restrictedPort: .blocked24
+        case .crashed: .warning24
+        case .other: .error24
         }
     }
 

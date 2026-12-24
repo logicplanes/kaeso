@@ -222,7 +222,7 @@ final class SelectorModel: ObservableObject {
         }
     }
 
-    var problemSymbol: String {
-        if case .unreachable = problem { "exclamationmark.triangle" } else { "questionmark.circle" }
+    var problemIcon: ImageResource {
+        if case .unreachable = problem { .warning16 } else { .help16 }
     }
 }

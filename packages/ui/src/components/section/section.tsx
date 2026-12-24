@@ -6,7 +6,10 @@ import { SectionHeader } from "./section-header.js";
 export const KAESO_SECTION_VARIANTS = {
   spacing: {
     default: { classes: "mt-48 first:mt-0", description: "48px between sections (default)" },
-    settings: { classes: "mt-48 first:mt-40", description: "A section of a settings page: 40px under the header, 48px between sections" },
+    settings: {
+      classes: "mt-48 first:mt-40",
+      description: "A section of a settings page: 40px under the header, 48px between sections, its heading beside its rows where the page is wide enough",
+    },
     none: { classes: "", description: "No outer spacing" },
   },
 } as const;
@@ -27,10 +30,12 @@ export const Section = forwardRef<HTMLElement, SectionProps>(function Section(
   { title, description, actions, rule, spacing = "default", children, className },
   ref,
 ) {
+  const headed = !!(title || actions);
+  const beside = headed && spacing === "settings";
   return (
-    <section ref={ref} className={cn(KAESO_SECTION_VARIANTS.spacing[spacing].classes, className)}>
-      {(title || actions) && <SectionHeader title={title} description={description} actions={actions} rule={rule} />}
-      {children}
+    <section ref={ref} className={cn(KAESO_SECTION_VARIANTS.spacing[spacing].classes, beside && "section-beside", className)}>
+      {headed && <SectionHeader title={title} description={description} actions={actions} rule={rule} />}
+      {beside ? <div className="min-w-0">{children}</div> : children}
     </section>
   );
 });
