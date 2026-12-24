@@ -407,13 +407,14 @@ Jobs that need `packages/tokens` and `packages/ui` built restore the build from 
 
 When an end-to-end shard fails, the job **End-to-end console report** or **End-to-end showcase report** merges the shards' results into one HTML report, the artifact `playwright-console` or `playwright-showcase`.
 
-Six workflows run on a schedule:
+Seven workflows run on a schedule:
 
 - **Fuzz** runs each night, as described in [fuzzing](#fuzzing).
 - **Arm Macs** runs each night, and on a push to `dev` that changes the app for Mac or the `kaeso` command: the app's tests, and the command built, installed and upgraded on a Mac with an Apple processor.
 - **Stability** runs each night and on every push to `prod`: the whole [stability suite](#stability-suite), the scenarios that take minutes included.
 - **Gateway trial** runs each night, and on pull requests that change the recording or how the images are built: it builds the gateway with a [recorded profile](releasing.md#the-gateways-profile) as a release does, on amd64 and arm64, and publishes nothing. It fails when that gateway copies more than 16 KiB at once for each request, which `scripts/benchmark/count-copies.sh` counts: a request's futures are built in their boxes, and only the finished program shows whether they are.
 - **Audits** runs every hour: `cargo deny check` for the workspace and KPP, and the OSV scan of **Advisories** for every lockfile. A new advisory against a dependency on `dev` fails a run within the hour it is published, about when GitHub's Dependabot alerts list it, even when nothing changes.
+- **Pinned tools** runs every Monday, never on a pull request. It fails when a tool that Dependabot can't read has a newer release that is at least seven days old, and names each place that pins it: downloads such as Helm, `cargo install --version`, `tool: name@version`, the Swift packages of the app for Mac, Node.js and pnpm. `node scripts/pinned-tools.mjs` does the same locally with `gh` signed in. A tool left behind on purpose is listed in the script's `HELD` with the reason and a date. A pin the script can't read also fails its tests.
 - **Scorecard** runs every Tuesday and after every push to `dev`. The [OpenSSF Scorecard](https://scorecard.dev) checks the repository's security practices, such as pinned actions, token permissions and branch protection. It publishes the score and shows its findings under **Security › Code scanning**.
 
 **Unstarted jobs** runs when a CI, Arm Macs or Release run has failed. GitHub ends a job that no machine took within about 15 minutes, mostly one for an arm64 Mac, as cancelled, and the run fails with it. When that is the only thing wrong with a run, and no newer run of its branch exists, the workflow starts those jobs again, up to six times. A run with any other failure, or one that someone cancelled, stays as it is. In a release, the jobs of a protected environment wait for your approval again, and the workflow waits three and a half hours in all.
