@@ -107,7 +107,8 @@ describe("what readers type", () => {
     expect(terms("How do I reset my password?")).toEqual(["reset", "password"]);
     expect(terms("how to")).toEqual(["how", "to"]);
     expect(terms("Wie ändere ich mein Passwort?", "de")).toEqual(["ändere", "passwort"]);
-    expect(terms("如何重置密码？", "zh-CN")).toEqual(["重置密码"]);
+    expect(terms("kaeso limit")).toEqual(["kaeso", "limit"]);
+    expect(terms("how to update kaeso")).toEqual(["update"]);
     expect(paths(search(pages, "how do I reset my password?").headings)[0]).toBe("/console/account#change-your-password");
   });
 
@@ -115,6 +116,7 @@ describe("what readers type", () => {
     const zh = [entry("/zh-CN/console/account", "账户", "您的个人资料。", [section("更改密码", "输入新密码。")]), entry("/zh-CN/limits", "限额", "限制支出。")];
     expect(paths(search(zh, "忘记密码", "zh-CN").headings)).toEqual(["/zh-CN/console/account#更改密码"]);
     expect(paths(search(zh, "账户更改", "zh-CN").headings)).toEqual(["/zh-CN/console/account#更改密码"]);
+    expect(paths(search(zh, "如何更改密码？", "zh-CN").headings)).toEqual(["/zh-CN/console/account#更改密码"]);
   });
 
   it("falls back to the pages and headings that hold the most of a longer query", () => {

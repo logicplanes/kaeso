@@ -44,7 +44,8 @@ function stem(word: string): string {
   return word;
 }
 
-// What a query asks for, each word once; the words that only make it a question are left out while others remain.
+// What a query asks for, each word once; the words that only make it a question are left out while others remain. At its
+// start, "kaeso" may be the command ("kaeso limit").
 export function terms(query: string, locale: Locale = "en"): string[] {
   const { empty } = SEARCH_WORDS[locale];
   const typed = query
@@ -52,15 +53,24 @@ export function terms(query: string, locale: Locale = "en"): string[] {
     .replace(/[?？!！。，]/g, " ")
     .split(/\s+/)
     .filter(Boolean);
-  const asked = typed.map((w) => (CJK.test(w) ? [...empty].reduce((left, e) => left.replaceAll(e, ""), w) : empty.has(w) ? "" : w)).filter(Boolean);
+  const asked = typed.filter((w, i) => !empty.has(w) || (w === "kaeso" && i === 0));
   return [...new Set((asked.length ? asked : typed).map(stem))];
 }
 
-// The words the pages use for one a reader typed: "uninstall" also finds "Remove Kaeso".
+// Chinese sets no spaces, so there the empty words are cut out of a phrase, once the phrase itself has found too little:
+// "应用的密钥" is a heading as it stands.
+function bare(word: string, locale: Locale): string {
+  if (!CJK.test(word)) return word;
+  const left = [...SEARCH_WORDS[locale].empty].filter((e) => CJK.test(e)).reduce((text, e) => text.replaceAll(e, ""), word);
+  return left || word;
+}
+
+// The words the pages use for one a reader typed: "uninstall" also finds "Remove Kaeso". A key that ends in * stands for
+// every word that starts with it.
 function others(t: string, locale: Locale): string[] {
   return Object.entries(SEARCH_WORDS[locale].also).flatMap(([typed, words]) => {
     if (CJK.test(typed)) return t.includes(typed) ? words.map((w) => t.replace(typed, w)) : [];
-    return t.startsWith(typed) ? [...words] : [];
+    return (typed.endsWith("*") ? t.startsWith(typed.slice(0, -1)) : t === stem(typed)) ? [...words] : [];
   });
 }
 
@@ -177,13 +187,20 @@ function rank(entries: SearchEntry[], query: string, ts: Term[], match: (text: s
 const pairs = (t: Term): Term[] =>
   CJK.test(t.word) && t.word.length > 2 ? Array.from({ length: t.word.length - 1 }, (_, i) => ({ word: t.word.slice(i, i + 2), also: [] })) : [t];
 
+const texts = new WeakMap<SearchEntry[], string[]>();
+function lowered(entries: SearchEntry[]): string[] {
+  let hays = texts.get(entries);
+  if (!hays) texts.set(entries, (hays = entries.map((e) => everything(e).toLowerCase())));
+  return hays;
+}
+
 // When no page holds every word, the ones that hold the most, a rare word counting for more than a common one.
 function closest(entries: SearchEntry[], asked: Term[]): Found {
   const ts = asked.flatMap(pairs);
   const pages: Hit[] = [];
   const headings: Hit[] = [];
   if (ts.length < 2) return { pages, headings, text: [] };
-  const hays = entries.map((e) => everything(e).toLowerCase());
+  const hays = lowered(entries);
   const weights = ts.map((t) => {
     const n = hays.filter((hay) => found(hay, t)).length;
     return n > 0 ? Math.log(1 + entries.length / n) : 0;
@@ -244,10 +261,16 @@ function sectionHit(kind: "heading" | "text", e: SearchEntry, s: SearchSection, 
 // nothing found, the same again allowing one typo in each longer word of titles and headings. When that leaves the
 // reader with next to nothing, the pages and headings closest to what was asked follow.
 export function search(entries: SearchEntry[], query: string, locale: Locale = "en"): Results {
-  const ts = terms(query, locale).map((word): Term => ({ word, also: others(word, locale) }));
-  const size = (r: Found) => r.pages.length + r.headings.length + r.text.length;
+  const known = (words: string[]) => words.map((word): Term => ({ word, also: others(word, locale) }));
+  const guides = (rounds: Found[]) => rounds.flatMap((r) => [...r.pages, ...r.headings, ...r.text]).filter((h) => !CONTRIBUTORS.test(h.path)).length;
+  const words = terms(query, locale);
+  const ts = known(words);
   const exact = rank(entries, query, ts, holds, false);
-  const first = size(exact) ? exact : rank(entries, query, ts, roughly, true);
-  const guides = [...first.pages, ...first.headings, ...first.text].filter((h) => !CONTRIBUTORS.test(h.path));
-  return shown(guides.length < FEW ? [first, closest(entries, ts)] : [first], ts);
+  const rounds = [exact.pages.length || exact.headings.length || exact.text.length ? exact : rank(entries, query, ts, roughly, true)];
+  if (guides(rounds) >= FEW) return shown(rounds, ts);
+  const shorter = [...new Set(words.map((w) => bare(w, locale)))];
+  if (shorter.join(" ") === words.join(" ")) return shown([...rounds, closest(entries, ts)], ts);
+  const cut = known(shorter);
+  rounds.push(rank(entries, shorter.join(" "), cut, holds, false));
+  return shown(guides(rounds) < FEW ? [...rounds, closest(entries, cut)] : rounds, [...ts, ...cut]);
 }

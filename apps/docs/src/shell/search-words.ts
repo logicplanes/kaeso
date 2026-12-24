@@ -3,7 +3,7 @@ import type { Locale } from "~/i18n/locales";
 export interface SearchWords {
   // Words of a question that say nothing about what is asked: "how do I …".
   empty: ReadonlySet<string>;
-  // What readers type, by how the word starts, and the words the pages use for it.
+  // What readers type and the words the pages use for it; a * at the end stands for any ending.
   also: Readonly<Record<string, readonly string[]>>;
 }
 
@@ -23,16 +23,15 @@ export const SEARCH_WORDS: Readonly<Record<Locale, SearchWords>> = {
       login: ["sign-in", "sign in"],
       logout: ["sign out"],
       mfa: ["two-factor"],
-      migrat: ["move"],
+      "migrat*": ["move"],
       pii: ["personal data"],
       reset: ["change"],
       spend: ["budget"],
       spending: ["budget"],
       ssl: ["tls"],
       sso: ["single sign-on"],
-      switch: ["move"],
       uninstall: ["remove"],
-      updat: ["upgrade"],
+      "updat*": ["upgrade"],
       user: ["member"],
       vision: ["image"],
     },
@@ -45,25 +44,25 @@ export const SEARCH_WORDS: Readonly<Record<Locale, SearchWords>> = {
     ),
     also: {
       "2fa": ["zwei-faktor"],
-      aktualisier: ["upgrade", "update"],
+      "aktualisier*": ["upgrade", "update"],
       ausgabenlimit: ["budget"],
-      ausweich: ["fallback"],
+      "ausweich*": ["fallback"],
       benutzer: ["mitglied"],
-      deinstallier: ["entfern"],
-      einlogg: ["anmeld"],
+      "deinstallier*": ["entfern"],
+      "einlogg*": ["anmeld"],
       hauptschlüssel: ["master-key"],
       kennwort: ["passwort"],
       login: ["anmeld"],
-      lokal: ["selbst betrieben"],
-      migrier: ["umsteigen"],
+      "lokal*": ["selbst betrieben"],
+      "migrier*": ["umsteigen"],
       nutzer: ["mitglied"],
       sicherung: ["backup"],
       ssl: ["tls"],
       sso: ["single sign-on"],
       update: ["upgrade"],
       vergessen: ["ändern", "zurücksetzen"],
-      wechsel: ["umsteigen"],
       zurück: ["ändern"],
+      zurücksetzen: ["ändern"],
       zwischenspeicher: ["cache"],
     },
   },

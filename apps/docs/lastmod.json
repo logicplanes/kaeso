@@ -571,7 +571,7 @@
   "/zh-CN/kpmr/sync": { "hash": "XdzPRoYZrc4ruQlenG4XMT", "date": "2026-12-21", "since": "0.10.3" },
   "/zh-CN/self-hosting": { "hash": "3-dx4DpzxQZgBUJhSEBw-Z", "date": "2026-12-08", "since": "0.7.9" },
   "/zh-CN/self-hosting/backups": { "hash": "sNIvctjOkhRg0SVomVwSqm", "date": "2026-12-07", "since": "0.7.9" },
-  "/zh-CN/self-hosting/configuration": { "hash": "mXfYxbPr1aAu6BPwHEhwg4", "date": "2026-12-24", "since": "0.10.7" },
+  "/zh-CN/self-hosting/configuration": { "hash": "D9XS9_Kko-xEmkq1Fq0taF", "date": "2026-12-24", "since": "0.10.7" },
   "/zh-CN/self-hosting/domains-and-tls": { "hash": "6id28EcXi6vgclPFDKktQO", "date": "2026-12-23", "since": "0.10.7" },
   "/zh-CN/self-hosting/email": { "hash": "21COKd0G2XEK2WE1lL2LBb", "date": "2026-12-08", "since": "0.7.9" },
   "/zh-CN/self-hosting/feedback": { "hash": "t6IUakxv0htenspVN0bR1w", "date": "2026-12-24", "since": "0.10.7" },

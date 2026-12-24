@@ -24,6 +24,9 @@ const ASKED: Record<Locale, [query: string, address: string][]> = {
     ["streaming", "/api/model-api#streaming"],
     ["api key", "/console/api-keys"],
     ["budget", "/console/limits-and-budgets"],
+    ["kaeso limit", "/cli/reference#kaeso-limit"],
+    ["kaeso key", "/cli/reference#kaeso-key"],
+    ["switch project", "/console/organizations-and-projects"],
   ],
   de: [
     ["aktualisieren", "/de/self-hosting/upgrades"],
@@ -35,6 +38,7 @@ const ASKED: Record<Locale, [query: string, address: string][]> = {
     ["zwischenspeicher", "/de/console/response-cache"],
     ["sicherung", "/de/self-hosting/backups"],
     ["deinstallieren", "/de/self-hosting/installation"],
+    ["wechselkurs", "/de/self-hosting/configuration#wechselkurse"],
     ["ausweichmodell", "/de/concepts/alias-routes#fallbacks"],
   ],
   "zh-CN": [
@@ -46,10 +50,23 @@ const ASKED: Record<Locale, [query: string, address: string][]> = {
     ["邀请用户", "/zh-CN/console/members-and-roles"],
     ["卸载", "/zh-CN/self-hosting/installation"],
     ["备份", "/zh-CN/self-hosting/backups"],
+    ["应用的密钥", "/zh-CN/api/automation#轮换应用的密钥"],
+    ["存储的回复", "/zh-CN/console/organizations-and-projects#存储的回复"],
   ],
 };
 
 describe("the search over the real pages", () => {
+  it("finds every guide's headings by their own words", () => {
+    for (const [locale, site] of Object.entries(sites) as [Locale, (typeof sites)[Locale]][]) {
+      const lost = site.search
+        .filter((e) => !/(^|\/)development(\/|$)/.test(e.path))
+        .flatMap((e) => e.sections.filter((s) => s.label && s.level === 2).map((s) => ({ path: e.path, label: s.label })))
+        .filter(({ label }, i) => i % 5 === 0 && label)
+        .filter(({ label }) => !search(site.search, label, locale).headings.some((h) => h.label === label));
+      expect(lost.map((l) => `${l.path}: ${l.label}`)).toEqual([]);
+    }
+  });
+
   for (const [locale, asked] of Object.entries(ASKED) as [Locale, [string, string][]][])
     it.each(asked)(`finds what "%s" is after (${locale})`, (query, address) => {
       const found = search(sites[locale].search, query, locale);
