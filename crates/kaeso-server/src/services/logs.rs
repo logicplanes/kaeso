@@ -23,7 +23,7 @@ use uuid::Uuid;
 use crate::model_api::hooks::{Outcome, Sink};
 use crate::services::feedback::Scored;
 use crate::services::log_media::{self, Keep};
-use crate::services::log_parts;
+use crate::services::log_parts::{self, Cuts};
 use crate::state::AppState;
 
 const WRITE_RETRY_WAIT: Duration = Duration::from_secs(2);
@@ -1197,7 +1197,7 @@ const MEDIA_REPLY_FORMAT: u8 = 2;
 struct Content {
     body: Option<Bytes>,
     body_logged: Option<Keep>,
-    split: Option<log_parts::Split>,
+    cuts: Cuts,
     history: &'static [&'static str],
     reply: Option<Response>,
     media_reply: Option<Reply>,
@@ -1217,13 +1217,15 @@ impl Content {
         let mut keep = self.keep;
         // A body written for the log while it was decoded is taken as it is, with the allowance
         // it left; only one that kept media the log now leaves out is read again.
-        let body = self.body.map(|text| match (self.body_logged, self.split) {
-            (Some(left), split) if left.keeps_media() == keep.keeps_media() => {
+        let body = self.body.map(|text| match (self.body_logged, self.cuts) {
+            (Some(left), cuts) if left.keeps_media() == keep.keeps_media() => {
                 keep = left;
-                match split {
-                    Some(_) => log_parts::Read { text, split },
-                    None => log_parts::read(text, self.history, None),
-                }
+                let split = match cuts {
+                    Cuts::Unread => return log_parts::read(text, self.history, None),
+                    Cuts::Whole => None,
+                    Cuts::Parts(split) => Some(split),
+                };
+                log_parts::Read { text, split }
             }
             _ => log_parts::read(text, self.history, Some(&mut keep)),
         });
@@ -1250,17 +1252,12 @@ impl Content {
 }
 
 // Leaving media out reads the whole body, so a large one is read off the request's thread.
-async fn logged_content(
-    o: &Outcome,
-    body: Option<Bytes>,
-    split: Option<log_parts::Split>,
-    keep: Keep,
-) -> Written {
+async fn logged_content(o: &Outcome, body: Option<Bytes>, cuts: Cuts, keep: Keep) -> Written {
     let request_id = o.request_id;
     let size = body
         .as_ref()
         .filter(|_| {
-            split.is_none()
+            matches!(cuts, Cuts::Unread)
                 || !o
                     .request_logged
                     .is_some_and(|left| left.keeps_media() == keep.keeps_media())
@@ -1274,7 +1271,7 @@ async fn logged_content(
     let content = Content {
         body,
         body_logged: o.request_logged,
-        split,
+        cuts,
         history: log_parts::history_keys(o.ingress),
         reply: o.reply.clone(),
         media_reply: o.media_reply.clone(),
@@ -1325,17 +1322,12 @@ async fn member_groups(state: &AppState, org: Uuid, user: Uuid) -> Vec<String> {
 }
 
 pub async fn record(state: &AppState, o: &Outcome) {
-    record_with(state, o, o.request_body.clone(), o.request_split.clone()).await;
+    record_with(state, o, o.request_body.clone(), o.request_cuts.clone()).await;
 }
 
 // The body is passed on its own so the finished request's log can take it: a body kept whole
 // becomes the logged text without a copy.
-async fn record_with(
-    state: &AppState,
-    o: &Outcome,
-    body: Option<Bytes>,
-    split: Option<log_parts::Split>,
-) {
+async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>, cuts: Cuts) {
     let Some(caller) = &o.caller else { return };
     if !state.request_logs() {
         return;
@@ -1369,7 +1361,7 @@ async fn record_with(
         body: request_body,
         mut reply,
     } = if content {
-        logged_content(o, body, split, keep).await
+        logged_content(o, body, cuts, keep).await
     } else {
         Default::default()
     };
@@ -1839,8 +1831,8 @@ async fn finished(
     crate::services::agent_protection::observe(state, &mut outcome).await;
     crate::services::otel::record(state, &outcome).await;
     let body = outcome.request_body.take();
-    let split = outcome.request_split.take();
-    record_with(state, &outcome, body, split).await;
+    let cuts = std::mem::take(&mut outcome.request_cuts);
+    record_with(state, &outcome, body, cuts).await;
 }
 
 // The entries a shorter retention keeps were written with the old one's expiry; they take the
@@ -2001,6 +1993,36 @@ mod tests {
             (51..=100).collect::<Vec<_>>()
         );
         assert!(buffer.is_empty());
+    }
+
+    #[test]
+    fn a_body_read_while_it_was_decoded_is_not_read_again() {
+        let long = format!(r#"{{"messages":[{{"content":"{}"}}]}}"#, "x".repeat(600));
+        let logged = |left: Option<Keep>, cuts: Cuts| {
+            let content = Content {
+                body: Some(Bytes::from(long.clone())),
+                body_logged: left,
+                cuts,
+                history: &["messages"],
+                reply: None,
+                media_reply: None,
+                logged_reply: None,
+                keep: Keep::nothing(),
+                request_id: RequestId::new(),
+            };
+            content.logged().body.unwrap()
+        };
+        let early = Some(Keep::nothing());
+        // Said to have no parts, the body would only show some if it were read.
+        assert!(logged(early, Cuts::from(None)).split.is_none());
+        let split = logged(None, Cuts::Unread).split.unwrap();
+        let mut other = split.clone();
+        other.skeleton = "as it was read".to_owned();
+        let taken = logged(early, Cuts::from(Some(other.clone())));
+        assert_eq!(taken.split, Some(other));
+        // Masked since, or kept with media the log now leaves out, it is.
+        assert_eq!(logged(early, Cuts::Unread).split.as_ref(), Some(&split));
+        assert_eq!(logged(Some(Keep::media()), Cuts::Whole).split, Some(split));
     }
 
     const PROJECT: Uuid = Uuid::from_u128(1);

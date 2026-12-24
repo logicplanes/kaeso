@@ -297,7 +297,7 @@ pub struct Outcome {
     /// request was decoded; `None` when the record still writes it.
     pub request_logged: Option<crate::services::log_media::Keep>,
     /// The parts `request_body` was cut into at the same time.
-    pub request_split: Option<crate::services::log_parts::Split>,
+    pub request_cuts: crate::services::log_parts::Cuts,
     pub reply: Option<Response>,
     pub cancelled: bool,
     pub stream_progress: Option<StreamProgress>,

@@ -33,6 +33,23 @@ pub struct Split {
     pub(crate) parts: Vec<(Hash, Range<usize>)>,
 }
 
+/// What is known of the parts of a body the log keeps.
+#[derive(Clone, Debug, Default)]
+pub enum Cuts {
+    /// Nobody has looked for them.
+    #[default]
+    Unread,
+    /// It has none to cut, so it stays whole.
+    Whole,
+    Parts(Split),
+}
+
+impl From<Option<Split>> for Cuts {
+    fn from(split: Option<Split>) -> Self {
+        split.map_or(Cuts::Whole, Cuts::Parts)
+    }
+}
+
 pub(crate) fn hash(bytes: &str) -> Hash {
     let digest = kaeso_crypto::sha256(bytes.as_bytes());
     let mut out = [0u8; 16];
@@ -216,8 +233,9 @@ fn split(body: &str, elements: Vec<(Range<usize>, Option<Hash>)>) -> Option<Spli
 }
 
 // Where the values under `keys` are in a JSON object, an array's elements one by one, leaving out
-// what is shorter than `least`. Only what serde_json reads whole is sure to be cut where it ends. `None` for text that is no object
-// and for a key serde_json can't read, such as half of a surrogate pair.
+// what is shorter than `least`. Only what serde_json reads whole is sure to be cut where it ends.
+// `None` for text that is no object and for a key serde_json can't read, such as half of a
+// surrogate pair.
 fn history(json: &str, keys: &[&str], least: usize) -> Option<Vec<Range<usize>>> {
     let text = json.as_bytes();
     let mut at = after_whitespace(text, 0);
@@ -657,12 +675,17 @@ mod tests {
     // rest is JSON, then its history.
     fn plainly(body: &str, keys: &[&str], keep: &mut Keep) -> (String, Option<Split>) {
         let text = log_media::into_text(log_media::shared_body(Bytes::from(body.to_owned()), keep));
-        let cuts = Some(&text)
+        let split = plain_split(&text, keys);
+        (text, split)
+    }
+
+    fn plain_split(text: &str, keys: &[&str]) -> Option<Split> {
+        let cuts = Some(text)
             .filter(|t| t.len() >= MIN_PART_BYTES && !parts::mentions_placeholders(t))
             .filter(|t| serde_json::from_str::<IgnoredAny>(t).is_ok())
             .and_then(|t| history(t, keys, MIN_PART_BYTES))
             .filter(|cuts| !cuts.is_empty() && !keys.is_empty());
-        let split = cuts.map(|cuts| {
+        cuts.map(|cuts| {
             let (mut skeleton, mut from) = (String::new(), 0);
             let mut distinct: Vec<(Hash, Range<usize>)> = Vec::new();
             for cut in &cuts {
@@ -680,8 +703,7 @@ mod tests {
                 placeholders: u32::try_from(cuts.len()).unwrap(),
                 parts: distinct,
             }
-        });
-        (text, split)
+        })
     }
 
     // The first reading knows no part, the second all it can.
@@ -831,6 +853,17 @@ mod tests {
             "]".repeat(200)
         );
         reads_as_plainly(&deep, &KEYS);
+        assert!(kept(&deep, &KEYS).is_some());
+        for levels in [100, 124, 125, 126, 127, 128, 129, 140] {
+            let nested = format!("{}{}", "[".repeat(levels), "]".repeat(levels));
+            for deep in [
+                format!(r#"{{"messages":[{{"text":"{big}","a":{nested}}}]}}"#),
+                format!(r#"{{"messages":[{}],"a":{nested}}}"#, text(&big)),
+            ] {
+                reads_as_plainly(&deep, &KEYS);
+                assert_eq!(kept(&deep, &KEYS), plain_split(&deep, &KEYS), "{levels}");
+            }
+        }
     }
 
     #[test]

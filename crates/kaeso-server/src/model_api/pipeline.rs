@@ -334,7 +334,7 @@ impl Recording {
                 match logging.await.and_then(|logged| logged) {
                     Ok((read, left)) => {
                         o.request_body = Some(read.text);
-                        o.request_split = read.split;
+                        o.request_cuts = read.split.into();
                         o.request_logged = Some(left);
                     }
                     Err(e) => {
@@ -484,7 +484,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         upstream_request_id: None,
         request_body: None,
         request_logged: None,
-        request_split: None,
+        request_cuts: log_parts::Cuts::Unread,
         reply: None,
         cancelled: false,
         stream_progress: None,

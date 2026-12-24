@@ -358,7 +358,7 @@ pub async fn mask_logged(o: &mut Outcome) {
         fallbacks: std::mem::take(&mut o.fallbacks),
     };
     // Masked, the body's parts are others.
-    o.request_split = None;
+    o.request_cuts = crate::services::log_parts::Cuts::Unread;
     let streamed = o.media_reply_logged.take();
     let LogMasks::Values(values) = masks else {
         // It was refused before it reached a provider, and the refusal names no value.
