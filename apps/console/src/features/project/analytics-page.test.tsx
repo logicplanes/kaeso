@@ -854,7 +854,8 @@ describe("AnalyticsPage", () => {
     });
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    expect(await screen.findByRole("tab", { name: /Cost.*€2\.95/ })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
+    await waitFor(() => expect(document.querySelector("[data-metric-headline]")).toHaveTextContent(/€2\.95/));
     expect(screen.getByText("In EUR at each day's ECB rate; the latest is of 13 Nov 2026.")).toBeInTheDocument();
     const table = await breakdown();
     await waitFor(() => expect(within(table).getByText("€1.15")).toBeInTheDocument());
@@ -880,7 +881,8 @@ describe("AnalyticsPage", () => {
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
     expect(await screen.findByText("In GBP at each day's ECB rate; before 5 Oct 2026 at the rate of 13 Nov 2026.")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Cost.*£0\.94/ })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
+    await waitFor(() => expect(document.querySelector("[data-metric-headline]")).toHaveTextContent(/£0\.94/));
   });
 
   it("shows plain dollars without a note about rates in an organization that counts in US dollars", async () => {
@@ -889,7 +891,8 @@ describe("AnalyticsPage", () => {
     usage({ day: [usageRow({ cost: "1.25" })] });
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    expect(await screen.findByRole("tab", { name: /Cost.*\$1\.25/ })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
+    await waitFor(() => expect(document.querySelector("[data-metric-headline]")).toHaveTextContent(/\$1\.25/));
     expect(screen.queryByText(/ECB rate/)).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Currency" })).not.toBeInTheDocument();
   });
@@ -937,8 +940,8 @@ describe("the analytics views", () => {
     const table = await screen.findByRole("grid", { name: "Models in the period" });
     await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
     expect(bodyRows(table)[0]).toHaveTextContent(/Claude Sonnet 4\.5.*30.*↑50%.*75%.*10%/);
-    expect(screen.getByRole("list", { name: "Grew the most" })).toHaveTextContent(/Claude Sonnet 4\.5.*↑50%.*\+10/);
-    expect(screen.getByRole("list", { name: "Shrank the most" })).toHaveTextContent(/gpt-5\.4-mini.*↓50%.*−10/);
+    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/Claude Sonnet 4\.5.*↑50%.*\+10/);
+    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/gpt-5\.4-mini.*↓50%.*−10/);
 
     await user.click(bodyRows(table)[1] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));

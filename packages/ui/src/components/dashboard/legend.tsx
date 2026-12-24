@@ -17,16 +17,7 @@ export const Legend = forwardRef<HTMLUListElement, { items: LegendEntry[] }>(fun
       {items.map((i) => (
         <li key={i.id} className="flex items-center gap-8 text-small text-fg-secondary">
           <svg aria-hidden width="16" height="2" className="shrink-0 overflow-visible">
-            <line
-              x1="0"
-              x2="16"
-              y1="1"
-              y2="1"
-              stroke={i.color}
-              strokeWidth={i.dashed ? 1.5 : 2}
-              strokeDasharray={i.dashed ? "3 3" : undefined}
-              strokeLinecap="round"
-            />
+            <line x1="0" x2="16" y1="1" y2="1" stroke={i.color} strokeWidth={2} strokeDasharray={i.dashed ? "0.1 4.9" : undefined} strokeLinecap="round" />
           </svg>
           <span>{i.label}</span>
           {i.value !== undefined && (

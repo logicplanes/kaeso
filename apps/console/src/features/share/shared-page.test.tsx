@@ -61,7 +61,8 @@ describe("a shared link's page", () => {
     expect(screen.getByText("Live")).toBeInTheDocument();
     expect(screen.getByText(/^Northwind Labs · Checkout assistant · 13 Oct 2026 to 14 Oct 2026$/)).toBeInTheDocument();
     const tiles = screen.getByRole("tablist", { name: "Metric to chart" });
-    expect(within(tiles).getByRole("tab", { name: /Requests\s*200/ })).toBeInTheDocument();
+    expect(within(tiles).getByRole("tab", { name: "Requests" })).toBeInTheDocument();
+    expect(document.querySelector("[data-metric-headline]")).toHaveTextContent("200");
     expect(within(tiles).queryByRole("tab", { name: /Cost/ })).not.toBeInTheDocument();
     expect(screen.getByText("Member 1")).toBeInTheDocument();
     expect(screen.getByText("Ada Okafor")).toBeInTheDocument();
@@ -150,7 +151,8 @@ describe("a shared link's page", () => {
     );
     await renderApp(`/share/${TOKEN}`);
 
-    expect(await screen.findByRole("tab", { name: /Cost.*€12\.10/ })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Cost", selected: true })).toBeInTheDocument();
+    expect(document.querySelector("[data-metric-headline]")).toHaveTextContent("€12.10");
     expect(document.body).not.toHaveTextContent("$");
   });
 

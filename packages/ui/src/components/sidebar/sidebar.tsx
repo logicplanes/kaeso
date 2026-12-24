@@ -59,7 +59,7 @@ export const KAESO_SIDEBAR_VARIANTS = {
       classes: "text-fg-secondary hover:bg-fill-2 hover:text-fg active:bg-fill-3",
       description: "A navigation item: a quiet rounded row that darkens and fills under the pointer",
     },
-    active: { classes: "bg-fill-3 text-fg", description: "The current page, a filled row" },
+    active: { classes: "bg-raised text-fg shadow-xs forced-line", description: "The current page, a raised plate on the frame" },
   },
   caption: {
     secondary: { classes: "text-fg-secondary", description: "A quiet second line under the switcher's label (default)" },
@@ -897,7 +897,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
             {label}
           </div>
         )}
-        <ul className="flex flex-col gap-2">{children}</ul>
+        <ul className="flex flex-col gap-1">{children}</ul>
       </div>
     );
   }
@@ -913,7 +913,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
         <DisclosureChevron />
       </Collapsible.Trigger>
       <Collapsible.Panel className="collapse-motion">
-        <ul className="flex flex-col gap-2 pt-2">{children}</ul>
+        <ul className="flex flex-col gap-1 pt-2">{children}</ul>
       </Collapsible.Panel>
     </Collapsible.Root>
   );

@@ -46,6 +46,7 @@ function usage(path: string, now: Rows, before: Rows = {}, from = "2026-10-01"):
 
 const cell = (title: string | RegExp) => screen.getByRole("heading", { name: title }).closest("section") as HTMLElement;
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
+const headline = () => document.querySelector("[data-metric-headline]") as HTMLElement;
 const view = async (name: string) => fireEvent.click(await screen.findByRole("tab", { name }));
 
 const THIS_PERIOD: Rows = {
@@ -86,7 +87,7 @@ describe("the analytics control room", () => {
     usage(USAGE, { day: [usageRow({ key: "2026-10-13", requests: 40 })] });
     on("GET", `${USAGE}/timeline`, { data: [] });
     await renderApp(projectPath(`analytics?${PERIOD}`));
-    await waitFor(() => expect(tab(/^Requests/)).toHaveTextContent(/40/));
+    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
     expect(within(screen.getByRole("tablist", { name: "Metric to chart" })).getAllByRole("tab")).toHaveLength(4);
     expect(screen.queryByRole("tab", { name: /^Tool calls/ })).not.toBeInTheDocument();
   });
@@ -149,8 +150,7 @@ describe("the analytics control room", () => {
     const { user, router } = await renderApp(projectPath(`analytics?${PERIOD}`));
 
     expect(await screen.findByRole("heading", { name: "Requests per day, UTC" })).toBeInTheDocument();
-    await waitFor(() => expect(tab(/^Requests/)).toHaveTextContent(/^Requests40↑100%vs\. prior 14 days$/));
-    expect(tab(/^Error rate/)).toHaveTextContent(/10%↑100% worsevs\. prior 14 days/);
+    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
     expect(requests("GET", `${USAGE}/timeline`).map((r) => r.query.get("step"))).toEqual(expect.arrayContaining(["hour"]));
     const chart = cell("Requests per day, UTC");
     expect(chart).toHaveTextContent("3 per day on average; highest 40, 13 Oct");
@@ -186,7 +186,7 @@ describe("the analytics control room", () => {
     await user.click(tab(/^Cost(?! and)/));
     expect(await screen.findByRole("heading", { name: "Models by cost" })).toBeInTheDocument();
     expect(cell("Models by cost")).toHaveTextContent(/Claude Sonnet 4\.5.*75%.*\$1\.50/);
-    expect(tab(/^Cost(?! and)/)).not.toHaveTextContent(/better|worse/);
+    expect(headline()).toHaveTextContent(/^\$2\.00$/);
 
     await user.click(tab(/^Error rate/));
     expect(await screen.findByRole("heading", { name: "Error rate per day, UTC" })).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe("the analytics control room", () => {
 
     await user.click(within(cell("Models by tool calls")).getByRole("button", { name: /gpt-5\.4-mini/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-    expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&from=2026-10-01&to=2026-10-14&utc=true");
+    expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&from=2026-10-01&to=2026-10-14&utc=true");
   });
 
   it("names a model by the project's name for it, else by KPMR's, else by its id", async () => {
@@ -252,7 +252,8 @@ describe("the analytics control room", () => {
     on("GET", `${USAGE}/timeline`, () => ({ data: [bucket("2026-10-13T09:00:00Z")] }));
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    await waitFor(() => expect(tab(/^Cost(?! and)/)).toHaveTextContent(/\$2\.00.*3 requests unknown/));
+    await view("Cost");
+    await waitFor(() => expect(headline()).toHaveTextContent(/\$2\.00.*3 requests unknown/));
     await view("Cost and efficiency");
     expect(await waitFor(() => cell("Cost by model"))).toHaveTextContent("3 requests without a price aren't included.");
   });
@@ -277,7 +278,7 @@ describe("the analytics control room", () => {
     await router.navigate({ href: projectPath(`analytics?${PERIOD}`) });
     await user.click(await screen.findByRole("tab", { name: "Keys" }));
     expect(await screen.findByRole("heading", { name: "Share of requests" })).toBeInTheDocument();
-    expect(cell("Share of requests")).toHaveTextContent("Claude Code, Ada's laptop (source)56%Playground33%A source11%");
+    expect(cell("Share of requests")).toHaveTextContent(/Claude Code, Ada's laptop \(source\).*56%.*25.*Playground.*33%.*15.*A source.*11%.*5/);
   });
 
   it("opens the period's failed requests of a model from the ranks, and of a key its requests", async () => {
@@ -298,7 +299,7 @@ describe("the analytics control room", () => {
     expect(within(failing).getAllByRole("button")).toHaveLength(2);
     expect(within(cell("Models by failed requests")).getByRole("link", { name: "Show all 3" })).toBeInTheDocument();
     await user.click(await within(failing).findByRole("button", { name: /gpt-5\.4-mini/ }));
-    await waitFor(() => expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&failed=true&from=2026-10-01&to=2026-10-14&utc=true"));
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&failed=true&from=2026-10-01&to=2026-10-14&utc=true"));
   });
 
   it("says what failed and when answers were slowest, and opens the request logs for each", async () => {
@@ -328,7 +329,7 @@ describe("the analytics control room", () => {
 
     await view("Reliability");
     const failed = await waitFor(() => cell("Failed requests"));
-    await waitFor(() => expect(failed).toHaveTextContent(/4↑300% worse10% of requests/));
+    await waitFor(() => expect(failed).toHaveTextContent(/410% of requests/));
     expect(within(failed).getByRole("link", { name: "Failed requests" })).toHaveAttribute(
       "href",
       projectPath("logs?failed=true&from=2026-10-01&to=2026-10-14&utc=true"),
@@ -371,7 +372,7 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(within(cell("Slowest hours, 95th percentile")).getByRole("button")).toHaveTextContent(/11 Oct.*2 requests1 min/));
     expect(cell("Failures by kind")).toHaveTextContent("No failed requests");
     await view("Cost and efficiency");
-    await waitFor(() => expect(cell("Cache hit")).toHaveTextContent(/%↑\d+% better.*500 input tokens from cache/));
+    await waitFor(() => expect(cell("Cache hit")).toHaveTextContent(/%.*500 input tokens from cache/));
     expect(cell("Tokens per request")).toHaveTextContent(/ in, .* out/);
   });
 
@@ -387,7 +388,7 @@ describe("the analytics control room", () => {
       await renderApp(projectPath("analytics?period=today"));
 
       expect(await screen.findByRole("heading", { name: "Requests per hour, UTC" })).toBeInTheDocument();
-      await waitFor(() => expect(tab(/^Requests/)).toHaveTextContent(/40.*So far today/));
+      await waitFor(() => expect(headline()).toHaveTextContent(/40.*So far today/));
       expect(new Set(requests("GET", `${USAGE}/timeline`).map((r) => r.query.get("step")))).toEqual(new Set(["hour"]));
       await view("Reliability");
       expect(await screen.findByRole("heading", { name: "Failed requests" })).toBeInTheDocument();
@@ -452,7 +453,7 @@ describe("the analytics control room", () => {
       await waitFor(() => expect(spend).toHaveTextContent("$11.00 so far, at the last 7 days' pace"));
       expect(spend).toHaveTextContent("$12.50 of $50.00");
       expect(within(spend).getByRole("link", { name: "Limits" })).toHaveAttribute("href", projectPath("limits"));
-      expect(screen.getByRole("img", { name: /^Cost by model:/ })).toHaveAccessibleName(/model-a.*model-b.*model-c.*model-d.*Other \$1\.00/);
+      expect(screen.getByRole("list", { name: "Cost by model" })).toHaveTextContent(/model-a.*model-b.*model-c.*model-d/);
       await view("Overview");
       expect(within(await waitFor(() => cell("Models by requests"))).getByRole("link", { name: /^Show all \d+$/ })).toHaveAttribute(
         "href",
@@ -476,10 +477,6 @@ describe("the analytics control room", () => {
     expect(within(cell("Models by requests")).getAllByRole("listitem")).toHaveLength(5);
     await view("Cost and efficiency");
     expect(await screen.findByText("No cost in this period")).toBeInTheDocument();
-    // With no cost to split, the cell keeps the room of the bar and its five entries, and the note's line, empty.
-    const split = cell("Cost by model");
-    expect((split.querySelector(".invisible[aria-hidden] ul") as HTMLElement).style.gridTemplateRows).toBe("repeat(3, var(--spacing-28))");
-    expect(split.querySelector("p[aria-hidden]")?.textContent).toBe("\u00a0");
     await view("Reliability");
     await waitFor(() => expect(cell("Slowest hours, 95th percentile")).toHaveTextContent("Nothing in this period"));
   });
@@ -551,9 +548,9 @@ describe("the analytics views", () => {
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(screen.getByRole("link", { name: "Analytics", current: "page" })).toHaveAttribute("href", `/orgs/${ORG}/analytics`);
     expect(within(table).getAllByRole("row")[2]).toHaveTextContent(/Support triage.*10.*New/);
-    expect(cell("Highest cost")).toHaveTextContent(/Checkout assistant.*\$2\.00, 67% of cost/);
-    expect(cell("Highest error rate")).toHaveTextContent(/Checkout assistant.*10% of 30 failed/);
-    expect(screen.getByRole("list", { name: "Grew the most" })).toHaveTextContent(/Support triage.*New.*\+10/);
+    expect(cell("Share of cost")).toHaveTextContent(/Checkout assistant.*67%.*\$2\.00/);
+    expect(cell("Highest error rate")).toHaveTextContent(/Checkout assistant.*3 of 30.*10%/);
+    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/Support triage.*New.*\+10/);
 
     await user.click(screen.getByRole("tab", { name: "Members" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/analytics/members`));
@@ -665,8 +662,41 @@ describe("the analytics views", () => {
       .find((r) => r.textContent?.includes("gpt-image-2")) as HTMLElement;
     expect(image).toHaveTextContent(/5 images/);
     expect(within(image).getByText("+1 unknown")).toBeInTheDocument();
-    expect(cell("Highest cost")).toHaveTextContent(/\$3\.00, 75% of the known cost/);
+    expect(cell("Share of cost")).toHaveTextContent(/75%.*\$3\.00/);
     expect(cell("Share of cost")).toHaveTextContent("7 requests without a price aren't included.");
+  });
+
+  it("opens only the failures from the error ranking", async () => {
+    signedIn();
+    projectData();
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 20, errors: 2 })] }, {});
+    const { user, router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await user.click(await within(await screen.findByRole("list", { name: "Highest error rate" })).findByRole("button"));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/logs$/));
+    expect(router.state.location.search).toMatchObject({ failed: true, model: "gpt-5.4-mini" });
+  });
+
+  it("puts the highest error rate first, not the most failures", async () => {
+    signedIn();
+    projectData();
+    usage(
+      USAGE,
+      {
+        model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 100, errors: 5 }), usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 20, errors: 4 })],
+      },
+      {},
+    );
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await waitFor(() => expect(cell("Highest error rate")).toHaveTextContent(/4 of 20.*20%.*5 of 100.*5%/));
+  });
+
+  it("doesn't say nothing failed when too little ran to rank the failures", async () => {
+    signedIn();
+    projectData();
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 3, errors: 2 })] }, {});
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await waitFor(() => expect(cell("Highest error rate")).toHaveTextContent("Too few requests to compare"));
+    expect(cell("Highest error rate")).not.toHaveTextContent("No failed requests");
   });
 
   it("calls the highest cost unknown when no model has a price", async () => {
@@ -675,7 +705,7 @@ describe("the analytics views", () => {
     usage(USAGE, { model: [usageRow({ key: "openai/sora-2", requests: 6, unpriced: 6, cost: "0" })] }, {});
     await renderApp(projectPath(`analytics/models?${PERIOD}`));
 
-    await waitFor(() => expect(cell("Highest cost")).toHaveTextContent("Unknown"));
+    await waitFor(() => expect(cell("Share of cost")).toHaveTextContent("Unknown"));
   });
 
   it("breaks a project down by member and key without cost or request logs", async () => {
@@ -696,14 +726,14 @@ describe("the analytics views", () => {
     const table = await screen.findByRole("table", { name: "Members in the period" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
     expect(within(table).getAllByRole("row")[2]).toHaveTextContent("ci-deploy");
-    expect(cell("Most tokens")).toHaveTextContent("ci-deploy");
+    expect(cell("Share of tokens")).toHaveTextContent("ci-deploy");
     expect(within(table).queryByRole("columnheader", { name: "Cost" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Keys" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("analytics/keys")));
     expect(await screen.findByRole("table", { name: "Keys in the period" })).toHaveTextContent("checkout-web");
   });
 
-  it("names unknown projects by id, puts the smallest under Other and lists everything that shrank", async () => {
+  it("names unknown projects by id, ranks the five busiest and the five that changed the most, up or down", async () => {
     signedIn({ projects: [project({ avatar_url: "https://avatars.example/checkout.png" }), project({ id: OTHER_PROJECT, name: "Support triage" })] });
     const ids = ["proj_a", "proj_b", "proj_c", "proj_d", "proj_e"];
     usage(
@@ -721,12 +751,12 @@ describe("the analytics views", () => {
     const table = await screen.findByRole("grid", { name: "Projects in the period" });
     await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(8));
     expect(within(table).getAllByRole("row")[7]).toHaveTextContent(/proj_quiet.*0.*—/);
-    expect(screen.getByRole("img", { name: /^Share of requests:/ })).toHaveAccessibleName(/proj_d 7 .*Other 6/);
-    expect(
-      within(screen.getByRole("list", { name: "Shrank the most" }))
+    const names = (list: string | RegExp) =>
+      within(screen.getByRole("list", { name: list }))
         .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual([expect.stringContaining("proj_b"), expect.stringContaining("proj_a"), expect.stringContaining("Checkout assistant")]);
+        .map((b) => /Checkout assistant|proj_[a-z]/.exec(b.textContent ?? "")?.[0]);
+    expect(names("Share of requests")).toEqual(["Checkout assistant", "proj_a", "proj_b", "proj_c", "proj_d"]);
+    expect(names(/^Changed the most/)).toEqual(["proj_b", "Checkout assistant", "proj_a", "proj_c", "proj_d"]);
   });
 
   it("names the change column in German with a word its column holds whole", async () => {
@@ -802,7 +832,7 @@ describe("the analytics views", () => {
     on("GET", `${ORG_USAGE}/timeline`, { data: [] });
     await renderApp(`/orgs/${ORG}/analytics/efficiency?${PERIOD}`);
 
-    expect(await screen.findByRole("img", { name: /^Cost by project:/ })).toHaveAccessibleName(/Checkout assistant.*proj_gone/);
+    expect(await screen.findByRole("list", { name: "Cost by project" })).toHaveTextContent(/Checkout assistant.*proj_gone/);
     expect(screen.queryByRole("heading", { name: "Failed requests" })).not.toBeInTheDocument();
   });
 
