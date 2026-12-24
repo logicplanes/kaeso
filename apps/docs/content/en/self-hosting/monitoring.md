@@ -88,7 +88,7 @@ Each metric, and what to watch for in it:
 - `kaeso_emails_total{kind, outcome}`: `outcome="failed"` or `dropped`: check the [email](email.md) settings.
 - `kaeso_webhook_deliveries_total{outcome}`: Tries to deliver [webhook](../console/webhooks.md) events: `delivered`, `retried` for a failed try that is tried again, `failed` after the last try, and `dropped` for events of a webhook that was turned off. A rise in `failed`: check the receivers.
 - `kaeso_build_info{version}`: The running version.
-- `kaeso_connections_open`, `kaeso_connections_max`: Connections the gateway serves now, and the most it serves at once (`server.max_connections`); at the limit, new ones wait. Alert on `kaeso_connections_open / kaeso_connections_max` and add gateways before it reaches 1.
+- `kaeso_connections_open`, `kaeso_connections_max`: Connections the gateway serves now, and the most it serves at once (`server.max_connections`); at the limit, new ones wait. Up to half of them may be idle connections a proxy or an app keeps for its next request; those go first when the gateway fills up. Alert on `kaeso_connections_open / kaeso_connections_max` and add gateways before it reaches 1.
 - `kaeso_model_requests_in_flight`: Model requests being served now, streams and realtime sessions included, until each ends.
 - `kaeso_tool_calls_total{source, status, error_type}`: Tool calls through the [MCP portal](../api/mcp.md) (`source="portal"`) and the Playground, by `status` (`ok`, `refused`, `error`) and `error_type`, empty for a call that worked. `upstream_auth`, `upstream_unreachable` and `timeout` point at the MCP server; `denied` and `limited` at the caller.
 - `kaeso_tool_call_duration_seconds{source, status}`: How long tool calls took.
