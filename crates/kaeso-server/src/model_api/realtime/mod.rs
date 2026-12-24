@@ -24,6 +24,7 @@ use super::hooks::{Caller, Outcome, Reservation, Serving, Settled};
 use crate::http::client_ip::ClientIp;
 use crate::state::AppState;
 
+mod conversation;
 pub(super) mod elevenlabs;
 pub(super) mod openai;
 
@@ -31,6 +32,8 @@ pub(super) mod openai;
 const MAX_SESSION: Duration = Duration::from_secs(60 * 60);
 const CHECKS: Duration = Duration::from_secs(30);
 const CLOSING: Duration = Duration::from_secs(5);
+// How long a session that ended waits for the provider's count of a response it cut short.
+const LAST_COUNT: Duration = Duration::from_secs(3);
 
 /// What becomes of a message from the app.
 enum ToProvider {
@@ -63,6 +66,13 @@ trait Relay: Send + 'static {
     fn too_large(&self) -> KppError;
     /// The message the app gets before the socket closes on `err`, and the close code.
     fn closing(&mut self, err: &KppError) -> (String, u16);
+    /// The messages that end what the provider is still making, so that it says what it counted;
+    /// none when it is making nothing.
+    fn cancels(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// Counts what the provider was still making when the session ended and didn't say itself.
+    fn count_unfinished(&mut self) {}
     /// Adds what the session said and measured to its log entry.
     fn finish(self, out: &mut Outcome);
 }
@@ -135,6 +145,30 @@ fn passed(text: ws::Utf8Bytes) -> Message {
 fn returned(text: kaeso_upstream::ws::Utf8Bytes) -> ws::Message {
     let bytes = Bytes::from(text);
     ws::Utf8Bytes::try_from(bytes.clone()).map_or(ws::Message::Binary(bytes), ws::Message::Text)
+}
+
+// Whoever ends a session while the provider is still answering, the provider bills what it made.
+// It says how much once the response is cancelled.
+async fn last_count<R: Relay>(relay: &mut R, upstream: &mut Socket) {
+    let counted = async {
+        for cancel in relay.cancels() {
+            if upstream.send(Message::text(cancel)).await.is_err() {
+                return;
+            }
+        }
+        while !relay.cancels().is_empty() {
+            match upstream.next().await {
+                Some(Ok(Message::Text(text))) => {
+                    if let ToApp::End(_) = relay.on_provider(text) {
+                        return;
+                    }
+                }
+                Some(Ok(Message::Close(_)) | Err(_)) | None => return,
+                Some(Ok(_)) => {}
+            }
+        }
+    };
+    let _ = tokio::time::timeout(LAST_COUNT, counted).await;
 }
 
 async fn close_with(client: &mut WebSocket, (body, code): (String, u16), message: &str) {
@@ -392,10 +426,14 @@ async fn run<R: Relay>(
     let mut end = End::Done;
     let mut client_closed = false;
     let mut provider_closed = None;
+    // Whether the provider's socket is gone, and the frame the app closed with.
+    let mut gone = false;
+    let mut app_frame = None;
     if let Some(first) = first {
         match wrote(idle, session.opened.upstream.send(first)).await {
             Wrote::Done => {}
             Wrote::Broke => {
+                gone = true;
                 end = End::Failed(KppError::provider(format!(
                     "{provider} closed the session."
                 )));
@@ -417,6 +455,10 @@ async fn run<R: Relay>(
                             code: CloseCode::from(f.code),
                             reason: f.reason.as_str().to_owned().into(),
                         });
+                        if !relay.cancels().is_empty() {
+                            app_frame = frame;
+                            break;
+                        }
                         if let Wrote::Stalled = wrote(idle, session.opened.upstream.send(Message::Close(frame))).await {
                             end = stalled();
                         }
@@ -424,7 +466,6 @@ async fn run<R: Relay>(
                     }
                     Some(Ok(_)) => continue,
                     Some(Err(e)) => {
-                        wrote(idle, session.opened.upstream.close(None)).await;
                         // axum ends the socket on a message over its limit and reports it only
                         // as an error whose text says the message is too long.
                         if e.to_string().to_lowercase().contains("too long") {
@@ -432,24 +473,21 @@ async fn run<R: Relay>(
                         }
                         break;
                     }
-                    None => {
-                        wrote(idle, session.opened.upstream.close(None)).await;
-                        break;
-                    }
+                    None => break,
                 };
                 match step {
                     ToProvider::Send(message) => match wrote(idle, session.opened.upstream.send(message)).await {
                         Wrote::Done => {}
-                        Wrote::Broke => break,
+                        Wrote::Broke => {
+                            gone = true;
+                            break;
+                        }
                         Wrote::Stalled => end = stalled(),
                     },
                     ToProvider::Answer(text) => {
                         match wrote(idle, client.send(ws::Message::Text(text.into()))).await {
                             Wrote::Done => {}
-                            Wrote::Broke => {
-                                wrote(idle, session.opened.upstream.close(None)).await;
-                                break;
-                            }
+                            Wrote::Broke => break,
                             Wrote::Stalled => end = stalled(),
                         }
                     }
@@ -462,6 +500,7 @@ async fn run<R: Relay>(
                     Some(Ok(Message::Text(text))) => relay.on_provider(text),
                     Some(Ok(Message::Binary(bytes))) => relay.on_provider_binary(bytes),
                     Some(Ok(Message::Close(frame))) => {
+                        gone = true;
                         let cleaned = frame.map(|f| {
                             let reason = kaeso_core::secret::redact_tokens(f.reason.as_str());
                             (u16::from(f.code), f.code, reason)
@@ -482,25 +521,29 @@ async fn run<R: Relay>(
                     }
                     Some(Ok(_)) => continue,
                     // The app closed the session; how the provider's side ends no longer matters.
-                    Some(Err(_)) | None if client_closed => break,
+                    Some(Err(_)) | None if client_closed => {
+                        gone = true;
+                        break;
+                    }
                     Some(Err(e)) => {
+                        gone = true;
                         tracing::warn!(error = %e, provider = %provider, "a realtime session broke");
                         ToApp::End(KppError::provider(format!(
                             "The connection to {provider} broke; open a new session."
                         )))
                     }
-                    None => ToApp::End(KppError::provider(format!(
-                        "{provider} ended the session without closing it."
-                    ))),
+                    None => {
+                        gone = true;
+                        ToApp::End(KppError::provider(format!(
+                            "{provider} ended the session without closing it."
+                        )))
+                    }
                 };
                 match step {
                     ToApp::Send { message, settle: billed } => {
                         match wrote(idle, client.send(message)).await {
                             Wrote::Done => settle = billed,
-                            Wrote::Broke => {
-                                wrote(idle, session.opened.upstream.close(None)).await;
-                                break;
-                            }
+                            Wrote::Broke => break,
                             Wrote::Stalled => end = stalled(),
                         }
                     }
@@ -534,6 +577,20 @@ async fn run<R: Relay>(
             }
         }
     }
+    let duration = started.elapsed();
+    if let End::Failed(e) = &end {
+        let clean = super::pipeline::without_key_fragments(e.clone());
+        close_with(&mut client, relay.closing(&clean), &clean.message).await;
+    }
+    if client_closed {
+        wrote(CLOSING, client.send(ws::Message::Close(None))).await;
+    }
+    drop(client);
+    if !gone {
+        last_count(&mut relay, &mut session.opened.upstream).await;
+        wrote(CLOSING, session.opened.upstream.close(app_frame)).await;
+    }
+    relay.count_unfinished();
     // The rest of the session's usage counts in the periods it ended in; its log entry then
     // counts the request in the period its admission reserved it in.
     let used = used_so_far(&relay, &state, opened_at);
@@ -543,15 +600,9 @@ async fn run<R: Relay>(
         state,
         request_id,
         reservation,
-        mut upstream,
         entry,
         ..
     } = opened;
-    if let End::Failed(e) = &end {
-        let clean = super::pipeline::without_key_fragments(e.clone());
-        close_with(&mut client, relay.closing(&clean), &clean.message).await;
-        wrote(CLOSING, upstream.close(None)).await;
-    }
     state
         .limits
         .release(&state, &reservation, &request_id.to_string())
@@ -560,7 +611,7 @@ async fn run<R: Relay>(
         end = End::Failed(KppError::provider(said));
     }
     let mut out = entry;
-    out.duration = started.elapsed();
+    out.duration = duration;
     if let End::Failed(e) = end {
         let clean = super::pipeline::without_key_fragments(e);
         out.error_kind = Some(clean.kind.as_str().to_owned());

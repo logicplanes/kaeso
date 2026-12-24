@@ -197,6 +197,7 @@ order: 2
 | `input_audio`、`output_audio` | 音频输入和输出 Token |
 | `input_image`、`output_image` | 图片输入和输出 Token |
 | `cache_read_image` | 从缓存读取的图片输入 |
+| `cache_read_audio` | 从缓存读取的音频输入，在其价格与 `cache_read` 不同时提供 |
 | `tiers` | 长上下文价格，`context_above` 最小的一档在前，没有则为空（[长上下文价格档](#长上下文价格档)） |
 | `above_200k` | 长上下文价格的旧形式，为旧版读取方保留，通常为 `null`。请读取 `tiers`，其中有精确的阈值 |
 | `per_unit` | 媒体模型按图片、秒或其他单位的价格（[按单位计价](#按单位计价)） |

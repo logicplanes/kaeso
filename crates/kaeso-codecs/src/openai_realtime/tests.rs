@@ -145,17 +145,35 @@ fn response_create_and_the_measured_client_events_are_read() {
     );
     assert_eq!(
         read_client_event(&fixture("client", "conversation-item-create")).unwrap(),
-        ClientEvent::ItemCreate(vec![Said {
-            role: "user".into(),
-            text: "Say hello in one short sentence.".into(),
-        }])
+        ClientEvent::ItemCreate(Added {
+            said: vec![Said {
+                role: "user".into(),
+                text: "Say hello in one short sentence.".into(),
+            }],
+            texts: vec!["Say hello in one short sentence.".into()],
+            ..Added::default()
+        })
+    );
+    assert_eq!(
+        read_client_event(
+            r#"{"type":"conversation.item.create","item":{"type":"message","role":"user","content":[{"type":"input_audio","audio":"AAAAAAAA"},{"type":"input_image","image_url":"data:image/png;base64,AA=="}]}}"#
+        )
+        .unwrap(),
+        ClientEvent::ItemCreate(Added {
+            audio_bytes: 6,
+            images: 1,
+            ..Added::default()
+        })
     );
     assert_eq!(
         read_client_event(
             r#"{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"c","output":"{}"}}"#
         )
         .unwrap(),
-        ClientEvent::ItemCreate(Vec::new())
+        ClientEvent::ItemCreate(Added {
+            texts: vec!["{}".into()],
+            ..Added::default()
+        })
     );
     assert_eq!(
         read_client_event(&fixture("client", "input-audio-buffer-commit")).unwrap(),
@@ -180,6 +198,7 @@ fn response_done_carries_text_audio_image_and_cached_tokens() {
     assert_eq!(usage.input_audio_tokens, Some(50));
     assert_eq!(usage.input_image_tokens, Some(6));
     assert_eq!(usage.cache_read_image_tokens, Some(4));
+    assert_eq!(usage.cache_read_audio_tokens, Some(20));
     assert_eq!(usage.output_tokens, 53);
     assert_eq!(usage.output_audio_tokens, Some(40));
     assert_eq!(
@@ -236,18 +255,78 @@ fn errors_sessions_audio_and_transcripts_are_read() {
         assert_eq!(s.model.as_deref(), Some("gpt-realtime-2.1"));
         assert_eq!(s.session_type, Some(SessionType::Realtime));
         assert_eq!(s.output_format, Some(AudioFormat::Pcm { rate: 24_000 }));
+        assert_eq!(
+            s.transcription_model.as_deref(),
+            (name == "session-updated").then_some("gpt-4o-mini-transcribe")
+        );
     }
     assert_eq!(
         read_server_event(&fixture("server", "response-output-audio-delta")).unwrap(),
-        ServerEvent::AudioDelta(AudioBytes { bytes: 9600 })
-    );
-    assert_eq!(
-        read_server_event(&fixture("server", "input-audio-transcription-completed")).unwrap(),
-        ServerEvent::InputTranscript(Said {
-            role: "user".into(),
-            text: "Say hello in one short sentence.".into(),
+        ServerEvent::Delta(Delta {
+            response_id: "resp_C9G5XyP8cLeWq5SnJvDhB".into(),
+            audio_bytes: 9600,
+            text: String::new(),
         })
     );
+    assert_eq!(
+        read_server_event(
+            r#"{"type":"response.function_call_arguments.delta","response_id":"r","delta":"{\"a\""}"#
+        )
+        .unwrap(),
+        ServerEvent::Delta(Delta {
+            response_id: "r".into(),
+            audio_bytes: 0,
+            text: "{\"a\"".into(),
+        })
+    );
+    for (event, read) in [
+        (
+            r#"{"type":"response.created","response":{"id":"r"}}"#,
+            ServerEvent::ResponseCreated("r".into()),
+        ),
+        (
+            r#"{"type":"input_audio_buffer.speech_started","audio_start_ms":120}"#,
+            ServerEvent::SpeechStarted(120),
+        ),
+        (
+            r#"{"type":"input_audio_buffer.speech_stopped","audio_end_ms":900}"#,
+            ServerEvent::SpeechStopped(900),
+        ),
+        (
+            r#"{"type":"input_audio_buffer.committed"}"#,
+            ServerEvent::InputCommitted,
+        ),
+    ] {
+        assert_eq!(read_server_event(event).unwrap(), read);
+    }
+    assert_eq!(cancel_event(""), r#"{"type":"response.cancel"}"#);
+    assert_eq!(
+        cancel_event("r"),
+        r#"{"type":"response.cancel","response_id":"r"}"#
+    );
+    let ServerEvent::InputTranscript(heard) =
+        read_server_event(&fixture("server", "input-audio-transcription-completed")).unwrap()
+    else {
+        panic!("not a transcript");
+    };
+    assert_eq!(heard.said.role, "user");
+    assert_eq!(heard.said.text, "Say hello in one short sentence.");
+    assert_eq!(
+        (
+            heard.usage.input_tokens,
+            heard.usage.input_audio_tokens,
+            heard.usage.output_tokens,
+            heard.audio_ms
+        ),
+        (13, Some(13), 9, 0)
+    );
+    let ServerEvent::InputTranscript(timed) = read_server_event(
+        r#"{"type":"conversation.item.input_audio_transcription.completed","transcript":"Hi","usage":{"type":"duration","seconds":3.5}}"#,
+    )
+    .unwrap() else {
+        panic!("not a transcript");
+    };
+    assert_eq!((timed.audio_ms, timed.usage.input_tokens), (3500, 0));
     assert_eq!(
         read_server_event(&fixture("server", "rate-limits-updated")).unwrap(),
         ServerEvent::Other("rate_limits.updated".into())

@@ -315,10 +315,11 @@ async fn a_session_runs_on_the_projects_key_and_is_logged_once_with_tokens_audio
     assert!(o.duration > std::time::Duration::ZERO);
     // 80 text and 6 image tokens in at $4 and $5, 60 cached text and audio and 4 cached image
     // tokens at $0.40 and $0.50, 50 audio tokens in at $32, 13 text tokens out at $24 and 40
-    // audio tokens out at $64, per million.
+    // audio tokens out at $64, per million; and the transcript's 13 audio tokens in at $3 and 9
+    // out at $5 of gpt-4o-mini-transcribe.
     assert_eq!(
         kaeso_server::services::usage::costed(&o).1,
-        "0.004848".parse::<Decimal>().unwrap()
+        "0.004932".parse::<Decimal>().unwrap()
     );
     assert!(o.content_kept);
     // What was typed and what the audio said, as an OpenAI Responses request the console shows
@@ -956,6 +957,94 @@ async fn hard_budget(env: &Env, scope: Value) -> String {
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     r.body["id"].as_str().unwrap().to_owned()
+}
+
+fn asks(instructions: &str) -> Value {
+    json!({ "type": "response.create", "response": { "instructions": instructions } })
+}
+
+// OpenAI bills what it made of a response its session cut short, and says how much once Kaeso
+// cancels it.
+#[tokio::test]
+async fn a_response_the_session_cuts_short_costs_what_openai_counts() {
+    let (env, base) = env().await;
+    let key = key_with(&env, json!({ "name": "leaves" })).await;
+    let budget = hard_budget(
+        &env,
+        json!({ "level": "key", "key": key["id"], "amount": "1" }),
+    )
+    .await;
+    let secret = key["secret"].as_str().unwrap();
+    let Opened { mut ws, id, .. } = open(&base, SMALL, secret).await.unwrap();
+    next(&mut ws).await;
+    send(&mut ws, asks("[mock:slow]")).await;
+    until(&mut ws, "response.output_audio.delta").await;
+    ws.close(None).await.unwrap();
+    until_closed(&mut ws).await;
+    let o = outcome(&env, &id).await;
+    assert_eq!(
+        sent_events(&env).last().unwrap(),
+        &json!({ "type": "response.cancel", "response_id": "resp_C9G5XyP8cLeWq5SnJvDhB" })
+    );
+    let usage = o.usage.clone().unwrap();
+    assert_eq!(
+        (
+            usage.input_tokens,
+            usage.cache_read_tokens,
+            usage.output_tokens
+        ),
+        (136, 64, 53)
+    );
+    assert!(!o.usage_estimated);
+    env.app.state.in_flight.settled().await;
+    crate::limits::used(&env, &budget, "0.0048416").await;
+}
+
+// A provider that never says what it made of it still bills it, so Kaeso counts it itself.
+#[tokio::test]
+async fn a_response_openai_never_counts_costs_an_estimate() {
+    let (env, base) = env().await;
+    let key = key_with(&env, json!({ "name": "leaves" })).await;
+    let budget = hard_budget(
+        &env,
+        json!({ "level": "key", "key": key["id"], "amount": "1" }),
+    )
+    .await;
+    let secret = key["secret"].as_str().unwrap();
+    let Opened { mut ws, id, .. } = open(&base, SMALL, secret).await.unwrap();
+    next(&mut ws).await;
+    send(&mut ws, fixture("client/response-create-bare.json")).await;
+    until(&mut ws, "response.done").await;
+    send(&mut ws, asks("[mock:slow][mock:silent]")).await;
+    until(&mut ws, "response.output_audio.done").await;
+    drop(ws);
+    let o = outcome(&env, &id).await;
+    assert!(o.usage_estimated);
+    assert_eq!(kaeso_server::services::logs::cost_basis(&o), "estimated");
+    let usage = o.usage.clone().unwrap();
+    // The first response's 253 tokens are read again from the cache; the second's 200 ms of
+    // speech are 4 tokens beside the words of it.
+    assert_eq!(usage.cache_read_tokens, 64 + 253);
+    assert_eq!(usage.output_audio_tokens, Some(40 + 4));
+    assert!(usage.output_tokens > 53 + 4, "{usage:?}");
+    assert!(usage.input_tokens > 136, "{usage:?}");
+    env.app.state.in_flight.settled().await;
+    let (_, cost) = kaeso_server::services::usage::costed(&o);
+    assert!(cost > "0.0048416".parse::<Decimal>().unwrap());
+    crate::limits::used(&env, &budget, &cost.to_string()).await;
+}
+
+#[tokio::test]
+async fn a_transcript_kpmr_has_no_price_for_leaves_the_sessions_cost_unknown() {
+    let (env, base) = env().await;
+    let Opened { mut ws, id, .. } = open(&base, SMALL, &env.key).await.unwrap();
+    next(&mut ws).await;
+    // No `session.updated` named the transcription model.
+    send(&mut ws, fixture("client/input-audio-buffer-commit.json")).await;
+    next(&mut ws).await;
+    ws.close(None).await.unwrap();
+    let o = outcome(&env, &id).await;
+    assert!(!kaeso_server::services::usage::cost_known(&o));
 }
 
 // After a budget period ends, a running session counts in the new one, which other requests may

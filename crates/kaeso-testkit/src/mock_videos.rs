@@ -22,13 +22,17 @@ use serde_json::Value;
 const FAILED: &str = "failed-";
 const RUNNING: &str = "running-";
 const UNANSWERED: &str = "unanswered-";
+const WITHHELD: &str = "withheld-";
 
-// The id of a job whose prompt asks for it to never end, or for its provider to never answer.
+// The id of a job whose prompt asks for it to never end, for its provider to never answer, or
+// for the finished video to be withheld by its moderation.
 fn marked(body: &str, id: &str) -> Value {
     Value::from(if body.contains("[mock:job=running]") {
         format!("{RUNNING}{id}")
     } else if body.contains("[mock:job=unanswered]") {
         format!("{UNANSWERED}{id}")
+    } else if body.contains("[mock:job=withheld]") {
+        format!("{WITHHELD}{id}")
     } else {
         id.to_owned()
     })
@@ -243,6 +247,9 @@ pub(crate) fn answer(
         }
         _ if get && tail("/v1/videos/").is_some_and(|t| t.starts_with(RUNNING)) => {
             json(read(fixtures, "xai_videos/polls/pending.json"))
+        }
+        _ if get && tail("/v1/videos/").is_some_and(|t| t.starts_with(WITHHELD)) => {
+            json(read(fixtures, "xai_videos/polls/moderated.json"))
         }
         _ if get && tail("/v1/flows/image/").is_some_and(|t| t.starts_with(RUNNING)) => {
             json(read(fixtures, "elevenlabs/image/polls/generating.json"))

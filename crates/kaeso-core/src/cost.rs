@@ -43,6 +43,7 @@ pub fn token_prices(prices: &Fields) -> Fields {
         cache_read_image_price: prices.cache_read_image_price,
         input_audio_price: prices.input_audio_price,
         output_audio_price: prices.output_audio_price,
+        cache_read_audio_price: prices.cache_read_audio_price,
         reasoning_price: prices.reasoning_price,
         ..Fields::default()
     }
@@ -314,6 +315,10 @@ fn cost_of_one(usage: &Usage, prices: &Fields) -> Decimal {
         .input_audio_tokens
         .unwrap_or(0)
         .min(usage.input_tokens - image_in);
+    let audio_cached = usage
+        .cache_read_audio_tokens
+        .unwrap_or(0)
+        .min(usage.cache_read_tokens - image_cached);
     let audio_out = usage
         .output_audio_tokens
         .unwrap_or(0)
@@ -341,7 +346,7 @@ fn cost_of_one(usage: &Usage, prices: &Fields) -> Decimal {
         // A model that lists no cache price bills its cache tokens at the input price, which is
         // what `tokens_priced` counts on.
         (
-            usage.cache_read_tokens - image_cached,
+            usage.cache_read_tokens - image_cached - audio_cached,
             prices.cache_read_price.or(prices.input_price),
         ),
         (
@@ -350,6 +355,14 @@ fn cost_of_one(usage: &Usage, prices: &Fields) -> Decimal {
                 .cache_read_image_price
                 .or(prices.cache_read_price)
                 .or(prices.input_image_price)
+                .or(prices.input_price),
+        ),
+        (
+            audio_cached,
+            prices
+                .cache_read_audio_price
+                .or(prices.cache_read_price)
+                .or(prices.input_audio_price)
                 .or(prices.input_price),
         ),
         (
@@ -446,6 +459,13 @@ pub struct MediaUnits {
     /// as many as the provider's rule counts for its documents.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub queries: u64,
+    /// What another model that worked beside this one cost in US dollars, such as the one that
+    /// transcribes what a realtime session hears.
+    #[serde(default, skip_serializing_if = "Decimal::is_zero")]
+    pub beside: Decimal,
+    /// Whether another model worked beside this one that Kaeso has no price for.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub beside_unpriced: bool,
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -964,6 +984,9 @@ pub fn rerank_queries(provider: &str, documents: usize) -> u64 {
 /// as a free model's are. One that measured tokens or units its model has no price for, such
 /// as a Veo clip or the minutes a voice changer heard, has an unknown cost, which is not 0.
 pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUnits>) -> bool {
+    if media.is_some_and(|m| m.beside_unpriced) {
+        return false;
+    }
     let measured_tokens = usage.input_tokens > 0
         || usage.output_tokens > 0
         || usage.cache_read_tokens > 0
@@ -1012,6 +1035,7 @@ fn prices_tokens(prices: &Fields) -> bool {
         prices.cache_read_image_price,
         prices.input_audio_price,
         prices.output_audio_price,
+        prices.cache_read_audio_price,
         prices.reasoning_price,
     ]
     .iter()
@@ -1119,6 +1143,7 @@ pub fn cost_with_media(usage: &Usage, prices: &Fields, media: Option<&MediaUnits
     match media {
         Some(units) => tokens
             .checked_add(media_cost(units, prices))
+            .and_then(|c| c.checked_add(units.beside))
             .unwrap_or(Decimal::MAX)
             .normalize(),
         None => tokens.normalize(),
@@ -2103,6 +2128,46 @@ mod tests {
             ..prices
         };
         assert_eq!(cost(&usage, &plain), dec!(4.6));
+    }
+
+    #[test]
+    fn cached_audio_costs_its_own_price_and_the_cache_price_without_one() {
+        let mut usage = Usage::new(0, 0);
+        usage.cache_read_tokens = 1_000_000;
+        usage.cache_read_audio_tokens = Some(400_000);
+        let mini = Fields {
+            input_price: Some(dec!(0.6)),
+            cache_read_price: Some(dec!(0.06)),
+            input_audio_price: Some(dec!(10)),
+            cache_read_audio_price: Some(dec!(0.3)),
+            ..Fields::default()
+        };
+        assert_eq!(cost(&usage, &mini), dec!(0.156));
+        let unnamed = Fields {
+            cache_read_audio_price: None,
+            ..mini
+        };
+        assert_eq!(cost(&usage, &unnamed), dec!(0.06));
+    }
+
+    #[test]
+    fn what_another_model_cost_beside_this_one_adds_to_the_cost() {
+        let units = MediaUnits {
+            beside: dec!(0.25),
+            ..MediaUnits::default()
+        };
+        let prices = Fields {
+            input_price: Some(dec!(1)),
+            ..Fields::default()
+        };
+        let usage = Usage::new(1_000_000, 0);
+        assert_eq!(cost_with_media(&usage, &prices, Some(&units)), dec!(1.25));
+        assert!(is_priced(&usage, Some(&prices), Some(&units)));
+        let unpriced = MediaUnits {
+            beside_unpriced: true,
+            ..units
+        };
+        assert!(!is_priced(&usage, Some(&prices), Some(&unpriced)));
     }
 
     #[test]

@@ -105,6 +105,9 @@ pub struct Usage {
     /// The audio tokens among `input_tokens`, for providers that count them apart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_audio_tokens: Option<u64>,
+    /// The audio tokens among `cache_read_tokens`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_read_audio_tokens: Option<u64>,
     /// The audio tokens among `output_tokens`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_audio_tokens: Option<u64>,
