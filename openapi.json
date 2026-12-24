@@ -14832,13 +14832,12 @@
           {
             "name": "ids",
             "in": "query",
+            "description": "Only these people: 1 to 100 ids separated by commas. Ids that aren't in\nthis list are left out; `limit` is then 100 by default, and every other filter\nstill applies.",
             "required": false,
             "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
+              "type": "string"
+            },
+            "example": "usr_01k7a3f8m2xq4v9c5r6t8w0yz1,usr_01k7a3f8m2xq4v9c5r6t8w0yz2"
           }
         ],
         "responses": {
@@ -20605,13 +20604,12 @@
           {
             "name": "ids",
             "in": "query",
+            "description": "Only these keys: 1 to 100 ids separated by commas. Ids that aren't in\nthis list are left out; `limit` is then 100 by default, and every other filter\nstill applies.",
             "required": false,
             "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
+              "type": "string"
+            },
+            "example": "key_01k7a3f8m2xq4v9c5r6t8w0yz1,key_01k7a3f8m2xq4v9c5r6t8w0yz2"
           }
         ],
         "responses": {
@@ -26348,13 +26346,12 @@
           {
             "name": "ids",
             "in": "query",
+            "description": "Only these people: 1 to 100 ids separated by commas. Ids that aren't in\nthis list are left out; `limit` is then 100 by default, and every other filter\nstill applies.",
             "required": false,
             "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
+              "type": "string"
+            },
+            "example": "usr_01k7a3f8m2xq4v9c5r6t8w0yz1,usr_01k7a3f8m2xq4v9c5r6t8w0yz2"
           }
         ],
         "responses": {
@@ -31907,13 +31904,12 @@
           {
             "name": "ids",
             "in": "query",
+            "description": "Only these service accounts: 1 to 100 ids separated by commas. Ids that aren't in\nthis list are left out; `limit` is then 100 by default, and every other filter\nstill applies.",
             "required": false,
             "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
+              "type": "string"
+            },
+            "example": "svc_01k7a3f8m2xq4v9c5r6t8w0yz1,svc_01k7a3f8m2xq4v9c5r6t8w0yz2"
           }
         ],
         "responses": {
@@ -36728,6 +36724,114 @@
         "x-kaeso-access": "right:security.sso.manage"
       }
     },
+    "/platform/v1/orgs/{org}/service-accounts": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Service accounts of any of the organization's projects, by id.",
+        "description": "Names the service accounts that usage and logs give by id, each with its project. Only those of projects in which the caller holds `service_accounts.view`.\n\n**Right:** `org.view` on the organization in the path.",
+        "operationId": "getOrgsOrgServiceAccounts",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return, 1 to 100. Default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "The service accounts: 1 to 100 ids separated by commas. One that doesn't exist,\nor whose project the caller has no `service_accounts.view` in, is left out. They\ncome on one page: `limit` is 100 by default here.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "svc_01k7a3f8m2xq4v9c5r6t8w0yz1,svc_01k7a3f8m2xq4v9c5r6t8w0yz2"
+          },
+          {
+            "name": "include_archived",
+            "in": "query",
+            "description": "Include archived accounts (default false).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_ServiceAccountView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:org.view"
+      }
+    },
     "/platform/v1/orgs/{org}/shared-links": {
       "get": {
         "tags": [
@@ -38204,112 +38308,6 @@
           {}
         ],
         "x-kaeso-access": "public"
-      }
-    },
-    "/platform/v1/orgs/{org}/service-accounts": {
-      "get": {
-        "tags": [
-          "projects"
-        ],
-        "summary": "The project's service accounts.",
-        "description": "**Right:** `service_accounts.view` on the project in the path.",
-        "operationId": "list_in_org",
-        "parameters": [
-          {
-            "name": "org",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/OrgId"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "How many items to return, 1 to 100. Default 20.",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "maximum": 100,
-              "minimum": 1
-            },
-            "example": 20
-          },
-          {
-            "name": "after",
-            "in": "query",
-            "description": "The `next_cursor` of the previous page.",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "include_archived",
-            "in": "query",
-            "description": "Include archived accounts (default false).",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "ids",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/List_ServiceAccountView"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/InvalidRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
-          "500": {
-            "$ref": "#/components/responses/Internal"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
-          }
-        },
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "api_key": []
-          },
-          {
-            "agent": []
-          }
-        ],
-        "x-kaeso-access": "right:service_accounts.view"
       }
     }
   },
