@@ -2,10 +2,10 @@
 	admin off
 	auto_https off
 	persist_config off
-	# Longer than the 300 seconds the AWS template's load balancer keeps an idle connection, which must give it up first.
+	# Longer than the 600 seconds Google Cloud's load balancers keep an idle connection, which must give it up first.
 	servers {
 		timeouts {
-			idle 310s
+			idle 620s
 		}
 	}
 }
