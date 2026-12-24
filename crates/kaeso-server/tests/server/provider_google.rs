@@ -362,7 +362,8 @@ async fn a_gemini_stream_that_breaks_off_is_logged_with_geminis_count_or_an_esti
         ("recorded-stream-text", 2, Some((13, 19))),
         (last, 1, None),
         (last, 2, None),
-        ("recorded-stream-text", 0, None),
+        // Nothing arrived, so there is nothing to count or to estimate.
+        ("recorded-stream-text", 0, Some((0, 0))),
     ] {
         for cut in ["", " [mock:cut]"] {
             let text = format!("Count {} [mock:events={events}]{cut}", fixture(name));
@@ -377,7 +378,7 @@ async fn a_gemini_stream_that_breaks_off_is_logged_with_geminis_count_or_an_esti
                 let o = env.capture.recorded(&id).await;
                 assert_eq!(o.status, 502, "{case}: {}", r.text());
                 assert!(r.text().contains("error"), "{case}: {}", r.text());
-                let u = o.usage.clone().unwrap();
+                let u = o.usage.clone().unwrap_or_default();
                 match counted {
                     Some(count) => {
                         assert!(!o.usage_estimated, "{case}: {u:?}");
