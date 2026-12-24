@@ -422,7 +422,7 @@ describe("a phone's row", () => {
   it("gives up the duration on the narrowest phones only beside the start", () => {
     const hides = (chosen: readonly ColumnId[]) => {
       const { container, unmount } = render(phoneTable(logRow(), chosen));
-      const hidden = container.querySelector('[class*="max-[374px]:hidden"]') !== null;
+      const hidden = [...container.querySelectorAll("*")].some((el) => el.classList.contains("max-[374px]:hidden"));
       unmount();
       return hidden;
     };
