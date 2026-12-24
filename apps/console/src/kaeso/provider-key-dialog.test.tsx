@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ORG, providers } from "~/test/fixtures";
-import { hoverReason, notifications } from "~/test/fixtures/org";
+import { fill, hoverReason, notifications } from "~/test/fixtures/org";
 import { credential } from "~/test/fixtures/shell";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderUi } from "~/test/render";
@@ -98,8 +98,8 @@ describe("ProviderKeyDialog", () => {
     expectKeyHint(dialog, "platform.claude.com", "https://platform.claude.com/settings/keys", "Settings → API keys", "sk-ant-");
     const secret = within(dialog).getByLabelText("Anthropic API key");
     expect(secret).toHaveAttribute("placeholder", "sk-ant-…");
-    await user.type(secret, "  sk-ant-123  ");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), " Messages prod ");
+    await fill(user, secret, "  sk-ant-123  ");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), " Messages prod ");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Anthropic · Messages prod added")).toBeInTheDocument();
@@ -141,8 +141,8 @@ describe("ProviderKeyDialog", () => {
     expectKeyHint(dialog, "platform.deepseek.com", "https://platform.deepseek.com/api_keys", "API keys", "sk-");
     const secret = within(dialog).getByLabelText("DeepSeek API key");
     expect(secret).toHaveAttribute("placeholder", "sk-…");
-    await user.type(secret, "sk-deepseek-123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Reasoning");
+    await fill(user, secret, "sk-deepseek-123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Reasoning");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Reasoning is the DeepSeek default")).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe("ProviderKeyDialog", () => {
     const secret = within(dialog).getByLabelText("SpaceX API key");
     expect(secret).toHaveAttribute("placeholder", "xai-…");
     await user.type(secret, "xai-123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Grok prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Grok prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Grok prod is the SpaceX default")).toBeInTheDocument();
@@ -181,8 +181,8 @@ describe("ProviderKeyDialog", () => {
     expectKeyHint(dialog, "api.together.ai", "https://api.together.ai/settings/projects/~current/api-keys", "API Keys", "tgp_v1_");
     const secret = within(dialog).getByLabelText("Together AI API key");
     expect(secret).toHaveAttribute("placeholder", "tgp_v1_…");
-    await user.type(secret, "tgp_v1_123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Open models");
+    await fill(user, secret, "tgp_v1_123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Open models");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Open models is the Together AI default")).toBeInTheDocument();
@@ -202,7 +202,7 @@ describe("ProviderKeyDialog", () => {
     const secret = within(dialog).getByLabelText("Groq API key");
     expect(secret).toHaveAttribute("placeholder", "gsk_…");
     await user.type(secret, "gsk_123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Groq prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Groq prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Groq prod is the Groq default")).toBeInTheDocument();
@@ -220,7 +220,7 @@ describe("ProviderKeyDialog", () => {
     const secret = within(dialog).getByLabelText("Cerebras API key");
     expect(secret).toHaveAttribute("placeholder", "csk-…");
     await user.type(secret, "csk-123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Cerebras prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Cerebras prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Cerebras prod is the Cerebras default")).toBeInTheDocument();
@@ -237,8 +237,8 @@ describe("ProviderKeyDialog", () => {
     expectKeyHint(dialog, "platform.minimax.io", "https://platform.minimax.io/user-center/basic-information/interface-key", "API Keys", "sk-api-");
     const secret = within(dialog).getByLabelText("MiniMax API key");
     expect(secret).toHaveAttribute("placeholder", "sk-api-…");
-    await user.type(secret, "sk-api-123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "MiniMax prod");
+    await fill(user, secret, "sk-api-123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "MiniMax prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("MiniMax prod is the MiniMax default")).toBeInTheDocument();
@@ -258,7 +258,7 @@ describe("ProviderKeyDialog", () => {
     const secret = within(dialog).getByLabelText("Fireworks AI API key");
     expect(secret).toHaveAttribute("placeholder", "fw_…");
     await user.type(secret, "fw_123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Fireworks prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Fireworks prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Fireworks prod is the Fireworks AI default")).toBeInTheDocument();
@@ -277,8 +277,8 @@ describe("ProviderKeyDialog", () => {
     expectKeyHint(dialog, "openrouter.ai", "https://openrouter.ai/settings/keys", "API Keys", "sk-or-v1-");
     const secret = within(dialog).getByLabelText("OpenRouter API key");
     expect(secret).toHaveAttribute("placeholder", "sk-or-v1-…");
-    await user.type(secret, "sk-or-v1-123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "OpenRouter prod");
+    await fill(user, secret, "sk-or-v1-123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "OpenRouter prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("OpenRouter prod is the OpenRouter default")).toBeInTheDocument();
@@ -311,10 +311,10 @@ describe("ProviderKeyDialog", () => {
     const secret = within(dialog).getByLabelText("Anthropic API key");
     const add = () => within(dialog).getByRole("button", { name: "Add key" });
     await hoverReason(user, add(), "Paste the Anthropic API key");
-    await user.type(secret, "sk-ant one");
+    await fill(user, secret, "sk-ant one");
     await hoverReason(user, add(), "The key can't contain spaces or line breaks");
     await user.clear(secret);
-    await user.type(secret, "sk-ant-123");
+    await fill(user, secret, "sk-ant-123");
     await hoverReason(user, add(), "Give the key a name");
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(requests("POST", CREDENTIALS)).toHaveLength(0);
@@ -359,7 +359,7 @@ describe("ProviderKeyDialog", () => {
     expect(secret).not.toHaveAttribute("placeholder");
     await user.click(secret);
     await user.paste("AbCdEf0123456789AbCdEf0123456789");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Mistral prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Mistral prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Mistral prod is the Mistral default")).toBeInTheDocument();
@@ -382,7 +382,7 @@ describe("ProviderKeyDialog", () => {
     expect(secret).not.toHaveAttribute("placeholder");
     await user.click(secret);
     await user.paste("0123456789abcdef0123456789abcdef.AbCdEfGhIjKlMnOp");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Z.ai prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Z.ai prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Z.ai prod is the Z.ai default")).toBeInTheDocument();
@@ -405,8 +405,8 @@ describe("ProviderKeyDialog", () => {
     );
     const secret = within(dialog).getByLabelText("Nebius Token Factory API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "nebius-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Nebius prod");
+    await fill(user, secret, "nebius-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Nebius prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Nebius prod is the Nebius Token Factory default")).toBeInTheDocument();
@@ -427,8 +427,8 @@ describe("ProviderKeyDialog", () => {
     expect((link.closest("p") as HTMLElement).textContent?.replace(/⁠? \(opens in a new tab\)/, "")).toBe("Create one at cloud.sambanova.ai under API Keys.");
     const secret = within(dialog).getByLabelText("SambaNova API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "sambanova-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "SambaNova prod");
+    await fill(user, secret, "sambanova-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "SambaNova prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("SambaNova prod is the SambaNova default")).toBeInTheDocument();
@@ -449,8 +449,8 @@ describe("ProviderKeyDialog", () => {
     expect(readable(link.closest("p"))).toBe("Create one at console.deepgram.com under API Keys.");
     const secret = within(dialog).getByLabelText("Deepgram API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "0123456789abcdef0123456789abcdef01234567");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Deepgram prod");
+    await fill(user, secret, "0123456789abcdef0123456789abcdef01234567");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Deepgram prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Deepgram prod is the Deepgram default")).toBeInTheDocument();
@@ -478,7 +478,7 @@ describe("ProviderKeyDialog", () => {
       "https://docs.aws.amazon.com/general/latest/gr/bedrock.html",
     );
     expect(within(dialog).getByLabelText("Amazon Bedrock API key")).not.toHaveAttribute("placeholder");
-    await user.type(within(dialog).getByLabelText("Amazon Bedrock API key"), "ABSKexample0123");
+    await fill(user, within(dialog).getByLabelText("Amazon Bedrock API key"), "ABSKexample0123");
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Bedrock");
     await hoverReason(user, add(), "Choose the key's region");
     await user.click(within(dialog).getByRole("combobox", { name: "Region" }));
@@ -517,13 +517,13 @@ describe("ProviderKeyDialog", () => {
       "Create an access key at console.aws.amazon.com under Security credentials.",
     );
     await hoverReason(user, add(), "Give the access key ID");
-    await user.type(within(dialog).getByRole("textbox", { name: "Access key ID" }), "AKIAIOSFODNN7EXAMPLE");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Access key ID" }), "AKIAIOSFODNN7EXAMPLE");
     await hoverReason(user, add(), "Paste the secret access key");
-    await user.type(within(dialog).getByLabelText("Secret access key"), "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
+    await fill(user, within(dialog).getByLabelText("Secret access key"), "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
     await user.type(within(dialog).getByLabelText("Session token"), "a b");
     await hoverReason(user, add(), "The session token can't contain spaces");
     await user.clear(within(dialog).getByLabelText("Session token"));
-    await user.type(within(dialog).getByLabelText("Session token"), "IQoJb3JpZ2luX2VjEXAMPLE");
+    await fill(user, within(dialog).getByLabelText("Session token"), "IQoJb3JpZ2luX2VjEXAMPLE");
     await hoverReason(user, add(), "Choose the key's region");
     await user.click(within(dialog).getByRole("combobox", { name: "Region" }));
     await user.click(await screen.findByRole("option", { name: "eu-central-1" }));
@@ -562,14 +562,14 @@ describe("ProviderKeyDialog", () => {
 
     expect(await within(dialog).findByRole("heading", { name: "Sign in as the gateway's AWS identity" })).toBeVisible();
     expect(within(dialog).getByText("Kaeso signs each request with the gateway's role, or the role it assumes.")).toBeVisible();
-    await user.type(within(dialog).getByRole("textbox", { name: "Role to assume" }), "kaeso-bedrock");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Role to assume" }), "kaeso-bedrock");
     await hoverReason(user, add(), "Give a role ARN such as arn:aws:iam::…:role/…");
     await user.clear(within(dialog).getByRole("textbox", { name: "Role to assume" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Role to assume" }), "arn:aws:iam::123456789012:role/kaeso-bedrock");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Role to assume" }), "arn:aws:iam::123456789012:role/kaeso-bedrock");
     await user.type(within(dialog).getByRole("textbox", { name: "External ID" }), "a b");
     await hoverReason(user, add(), "An external ID has no spaces");
     await user.clear(within(dialog).getByRole("textbox", { name: "External ID" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "External ID" }), "tenant-1");
+    await fill(user, within(dialog).getByRole("textbox", { name: "External ID" }), "tenant-1");
     await user.click(within(dialog).getByRole("combobox", { name: "Region" }));
     await user.click(await screen.findByRole("option", { name: "us-east-1" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Role");
@@ -603,8 +603,8 @@ describe("ProviderKeyDialog", () => {
     expect(within(dialog).getByRole("heading", { name: "Add the new access key" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("combobox", { name: "Region" })).not.toBeInTheDocument();
-    await user.type(within(dialog).getByRole("textbox", { name: "Access key ID" }), "AKIAI44QH8DHBEXAMPLE");
-    await user.type(within(dialog).getByLabelText("Secret access key"), "je7MtGbClwBF/2Zp9Utk/h3yCo8nvbEXAMPLEKEY");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Access key ID" }), "AKIAI44QH8DHBEXAMPLE");
+    await fill(user, within(dialog).getByLabelText("Secret access key"), "je7MtGbClwBF/2Zp9Utk/h3yCo8nvbEXAMPLEKEY");
     await user.click(within(dialog).getByRole("button", { name: "Replace key" }));
     await notifications().findByText("Amazon Bedrock · Signed replaced");
     expect(requests("POST", `${CREDENTIALS}/:credential/replace`).map((r) => r.body)).toEqual([
@@ -631,8 +631,8 @@ describe("ProviderKeyDialog", () => {
     expect((link.closest("p") as HTMLElement).textContent?.replace(/⁠? \(opens in a new tab\)/, "")).toBe("Create one at deepinfra.com under API keys.");
     const secret = within(dialog).getByLabelText("DeepInfra API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "deepinfra-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "DeepInfra prod");
+    await fill(user, secret, "deepinfra-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "DeepInfra prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("DeepInfra prod is the DeepInfra default")).toBeInTheDocument();
@@ -655,8 +655,8 @@ describe("ProviderKeyDialog", () => {
     );
     const secret = within(dialog).getByLabelText("Tencent TokenHub API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "tokenhub-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "TokenHub Guangzhou");
+    await fill(user, secret, "tokenhub-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "TokenHub Guangzhou");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("TokenHub Guangzhou is the Tencent TokenHub default")).toBeInTheDocument();
@@ -676,8 +676,8 @@ describe("ProviderKeyDialog", () => {
     expect(link).toHaveAttribute("href", "https://console.bce.baidu.com/iam/#/iam/apikey/list");
     const secret = within(dialog).getByLabelText("Baidu Qianfan API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "bce-v3/ALTAK-0123/4567");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Qianfan prod");
+    await fill(user, secret, "bce-v3/ALTAK-0123/4567");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Qianfan prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Qianfan prod is the Baidu Qianfan default")).toBeInTheDocument();
@@ -698,8 +698,8 @@ describe("ProviderKeyDialog", () => {
     expect((link.closest("p") as HTMLElement).textContent?.replace(/⁠? \(opens in a new tab\)/, "")).toBe("Create one at venice.ai under API settings.");
     const secret = within(dialog).getByLabelText("Venice API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "venice-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Venice inference");
+    await fill(user, secret, "venice-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Venice inference");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Venice inference is the Venice default")).toBeInTheDocument();
@@ -722,8 +722,8 @@ describe("ProviderKeyDialog", () => {
     );
     const secret = within(dialog).getByLabelText("Voyage AI API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "al-voyage-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Voyage retrieval");
+    await fill(user, secret, "al-voyage-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Voyage retrieval");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Voyage retrieval is the Voyage AI default")).toBeInTheDocument();
@@ -742,8 +742,8 @@ describe("ProviderKeyDialog", () => {
     expectKeyHint(dialog, "jina.ai", "https://jina.ai/api-dashboard/key-manager", "API key manager", "jina_");
     const secret = within(dialog).getByLabelText("Jina AI API key");
     expect(secret).toHaveAttribute("placeholder", "jina_…");
-    await user.type(secret, "jina_0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Jina search");
+    await fill(user, secret, "jina_0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Jina search");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Jina search is the Jina AI default")).toBeInTheDocument();
@@ -764,8 +764,8 @@ describe("ProviderKeyDialog", () => {
     );
     const secret = within(dialog).getByLabelText("StepFun API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "stepfun-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "StepFun prod");
+    await fill(user, secret, "stepfun-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "StepFun prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("StepFun prod is the StepFun default")).toBeInTheDocument();
@@ -788,8 +788,8 @@ describe("ProviderKeyDialog", () => {
     );
     const secret = within(dialog).getByLabelText("OVHcloud AI Endpoints API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "ovhcloud-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "OVHcloud prod");
+    await fill(user, secret, "ovhcloud-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "OVHcloud prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("OVHcloud prod is the OVHcloud AI Endpoints default")).toBeInTheDocument();
@@ -814,7 +814,7 @@ describe("ProviderKeyDialog", () => {
     expect(secret).not.toHaveAttribute("placeholder");
     await user.click(secret);
     await user.paste("00000000-0000-0000-0000-000000000000");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Ark prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Ark prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Ark prod is the Volcengine Ark default")).toBeInTheDocument();
@@ -835,8 +835,8 @@ describe("ProviderKeyDialog", () => {
     expect((link.closest("p") as HTMLElement).textContent?.replace(/⁠? \(opens in a new tab\)/, "")).toBe("Create one at console.upstage.ai under API keys.");
     const secret = within(dialog).getByLabelText("Upstage API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "upstage-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Upstage prod");
+    await fill(user, secret, "upstage-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Upstage prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Upstage prod is the Upstage default")).toBeInTheDocument();
@@ -859,8 +859,8 @@ describe("ProviderKeyDialog", () => {
     );
     const secret = within(dialog).getByLabelText("IONOS AI Model Hub API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "ionos-token-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "IONOS prod");
+    await fill(user, secret, "ionos-token-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "IONOS prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("IONOS prod is the IONOS AI Model Hub default")).toBeInTheDocument();
@@ -881,8 +881,8 @@ describe("ProviderKeyDialog", () => {
     expect((link.closest("p") as HTMLElement).textContent?.replace(/⁠? \(opens in a new tab\)/, "")).toBe("Create one at standardcompute.com under API Keys.");
     const secret = within(dialog).getByLabelText("Standard Compute API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "standardcompute-key-0123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Standard Compute plan");
+    await fill(user, secret, "standardcompute-key-0123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Standard Compute plan");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Standard Compute plan is the Standard Compute default")).toBeInTheDocument();
@@ -901,8 +901,8 @@ describe("ProviderKeyDialog", () => {
     expectKeyHint(dialog, "console.perplexity.ai", "https://console.perplexity.ai/project/keys", "API Keys", "pplx-");
     const secret = within(dialog).getByLabelText("Perplexity API key");
     expect(secret).toHaveAttribute("placeholder", "pplx-…");
-    await user.type(secret, "pplx-0123abcd");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Perplexity search");
+    await fill(user, secret, "pplx-0123abcd");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Perplexity search");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Perplexity search is the Perplexity default")).toBeInTheDocument();
@@ -921,8 +921,8 @@ describe("ProviderKeyDialog", () => {
     expectKeyHint(dialog, "novita.ai", "https://novita.ai/settings/key-management", "Key Management", "sk_");
     const secret = within(dialog).getByLabelText("Novita AI API key");
     expect(secret).toHaveAttribute("placeholder", "sk_…");
-    await user.type(secret, "sk_0123abcd");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Novita prod");
+    await fill(user, secret, "sk_0123abcd");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Novita prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Novita prod is the Novita AI default")).toBeInTheDocument();
@@ -945,8 +945,8 @@ describe("ProviderKeyDialog", () => {
     );
     const secret = within(dialog).getByLabelText("TypeSafe API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "ts-0123abcd");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "TypeSafe decisions");
+    await fill(user, secret, "ts-0123abcd");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "TypeSafe decisions");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("TypeSafe decisions is the TypeSafe default")).toBeInTheDocument();
@@ -977,7 +977,7 @@ describe("ProviderKeyDialog", () => {
       "href",
       "https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/",
     );
-    await user.type(within(dialog).getByLabelText("Cloudflare AI Gateway API key"), "cfut_example-token-0123");
+    await fill(user, within(dialog).getByLabelText("Cloudflare AI Gateway API key"), "cfut_example-token-0123");
     await hoverReason(user, add(), "Give the 32-character account ID");
     const account = within(dialog).getByRole("textbox", { name: "Account ID" });
     await user.type(account, "1234");
@@ -990,7 +990,7 @@ describe("ProviderKeyDialog", () => {
     await hoverReason(user, add(), "A gateway ID has only letters, digits, hyphens and underscores");
     await user.clear(gateway);
     await user.type(gateway, "prod-eu");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Cloudflare");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Cloudflare");
     await user.click(add());
 
     expect(await notifications().findByText("Cloudflare is the Cloudflare AI Gateway default")).toBeInTheDocument();
@@ -1043,7 +1043,7 @@ describe("ProviderKeyDialog", () => {
     }
     await user.clear(endpoint);
     await user.paste("https://example.openai.azure.com/openai/v1/");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Azure prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Azure prod");
     await user.click(add());
 
     expect(await notifications().findByText("Azure prod is the Azure default")).toBeInTheDocument();
@@ -1172,7 +1172,7 @@ describe("ProviderKeyDialog", () => {
     expect(secret).not.toHaveAttribute("placeholder");
     await user.click(secret);
     await user.paste("00000000-0000-4000-8000-000000000001");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Scaleway prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Scaleway prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Scaleway prod is the Scaleway default")).toBeInTheDocument();
@@ -1192,7 +1192,7 @@ describe("ProviderKeyDialog", () => {
     const secret = within(dialog).getByLabelText("Hugging Face API key");
     expect(secret).toHaveAttribute("placeholder", "hf_…");
     await user.type(secret, "hf_123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Hugging Face prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Hugging Face prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Hugging Face prod is the Hugging Face default")).toBeInTheDocument();
@@ -1211,8 +1211,8 @@ describe("ProviderKeyDialog", () => {
     expectKeyHint(dialog, "build.nvidia.com", "https://build.nvidia.com/settings/api-keys", "API Keys", "nvapi-");
     const secret = within(dialog).getByLabelText("NVIDIA API key");
     expect(secret).toHaveAttribute("placeholder", "nvapi-…");
-    await user.type(secret, "nvapi-123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "NVIDIA prod");
+    await fill(user, secret, "nvapi-123");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "NVIDIA prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("NVIDIA prod is the NVIDIA default")).toBeInTheDocument();
@@ -1233,8 +1233,8 @@ describe("ProviderKeyDialog", () => {
     );
     const secret = within(dialog).getByLabelText("Baseten API key");
     expect(secret).not.toHaveAttribute("placeholder");
-    await user.type(secret, "abcd1234.0123456789");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Baseten prod");
+    await fill(user, secret, "abcd1234.0123456789");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Baseten prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Baseten prod is the Baseten default")).toBeInTheDocument();
@@ -1254,7 +1254,7 @@ describe("ProviderKeyDialog", () => {
     const secret = within(dialog).getByLabelText("SiliconFlow API key");
     expect(secret).toHaveAttribute("placeholder", "sk-…");
     await user.type(secret, "sk-123");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "SiliconFlow prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "SiliconFlow prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("SiliconFlow prod is the SiliconFlow default")).toBeInTheDocument();
@@ -1279,7 +1279,7 @@ describe("ProviderKeyDialog", () => {
     expect(secret).not.toHaveAttribute("placeholder");
     await user.click(secret);
     await user.paste("AIzaSyAbCdEf0123456789AbCdEf0123456789");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "AI Studio prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "AI Studio prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("AI Studio prod is the Google AI Studio default")).toBeInTheDocument();
@@ -1326,7 +1326,7 @@ describe("ProviderKeyDialog", () => {
     await waitFor(() => expect(within(dialog).getByLabelText("JSON key")).toHaveValue(json));
     await user.click(within(dialog).getByRole("combobox", { name: "Location" }));
     await user.click(await screen.findByRole("option", { name: "us-east5" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Agent Platform");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Agent Platform");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Agent Platform is the Gemini Enterprise Agent Platform default")).toBeInTheDocument();
@@ -1368,7 +1368,7 @@ describe("ProviderKeyDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     expect(await within(dialog).findByRole("heading", { name: "Paste your Gemini Enterprise Agent Platform API key" })).toBeVisible();
     expect(within(dialog).queryByRole("combobox", { name: "Location" })).not.toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("Gemini Enterprise Agent Platform API key"), "AQ.Ab0123456789AbCdEf");
+    await fill(user, within(dialog).getByLabelText("Gemini Enterprise Agent Platform API key"), "AQ.Ab0123456789AbCdEf");
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Express");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
@@ -1415,8 +1415,8 @@ describe("ProviderKeyDialog", () => {
     expect(link).toHaveAttribute("href", "https://replicate.com/account/api-tokens");
     expect(readable(link.closest("p"))).toBe("Create one at replicate.com under API tokens; it starts with r8_.");
     const secret = within(dialog).getByLabelText("Replicate API key");
-    await user.type(secret, "r8_0123456789abcdef0123456789abcdef01234");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Replicate prod");
+    await fill(user, secret, "r8_0123456789abcdef0123456789abcdef01234");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Replicate prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Replicate prod is the Replicate default")).toBeInTheDocument();
@@ -1435,8 +1435,8 @@ describe("ProviderKeyDialog", () => {
     const link = within(dialog).getByRole("link", { name: "play.cartesia.ai (opens in a new tab)" });
     expect(link).toHaveAttribute("href", "https://play.cartesia.ai/keys");
     expect(readable(link.closest("p"))).toBe("Create one at play.cartesia.ai under API Keys; it starts with sk_car_.");
-    await user.type(within(dialog).getByLabelText("Cartesia API key"), "sk_car_0123456789abcdef");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Cartesia prod");
+    await fill(user, within(dialog).getByLabelText("Cartesia API key"), "sk_car_0123456789abcdef");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Cartesia prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Cartesia prod is the Cartesia default")).toBeInTheDocument();
@@ -1455,8 +1455,8 @@ describe("ProviderKeyDialog", () => {
     const link = within(dialog).getByRole("link", { name: "www.assemblyai.com (opens in a new tab)" });
     expect(link).toHaveAttribute("href", "https://www.assemblyai.com/dashboard/home");
     expect(readable(link.closest("p"))).toBe("Create one at www.assemblyai.com under API Keys.");
-    await user.type(within(dialog).getByLabelText("AssemblyAI API key"), "0123456789abcdef0123456789abcdef");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "AssemblyAI prod");
+    await fill(user, within(dialog).getByLabelText("AssemblyAI API key"), "0123456789abcdef0123456789abcdef");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "AssemblyAI prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("AssemblyAI prod is the AssemblyAI default")).toBeInTheDocument();
@@ -1476,8 +1476,8 @@ describe("ProviderKeyDialog", () => {
     expect(link).toHaveAttribute("href", "https://cloud.digitalocean.com/model-studio/manage-keys");
     expect(readable(link.closest("p"))).toBe("Create one at cloud.digitalocean.com under Inference → Model Access Keys; it starts with doo_v1_.");
     expect(within(dialog).getByLabelText("DigitalOcean API key")).toHaveAttribute("placeholder", "doo_v1_…");
-    await user.type(within(dialog).getByLabelText("DigitalOcean API key"), "doo_v1_example0001");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "DigitalOcean prod");
+    await fill(user, within(dialog).getByLabelText("DigitalOcean API key"), "doo_v1_example0001");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "DigitalOcean prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("DigitalOcean prod is the DigitalOcean default")).toBeInTheDocument();
@@ -1497,8 +1497,8 @@ describe("ProviderKeyDialog", () => {
     expect(link).toHaveAttribute("href", "https://console.hetzner.com/create/inference-token");
     expect(readable(link.closest("p"))).toBe("Create one at console.hetzner.com under Project → Inference → Create Inference Token; it starts with hit_.");
     expect(within(dialog).getByLabelText("Hetzner API key")).toHaveAttribute("placeholder", "hit_…");
-    await user.type(within(dialog).getByLabelText("Hetzner API key"), "hit_example0001");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Hetzner prod");
+    await fill(user, within(dialog).getByLabelText("Hetzner API key"), "hit_example0001");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Hetzner prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Hetzner prod is the Hetzner default")).toBeInTheDocument();
@@ -1523,7 +1523,7 @@ describe("ProviderKeyDialog", () => {
     expect(secret).not.toHaveAttribute("placeholder");
     await user.click(secret);
     await user.paste("AbCdEf0123456789AbCdEf0123456789AbCdEf01");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Cohere prod");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Cohere prod");
     await user.click(within(dialog).getByRole("button", { name: "Add key" }));
 
     expect(await notifications().findByText("Cohere prod is the Cohere default")).toBeInTheDocument();
@@ -1555,7 +1555,7 @@ describe("ProviderKeyDialog", () => {
     expect(within(dialog).getByRole("heading", { name: "Replace OpenAI · Production" })).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "Paste the new OpenAI key" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("OpenAI API key"), "sk-rotated");
+    await fill(user, within(dialog).getByLabelText("OpenAI API key"), "sk-rotated");
     await user.keyboard("{Meta>}{Enter}{/Meta}");
 
     expect(await notifications().findByText("OpenAI · Production replaced")).toBeInTheDocument();
@@ -1592,7 +1592,7 @@ describe("ProviderKeyDialog", () => {
     const add = () => within(dialog).getByRole("button", { name: "Add account" });
     await hoverReason(user, add(), "Give the key a name");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Continue with ChatGPT" }), "Give the key a name");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), " Ada's plan ");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), " Ada's plan ");
     await hoverReason(user, add(), "Continue with ChatGPT first");
     expect(within(dialog).queryByRole("textbox", { name: "Address of the page" })).not.toBeInTheDocument();
 
@@ -1605,7 +1605,7 @@ describe("ProviderKeyDialog", () => {
     const pasted = within(dialog).getByRole("textbox", { name: "Address of the page" });
     expect(pasted).toHaveAccessibleDescription("After you approve, the page can't load. That's expected. Paste its address here.");
     await hoverReason(user, add(), "Paste the address of the page that didn't load");
-    await user.type(pasted, ` ${CALLBACK} `);
+    await fill(user, pasted, ` ${CALLBACK} `);
     await user.click(add());
 
     expect(await notifications().findByText("Ada's plan is the OpenAI default")).toBeInTheDocument();
@@ -1736,7 +1736,7 @@ describe("ProviderKeyDialog", () => {
     expect(await within(dialog).findByRole("heading", { name: "Paste your OpenAI API key" })).toBeVisible();
     const name = within(dialog).getByRole("textbox", { name: "Name" });
     await user.clear(name);
-    await user.type(name, "Other plan");
+    await fill(user, name, "Other plan");
     await user.click(within(dialog).getByRole("button", { name: "Back" }));
     await user.click(await within(dialog).findByRole("radio", { name: /^ChatGPT account/ }));
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
@@ -1835,7 +1835,7 @@ describe("ProviderKeyDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.type(await within(dialog).findByRole("textbox", { name: "Name" }), "Plan");
     await user.click(within(dialog).getByRole("button", { name: "Continue with ChatGPT" }));
-    await user.type(await within(dialog).findByRole("textbox", { name: "Address of the page" }), "https://example.com");
+    await fill(user, await within(dialog).findByRole("textbox", { name: "Address of the page" }), "https://example.com");
     await user.click(within(dialog).getByRole("button", { name: "Add account" }));
     expect((await notifications().findAllByText(/Paste the address of the page that didn't load; it starts with/)).length).toBeGreaterThan(0);
     expect(onClose).not.toHaveBeenCalled();
@@ -1858,7 +1858,7 @@ describe("ProviderKeyDialog", () => {
     expect(await within(dialog).findByRole("heading", { name: "Sign in with your Grok account" })).toBeVisible();
     expect(within(dialog).getByText("Use your own account only; sharing it breaks SpaceX's terms.")).toBeInTheDocument();
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add account" }), "Give the key a name");
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Ada's Grok");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Ada's Grok");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add account" }), "Get a sign-in code first");
     await getCode(dialog);
 

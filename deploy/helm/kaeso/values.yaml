@@ -47,8 +47,9 @@ gateway:
   podDisruptionBudget:
     enabled: true
     maxUnavailable: 1
-  # The gateway lets streams run for 30 seconds after the signal, then takes up to 10 seconds
-  # each to record outcomes, write usage and logs, and send mail.
+  # A stopping gateway lets streams run on until 35 seconds before this ends, 30 seconds after the
+  # signal with these defaults. It takes the rest to record outcomes, write usage and logs, and send
+  # mail. Raise it for longer streams; KAESO_SHUTDOWN_GRACE in gateway.env sets their time itself.
   terminationGracePeriodSeconds: 75
   # Seconds a stopping gateway keeps taking new connections, until the Service has dropped it.
   preStopSeconds: 10
