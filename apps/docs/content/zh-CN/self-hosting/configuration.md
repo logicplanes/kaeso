@@ -131,7 +131,15 @@ Prometheus 指标的地址。切勿公开转发。网关镜像设置为 `0.0.0.0
 
 `server.header_read_timeout` · 文本 · 默认值 `30s`
 
-客户端发送请求头、或在两次请求之间保持连接空闲的最长时间；1s 到 10m。它从不中断正在进行的回复。前面的代理或负载均衡器必须先放弃自己的空闲连接，否则它刚在这样的连接上发出的请求会得到 502：请让它到网关的空闲超时更短，或把此值调到高于该超时。随附的 Caddy、`kaeso-edge`、AWS 模板，以及使用 ingress-nginx 时的 Helm chart 都已这样设置。
+客户端在一个连接上发送首个请求的请求头的最长时间；1s 到 10m。当 [`KAESO_SERVER_MAX_CONNECTIONS`](#kaeso_server_max_connections) 已占用超过一半时，它也是连接在两次请求之间可保持空闲的最长时间。它从不中断正在进行的回复。AWS 模板，以及使用 ingress-nginx 时的 Helm chart，会把它设为高于其负载均衡器的空闲超时。
+
+#### `KAESO_SERVER_IDLE_TIMEOUT`
+
+`server.idle_timeout` · 文本 · 默认值 `620s`
+
+只要网关至少有一半连接空闲，一个连接在两次请求之间可保持空闲的最长时间；1s 到 24h。低于 `KAESO_SERVER_HEADER_READ_TIMEOUT` 的值按后者计算。如果只设置了 `KAESO_SERVER_HEADER_READ_TIMEOUT`，空闲连接会在该值之后结束，而不使用默认值；因此，出于其他原因设置了它并运行在负载均衡器之后的实例，也应设置此项。
+
+前面的代理或负载均衡器必须先放弃自己的空闲连接，否则它刚在这样的连接上发出的请求会得到 502。默认值长于 nginx（60 秒）、Traefik（90 秒）和 Google Cloud 负载均衡器（600 秒）保持空闲连接的时间。Envoy 在没有另行设置时会保持一小时，基于它的 Ingress 也可能如此：请在这种情况下设为 `3620s`，或缩短其空闲超时。
 
 #### `KAESO_SERVER_BODY_READ_TIMEOUT`
 

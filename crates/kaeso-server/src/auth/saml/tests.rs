@@ -928,46 +928,45 @@ fn an_answer_one_level_deeper_is_refused_before_its_signature_is_checked() {
     }
 }
 
-/// Identity providers may say more about their key than its certificate. Only the stored
-/// certificates count, so none of it decides whether an answer is accepted.
-#[test]
-fn what_a_signature_says_about_its_key_decides_nothing() {
+/// What a signature may say about the key of `signer`: the certificate metadata lists, and less
+/// usual ways.
+fn key_hints(signer: &Signer) -> Vec<(&'static str, String)> {
     use base64::Engine as _;
     let base64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
     // An RSA-2048 key ends in its modulus and the exponent 65537 as `02 03 01 00 01`.
-    let spki = signer().public_key();
+    let spki = signer.public_key();
     let modulus = base64(&spki[spki.len() - 261..spki.len() - 5]);
-    let certificate = signer().certificate();
-    let x509 = format!(
-        "<ds:X509Data><ds:X509Certificate>{certificate}</ds:X509Certificate></ds:X509Data>"
-    );
-    let others = [
-        ("a certificate", x509.clone()),
+    vec![
+        ("a certificate", format!("<ds:X509Data><ds:X509Certificate>{}</ds:X509Certificate></ds:X509Data>", signer.certificate())),
         ("a key's name", "<ds:KeyName>idp</ds:KeyName>".to_owned()),
-        ("another certificate", x509.replace(certificate, stranger().certificate())),
         ("an RSA key", format!("<ds:KeyValue><ds:RSAKeyValue><ds:Modulus>{modulus}</ds:Modulus><ds:Exponent>AQAB</ds:Exponent></ds:RSAKeyValue></ds:KeyValue>")),
         ("a key as DER", format!(r#"<k:DEREncodedKeyValue xmlns:k="http://www.w3.org/2009/xmldsig11#">{}</k:DEREncodedKeyValue>"#, base64(spki))),
         ("a certificate elsewhere", r##"<ds:RetrievalMethod URI="#key" Type="http://www.w3.org/2000/09/xmldsig#X509Data"/>"##.to_owned()),
         ("a certificate at an address", r#"<ds:RetrievalMethod URI="https://idp.example.com/cert" Type="http://www.w3.org/2000/09/xmldsig#rawX509Certificate"/>"#.to_owned()),
         ("a reference", r##"<k:KeyInfoReference xmlns:k="http://www.w3.org/2009/xmldsig11#" URI="#key"/>"##.to_owned()),
-    ];
-    let mut outcomes = Vec::new();
+    ]
+}
+
+/// Identity providers may say more about their key than its certificate. Only the stored
+/// certificates count, so nothing said gets an answer refused, or one signed by another key
+/// accepted.
+#[test]
+fn what_a_signature_says_about_its_key_decides_nothing() {
+    let hints = [signer(), stranger()].map(key_hints).concat();
+    // Not `Both`: a hint placed in the inner signature changes what the outer one covers.
     for how in [Signed::Assertion, Signed::Response] {
-        for (what, info) in &others {
-            let end = "</ds:SignatureValue>";
-            let xml = signed(&answer(), how)
-                .replace(end, &format!("{end}<ds:KeyInfo>{info}</ds:KeyInfo>"));
-            assert!(xml.contains("<ds:KeyInfo>"), "{what}: not placed");
-            outcomes.push((
-                what,
-                how,
-                check(&xml).map(|v| v.name_id).map_err(|e| e.to_string()),
-            ));
+        for (what, hint) in &hints {
+            let with_hint = |by: &Signer| {
+                let end = "</ds:SignatureValue>";
+                let xml = answer()
+                    .signed(by, how)
+                    .replace(end, &format!("{end}<ds:KeyInfo>{hint}</ds:KeyInfo>"));
+                assert!(xml.contains("<ds:KeyInfo>"), "{what}: not placed");
+                xml
+            };
+            assert_eq!(accepted(&with_hint(signer())).name_id, ADA, "{what}");
+            let error = refused(&with_hint(stranger()), what);
+            assert!(matches!(error, SamlError::Signature(_)), "{what}: {error}");
         }
     }
-    let refused: Vec<_> = outcomes
-        .iter()
-        .filter(|(_, _, o)| o.as_deref() != Ok(ADA))
-        .collect();
-    assert!(refused.is_empty(), "{refused:#?}");
 }

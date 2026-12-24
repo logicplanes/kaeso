@@ -163,7 +163,7 @@ function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<
 
 export function Reliability({ o }: { o: Overview }) {
   return (
-    <Dashboard aria-label={t("kaeso.overview.reliability", "Reliability")} busy={o.refreshing} columns={2} surface="cards">
+    <Dashboard aria-label={t("kaeso.overview.reliability", "Reliability")} busy={o.refreshing} columns={2} headingLevel={2} surface="cards">
       <FailedCell o={o} />
       {o.failures && <KindsCell o={o} failures={o.failures} />}
       <FailedByCell o={o} />
@@ -269,7 +269,7 @@ export const efficiencyTitle = (o: Pick<Overview, "showCost">) =>
 
 export function Efficiency({ o }: { o: Overview }) {
   return (
-    <Dashboard aria-label={efficiencyTitle(o)} busy={o.refreshing} columns={2} surface="cards">
+    <Dashboard aria-label={efficiencyTitle(o)} busy={o.refreshing} columns={2} headingLevel={2} surface="cards">
       {o.showCost && <CostCell o={o} />}
       {o.showCost && <ForecastCell o={o} />}
       <TokenCell o={o} />

@@ -105,6 +105,8 @@ pub struct ServerConfig {
     #[serde(deserialize_with = "duration::deserialize")]
     pub header_read_timeout: Duration,
     #[serde(deserialize_with = "duration::deserialize")]
+    pub idle_timeout: Duration,
+    #[serde(deserialize_with = "duration::deserialize")]
     pub body_read_timeout: Duration,
     #[serde(deserialize_with = "duration::deserialize")]
     pub body_read_deadline: Duration,
@@ -736,6 +738,11 @@ impl Config {
                 "server.header_read_timeout",
                 "must be between 1s and 10m".into(),
             );
+        }
+        if !(Duration::from_secs(1)..=Duration::from_secs(86_400))
+            .contains(&self.server.idle_timeout)
+        {
+            return invalid("server.idle_timeout", "must be between 1s and 24h".into());
         }
         if !(Duration::from_secs(1)..=Duration::from_secs(600))
             .contains(&self.server.body_read_timeout)
