@@ -867,10 +867,76 @@ describe("organization providers", () => {
       expect(header.style.gridTemplateColumns).toMatch(/^minmax\(128px, 1fr\) minmax\(128px, 1fr\) /);
       expect(parseFloat(header.style.minWidth)).toBeLessThanOrEqual(327);
     });
+
+    it("puts a default key's mark first and its cost last once the projects fold under its name", async () => {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query === "(max-width: 639px)",
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+        addListener() {},
+        removeListener() {},
+      }));
+      onTestFinished(() => void vi.unstubAllGlobals());
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+        width: 327,
+        height: 0,
+        top: 0,
+        left: 0,
+        right: 327,
+        bottom: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+      signedIn();
+      keys([production, staging]);
+      on(
+        "GET",
+        "orgs/:org/usage",
+        page([
+          usageRow(production.id, { cost: "12.5", converted_cost: "12.5", requests: 9, unpriced: 2 }),
+          usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 }),
+        ]),
+      );
+      await renderApp(PATH);
+      await waitFor(async () =>
+        expect(await row(production.name)).toHaveTextContent(/Default · Projects: Checkout assistant.* · Cost, 30 d: \$12\.50 · \+2 unknown$/),
+      );
+      expect(await row("Staging")).toHaveTextContent(/Projects: No project.* · Cost, 30 d: \$0\.00$/);
+    });
   });
 
   describe("on a tablet", () => {
     afterEach(() => vi.restoreAllMocks());
+
+    it("folds each key's cost under its name, and says when it is unknown", async () => {
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+        width: 600,
+        height: 0,
+        top: 0,
+        left: 0,
+        right: 600,
+        bottom: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+      signedIn();
+      keys([production, staging, credential({ id: "cred_mistral", name: "Mistral main", provider: "mistral" })]);
+      on(
+        "GET",
+        "orgs/:org/usage",
+        page([
+          usageRow(production.id, { cost: "12.5", converted_cost: "12.5", requests: 9, unpriced: 2 }),
+          usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 }),
+        ]),
+      );
+      await renderApp(PATH);
+      await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50 in 30 days · +2 unknown"));
+      expect(await row("Staging")).toHaveTextContent("$0.00 in 30 days");
+      expect(await row("Mistral main")).toHaveTextContent("Cost unknown");
+    });
 
     it("shows each key's projects, last use and who added it under its name once their columns give way", async () => {
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
