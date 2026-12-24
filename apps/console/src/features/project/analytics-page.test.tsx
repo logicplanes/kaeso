@@ -451,7 +451,7 @@ describe("AnalyticsPage", () => {
     expect(router.state.location.pathname).toBe(projectPath("analytics/breakdown"));
     await user.click(bodyRows(table)[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", client: "codex" });
+    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", client: "codex", utc: true });
   });
 
   it("breaks usage down by the repository and branch coding tools worked in, each a click from its requests", async () => {
@@ -512,13 +512,19 @@ describe("AnalyticsPage", () => {
     expect(router.state.location.pathname).toBe(projectPath("analytics/breakdown"));
     await user.click(bodyRows(table)[1] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", branch: "main" });
+    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", branch: "main", utc: true });
     router.history.back();
     const again = await breakdown();
     await waitFor(() => expect(bodyRows(again)).toHaveLength(3));
     await user.click(bodyRows(again)[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", repository: "git.example.com/acme/shop", branch: "feat/totals" });
+    expect(router.state.location.search).toEqual({
+      from: "2026-10-01",
+      to: "2026-10-14",
+      repository: "git.example.com/acme/shop",
+      branch: "feat/totals",
+      utc: true,
+    });
   });
 
   it("offers no client breakdown beyond 62 days, and shows the days instead", async () => {
@@ -743,7 +749,7 @@ describe("AnalyticsPage", () => {
     };
     const opened = async (search: Record<string, string>) => {
       await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-      expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", ...search });
+      expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", utc: true, ...search });
     };
     await open(null, 0);
     await opened({ model: "claude-sonnet-4-5", provider: "anthropic" });
@@ -773,12 +779,12 @@ describe("AnalyticsPage", () => {
     const table = await breakdown();
     await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
     await user.click(bodyRows(table)[1] as HTMLElement);
-    await waitFor(() => expect(router.state.location.search).toEqual({ from: "2026-06-03", to: "2026-06-07" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ from: "2026-06-03", to: "2026-06-07", utc: true }));
     await router.navigate({ to: projectPath("analytics"), search: { from: "2026-06-03", to: "2026-09-30" } } as never);
     const again = await breakdown();
     await waitFor(() => expect(bodyRows(again)).toHaveLength(2));
     await user.click(bodyRows(again)[0] as HTMLElement);
-    await waitFor(() => expect(router.state.location.search).toEqual({ from: "2026-09-28", to: "2026-09-30" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ from: "2026-09-28", to: "2026-09-30", utc: true }));
   });
 
   it("keeps the rows a plain table for someone who can't read the request log", async () => {

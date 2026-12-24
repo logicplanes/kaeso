@@ -177,7 +177,9 @@ export function Breakdown({
       const m = memberOf(r.key);
       return { ...period, member: `${m.sa ? "sa" : "user"}:${m.id}` };
     })();
-    return filter && `/orgs/${org}/projects/${project}/logs?${new URLSearchParams({ ...filter, ...(failed ? { failed: "true" } : {}) }).toString()}`;
+    return (
+      filter && `/orgs/${org}/projects/${project}/logs?${new URLSearchParams({ ...filter, utc: "true", ...(failed ? { failed: "true" } : {}) }).toString()}`
+    );
   };
   const label = (r: UsageRow) => {
     if (by === "day") return <Text tabular>{bucketLabel(r.key, granularity, withYear)}</Text>;
