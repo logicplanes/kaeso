@@ -141,7 +141,7 @@ Die Master-Keys verschlüsseln Anbieterschlüssel und andere Geheimnisse im Ruhe
 kubectl --namespace kaeso get secret kaeso-generated -o jsonpath='{.data.master-keys}' | base64 -d
 ```
 
-Mit gebündelten Speichern enthält das Secret auch deren Passwörter. Sichern Sie es dann ganz, und bewahren Sie die Datei so sicher auf wie die Schlüssel:
+Mit mitgelieferten Datenspeichern enthält das Secret auch deren Passwörter. Sichern Sie es dann ganz, und bewahren Sie die Datei so sicher auf wie die Schlüssel:
 
 ```bash
 kubectl --namespace kaeso get secret kaeso-generated -o yaml > kaeso-generated.yaml
@@ -166,7 +166,7 @@ Das Gateway liest die Schlüssel als die Datei, die `KAESO_MASTER_KEYS_FILE` nen
    kubectl --namespace kaeso apply -f kaeso-generated.yaml
    ```
 
-   Haben Sie nur die Master-Keys und eigene Speicher, erzeugen Sie es daraus:
+   Haben Sie nur die Master-Keys und eigene Datenspeicher, erzeugen Sie es daraus:
 
    ```bash
    kubectl --namespace kaeso create secret generic kaeso-generated --from-literal=master-keys='<die kopierten Schlüssel>'
@@ -196,9 +196,19 @@ Das Chart setzt, was Kubernetes bestimmt, und Sie setzen den Rest:
 
 Das Chart setzt `KAESO_UPDATES_INSTALLED_WITH` auf `helm`, sodass die Seite **Updates** der Konsole `helm upgrade` statt des Installers zeigt.
 
+### Ein Secret ändern
+
+Die Gateways lesen ihre Secrets beim Start. Weder ein geändertes Secret noch ein `helm upgrade` mit denselben Werten startet sie neu. Haben Sie die URL eines Datenspeichers oder das SMTP-Passwort in seinem Secret geändert, starten Sie sie nacheinander neu:
+
+```bash
+kubectl --namespace kaeso rollout restart deployment/kaeso-gateway
+```
+
+Ändern Sie das Passwort eines Datenspeichers zuerst im Datenspeicher selbst. Laufende Gateways behalten so lange ihre offenen Verbindungen. Ändern Sie nie `<release>-generated`: Das Volume eines mitgelieferten Datenspeichers behält das Passwort, mit dem es angelegt wurde.
+
 ## Skalieren
 
-`gateway.replicaCount` setzt die Zahl der Gateways, oder `gateway.autoscaling.enabled` skaliert sie nach CPU zwischen `minReplicas` und `maxReplicas`. Rollouts starten ein neues Gateway, bevor ein altes stoppt. Ein stoppendes Gateway nimmt für `gateway.preStopSeconds` weiter Verbindungen an, während der Service es austrägt, und beendet dann seine Streams innerhalb von `gateway.terminationGracePeriodSeconds`, 75 Sekunden ([Skalierung](../scaling.md)).
+`gateway.replicaCount` setzt die Zahl der Gateways, oder `gateway.autoscaling.enabled` skaliert sie nach CPU zwischen `minReplicas` und `maxReplicas`. Rollouts starten ein neues Gateway, bevor ein altes stoppt. Ein stoppendes Gateway nimmt für `gateway.preStopSeconds` weiter Verbindungen an, während der Service es austrägt, und lässt seine Streams dann weiterlaufen, bis 35 Sekunden vor Ablauf von `gateway.terminationGracePeriodSeconds`, mit dem Standard von 75 also noch 30 Sekunden ([Skalierung](../scaling.md)). Ein Stream, der dann noch offen ist, endet mit einem Fehler, der bittet, die Anfrage erneut zu senden, und sein Verbrauch wird gezählt. Für länger laufende Streams, etwa die von Coding-Agenten, erhöhen Sie `gateway.terminationGracePeriodSeconds`; das Leeren eines Knotens und ein Rollout warten dann bis zu so lange.
 
 ## Service Mesh
 
@@ -294,6 +304,16 @@ Das Gateway liefert Prometheus-Metriken auf Port 9100 des Service `<release>-gat
    ```
 
 Der Migrations-Job läuft zuerst, einmal, außer das Upgrade startet einen mitgelieferten Datenspeicher ([einzelne Datenspeicher mitliefern](#einzelne-datenspeicher-mitliefern)); die Gateways wechseln auf das neue Release, nachdem er gelungen ist, und ein Upgrade, dessen Migration scheitert, ändert nichts. Ein Release, dessen Notes Schritte von Hand verlangen, oder eine neue Hauptversion kann außerdem verlangen, dass kein altes Gateway läuft, während es migriert: Skalieren Sie die Gateways dann vor dem Upgrade mit `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` auf 0. Die Seite **Updates** der Konsole sagt, wenn ein Release das verlangt ([Upgrades](../upgrades.md)).
+
+### Ein abgebrochenes Upgrade
+
+Scheitert ein Upgrade oder wird es abgebrochen, bevor seine Migration gelungen ist, bleiben die Gateways auf dem Release, das sie ausführen. Die Ausgabe oder das Log des Jobs nennt den Grund. Führen Sie danach dasselbe `helm upgrade` erneut aus.
+
+Wurde Helm selbst beendet, meldet jedes weitere Upgrade `another operation (install/upgrade/rollback) is in progress`. Setzen Sie das Release zurück, und führen Sie das Upgrade dann erneut aus. Lassen Sie `--wait` beim Zurücksetzen weg: War die Migration schon gelungen, starten die älteren Gateways nicht mehr, und erst das Upgrade bringt wieder welche in Gang.
+
+```bash
+helm rollback kaeso --namespace kaeso
+```
 
 ### Zu einem älteren Release zurückgehen
 
