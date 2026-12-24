@@ -725,8 +725,8 @@ fn a_stream_that_breaks_off_keeps_geminis_newest_count() {
     );
 }
 
-// Gemini Enterprise Agent Platform's chunks before the last name the traffic type, and the cached tokens when there are
-// any, without a count of the output.
+// Gemini Enterprise Agent Platform's chunks before the last name the traffic type, and the cached
+// tokens when there are any, without a count of the output.
 #[test]
 fn a_stream_that_breaks_off_without_a_count_reports_none() {
     for usage in [
