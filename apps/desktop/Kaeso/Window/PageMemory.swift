@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 // How an instance's page looked when the app last showed it, so the next launch draws the same sidebar, card and colors
 // before the console has loaded instead of an empty window.
@@ -8,6 +8,15 @@ struct PageSnapshot: Codable, Equatable, Sendable {
     var collapsed: Bool
     var panel: String?
     var theme: String?
+
+    // The Mac may have changed between light and dark since the console drew this panel.
+    var panelColor: NSColor? {
+        guard let panel = CSSColor.parse(panel) else { return nil }
+        let dark = panel.brightnessComponent < 0.5
+        return NSColor(name: nil) { appearance in
+            (appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua) == dark ? panel : .textBackgroundColor
+        }
+    }
 }
 
 @MainActor
