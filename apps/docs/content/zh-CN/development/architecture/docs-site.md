@@ -98,11 +98,11 @@ flowchart TD
 
 ### 日期
 
-`apps/docs/lastmod.json` 为每个页面记录其 Markdown 的哈希值、该哈希值最后一次变化的日期，以及当时的版本（`since`）。生产构建从没有历史记录的发布标签运行，无法询问 git。
+`apps/docs/lastmod.json` 为每个页面记录其 Markdown 的哈希值，以及带来这份文本的发布的日期。生产构建从没有历史记录的发布标签运行，无法询问 git。
 
-- 站点只会随发布上线，因此页面的日期是 `since` 之后第一个发布的日期，由 `CHANGELOG.md` 给出。在该发布存在之前，页面保留标注时的日期。
-- 站点地图中的 `<lastmod>` 和 `TechArticle` 的 `dateModified` 都是这个日期。
-- 页面的 Markdown 与其哈希值不再一致，或该文件存在合并冲突时，`check:content` 和构建都会失败。
-- `pnpm --filter kaeso-docs lastmod` 把这些页面的日期设为今天，并重新写出干净的文件。`--seed` 按最后一次修改每个页面的提交为所有页面标注日期。
-- 页面的 Markdown 中写的是 `\{{version}}` 而不是版本号，因此发布不会改变任何哈希值。
-- 夹具页面在 `e2e/fixtures/` 中有自己的文件：用 `KAESO_DOCS_CONTENT=e2e/fixtures/content pnpm --filter kaeso-docs lastmod` 为它们标注日期。
+- 只有发布会写入这个文件。站点只会随发布上线，因此 Release 工作流的 **Prepare** 作业会把发布当天的日期写给自上次发布以来 Markdown 有改动的每个页面，无论是哪些拉取请求改动了它。预发布版本不标注任何日期。
+- 拉取请求从不修改这个文件，因此两个修改页面的拉取请求不会在其中产生冲突。
+- 站点地图中的 `<lastmod>` 和 `TechArticle` 的 `dateModified` 都是这个日期。两次发布之间的构建会把构建当天的日期给自上次发布以来有改动的页面。
+- 页面的 Markdown 中写的是 `\{{version}}` 而不是版本号，因此仅仅发布不会改变任何页面的日期。
+- 夹具页面在 `e2e/fixtures/` 中有自己的文件，它保持不变。
+- 展示站点的 `apps/showcase/lastmod.json` 工作方式相同，记录的是每个已构建页面文本的哈希值。
