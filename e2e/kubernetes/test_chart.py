@@ -326,15 +326,19 @@ def test_the_services_name_the_protocol_a_service_mesh_speaks_to_them(bundled):
     }
 
 
+def held(docs) -> dict[str, str]:
+    return {k: base64.b64decode(v).decode() for k, v in one(docs, "Secret", "kaeso-generated")["data"].items()}
+
+
 def test_the_chart_makes_master_keys_the_gateway_reads_and_keeps_them(default):
     secret = one(default, "Secret", "kaeso-generated")
     annotations = secret["metadata"]["annotations"]
     assert annotations["helm.sh/hook"] == "pre-install,pre-upgrade"
     assert annotations["helm.sh/resource-policy"] == "keep"
-    key = secret["stringData"]["master-keys"]
+    key = held(default)["master-keys"]
     match = re.fullmatch(r"(k[a-z0-9]{10}):([A-Za-z0-9+/=]+)", key)
     assert match and len(base64.b64decode(match.group(2))) == 32, key
-    assert "postgres-url" not in secret["stringData"]
+    assert "postgres-url" not in secret["data"]
     own = render(*STORES, "--set", "masterKeys.existingSecret=keys", "--set", "masterKeys.key=ring")
     assert not [d for d in own if d["kind"] == "Secret"]
     [volume] = [v for v in one(own, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["volumes"] if v["name"] == "master-keys"]
@@ -342,7 +346,7 @@ def test_the_chart_makes_master_keys_the_gateway_reads_and_keeps_them(default):
 
 
 def test_the_bundled_stores_use_the_generated_credentials_and_compose_settings(bundled):
-    data = one(bundled, "Secret", "kaeso-generated")["stringData"]
+    data = held(bundled)
     assert data["postgres-url"] == f"postgres://kaeso:{data['postgres-password']}@kaeso-postgres:5432/kaeso"
     assert data["clickhouse-url"] == f"http://kaeso:{data['clickhouse-password']}@kaeso-clickhouse:8123"
     assert data["valkey-url"] == f"redis://:{data['valkey-password']}@kaeso-valkey:6379"
@@ -494,7 +498,7 @@ def test_each_store_is_bundled_or_brought_on_its_own(bundled, shorthand):
         expected = {"name": "kaeso-generated", "key": f"{store}-url"} if store in bundled else {"name": f"{store}-secret", "key": "url"}
         assert ref == expected, store
 
-    data = one(docs, "Secret", "kaeso-generated")["stringData"]
+    data = held(docs)
     expected_keys = {"master-keys"} | {k for s in bundled for k in [*PASSWORDS[s], f"{s}-url"]}
     assert set(data) == expected_keys
     for store in bundled:
@@ -522,14 +526,14 @@ def test_without_clickhouse_the_other_stores_can_still_be_bundled():
     docs = render("--set", "bundled.enabled=true", "--set", "bundled.clickhouse.enabled=false")
     [gateway] = one(docs, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]
     assert "KAESO_CLICKHOUSE_URL" not in env_of(gateway)
-    assert "clickhouse-url" not in one(docs, "Secret", "kaeso-generated")["stringData"]
+    assert "clickhouse-url" not in one(docs, "Secret", "kaeso-generated")["data"]
 
 
 def test_no_store_bundled_and_master_keys_of_your_own_need_no_generated_secret():
     docs = render(*STORES, "--set", "masterKeys.existingSecret=keys", *(a for s in STORE_NAMES for a in ("--set", f"bundled.{s}.enabled=false")))
     assert not [d for d in docs if d["kind"] == "Secret"]
     valkey = render("--set", "bundled.valkey.enabled=true", "--set", "postgres.existingSecret=pg", "--set", "masterKeys.existingSecret=keys")
-    assert set(one(valkey, "Secret", "kaeso-generated")["stringData"]) == {"valkey-password", "valkey-url"}
+    assert set(one(valkey, "Secret", "kaeso-generated")["data"]) == {"valkey-password", "valkey-url"}
 
 
 @pytest.mark.parametrize("store", STORE_NAMES)
