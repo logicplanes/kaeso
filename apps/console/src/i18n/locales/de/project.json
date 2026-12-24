@@ -30,6 +30,7 @@
   "project.home.noModelsHint": "Noch keine Modelle; Apps dürfen nur die hier aufgeführten aufrufen",
   "project.home.noKeysHint": "Noch kein API-Schlüssel; Apps senden mit jeder Anfrage einen",
   "project.home.addLimit": "Limit hinzufügen",
+  "project.home.noneLately": "Keine Anfragen in den letzten 30 Tagen",
   "project.members.access": "Zugriff",
   "project.members.accessHint": "Jedes Recht hier und die Rolle oder das Recht, aus dem es stammt.",
   "project.members.account": "Konto",

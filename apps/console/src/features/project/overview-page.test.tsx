@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
+import { queryClient } from "~/query";
 import { atFixtureTime } from "~/test/clock";
 import { signedIn, whoAmI, without } from "~/test/fixtures";
 import {
@@ -246,6 +247,50 @@ describe("the project overview", () => {
     const chart = await waitFor(() => cell("Per day, UTC"));
     expect(await within(chart).findByText("No requests in this period")).toBeInTheDocument();
     expect(within(chart).queryByRole("link", { name: "Open playground" })).not.toBeInTheDocument();
+    // The list goes back 30 days, so what came before is no reason to say that nothing ever did.
+    expect(await screen.findByText("No requests in the last 30 days")).toBeInTheDocument();
+    expect(screen.queryByText(/^No requests yet/)).not.toBeInTheDocument();
+  });
+
+  it("keeps a period that couldn't load at a dash while it asks again, never with the rows of the one before", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    const answers: (() => void)[] = [];
+    let waits = false;
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+      const key = query.get("group_by") === "model" ? "anthropic/claude-sonnet-4-5" : "2026-10-14";
+      if (query.get("from") !== "2026-10-09") return { data: [usageRow({ key, requests: 10 })] };
+      if (!waits) return apiError(500, "api_error", "Down.");
+      return new Promise((resolve) => answers.push(() => resolve({ data: [usageRow({ key, requests: 7 })] })));
+    });
+    const { user } = await renderApp(projectPath());
+    const model = async () => within(await screen.findByRole("list", { name: "Models" })).findByRole("button");
+    await waitFor(async () => expect(await model()).toHaveTextContent(/100%$/));
+    await user.click(screen.getByRole("radio", { name: "7d" }));
+    const dashes = async () => {
+      expect(metric("Requests")).toHaveTextContent(/^Requests—$/);
+      expect(await model()).toHaveTextContent(/—$/);
+      expect(screen.getByRole("group", { name: "This project at a glance" })).not.toHaveAttribute("aria-busy");
+    };
+    await waitFor(dashes);
+
+    waits = true;
+    act(() => void queryClient.refetchQueries({ type: "active" }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+    await dashes();
+    act(() => answers.forEach((answer) => answer()));
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests7$/));
+  });
+
+  it("falls back to its own period and figure where the address names ones that don't exist", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(`${projectPath()}?period=90d&metric=tools`);
+    expect(await screen.findByRole("radio", { name: "14d" })).toBeChecked();
+    expect(metric("Requests")).toHaveAttribute("aria-selected", "true");
   });
 
   it("still charts the days before when the period itself had no requests", async () => {

@@ -20,7 +20,9 @@ export function deltaLabel(v: number, t: UiText, locale: string): string {
     maximumFractionDigits: digits,
     useGrouping: false,
   }).format(digits ? Number(pct.toFixed(1)) : Math.round(pct));
-  return `${v > 0 ? "↑" : v < 0 ? "↓" : ""}${t("statTile.percent", "{value}%", { value: shown })}`;
+  // Only what fell to nothing fell by 100%.
+  const most = v < 0 && v > -1 && Math.round(pct) === 100;
+  return `${v > 0 ? "↑" : v < 0 ? "↓" : ""}${t("statTile.percent", "{value}%", { value: most ? ">99" : shown })}`;
 }
 
 /** A share's change in percentage points: "↓0.03 pt" where 0.63% became 0.6%. */

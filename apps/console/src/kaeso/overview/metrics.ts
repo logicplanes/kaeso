@@ -117,9 +117,9 @@ export const formatWith = (id: MetricId, money: Money) => (v: number) => METRICS
 
 export const change = (now: number, before: number | undefined) => (before ? (now - before) / before : undefined);
 
-// Ten times as many requests say that the days before were hardly used, not how much more this period is.
-const MOST_CHANGE = 10;
-// Fewer requests than this make a rate, or a stop, chance rather than a change.
+// Ten times as much says that the days before were hardly used, not how much more this period is.
+const TOO_MUCH = 10;
+// Fewer requests than this make any change chance.
 const LEAST_REQUESTS = 100;
 
 /** A period up to today against the one before, day for day: today is still running, so it and its counterpart stay out. */
@@ -127,17 +127,16 @@ export function changeSoFar(id: MetricId, days: { row: UsageRow | undefined }[],
   const whole = (list: typeof days) => list.slice(0, days.length - 1).flatMap((d) => (d.row ? [d.row] : []));
   const [now, then] = [whole(days), whole(before)];
   const [requests, base] = [metricTotal("requests", now), metricTotal("requests", then)];
-  if (!base || requests >= base * MOST_CHANGE) return undefined;
-  if (!requests && base < LEAST_REQUESTS) return undefined;
+  if (base < LEAST_REQUESTS || requests >= base * TOO_MUCH) return undefined;
   // A percentage of a percentage is misread, so a rate changes by points.
   if (id === "errors") {
-    if (requests < LEAST_REQUESTS || base < LEAST_REQUESTS) return undefined;
+    if (requests < LEAST_REQUESTS) return undefined;
     const points = metricTotal(id, now) - metricTotal(id, then);
     return Math.abs(points) < 0.00005 ? undefined : points;
   }
   const c = change(metricTotal(id, now), metricTotal(id, then));
   // What rounds to nothing is no change.
-  return c !== undefined && c < MOST_CHANGE && Math.round(Math.abs(c) * 1_000) > 0 ? c : undefined;
+  return c !== undefined && c < TOO_MUCH - 1 && Math.round(Math.abs(c) * 1_000) > 0 ? c : undefined;
 }
 
 export function runningTotal(values: number[]): number[] {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Delta, pointsLabel } from "./delta.js";
+import { Delta, deltaLabel, pointsLabel } from "./delta.js";
 import { englishText } from "../../i18n/context.js";
 import { Stat, StatGroup, statGridFit, statGridLayout } from "./stat.js";
 
@@ -231,6 +231,10 @@ describe("Stat figures", () => {
 });
 
 describe("Delta", () => {
+  it("says 100% less only where nothing is left", () => {
+    expect([-1, -0.996, -0.994, 0.996].map((v) => deltaLabel(v, englishText, "en"))).toEqual(["↓100%", "↓>99%", "↓99%", "↑100%"]);
+  });
+
   it("writes a share's change in points, in the reader's language", () => {
     const { container, rerender } = render(<Delta unit="points" better="down" value={-0.0003} />);
     expect(container).toHaveTextContent("↓0.03 pt better");

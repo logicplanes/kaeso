@@ -206,7 +206,7 @@ function FigureCell({
       {below ? (
         <>
           {readout}
-          {children ?? <div className="mt-12">{line}</div>}
+          {children || <div className="mt-12">{line}</div>}
         </>
       ) : (
         <>

@@ -114,7 +114,7 @@ function ModelsCell({ org, project, home, className }: CellProps) {
                   share: amount,
                   value: home.metric === "errors" ? formatNumber(amount) : (shares.get(`${model.provider}/${model.model_id}`) ?? formatPercent(0, 0)),
                 }
-              : {}),
+              : { value: "—" }),
           }))}
           rows={ROWS}
           onOpen={(id) => void navigate({ href: `${base}/models?provider=${encodeURIComponent(id.slice(0, id.indexOf("/")))}` })}
@@ -265,7 +265,7 @@ function LimitsCell({ org, project, className }: CellProps) {
   );
 }
 
-function LiveCell({ org, project, latest, className }: CellProps) {
+function LiveCell({ org, project, home, latest, className }: CellProps) {
   const [pace] = useState(livePace);
   const navigate = useNavigate();
   const base = projectPath(org, project);
@@ -321,14 +321,20 @@ function LiveCell({ org, project, latest, className }: CellProps) {
         <CellInset>
           <LoadFailed size="sm" query={logs} title={t("project.home.latestFailed", "The latest requests couldn't load")} />
         </CellInset>
-      ) : logs.data && rows.length === 0 ? (
-        <CellEmpty text={t("project.home.noRequests", "No requests yet; they show here as they arrive")} />
+      ) : logs.data && rows.length === 0 && home.never !== undefined ? (
+        <CellEmpty
+          text={
+            home.never
+              ? t("project.home.noRequests", "No requests yet; they show here as they arrive")
+              : t("project.home.noneLately", "No requests in the last 30 days")
+          }
+        />
       ) : (
         <RankList
           fill
           aria-label={t("project.home.latest", "Latest requests")}
           items={items}
-          loading={logs.isPending}
+          loading={!rows.length}
           rows={latest}
           onOpen={(id) => void navigate({ href: `${base}/logs?log=${encodeURIComponent(id)}` })}
         />

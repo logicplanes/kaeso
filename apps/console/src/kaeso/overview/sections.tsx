@@ -1,5 +1,18 @@
 import { useNavigate } from "@tanstack/react-router";
-import { BarChart, Button, CellInset, Dashboard, DashboardCell, Legend, RankList, Readout, Text, UsageBreakdown, type RankItem } from "@logicplanes/kaeso-ui";
+import {
+  BarChart,
+  Button,
+  CellInset,
+  Dashboard,
+  DashboardCell,
+  Legend,
+  RankList,
+  Readout,
+  Text,
+  UsageBreakdown,
+  wholeShares,
+  type RankItem,
+} from "@logicplanes/kaeso-ui";
 import { formatDuration, formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketLabel, spansYears } from "~/format/buckets";
@@ -67,17 +80,15 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
   const title = t("kaeso.overview.failedByKind", "Failures by kind");
   const counts = new Map<string, number>();
   for (const b of failures.data ?? []) counts.set(b.key ?? "", (counts.get(b.key ?? "") ?? 0) + b.requests);
-  const total = [...counts.values()].reduce((a, n) => a + n, 0) || 1;
-  const items: RankItem[] = [...counts]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, ROWS)
-    .map(([kind, n]) => ({
-      id: kind,
-      label: <span className="min-w-0 truncate">{kind ? errorKindLabel(kind) : t("kaeso.overview.otherFailures", "Other failures")}</span>,
-      secondary: formatShare(n / total),
-      value: formatNumber(n),
-      share: n / total,
-    }));
+  const kinds = [...counts].sort((a, b) => b[1] - a[1]);
+  const shares = wholeShares(kinds.map(([, n]) => n));
+  const items: RankItem[] = kinds.slice(0, ROWS).map(([kind, n], i) => ({
+    id: kind,
+    label: <span className="min-w-0 truncate">{kind ? errorKindLabel(kind) : t("kaeso.overview.otherFailures", "Other failures")}</span>,
+    secondary: shares[i],
+    value: formatNumber(n),
+    share: n,
+  }));
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={title}>

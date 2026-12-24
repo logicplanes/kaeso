@@ -358,6 +358,26 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe("?from=2026-10-12&to=2026-10-12&utc=true&min_duration_ms=8100"));
   });
 
+  it("writes the kinds' shares so that they add up", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD);
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) => ({
+      data:
+        query.get("group_by") === "error_kind"
+          ? Object.entries({ rate_limited: 3, provider_error: 3, timeout: 1, invalid_request: 1 }).map(([key, n]) =>
+              bucket("2026-10-13T09:00:00Z", { key, requests: n }),
+            )
+          : [],
+    }));
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    await view("Reliability");
+    const kinds = await within(await screen.findByRole("list", { name: "Failures by kind" })).findAllByRole("button");
+    const shares = kinds.map((b) => Number(/(\d+)%/.exec(b.textContent ?? "")?.[1]));
+    expect(shares).toEqual([38, 38, 12, 12]);
+  });
+
   it("keeps the slowest hour of a quiet period, and says how the cache and the tokens of a request did", async () => {
     signedIn();
     projectData();

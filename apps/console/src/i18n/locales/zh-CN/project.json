@@ -30,6 +30,7 @@
   "project.home.noModelsHint": "暂无模型；应用只能调用这里列出的模型",
   "project.home.noKeysHint": "暂无 API 密钥；应用在每个请求中都要发送密钥",
   "project.home.addLimit": "添加限额",
+  "project.home.noneLately": "最近 30 天没有请求",
   "project.members.access": "访问权限",
   "project.members.accessHint": "其在此持有的每项权限，以及权限来自的角色或权限。",
   "project.members.account": "账户",

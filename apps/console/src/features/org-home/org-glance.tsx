@@ -173,7 +173,7 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
           error={projects.isError}
           onRetry={projects.refetch}
           rows={LEAD_ROWS}
-          onOpen={(id) => void navigate({ href: projectPath(org, id) })}
+          onOpen={(id) => void navigate({ href: `${projectPath(org, id)}${home.chosen && `?${home.chosen}`}` })}
         />
       )}
     </DashboardCell>

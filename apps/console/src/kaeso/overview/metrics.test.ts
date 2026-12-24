@@ -67,21 +67,35 @@ describe("a period up to today against the one before", () => {
   const none = { row: undefined };
 
   it("compares whole days only, day for day", () => {
-    expect(changeSoFar("requests", [day(10), day(20), day(1)], [day(10), day(10), day(900)])).toBe(0.5);
+    expect(changeSoFar("requests", [day(100), day(200), day(1)], [day(100), day(100), day(900)])).toBe(0.5);
   });
 
-  it("says nothing where the days before were hardly used, for a rate and a cost as for requests", () => {
-    expect(changeSoFar("requests", [none, none, day(5)], [day(1), day(1), day(1)])).toBeUndefined();
-    expect(changeSoFar("requests", [day(5), day(5), day(5)], [none, none, day(9)])).toBeUndefined();
-    // One of two failed before and a hundred of ten thousand now: chance, not a rate that fell by 49 points.
-    for (const id of ["requests", "errors", "cost"] as const) expect(changeSoFar(id, [day(10_000, 100, "9"), none], [day(2, 1, "3"), none])).toBeUndefined();
-    expect(changeSoFar("errors", [day(300, 3), none], [day(99, 9), none])).toBeUndefined();
+  it("needs a hundred requests in the days before, whatever the figure", () => {
+    // One before and five now is no change of 400%, nor is one of two failed before a rate that fell by 49 points.
+    for (const id of ["requests", "tokens", "cost", "errors", "cache"] as const) {
+      const now = { row: usageRow("2026-11-01", { requests: 200, errors: 8, cost: "9", input_tokens: 80, cache_read_tokens: 60 }) };
+      const then = (requests: number) => ({ row: usageRow("2026-11-01", { requests, errors: 1, cost: "3", input_tokens: 40, cache_read_tokens: 10 }) });
+      expect(changeSoFar(id, [now, none], [then(99), none]), id).toBeUndefined();
+      expect(changeSoFar(id, [now, none], [then(100), none]), id).toBeGreaterThan(0);
+    }
+    expect(changeSoFar("requests", [day(5), day(5), day(5)], [none, none, day(900)])).toBeUndefined();
+  });
+
+  it("says nothing where there is ten times as much now", () => {
+    for (const id of ["requests", "cost", "errors"] as const)
+      expect(changeSoFar(id, [day(1_000, 100, "9"), none], [day(100, 1, "3"), none]), id).toBeUndefined();
+    expect(changeSoFar("requests", [day(999), none], [day(100), none])).toBeCloseTo(8.99);
+    expect(changeSoFar("cost", [day(100, 0, "30"), none], [day(100, 0, "3"), none])).toBeUndefined();
+  });
+
+  it("needs a hundred requests now too for an error rate", () => {
     expect(changeSoFar("errors", [day(99, 9), none], [day(300, 3), none])).toBeUndefined();
+    expect(changeSoFar("errors", [day(100, 9), none], [day(300, 3), none])).toBeCloseTo(0.08);
   });
 
   it("shows a full stop, once there was enough to stop", () => {
-    expect(changeSoFar("requests", [none, day(3)], [day(5_000), day(1)])).toBe(-1);
-    expect(changeSoFar("cost", [none, none], [day(5_000, 0, "12"), none])).toBe(-1);
+    expect(changeSoFar("requests", [none, day(3)], [day(100), day(1)])).toBe(-1);
+    expect(changeSoFar("cost", [none, none], [day(100, 0, "12"), none])).toBe(-1);
     expect(changeSoFar("errors", [none, none], [day(5_000, 50), none])).toBeUndefined();
     expect(changeSoFar("requests", [none, none], [day(99), none])).toBeUndefined();
   });

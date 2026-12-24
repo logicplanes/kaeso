@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppFrame, Dashboard } from "@logicplanes/kaeso-ui";
 import { orgProjectsQuery } from "~/api/queries/projects";
+import { monthByProjectQuery } from "~/api/queries/usage";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { GlancePending } from "~/kaeso/overview/glance-pending";
@@ -15,10 +16,11 @@ import { ReleaseBannerPending } from "./release-banner-pending";
 
 const FEW = 3;
 
-// A list of up to three projects is as tall as one figure, a longer one as tall as both, one above the other.
-function orgLayout(projects: number | undefined, showCost: boolean): FiguresLayout {
+// A list of up to three projects is as tall as one figure, a longer one as tall as both, one above the other. `split` is
+// a month's spend that several projects share, which is as tall as a list of three.
+function orgLayout(projects: number | undefined, showCost: boolean, split: boolean): FiguresLayout {
   const few = projects !== undefined && projects <= FEW;
-  if (projects === 1) return { side: showCost ? "row" : "stack" };
+  if (projects === 1 && !split) return { side: showCost ? "row" : "stack" };
   if (!few) return { side: "stack", below: showCost ? undefined : 150 };
   return { side: showCost ? "row" : "stack", below: 96 };
 }
@@ -30,7 +32,11 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
   const home = useHome({ org, canUsage, showCost, ranks: true, analytics: `${orgPath(org)}/analytics` }, search);
   const projects = useQuery(orgProjectsQuery(org, true));
   const count = projects.data?.filter((p) => !p.archived_at).length;
-  const layout = orgLayout(count, showCost);
+  const month = useQuery({ ...monthByProjectQuery(org, home.today), enabled: showCost, refetchInterval: 30_000 });
+  const spenders = month.data?.filter((r) => Number(r.converted_cost ?? 0) > 0);
+  // The route waits for this answer; where it is late, several projects may well share the spend, and where it failed none show.
+  const split = showCost && (spenders ? spenders.length > 1 : !month.errorUpdateCount && projects.data?.length !== 1);
+  const layout = orgLayout(count, showCost, split);
   return (
     <>
       <OrgHeader org={org} page={t("orgHome.overview", "Overview")} actions={canUsage && <PeriodSwitch home={home} />} />
@@ -57,9 +63,9 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
                   home={home}
                   layout={layout}
                   monthExtra={
-                    count !== undefined && count < 2 ? undefined : (
+                    split && (
                       <Suspense fallback={null}>
-                        <CostByProject org={org} projects={count ?? 0} />
+                        <CostByProject org={org} spenders={spenders} />
                       </Suspense>
                     )
                   }

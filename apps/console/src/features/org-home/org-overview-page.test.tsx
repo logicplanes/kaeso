@@ -224,6 +224,18 @@ describe("the organization overview", () => {
     expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*10/);
     await user.click(within(list).getByRole("button", { name: /Support triage/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
+    expect(router.state.location.searchStr).toBe("");
+  });
+
+  it.each([["?period=30d&metric=errors"], ["?metric=tokens"]])("takes %s of its own address along to a project", async (search) => {
+    signedIn({ projects: fourProjects });
+    usage();
+    models(0);
+    const { user, router } = await renderApp(`/orgs/${ORG}${search}&utm=mail`);
+    const list = await screen.findByRole("list", { name: "Projects" });
+    await user.click(await within(list).findByRole("button", { name: /Support triage/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
+    expect(router.state.location.searchStr).toBe(search);
   });
 
   it("draws each project's trend beside it, and on a phone gives that room to the project's name", async () => {
@@ -471,6 +483,27 @@ describe("the organization overview", () => {
     const bar = await screen.findByRole("img", { name: /^Cost by project:/ });
     expect(bar).toHaveAccessibleName(/Checkout assistant \$4\.00.*Support triage \$1\.00.*proj_gone \$0\.50/);
     expect(bar).not.toHaveAccessibleName(/proj_free/);
+  });
+
+  it.each([
+    ["an active project and an archived one", ["4", "2"], true],
+    ["the active one alone", ["4", "0"], false],
+    ["the archived one alone", ["0", "2"], false],
+  ])("splits the month's spend by the projects that have some: %s", async (_, costs, split) => {
+    signedIn({ projects: [project(), project({ id: "proj_old", name: "Old experiment", archived_at: "2026-10-05T00:00:00Z" })] });
+    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => ({
+      data: query.get("group_by") === "project" ? [PROJECT, "proj_old"].map((id, i) => usageRow(id, { cost: costs[i] ?? "0" })) : [],
+    }));
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    const month = (await screen.findByRole("heading", { name: "October spend" })).closest("section") as HTMLElement;
+    // The page waited for the answer, so its first frame already has the legend's room, or none.
+    const legend = within(month).queryByRole("list", { name: "Legend" });
+    if (!split) return expect(legend).toBeNull();
+    expect(legend?.style.gridTemplateRows).toMatch(/^repeat\([12], /);
+    expect(within(month).getByRole("img", { name: /^Cost by project:/ })).toHaveAccessibleName(/Checkout assistant \$4\.00.*Old experiment \$2\.00/);
   });
 
   it("names the two projects that cost most and adds up the rest", async () => {

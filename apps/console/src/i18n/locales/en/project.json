@@ -236,6 +236,7 @@
   "project.home.noMembers": "No members yet",
   "project.home.noModelsHint": "No models yet; apps may call only the ones listed here",
   "project.home.noRequests": "No requests yet; they show here as they arrive",
+  "project.home.noneLately": "No requests in the last 30 days",
   "project.home.onPace": "On pace for {amount}",
   "project.home.requestLogs": "Request logs",
   "project.lifecycle.move": "Move aliases on shutdown",
