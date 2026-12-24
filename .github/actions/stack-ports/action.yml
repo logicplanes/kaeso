@@ -1,0 +1,11 @@
+name: Ports of the development stack
+description: Keeps the ports the development stack listens on free. Linux hands out most of them to outgoing connections, so any download could hold one when the stack starts. Goes right after the checkout.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        ports="$(node .github/scripts/stack-ports.mjs)"
+        sudo sysctl -w "net.ipv4.ip_local_reserved_ports=$ports"
