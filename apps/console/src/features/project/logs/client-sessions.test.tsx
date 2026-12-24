@@ -73,13 +73,11 @@ describe("client sessions", () => {
     await waitFor(() => expect(lastQuery(LOGS)).toMatchObject({ client_session: SESSION }));
     expect(await screen.findByText("Claude Code session 1f0c6a44")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Claude Code session 1f0c6a44.*\$1\.28/ })).toBeInTheDocument();
-    const stats = await screen.findByRole("list", { name: "The session in numbers" });
-    await waitFor(() => expect(within(stats).getAllByRole("listitem")[0]).toHaveTextContent("$1.28"));
-    const [spent, requests, tokens, time] = within(stats).getAllByRole("listitem") as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
-    expect(spent).toHaveTextContent(/Cost.*\$1\.28/);
-    await waitFor(() => expect(requests).toHaveTextContent(/Requests.*12.*1 prompt · 3 agents/));
-    expect(tokens).toHaveTextContent(/Tokens.*272\.6K.*93% of input read from the cache/);
-    expect(time).toHaveTextContent(/Time.*38 min 42 s.*Started 15 Oct 2026/);
+    const stats = await screen.findByRole("group", { name: "The session in numbers" });
+    await waitFor(() => expect(stats).toHaveTextContent(/Cost\$1\.28/));
+    await waitFor(() => expect(stats).toHaveTextContent(/Requests12.*1 prompt · 3 agents/));
+    expect(stats).toHaveTextContent(/Tokens272\.6K.*93% of input read from the cache/);
+    expect(stats).toHaveTextContent(/Time38 min 42 s.*Started 15 Oct 2026/);
     expect(sessionQueries()).toContainEqual(expect.objectContaining({ client_session: SESSION, by: "prompt", sort: "started" }));
     expect(sessionQueries()).toContainEqual(expect.objectContaining({ client_session: SESSION, by: "agent", sort: "started" }));
 
@@ -163,6 +161,17 @@ describe("client sessions", () => {
     ]);
   });
 
+  it("keeps a second group without an agent beside the main one", () => {
+    expect(agentRows([clientGroup({ id: null }), clientGroup({ id: null })], 0).map((r) => [r.label, r.depth])).toEqual([
+      ["Main agent", 0],
+      ["Main agent", 0],
+    ]);
+  });
+
+  it("leaves the models out of an agent whose requests reached none", () => {
+    expect(agentRows([clientGroup({ id: null, models: [] })], 0)[0]?.detail).not.toContain("claude-opus-4-1");
+  });
+
   it("numbers prompts in the order they were typed and puts the requests of no prompt last, faint and unnumbered", () => {
     const rows = promptRows([clientGroup({ id: "p1" }), clientGroup({ id: null, request_classes: [] }), clientGroup({ id: "p2" })], 1.284);
     expect(rows.map((r) => [r.id, r.label, r.detail, r.quiet])).toEqual([
@@ -195,6 +204,20 @@ describe("client sessions", () => {
     expect(two[0]?.detail).toBe("12 requests · 272.6K tokens · claude-opus-4-1 · Claude Code and Codex");
     const unknown = agentRows([clientGroup({ id: null, clients: [] })], 1.284);
     expect(unknown[0]?.detail).toBe("12 requests · 272.6K tokens · claude-opus-4-1");
+  });
+
+  it("counts a session's failed and unpriced requests, and names the hours of one that ran for days", async () => {
+    signedIn();
+    projectData();
+    const days = { first_at: "2026-10-12T09:00:00Z", last_at: "2026-10-15T11:30:00Z" };
+    logsData({
+      rows: [logRow({ client_session: session })],
+      sessions: { session: [clientGroup({ ...days, failed: 3, cost_unknown: 2 })], prompt: [clientGroup({ ...days, id: PROMPT })] },
+    });
+    await renderApp(projectPath(`logs?client_session=${SESSION}`));
+    const facts = await screen.findByLabelText("The session in numbers");
+    await waitFor(() => expect(facts).toHaveTextContent(/2 requests have no price/));
+    expect(facts).toHaveTextContent(/3 failed/);
   });
 
   it("says when a session's breakdown couldn't load, and keeps the list of its requests", async () => {

@@ -19,14 +19,14 @@ export const projectUsageQuery = (org: string, project: string, from: string, to
       ).data,
   });
 
-export const orgUsageQuery = (org: string, from: string, to: string, groupBy: GroupBy) =>
+export const orgUsageQuery = (org: string, from: string, to: string, groupBy: GroupBy, project?: string) =>
   queryOptions({
     ...CHARTED,
-    queryKey: ["orgs", org, "usage", { from, to, groupBy }],
+    queryKey: ["orgs", org, "usage", { from, to, groupBy, ...(project ? { project } : {}) }],
     queryFn: async (): Promise<UsageRow[]> =>
       data(
         await api.GET("/platform/v1/orgs/{org}/usage", {
-          params: { path: { org }, query: { from, to, group_by: groupBy } },
+          params: { path: { org }, query: { from, to, group_by: groupBy, ...(project ? { project } : {}) } },
         }),
       ).data,
   });

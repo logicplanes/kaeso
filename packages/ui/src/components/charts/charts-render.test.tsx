@@ -37,7 +37,7 @@ describe("TimeseriesChart", () => {
     const { container } = render(<TimeseriesChart aria-label="Requests" kind="area" series={[now!, { ...before!, dashed: true }]} hideLegend />);
     const dashed = container.querySelectorAll("[data-compare]");
     expect(dashed).toHaveLength(1);
-    expect(dashed[0]).toHaveAttribute("stroke-dasharray", "3 4");
+    expect(dashed[0]).toHaveAttribute("stroke-dasharray", "0.1 4.9");
     expect(container.querySelectorAll("path[fill^='url(']")).toHaveLength(1);
   });
 
@@ -47,7 +47,7 @@ describe("TimeseriesChart", () => {
     expect(container.querySelectorAll("path").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Limit")).toBeInTheDocument();
     fireEvent.pointerMove(plot.querySelector("rect[fill=transparent]")!, { clientX: 320, clientY: 100 });
-    expect(container.querySelectorAll("circle").length).toBe(2);
+    expect(container.querySelectorAll('circle[r="4"]').length).toBe(2);
     fireEvent.pointerLeave(plot.querySelector("rect[fill=transparent]")!);
     const legend = screen.getByRole("list", { name: "Legend" });
     await userEvent.click(within(legend).getByRole("button", { name: /Claude/ }));
