@@ -10,7 +10,7 @@ import { toast } from "~/shell/toast";
 import { SettingsLoading } from "~/shell/settings-page";
 import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
-import { SavedField } from "~/kaeso/setting-controls";
+import { SavedField, refusal } from "~/kaeso/setting-controls";
 import { t } from "~/i18n";
 
 export function InstanceLoggingPage() {
@@ -71,6 +71,7 @@ function Retention({ settings }: { settings: SettingsView }) {
       number
       changed={draft(field) !== String(settings[field])}
       reason={reason(field)}
+      error={save.variables?.[field] === Number(draft(field)) ? refusal(save.error) : undefined}
       saving={save.isPending && saving === field}
       saveLabel={saveLabel}
       onSave={() => {

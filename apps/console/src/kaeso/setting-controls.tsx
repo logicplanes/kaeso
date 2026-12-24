@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Button, CopyButton, SettingsGroup, SettingsRow, Text } from "@logicplanes/kaeso-ui";
+import { Button, CopyButton, Field, SettingsGroup, SettingsRow, Text } from "@logicplanes/kaeso-ui";
+import { isApiError } from "~/api/errors";
 import { common } from "~/i18n/common";
 
 /** What a field holds until it is saved: what someone typed, and until then the setting itself, also when it changes elsewhere. */
@@ -9,10 +10,17 @@ export function useDraft(saved: string) {
   return { value: draft ?? saved, changed: draft !== null && draft !== saved, edit: setDraft, reset: () => setDraft(null) };
 }
 
+// The two that ask for another sign-in open its dialog instead.
+const SIGN_IN = ["recent_sign_in_required", "other_sign_in_required"];
+
+/** Why the server refused what is saved, for the row it was saved in. */
+export const refusal = (error: unknown): string | undefined => (isApiError(error) && !SIGN_IN.includes(error.type) ? error.message : undefined);
+
 /** The field of a settings row that is saved by itself. Save stands beside it only while there is a change, in free room, so the field and its buttons never move. */
 export function SavedField({
   changed,
   reason,
+  error,
   saving,
   saveLabel,
   onSave,
@@ -23,6 +31,8 @@ export function SavedField({
   changed: boolean;
   /** Why the change can't be saved yet. */
   reason?: string | undefined;
+  /** Why the server refused the change, while the field still holds it. */
+  error?: string | undefined;
   saving: boolean;
   /** Names what is saved, on a page with several fields. */
   saveLabel?: string | undefined;
@@ -47,21 +57,23 @@ export function SavedField({
     else if (e.key === "Escape") onReset();
   };
   return (
-    <div ref={box} className="flex w-full min-w-0 items-center gap-8 sm:flex-row-reverse" onKeyDown={onKeyDown}>
-      <div className={`min-w-0 flex-1 sm:flex-none ${number ? "sm:w-160" : "sm:w-240"}`}>{children}</div>
-      {shown && (
-        <Button
-          size="sm"
-          {...(saveLabel ? { "aria-label": saveLabel } : {})}
-          disabled={!!reason}
-          {...(reason ? { disabledReason: reason } : {})}
-          loading={saving}
-          onClick={onSave}
-        >
-          {common.save()}
-        </Button>
-      )}
-    </div>
+    <Field error={error}>
+      <div ref={box} role="presentation" className="flex w-full min-w-0 items-center gap-8 sm:flex-row-reverse" onKeyDown={onKeyDown}>
+        <div className={`min-w-0 flex-1 sm:flex-none ${number ? "sm:w-160" : "sm:w-240"}`}>{children}</div>
+        {shown && (
+          <Button
+            size="sm"
+            {...(saveLabel ? { "aria-label": saveLabel } : {})}
+            disabled={!!reason}
+            {...(reason ? { disabledReason: reason } : {})}
+            loading={saving}
+            onClick={onSave}
+          >
+            {common.save()}
+          </Button>
+        )}
+      </div>
+    </Field>
   );
 }
 

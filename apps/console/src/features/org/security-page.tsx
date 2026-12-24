@@ -29,7 +29,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
-import { CopyRow, CopyValue, SavedField, useDraft } from "~/kaeso/setting-controls";
+import { CopyRow, CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
@@ -858,6 +858,7 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
               number
               changed={draft.changed}
               reason={problem}
+              error={save.variables === value ? refusal(save.error) : undefined}
               saving={save.isPending && draft.changed}
               onSave={() => {
                 draft.edit(String(value));

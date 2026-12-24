@@ -12,7 +12,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { fieldError } from "~/api/field-error";
 import { forgetUserData } from "~/auth/user-data";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
-import { CopyValue, SavedField, useDraft } from "~/kaeso/setting-controls";
+import { CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 import { NO_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorMissing, type SecondFactorValue } from "./second-factor";
@@ -98,6 +98,7 @@ function NameRow({ name }: { name: string }) {
         <SavedField
           changed={draft.changed}
           reason={next ? undefined : t("account.enterName", "Enter a name")}
+          error={save.variables === next ? refusal(save.error) : undefined}
           saving={save.isPending}
           onSave={() => {
             draft.edit(next);

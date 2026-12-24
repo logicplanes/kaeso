@@ -14,7 +14,7 @@ import { AdminSsoRow } from "./admin-sso-settings";
 import { AgentsSettings } from "./agents-settings";
 import { ExchangeRatesRows } from "./exchange-rates-settings";
 import { InstancePage } from "./instance-page";
-import { SavedField, useDraft } from "~/kaeso/setting-controls";
+import { SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { SharedLinksSettings } from "./shared-links-settings";
 import { TimeZoneRows } from "./time-zone-settings";
 import { t } from "~/i18n";
@@ -109,6 +109,7 @@ function OrgDeletion({ settings }: { settings: SettingsView }) {
               number
               changed={days.changed}
               reason={reason}
+              error={save.variables?.org_deletion_grace_days === n ? refusal(save.error) : undefined}
               saving={save.isPending && save.variables?.org_deletion_grace_days !== undefined}
               onSave={() => {
                 days.edit(String(n));

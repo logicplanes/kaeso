@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Button, DialogScope, Field, Input, NumberInput, SettingsGroup, SettingsRow, Section, Switch, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, Input, NumberInput, SettingsGroup, SettingsRow, Section, Switch, Text } from "@logicplanes/kaeso-ui";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { awaitingFirst } from "~/api/first-answer";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
-import { fieldError } from "~/api/field-error";
 import {
   modelLifecycleQuery,
   projectLogSettingsQuery,
@@ -21,7 +20,7 @@ import { orgQuery } from "~/api/queries/orgs";
 import { projectListKey, projectQuery, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
-import { CopyValue, SavedField, useDraft } from "~/kaeso/setting-controls";
+import { CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { useProjectColors } from "~/kaeso/project-picture";
 import { GuardrailsSection } from "./guardrails-section";
 import { ResponseCacheRows } from "./response-cache-rows";
@@ -175,34 +174,27 @@ function General({
           title={common.name()}
           description={locked}
           control={
-            <Field error={fieldError(rename.error, "name")}>
-              <SavedField
-                changed={draft.changed}
-                reason={next ? undefined : t("org.general.enterName", "Enter a name")}
-                saving={rename.isPending}
-                saveLabel={t("project.settings.saveName", "Save project name")}
-                onSave={() => {
-                  draft.edit(next);
-                  if (next !== name) rename.mutate(next);
-                }}
-                onReset={() => {
-                  draft.reset();
-                  rename.reset();
-                }}
-              >
-                <Input
-                  aria-label={t("project.settings.projectName", "Project name")}
-                  size="sm"
-                  value={draft.value}
-                  maxLength={100}
-                  disabled={!!locked}
-                  onChange={(e) => {
-                    draft.edit(e.target.value);
-                    if (rename.isError) rename.reset();
-                  }}
-                />
-              </SavedField>
-            </Field>
+            <SavedField
+              changed={draft.changed}
+              reason={next ? undefined : t("org.general.enterName", "Enter a name")}
+              error={rename.variables === next ? refusal(rename.error) : undefined}
+              saving={rename.isPending}
+              saveLabel={t("project.settings.saveName", "Save project name")}
+              onSave={() => {
+                draft.edit(next);
+                if (next !== name) rename.mutate(next);
+              }}
+              onReset={draft.reset}
+            >
+              <Input
+                aria-label={t("project.settings.projectName", "Project name")}
+                size="sm"
+                value={draft.value}
+                maxLength={100}
+                disabled={!!locked}
+                onChange={(e) => draft.edit(e.target.value)}
+              />
+            </SavedField>
           }
         />
         <SettingsRow
@@ -311,6 +303,7 @@ function KeyLifetime({ org, project, days, archived }: { org: string; project: s
               number
               changed={draft.changed}
               reason={problem ?? undefined}
+              error={save.variables === value ? refusal(save.error) : undefined}
               saving={save.isPending && draft.changed}
               saveLabel={t("project.settings.saveLifetime", "Save key lifetime")}
               onSave={() => {

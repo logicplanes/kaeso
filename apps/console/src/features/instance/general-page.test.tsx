@@ -75,7 +75,7 @@ describe("instance general page", () => {
     signedIn();
     settingsApi({ search_engines: true });
     await renderApp(PATH);
-    const row = (await screen.findByText("Listed by search engines")).closest("[role=group] > *") as HTMLElement;
+    const row = (await screen.findByText("Open to search engines")).closest("[role=group] > *") as HTMLElement;
     expect(within(row).getByText("On")).toBeInTheDocument();
     expect(within(row).queryByRole("switch")).not.toBeInTheDocument();
   });

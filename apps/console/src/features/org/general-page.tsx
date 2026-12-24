@@ -12,7 +12,7 @@ import { common } from "~/i18n/common";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
-import { CopyValue, SavedField, useDraft } from "~/kaeso/setting-controls";
+import { CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { CurrencySelect } from "./currency-select";
 import { currencyName } from "~/format/prices";
 import { offsetOf, timeZoneNames } from "~/format/time-zones";
@@ -126,6 +126,7 @@ function NameRow({ org, name, canUpdate }: { org: string; name: string; canUpdat
         <SavedField
           changed={draft.changed}
           reason={next ? undefined : t("org.general.enterName", "Enter a name")}
+          error={save.variables === next ? refusal(save.error) : undefined}
           saving={save.isPending}
           onSave={() => {
             draft.edit(next);

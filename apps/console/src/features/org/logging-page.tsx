@@ -43,7 +43,7 @@ import { afterUtcToday, pickedDay, UTC_DAY_PRESETS } from "~/format/picked-day";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { EmptyRow, SavedField } from "~/kaeso/setting-controls";
+import { EmptyRow, SavedField, refusal } from "~/kaeso/setting-controls";
 import { OrgResponseCacheRow } from "./response-cache-row";
 import { OrgStoredResponsesRow } from "./stored-responses-row";
 import type { LoggingTab } from "~/api/queries/settings-prefetch";
@@ -210,6 +210,7 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
       number
       changed={value !== String(settings[field])}
       reason={reason}
+      error={save.variables?.[field] === Number(value) ? refusal(save.error) : undefined}
       saving={saving(field)}
       saveLabel={saveLabel}
       onSave={() => {

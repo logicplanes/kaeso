@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Banner, Button, Code, Empty, Field, GrantSummary, Input, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, Code, Empty, GrantSummary, Input, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
-import { fieldError } from "~/api/field-error";
 import type { AgentActivityView, AgentCatalogue, AgentView, Grantable } from "~/api/generated/types";
 import { agentActivityQuery, agentCatalogueQuery, agentQuery, grantableQuery } from "~/api/queries/agents";
 import { useApiMutation } from "~/auth/mutation";
@@ -16,7 +15,7 @@ import { t } from "~/i18n";
 import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
-import { EmptyRow, SavedField, useDraft } from "~/kaeso/setting-controls";
+import { EmptyRow, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { RowsLoading, SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 
@@ -78,11 +77,11 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
   const [customizing, setCustomizing] = useState(() => !!requested);
 
   const details = useApiMutation({
-    mutationFn: async () =>
+    mutationFn: async (next: string) =>
       data(
         await api.PATCH("/platform/v1/me/agents/{agent}", {
           params: { path: { agent: agent.id } },
-          body: { name: name.trim() },
+          body: { name: next },
         }),
       ),
     invalidates: AGENTS,
@@ -152,20 +151,19 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
           <SettingsRow
             title={t("common.name", "Name")}
             control={
-              <Field error={fieldError(details.error, "name")}>
-                <SavedField
-                  changed={draftName.changed}
-                  reason={name.trim() ? undefined : t("account.enterName", "Enter a name")}
-                  saving={details.isPending}
-                  onSave={() => {
-                    draftName.edit(name.trim());
-                    if (name.trim() !== agent.name) details.mutate();
-                  }}
-                  onReset={draftName.reset}
-                >
-                  <Input aria-label={t("common.name", "Name")} size="sm" value={name} onChange={(e) => draftName.edit(e.target.value)} maxLength={100} />
-                </SavedField>
-              </Field>
+              <SavedField
+                error={details.variables === name.trim() ? refusal(details.error) : undefined}
+                changed={draftName.changed}
+                reason={name.trim() ? undefined : t("account.enterName", "Enter a name")}
+                saving={details.isPending}
+                onSave={() => {
+                  draftName.edit(name.trim());
+                  if (name.trim() !== agent.name) details.mutate(name.trim());
+                }}
+                onReset={draftName.reset}
+              >
+                <Input aria-label={t("common.name", "Name")} size="sm" value={name} onChange={(e) => draftName.edit(e.target.value)} maxLength={100} />
+              </SavedField>
             }
           />
         </SettingsGroup>

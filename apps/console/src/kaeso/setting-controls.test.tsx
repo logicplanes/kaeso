@@ -85,6 +85,16 @@ describe("SavedField", () => {
     expect(screen.getByRole("button", { name: /Save/ })).toHaveAttribute("aria-busy", "true");
   });
 
+  it("says under the field why the server refused the change", () => {
+    render(
+      <SavedField changed error="That name is taken." saving={false} onSave={vi.fn()} onReset={vi.fn()}>
+        <Input aria-label="Name" defaultValue="Support" />
+      </SavedField>,
+    );
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveAccessibleDescription(expect.stringContaining("That name is taken."));
+    expect(save()).toBeEnabled();
+  });
+
   it("follows a value that changes elsewhere, without offering to save the old one", async () => {
     const user = userEvent.setup();
     render(<Setting />);

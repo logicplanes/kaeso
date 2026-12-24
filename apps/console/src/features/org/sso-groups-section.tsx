@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Input, Section, Segmented, Select, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
+import { Button, Field, Input, Section, Segmented, Select, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
+import { isApiError } from "~/api/errors";
 import type { GroupRule, GroupRuleProject, SsoGroups as SsoGroupsView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
@@ -10,6 +11,8 @@ import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { rolesOfScope, useRoles } from "~/kaeso/roles";
+import { refusal } from "~/kaeso/setting-controls";
+import { useUnsaved } from "~/kaeso/unsaved";
 import { toast } from "~/shell/toast";
 
 const NO_ROLE = "none";
@@ -29,6 +32,8 @@ const settingsOf = (claim: string, scopes: string[], mode: SsoGroupsView["mode"]
     projects: (projects ?? []).map((p) => ({ project: p.project, role: p.role })),
   })),
 });
+
+type Settings = ReturnType<typeof settingsOf>;
 
 const groupsQuery = (org: string) => ({
   queryKey: ["orgs", org, "security", "sso", "groups"] as const,
@@ -57,11 +62,11 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
   const changed = JSON.stringify(settings) !== JSON.stringify(stored);
   const queryClient = useQueryClient();
   const save = useApiMutation({
-    mutationFn: async () =>
+    mutationFn: async (body: Settings) =>
       data(
         await api.PUT("/platform/v1/orgs/{org}/security/sso/groups", {
           params: { path: { org } },
-          body: settings,
+          body,
         }),
       ),
     invalidates: [groupsQuery(org).queryKey],
@@ -71,6 +76,9 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
       toast.success(t("org.ssoGroups.saved", "Group rules saved"));
     },
   });
+  const refused = JSON.stringify(save.variables) === JSON.stringify(settings) ? refusal(save.error) : undefined;
+  const field = refused && isApiError(save.error) ? save.error.param : undefined;
+  const unsaved = useUnsaved(changed);
   const edit = (i: number, rule: Rule) => setRules(rules.map((r, j) => (j === i ? rule : r)));
   const editProject = (i: number, rule: Rule, k: number, change: Partial<GroupRuleProject>) =>
     edit(i, { ...rule, projects: rule.projects.map((q, m) => (m === k ? { ...q, ...change } : q)) });
@@ -86,13 +94,15 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
           title={t("org.ssoGroups.claim", "Groups claim")}
           control={
             <div className="sm:w-240">
-              <Input
-                size="sm"
-                aria-label={t("org.ssoGroups.claim", "Groups claim")}
-                disabled={!canManage}
-                value={claim}
-                onChange={(e) => change({ claim: e.target.value })}
-              />
+              <Field error={field === "claim" ? refused : undefined}>
+                <Input
+                  size="sm"
+                  aria-label={t("org.ssoGroups.claim", "Groups claim")}
+                  disabled={!canManage}
+                  value={claim}
+                  onChange={(e) => change({ claim: e.target.value })}
+                />
+              </Field>
             </div>
           }
         />
@@ -100,13 +110,15 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
           title={t("org.ssoGroups.scopes", "Extra scopes")}
           control={
             <div className="sm:w-240">
-              <Input
-                size="sm"
-                aria-label={t("org.ssoGroups.scopes", "Extra scopes")}
-                disabled={!canManage}
-                value={scopes}
-                onChange={(e) => change({ scopes: e.target.value })}
-              />
+              <Field error={field === "scopes" ? refused : undefined}>
+                <Input
+                  size="sm"
+                  aria-label={t("org.ssoGroups.scopes", "Extra scopes")}
+                  disabled={!canManage}
+                  value={scopes}
+                  onChange={(e) => change({ scopes: e.target.value })}
+                />
+              </Field>
             </div>
           }
         />
@@ -245,19 +257,25 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
             )}
           </SettingsGroup>
         ))}
+        {refused && field !== "claim" && field !== "scopes" && (
+          <Text variant="small" tone="danger" role="alert">
+            {refused}
+          </Text>
+        )}
         {canManage && (
           <div className="flex gap-8">
             <Button size="sm" onClick={() => setRules([...rules, { group: "", role: null, projects: [] }])}>
               {t("org.ssoGroups.addRule", "Add rule")}
             </Button>
             {changed && (
-              <Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
+              <Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate(settings)}>
                 {t("org.ssoGroups.save", "Save group rules")}
               </Button>
             )}
           </div>
         )}
       </div>
+      {unsaved.confirm}
     </Section>
   );
 }
