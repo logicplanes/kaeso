@@ -397,6 +397,13 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                   {r.key.is_default && !defaultBelow && <Badge>{t("orgHome.default", "Default")}</Badge>}
                 </span>
                 <span className="flex min-w-0 items-baseline">
+                  {phone && costs && usage.data && (
+                    <Text variant="small" tone="secondary" tabular className="relative shrink-0 whitespace-pre">
+                      <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: t("kaeso.rowUsage.cost", "Cost, 30 d") })} </VisuallyHidden>
+                      {[spentPhone(r.key), unpriced(r.key)?.value].filter(Boolean).join(t("orgHome.partSeparator", " · "))}
+                      {under.length > 0 && t("orgHome.partSeparator", " · ")}
+                    </Text>
+                  )}
                   {under.length > 0 &&
                     withProjectNames(
                       r.key,
@@ -417,13 +424,6 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                         ))}
                       </Text>,
                     )}
-                  {phone && costs && usage.data && (
-                    <Text variant="small" tone="secondary" tabular className="relative shrink-0 whitespace-pre">
-                      {under.length > 0 && t("orgHome.partSeparator", " · ")}
-                      <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: t("kaeso.rowUsage.cost", "Cost, 30 d") })} </VisuallyHidden>
-                      {[spentPhone(r.key), unpriced(r.key)?.value].filter(Boolean).join(t("orgHome.partSeparator", " · "))}
-                    </Text>
-                  )}
                 </span>
               </span>
             </span>

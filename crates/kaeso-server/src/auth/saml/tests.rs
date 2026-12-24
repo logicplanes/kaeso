@@ -927,3 +927,47 @@ fn an_answer_one_level_deeper_is_refused_before_its_signature_is_checked() {
         other => panic!("{other:?}"),
     }
 }
+
+/// Identity providers may say more about their key than its certificate. Only the stored
+/// certificates count, so none of it decides whether an answer is accepted.
+#[test]
+fn what_a_signature_says_about_its_key_decides_nothing() {
+    use base64::Engine as _;
+    let base64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
+    // An RSA-2048 key ends in its modulus and the exponent 65537 as `02 03 01 00 01`.
+    let spki = signer().public_key();
+    let modulus = base64(&spki[spki.len() - 261..spki.len() - 5]);
+    let certificate = signer().certificate();
+    let x509 = format!(
+        "<ds:X509Data><ds:X509Certificate>{certificate}</ds:X509Certificate></ds:X509Data>"
+    );
+    let others = [
+        ("a certificate", x509.clone()),
+        ("a key's name", "<ds:KeyName>idp</ds:KeyName>".to_owned()),
+        ("another certificate", x509.replace(certificate, stranger().certificate())),
+        ("an RSA key", format!("<ds:KeyValue><ds:RSAKeyValue><ds:Modulus>{modulus}</ds:Modulus><ds:Exponent>AQAB</ds:Exponent></ds:RSAKeyValue></ds:KeyValue>")),
+        ("a key as DER", format!(r#"<k:DEREncodedKeyValue xmlns:k="http://www.w3.org/2009/xmldsig11#">{}</k:DEREncodedKeyValue>"#, base64(spki))),
+        ("a certificate elsewhere", r##"<ds:RetrievalMethod URI="#key" Type="http://www.w3.org/2000/09/xmldsig#X509Data"/>"##.to_owned()),
+        ("a certificate at an address", r#"<ds:RetrievalMethod URI="https://idp.example.com/cert" Type="http://www.w3.org/2000/09/xmldsig#rawX509Certificate"/>"#.to_owned()),
+        ("a reference", r##"<k:KeyInfoReference xmlns:k="http://www.w3.org/2009/xmldsig11#" URI="#key"/>"##.to_owned()),
+    ];
+    let mut outcomes = Vec::new();
+    for how in [Signed::Assertion, Signed::Response] {
+        for (what, info) in &others {
+            let end = "</ds:SignatureValue>";
+            let xml = signed(&answer(), how)
+                .replace(end, &format!("{end}<ds:KeyInfo>{info}</ds:KeyInfo>"));
+            assert!(xml.contains("<ds:KeyInfo>"), "{what}: not placed");
+            outcomes.push((
+                what,
+                how,
+                check(&xml).map(|v| v.name_id).map_err(|e| e.to_string()),
+            ));
+        }
+    }
+    let refused: Vec<_> = outcomes
+        .iter()
+        .filter(|(_, _, o)| o.as_deref() != Ok(ADA))
+        .collect();
+    assert!(refused.is_empty(), "{refused:#?}");
+}

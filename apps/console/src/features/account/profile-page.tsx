@@ -99,7 +99,7 @@ function NameRow({ name }: { name: string }) {
       description={t("account.nameHint", "Shown to the members of your organizations.")}
       control={
         <div className="flex min-w-0 items-center gap-8">
-          <div className="w-240 min-w-0">
+          <div className="w-full min-w-0 sm:w-240">
             <Input
               aria-label={t("common.name", "Name")}
               size="sm"

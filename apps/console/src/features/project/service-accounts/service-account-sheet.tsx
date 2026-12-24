@@ -41,6 +41,7 @@ import { useProjectGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
+import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { LastUsed } from "~/kaeso/last-used";
 
@@ -93,6 +94,8 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
   const partyName = usePartyName(org, project);
   const [name, setName] = useState<string | null>(null);
   const [grant, setGrant] = useState<Grant | null>(null);
+  const renamed = !!account.data && name !== null && name.trim() !== account.data.name;
+  const unsaved = useUnsaved(renamed || (!!grant && !!account.data && !sameGrant(grant, asGrant(account.data.grant))), "account");
   const [creatingKey, setCreatingKey] = useState(false);
   const [archiving, setArchiving] = useState(false);
 
@@ -141,6 +144,7 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
 
   return (
     <div className="flex flex-col gap-24">
+      {unsaved.confirm}
       {a.archived_at && (
         <Banner tone="neutral">
           {t("project.serviceAccounts.archivedOn", "Archived {date}. Its keys were archived with it.", { date: formatDate(a.archived_at) })}
@@ -284,7 +288,7 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
         </Section>
       )}
       <DialogScope open={archiving}>
-        <ArchiveAccountDialog org={org} project={project} account={a} onArchived={onClose} open={archiving} onOpenChange={setArchiving} />
+        <ArchiveAccountDialog org={org} project={project} account={a} onArchived={() => leaveUnsaved(onClose)} open={archiving} onOpenChange={setArchiving} />
       </DialogScope>
       <CreateKeyDialog org={org} project={project} open={creatingKey} onClose={() => setCreatingKey(false)} fixedServiceAccount={{ id: a.id, name: a.name }} />
     </div>

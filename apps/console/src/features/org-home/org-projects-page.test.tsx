@@ -26,6 +26,17 @@ const titles = async () =>
     .getAllByRole("gridcell")
     .map(spoken);
 
+/** A window this wide, for the queries on its width. */
+function windowOf(width: number) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: width <= Number(/max-width: (\d+)px/.exec(query)?.[1] ?? 0),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  onTestFinished(() => void vi.unstubAllGlobals());
+}
+
 describe("organization projects", () => {
   it("lists the projects by name, each with no actions of its own", async () => {
     signedIn({
@@ -58,6 +69,7 @@ describe("organization projects", () => {
   });
 
   it("shows each project's cost and trend beside it, asked of the organization so no project right is needed", async () => {
+    windowOf(1440);
     signedIn({ projects: [project()] });
     on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) =>
       query.get("group_by") === "day"
@@ -70,12 +82,12 @@ describe("organization projects", () => {
     expect(requests("GET", "orgs/:org/projects/:project/usage")).toHaveLength(0);
   });
 
-  it("leaves the cost blank when the usage can't load, instead of showing no spend", async () => {
+  it("shows a dash for the cost when the usage can't load, instead of showing no spend", async () => {
     signedIn({ projects: [project()] });
     on("GET", "orgs/:org/usage", () => apiError(500, "api_error", "ClickHouse is down."));
     await renderApp(PATH);
     const row = await within(await list()).findByRole("gridcell", { name: /Checkout assistant/ });
-    await waitFor(() => expect(row.querySelector("[data-skeleton], .inline-block[aria-hidden]")).toBeNull());
+    await waitFor(() => expect(row).toHaveTextContent("—"));
     expect(row).not.toHaveTextContent("$0.00");
   });
 
@@ -90,13 +102,7 @@ describe("organization projects", () => {
   });
 
   it("shows no figures on a phone to someone who can't see costs", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
-    onTestFinished(() => void vi.unstubAllGlobals());
+    windowOf(390);
     signedIn({ projects: [project()] });
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "costs.org.view"));
     on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
@@ -106,18 +112,22 @@ describe("organization projects", () => {
   });
 
   it("keeps the cost on a phone, where the trend has no room", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
-    onTestFinished(() => void vi.unstubAllGlobals());
+    windowOf(390);
     signedIn({ projects: [project()] });
     on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
     await renderApp(PATH);
     expect(await within(await list()).findByText("$12.50")).toBeInTheDocument();
     expect(within(await list()).queryByRole("img", { name: /requests per day/ })).not.toBeInTheDocument();
+  });
+
+  it("gives the trend's room to the names and requests in a window narrower than 1280px, and asks for no trends", async () => {
+    windowOf(1024);
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
+    await renderApp(PATH);
+    expect(await within(await list()).findByText("$12.50")).toBeInTheDocument();
+    expect(within(await list()).queryByRole("img", { name: /requests per day/ })).not.toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/usage").map((r) => r.query.get("group_by"))).toEqual(["project"]);
   });
 
   it("asks for no usage from people who can't see the organization's usage", async () => {

@@ -5,6 +5,8 @@ enum Titlebar {
     static let buttonSize: CGFloat = 28
     static let buttonGap: CGFloat = 2
     static let sidebarGap: CGFloat = 8
+    // From the end of the forward icon's line to its button's edge: an icon's drawing leaves room inside its image.
+    static let forwardInset: CGFloat = 11
     static let controlsWidth = 4 * buttonSize + sidebarGap + 2 * buttonGap
     static let cardInset: CGFloat = 8
     static let cardRadius: CGFloat = 14
@@ -47,7 +49,7 @@ final class TitlebarButton: NSButton {
     // Back and forward list the pages behind them when held or right-clicked, as Safari's do.
     var historyMenu: (() -> NSMenu?)?
 
-    convenience init(symbol: String, label: String, shortcut: String, target: AnyObject?, action: Selector) {
+    convenience init(icon: ImageResource, label: String, shortcut: String, target: AnyObject?, action: Selector) {
         self.init(frame: NSRect(x: 0, y: 0, width: Titlebar.buttonSize, height: Titlebar.buttonSize))
         self.target = target
         self.action = action
@@ -58,8 +60,7 @@ final class TitlebarButton: NSButton {
         setButtonType(.momentaryChange)
         // The tint already says the button is off; AppKit would halve it once more.
         (cell as? NSButtonCell)?.imageDimsWhenDisabled = false
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14.5, weight: .regular))
+        image = NSImage(resource: icon)
         refreshTint()
         relabel(label)
         translatesAutoresizingMaskIntoConstraints = false
@@ -69,8 +70,6 @@ final class TitlebarButton: NSButton {
         ])
     }
 
-    // Compared with the label set last, not the one VoiceOver reads: until then that's the symbol's own description, such as
-    // "Back" for the chevron, which would leave the button without its tooltip.
     func relabel(_ text: String) {
         guard label != text else { return }
         label = text
@@ -83,8 +82,8 @@ final class TitlebarButton: NSButton {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    // AppKit gives the button a frame taller than the square it lays out and centres the symbol in (its alignment rect); the
-    // hover fill and the focus ring take that square, so they are as wide as they are tall and centred on the symbol.
+    // AppKit gives the button a frame taller than the square it lays out and centres the icon in (its alignment rect); the
+    // hover fill and the focus ring take that square, so they are as wide as they are tall and centred on the icon.
     var plate: NSRect {
         let insets = alignmentRectInsets
         return NSRect(
@@ -102,7 +101,7 @@ final class TitlebarButton: NSButton {
 
     override var isEnabled: Bool { didSet { refreshTint() } }
 
-    // AppKit's toolbars draw their symbols this way: the label color, the tertiary label color for a button that is off or a
+    // AppKit's toolbars draw their icons this way: the label color, the tertiary label color for a button that is off or a
     // window behind another, and a little fainter still for both at once.
     static func tint(enabled: Bool, inFront: Bool) -> NSColor {
         switch (enabled, inFront) {
@@ -197,8 +196,8 @@ final class AddressLabel: NSStackView {
         orientation = .horizontal
         alignment = .centerY
         spacing = 5
-        lock.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: String(localized: "Secure connection"))?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
+        lock.image = NSImage(resource: .security14)
+        lock.setAccessibilityLabel(String(localized: "Secure connection"))
         lock.contentTintColor = .secondaryLabelColor
         text.font = .systemFont(ofSize: 13, weight: .medium)
         text.textColor = .secondaryLabelColor

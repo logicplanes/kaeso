@@ -40,7 +40,7 @@ export function AgentsSettings() {
             title={t("instance.agents.max", "Most on the instance")}
             description={t("instance.agents.maxHint", "Applies to every agent, within its user's own rights.")}
             control={
-              <div className="w-240">
+              <div className="w-full sm:w-240">
                 <Select
                   aria-label={t("instance.agents.max", "Most on the instance")}
                   size="sm"

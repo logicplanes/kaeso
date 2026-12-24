@@ -713,7 +713,7 @@ function DataTableInner<T>(
             onMouseDown={h.getResizeHandler()}
             onTouchStart={h.getResizeHandler()}
             onDoubleClick={() => h.column.resetSize()}
-            className="absolute inset-y-0 -right-8 z-10 w-16 cursor-col-resize after:absolute after:inset-y-8 after:right-8 after:w-1 after:bg-transparent after:transition-control group-hover/th:after:bg-line-strong coarse:after:bg-line focus-ring-inset"
+            className="absolute inset-y-0 -right-8 z-10 w-16 cursor-col-resize after:absolute after:inset-y-8 after:right-8 after:w-1 after:bg-transparent after:transition-control group-hover/th:after:bg-line-strong sm:coarse:after:bg-line focus-ring-inset"
           />
         )}
       </>

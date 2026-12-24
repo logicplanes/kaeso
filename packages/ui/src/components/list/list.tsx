@@ -39,6 +39,10 @@ export const KAESO_LIST_VARIANTS = {
   density: {
     default: { classes: "h-44", description: "44px rows (default)" },
     compact: { classes: "h-36 coarse:h-44", description: "36px rows; 44px with a coarse pointer" },
+    comfortable: {
+      classes: "min-h-64 py-10",
+      description: "64px rows of two lines, for people and events; on a phone the badges stand over the date at the row's end",
+    },
   },
 } as const;
 export const KAESO_LIST_DEFAULT_VARIANTS = { density: "default" } as const;
@@ -196,7 +200,8 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
 
   const virtual = flat.length > virtualizeAbove;
   const coarse = useCoarsePointer();
-  const estimateSize = (i: number) => (flat[i]?.kind === "header" ? (i === 0 ? 36 : 52) : narrow ? 64 : density === "compact" && !coarse ? 36 : 44);
+  const estimateSize = (i: number) =>
+    flat[i]?.kind === "header" ? (i === 0 ? 36 : 52) : narrow || density === "comfortable" ? 64 : density === "compact" && !coarse ? 36 : 44;
   const [rowsModule, retryRows] = useLazyModuleRetried(virtualRows, virtual);
   const VirtualRows = rowsModule?.VirtualRows;
   const scrollTo = useRef<((index: number) => void) | null>(null);
@@ -447,7 +452,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
               getScrollElement={() => scrollParent(root.current)}
               scrollTo={scrollTo}
               row={(i) => render(flat[i]!, i)}
-              measure={narrow}
+              measure={narrow || density === "comfortable"}
             />
           ) : virtual ? (
             <FirstRows count={flat.length} estimateSize={estimateSize} row={(i) => render(flat[i]!, i)} />
@@ -569,10 +574,24 @@ function ghostRows(shape: ListGhost, density: keyof typeof KAESO_LIST_VARIANTS.d
   const count = card ? 3 : 10;
   return GHOST_TITLE.slice(0, count).map((w, i) => (
     <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : padded ? "" : "px-gutter"} style={{ opacity: ghostOpacity(i, count) }}>
-      <div className={cn("flex items-center gap-12", card ? "h-48 px-20" : cn("px-12 row-rule", KAESO_LIST_VARIANTS.density[density].classes))}>
-        {shape.leading && <span className="size-20 shrink-0 rounded-avatar bg-fill-1" />}
-        <Bar w={narrow ? w * 0.75 : w} />
-        {shape.subtitle !== false && !narrow && <Bar w={GHOST_LINE[i]!} faint />}
+      <div
+        className={cn(
+          "flex items-center gap-12",
+          card ? cn("px-20", density === "comfortable" ? "h-64" : "h-48") : cn("px-12 row-rule", KAESO_LIST_VARIANTS.density[density].classes),
+        )}
+      >
+        {shape.leading && <span className={cn("shrink-0 rounded-avatar bg-fill-1", density === "comfortable" ? "size-32" : "size-20")} />}
+        {density === "comfortable" ? (
+          <span className="flex flex-col gap-8">
+            <Bar w={narrow ? w * 0.75 : w} />
+            {shape.subtitle !== false && <Bar w={narrow ? GHOST_LINE[i]! * 0.6 : GHOST_LINE[i]!} faint />}
+          </span>
+        ) : (
+          <>
+            <Bar w={narrow ? w * 0.75 : w} />
+            {shape.subtitle !== false && !narrow && <Bar w={GHOST_LINE[i]!} faint />}
+          </>
+        )}
         <span className="flex-1" />
         {!narrow && Array.from({ length: shape.meta ?? 0 }, (_, m) => <span key={m} className="h-20 w-48 shrink-0 rounded-code bg-fill-1" />)}
         {shape.date !== false && (
@@ -631,8 +650,9 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   const padded = useGutterPadded();
   const t = useUiText();
   const headed = useContext(Headed);
-  const lines = narrow && !!(item.meta || item.date);
-  const stacked = (card || lines) && !!item.subtitle;
+  const roomy = density === "comfortable" && !(narrow && wrapSubtitle);
+  const lines = narrow && !roomy && !!(item.meta || item.date);
+  const stacked = (card || lines || roomy) && !!item.subtitle;
   const wraps = stacked && wrapSubtitle;
   const off = !!item.disabled;
   const trailing = item.avatar && <span className={cn("flex shrink-0", off && "opacity-50")}>{item.avatar}</span>;
@@ -661,7 +681,13 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
         className={cn(
           "group/row relative flex cursor-pointer items-center gap-12 text-body transition-control focus-ring-inset",
           card ? "px-20" : "px-12 row-rule",
-          stacked || lines || wraps ? "min-h-56 py-8" : card && density === "default" ? "h-48" : KAESO_LIST_VARIANTS.density[density].classes,
+          density === "comfortable"
+            ? KAESO_LIST_VARIANTS.density.comfortable.classes
+            : stacked || lines || wraps
+              ? "min-h-56 py-8"
+              : card && density === "default"
+                ? "h-48"
+                : KAESO_LIST_VARIANTS.density[density].classes,
           rowTone(card, !!selected),
           off && "pointer-events-none text-fg-disabled",
         )}
@@ -688,11 +714,13 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
           </span>
         )}
         {item.glyph && (
-          <span className={cn("flex size-16 shrink-0 items-center justify-center", (stacked || lines) && "mt-2 self-start", off && "opacity-50")}>
+          <span className={cn("flex size-16 shrink-0 items-center justify-center", (stacked || lines) && !roomy && "mt-2 self-start", off && "opacity-50")}>
             {item.glyph}
           </span>
         )}
-        {item.leading && <span className={cn("-mr-4 flex shrink-0", (stacked || lines) && "self-start", off && "opacity-50")}>{item.leading}</span>}
+        {item.leading && (
+          <span className={cn("flex shrink-0", !roomy && "-mr-4", (stacked || lines) && !roomy && "self-start", off && "opacity-50")}>{item.leading}</span>
+        )}
         {item.displayId && (
           <TruncatedText
             className={cn(
@@ -764,7 +792,14 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             </span>
           )}
         </span>
-        {!lines && (item.meta || item.actions) && (
+        {roomy && narrow && (item.meta || item.date) && (
+          <span className={cn("flex max-w-1/2 shrink-0 flex-col items-end gap-4", off && "opacity-50")}>
+            {item.meta && <span className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-4">{item.meta}</span>}
+            {item.date && <span className={cn("text-small whitespace-nowrap text-fg-secondary", figures(item.date))}>{item.date}</span>}
+          </span>
+        )}
+        {roomy && narrow && item.actions && <span className="flex shrink-0 items-center gap-2">{item.actions}</span>}
+        {!lines && !(roomy && narrow) && (item.meta || item.actions) && (
           <span className="relative flex shrink-0 items-center gap-6 row-gives:min-w-0 row-gives:shrink">
             <span
               className={cn(
@@ -787,7 +822,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             )}
           </span>
         )}
-        {!lines && (item.date || dated) && (
+        {!lines && !(roomy && narrow) && (item.date || dated) && (
           <span
             className={cn("shrink-0 text-right text-small whitespace-nowrap", figures(item.date), off ? "text-fg-disabled" : "text-fg-secondary")}
             style={{ minWidth: "max(112px, var(--k-list-date, 0px))" }}

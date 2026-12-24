@@ -141,6 +141,12 @@ The master keys encrypt provider keys and other secrets at rest ([backups and ma
 kubectl --namespace kaeso get secret kaeso-generated -o jsonpath='{.data.master-keys}' | base64 -d
 ```
 
+With bundled stores, the Secret also holds their passwords. Save it whole then, and keep the file as safe as the keys:
+
+```bash
+kubectl --namespace kaeso get secret kaeso-generated -o yaml > kaeso-generated.yaml
+```
+
 A tool that renders the chart without the cluster, such as Argo CD, can't see the key it made last time. Give it a Secret of your own instead, with `master-key generate`'s output under `masterKeys.key`:
 
 ```bash
@@ -149,6 +155,26 @@ kubectl --namespace kaeso create secret generic kaeso-master-keys \
 ```
 
 The gateway reads the keys as the file `KAESO_MASTER_KEYS_FILE` names, never from an environment variable.
+
+### The master keys are gone
+
+`helm upgrade` stops with `the Secret kaeso-generated with the master keys is gone` when the gateways use a Secret that no longer exists. In releases before this check, an upgrade that was stopped at the wrong moment, such as with Ctrl+C, could delete it, and the next one made new keys. Nothing stored can be read with new keys, so put the old ones back.
+
+1. If you saved the whole Secret, apply it:
+
+   ```bash
+   kubectl --namespace kaeso apply -f kaeso-generated.yaml
+   ```
+
+   With only the master keys, and stores of your own, make it from them:
+
+   ```bash
+   kubectl --namespace kaeso create secret generic kaeso-generated --from-literal=master-keys='<the copied keys>'
+   ```
+
+2. Run the `helm upgrade` command again.
+
+If an upgrade already made new keys, the gateways stop with `stored secrets are encrypted with master keys that are not configured`. Delete the new Secret with `kubectl --namespace kaeso delete secret kaeso-generated` and follow the steps above.
 
 ## Routing and long streams
 
