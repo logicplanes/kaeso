@@ -18,9 +18,8 @@ import type { GuardrailKind, GuardrailOnError, GuardrailPhase, GuardrailStreams,
 import { guardrailsKey } from "~/api/queries/guardrails";
 import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
-import { useShownOnce } from "~/kaeso/shown-once";
+import { useEdited, useShownOnce } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
-import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { RulesFields, fullRules, rulesProblem, type FullRules } from "./guardrail-rules";

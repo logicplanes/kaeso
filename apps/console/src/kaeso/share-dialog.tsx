@@ -5,7 +5,7 @@ import type { SharedLinkSecret } from "~/api/generated/types";
 import { sharedLinksKey } from "~/api/queries/shared-links";
 import { useApiMutation } from "~/auth/mutation";
 import { common } from "~/i18n/common";
-import { useShownOnce } from "./shown-once";
+import { useShownOnce } from "./unsaved";
 import { t } from "~/i18n";
 
 import { EXPIRIES, NEVER, expiryLabel, type ShareKind, type ShareTarget } from "./share-button";

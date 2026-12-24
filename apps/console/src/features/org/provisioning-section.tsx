@@ -7,7 +7,7 @@ import type { ScimStatus } from "~/api/generated/types";
 import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
-import { useShownOnce } from "~/kaeso/shown-once";
+import { useShownOnce } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
