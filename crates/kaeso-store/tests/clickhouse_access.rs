@@ -254,6 +254,7 @@ async fn clickhouses_own_refusals_stay_as_it_words_them() {
 struct Limited {
     name: String,
     admin: clickhouse::Client,
+    url: SecretString,
     client: ClickHouse,
 }
 
@@ -261,13 +262,13 @@ impl Limited {
     async fn new(s: &TestServices, database: &str) -> Limited {
         let name = format!("{}_limited", s.clickhouse_database);
         let admin = s.clickhouse.client().clone().with_database("default");
+        let mut url = url::Url::parse(s.clickhouse_url.expose_secret()).unwrap();
+        url.set_username(&name).unwrap();
+        url.set_password(Some(PASSWORD)).unwrap();
+        let url = SecretString::from(url.to_string());
         let limited = Limited {
-            client: {
-                let mut url = url::Url::parse(s.clickhouse_url.expose_secret()).unwrap();
-                url.set_username(&name).unwrap();
-                url.set_password(Some(PASSWORD)).unwrap();
-                ClickHouse::new(&SecretString::from(url.to_string()), database).unwrap()
-            },
+            client: ClickHouse::new(&url, database).unwrap(),
+            url,
             name,
             admin,
         };
@@ -278,6 +279,11 @@ impl Limited {
             ))
             .await;
         limited
+    }
+
+    // What the gateway holds after a start: no connection, and nothing learned.
+    fn again(&self) -> ClickHouse {
+        ClickHouse::new(&self.url, self.client.database()).unwrap()
     }
 
     async fn run(&self, sql: &str) {
@@ -451,6 +457,56 @@ async fn a_user_whose_admin_fixed_the_queue_still_migrates_and_writes() {
         parts::insert(&limited.client, [&part(i)]).await.unwrap();
     }
     assert_eq!(parts_written(&limited).await, 2);
+    limited.drop(&[]).await;
+    s.cleanup().await;
+}
+
+// Text that compression leaves about as long as it is, as a real batch of many conversations.
+fn long_parts(count: u8, bytes: usize) -> Vec<PartRow> {
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut letter = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        char::from(b' ' + (state % 95) as u8)
+    };
+    (0..count)
+        .map(|i| {
+            let mut row = part(i);
+            row.body = (0..bytes).map(|_| letter()).collect::<String>().into();
+            row
+        })
+        .collect()
+}
+
+// Migrated before, a gateway learns that the queue is fixed from a full batch, whose refusal
+// may come while the rows are still on their way.
+#[tokio::test]
+async fn a_first_batch_of_any_size_learns_that_an_admin_fixed_the_queue() {
+    let s = TestServices::start().await;
+    s.clickhouse.migrate(&s.pg).await.unwrap();
+    let limited = Limited::new(&s, &s.clickhouse_database).await;
+    limited
+        .run(&format!(
+            "ALTER USER {} SETTINGS async_insert = 1 CONST",
+            limited.name
+        ))
+        .await;
+    limited
+        .run(&format!(
+            "GRANT ALL ON {}.* TO {}",
+            s.clickhouse_database, limited.name
+        ))
+        .await;
+    let rows = long_parts(8, 1_000_000);
+    for has_a_connection in [false, true] {
+        let gateway = limited.again();
+        if has_a_connection {
+            gateway.ping().await.unwrap();
+        }
+        parts::insert(&gateway, &rows).await.unwrap();
+    }
+    assert_eq!(parts_written(&limited).await, 2 * rows.len() as u64);
     limited.drop(&[]).await;
     s.cleanup().await;
 }
