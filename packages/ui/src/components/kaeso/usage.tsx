@@ -1,4 +1,5 @@
 import { forwardRef, type ReactNode } from "react";
+import { usePhone } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
@@ -109,6 +110,7 @@ export const LimitMeter = forwardRef<HTMLDivElement, LimitMeterProps>(function L
   ref,
 ) {
   const t = useUiText();
+  const phone = usePhone();
   const over = limit > 0 && used > limit;
   const name = t("limitMeter.label", "{kind, select, requests {requests limit} tokens {tokens limit} other {spend limit}}", { kind });
   return (
@@ -125,13 +127,15 @@ export const LimitMeter = forwardRef<HTMLDivElement, LimitMeterProps>(function L
           <span>
             {over && (
               <>
-                <span className={cn("font-medium", hard ? "text-danger-text" : "text-warning-text")}>
+                <span className={cn("font-medium max-sm:block", hard ? "text-danger-text" : "text-warning-text")}>
                   {hard ? t("limitMeter.overHard", "Over the limit, requests refused") : t("limitMeter.overSoft", "Over the limit, alerts only")}
                 </span>
-                {" · "}
+                {!phone && " · "}
               </>
             )}
-            <span className="font-medium text-fg-secondary tabular">{valueLabel}</span> · {win}
+            <span className="font-medium text-fg-secondary tabular">{valueLabel}</span>
+            {phone ? " " : " · "}
+            {phone && typeof win === "string" ? win.charAt(0).toLocaleLowerCase() + win.slice(1) : win}
           </span>
           {resets && <span>{resets}</span>}
         </span>

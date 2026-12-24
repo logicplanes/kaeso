@@ -106,6 +106,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
   return (
     <InstancePage
       title={t("instance.users", "Users")}
+      plain
       description={t("instance.usersHint", "Everyone with an account on this install.")}
       actions={
         <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setInviting(true)}>

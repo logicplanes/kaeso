@@ -13,6 +13,7 @@ import {
 } from "react";
 import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { cn } from "../../utils/cn.js";
+import { usePhone } from "../../hooks/use-phone.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button, buttonClasses } from "../button/button.js";
 import { useSidebar, BrandWordmark, PhoneBarLead } from "../sidebar/sidebar.js";
@@ -451,6 +452,7 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
   { title, place, description, actions, className, children, ...props },
   ref,
 ) {
+  const phone = usePhone();
   const wide = useWide();
   const about = description && <p className="basis-full text-body text-fg-secondary lg:text-body-lg lg:font-regular">{description}</p>;
   const page = (
@@ -467,7 +469,8 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
           about
         )}
         <div className={cn(wide ? "mt-24" : "mt-0", !wide && !about && "-mt-16")}>
-          <InsetContent>
+          {/* On a phone a list runs from edge to edge here too; a settings' rows keep their card. */}
+          <InsetContent inset={!phone}>
             <GutterContent>{children}</GutterContent>
           </InsetContent>
         </div>

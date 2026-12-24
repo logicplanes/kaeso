@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useMemo, useRef, type HTMLAttributes, type KeyboardEvent } from "react";
 import { cn } from "../../utils/cn.js";
-import { useInset } from "../../utils/inset.js";
+import { useGutterPadded, useInset } from "../../utils/inset.js";
 import { arrowFocus, rowItems } from "../../utils/arrow-focus.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { observeResize } from "../../utils/observe-resize.js";
@@ -31,7 +31,8 @@ export interface ToolbarProps extends HTMLAttributes<HTMLDivElement> {
 
 const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: sizeProp, overflow = "wrap", className, onKeyDown, onFocus, ...props }, ref) {
   const inset = useInset();
-  const size = sizeProp ?? (inset ? "inset" : "md");
+  const padded = useGutterPadded();
+  const size = sizeProp ?? (inset || padded ? "inset" : "md");
   const own = useRef<HTMLDivElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
   const current = useRef<HTMLElement | null>(null);

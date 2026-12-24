@@ -29,6 +29,7 @@ export function InstanceGeneralPage() {
   return (
     <InstancePage
       title={t("shell.settings.general", "General")}
+      plain
       description={t("instance.generalHint", "Who can join this install, its time zone, and what organizations may do.")}
     >
       {settings.isError ? (

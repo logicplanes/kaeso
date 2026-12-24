@@ -29,6 +29,7 @@ export function NotificationsPage() {
     <SettingsPage
       title={t("account.notifications", "Notifications")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.notificationsPageHint", "The emails Kaeso sends you, and when they go out.")}
     >
       {current.isError ? (

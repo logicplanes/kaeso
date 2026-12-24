@@ -1,6 +1,6 @@
 import { forwardRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { useInset } from "../../utils/inset.js";
+import { useGutterPadded, useInset } from "../../utils/inset.js";
 import { arrowFocus } from "../../utils/arrow-focus.js";
 import { useUiText } from "../../i18n/context.js";
 
@@ -30,8 +30,9 @@ export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function Fil
   ref,
 ) {
   const inset = useInset();
+  const padded = useGutterPadded();
   const t = useUiText();
-  const size = sizeProp ?? (inset ? "inset" : "md");
+  const size = sizeProp ?? (inset || padded ? "inset" : "md");
   return (
     <div
       ref={ref}

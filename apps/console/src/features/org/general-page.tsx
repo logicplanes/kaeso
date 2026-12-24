@@ -32,6 +32,7 @@ export function OrgGeneralPage({ org }: { org: string }) {
     <OrgPage
       org={org}
       title={t("org.general.title", "General")}
+      plain
       description={t("org.general.hint", "The organization's name, picture and id, who owns it, and its deletion.")}
       hidden={t("org.general.hidden", "You can't see the general settings here")}
       right="org.view"

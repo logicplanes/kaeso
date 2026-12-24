@@ -56,6 +56,7 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
       title={common.members()}
       hidden={t("org.members.hidden", "You can't see the members here")}
       right="members.view"
+      plain
       description={t("org.members.description", "Who is in the organization, who is invited, and what each role can do.")}
       actions={
         can ? (

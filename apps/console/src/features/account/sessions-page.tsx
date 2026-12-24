@@ -33,6 +33,7 @@ export function SessionsPage() {
     <SettingsPage
       title={t("account.sessions", "Sessions")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.sessionsHint", "Browsers signed in to your account.")}
       actions={
         <Button

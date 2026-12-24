@@ -10,13 +10,26 @@ export interface PhoneAction {
   onClick: () => void;
 }
 
-/** What a page can do besides its one visible action: beside a phone's title it all waits behind one button. */
+/** What a page can do besides its one visible action: in the bar of a small window it waits behind one button, and a single one stands there itself. */
 export function PhoneActions({ items }: { items: readonly PhoneAction[] }) {
-  if (!items.length) return null;
+  const [only] = items;
+  if (!only) return null;
+  if (items.length === 1)
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={only.icon}
+        aria-label={only.label}
+        disabled={only.disabled ?? false}
+        {...(only.disabled && only.reason ? { disabledReason: only.reason } : {})}
+        onClick={only.onClick}
+      />
+    );
   return (
     <Menu>
       <Menu.Trigger>
-        <Button size="sm" variant="ghost" icon={icons.more} aria-label={t("kaeso.moreActions", "More actions")} className="-mr-8" />
+        <Button size="sm" variant="ghost" icon={icons.more} aria-label={t("kaeso.moreActions", "More actions")} />
       </Menu.Trigger>
       <Menu.Content align="end">
         {items.map(({ label, icon, disabled = false, reason, onClick }) => (
