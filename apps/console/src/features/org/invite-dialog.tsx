@@ -8,6 +8,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgGiver } from "~/auth/givers";
 import { projectRightsQuery, useSession } from "~/auth/session";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
 import { roleOptions, rolesOfScope, useRoles } from "~/kaeso/roles";
@@ -39,6 +40,7 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
   const [draft, setDraft] = useState("");
   const [role, setRole] = useState(from?.role ?? "member");
   const [roles, setRoles] = useState<ProjectRole[]>(from?.projectRoles ?? []);
+  const unsaved = useEdited([emails, draft, role, roles]);
   const held = useQueries({ queries: roles.map((r) => projectRightsQuery(session, org, r.project_id)) });
   const orgRoles = rolesOfScope(allRoles, "org");
   const projectRoles = rolesOfScope(allRoles, "project");
@@ -94,6 +96,7 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
     <StepDialog
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       title={t("org.invite.title", "Invite members")}
       submitLabel={
         emails.length > 1

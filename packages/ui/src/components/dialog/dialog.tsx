@@ -89,6 +89,14 @@ function useBox(inline: boolean | undefined) {
   return [box, ref] as const;
 }
 
+/** What a dialog asks before closing would lose what a person entered. */
+export interface UnsavedQuestion {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  cancelLabel: string;
+}
+
 export interface DialogProps {
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
@@ -109,6 +117,7 @@ export interface DialogProps {
   className?: string | undefined;
   inline?: boolean | undefined;
   persistent?: boolean | undefined;
+  unsaved?: UnsavedQuestion | undefined;
 }
 
 function DialogFrame({
@@ -230,8 +239,17 @@ function focusFirstControl(): HTMLElement | true {
   return (frame && initialDialogControl(frame)) ?? open ?? true;
 }
 
+// Dialog.Close around a Cancel button is a choice to leave, and the question's answer closes through the actions; the close
+// circle, Escape and a press outside can be a slip.
+function choseToLeave(details: BaseDialog.Root.ChangeEventDetails): boolean {
+  const { reason, event } = details;
+  return reason === "imperative-action" || (reason === "close-press" && !(event.target instanceof Element && event.target.closest("[data-dialog-close]")));
+}
+
 const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref) {
-  const { open, defaultOpen, onOpenChange, trigger, size = "md", anchor = "center", inline, busy, persistent } = props;
+  const { open, defaultOpen, onOpenChange, trigger, size = "md", anchor = "center", inline, busy, persistent, unsaved } = props;
+  const [asking, setAsking] = useState(false);
+  const actions = useRef<BaseDialog.Root.Actions | null>(null);
   const focus = useRestoreFocus(open, focusFirstControl);
   const container = usePortalContainer();
   const overSheet = use(OverNonModalSheet);
@@ -239,10 +257,15 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
   if (inline) return <DialogFrame {...props} rootRef={ref} />;
   return (
     <BaseDialog.Root
+      actionsRef={actions}
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       onOpenChange={(o: boolean, details: BaseDialog.Root.ChangeEventDetails) => {
         if (!o && busy) return details.cancel();
+        if (!o && unsaved && !choseToLeave(details)) {
+          details.cancel();
+          return setAsking(true);
+        }
         onOpenChange?.(o);
       }}
       onOpenChangeComplete={settled}
@@ -266,6 +289,7 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
           </BaseDialog.Popup>
         </BaseDialog.Viewport>
       </BaseDialog.Portal>
+      {unsaved && <AlertDialog open={asking} onOpenChange={setAsking} tone="warning" {...unsaved} onConfirm={() => actions.current?.close()} />}
     </BaseDialog.Root>
   );
 });

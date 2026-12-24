@@ -165,6 +165,27 @@ describe("organization groups", () => {
     expect(within(sheet).queryByRole("combobox", { name: "Add a member" })).not.toBeInTheDocument();
   });
 
+  it("asks before what a group gives is lost to Escape, and not right after saving it", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[2] }));
+    on("PUT", "orgs/:org/groups/:group/grants", ({ body }: ApiRequest) => ({ ...detail({ ...list[2] }), grants: body }));
+    const { user, router } = await renderApp(`${PATH}&group=grp_sso`);
+    const sheet = await screen.findByRole("dialog", { name: "data-team" });
+    await user.click(await within(sheet).findByRole("combobox", { name: "Organization role" }));
+    await user.click(await screen.findByRole("option", { name: "Admin" }));
+    await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(within(sheet).getByRole("combobox", { name: "Organization role" })).toHaveTextContent("Admin");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("What data-team gives is saved")).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect((router.state.location.search as { group?: string }).group).toBeUndefined());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
   it("offers no changes to someone who can only see members", async () => {
     withRights(["org.view", "members.view"], { role: "member" });
     on("GET", "orgs/:org/groups", paged(list));

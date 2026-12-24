@@ -1,7 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Badge, Button, DataTable, DialogScope, Empty, Link, Status, Text, Tooltip, col, icons } from "@logicplanes/kaeso-ui";
+import {
+  AppFrame,
+  Badge,
+  Button,
+  DataTable,
+  DialogScope,
+  Empty,
+  Link,
+  List,
+  Status,
+  Text,
+  Tooltip,
+  col,
+  icons,
+  type ListItemData,
+} from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { McpServerView, ProjectView } from "~/api/generated/types";
@@ -15,6 +30,7 @@ import { AddServerDialog } from "~/kaeso/mcp-server-dialog";
 import { connectionWord, hostOf, statusWord } from "~/kaeso/mcp-servers";
 import { usePageCreateAction } from "~/shell/create-action";
 import { OrgHeader } from "~/shell/org-header";
+import { usePhone } from "~/shell/use-phone";
 import { toast } from "~/shell/toast";
 import { McpServerSheet } from "./mcp-server-sheet";
 
@@ -37,6 +53,29 @@ export function signInToast(result: SignInResult, server: string | undefined) {
 const projectNames = (s: McpServerView, projects: ProjectView[]) =>
   s.projects.map((id) => projects.find((p) => p.id === id)?.name ?? id).join(t("orgHome.listSeparator", ", "));
 
+function phoneRow(s: McpServerView): ListItemData {
+  const connection = connectionWord(s);
+  const checked = statusWord(s.status);
+  return {
+    id: s.id,
+    textValue: s.name,
+    title: s.name,
+    subtitle: hostOf(s.url),
+    meta: (
+      <>
+        {s.tools.changed > 0 && <Badge tone="warning">{t("orgHome.mcp.changedCount", "{count} changed", { count: s.tools.changed })}</Badge>}
+        <Status tone={connection.tone}>{connection.label}</Status>
+      </>
+    ),
+    date:
+      s.status === "ok" ? (
+        t("orgHome.mcp.toolCount", "{count, plural, one {# tool} other {# tools}}", { count: s.tools.total })
+      ) : (
+        <Status tone={checked.tone}>{checked.label}</Status>
+      ),
+  };
+}
+
 export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: McpServersSearch }) {
   const rights = useOrgRights(org);
   const needs = useNeedsRight(org);
@@ -45,6 +84,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
   const canManage = rights.has("mcp_servers.manage");
   const servers = useQuery({ ...mcpServersQuery(org), enabled: canView });
   const projects = useQuery({ ...orgProjectsQuery(org), enabled: canView });
+  const phone = usePhone();
   const [adding, setAdding] = useState(!!search.add);
   const list = useMemo(() => servers.data ?? [], [servers.data]);
   const all = useMemo(() => projects.data ?? [], [projects.data]);
@@ -152,6 +192,26 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
     [all, list],
   );
 
+  const failed = servers.isError && list.length === 0;
+  const empty = (
+    <Empty
+      title={t("orgHome.mcp.empty", "No MCP servers yet")}
+      description={t("orgHome.mcp.emptyHint", "Add a server so your projects' portals can offer its tools.")}
+      actions={
+        <>
+          {canManage && (
+            <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+              {t("orgHome.mcp.addFirst", "Add a server")}
+            </Button>
+          )}
+          <Link variant="action" href={docsPage("/console/mcp-servers")} external>
+            {t("orgHome.mcp.readAbout", "Read about MCP servers")}
+          </Link>
+        </>
+      }
+    />
+  );
+
   return (
     <>
       <OrgHeader
@@ -170,6 +230,15 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
       <AppFrame.Body padding="list">
         {!canView ? (
           <Empty icon={icons.instance} title={t("orgHome.mcp.hidden", "You can't see the MCP servers here")} description={needs("mcp_servers.view")} />
+        ) : phone && !failed ? (
+          <List
+            aria-label={t("orgHome.mcp.title", "MCP servers")}
+            density="comfortable"
+            loading={servers.isPending}
+            items={list.map(phoneRow)}
+            onOpen={(item) => open(item.id)}
+            empty={empty}
+          />
         ) : (
           <DataTable
             aria-label={t("orgHome.mcp.title", "MCP servers")}
@@ -178,28 +247,11 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
             getRowId={(s) => s.id}
             density="comfortable"
             loading={servers.isPending}
-            error={servers.isError && list.length === 0 ? t("orgHome.mcp.loadFailed", "The MCP servers couldn't load") : undefined}
+            error={failed ? t("orgHome.mcp.loadFailed", "The MCP servers couldn't load") : undefined}
             onRetry={() => void servers.refetch()}
             onRowClick={(s) => open(s.id)}
             activeRowId={search.server}
-            empty={
-              <Empty
-                title={t("orgHome.mcp.empty", "No MCP servers yet")}
-                description={t("orgHome.mcp.emptyHint", "Add a server so your projects' portals can offer its tools.")}
-                actions={
-                  <>
-                    {canManage && (
-                      <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-                        {t("orgHome.mcp.addFirst", "Add a server")}
-                      </Button>
-                    )}
-                    <Link variant="action" href={docsPage("/console/mcp-servers")} external>
-                      {t("orgHome.mcp.readAbout", "Read about MCP servers")}
-                    </Link>
-                  </>
-                }
-              />
-            }
+            empty={empty}
           />
         )}
       </AppFrame.Body>

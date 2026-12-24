@@ -97,7 +97,7 @@ function ProjectsCell({ org }: { org: string }) {
                   </span>
                 ),
               }),
-          value: formatNumber(requests),
+          value: byProject.isLoadingError ? "—" : formatNumber(requests),
           share: requests,
         }
       : {}),

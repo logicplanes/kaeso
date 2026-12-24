@@ -232,6 +232,7 @@
   "orgHome.mcp.renews": "Erneuert sich",
   "orgHome.mcp.finishInTab": "Schließen Sie die Anmeldung im neuen Tab ab.",
   "orgHome.mcp.openSignIn": "Anmeldeseite öffnen",
+  "orgHome.mcp.toolCount": "{count, plural, one {# Tool} other {# Tools}}",
   "orgHome.mcp.tools": "Tools",
   "orgHome.mcp.noTools": "Noch keine Tools gelistet",
   "orgHome.mcp.noToolsPerUser": "Tools erscheinen, sobald jemand ein Konto verbindet.",
