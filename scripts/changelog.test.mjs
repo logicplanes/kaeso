@@ -724,6 +724,22 @@ test("a stable release folds the generated sections of its pre-releases with the
   assert.doesNotMatch(text, /rc\.1/);
 });
 
+test("a release takes over the section of the one withdrawn before it, link included, and needs nothing new of its own", () => {
+  let text = changelog([withUnreleased(""), first], ["Unreleased", "0.1.0"]);
+  text = release(text, "0.2.0", "2026-11-01", [pull(2, "Add batches", ["area: gateway"])]);
+  assert.equal(releasable(text, "0.2.1", [], ["0.2.0"]), true);
+  assert.equal(releasable(text, "0.2.1", []), false);
+  text = text.replace("- 2026-11-01\n", `- 2026-11-01\n\nBatches arrive.\n\n**Full changes:** [v0.1.0...v0.2.0](${repo}/compare/v0.1.0...v0.2.0)\n`);
+  // Collected since 0.1.0, the withdrawn release's own pull request comes again.
+  text = release(text, "0.2.1", "2026-11-02", [pull(2, "Add batches", ["area: gateway"]), pull(6, "Fix batch retries")], null, ["0.2.0"]);
+  assert.equal(
+    notes(text, "0.2.1"),
+    `Batches arrive.\n\n### Added\n\n#### Gateway\n\n- Add batches (${ref(2)})\n\n### Fixed\n\n- Fix batch retries (${ref(6)})`,
+  );
+  assert.doesNotMatch(text, /0\.2\.0/);
+  assert.equal(history(text).releases[0].compare, `${repo}/compare/v0.1.0...v0.2.1`);
+});
+
 test("a generated release is formatted as Prettier formats it", async () => {
   const real = readFileSync(join(root, "CHANGELOG.md"), "utf8").replace(/## \[Unreleased\]\n[\s\S]*?(?=## \[)/, "## [Unreleased]\n\n");
   const pulls = [
