@@ -98,6 +98,15 @@ KAESO_E2E_STACK=running pnpm --filter kaeso-console e2e
 
 The specs build on each other, starting with `01-public`, which sets the install up. CI runs them in five parts, and a new spec runs in part 5 unless `PART_1`, `PART_2`, `PART_3` or `PART_4` in `.github/workflows/ci.yml` names it. The parts should take about equally long. A spec that brings its own data can run in any part, so a long one is split into files and named in shorter parts, as the phone-width and layout-shift checks are by area and width. A test fails on any error the browser reports, including a `console.error`, so specs import `test` and `expect` from `apps/console/e2e/support.ts`. Every spec runs in Chromium, and the navigation spec also in WebKit, the engine of the app for Mac, a second time in the tabs the console draws for the app's windows.
 
+The end-to-end suite runs the development server, which has none of the files the build splits the console into. The first-load suite opens one page of each kind in the build, in Chromium and WebKit, with the unit tests' data and no gateway, and lets the files arrive in every order that matters: a loading frame's at each step React takes while the page waits, and every other file last. Each load must end with the page's content and throw nothing:
+
+```bash
+pnpm --filter kaeso-console build
+pnpm --filter kaeso-console first-load
+```
+
+A new kind of page goes into `apps/console/first-load/pages.ts`, and what it asks the gateway for into `apps/console/src/test/first-load.ts`.
+
 ### The documentation site
 
 The unit tests and the end-to-end suite use the fixture pages in `apps/docs/e2e/fixtures/content`, never the real pages, so editing documentation never breaks a test. `pnpm --filter kaeso-docs e2e` runs Playwright, axe included, against a production build of the fixtures, in every language and at phone width. `pnpm --filter kaeso-docs check:content` and the build check the real pages. The diagram renderer's tests draw in Chromium, so `pnpm test` needs the Chromium that Playwright installs.
@@ -310,7 +319,7 @@ The console image also runs Caddy, as in a real install. `KAESO_TEST_GATEWAY_IMA
 e2e/.venv/bin/pytest -q e2e/kubernetes
 ```
 
-This suite checks the Helm chart in `deploy/helm/kaeso`. `test_chart.py` renders it with `helm template` and compares it with the Compose install it mirrors, and checks every manifest with `kubeconform`; it needs `helm`, and `kubeconform` for that one test. `test_kind.py` installs the chart with its bundled stores and their NetworkPolicies on the cluster of `kubectl`'s current context, such as a [kind](https://kind.sigs.k8s.io) cluster with the images loaded. It gets the setup link, sends a request to the mock provider that the request log records, checks which pods reach the stores, upgrades the install while it keeps serving, switches Valkey to one outside the release, and turns the bundled ClickHouse off and on again. A second install bundles only Valkey, in a namespace that enforces the restricted Pod Security Standard, with PostgreSQL and ClickHouse outside the release and a service account of its own for the migration. A third starts the migration before the stores, on a ClickHouse volume whose first start was interrupted. It runs only with `KAESO_TEST_KIND=1`.
+This suite checks the Helm chart in `deploy/helm/kaeso`. `test_chart.py` renders it with `helm template` and compares it with the Compose install it mirrors, and checks every manifest with `kubeconform`; it needs `helm`, and for that one test `kubeconform` and its schemas, which `python e2e/kubernetes/schemas.py` downloads once, each from a pinned commit. `test_kind.py` installs the chart with its bundled stores and their NetworkPolicies on the cluster of `kubectl`'s current context, such as a [kind](https://kind.sigs.k8s.io) cluster with the images loaded. It gets the setup link, sends a request to the mock provider that the request log records, checks which pods reach the stores, upgrades the install while it keeps serving, switches Valkey to one outside the release, and turns the bundled ClickHouse off and on again. A second install bundles only Valkey, in a namespace that enforces the restricted Pod Security Standard, with PostgreSQL and ClickHouse outside the release and a service account of its own for the migration. A third starts the migration before the stores, on a ClickHouse volume whose first start was interrupted. It runs only with `KAESO_TEST_KIND=1`.
 
 ## Fuzzing
 
@@ -380,7 +389,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | Job | Runs |
 | --- | --- |
 | Changes | Decides which areas a pull request changes |
-| Repository checks | No `TODO`, `FIXME`, `XXX` or `HACK` notes in comments and no comments in Markdown code blocks; `actionlint` and `zizmor` when a workflow changed; `docker compose config` for both Compose files when `deploy/` changed |
+| Repository checks | No change to a file that [only a release writes](releasing.md#the-mcp-view), in a pull request; no `TODO`, `FIXME`, `XXX` or `HACK` notes in comments and no comments in Markdown code blocks; `actionlint` and `zizmor` when a workflow changed; `docker compose config` for both Compose files when `deploy/` changed |
 | Rust checks | `cargo fmt` and `cargo clippy` for the workspace and `fuzz/`, `cargo check` of the fuzz targets, then the PostgreSQL migrations and `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` and the doc tests of `kaeso-kpp` and `kaeso-codecs`, when one of them changed |
 | Test CLI | `cargo test -p kaeso-cli` on macOS (an Intel Mac) and Windows; Linux runs it with the gateway's tests, or in **Repository tooling** when the gateway didn't change |
@@ -398,8 +407,8 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | Kubernetes test | `pytest -q e2e/kubernetes` with the gateway, mock provider and console images, on a kind cluster |
 | TypeScript checks | `pnpm knip`, then `pnpm format:check`, `pnpm lint`, and `pnpm i18n` at the same time, then `pnpm typecheck` |
 | TypeScript test | `pnpm test`: the UI library in one job, the tokens, the docs site, the showcase, the scripts, the MCP views and the page of the app for Windows and Linux in another, and the console in three shards whose coverage is merged and checked in one more job |
-| TypeScript build | `pnpm build`, `pnpm licenses:check` and `pnpm release:check` |
-| End-to-end console, docs and showcase | Each package's `e2e`, the console's in five parts and the showcase's in shards, its accessibility checks in shards of their own and its WebKit test in one job of its own |
+| TypeScript build | `pnpm build`, `pnpm licenses:check` and `pnpm release:check`; its summary says whether the gateway holds the [MCP view](releasing.md#the-mcp-view) these sources build |
+| End-to-end console, docs and showcase | Each package's `e2e`, the console's in five parts, one of which also builds the console and checks its first loads, and the showcase's in shards, its accessibility checks in shards of their own and its WebKit test in one job of its own |
 | App for Mac | On the newest macOS image, with Xcode 27: checks that the Xcode project isn't committed, generates it with XcodeGen and runs the [app's tests](#the-app-for-mac), signed ad hoc |
 | App for Linux, App for Windows | The [app's checks](#the-app-for-windows-and-linux), then the packages: deb, rpm and AppImage on Linux, where the installed deb must start, and the installer on Windows. The packages are the artifacts `desktop-linux` and `desktop-windows` |
 
@@ -407,13 +416,14 @@ Jobs that need `packages/tokens` and `packages/ui` built restore the build from 
 
 When an end-to-end shard fails, the job **End-to-end console report** or **End-to-end showcase report** merges the shards' results into one HTML report, the artifact `playwright-console` or `playwright-showcase`.
 
-Six workflows run on a schedule:
+Seven workflows run on a schedule:
 
 - **Fuzz** runs each night, as described in [fuzzing](#fuzzing).
 - **Arm Macs** runs each night, and on a push to `dev` that changes the app for Mac or the `kaeso` command: the app's tests, and the command built, installed and upgraded on a Mac with an Apple processor.
 - **Stability** runs each night and on every push to `prod`: the whole [stability suite](#stability-suite), the scenarios that take minutes included.
 - **Gateway trial** runs each night, and on pull requests that change the recording or how the images are built: it builds the gateway with a [recorded profile](releasing.md#the-gateways-profile) as a release does, on amd64 and arm64, and publishes nothing. It fails when that gateway copies more than 16 KiB at once for each request, which `scripts/benchmark/count-copies.sh` counts: a request's futures are built in their boxes, and only the finished program shows whether they are.
 - **Audits** runs every hour: `cargo deny check` for the workspace and KPP, and the OSV scan of **Advisories** for every lockfile. A new advisory against a dependency on `dev` fails a run within the hour it is published, about when GitHub's Dependabot alerts list it, even when nothing changes.
+- **Pinned tools** runs every Monday, never on a pull request. It fails when a tool that Dependabot can't read has a newer release that is at least seven days old, and names each place that pins it: downloads such as Helm, `cargo install --version`, `tool: name@version`, the Swift packages of the app for Mac, Node.js and pnpm. `node scripts/pinned-tools.mjs` does the same locally with `gh` signed in. A tool left behind on purpose is listed in the script's `HELD` with the reason and a date. A pin the script can't read also fails its tests.
 - **Scorecard** runs every Tuesday and after every push to `dev`. The [OpenSSF Scorecard](https://scorecard.dev) checks the repository's security practices, such as pinned actions, token permissions and branch protection. It publishes the score and shows its findings under **Security › Code scanning**.
 
 **Unstarted jobs** runs when a CI, Arm Macs or Release run has failed. GitHub ends a job that no machine took within about 15 minutes, mostly one for an arm64 Mac, as cancelled, and the run fails with it. When that is the only thing wrong with a run, and no newer run of its branch exists, the workflow starts those jobs again, up to six times. A run with any other failure, or one that someone cancelled, stays as it is. In a release, the jobs of a protected environment wait for your approval again, and the workflow waits three and a half hours in all.

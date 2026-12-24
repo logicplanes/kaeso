@@ -8,7 +8,7 @@ export const meta = {
   description: "The console frame: the sidebar on the frame's quiet ground, the content on a panel set 8px inside it and scrolling by itself.",
   group: "Layout",
   entry: "app-frame",
-  import: "AppFrame, NavSheet",
+  import: "AppFrame",
   a11y: [
     "The sidebar is a nav landmark and the panel is main.",
     "The first Tab stop is Skip to content, shown only while it has focus; it moves the focus to the panel, so the next Tab reaches the page's first control without passing the navigation.",
@@ -32,116 +32,114 @@ function OrgSwitcher({ name }: { name: string }) {
   );
 }
 
-function Collapsed({ peek }: { peek: boolean }) {
-  const { setCollapsed, setPeeking } = useSidebar();
-  useEffect(() => {
-    setCollapsed(true, { animate: false });
-    if (peek) setPeeking(true);
-  }, [peek, setCollapsed, setPeeking]);
-  return null;
-}
-
-export function Frame({
-  settings = false,
-  page,
-  collapsed,
-  wordmark = true,
-  place,
-}: {
-  settings?: boolean;
-  page?: ReactNode;
-  collapsed?: "collapsed" | "peek";
-  wordmark?: boolean;
-  place?: string;
-}) {
-  const lead = place ? <OrgSwitcher name={place} /> : undefined;
+function MainNav() {
   return (
-    <div className="h-560 w-full overflow-hidden rounded-frame shadow-frame">
-      <Sidebar.Provider shortcut={false}>
-        <AppFrame
-          fill="parent"
-          wordmark={wordmark}
-          phoneLead={lead}
-          sidebar={
-            <Sidebar aria-label="Main">
-              <Sidebar.Brand lead={lead} wordmark={wordmark}>
-                <Sidebar.CollapseToggle />
-              </Sidebar.Brand>
-              <Sidebar.Content>
-                {settings ? (
-                  <>
-                    <Sidebar.BackLink href="#" />
-                    <Sidebar.Group label="Account">
-                      <Sidebar.Item icon={icons.member} active>
-                        Preferences
-                      </Sidebar.Item>
-                      <Sidebar.Item icon={icons.security}>Security</Sidebar.Item>
-                    </Sidebar.Group>
-                  </>
-                ) : (
-                  <>
-                    <Sidebar.Group>
-                      <Sidebar.Item icon={icons.overview}>Overview</Sidebar.Item>
-                      <Sidebar.Item icon={icons.requestLog} active count={128}>
-                        Request logs
-                      </Sidebar.Item>
-                      <Sidebar.Item icon={icons.usage}>Usage</Sidebar.Item>
-                    </Sidebar.Group>
-                    <Sidebar.Group label="Checkout assistant" id="project">
-                      <Sidebar.Item icon={icons.key}>Keys</Sidebar.Item>
-                      <Sidebar.Item icon={icons.model}>Models</Sidebar.Item>
-                      <Sidebar.Item icon={icons.limit}>Limits</Sidebar.Item>
-                    </Sidebar.Group>
-                  </>
-                )}
-              </Sidebar.Content>
-            </Sidebar>
-          }
-        >
-          {collapsed && <Collapsed peek={collapsed === "peek"} />}
-          {page ??
-            (settings ? (
-              <AppFrame.Settings title="Preferences">
-                <p className="mt-24 text-body text-fg-secondary">Settings sections go here.</p>
-              </AppFrame.Settings>
-            ) : (
-              <>
-                <PageHeader
-                  start={<AppFrame.MenuButton />}
-                  title="Request logs"
-                  tabs={
-                    <Tabs variant="pill" defaultValue="all">
-                      <Tabs.List aria-label="Logs">
-                        <Tabs.Tab value="all">All</Tabs.Tab>
-                        <Tabs.Tab value="errors">Errors</Tabs.Tab>
-                      </Tabs.List>
-                    </Tabs>
-                  }
-                  actions={<Button size="sm" icon={icons.displayOptions} aria-label="Display options" variant="secondary" />}
-                />
-                <AppFrame.Body padding="page">
-                  <Empty
-                    title="No requests yet"
-                    description="Send a request with a key and it appears here."
-                    actions={<Button variant="primary">Create key</Button>}
-                  />
-                </AppFrame.Body>
-              </>
-            ))}
-        </AppFrame>
-      </Sidebar.Provider>
-    </div>
+    <>
+      <Sidebar.Group>
+        <Sidebar.Item icon={icons.overview}>Overview</Sidebar.Item>
+        <Sidebar.Item icon={icons.requestLog} active count={128}>
+          Request logs
+        </Sidebar.Item>
+        <Sidebar.Item icon={icons.usage}>Usage</Sidebar.Item>
+      </Sidebar.Group>
+      <Sidebar.Group label="Checkout assistant" id="project">
+        <Sidebar.Item icon={icons.key}>Keys</Sidebar.Item>
+        <Sidebar.Item icon={icons.model}>Models</Sidebar.Item>
+        <Sidebar.Item icon={icons.limit}>Limits</Sidebar.Item>
+      </Sidebar.Group>
+    </>
   );
 }
+
+function SettingsNav() {
+  return (
+    <>
+      <Sidebar.BackLink href="#" />
+      <Sidebar.Group label="Account">
+        <Sidebar.Item icon={icons.member} active>
+          Preferences
+        </Sidebar.Item>
+        <Sidebar.Item icon={icons.security}>Security</Sidebar.Item>
+      </Sidebar.Group>
+    </>
+  );
+}
+
+function LogsPage() {
+  return (
+    <>
+      <PageHeader
+        start={<AppFrame.MenuButton />}
+        title="Request logs"
+        tabs={
+          <Tabs variant="pill" defaultValue="all">
+            <Tabs.List aria-label="Logs">
+              <Tabs.Tab value="all">All</Tabs.Tab>
+              <Tabs.Tab value="errors">Errors</Tabs.Tab>
+            </Tabs.List>
+          </Tabs>
+        }
+        actions={<Button size="sm" icon={icons.displayOptions} aria-label="Display options" variant="secondary" />}
+      />
+      <AppFrame.Body padding="page">
+        <Empty title="No requests yet" description="Send a request with a key and it appears here." actions={<Button variant="primary">Create key</Button>} />
+      </AppFrame.Body>
+    </>
+  );
+}
+
 export const examples = [
   { id: "app", title: "App", fn: "App", minHeight: 600 },
   { id: "settings", title: "Settings mode: a settings list", fn: "SettingsMode", minHeight: 600 },
 ];
 export function App() {
-  return <Frame place={org.name} wordmark={false} />;
+  const switcher = <OrgSwitcher name={org.name} />;
+  return (
+    <div className="h-560 w-full overflow-hidden rounded-frame shadow-frame">
+      <Sidebar.Provider shortcut={false}>
+        <AppFrame
+          fill="parent"
+          wordmark={false}
+          phoneLead={switcher}
+          sidebar={
+            <Sidebar aria-label="Main">
+              <Sidebar.Brand lead={switcher} wordmark={false}>
+                <Sidebar.CollapseToggle />
+              </Sidebar.Brand>
+              <Sidebar.Content>
+                <MainNav />
+              </Sidebar.Content>
+            </Sidebar>
+          }
+        >
+          <LogsPage />
+        </AppFrame>
+      </Sidebar.Provider>
+    </div>
+  );
 }
 export function SettingsMode() {
-  return <Frame settings page={<MembersPage />} />;
+  return (
+    <div className="h-560 w-full overflow-hidden rounded-frame shadow-frame">
+      <Sidebar.Provider shortcut={false}>
+        <AppFrame
+          fill="parent"
+          sidebar={
+            <Sidebar aria-label="Main">
+              <Sidebar.Brand>
+                <Sidebar.CollapseToggle />
+              </Sidebar.Brand>
+              <Sidebar.Content>
+                <SettingsNav />
+              </Sidebar.Content>
+            </Sidebar>
+          }
+        >
+          <MembersPage />
+        </AppFrame>
+      </Sidebar.Provider>
+    </div>
+  );
 }
 function MembersPage({ empty = false }: { empty?: boolean }) {
   return (
@@ -190,6 +188,60 @@ function MembersPage({ empty = false }: { empty?: boolean }) {
     </AppFrame.Settings>
   );
 }
+function Collapsed({ peek }: { peek: boolean }) {
+  const { setCollapsed, setPeeking } = useSidebar();
+  useEffect(() => {
+    setCollapsed(true, { animate: false });
+    if (peek) setPeeking(true);
+  }, [peek, setCollapsed, setPeeking]);
+  return null;
+}
+
+function Frame({
+  settings = false,
+  page,
+  collapsed,
+  wordmark = true,
+  place,
+}: {
+  settings?: boolean;
+  page?: ReactNode;
+  collapsed?: "collapsed" | "peek";
+  wordmark?: boolean;
+  place?: string;
+}) {
+  const lead = place ? <OrgSwitcher name={place} /> : undefined;
+  return (
+    <div className="h-560 w-full overflow-hidden rounded-frame shadow-frame">
+      <Sidebar.Provider shortcut={false}>
+        <AppFrame
+          fill="parent"
+          wordmark={wordmark}
+          phoneLead={lead}
+          sidebar={
+            <Sidebar aria-label="Main">
+              <Sidebar.Brand lead={lead} wordmark={wordmark}>
+                <Sidebar.CollapseToggle />
+              </Sidebar.Brand>
+              <Sidebar.Content>{settings ? <SettingsNav /> : <MainNav />}</Sidebar.Content>
+            </Sidebar>
+          }
+        >
+          {collapsed && <Collapsed peek={collapsed === "peek"} />}
+          {page ??
+            (settings ? (
+              <AppFrame.Settings title="Preferences">
+                <p className="mt-24 text-body text-fg-secondary">Settings sections go here.</p>
+              </AppFrame.Settings>
+            ) : (
+              <LogsPage />
+            ))}
+        </AppFrame>
+      </Sidebar.Provider>
+    </div>
+  );
+}
+
 export function States() {
   return (
     <>

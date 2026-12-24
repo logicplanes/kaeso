@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { navigate } from "astro:transitions/client";
 import { CommandPalette, icons, type CommandGroup, type IconName } from "@logicplanes/kaeso-ui";
-import type { NavSection } from "~/lib/nav";
-import { matchReason, searchKeywords, type MatchLabels, type SearchIndex } from "~/lib/search";
-import { docsText, useDocsLang } from "~/lib/locale";
+import type { NavItem, NavSection } from "~/lib/nav";
+import { matchReason, nearness, ranked, type MatchLabels, type SearchIndex } from "~/lib/search";
+import { ALSO } from "~/lib/search-words";
+import { docsText, loadDocsTexts, useDocsLang, type DocsLang } from "~/lib/locale";
 
 export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSection[]; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { lang } = useDocsLang();
@@ -14,14 +15,22 @@ export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSect
     setWasOpen(open);
     if (open) setQuery("");
   }
-  // Every page carries the sidebar; the index is only needed once someone searches.
-  const [index, setIndex] = useState<SearchIndex | null>(null);
+  // Every page carries the sidebar; the index and the page's whole dictionary are only needed once someone searches.
+  const [ready, setReady] = useState<{ lang: DocsLang; index: SearchIndex } | null>(null);
+  const index = ready?.lang === lang ? ready.index : null;
   useEffect(() => {
-    if (open && !index) void import("~/generated/search.json").then((m) => setIndex(m.default));
-  }, [open, index]);
-  const t = useMemo(() => (english: string) => docsText(lang, english), [lang]);
-  const labels = useMemo<MatchLabels>(
-    () => ({
+    if (!open || index) return;
+    let current = true;
+    void Promise.all([import("~/generated/search.json"), loadDocsTexts(lang)]).then(([m]) => {
+      if (current) setReady({ lang, index: m.default });
+    });
+    return () => {
+      current = false;
+    };
+  }, [open, index, lang]);
+  const groups = useMemo<CommandGroup[]>(() => {
+    const t = (english: string) => docsText(lang, english);
+    const labels: MatchLabels = {
       part: t("Part"),
       prop: t("Prop"),
       description: t("Description"),
@@ -30,38 +39,35 @@ export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSect
         t("{label}: {name}")
           .replace("{label}", () => label)
           .replace("{name}", () => name),
-    }),
-    [t],
-  );
-  const keywords = useMemo(() => new Map(Object.entries(index ?? {}).map(([slug, entry]) => [slug, searchKeywords(entry, t)])), [index, t]);
-  const groups = useMemo<CommandGroup[]>(() => {
+    };
     const go = (href: string) => () => {
       onOpenChange(false);
       void navigate(href);
     };
-    return sections.map((s) => {
-      const section = docsText(lang, s.title);
-      return {
-        label: section,
-        items: s.items.map((it) => {
-          const slug = it.href.split("/").pop() ?? "";
-          const overview = s.title === "Overview";
-          const label = overview ? docsText(lang, it.title) : it.title;
-          const entry = overview ? undefined : index?.[slug];
-          const reason = entry && query.trim() ? matchReason(label, entry, query, t, labels) : null;
-          return {
-            id: it.href,
-            label,
-            icon: it.icon ? icons[it.icon as IconName] : icons.code,
-            hint: reason ?? (overview ? undefined : section),
-            // The section's name stays searchable when a reason takes the hint's place.
-            keywords: overview ? [] : [section, ...(keywords.get(slug) ?? [])],
-            onSelect: go(it.href),
-          };
-        }) as CommandGroup["items"],
-      };
-    });
-  }, [sections, onOpenChange, lang, query, t, labels, keywords, index]);
+    const slugOf = (it: NavItem) => it.href.split("/").pop() ?? "";
+    const labelOf = (it: NavItem, s: NavSection) => (s.title === "Overview" ? docsText(lang, it.title) : it.title);
+    return ranked(sections, (it: NavItem, s) => nearness(labelOf(it, s), index?.[slugOf(it)], ALSO[slugOf(it)] ?? [], query, t, docsText(lang, s.title))).map(
+      (s) => {
+        const section = docsText(lang, s.title);
+        const overview = s.title === "Overview";
+        return {
+          label: section,
+          items: s.items.map((it) => {
+            const label = labelOf(it, s);
+            const entry = overview ? undefined : index?.[slugOf(it)];
+            const reason = entry && query.trim() ? matchReason(label, entry, query, t, labels) : null;
+            return {
+              id: it.href,
+              label,
+              icon: it.icon ? icons[it.icon as IconName] : icons.code,
+              hint: reason ?? (overview ? undefined : section),
+              onSelect: go(it.href),
+            };
+          }) as CommandGroup["items"],
+        };
+      },
+    );
+  }, [sections, onOpenChange, lang, query, index]);
   return (
     <CommandPalette
       open={open}
@@ -69,6 +75,7 @@ export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSect
       groups={groups}
       query={query}
       onQueryChange={setQuery}
+      filter={false}
       placeholder={docsText(lang, "Search pages, components, props and examples")}
       emptyText={docsText(lang, "Nothing matches. Try a component or a prop name.")}
     />
