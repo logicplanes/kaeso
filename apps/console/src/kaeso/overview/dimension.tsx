@@ -141,7 +141,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       )
     : undefined;
 
-  const label = (e: Entity) => {
+  const label = (e: Pick<Entity, "key" | "name">) => {
     if (dim === "model") {
       const [provider = "", ...rest] = e.key.split("/");
       const model = rest.join("/");
@@ -171,7 +171,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   // The request log names a service account `sa:<id>` where usage says `service_account:<id>`,
   // and counts the same UTC days as the period.
-  const filter = (key: string) => {
+  const filter = (key: string, days: { from: string; to: string } = o) => {
     const [provider = "", ...model] = key.split("/");
     const params: Record<string, string> =
       dim === "model"
@@ -181,7 +181,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           : dim === "key"
             ? keyLogFilter(key)
             : { [dim]: key };
-    return `${new URLSearchParams(params).toString()}&${logsRange(o)}`;
+    return `${new URLSearchParams(params).toString()}&${logsRange(days)}`;
   };
   const open =
     dim === "project"
@@ -191,8 +191,14 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
         : undefined;
   const openFailed = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key)}&failed=true` }) : open;
 
-  const moved = entities.filter((e) => e.before !== undefined && e.delta !== 0);
-  const mover = (e: Entity): RankItem => ({
+  // What had requests before and has none now has no row in this period, though nothing changed more.
+  const listed = new Set(rows.map((r) => r.key));
+  const stopped = (prev.data ?? [])
+    .filter((r) => r.requests > 0 && !listed.has(r.key))
+    .map((r) => ({ key: r.key, name: nameOf(r), before: r.requests, delta: -r.requests }));
+  const openMover = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key, listed.has(key) ? o : before)}` }) : open;
+  const moved = [...entities.filter((e) => e.before !== undefined && e.delta !== 0), ...stopped];
+  const mover = (e: (typeof moved)[number]): RankItem => ({
     id: e.key,
     label: label(e),
     value: `${e.delta > 0 ? "+" : "−"}${formatNumber(Math.abs(e.delta))}`,
@@ -390,6 +396,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
             {...cellProps}
             title={t("kaeso.analytics.movers", "Changed the most, {compare}", { compare: o.compare })}
             items={movers}
+            onOpen={openMover}
             loading={prev.isPending}
             failed={now.isError || prev.isError}
             onRetry={() => void (now.isError ? now : prev).refetch()}

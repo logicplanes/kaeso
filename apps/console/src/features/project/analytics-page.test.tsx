@@ -1038,6 +1038,42 @@ describe("the analytics views", () => {
     expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&from=2026-10-01&to=2026-10-14&utc=true");
   });
 
+  it("names a model that had requests before and has none now among those that changed the most", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+      if (query.get("group_by") !== "model") return { data: [] };
+      return query.get("from") === "2026-10-01"
+        ? { data: [usageRow({ key: "openai/gpt-5.4-mini", requests: 12 })] }
+        : {
+            data: [
+              usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 5000 }),
+              usageRow({ key: "openai/gpt-5.4-mini", requests: 10 }),
+              usageRow({ key: "openai/idle", requests: 0 }),
+            ],
+          };
+    });
+    const { user, router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+
+    const table = await screen.findByRole("grid", { name: "Models in the period" });
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    const rows = await waitFor(() => {
+      const found = within(screen.getByRole("list", { name: /^Changed the most/ })).getAllByRole("button");
+      expect(found).toHaveLength(2);
+      return found;
+    });
+    expect(rows[0]).toHaveTextContent(/Claude Sonnet 4\.5.*↓100%.*−5,000/);
+    expect(rows[1]).toHaveTextContent(/gpt-5\.4-mini.*↑20%.*\+2/);
+
+    await user.click(rows[0] as HTMLElement);
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
+    // Its requests are in the days before the period.
+    expect(router.state.location.searchStr).toBe("?model=claude-sonnet-4-5&provider=anthropic&from=2026-09-17&to=2026-09-30&utc=true");
+  });
+
   it("sizes the Models view's columns for German headers and values", async () => {
     signedIn();
     projectData({ models: [catalogueModel()] });
