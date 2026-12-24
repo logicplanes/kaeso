@@ -107,6 +107,7 @@ pub(super) fn replaced() -> KppError {
         409,
         "The provider key this file or batch lives under was replaced, so Kaeso can't reach it.",
     )
+    .with_retry(kaeso_kpp::Retry::Futile)
 }
 
 fn json_answer(status: StatusCode, body: Result<Value, KppError>) -> Response {

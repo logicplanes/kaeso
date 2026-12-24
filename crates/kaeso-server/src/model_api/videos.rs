@@ -918,6 +918,7 @@ fn replaced_key() -> KppError {
         "The provider key that started this video was replaced, so Kaeso can't reach it.",
     )
     .with_param("video_id")
+    .with_retry(kaeso_kpp::Retry::Futile)
 }
 
 fn timeouts(state: &AppState) -> Timeouts {
