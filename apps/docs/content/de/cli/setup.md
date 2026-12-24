@@ -29,6 +29,8 @@ Um nur einige Tools anzubinden, nennen Sie sie: `kaeso setup claude-code codex`.
 
 `kaeso setup` erneut aufzurufen ist sicher. Ein Tool, dessen Schlüssel noch Ihr eigener aktiver Schlüssel des Projekts ist, jedes Modell der Einstellungen aufrufen kann und noch antwortet, behält ihn, und wenn seine Einstellungen schon enthalten, was der Befehl schreiben würde, ändert sich nichts, und die Zeile des Tools sagt das. `--models` oder `--expires`, ein Schlüssel, der archiviert ist, innerhalb einer Woche abläuft oder den die Instanz ablehnt, ein anderes Projekt oder eine andere auf dem Rechner angemeldete Person ergeben einen neuen Schlüssel, und der alte wird archiviert. Antwortet die Instanz auf die Prüfung einen Moment lang nicht, wird der Schlüssel deshalb nicht ersetzt. Einen Anbieter, den Sie in Codex oder OpenCode von Hand für dieselbe Instanz angelegt haben, ändert der Befehl, statt einen zweiten daneben anzulegen.
 
+Gibt die Installation ihrer Modell-API [einen eigenen Hostnamen](../self-hosting/domains-and-tls.md#eigener-hostname-für-die-modell-api), meldet der Befehl Sie weiterhin unter der Adresse der Instanz an und schreibt die der Modell-API in die Tools. Er erkennt beide als die dieser Instanz: Erneut aufgerufen stellt er früher eingerichtete Tools um und behält ihre Schlüssel. Antwortet die Adresse der Modell-API noch nicht, ändert er kein Tool und sagt das.
+
 Der Befehl nennt außerdem Einstellungen, die Vorrang vor seinen haben, sodass das Tool trotzdem anderswohin ginge: im Repository, in dem Sie ihn aufrufen, `.claude/settings.json` und `.claude/settings.local.json` von Claude Code, `.codex/config.toml` von Codex, `opencode.json` und `.opencode/` von OpenCode, `.gemini/settings.json` von Gemini CLI und jede `.env` zwischen dort und Ihrem Benutzerordner, die Gemini CLI statt `~/.gemini/.env` liest; die Administratoreinstellungen von Claude Code; ein Codex-Profil mit eigenem `model_provider`; und die Variablen, die Ihre Shell exportiert. Einstellungen, die ein Tool an ein anderes Gateway schickten, etwa eine andere `ANTHROPIC_BASE_URL` oder ein `model_provider` von Codex, ersetzt er und nennt sie; `--undo` stellt sie wieder her.
 
 ## Was er schreibt
@@ -91,7 +93,7 @@ Claude Code und OpenCode teilen Kaeso außerdem das Repository und den Branch mi
 sudo kaeso setup --managed --instance kaeso.example.com
 ```
 
-Die Datei ist `/Library/Application Support/ClaudeCode/managed-settings.json` unter macOS, `/etc/claude-code/managed-settings.json` unter Linux und `C:\Program Files\ClaudeCode\managed-settings.json` unter Windows. Sie nennt die Instanz über ihre Adresse; der Befehl braucht dafür keine Anmeldung und legt keinen Schlüssel an. Danach ruft jede Person einmal `kaeso setup claude-code` für einen eigenen Schlüssel auf.
+Die Datei ist `/Library/Application Support/ClaudeCode/managed-settings.json` unter macOS, `/etc/claude-code/managed-settings.json` unter Linux und `C:\Program Files\ClaudeCode\managed-settings.json` unter Windows. Sie nennt die Instanz über ihre Adresse; der Befehl braucht dafür keine Anmeldung und legt keinen Schlüssel an. Er fragt die Instanz nach der Adresse ihrer Modell-API; antwortet sie nicht, schreibt er die der Instanz selbst und sagt das. Danach ruft jede Person einmal `kaeso setup claude-code` für einen eigenen Schlüssel auf.
 
 ## Rückgängig machen
 

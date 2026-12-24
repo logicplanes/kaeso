@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { ALL_PROJECT_RIGHTS, USER, org, project, signedIn, without } from "~/test/fixtures";
+import { ALL_PROJECT_RIGHTS, ORG, PROJECT, USER, org, project, signedIn, whoAmI, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { access, apiKey, catalogueModel, keyProvision, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { createdKey, model } from "~/test/fixtures/shell";
@@ -580,6 +580,25 @@ describe("CreateKeyDialog", () => {
     await next(user, dialog, "Models and limits");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     await waitFor(() => expect(requests("POST", KEYS).at(-1)?.body).toMatchObject({ name: "ops", access: "platform" }));
+  });
+
+  it.each([
+    ["inference", "KAESO_BASE_URL=https://llm.example.com/v1"],
+    ["both", "KAESO_BASE_URL=https://llm.example.com/v1"],
+    ["platform", `curl ${window.location.origin}/platform/v1/orgs/${ORG}/projects/${PROJECT} `],
+  ] as const)("shows an %s key with the address of the API it calls", async (access, snippet) => {
+    signedIn({ session: whoAmI({ api_url: "https://llm.example.com" }) });
+    projectData();
+    on("POST", KEYS, { ...createdKey(), access });
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "ops{Enter}");
+    await next(user, dialog, "What can it call?");
+    await next(user, dialog, "Models and limits");
+    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+
+    const reveal = await screen.findByRole("dialog", { name: "Key created" });
+    expect(reveal).toHaveTextContent(snippet);
+    expect(within(reveal).queryAllByRole("tab").length > 1).toBe(access !== "platform");
   });
 
   it("explains why platform access can't be given", async () => {
