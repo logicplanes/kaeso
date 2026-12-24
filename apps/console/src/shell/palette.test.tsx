@@ -182,14 +182,32 @@ describe("the command palette", () => {
       expect(await screen.findByText("Find (20 of 100+; type more to narrow them down)")).toBeInTheDocument();
     });
 
-    it("sends only the start a key shows when a whole one is pasted", async () => {
+    it.each([
+      ["alone", (key: string) => key],
+      ["after a space", (key: string) => ` ${key}`],
+      ["in quotes", (key: string) => `"${key}"`],
+      ["in a header", (key: string) => `Bearer ${key}`],
+      ["as a variable", (key: string) => `KAESO_API_KEY=${key}`],
+    ])("sends only the start a key shows when a whole one is pasted %s", async (_, pasted) => {
       withMoreKeys(() => paged([apiKey({ id: "key_pasted", name: "pasted-one" })]));
       const { user } = await renderApp(LIMITS);
       await openPalette(user);
       await user.click(screen.getByPlaceholderText(PLACEHOLDER));
-      await user.paste(`sk-kso-AbC123${"x".repeat(42)}`);
+      const secret = `sk-kso-AbC123${"x".repeat(42)}`;
+      await user.paste(pasted(secret));
       expect(await screen.findByRole("option", { name: /pasted-one/ })).toBeInTheDocument();
       expect(searched()).toEqual(["sk-kso-AbC123"]);
+      expect(requests().filter((r) => r.url.href.includes("xxxx"))).toEqual([]);
+    });
+
+    it("sends nothing while only the start every key has is typed, and says there are more", async () => {
+      withMoreKeys(() => paged([]));
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.type(screen.getByPlaceholderText(PLACEHOLDER), "sk-k");
+      expect(await screen.findByRole("option", { name: /north-web/ })).toBeInTheDocument();
+      expect(screen.getByText("Find (1 of 1+; type more to narrow them down)")).toBeInTheDocument();
+      expect(searched().filter((word) => word.startsWith("sk-"))).toEqual([]);
     });
   });
 

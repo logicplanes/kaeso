@@ -9,6 +9,7 @@ import { useProjectRights } from "~/auth/rights";
 import { dayKey } from "~/format/zone";
 import { pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
+import { withoutKey } from "~/format/key-secret";
 import { keyLabel, useKeysById, usePartyName } from "../keys/party";
 import { scrollParentOf } from "./live";
 
@@ -211,7 +212,7 @@ export function IdSearch({ label, placeholder, onOpen }: { label: string; placeh
         onChange={(e) => setValue(e.target.value)}
         onClear={() => setValue("")}
         onKeyDown={(e) => {
-          const id = value.trim();
+          const id = withoutKey(value.trim());
           if (e.key !== "Enter" || !id) return;
           e.preventDefault();
           onOpen(id);

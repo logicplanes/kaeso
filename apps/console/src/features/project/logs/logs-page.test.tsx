@@ -1045,6 +1045,12 @@ describe("LogsPage", () => {
     expect(router.state.location.search).toEqual({});
     await user.type(search, "  req_9999 {Enter}");
     await waitFor(() => expect(router.state.location.search).toEqual({ log: "req_9999" }));
+    await user.clear(search);
+    await user.type(search, `Bearer sk-kso-AbC123${"x".repeat(42)}{Enter}`);
+    await waitFor(() => expect(router.state.location.search).toEqual({ log: "sk-kso-AbC123" }));
+    await user.clear(search);
+    await user.type(search, "req_9999{Enter}");
+    await waitFor(() => expect(router.state.location.search).toEqual({ log: "req_9999" }));
     await user.keyboard("j");
     expect(router.state.location.search).toEqual({ log: "req_9999" });
     await user.click(within(screen.getByRole("toolbar", { name: "Filter requests" })).getByRole("button", { name: /Clear/ }));

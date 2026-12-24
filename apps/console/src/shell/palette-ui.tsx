@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { CommandPalette, icons, useTheme, type CommandGroup, type CommandItem } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { KeyView } from "~/api/generated/types";
+import { withoutKey } from "~/format/key-secret";
 import { useDebounced } from "./use-debounced";
 import { firstKeysQuery, keySearchQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
@@ -98,18 +99,20 @@ const foundLabel = (shown: number, total: number, more = false): string =>
       })
     : t("shell.palette.find", "Find");
 
-// What a key shows of itself: its start, and nothing after it. A whole key pasted here never leaves the browser.
-const shownStart = (query: string): string => query.replace(/^(sk-kso-(?:org-)?[A-Za-z0-9]{6})[A-Za-z0-9].*$/, "$1");
+// Every key starts with this, so a part of it says nothing yet about which one is meant.
+const KEY_START = "sk-kso-";
+const startsAnyKey = (word: string): boolean => word.length > 2 && KEY_START.startsWith(word.toLowerCase());
 
 /** The project's keys a word finds: among the first ones at once, and from the server where there are more than those. */
 function useFoundKeys(org: string, project: string, query: string, enabled: boolean): { found: KeyView[]; more: boolean; loading: boolean } {
-  const word = shownStart(query).slice(0, 100);
+  const word = withoutKey(query.trim()).slice(0, 100);
   const typed = useDebounced(word, 200);
   const first = useQuery({ ...firstKeysQuery(org, project), enabled });
   const beyond = first.data?.has_more === true;
-  const searched = useQuery({ ...keySearchQuery(org, project, typed), enabled: enabled && beyond && typed.length > 0 });
+  const searched = useQuery({ ...keySearchQuery(org, project, typed), enabled: enabled && beyond && typed.length > 0 && !startsAnyKey(typed) });
   const held = (first.data?.data ?? []).filter((k) => [k.name, k.redacted].some((text) => text.toLowerCase().includes(word.toLowerCase())));
   if (!beyond) return { found: held, more: false, loading: first.isFetching };
+  if (startsAnyKey(word)) return { found: held, more: true, loading: false };
   const answer = typed === word ? searched.data : undefined;
   return { found: answer?.data ?? held, more: answer?.has_more ?? false, loading: !answer && !searched.isError };
 }
