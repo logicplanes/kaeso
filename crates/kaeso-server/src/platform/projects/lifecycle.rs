@@ -27,6 +27,8 @@ use crate::state::AppState;
 
 /// How far back the callers of a retiring model are counted.
 pub const CALLERS_DAYS: i64 = 30;
+/// How many projects' models the organization's summary reads at a time.
+const PROJECTS_AT_ONCE: usize = 100;
 /// The longest daily request chart, in days.
 pub const CHART_DAYS: i64 = 365;
 
@@ -268,7 +270,7 @@ async fn usage_of(
     let calls = usage::calls_of_models(&state.pg, org, project, &counted, from, today);
     let clients = async {
         let Some(ch) = &state.clickhouse else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         let to = state.clock.now();
         let from = to - Duration::days(CALLERS_DAYS);
@@ -276,17 +278,18 @@ async fn usage_of(
             .iter()
             .map(|m| (m.provider.as_str(), m.model_id.as_str()))
             .collect();
-        ch_logs::clients_of_models(ch, org, project, from, to, &names)
+        let clients = ch_logs::clients_of_models(ch, org, project, from, to, &names)
             .await
             .inspect_err(
                 |e| tracing::warn!(error = %e, "cannot count the clients of the retiring models"),
             )
-            .unwrap_or_default()
+            .unwrap_or_default();
+        Ok(clients)
     };
-    let (calls, clients) = tokio::join!(calls, clients);
+    let (calls, clients) = tokio::try_join!(calls, clients)?;
 
     let mut found: HashMap<(String, String), RetiringUsage> = HashMap::new();
-    for c in calls? {
+    for c in calls {
         let of = found.entry((c.provider, c.model_id)).or_default();
         if let Some(day) = c.day {
             of.requests += requests(c.recent);
@@ -628,24 +631,15 @@ pub async fn org_summary(
     )
     .await?;
     let today = service::today(&state);
-    let ids: Vec<uuid::Uuid> = rows.iter().map(|p| p.id).collect();
-    let mut affected = service::affected_by_project(&state, scope.org.id, &ids).await?;
     let mut data = Vec::new();
-    for p in rows {
-        let Some(found) = affected.remove(&p.id) else {
-            continue;
-        };
-        data.push(ProjectRetirements {
-            project_id: ProjectId::from_uuid(p.id),
-            name: p.name.clone(),
-            models: found.len(),
-            retired: found.iter().filter(|a| a.retired).count(),
-            next_shutdown_on: found
-                .iter()
-                .filter_map(|a| a.lifecycle.shutdown_on.filter(|d| *d >= today))
-                .min()
-                .map(kpmr::day::format),
-        });
+    // So many at a time that the models of a large organization aren't all held at once.
+    for some in rows.chunks(PROJECTS_AT_ONCE) {
+        let ids: Vec<uuid::Uuid> = some.iter().map(|p| p.id).collect();
+        let affected = service::affected_by_project(&state, scope.org.id, &ids).await?;
+        data.extend(some.iter().filter_map(|p| {
+            let found = affected.get(&p.id)?;
+            Some(retirements_of(p, found, today))
+        }));
     }
     data.sort_by(|a, b| {
         let at =
@@ -653,4 +647,18 @@ pub async fn org_summary(
         at(a).cmp(&at(b)).then_with(|| a.name.cmp(&b.name))
     });
     Ok(Json(OrgRetirements { data }))
+}
+
+fn retirements_of(p: &projects::Project, found: &[Affected], today: Date) -> ProjectRetirements {
+    ProjectRetirements {
+        project_id: ProjectId::from_uuid(p.id),
+        name: p.name.clone(),
+        models: found.len(),
+        retired: found.iter().filter(|a| a.retired).count(),
+        next_shutdown_on: found
+            .iter()
+            .filter_map(|a| a.lifecycle.shutdown_on.filter(|d| *d >= today))
+            .min()
+            .map(kpmr::day::format),
+    }
 }

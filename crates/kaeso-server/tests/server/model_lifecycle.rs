@@ -688,6 +688,49 @@ async fn each_retiring_model_has_its_own_callers_days_and_clients() {
     );
 }
 
+#[tokio::test]
+async fn who_may_not_see_usage_gets_the_retiring_models_without_it() {
+    let env = env().await;
+    let soon = today(&env) + Duration::days(20);
+    publish(&env, &[("gpt-4o", soon, None), ("gpt-4o-mini", soon, None)]).await;
+    used(&env, "gpt-4o", today(&env), 3).await;
+    let role = env
+        .app
+        .post(
+            &format!("/orgs/{}/roles", env.owner.org_id),
+            json!({ "scope": "project", "name": "Model reader", "rights": ["project.view", "models.view"] }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(role.status, StatusCode::CREATED, "{:?}", role.body);
+    let (reader, _) = common::join_first_project(
+        &env.app,
+        &env.owner,
+        json!({
+            "email": "reader@example.com",
+            "role": "member",
+            "project_roles": [{ "project_id": env.project, "role": role.body["id"] }],
+        }),
+        "reader",
+    )
+    .await;
+    let path = format!("{}/deprecations", base(&env));
+    let r = env.app.get(&path, &reader).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let shown = r.body["data"].as_array().unwrap();
+    assert!(shown.len() >= 2, "{shown:?}");
+    assert!(shown.iter().all(|m| m["usage"].is_null()), "{shown:?}");
+    let all = retiring(&env).await;
+    let ids = |models: &Value| -> Vec<Value> {
+        let models = models["data"].as_array().unwrap().iter();
+        models.map(|m| m["id"].clone()).collect()
+    };
+    assert_eq!(ids(&r.body), ids(&all));
+    let counted = all["data"].as_array().unwrap().iter();
+    let mut counted = counted.filter(|m| m["usage"]["requests"] == 3);
+    assert_eq!(counted.next().unwrap()["model_id"], "gpt-4o");
+}
+
 // What the view counts for a model, asked for that model alone: by key, by member and by day
 // from PostgreSQL, and by client from ClickHouse.
 async fn counted_alone(env: &Env, model: &str, announced: Date) -> Value {
@@ -741,7 +784,11 @@ async fn counted_alone(env: &Env, model: &str, announced: Date) -> Value {
         let account = ServiceAccountId::from_uuid(account).to_string();
         Some((account, g.requests))
     });
-    let days = by(announced.min(from), GroupBy::Day).await;
+    let days = by(
+        announced.clamp(to - Duration::days(364), from),
+        GroupBy::Day,
+    )
+    .await;
     let now = env.app.clock.now();
     let mut clients = std::collections::BTreeMap::<String, i64>::new();
     for row in timeline(
@@ -782,9 +829,9 @@ async fn retiring_models_counted_together_are_counted_as_each_alone() {
     let clickhouse = env.app.state.clickhouse.as_ref().unwrap();
     clickhouse.migrate(&env.app.state.pg).await.unwrap();
     let now = today(&env);
-    // Announced 85, 60, 29, 10 and 0 days ago.
+    // Announced 390, 60, 29, 10 and 0 days ago. A chart goes back a year at most.
     let models = [
-        ("gpt-4o", 5),
+        ("gpt-4o", -300),
         ("gpt-4o-mini", 30),
         ("gpt-4.1", 61),
         ("gpt-4.1-mini", 80),
@@ -837,7 +884,9 @@ async fn retiring_models_counted_together_are_counted_as_each_alone() {
             ..usage(
                 &env,
                 model,
-                now - Duration::days(i64::try_from(pick(100)).unwrap()),
+                now - Duration::days(
+                    i64::try_from([pick(100), 340 + pick(60)][pick(6) / 5]).unwrap(),
+                ),
                 i64::try_from(pick(20)).unwrap(),
             )
         });
@@ -939,6 +988,9 @@ async fn more_retiring_models_or_projects_take_no_more_queries() {
     let clickhouse = env.app.state.clickhouse.as_ref().unwrap();
     clickhouse.migrate(&env.app.state.pg).await.unwrap();
     let statements = Statements::default();
+    // With a single subscriber, a test on another thread could switch sqlx's events off for
+    // every thread; a second one keeps them on.
+    let _second = tracing::Dispatch::new(tracing_subscriber::registry());
     let _counted =
         tracing::subscriber::set_default(tracing_subscriber::registry().with(statements.clone()));
     let of_org = format!("/orgs/{}/deprecations", env.owner.org_id);
@@ -1015,6 +1067,16 @@ async fn more_retiring_models_or_projects_take_no_more_queries() {
         assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
     }
     assert_eq!(asked(&of_org).await, (4, one_project, 0));
+    let summary = env.app.get(&of_org, &env.owner.cookie).await;
+    for project in summary.body["data"].as_array().unwrap() {
+        if project["project_id"] == env.project.as_str() {
+            assert_eq!(project["models"], many, "{project}");
+            continue;
+        }
+        assert_eq!(project["models"], 1, "{project}");
+        assert_eq!(project["retired"], 0, "{project}");
+        assert_eq!(project["next_shutdown_on"], day(soon), "{project}");
+    }
     counting.abort();
 }
 
