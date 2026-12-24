@@ -10,6 +10,7 @@ import { SettingsLoading } from "~/shell/settings-page";
 import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
 import { Mail } from "./mail-settings";
+import { SettingsToCheck } from "./settings-to-check";
 import { t } from "~/i18n";
 
 const statuses = (): Record<string, { tone: "success" | "warning" | "danger"; label: string }> => ({
@@ -115,6 +116,8 @@ export function InstanceSystemPage() {
         <SettingsLoading rows={4} />
       ) : (
         <>
+          {/* A gateway of the version before, still running during an update, lists none. */}
+          <SettingsToCheck settings={s.settings_to_check ?? []} />
           <Section spacing="settings" title={t("instance.gateway", "Gateway")}>
             <SettingsGroup>
               <SettingsRow title={t("common.status", "Status")} control={<Status tone={status.tone}>{status.label}</Status>} />

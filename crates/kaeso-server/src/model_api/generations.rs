@@ -35,6 +35,7 @@ use super::pipeline::{self, Incoming, Recording};
 use crate::http::client_ip::ClientIp;
 use crate::services::credentials::Resolved;
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 const D: DialectId = DialectId::ElevenLabs;
 
@@ -519,13 +520,13 @@ async fn refresh(
         Ok(up) => match poll(state, &up, &row).await {
             Ok(g) => g,
             Err(e) => {
-                tracing::warn!(provider = %row.provider, kind = e.kind.as_str(), error = %e.message, "a provider did not say how an image generation stands");
+                tracing::warn!(provider = %row.provider, kind = e.kind.as_str(), error = %Said(&e.message), "a provider did not say how an image generation stands");
                 return Ok(row);
             }
         },
         Err(e) if matches!(e.status, Some(409 | 429)) => return Err(e),
         Err(e) => {
-            tracing::warn!(provider = %row.provider, error = %e.message, "cannot reach an image generation's provider");
+            tracing::warn!(provider = %row.provider, error = %Said(&e.message), "cannot reach an image generation's provider");
             return Ok(row);
         }
     };
@@ -671,7 +672,7 @@ async fn last_word(state: &AppState, row: &ImageGenerationRow) -> Option<Generat
     match poll(state, &up, row).await {
         Ok(seen) => Some(seen),
         Err(e) => {
-            tracing::warn!(provider = %row.provider, kind = e.kind.as_str(), error = %e.message, "a provider did not say how an image generation stands");
+            tracing::warn!(provider = %row.provider, kind = e.kind.as_str(), error = %Said(&e.message), "a provider did not say how an image generation stands");
             None
         }
     }

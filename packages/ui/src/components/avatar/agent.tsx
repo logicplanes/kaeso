@@ -19,21 +19,9 @@ const AGENT_BADGE = {
 
 type AvatarSize = keyof typeof AGENT_TILE;
 
-// Below 14px the ears merge with the head, so the badge drops them and widens the head instead.
-const BADGE_BOT = [
-  "M6.5 7h11A3.5 3.5 0 0 1 21 10.5v6a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 16.5v-6A3.5 3.5 0 0 1 6.5 7z",
-  "M12 7V3.5",
-  "M9 13v1.5",
-  "M15 13v1.5",
-];
-const BOT = [
-  "M7.5 8h9A3.5 3.5 0 0 1 20 11.5v5a3.5 3.5 0 0 1-3.5 3.5h-9A3.5 3.5 0 0 1 4 16.5v-5A3.5 3.5 0 0 1 7.5 8z",
-  "M12 8V4.5",
-  "M9.5 13.5v1",
-  "M14.5 13.5v1",
-  "M2 13v2",
-  "M22 13v2",
-];
+// Below 14px the head needs the whole width, or its two eyes merge.
+const BADGE_BOT = ["M3 14a9 8.5 0 0 1 18 0v2.5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z", "M12 5.5V2.5", "M9 14.25h.01", "M15 14.25h.01"];
+const BOT = ["M4.25 14.25a7.75 7.75 0 0 1 15.5 0v1.75a4 4 0 0 1-4 4h-7.5a4 4 0 0 1-4-4z", "M12 6.5V3.25", "M9.25 14.25h.01", "M14.75 14.25h.01"];
 
 function botGlyph(tile: { glyph: string; stroke: number }, paths: readonly string[] = BOT) {
   return (

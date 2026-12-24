@@ -23,6 +23,7 @@ use uuid::Uuid;
 use crate::model_api::pipeline::{declared_key_refusal, without_key_fragments};
 use crate::services::credentials::Resolved;
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 const MAX_LISTING_PAGES: usize = 50;
 
@@ -283,7 +284,7 @@ impl Asked<'_> {
                 Listing::Unfinished
             }
             Err(e) => {
-                tracing::info!(provider, kind = e.kind.as_str(), error = %e.message, "the provider's model listing cannot confirm a model not found");
+                tracing::info!(provider, kind = e.kind.as_str(), error = %Said(&e.message), "the provider's model listing cannot confirm a model not found");
                 Listing::Failed(e)
             }
         }

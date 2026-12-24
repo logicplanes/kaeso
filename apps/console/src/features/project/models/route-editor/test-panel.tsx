@@ -6,7 +6,6 @@ import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { Composer, ResponseMetrics, ResponseView } from "@logicplanes/kaeso-ui/playground";
 import { api, data } from "~/api/client";
 import type { CatalogueModelView, KeyView, RouteFeature, RouteFormat, RouteStep, RouteTraceRequest, TraceRanking, TraceStep } from "~/api/generated/types";
-import { translateMessage } from "~/api/gateway-errors";
 import { dialectLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { metricsOf } from "../../playground/metrics";
@@ -586,7 +585,7 @@ export function TestPanel({
           {blocked ? (
             <Banner tone="warning">{t("models.route.needsFixes", "Fix the steps marked on the route first.")}</Banner>
           ) : error ? (
-            <Banner tone="danger">{translateMessage(error.message)}</Banner>
+            <Banner tone="danger">{error.message}</Banner>
           ) : (
             <Section title={t("models.route.stepsTaken", "Steps it takes")}>
               {loading && !trace ? null : (

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 const PHONE = "(max-width: 639px)";
 const BELOW_DESKTOP = "(max-width: 1279px)";
+const BELOW_WIDE = "(max-width: 1439px)";
 
 function list(query: string): MediaQueryList | null {
   return typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
@@ -32,4 +33,8 @@ export function usePhone(): boolean {
 
 export function useBelowDesktop(): boolean {
   return useMediaQuery(BELOW_DESKTOP);
+}
+
+export function useBelowWide(): boolean {
+  return useMediaQuery(BELOW_WIDE);
 }

@@ -741,6 +741,57 @@ mod tests {
     }
 
     #[test]
+    fn every_item_of_a_menu_has_an_access_key_of_its_own_in_every_language() {
+        let menus: [&[&str]; 6] = [
+            &[
+                "menu.addInstance",
+                "menu.switchInstance",
+                "menu.print",
+                "menu.settings",
+                "menu.quit",
+            ],
+            &[
+                "menu.addInstance",
+                "menu.switchInstance",
+                "menu.print",
+                "menu.settings",
+                "menu.exit",
+            ],
+            &["menu.cut", "menu.copy", "menu.paste", "menu.selectAll"],
+            &[
+                "menu.back",
+                "menu.forward",
+                "menu.reload",
+                "menu.toggleSidebar",
+                "menu.actualSize",
+                "menu.zoomIn",
+                "menu.zoomOut",
+                "menu.fullScreen",
+            ],
+            &["menu.openInBrowser", "menu.copyAddress"],
+            &[
+                "menu.help.docs",
+                "menu.help.github",
+                "menu.help.updates",
+                "menu.help.about",
+            ],
+        ];
+        for locale in Locale::ALL {
+            for menu in menus {
+                let keys: HashSet<char> = menu
+                    .iter()
+                    .filter_map(|item| {
+                        let text = locale.text(item);
+                        let (_, marked) = text.split_once('&')?;
+                        marked.chars().next().map(|key| key.to_ascii_uppercase())
+                    })
+                    .collect();
+                assert_eq!(keys.len(), menu.len(), "{menu:?} in {}", locale.tag());
+            }
+        }
+    }
+
+    #[test]
     fn keys_that_are_no_shortcut_stay_with_the_page() {
         for other in [
             "Ctrl+K",
@@ -800,9 +851,12 @@ mod tests {
         assert_eq!(Command::Quit.shortcut(Platform::Windows), None);
         assert_eq!(
             Locale::En.text(Command::Quit.text(Platform::Windows)),
-            "Exit"
+            "E&xit"
         );
-        assert_eq!(Locale::En.text(Command::Quit.text(Platform::Linux)), "Quit");
+        assert_eq!(
+            Locale::En.text(Command::Quit.text(Platform::Linux)),
+            "&Quit"
+        );
     }
 
     #[test]

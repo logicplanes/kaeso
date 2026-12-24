@@ -769,7 +769,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             <span
               className={cn(
                 "flex items-center gap-6 row-gives:min-w-0",
-                item.actions && "transition-control group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+                item.actions && "transition-control group-hover/row:opacity-0 group-focus-within/row:opacity-0 row-menu-open:opacity-0",
                 off && "opacity-50",
               )}
             >
@@ -778,7 +778,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             {item.actions && (
               <span
                 className={cn(
-                  "flex items-center gap-2 opacity-0 transition-control group-hover/row:opacity-100 group-focus-within/row:opacity-100 coarse:opacity-100",
+                  "flex items-center gap-2 opacity-0 transition-control group-hover/row:opacity-100 group-focus-within/row:opacity-100 row-menu-open:opacity-100 coarse:opacity-100",
                   item.meta && "absolute inset-y-0 right-0 coarse:static",
                 )}
               >
@@ -850,9 +850,7 @@ export const GroupHeader = forwardRef<HTMLDivElement, GroupHeaderProps>(function
           {glyph && <span className="flex size-16 items-center justify-center">{glyph}</span>}
           <span className="truncate font-medium text-fg-secondary">{title}</span>
           {count !== undefined && <span className="text-fg-tertiary tabular">{count}</span>}
-          <svg viewBox="0 0 8 8" aria-hidden className={cn("size-10 text-fg-tertiary transition-transform duration-180 ease-move", !collapsed && "rotate-90")}>
-            <path d="M2.5 1.5 5.5 4l-3 2.5z" fill="currentColor" />
-          </svg>
+          <Icon icon={icons.chevronRight} size="xs" className={cn("text-fg-tertiary transition-transform duration-180 ease-move", !collapsed && "rotate-90")} />
         </button>
         <span className="flex-1" />
         {actions && <span className="flex shrink-0 items-center gap-4">{actions}</span>}

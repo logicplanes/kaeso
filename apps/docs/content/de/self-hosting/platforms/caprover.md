@@ -56,6 +56,14 @@ Ein Release ändert die Image-Tags in `kaeso.yml`. Öffnen Sie in jeder der Apps
 ## Grenzen
 
 - CapRover liest aus einer One-Click-App nur einige Compose-Felder. Health-Checks, entzogene Capabilities, ein schreibgeschütztes Root-Dateisystem und Speichergrenzen erreichen die Apps nicht, sie laufen also mit den Standards der Images.
+- CapRover beendet eine App 10 Sekunden nach dem Signal, während das Gateway offenen Anfragen 30 Sekunden gibt und sie danach festhält. Geben Sie ihm in der App `kaeso-gateway` unter **Service Update Override** 75 Sekunden, in Nanosekunden; sonst kann eine Aktualisierung die Nutzung noch offener Anfragen verlieren:
+
+  ```yaml
+  TaskTemplate:
+    ContainerSpec:
+      StopGracePeriod: 75000000000
+  ```
+
 - nginx wartet standardmäßig 60 Sekunden auf eine Antwort. Streams senden Keepalives, aber eine Anfrage ohne Streaming, die länger braucht, bekommt `504`. Erhöhen Sie `proxy_read_timeout` in der nginx-Konfiguration der Edge-App, wenn Sie mehr brauchen.
 - Der Updater von Kaeso läuft hier nicht, die Konsole kann Kaeso also nicht aktualisieren; Sie rollen jedes Release in CapRover aus.
 

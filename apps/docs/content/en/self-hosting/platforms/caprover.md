@@ -56,6 +56,14 @@ A release changes the image tags in `kaeso.yml`. In each of the apps `kaeso-gate
 ## Limits
 
 - CapRover reads only some Compose fields from a one-click app. Health checks, dropped capabilities, a read-only root file system and memory limits don't reach the apps, so they run with the images' defaults.
+- CapRover stops an app 10 seconds after its signal, while the gateway gives open requests 30 seconds and then records them. In the app `kaeso-gateway`, set **Service Update Override** to give it 75 seconds, in nanoseconds; without it, an update can lose the usage of requests that were still open:
+
+  ```yaml
+  TaskTemplate:
+    ContainerSpec:
+      StopGracePeriod: 75000000000
+  ```
+
 - nginx waits 60 seconds for a reply by default. Streams send keepalives, but a request without streaming that takes longer gets `504`. Raise `proxy_read_timeout` in the edge app's nginx configuration if you need more.
 - Kaeso's updater doesn't run here, so the console can't update Kaeso; you deploy each release in CapRover.
 

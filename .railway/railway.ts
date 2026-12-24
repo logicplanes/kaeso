@@ -38,6 +38,9 @@ export default defineRailway((ctx) => {
       KAESO_LOG_FORMAT: "json",
       // A service's file system goes with each deploy, so usage has no spool to wait in.
       KAESO_USAGE_SPOOL_DIR: "off",
+      // KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write usage and logs, and send mail.
+      // Railway kills a replaced service at once unless told.
+      RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "75",
     },
   });
 
@@ -60,6 +63,8 @@ export default defineRailway((ctx) => {
       KAESO_EDGE_CLIENT_IP_HEADERS: "X-Real-IP",
       KAESO_GATEWAY_UPSTREAM: "${{kaeso-gateway.RAILWAY_PRIVATE_DOMAIN}}:8080",
       KAESO_CONSOLE_UPSTREAM: "${{kaeso-console.RAILWAY_PRIVATE_DOMAIN}}:3000",
+      // Streams that run through a replaced edge get as long to finish as the gateway gives them.
+      RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "30",
     },
   });
 

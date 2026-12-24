@@ -24,6 +24,22 @@ describe("Sidebar", () => {
     );
     expect(screen.getByTestId("footer")).toHaveClass("mb-8", "min-h-52", "sidebar-foot");
   });
+  it("fills the icon of the page people are on, and draws the others as lines", () => {
+    render(
+      <Sidebar.Provider>
+        <Sidebar aria-label="Console">
+          <Sidebar.Item icon={icons.overview} href="/" active>
+            Overview
+          </Sidebar.Item>
+          <Sidebar.Item icon={icons.overview} href="/other">
+            Other
+          </Sidebar.Item>
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("link", { name: "Overview" }).querySelector("svg [fill=currentColor]")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Other" }).querySelector("svg [fill=currentColor]")).toBeNull();
+  });
   it("draws a line above the foot only while the list scrolls under it, with as much room above the account as the top leaves", () => {
     render(
       <Sidebar.Provider>

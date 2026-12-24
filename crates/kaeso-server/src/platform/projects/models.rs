@@ -30,6 +30,7 @@ use crate::services::catalogue as service;
 use crate::services::credentials::ResolveError;
 use crate::services::provider_detection;
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "A catalogue entry.")]
@@ -705,7 +706,7 @@ pub async fn offered(
                     "The custom provider `{id}` has no model listing; type the model id instead."
                 )),
                 _ => {
-                    tracing::info!(provider = id, kind = e.kind.as_str(), error = %e.message, "a custom provider did not list its models");
+                    tracing::info!(provider = id, kind = e.kind.as_str(), error = %Said(&e.message), "a custom provider did not list its models");
                     unlisted(
                         StatusCode::BAD_GATEWAY,
                         format!("The custom provider `{id}` did not list its models; type the model id instead."),

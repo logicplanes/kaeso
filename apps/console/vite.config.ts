@@ -152,8 +152,8 @@ function uiEntryImports(): Plugin {
     enforce: "pre",
     async buildStart() {
       const { icons } = (await import(pathToFileURL(`${uiDist}/components/icon.js`).href)) as { icons: Record<string, unknown> };
-      const octicons = (await import(pathToFileURL(`${uiDist}/octicons.js`).href)) as Record<string, unknown>;
-      const byIcon = new Map(Object.entries(octicons).map(([name, icon]) => [icon, name]));
+      const drawings = (await import(pathToFileURL(`${uiDist}/drawings.js`).href)) as Record<string, unknown>;
+      const byIcon = new Map(Object.entries(drawings).map(([name, icon]) => [icon, name]));
       iconExports.clear();
       for (const [meaning, icon] of Object.entries(icons)) {
         const name = byIcon.get(icon);
@@ -188,7 +188,7 @@ function uiEntryImports(): Plugin {
           const from = entries.get(name) ?? "@logicplanes/kaeso-ui";
           groups.set(from, [...(groups.get(from) ?? []), raw]);
         }
-        const iconImport = icons.size ? `import { ${[...icons].map((i) => `${i} as __icon_${i}`).join(", ")} } from "@logicplanes/kaeso-ui/octicons";` : "";
+        const iconImport = icons.size ? `import { ${[...icons].map((i) => `${i} as __icon_${i}`).join(", ")} } from "@logicplanes/kaeso-ui/drawings";` : "";
         icons.clear();
         return [...[...groups].map(([from, names]) => `import { ${names.join(", ")} } from "${from}";`), iconImport].filter(Boolean).join("\n");
       });
@@ -317,6 +317,8 @@ export default defineConfig({
             { name: "gates", test: /[\\/]src[\\/](auth[\\/](route-gates|recent-sign-in-store)|shell[\\/](last|place)|api[\\/]queries[\\/]projects)\.ts$/ },
             // The browser sign-in and the app's bridge load together everywhere but on the Desktop page; split, they cost sign-in 0.2 kB.
             { name: "bridge", test: /[\\/]src[\\/](auth[\\/]app-sign-in|shell[\\/]desktop)\.ts$/ },
+            // The request logs' ranking shares the overviews' lists; split, they cost each overview 0.3 kB.
+            { name: "dashboard", test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+\.js$/ },
           ],
         },
       },

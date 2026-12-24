@@ -266,6 +266,11 @@ resource "google_cloud_run_v2_service" "gateway" {
         name  = "KAESO_LOG_FORMAT"
         value = "json"
       }
+      # Cloud Run kills an instance 10 seconds after its signal; the rest is for recording what was still open.
+      env {
+        name  = "KAESO_SHUTDOWN_GRACE"
+        value = "5s"
+      }
       # Cloud Run keeps no disk past an instance, so usage has no spool to wait in.
       env {
         name  = "KAESO_USAGE_SPOOL_DIR"
