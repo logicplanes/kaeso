@@ -4,6 +4,10 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Every icon in Kaeso is its own drawing, with one thin line, and the selected page's icon is filled. Code that imports single icons from `@logicplanes/kaeso-ui/octicons` keeps working and gets the new drawings; use `@logicplanes/kaeso-ui/drawings` in new code. A filled icon of your own needs `fill: "currentColor"` and `stroke: "none"` on its shape, or it is drawn as an outline. ([#2128](https://github.com/logicplanes/kaeso/pull/2128), [#2159](https://github.com/logicplanes/kaeso/pull/2159))
+
 ### Security
 
 - Built-in guardrail rules mask a request with many different values in time that grows with their number: 100,000 took almost two minutes, in which other requests had to wait, and take a quarter of a second. Where such a rule masks, a request with more than 250,000 different values is refused. ([#2124](https://github.com/logicplanes/kaeso/pull/2124), [GHSA-qrf2-9qmq-26f5](https://github.com/logicplanes/kaeso/security/advisories/GHSA-qrf2-9qmq-26f5))
