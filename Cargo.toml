@@ -82,7 +82,7 @@ xml-sec = { version = "0.9", default-features = false, features = ["std", "xmlds
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "getrandom", "std"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
-maud = "0.27"
+maud = "0.28"
 resvg = { version = "0.50", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "hostname", "rustls-platform-verifier", "aws-lc-rs"] }
