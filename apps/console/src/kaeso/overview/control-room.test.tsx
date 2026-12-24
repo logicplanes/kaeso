@@ -591,6 +591,31 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}`));
   });
 
+  it.each([
+    ["requests", ["Share of requests", "Share of cost", "Highest error rate"], "Checkout assistant"],
+    ["cost", ["Share of cost", "Share of requests", "Highest error rate"], "Support triage"],
+    ["tokens", ["Share of tokens", "Share of cost", "Highest error rate"], "Support triage"],
+    ["errors", ["Highest error rate", "Share of requests", "Share of cost"], "Support triage"],
+  ])("ranks the projects by the %s someone came with", async (metric, cards, first) => {
+    signedIn();
+    usage(ORG_USAGE, {
+      project: [
+        orgRow(PROJECT, { requests: 300, errors: 3, cost: "1", input_tokens: 10 }),
+        orgRow(OTHER_PROJECT, { requests: 100, errors: 9, cost: "4", input_tokens: 9_000 }),
+      ],
+    });
+    on("GET", `${ORG_USAGE}/timeline`, { data: [] });
+    await renderApp(`/orgs/${ORG}/analytics/projects?${PERIOD}&metric=${metric}`);
+    const table = await screen.findByRole("table", { name: "Projects in the period" });
+    await waitFor(() => expect(within(table).getAllByRole("row")[1]).toHaveTextContent(first));
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent)
+        .slice(0, 3),
+    ).toEqual(cards);
+  });
+
   it("lists an organization's failures by kind without links, since request logs belong to projects", async () => {
     signedIn();
     usage(ORG_USAGE, { day: [orgRow("2026-10-13", { requests: 30, errors: 3 })], project: [orgRow(PROJECT, { requests: 30, errors: 3 })] });

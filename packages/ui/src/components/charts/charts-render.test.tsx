@@ -325,6 +325,21 @@ describe("Donut and ShareBar", () => {
     rerender(<ShareBar aria-label="Requests by model" slices={slices} entries={1} />);
     expect(rows(container)).toBe("repeat(1, var(--spacing-28))");
   });
+
+  it("gives each entry a line of its own unless every name it may show fits whole beside another, from the loading state on", () => {
+    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    const wide = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(344);
+    const { container, rerender, unmount } = render(<ShareBar aria-label="Spend by project" slices={[]} loading entries={3} names={["Checkout assistant"]} />);
+    const legend = () => container.querySelector("ul");
+    expect(legend()).toHaveClass("grid-cols-1");
+    expect(legend()?.style.gridTemplateRows).toBe("repeat(3, var(--spacing-28))");
+    rerender(<ShareBar aria-label="Spend by project" slices={slices} entries={3} names={["Checkout assistant"]} />);
+    expect(legend()).toHaveClass("grid-cols-1");
+    unmount();
+    wide.mockReturnValue(480);
+    render(<ShareBar aria-label="Spend by project" slices={slices} entries={3} names={["Checkout assistant"]} />);
+    expect(screen.getByRole("list", { name: "Legend" })).toHaveClass("grid-cols-2");
+  });
 });
 
 describe("chart helpers", () => {

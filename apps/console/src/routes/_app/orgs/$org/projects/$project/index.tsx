@@ -5,8 +5,10 @@ import { latestLogsQuery } from "~/api/queries/latest-logs";
 import { projectRightsQuery, sessionQuery } from "~/auth/session";
 import { Limit, preloadProjectOverview, ShareCard } from "~/features/project/overview-parts";
 import { OverviewPage } from "~/features/project/overview-page";
+import { homeSearch } from "~/kaeso/overview/home-search";
 
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/")({
+  validateSearch: homeSearch,
   loader: async ({ context: { queryClient }, params: { org, project } }) => {
     // Started here rather than when the page mounts, the split parts' code and the spend limit are in sooner, and a part
     // whose code is in by then draws with the page instead of when React reveals it. The project's gate loaded the rights.
@@ -27,5 +29,5 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/")({
 
 function Overview() {
   const { org, project } = Route.useParams();
-  return <OverviewPage org={org} project={project} />;
+  return <OverviewPage org={org} project={project} search={Route.useSearch()} />;
 }

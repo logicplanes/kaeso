@@ -3,7 +3,8 @@ import { useIndicator } from "../../hooks/use-indicator.js";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
 import { Skeleton } from "../skeleton/skeleton.js";
-import { Delta } from "../stat/delta.js";
+import { useLocale, useUiText } from "../../i18n/context.js";
+import { changeLabel, Delta } from "../stat/delta.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import type { Change } from "./dashboard.js";
 import { SwapValue, textOf } from "./swap-value.js";
@@ -17,6 +18,7 @@ export interface MetricTabItem {
   value: ReactNode;
   change?: Change | undefined;
   detail?: ReactNode | undefined;
+  about?: string | undefined;
   trend?: number[] | undefined;
   trendColor?: string | undefined;
   trendLabel?: string | undefined;
@@ -39,6 +41,8 @@ export const MetricTabs = forwardRef<
   { items, value, onValueChange, loading, "aria-label": ariaLabel, controls, orientation = "horizontal", figures: withFigures, className },
   ref,
 ) {
+  const t = useUiText();
+  const locale = useLocale();
   const vertical = orientation === "vertical";
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent, i: number) => {
@@ -65,7 +69,13 @@ export const MetricTabs = forwardRef<
       >
         {items.map((item, i) => {
           const selected = item.id === value;
-          const about = loading ? undefined : item.change?.about;
+          // The change stands here too: it gives way where its figure leaves it no room.
+          const about =
+            loading || !item.about
+              ? undefined
+              : item.change
+                ? t("metricTabs.change", "{change}: {about}", { change: changeLabel(item.change, t, locale), about: item.about })
+                : item.about;
           return (
             <Tooltip key={item.id} content={about} shape="multiline" side="bottom" disabled={!about}>
               <button
@@ -100,7 +110,7 @@ export const MetricTabs = forwardRef<
                       <SwapValue text={textOf(item.value)} className={cn("truncate text-title font-medium text-fg @tabs-4:text-metric", figures(item.value))}>
                         {item.value}
                       </SwapValue>
-                      {item.change && <Delta value={item.change.value} unit={item.change.unit} better={item.change.better ?? "up"} />}
+                      {item.change && <Delta {...item.change} />}
                     </span>
                   )}
                 </span>
@@ -163,7 +173,7 @@ export const MetricTabs = forwardRef<
               </SwapValue>
               {(chosen?.change || chosen?.detail) && (
                 <span className="flex min-w-0 items-baseline gap-6 text-small text-fg-tertiary">
-                  {chosen.change && <Delta value={chosen.change.value} better={chosen.change.better ?? "up"} />}
+                  {chosen.change && <Delta {...chosen.change} />}
                   {chosen.detail && <span className="truncate">{chosen.detail}</span>}
                 </span>
               )}
@@ -208,7 +218,7 @@ export const MetricTabs = forwardRef<
           >
             <span className="flex h-18 w-full min-w-0 items-center justify-between gap-8">
               <span className={cn("truncate text-small font-medium transition-control", selected ? "text-fg" : "text-fg-secondary")}>{item.label}</span>
-              {!loading && item.change && <Delta value={item.change.value} better={item.change.better ?? "up"} />}
+              {!loading && item.change && <Delta {...item.change} />}
             </span>
             <span className="mt-4 flex h-28 w-full min-w-0 items-center">
               {loading ? (

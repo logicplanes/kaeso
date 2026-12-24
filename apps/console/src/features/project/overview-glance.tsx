@@ -1,14 +1,14 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Button, CellInset, DashboardCell, ModelLabel, RankList, StatusCode, Text, type RankItem } from "@logicplanes/kaeso-ui";
-import { formatDuration, formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { Avatar, Button, CellInset, DashboardCell, ModelLabel, RankList, StatusCode, Text, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
+import { formatDuration, formatNumber, formatPercent, formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { LogView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { latestLogsQuery } from "~/api/queries/latest-logs";
 import { projectMembersQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
-import { projectUsageQuery } from "~/api/queries/usage";
 import { LoadFailed } from "~/features/org/load-failed";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs, useSession } from "~/auth/session";
@@ -16,18 +16,17 @@ import { t } from "~/i18n";
 import { grantLabel } from "~/kaeso/grant";
 import { CellEmpty } from "~/kaeso/overview/cell-empty";
 import type { Home } from "~/kaeso/overview/home";
-import { keepWithin } from "~/kaeso/overview/keep-within";
 import { Limit } from "~/kaeso/overview/limit";
-import { formatShare, METRICS, rankedBy } from "~/kaeso/overview/metrics";
+import { METRICS, rankedBy } from "~/kaeso/overview/metrics";
 import { RecentChanges } from "~/kaeso/overview/recent-changes";
 import { cellSpan } from "~/kaeso/overview/spans";
 import { useProviders } from "~/kaeso/providers";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import { keyLabel, usePartyName } from "./keys/party";
+import { livePace } from "./live-pace";
 import { useSourceNames } from "./sources/names";
 
-const LIVE_EVERY = 5_000;
 const ROWS = 5;
 
 type CellProps = { org: string; project: string; home: Home; latest: number; className: string };
@@ -64,10 +63,9 @@ function ModelsCell({ org, project, home, className }: CellProps) {
   const base = projectPath(org, project);
   const m = METRICS[home.metric];
   const models = useQuery(catalogueQuery(org, project));
-  const grouped = projectUsageQuery(org, project, home.from, home.today, "model");
-  const usage = useQuery({ ...grouped, placeholderData: keepWithin(grouped.queryKey, "model") });
+  const usage = home.ranking;
   const rows = new Map((usage.data ?? []).map((r) => [r.key, r]));
-  const all = [...rows.values()].reduce((a, r) => a + m.rank(r), 0) || 1;
+  const shares = new Map(wholeShares([...rows.values()].map(m.rank)).map((share, i) => [[...rows.keys()][i], share]));
   const sorted = (models.data ?? [])
     .map((model) => {
       const row = rows.get(`${model.provider}/${model.model_id}`);
@@ -111,7 +109,12 @@ function ModelsCell({ org, project, home, className }: CellProps) {
                 {...(model.effective.display_name && model.effective.display_name !== model.model_id ? { name: model.effective.display_name } : {})}
               />
             ),
-            ...(usage.data ? { share: amount, value: home.metric === "errors" ? formatNumber(amount) : formatShare(amount / all) } : {}),
+            ...(usage.data
+              ? {
+                  share: amount,
+                  value: home.metric === "errors" ? formatNumber(amount) : (shares.get(`${model.provider}/${model.model_id}`) ?? formatPercent(0, 0)),
+                }
+              : {}),
           }))}
           rows={ROWS}
           onOpen={(id) => void navigate({ href: `${base}/models?provider=${encodeURIComponent(id.slice(0, id.indexOf("/")))}` })}
@@ -263,9 +266,10 @@ function LimitsCell({ org, project, className }: CellProps) {
 }
 
 function LiveCell({ org, project, latest, className }: CellProps) {
+  const [pace] = useState(livePace);
   const navigate = useNavigate();
   const base = projectPath(org, project);
-  const logs = useQuery({ ...latestLogsQuery(org, project), refetchInterval: LIVE_EVERY });
+  const logs = useQuery({ ...latestLogsQuery(org, project), refetchInterval: pace });
   const keys = useQuery(allKeysQuery(org, project, { include_archived: true }));
   const rights = useProjectRights(org, project);
   const providers = useProviders(org);

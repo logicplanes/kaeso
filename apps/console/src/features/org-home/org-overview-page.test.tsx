@@ -301,9 +301,38 @@ describe("the organization overview", () => {
     expect(cell).toHaveClass(span);
     const list = await within(cell).findByRole("list", { name: "Projects" });
     await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(count));
+    // Only a wide cell draws the trends, so only it asks for them.
+    expect(requests("GET", "orgs/:org/projects/:project/usage")).toHaveLength(count > 3 ? count : 0);
     // The rows share the cell's height, and no empty ones are kept under them.
     expect(list).toHaveClass("flex-1");
     expect(list.nextElementSibling).toBeNull();
+  });
+
+  it("writes the projects' shares so that they add up", async () => {
+    signedIn({ projects: fourProjects.slice(0, 3) });
+    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => ({
+      data:
+        query.get("group_by") === "project" ? fourProjects.slice(0, 3).map((p) => usageRow(p.id, { requests: 1 })) : [usageRow("2026-10-14", { requests: 3 })],
+    }));
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    const list = await screen.findByRole("list", { name: "Projects" });
+    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
+    expect(
+      within(list)
+        .getAllByText(/^3[34]%$/)
+        .map((e) => e.textContent),
+    ).toEqual(["34%", "33%", "33%"]);
+  });
+
+  it("says that the model catalogue is empty instead of drawing rows that never come", async () => {
+    signedIn();
+    usage();
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByText("The model catalogue is empty")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "New models" })).not.toBeInTheDocument();
   });
 
   it("leaves out everything about costs for people who can't see them", async () => {
@@ -327,6 +356,7 @@ describe("the organization overview", () => {
     on("GET", "orgs/:org/usage", { data: [] });
     on("GET", "orgs/:org/usage/timeline", { data: [] });
     on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    on("GET", "orgs/:org/usage/span", { first_day: null, last_day: null });
     on("GET", "orgs/:org/credentials", page(keys));
     models(0);
     await renderApp(`/orgs/${ORG}`);
@@ -351,7 +381,7 @@ describe("the organization overview", () => {
     on("GET", "orgs/:org/usage", { data: [] });
     on("GET", "orgs/:org/usage/timeline", { data: [] });
     on("GET", "orgs/:org/projects/:project/usage", { data: [] });
-    on("GET", "orgs/:org/credentials", page([credential({ last_used_at: "2026-08-01T00:00:00Z" })]));
+    on("GET", "orgs/:org/credentials", page([credential({ last_used_at: null })]));
     models(0);
     await renderApp(`/orgs/${ORG}`);
     const chart = (await screen.findByRole("link", { name: "Per day, UTC" })).closest("section") as HTMLElement;

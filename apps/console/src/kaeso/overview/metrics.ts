@@ -34,6 +34,13 @@ export function formatShare(share: number): string {
   return formatPercent(share, 0);
 }
 
+/** A rate to a tenth of a percent, such as failed requests; some never read 0%, and not quite all never 100%. */
+export function formatRate(rate: number): string {
+  if (rate > 0 && rate < 0.0005) return `<${formatPercent(0.001)}`;
+  if (rate < 1 && rate >= 0.9995) return `>${formatPercent(0.999)}`;
+  return formatPercent(rate);
+}
+
 /** The line of the period before, beside a metric's own color. */
 export const PREVIOUS = "var(--k-text-tertiary)";
 
@@ -79,7 +86,7 @@ export const METRICS: Record<MetricId, Metric> = {
     color: viz(3),
     of: (r) => (r && r.requests ? r.errors / r.requests : 0),
     rank: (r) => r.errors,
-    format: (v) => formatPercent(v),
+    format: (v) => formatRate(v),
     formatRank: (v) => formatNumber(v),
     better: "down",
   },
@@ -99,7 +106,7 @@ export const METRICS: Record<MetricId, Metric> = {
     color: viz(5),
     of: (r) => cacheHit(r ? [r] : []) ?? 0,
     rank: (r) => r.cache_read_tokens,
-    format: (v) => formatPercent(v, 0),
+    format: (v) => formatShare(v),
     formatRank: tokens,
     better: "up",
   },
@@ -110,21 +117,27 @@ export const formatWith = (id: MetricId, money: Money) => (v: number) => METRICS
 
 export const change = (now: number, before: number | undefined) => (before ? (now - before) / before : undefined);
 
-// Ten times as much says that the days before were hardly used, not how much more this period is.
+// Ten times as many requests say that the days before were hardly used, not how much more this period is.
 const MOST_CHANGE = 10;
+// Fewer requests than this make a rate, or a stop, chance rather than a change.
+const LEAST_REQUESTS = 100;
 
 /** A period up to today against the one before, day for day: today is still running, so it and its counterpart stay out. */
 export function changeSoFar(id: MetricId, days: { row: UsageRow | undefined }[], before: { row: UsageRow | undefined }[]): number | undefined {
   const whole = (list: typeof days) => list.slice(0, days.length - 1).flatMap((d) => (d.row ? [d.row] : []));
   const [now, then] = [whole(days), whole(before)];
-  if (!now.length || !then.length) return undefined;
-  // A percentage of a percentage is misread, so a rate changes by points, and by nothing where they round to nothing.
+  const [requests, base] = [metricTotal("requests", now), metricTotal("requests", then)];
+  if (!base || requests >= base * MOST_CHANGE) return undefined;
+  if (!requests && base < LEAST_REQUESTS) return undefined;
+  // A percentage of a percentage is misread, so a rate changes by points.
   if (id === "errors") {
+    if (requests < LEAST_REQUESTS || base < LEAST_REQUESTS) return undefined;
     const points = metricTotal(id, now) - metricTotal(id, then);
     return Math.abs(points) < 0.00005 ? undefined : points;
   }
   const c = change(metricTotal(id, now), metricTotal(id, then));
-  return c !== undefined && c < MOST_CHANGE ? c : undefined;
+  // What rounds to nothing is no change.
+  return c !== undefined && c < MOST_CHANGE && Math.round(Math.abs(c) * 1_000) > 0 ? c : undefined;
 }
 
 export function runningTotal(values: number[]): number[] {

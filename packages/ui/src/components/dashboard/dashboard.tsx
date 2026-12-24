@@ -29,7 +29,6 @@ export interface Change {
   value: number;
   better?: "up" | "down" | "none" | undefined;
   unit?: "percent" | "points" | undefined;
-  about?: string | undefined;
 }
 
 // By the dashboard's own width (the container around its grid), not the window's: beside an open sidebar or in a narrow
@@ -202,7 +201,7 @@ export const Readout = forwardRef<HTMLDivElement, ReadoutProps>(function Readout
           <Skeleton shape="line" className={md ? "w-120" : "w-96"} />
         ) : (
           <>
-            {change && <Delta value={change.value} better={change.better ?? "up"} />}
+            {change && <Delta {...change} />}
             {detail && <span className="truncate text-small text-fg-tertiary">{detail}</span>}
           </>
         )}

@@ -90,7 +90,8 @@ export const docs = {
       "aria-label": 'The chart\'s accessible name ("Requests by model").',
       formatValue: "Formats each segment's value for screen readers, beside its share. Defaults to `formatNumber`.",
       entries:
-        "How many legend entries the loading state holds room for: as many as the bar usually shows, so the legend that replaces it wraps onto as many lines. 4 by default.",
+        "The most legend entries the bar shows: it holds their room loading or not, in two columns where every name fits whole, else one entry to a line. Without it the legend flows.",
+      names: "Every name the legend may show, while loading too, so that it takes its columns from the start.",
       legend: "Shows the legend with each share under the bar (on by default).",
       loading: "While the parts load: the bar and its legend in their shape, so nothing under them moves when they arrive.",
       slices: "The parts of the whole, each with an `id`, a `label`, a `value` and an optional `color`.",

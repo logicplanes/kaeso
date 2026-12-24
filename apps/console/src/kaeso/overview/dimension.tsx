@@ -1,6 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { CellInset, DataTable, Dashboard, DashboardCell, Delta, Empty, ModelLabel, RankList, Text, col, type RankItem } from "@logicplanes/kaeso-ui";
+import {
+  CellInset,
+  DataTable,
+  Dashboard,
+  DashboardCell,
+  Delta,
+  Empty,
+  ModelLabel,
+  RankList,
+  Text,
+  col,
+  wholeShares,
+  type RankItem,
+} from "@logicplanes/kaeso-ui";
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
@@ -13,7 +26,7 @@ import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, 
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import { useServiceAccounts, type Overview } from "./data";
-import { cacheHit, change, type Dimension, formatShare } from "./metrics";
+import { cacheHit, change, type Dimension, formatRate, formatShare, type MetricId } from "./metrics";
 import { logsRange } from "./parts";
 import { serviceAccountName } from "~/features/project/keys/party";
 import { keyLogFilter } from "~/features/project/sources/names";
@@ -102,7 +115,11 @@ function RankCell({
   );
 }
 
-export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
+// With costs, the tokens take the place of the requests for someone who came with them: a fifth card would leave a hole.
+const CARDS = ["requests", "cost", "tokens", "errors"] as const;
+
+/** `metric` is the figure someone came with: its card leads, and the table starts with its largest rows. */
+export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; dim: Dimension; metric?: MetricId | undefined }) {
   const navigate = useNavigate();
   const before = previousPeriod(o.from, o.to);
   const usage = (from: string, to: string) => (o.project ? projectUsageQuery(o.org, o.project, from, to, dim) : orgUsageQuery(o.org, from, to, dim));
@@ -112,6 +129,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
   const nameOf = ({ key, name }: UsageRow) =>
     dim === "model" ? o.modelName(key, name) : dim === "key" ? o.keyName(key) : dim === "member" ? o.memberName(key) : (o.projectOf(key)?.name ?? key);
   const phone = usePhone();
+  const figure = (e: Entity) => (metric === "tokens" ? e.tokens : metric === "cost" && o.showCost ? e.cost : metric === "errors" ? e.errors : e.requests);
   const rows = now.data ?? [];
   const entities: Entity[] = rows
     .map((r: UsageRow) => {
@@ -131,10 +149,9 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
         change: b ? change(r.requests, b) : undefined,
       };
     })
-    .sort((a, b) => b.requests - a.requests);
+    .sort((a, b) => figure(b) - figure(a) || b.requests - a.requests);
   const requests = entities.reduce((a, e) => a + e.requests, 0);
   const total = requests || 1;
-  const totalCost = entities.reduce((a, e) => a + e.cost, 0);
   const unpriced = entities.reduce((a, e) => a + e.row.unpriced, 0);
   const unpricedNote = unpriced
     ? t(
@@ -223,12 +240,11 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     opens: dim === "project" || active.has(e.row.key) || beforeLogged,
   });
   const movers = moved.map(mover);
-  const ranked = (value: (e: Entity) => number, all: number, format: (e: Entity) => string): RankItem[] =>
-    entities
-      .filter((e) => value(e) > 0)
-      .sort((a, b) => value(b) - value(a))
-      .slice(0, TOP)
-      .map((e) => ({ id: e.key, label: label(e), value: format(e), secondary: formatShare(value(e) / (all || 1)), share: value(e) / (all || 1) }));
+  const ranked = (value: (e: Entity) => number, format: (e: Entity) => string): RankItem[] => {
+    const list = entities.filter((e) => value(e) > 0).sort((a, b) => value(b) - value(a));
+    const shares = wholeShares(list.map(value));
+    return list.slice(0, TOP).map((e, i) => ({ id: e.key, label: label(e), value: format(e), secondary: shares[i], share: value(e) }));
+  };
   const failing = entities
     .filter((e) => e.requests >= MIN_REQUESTS && e.errors > 0)
     .sort((a, b) => b.errors / b.requests - a.errors / a.requests)
@@ -236,7 +252,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     .map((e) => ({
       id: e.key,
       label: label(e),
-      value: formatPercent(e.errors / e.requests),
+      value: formatRate(e.errors / e.requests),
       secondary: t("kaeso.analytics.failedCount", "{errors} of {requests}", { errors: formatNumber(e.errors), requests: formatNumber(e.requests) }),
       share: e.errors / e.requests,
     }));
@@ -258,6 +274,8 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     cost: t("common.cost", "Cost"),
     unit: t("kaeso.analytics.avgCost", "Avg cost"),
   };
+  const requestShares = wholeShares(entities.map((e) => e.requests));
+  const shareOf = new Map(entities.map((e, i) => [e.key, requestShares[i]]));
   const columns = [
     col.custom(
       { id: "name", header: dimensionTitle(dim), size: 220, minWidth: phone ? PHONE_NAME_MIN_WIDTH : 140, priority: 1, grow: true },
@@ -290,9 +308,14 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           ),
         ]
       : []),
-    col.custom({ id: "share", header: heads.share, size: fit(heads.share, [], 84), priority: 3 }, (e: Entity) => e.requests / total, formatShare, {
-      align: "end",
-    }),
+    col.custom(
+      { id: "share", header: heads.share, size: fit(heads.share, [], 84), priority: 3 },
+      (e: Entity) => e.requests / total,
+      (_v, e) => shareOf.get(e.key),
+      {
+        align: "end",
+      },
+    ),
     col.custom(
       {
         id: "rate",
@@ -302,7 +325,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
         tone: (e: Entity) => (e.requests && e.errors / e.requests >= 0.05 ? "danger" : undefined),
       },
       (e: Entity) => (e.requests ? e.errors / e.requests : 0),
-      (v: number) => formatPercent(v),
+      (v: number) => formatRate(v),
       { align: "end" },
     ),
     col.tokens(
@@ -328,7 +351,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     col.custom(
       { id: "cache", header: heads.cache, size: fit(heads.cache, [], 104), priority: 4 },
       (e: Entity) => e.cache ?? -1,
-      (v: number) => (v < 0 ? "—" : formatPercent(v, 0)),
+      (v: number) => (v < 0 ? "—" : formatShare(v)),
       { align: "end" },
     ),
     ...(o.showCost
@@ -361,53 +384,65 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     ),
   ];
 
+  const cards = {
+    requests: (
+      <RankCell
+        key="requests"
+        {...cellProps}
+        title={t("kaeso.analytics.requestShare", "Share of requests")}
+        items={ranked(
+          (e) => e.requests,
+          (e) => formatNumber(e.requests),
+        )}
+      />
+    ),
+    tokens: (
+      <RankCell
+        key="tokens"
+        {...cellProps}
+        title={t("kaeso.analytics.tokenShare", "Share of tokens")}
+        items={ranked(
+          (e) => e.tokens,
+          (e) => formatTokens(e.tokens),
+        )}
+      />
+    ),
+    cost: (
+      <RankCell
+        key="cost"
+        {...cellProps}
+        title={t("kaeso.analytics.costShareTitle", "Share of cost")}
+        items={ranked(
+          (e) => e.cost,
+          (e) => o.money.period(e.cost.toFixed(6)),
+        )}
+        note={unpricedNote}
+        {...(unpriced ? { empty: t("kaeso.usage.costUnknown", "Unknown") } : {})}
+      />
+    ),
+    errors: (
+      <RankCell
+        key="errors"
+        {...cellProps}
+        title={t("kaeso.analytics.flakiest", "Highest error rate")}
+        items={failing}
+        onOpen={openFailed}
+        empty={
+          entities.some((e) => e.errors > 0)
+            ? t("kaeso.analytics.tooFewToRank", "Too few requests to compare")
+            : t("project.overview.noErrors", "No failed requests")
+        }
+        wide={!o.compare}
+      />
+    ),
+  };
+
   return (
     <div className="flex flex-col">
       <Dashboard aria-label={dimensionTitle(dim)} columns={2} busy={now.isPlaceholderData} headingLevel={2} surface="cards">
-        <RankCell
-          {...cellProps}
-          title={t("kaeso.analytics.requestShare", "Share of requests")}
-          items={ranked(
-            (e) => e.requests,
-            requests,
-            (e) => formatNumber(e.requests),
-          )}
-        />
-        {o.showCost ? (
-          <RankCell
-            {...cellProps}
-            title={t("kaeso.analytics.costShareTitle", "Share of cost")}
-            items={ranked(
-              (e) => e.cost,
-              totalCost,
-              (e) => o.money.period(e.cost.toFixed(6)),
-            )}
-            note={unpricedNote}
-            {...(unpriced ? { empty: t("kaeso.usage.costUnknown", "Unknown") } : {})}
-          />
-        ) : (
-          <RankCell
-            {...cellProps}
-            title={t("kaeso.analytics.tokenShare", "Share of tokens")}
-            items={ranked(
-              (e) => e.tokens,
-              entities.reduce((a, e) => a + e.tokens, 0),
-              (e) => formatTokens(e.tokens),
-            )}
-          />
-        )}
-        <RankCell
-          {...cellProps}
-          title={t("kaeso.analytics.flakiest", "Highest error rate")}
-          items={failing}
-          onOpen={openFailed}
-          empty={
-            entities.some((e) => e.errors > 0)
-              ? t("kaeso.analytics.tooFewToRank", "Too few requests to compare")
-              : t("project.overview.noErrors", "No failed requests")
-          }
-          wide={!o.compare}
-        />
+        {CARDS.filter((id) => (o.showCost ? id !== (metric === "tokens" ? "requests" : "tokens") : id !== "cost"))
+          .sort((a, b) => Number(b === metric) - Number(a === metric))
+          .map((id) => cards[id])}
         {o.compare && (
           <RankCell
             {...cellProps}

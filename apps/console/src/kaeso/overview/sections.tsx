@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { BarChart, Button, CellInset, Dashboard, DashboardCell, Legend, RankList, Readout, Text, UsageBreakdown, type RankItem } from "@logicplanes/kaeso-ui";
-import { formatDuration, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
+import { formatDuration, formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketLabel, spansYears } from "~/format/buckets";
 import { errorKindLabel } from "~/format/labels";
@@ -10,7 +10,7 @@ import { projectPath } from "~/shell/pages";
 import { DayContext, hourLabel, logsRange, MetricChart, rank, useOpenRow } from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
-import { cacheHit, formatShare, METRICS, metricTotal, PREVIOUS } from "./metrics";
+import { cacheHit, formatRate, formatShare, METRICS, metricTotal, PREVIOUS } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 const monthName = dayFormat({ month: "long" });
@@ -34,7 +34,7 @@ function FailedCell({ o }: { o: Overview }) {
           ? { value: "—" }
           : {
               value: formatNumber(o.now.errors),
-              detail: t("kaeso.overview.ofRequests", "{rate} of requests", { rate: formatPercent(o.now.requests ? o.now.errors / o.now.requests : 0) }),
+              detail: t("kaeso.overview.ofRequests", "{rate} of requests", { rate: formatRate(o.now.requests ? o.now.errors / o.now.requests : 0) }),
             })}
         loading={o.loading}
       />
@@ -206,7 +206,7 @@ function CacheCell({ o }: { o: Overview }) {
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.overview.cacheHit", "Cache hit")}>
       <Readout
-        value={hit === null ? "—" : formatPercent(hit, 0)}
+        value={hit === null ? "—" : formatShare(hit)}
         {...(o.lost ? {} : { detail: t("kaeso.overview.cacheRead", "{tokens} input tokens from cache", { tokens: formatTokens(read) }) })}
         loading={o.loading}
       />

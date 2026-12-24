@@ -6,7 +6,8 @@ import { dayFormat, dayLabel, shiftDay, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { totals } from "~/kaeso/usage-panels";
 import { usePhone } from "~/shell/use-phone";
-import { WINDOWS, type Home, type HomeMetric, type Window } from "./home";
+import type { Home } from "./home";
+import { WINDOWS, type HomeMetric, type Window } from "./home-search";
 import { cacheHit, forecast, formatWith, METRICS, metricTotal, PREVIOUS, runningTotal } from "./metrics";
 
 // The trends draw only once their numbers arrive, so their chart code loads beside the data instead of with the page.
@@ -46,7 +47,7 @@ function HomeTabs({ home }: { home: Home }) {
   const { before } = home;
   const span = (a: string, b: string) => t("kaeso.home.span", "{from} to {to}", { from: dayLabel(a), to: dayLabel(b) });
   // Today still runs, so it and the day it would be held against stay out of every change.
-  const about = t("kaeso.home.changeAbout", "{days} against {before}: whole days only, without today", {
+  const compares = t("kaeso.home.changeAbout", "{days} against {before}: whole days only, without today", {
     days: span(home.from, shiftDay(home.today, -1)),
     before: span(before.from, shiftDay(before.to, -1)),
   });
@@ -66,13 +67,9 @@ function HomeTabs({ home }: { home: Home }) {
         const label = METRICS[id].label();
         if (now.isLoadingError) return { id, label, value: "—" };
         const c = home.changeOf(id);
-        return {
-          id,
-          label,
-          value: amount(id),
-          detail: detail[id],
-          ...(c === undefined ? {} : { change: { value: c, better: METRICS[id].better, about, ...(id === "errors" ? { unit: "points" as const } : {}) } }),
-        };
+        const about = c !== undefined ? compares : home.tooNew && s.requests ? t("kaeso.home.tooNew", "Too new to compare") : undefined;
+        const change = c === undefined ? {} : { change: { value: c, better: METRICS[id].better, ...(id === "errors" ? { unit: "points" as const } : {}) } };
+        return { id, label, value: amount(id), detail: detail[id], about, ...change };
       })}
     />
   );
@@ -278,7 +275,9 @@ export function HomeFigures({ home, layout, monthExtra }: { home: Home; layout: 
         value={hit === null ? "—" : METRICS.cache.format(hit, money)}
         detail={
           hit === null
-            ? t("kaeso.usage.noRequests", "No requests in this period")
+            ? home.rows.length
+              ? t("kaeso.home.noInput", "No input tokens in this period")
+              : t("kaeso.usage.noRequests", "No requests in this period")
             : t("kaeso.home.cacheRead", "{tokens} read from cache", { tokens: formatTokens(cached) })
         }
         state={home.now.isPending ? "loading" : home.now.isLoadingError ? "failed" : "ready"}

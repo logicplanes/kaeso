@@ -5,6 +5,7 @@ import { Legend } from "./legend.js";
 import { RankList } from "./rank-list.js";
 import { MetricTabs } from "./metric-tabs.js";
 import { Delta } from "../stat/delta.js";
+import { Stat, StatGroup } from "../stat/stat.js";
 import { ModelCard } from "./model-card.js";
 
 const tabs = [
@@ -72,10 +73,11 @@ describe("MetricTabs, with their figures", () => {
   });
   it("says what a change compares, and nothing while the totals load", async () => {
     const about = "2 Oct to 14 Oct against 18 Sept to 30 Sept";
-    const items = [{ ...tabs[0]!, change: { value: 0.17, about } }, tabs[1]!];
+    const items = [{ ...tabs[0]!, change: { value: 0.17 }, about }, { ...tabs[1]!, about: "Too new to compare" }, tabs[2]!];
     const { unmount } = show({ items });
-    await waitFor(() => expect(screen.getByRole("tab", { name: /Requests/ })).toHaveAccessibleDescription(about));
-    expect(screen.getByRole("tab", { name: /Tokens/ })).not.toHaveAccessibleDescription();
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Requests/ })).toHaveAccessibleDescription(`↑17%: ${about}`));
+    expect(screen.getByRole("tab", { name: /Tokens/ })).toHaveAccessibleDescription("Too new to compare");
+    expect(screen.getByRole("tab", { name: /Error rate/ })).not.toHaveAccessibleDescription();
     unmount();
     show({ items, loading: true });
     expect(screen.getByRole("tab", { name: "Requests" })).toHaveAttribute("aria-busy", "true");
@@ -88,6 +90,28 @@ describe("MetricTabs, with their figures", () => {
     show({ items: tabs.slice(0, 2) });
     expect(screen.getAllByRole("tab").some((tab) => tab.classList.contains("max-sm:col-span-2"))).toBe(false);
   });
+});
+
+it("writes a change in points wherever a change can stand", () => {
+  const change = { value: -0.0003, better: "down" as const, unit: "points" as const };
+  const tab = { id: "errors", label: "Error rate", value: "0.6%", change };
+  const { container, rerender } = render(<Readout value="0.6%" change={change} />);
+  const said = () => expect(container).toHaveTextContent("↓0.03 pt better");
+  said();
+  rerender(<MetricTabs aria-label="Metric" items={[tab]} value="errors" onValueChange={() => {}} />);
+  said();
+  rerender(<MetricTabs orientation="vertical" aria-label="Metric" items={[tab]} value="errors" onValueChange={() => {}} />);
+  said();
+  rerender(<MetricTabs figures aria-label="Metric" items={[tab]} value="errors" onValueChange={() => {}} />);
+  said();
+  rerender(<RankList aria-label="Projects" items={[{ id: "a", label: "Checkout", change }]} />);
+  said();
+  rerender(
+    <StatGroup aria-label="Usage">
+      <Stat variant="tile" label="Error rate" value="0.6%" change={change} />
+    </StatGroup>,
+  );
+  said();
 });
 
 describe("MetricTabs, stacked", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { groupSmall, shareLabel, wholeShares } from "./donut.js";
+import { groupSmall } from "./donut.js";
+import { shareLabel, wholeShares } from "./shares.js";
 import { VIZ, assignSeries, readableTicks, seriesColors, seriesIndex, tickLabel, tokenKindColor, wholeTicks } from "./core.js";
 import { swatches } from "@logicplanes/kaeso-tokens";
 import { SWATCHES } from "../avatar/swatches.js";

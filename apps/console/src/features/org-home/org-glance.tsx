@@ -1,13 +1,27 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Button, CellInset, DashboardCell, Empty, ProviderBadge, RankList, Sparkline, Status, Text, icons, type RankItem } from "@logicplanes/kaeso-ui";
-import { formatPercent, formatRelative } from "@logicplanes/kaeso-ui/format";
+import {
+  Avatar,
+  Button,
+  CellInset,
+  DashboardCell,
+  Empty,
+  ProviderBadge,
+  RankList,
+  Sparkline,
+  Status,
+  Text,
+  icons,
+  wholeShares,
+  type RankItem,
+} from "@logicplanes/kaeso-ui";
+import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
 import { newestModelsQuery } from "~/api/queries/models";
 import { invitesQuery, orgMembersQuery } from "~/api/queries/orgs";
 import { orgProjectsQuery } from "~/api/queries/projects";
-import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
+import { projectUsageQuery } from "~/api/queries/usage";
 import { useOrgRights, useSession } from "~/auth/session";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { t } from "~/i18n";
@@ -16,8 +30,7 @@ import { statusWord } from "~/kaeso/mcp-servers";
 import { CellEmpty } from "~/kaeso/overview/cell-empty";
 import { LEAD_ROWS } from "~/kaeso/overview/glance-pending";
 import type { Home } from "~/kaeso/overview/home";
-import { keepWithin } from "~/kaeso/overview/keep-within";
-import { formatShare, METRICS, rankedBy } from "~/kaeso/overview/metrics";
+import { formatRate, METRICS, rankedBy } from "~/kaeso/overview/metrics";
 import { RecentChanges } from "~/kaeso/overview/recent-changes";
 import { cellSpan } from "~/kaeso/overview/spans";
 import { useProviders } from "~/kaeso/providers";
@@ -61,15 +74,17 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
   const phone = usePhone();
   const { canUsage, from, today, metric, money } = home;
   const m = METRICS[metric];
+  // A phone and a narrow cell have no room for the trends: leaving them out gives their column to the project's name.
+  const trends = !phone && !narrow;
   const projects = useQuery(orgProjectsQuery(org, true));
-  const grouped = orgUsageQuery(org, from, today, "project");
-  const byProject = useQuery({ ...grouped, enabled: canUsage, refetchInterval: REFRESH, placeholderData: keepWithin(grouped.queryKey, "project") });
+  const byProject = home.ranking;
   const usageOf = (id: string) => byProject.data?.find((r) => r.key === id);
   const rankOf = (id: string) => {
     const row = usageOf(id);
     return row ? m.rank(row) : 0;
   };
-  const all = (byProject.data ?? []).reduce((a, r) => a + m.rank(r), 0);
+  const ranked = byProject.data ?? [];
+  const shares = new Map(wholeShares(ranked.map(m.rank)).map((share, i) => [ranked[i]?.key, share]));
   const shown = (projects.data ?? [])
     .filter((p) => !p.archived_at)
     .sort((a, b) => rankOf(b.id) - rankOf(a.id) || a.name.localeCompare(b.name))
@@ -77,14 +92,14 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
   const daily = useQueries({
     queries: shown.map((p) => {
       const q = projectUsageQuery(org, p.id, from, today, "day");
-      return { ...q, enabled: canUsage, refetchInterval: REFRESH, retry: false };
+      return { ...q, enabled: canUsage && trends, refetchInterval: REFRESH, retry: false };
     }),
   });
   const items: RankItem[] = shown.map((p, i) => {
     const amount = rankOf(p.id);
     const row = usageOf(p.id);
     // Of the failures the rate says more than the share: one project often has nearly all of both.
-    const part = metric === "errors" ? (row?.requests ? formatPercent(row.errors / row.requests) : "") : amount > 0 ? formatShare(amount / all) : "";
+    const part = metric === "errors" ? (row?.requests ? formatRate(row.errors / row.requests) : "") : amount > 0 ? shares.get(p.id) : "";
     return {
       id: p.id,
       label: (
@@ -95,25 +110,23 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
       ),
       ...(canUsage
         ? {
-            // A phone and a narrow cell have no room for the trend: leaving it out gives its column to the project's name.
-            secondary:
-              phone || narrow ? (
-                part
-              ) : (
-                <span className="flex items-center justify-end gap-16">
-                  <span className="flex w-120 items-center">
-                    {daily[i]?.data && (
-                      <Sparkline
-                        values={byBucket(daily[i].data, from, today).map((d) => m.of(d.row))}
-                        fluid
-                        color={m.color}
-                        aria-label={t("kaeso.home.projectTrend", "{project}: {metric} per day", { project: p.name, metric: m.label() })}
-                      />
-                    )}
-                  </span>
-                  <span className="w-48">{part}</span>
+            secondary: !trends ? (
+              part
+            ) : (
+              <span className="flex items-center justify-end gap-16">
+                <span className="flex w-120 items-center">
+                  {daily[i]?.data && (
+                    <Sparkline
+                      values={byBucket(daily[i].data, from, today).map((d) => m.of(d.row))}
+                      fluid
+                      color={m.color}
+                      aria-label={t("kaeso.home.projectTrend", "{project}: {metric} per day", { project: p.name, metric: m.label() })}
+                    />
+                  )}
                 </span>
-              ),
+                <span className="w-48">{part}</span>
+              </span>
+            ),
             value: byProject.isLoadingError ? "—" : m.formatRank(amount, money),
             share: amount,
           }

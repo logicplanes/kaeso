@@ -7,6 +7,7 @@ import type { SearchHit } from "~/api/generated/types";
 import { newestModelsQuery } from "~/api/queries/models";
 import { fullDayLabel, monthLabel } from "~/format/period";
 import { t } from "~/i18n";
+import { CellEmpty } from "~/kaeso/overview/cell-empty";
 import { useProviders } from "~/kaeso/providers";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
@@ -63,13 +64,17 @@ export function NewModels({ org, project, className }: { org: string; project: s
         )
       }
     >
-      <RankList
-        aria-label={t("kaeso.home.newModels", "New models")}
-        items={list.slice(0, ROWS).map((m) => row(m, !phone))}
-        loading={newest.isPending}
-        rows={ROWS}
-        onOpen={show}
-      />
+      {newest.data && models.length === 0 ? (
+        <CellEmpty text={t("kaeso.home.noNewModels", "The model catalogue is empty")} />
+      ) : (
+        <RankList
+          aria-label={t("kaeso.home.newModels", "New models")}
+          items={list.slice(0, ROWS).map((m) => row(m, !phone))}
+          loading={newest.isPending}
+          rows={ROWS}
+          onOpen={show}
+        />
+      )}
       <Dialog
         open={open}
         onOpenChange={setOpen}

@@ -1,15 +1,14 @@
 import { useNavigate } from "@tanstack/react-router";
 import { keyLogFilter } from "~/features/project/sources/names";
-import { BarChart, ModelLabel, Text, TimeseriesChart, type RankItem, type TimeSeries } from "@logicplanes/kaeso-ui";
+import { BarChart, ModelLabel, Text, TimeseriesChart, wholeShares, type RankItem, type TimeSeries } from "@logicplanes/kaeso-ui";
 import { ProjectPicture } from "~/kaeso/project-picture";
-import { formatPercent } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketAxisLabel, bucketLabel, partialBuckets, spansYears } from "~/format/buckets";
 import { dayLabel, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
 import type { Overview } from "./data";
-import { change, formatShare, METRICS, PREVIOUS, type MetricId, type Ranked } from "./metrics";
+import { change, formatRate, METRICS, PREVIOUS, type MetricId, type Ranked } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 export const hourLabel = utcTimeFormat({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -136,6 +135,7 @@ export function rank(
   const m = METRICS[metric];
   const rows = [...(q?.data ?? [])].filter((r) => m.rank(r) > 0).sort((a, b) => m.rank(b) - m.rank(a));
   const total = rows.reduce((a, r) => a + m.rank(r), 0) || 1;
+  const shares = wholeShares(rows.map(m.rank));
   const was = before?.data ? new Map(before.data.map((r) => [r.key, m.rank(r)])) : undefined;
   const moved = (r: UsageRow) => {
     if (!was) return {};
@@ -149,11 +149,11 @@ export function rank(
     count: rows.length,
     // Every row of the grouping, as its own view lists them, whatever the metric ranks.
     listed: q?.data?.length ?? 0,
-    items: rows.slice(0, limit).map((r) => ({
+    items: rows.slice(0, limit).map((r, i) => ({
       id: r.key,
       label: entityLabel(o, dim, r),
       value: m.formatRank(m.rank(r), o.money),
-      secondary: metric === "errors" ? formatPercent(r.errors / r.requests) : formatShare(m.rank(r) / total),
+      secondary: metric === "errors" ? formatRate(r.errors / r.requests) : shares[i],
       ...moved(r),
       share: m.rank(r) / total,
     })),

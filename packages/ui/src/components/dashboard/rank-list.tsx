@@ -174,7 +174,7 @@ export const RankList = forwardRef<
             )}
             {changes && (
               <span className="relative min-w-48 shrink-0 text-right text-small text-fg-tertiary tabular">
-                {typeof item.change === "object" ? <Delta value={item.change.value} better={item.change.better ?? "up"} /> : item.change}
+                {typeof item.change === "object" ? <Delta {...item.change} /> : item.change}
               </span>
             )}
             {item.value !== undefined && (

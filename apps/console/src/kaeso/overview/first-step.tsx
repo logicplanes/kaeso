@@ -25,8 +25,8 @@ function Step({ title, hint, action, href }: { title: string; hint: string; acti
   );
 }
 
-/** What a project without requests needs next: models, then a key, then its first request. `children` stand in when nothing is left to do. */
-export function ProjectStep({ org, project, children }: { org: string; project: string; children: ReactNode }) {
+/** What a project without requests needs next: models, then a key, then, where there `never` was one, its first request. `children` stand in when nothing is left to do. */
+export function ProjectStep({ org, project, never, children }: { org: string; project: string; never: boolean | undefined; children: ReactNode }) {
   const rights = useProjectRights(org, project);
   const seesKeys = rights.has("keys.all.view");
   const models = useQuery({ ...catalogueQuery(org, project), enabled: rights.has("models.view") });
@@ -42,7 +42,7 @@ export function ProjectStep({ org, project, children }: { org: string; project: 
       />
     );
   // Said only once nothing better is to come, so a step never takes the sentence's place a moment later.
-  if ((rights.has("models.view") && models.isPending) || (seesKeys && keys.isPending)) return null;
+  if (never === undefined || (rights.has("models.view") && models.isPending) || (seesKeys && keys.isPending)) return null;
   if (!models.data?.length || !keys.data) return children;
   if (keys.data.length === 0 && (rights.has("keys.own.create") || rights.has("keys.all.create")))
     return (
@@ -53,7 +53,7 @@ export function ProjectStep({ org, project, children }: { org: string; project: 
         href={`${base}/keys?create=true`}
       />
     );
-  if (keys.data.length > 0 && keys.data.every((k) => !k.last_used_at) && rights.has("playground.use"))
+  if (never && keys.data.length > 0 && rights.has("playground.use"))
     return (
       <Step
         title={t("project.home.firstRequest", "Send the first request")}
@@ -66,7 +66,7 @@ export function ProjectStep({ org, project, children }: { org: string; project: 
 }
 
 /** The same for an organization: a provider key, then a project to go on in. */
-export function OrgStep({ org, children }: { org: string; children: ReactNode }) {
+export function OrgStep({ org, never, children }: { org: string; never: boolean | undefined; children: ReactNode }) {
   const rights = useOrgRights(org);
   const keys = useQuery({ ...orgCredentialsQuery(org), enabled: rights.has("provider_credentials.view") });
   const projects = useQuery(orgProjectsQuery(org, true));
@@ -80,9 +80,8 @@ export function OrgStep({ org, children }: { org: string; children: ReactNode })
         href={`${orgPath(org)}/providers`}
       />
     );
-  if ((rights.has("provider_credentials.view") && keys.isPending) || projects.isPending) return null;
-  // An organization whose keys were used only rests.
-  if (keys.data?.length && keys.data.every((k) => !k.last_used_at) && first)
+  if (never === undefined || (rights.has("provider_credentials.view") && keys.isPending) || projects.isPending) return null;
+  if (never && keys.data?.length && first)
     return (
       <Step
         title={t("orgHome.noRequestsYet", "No requests yet")}

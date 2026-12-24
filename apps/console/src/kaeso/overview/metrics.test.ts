@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { usageRow } from "~/test/fixtures/org";
 import { moneyIn } from "~/format/currency";
-import { changeSoFar, forecast, forecastFrom, formatShare, formatWith, METRICS, metricTotal, runningTotal } from "./metrics";
+import { changeSoFar, forecast, forecastFrom, formatRate, formatShare, formatWith, METRICS, metricTotal, runningTotal } from "./metrics";
 import { cellSpan } from "./spans";
 
 describe("the month's spend forecast", () => {
@@ -63,23 +63,40 @@ describe("a chart's formatter", () => {
 });
 
 describe("a period up to today against the one before", () => {
-  const days = (...requests: (number | undefined)[]) => requests.map((n) => ({ row: n === undefined ? undefined : usageRow("2026-11-01", { requests: n }) }));
+  const day = (requests: number, errors = 0, cost = "0") => ({ row: usageRow("2026-11-01", { requests, errors, cost }) });
+  const none = { row: undefined };
 
   it("compares whole days only, day for day", () => {
-    expect(changeSoFar("requests", days(10, 20, 1), days(10, 10, 900))).toBe(0.5);
+    expect(changeSoFar("requests", [day(10), day(20), day(1)], [day(10), day(10), day(900)])).toBe(0.5);
   });
 
-  it("says nothing without days on both sides, or where the days before were hardly used", () => {
-    expect(changeSoFar("requests", days(undefined, undefined, 5), days(1, 1, 1))).toBeUndefined();
-    expect(changeSoFar("requests", days(5, 5, 5), days(undefined, undefined, 9))).toBeUndefined();
-    expect(changeSoFar("requests", days(500, 500, 1), days(1, 1, 1))).toBeUndefined();
+  it("says nothing where the days before were hardly used, for a rate and a cost as for requests", () => {
+    expect(changeSoFar("requests", [none, none, day(5)], [day(1), day(1), day(1)])).toBeUndefined();
+    expect(changeSoFar("requests", [day(5), day(5), day(5)], [none, none, day(9)])).toBeUndefined();
+    // One of two failed before and a hundred of ten thousand now: chance, not a rate that fell by 49 points.
+    for (const id of ["requests", "errors", "cost"] as const) expect(changeSoFar(id, [day(10_000, 100, "9"), none], [day(2, 1, "3"), none])).toBeUndefined();
+    expect(changeSoFar("errors", [day(300, 3), none], [day(99, 9), none])).toBeUndefined();
+    expect(changeSoFar("errors", [day(99, 9), none], [day(300, 3), none])).toBeUndefined();
+  });
+
+  it("shows a full stop, once there was enough to stop", () => {
+    expect(changeSoFar("requests", [none, day(3)], [day(5_000), day(1)])).toBe(-1);
+    expect(changeSoFar("cost", [none, none], [day(5_000, 0, "12"), none])).toBe(-1);
+    expect(changeSoFar("errors", [none, none], [day(5_000, 50), none])).toBeUndefined();
+    expect(changeSoFar("requests", [none, none], [day(99), none])).toBeUndefined();
   });
 
   it("gives a rate's change in points, and none that rounds to nothing", () => {
-    const day = (requests: number, errors: number) => [{ row: usageRow("2026-11-01", { requests, errors }) }, { row: undefined }];
-    expect(changeSoFar("errors", day(100, 3), day(100, 1))).toBeCloseTo(0.02);
-    expect(changeSoFar("errors", day(100_000, 101), day(100_000, 100))).toBeUndefined();
+    expect(changeSoFar("errors", [day(100, 3), none], [day(100, 1), none])).toBeCloseTo(0.02);
+    expect(changeSoFar("errors", [day(100_000, 101), none], [day(100_000, 100), none])).toBeUndefined();
+    expect(changeSoFar("requests", [day(10_004), none], [day(10_000), none])).toBeUndefined();
+    expect(changeSoFar("requests", [day(10_006), none], [day(10_000), none])).toBeCloseTo(0.0006);
   });
+});
+
+it("writes a rate that isn't nothing or everything as such", () => {
+  expect([0, 0.0004, 0.0005, 0.5, 0.9996, 1].map(formatRate)).toEqual(["0%", "<0.1%", "0.1%", "50%", ">99.9%", "100%"]);
+  expect(METRICS.cache.format(0.997, moneyIn("USD"))).toBe(">99%");
 });
 
 it("never rounds a share to nothing or to everything", () => {

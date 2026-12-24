@@ -11,7 +11,8 @@ const REFRESH = 30_000;
 const NAMED = 2;
 const ENTRIES = NAMED + 1;
 
-export function CostByProject({ org }: { org: string }) {
+/** `projects` is how many the organization has: the legend holds room for no more. */
+export function CostByProject({ org, projects: count }: { org: string; projects: number }) {
   const byProject = useQuery({ ...monthByProjectQuery(org, utcDay(new Date())), refetchInterval: REFRESH });
   const projects = useQuery(orgProjectsQuery(org, true));
   const money = useOrgMoney(org);
@@ -30,7 +31,8 @@ export function CostByProject({ org }: { org: string }) {
   return (
     <ShareBar
       aria-label={t("kaeso.overview.costByProject", "Cost by project")}
-      entries={ENTRIES}
+      entries={Math.min(ENTRIES, count)}
+      names={(projects.data ?? []).filter((p) => !p.archived_at).map((p) => p.name)}
       loading={byProject.isPending}
       slices={slices}
       formatValue={(v) => money.period(v.toFixed(6))}

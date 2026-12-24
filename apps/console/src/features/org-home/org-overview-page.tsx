@@ -6,6 +6,7 @@ import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { GlancePending } from "~/kaeso/overview/glance-pending";
 import { useHome } from "~/kaeso/overview/home";
+import type { HomeSearch } from "~/kaeso/overview/home-search";
 import { HomeChart, HomeFigures, PeriodSwitch, type FiguresLayout } from "~/kaeso/overview/home-parts";
 import { OrgHeader } from "~/shell/org-header";
 import { orgPath } from "~/shell/pages";
@@ -19,14 +20,14 @@ function orgLayout(projects: number | undefined, showCost: boolean): FiguresLayo
   const few = projects !== undefined && projects <= FEW;
   if (projects === 1) return { side: showCost ? "row" : "stack" };
   if (!few) return { side: "stack", below: showCost ? undefined : 150 };
-  return { side: showCost ? "row" : "stack", below: 64 };
+  return { side: showCost ? "row" : "stack", below: 96 };
 }
 
-export function OrgOverviewPage({ org }: { org: string }) {
+export function OrgOverviewPage({ org, search }: { org: string; search: HomeSearch }) {
   const rights = useOrgRights(org);
   const canUsage = rights.has("usage.org.view");
   const showCost = rights.has("costs.org.view");
-  const home = useHome({ org, canUsage, showCost, analytics: `${orgPath(org)}/analytics` });
+  const home = useHome({ org, canUsage, showCost, ranks: true, analytics: `${orgPath(org)}/analytics` }, search);
   const projects = useQuery(orgProjectsQuery(org, true));
   const count = projects.data?.filter((p) => !p.archived_at).length;
   const layout = orgLayout(count, showCost);
@@ -41,17 +42,24 @@ export function OrgOverviewPage({ org }: { org: string }) {
           <Suspense fallback={null}>
             <RetiringProjects org={org} />
           </Suspense>
-          <Dashboard aria-label={t("orgHome.label", "This organization at a glance")} columns={3} surface="cards" busy={home.now.isPlaceholderData}>
+          <Dashboard aria-label={t("orgHome.label", "This organization at a glance")} columns={3} surface="cards" busy={home.refreshing} headingLevel={2}>
             {canUsage && (
               <>
-                <HomeChart home={home} unused={(text) => <OrgStep org={org}>{text}</OrgStep>} />
+                <HomeChart
+                  home={home}
+                  unused={(text) => (
+                    <OrgStep org={org} never={home.never}>
+                      {text}
+                    </OrgStep>
+                  )}
+                />
                 <HomeFigures
                   home={home}
                   layout={layout}
                   monthExtra={
                     count !== undefined && count < 2 ? undefined : (
                       <Suspense fallback={null}>
-                        <CostByProject org={org} />
+                        <CostByProject org={org} projects={count ?? 0} />
                       </Suspense>
                     )
                   }

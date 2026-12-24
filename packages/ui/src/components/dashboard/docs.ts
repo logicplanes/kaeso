@@ -43,7 +43,8 @@ export const docs = {
       "aria-label": 'The tabs\' accessible name, such as "Metric to chart".',
       controls: "The id of the chart the tabs drive.",
       figures: "Every total under its name with its change, in one row of equal columns, two by two on a phone. Put it in a `DashboardCell`'s `lead`.",
-      items: 'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days".',
+      items:
+        'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days"; with `figures`, `about` says in a tooltip and to screen readers what the change compares, or why there is none.',
       loading: "While the totals load: the pills stay usable, and the headline keeps its height and shows the number's shape.",
       orientation:
         "Pills over one headline (`horizontal`), or totals in a side column (`vertical`) from 1280px and a two-by-two grid below it, each tab with its number on its own line and its trend underneath.",

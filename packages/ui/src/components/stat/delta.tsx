@@ -30,6 +30,10 @@ export function pointsLabel(v: number, t: UiText, locale: string): string {
   return `${v > 0 ? "↑" : v < 0 ? "↓" : ""}${t("statTile.points", "{value} pt", { value: shown })}`;
 }
 
+/** A change as `Delta` writes it, for a sentence or a tooltip. */
+export const changeLabel = ({ value, unit }: { value: number; unit?: "percent" | "points" | undefined }, t: UiText, locale: string) =>
+  (unit === "points" ? pointsLabel : deltaLabel)(value, t, locale);
+
 export interface DeltaProps {
   /** The change as a share: 0.16 for 16% more, -0.04 for 4% less. With `unit="points"`, the difference of two shares. */
   value: number;
@@ -51,7 +55,7 @@ export const Delta = forwardRef<HTMLSpanElement, DeltaProps>(function Delta({ va
       ref={ref}
       className={cn("inline-flex shrink-0 items-center text-small font-medium whitespace-nowrap tabular", KAESO_DELTA_VARIANTS.tone[tone].classes, className)}
     >
-      <RollingNumber value={(unit === "points" ? pointsLabel : deltaLabel)(value, t, locale)} />
+      <RollingNumber value={changeLabel({ value, unit }, t, locale)} />
       {good !== undefined && <span className="sr-only"> {good ? t("statTile.better", "better") : t("statTile.worse", "worse")}</span>}
     </span>
   );

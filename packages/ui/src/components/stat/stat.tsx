@@ -43,7 +43,7 @@ export interface StatProps {
   unit?: ReactNode | undefined;
   delta?: { label: string; tone?: "success" | "danger" | "neutral" | undefined } | undefined;
   size?: keyof typeof KAESO_STAT_VARIANTS.size | undefined;
-  change?: { value: number; better?: "up" | "down" | "none" | undefined } | undefined;
+  change?: { value: number; unit?: "percent" | "points" | undefined; better?: "up" | "down" | "none" | undefined } | undefined;
   detail?: ReactNode | undefined;
   trend?: number[] | undefined;
   trendColor?: string | undefined;
@@ -111,7 +111,7 @@ const StatTile = forwardRef<HTMLDivElement, StatProps>(function StatTile({ label
         </>
       ) : (
         <span className={cn("mt-4 flex min-h-20 min-w-0 flex-wrap items-center gap-x-6 gap-y-2 text-small text-fg-tertiary", !trend && "mb-16")}>
-          {change && Number.isFinite(change.value) && <Delta value={change.value} better={change.better ?? "up"} />}
+          {change && Number.isFinite(change.value) && <Delta {...change} />}
           {detail && <span className="min-w-0">{detail}</span>}
         </span>
       )}

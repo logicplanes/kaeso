@@ -1,15 +1,15 @@
 import { forwardRef, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { arc as d3arc, pie as d3pie } from "d3-shape";
 import { cn } from "../../utils/cn.js";
-import { plainFormatters, type Formatters } from "../../format/index.js";
 import { useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { englishText, useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
-import { ChartFrame, Legend, Swatch, seriesColors, useTweened, type ChartState } from "./core.js";
+import { AXIS, ChartFrame, labelWidth, Legend, Swatch, seriesColors, useTweened, type ChartState } from "./core.js";
 import { Text } from "../text/text.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { TruncatedText } from "../text/truncated.js";
 import { edgeColor } from "./marks.js";
+import { wholeShares } from "./shares.js";
 
 export interface Slice {
   id: string;
@@ -42,32 +42,6 @@ export function groupSmall(slices: Slice[], min = 0.02, t: UiText = englishText)
       color: "var(--k-text-tertiary)",
     },
   ];
-}
-
-const whole = (percent: number, share: number, t: UiText, { formatPercent }: Formatters): string => {
-  if (percent === 0 && share > 0) return t("donut.underOnePercent", "<1%");
-  if (percent === 100 && share < 1) return t("donut.overNinetyNinePercent", ">99%");
-  return formatPercent(percent / 100, 0);
-};
-
-export function shareLabel(value: number, sum: number, t: UiText = englishText, f: Formatters = plainFormatters()): string {
-  const share = sum ? value / sum : 0;
-  return share > 1 ? f.formatPercent(share, 0) : whole(Math.round(share * 100), share, t, f);
-}
-
-export function wholeShares(values: number[], t: UiText = englishText, f: Formatters = plainFormatters()): string[] {
-  const sum = values.reduce((a, v) => a + v, 0);
-  if (!sum) return values.map(() => f.formatPercent(0, 0));
-  const exact = values.map((v) => (v / sum) * 100);
-  const floors = exact.map(Math.floor);
-  let left = 100 - floors.reduce((a, v) => a + v, 0);
-  const order = exact.map((e, i) => ({ i, r: e - Math.floor(e) })).sort((a, b) => b.r - a.r);
-  for (const { i } of order) {
-    if (left <= 0) break;
-    floors[i] = (floors[i] ?? 0) + 1;
-    left--;
-  }
-  return floors.map((percent, i) => whole(percent, (values[i] ?? 0) / sum, t, f));
 }
 
 function useOtherData(identity: string): boolean {
@@ -149,7 +123,6 @@ export const Donut = forwardRef<
   const color = (s: Slice) => s.color ?? palette.get(s.id)!;
   const shares = wholeShares(
     data.map((d) => d.value),
-    t,
     f,
   );
   const table = {
@@ -235,13 +208,14 @@ export const ShareBar = forwardRef<
     legend?: boolean | undefined;
     loading?: boolean | undefined;
     entries?: number | undefined;
+    names?: string[] | undefined;
     "aria-label": string;
     className?: string | undefined;
   }
->(function ShareBar({ slices, formatValue: chosenFormat, legend = true, loading, entries, className, "aria-label": ariaLabel }, ref) {
+>(function ShareBar({ slices, formatValue: chosenFormat, legend = true, loading, entries, names, className, "aria-label": ariaLabel }, ref) {
   const t = useUiText();
   const f = useFormatters();
-  if (loading) return <ShareBarLoading ref={ref} legend={legend} entries={entries} className={className} />;
+  if (loading) return <ShareBarLoading ref={ref} legend={legend} entries={entries} names={names ?? []} className={className} />;
   const formatValue = chosenFormat ?? f.formatNumber;
   const sum = slices.reduce((a, s) => a + s.value, 0) || 1;
   const palette = seriesColors(
@@ -252,7 +226,6 @@ export const ShareBar = forwardRef<
   const color = (s: Slice) => s.color ?? palette.get(s.id)!;
   const shares = wholeShares(
     slices.map((s) => s.value),
-    t,
     f,
   );
   return (
@@ -288,7 +261,7 @@ export const ShareBar = forwardRef<
         (entries === undefined ? (
           <Legend items={slices.map((s, i) => ({ id: s.id, label: s.label, color: color(s), value: shares[i] }))} />
         ) : (
-          <ShareLegend rows={legendRows(entries)}>
+          <ShareLegend entries={entries} names={[...(names ?? []), ...slices.map((s) => s.label)]}>
             {slices.map((s, i) => (
               <li key={s.id} className={ENTRY}>
                 <Swatch color={color(s)} />
@@ -303,17 +276,25 @@ export const ShareBar = forwardRef<
 });
 ShareBar.displayName = "ShareBar";
 
-// A bar told the most entries it shows lays its legend out in two equal columns with that many entries' rows, loading or
-// not: its height then follows from `entries` alone, not from how many parts there are or how wide their names are. A name
-// too long for its column is cut off and shows whole in a tooltip.
+// A bar told the most entries it shows keeps the legend's height, loading or not: in two equal columns where every name it
+// may show fits whole, else one entry to a line, so a name is cut off only where a line of its own is too short for it.
 const ENTRY = "flex h-28 min-w-0 items-center gap-8 text-small font-medium text-fg";
-const legendRows = (entries: number) => Math.max(1, Math.ceil(entries / 2));
+const COLUMN_GAP = 16;
+// Beside a name stand its swatch, two gaps and the widest share, ">99%" with a language's space.
+const BESIDE_NAME = 10 + 8 + 8 + 40;
+const NAME_SCALE = 13 / AXIS.label.fontSize;
 
-function ShareLegend({ rows, children }: { rows: number; children: ReactNode }) {
+function ShareLegend({ entries, names, children }: { entries: number; names: string[]; children: ReactNode }) {
   const t = useUiText();
+  const list = useRef<HTMLUListElement | null>(null);
+  const width = useLayoutWidth(list);
+  const widest = Math.max(0, ...names.map(labelWidth)) * NAME_SCALE + BESIDE_NAME;
+  const pairs = !width || widest * 2 + COLUMN_GAP <= width;
+  const rows = Math.max(1, pairs ? Math.ceil(entries / 2) : entries);
   return (
     <ul
-      className="grid grid-cols-2 gap-x-16 gap-y-4"
+      ref={list}
+      className={cn("grid gap-x-16 gap-y-4", pairs ? "grid-cols-2" : "grid-cols-1")}
       style={{ gridTemplateRows: `repeat(${rows}, var(--spacing-28))` }}
       aria-label={t("chartLegend.label", "Legend")}
     >
@@ -326,27 +307,28 @@ function ShareLegend({ rows, children }: { rows: number; children: ReactNode }) 
 // replaces it; a bar told its most entries has fixed rows instead.
 const ENTRY_WIDTHS = ["w-120", "w-96", "w-140", "w-112", "w-80", "w-160"];
 
-const ShareBarLoading = forwardRef<HTMLDivElement, { legend: boolean; entries: number | undefined; className?: string | undefined }>(function ShareBarLoading(
-  { legend, entries, className },
-  ref,
-) {
-  const entry = (i: number) => (
-    <li key={i} className={entries === undefined ? "inline-flex h-28 items-center gap-8" : ENTRY}>
-      <Skeleton className="size-10 shrink-0 rounded-bar" />
-      <Skeleton shape="line" className={cn(ENTRY_WIDTHS[i % ENTRY_WIDTHS.length], entries !== undefined && "min-w-0 shrink")} />
-      <Skeleton shape="line" className="w-24 shrink-0" />
-    </li>
-  );
-  return (
-    <div ref={ref} aria-hidden className={cn("flex flex-col gap-12", className)}>
-      <Skeleton className="h-8 w-full rounded-pill" />
-      {legend &&
-        (entries === undefined ? (
-          <ul className="flex flex-wrap items-center gap-x-16 gap-y-4">{Array.from({ length: 4 }, (_, i) => entry(i))}</ul>
-        ) : (
-          <ShareLegend rows={legendRows(entries)}>{Array.from({ length: entries }, (_, i) => entry(i))}</ShareLegend>
-        ))}
-    </div>
-  );
-});
+const ShareBarLoading = forwardRef<HTMLDivElement, { legend: boolean; entries: number | undefined; names: string[]; className?: string | undefined }>(
+  function ShareBarLoading({ legend, entries, names, className }, ref) {
+    const entry = (i: number) => (
+      <li key={i} className={entries === undefined ? "inline-flex h-28 items-center gap-8" : ENTRY}>
+        <Skeleton className="size-10 shrink-0 rounded-bar" />
+        <Skeleton shape="line" className={cn(ENTRY_WIDTHS[i % ENTRY_WIDTHS.length], entries !== undefined && "min-w-0 shrink")} />
+        <Skeleton shape="line" className="w-24 shrink-0" />
+      </li>
+    );
+    return (
+      <div ref={ref} aria-hidden className={cn("flex flex-col gap-12", className)}>
+        <Skeleton className="h-8 w-full rounded-pill" />
+        {legend &&
+          (entries === undefined ? (
+            <ul className="flex flex-wrap items-center gap-x-16 gap-y-4">{Array.from({ length: 4 }, (_, i) => entry(i))}</ul>
+          ) : (
+            <ShareLegend entries={entries} names={names}>
+              {Array.from({ length: entries }, (_, i) => entry(i))}
+            </ShareLegend>
+          ))}
+      </div>
+    );
+  },
+);
 ShareBarLoading.displayName = "ShareBarLoading";
