@@ -60,7 +60,7 @@ The member gets an email in both cases, without the secret. Setting up a key for
 
 The search field finds keys by name or by the part of the key the list shows, and **Sort** orders them by **Name**, **Last used** or **Expires soonest**. Press `/` to search. Your own keys under **Account** › **API keys** have the same search and sort.
 
-With the right to see usage, each key also shows its requests of the last 30 days, and with the right to see costs what they cost. A window at least 1,280 pixels wide adds a line of the last 14 days; a narrower one shows none of these figures, except on a phone.
+With the right to see usage, each key also shows its requests of the last 30 days, and with the right to see costs what they cost. These figures show on a phone and in a window at least 1,280 pixels wide; from 1,440 pixels a line of the last 14 days joins them.
 
 Choose a key to open its sheet. It shows whom the key belongs to, its access, who created it and when, its expiry, its last use and its id. With the right **Manage limits**, you can change its **Models** and **Limits** there at any time. **See requests** opens the [request logs](request-logs.md) filtered to the key, and **History** the project's [audit log](organizations-and-projects.md#read-the-audit-log) filtered to it, each for someone who may read it.
 

@@ -100,6 +100,44 @@ describe("what a key or a model did", () => {
     expect(requests("GET", USAGE)).toHaveLength(before);
   });
 
+  it("leaves the line to windows wide enough for it, and asks for no key's days without requests", async () => {
+    signedIn();
+    projectData({ keys: [apiKey(), apiKey({ id: "key_idle", name: "idle" })] });
+    answers("key_web");
+    const asked = () => requests("GET", USAGE).filter((r) => r.query.get("group_by") === "day");
+    const before = asked().length;
+    windowOf(1280);
+    const { unmount } = await renderApp(projectPath("keys"));
+    expect(await screen.findByText("1,200")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /Last 14 days/ })).not.toBeInTheDocument();
+    expect(asked()).toHaveLength(before);
+    unmount();
+    queryClient.clear();
+
+    windowOf(1440);
+    await renderApp(projectPath("keys"));
+    expect(await screen.findByRole("img", { name: /^checkout-web: requests per day/ })).toBeInTheDocument();
+    expect(
+      asked()
+        .slice(before)
+        .map((r) => r.query.get("key")),
+    ).toEqual(["key_web"]);
+  });
+
+  it("keeps quiet when a key's days can't load", async () => {
+    windowOf(1440);
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
+      query.get("group_by") === "day" ? apiError(503, "unavailable", "No days.") : page([usageRow({ key: "key_web", requests: 1200, cost: "4.32" })]),
+    );
+    await renderApp(projectPath("keys"));
+    expect(await screen.findByText("1,200")).toBeInTheDocument();
+    await waitFor(() => expect(requests("GET", USAGE).at(-1)?.query.get("group_by")).toBe("day"));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByText("No days.")).not.toBeInTheDocument();
+  });
+
   it("says on a phone when a key had no requests", async () => {
     windowOf(390);
     signedIn();

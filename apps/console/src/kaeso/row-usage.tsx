@@ -6,7 +6,7 @@ import { useProjectRights } from "~/auth/rights";
 import { shiftDay, utcDay } from "~/format/period";
 import { resolvePeriod } from "~/format/presets";
 import { t } from "~/i18n";
-import { useBelowDesktop, usePhone } from "~/shell/use-phone";
+import { useBelowDesktop, useBelowWide, usePhone } from "~/shell/use-phone";
 import { UsageCost } from "./media-usage";
 import { useOrgMoney } from "./org-money";
 import { byBucket } from "./usage-panels";
@@ -24,20 +24,23 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
   // Between a phone and a wide window the rows have no room for it.
   const wide = !useBelowDesktop();
   const shown = seen && (phone || wide);
-  const trended = seen && wide && !phone;
+  // The line comes last: beside it, a narrower window would cut the ids short.
+  const trended = !useBelowWide() && shown && !phone;
   const money = useOrgMoney(org);
   const { from, to } = resolvePeriod({});
   const usage = useQuery({ ...projectUsageQuery(org, project, from, to, by), enabled: shown, meta: { quiet: true } });
   const today = utcDay(new Date());
   const start = shiftDay(today, -(TREND_DAYS - 1));
+  const used = new Set(usage.data?.filter((r) => r.requests > 0).map((r) => r.key));
+  const drawn = trended ? ids.filter((id) => used.has(id)).slice(0, TRENDS) : [];
   const trends = useQueries({
-    queries: (trended ? ids.slice(0, TRENDS) : []).map((id) => ({ ...projectUsageQuery(org, project, start, today, "day", { [by]: id }), retry: false })),
+    queries: drawn.map((id) => ({ ...projectUsageQuery(org, project, start, today, "day", { [by]: id }), retry: false, meta: { quiet: true } })),
   });
-  const headings = trended && (
+  const headings = shown && !phone && (
     <>
-      <span className="w-96">{t("kaeso.rowUsage.trend", "Last 14 days")}</span>
+      {trended && <span className="w-96">{t("kaeso.rowUsage.trend", "Last 14 days")}</span>}
       <span className="w-96 text-right">{t("kaeso.rowUsage.requests", "Requests, 30 d")}</span>
-      {costs && <span className="w-80 text-right">{t("kaeso.rowUsage.cost", "Cost, 30 d")}</span>}
+      {costs && <span className="w-96 text-right">{t("kaeso.rowUsage.cost", "Cost, 30 d")}</span>}
     </>
   );
   /** `line`: a model line, whose requests count for the model they went to unless a source reported the line's own name. */
@@ -49,12 +52,12 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
       if (phone) return null;
       return (
         <>
-          <span className="w-96" />
+          {trended && <span className="w-96" />}
           <span className="flex w-96 justify-end">
             <Text tone="tertiary">—</Text>
           </span>
           {costs && (
-            <span className="flex w-80 justify-end">
+            <span className="flex w-96 justify-end">
               <Text tone="tertiary">—</Text>
             </span>
           )}
@@ -83,19 +86,21 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
         </span>
       );
     }
-    const days = trends[ids.indexOf(id)]?.data;
+    const days = trends[drawn.indexOf(id)]?.data;
     return (
       <>
-        <span className="flex w-96 items-center">
-          {!!days?.length && (
-            <Sparkline
-              fluid
-              height={24}
-              values={byBucket(days, start, today).map((d) => d.row?.requests ?? 0)}
-              aria-label={t("kaeso.rowUsage.trendOf", "{name}: requests per day, the last 14 days", { name })}
-            />
-          )}
-        </span>
+        {trended && (
+          <span className="flex w-96 items-center">
+            {!!days?.length && (
+              <Sparkline
+                fluid
+                height={24}
+                values={byBucket(days, start, today).map((d) => d.row?.requests ?? 0)}
+                aria-label={t("kaeso.rowUsage.trendOf", "{name}: requests per day, the last 14 days", { name })}
+              />
+            )}
+          </span>
+        )}
         <span className="flex w-96 justify-end">
           {usage.isPending ? (
             <Skeleton shape="word" className="w-40" />
@@ -105,7 +110,7 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
             </Text>
           )}
         </span>
-        {costs && <span className="flex w-80 justify-end">{usage.isPending ? <Skeleton shape="word" className="w-40" /> : cost}</span>}
+        {costs && <span className="flex w-96 justify-end">{usage.isPending ? <Skeleton shape="word" className="w-40" /> : cost}</span>}
       </>
     );
   };

@@ -60,7 +60,7 @@ Das Mitglied erhält in beiden Fällen eine E-Mail ohne das Geheimnis. Einen Sch
 
 Das Suchfeld findet Schlüssel nach Name oder nach dem Teil des Schlüssels, den die Liste zeigt, und **Sortieren** ordnet sie nach **Name**, **Zuletzt verwendet** oder **Läuft zuerst ab**. `/` springt zur Suche. Ihre eigenen Schlüssel unter **Konto** › **API-Schlüssel** haben dieselbe Suche und Sortierung.
 
-Mit dem Recht, die Nutzung zu sehen, zeigt jeder Schlüssel auch seine Anfragen der letzten 30 Tage, mit dem Recht, Kosten zu sehen, auch deren Kosten. Ab 1.280 Pixeln Fensterbreite kommt eine Linie der letzten 14 Tage dazu; ein schmaleres Fenster zeigt keine dieser Zahlen, außer auf dem Smartphone.
+Mit dem Recht, die Nutzung zu sehen, zeigt jeder Schlüssel auch seine Anfragen der letzten 30 Tage, mit dem Recht, Kosten zu sehen, auch deren Kosten. Diese Zahlen erscheinen auf dem Smartphone und ab 1.280 Pixeln Fensterbreite; ab 1.440 Pixeln kommt eine Linie der letzten 14 Tage dazu.
 
 Wählen Sie einen Schlüssel, um sein Sheet zu öffnen. Es zeigt, wem der Schlüssel gehört, seinen Zugriff, wer ihn wann erstellt hat, seinen Ablauf, seine letzte Nutzung und seine ID. Mit dem Recht **Limits verwalten** können Sie dort jederzeit seine **Modelle** und **Limits** ändern. **Anfragen ansehen** öffnet die [Anfrageprotokolle](request-logs.md) gefiltert auf den Schlüssel und **Verlauf** das [Audit-Log](organizations-and-projects.md#audit-log-lesen) des Projekts gefiltert auf ihn, jeweils für alle, die es lesen dürfen.
 
