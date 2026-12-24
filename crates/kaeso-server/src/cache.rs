@@ -921,6 +921,13 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         1
     }
 
+    /// Answers with `value` for a moment while the entry can't be loaded, so callers don't all try.
+    pub async fn assume(&self, group: &str, rest: &str, value: V) {
+        self.fallback
+            .insert(format!("{group}:{rest}"), Arc::new(value))
+            .await;
+    }
+
     async fn remember(&self, key: String, value: Arc<V>) {
         self.keep(key, value, Warm::new()).await;
     }
@@ -1039,6 +1046,8 @@ pub struct Caches {
     pub prompt_versions: TieredCache<kaeso_core::prompts::Template>,
     pub mcp_credentials: MemoryCache<crate::services::mcp_connections::Held>,
     pub guardrails: MemoryCache<crate::services::guardrails::Armed>,
+    /// Whether an organization has an active source.
+    pub with_sources: MemoryCache<bool>,
     pub mcp_handshakes: Cache<String, Arc<kaeso_upstream::mcp::Handshake>>,
     pub client_documents: Cache<String, Arc<kaeso_store::pg::agents::Client>>,
     pub portal_tokens: TieredCache<crate::portal::auth::TokenAuth>,
@@ -1138,6 +1147,7 @@ impl Caches {
             ),
             mcp_credentials: MemoryCache::new("mcred", valkey.clone(), subscription.clone()),
             guardrails: MemoryCache::new("grd", valkey.clone(), subscription.clone()),
+            with_sources: MemoryCache::new("srcs", valkey.clone(), subscription.clone()),
             mcp_handshakes: Cache::builder()
                 .max_capacity(10_000)
                 .time_to_live(HANDSHAKE_TTL)
@@ -1208,7 +1218,7 @@ impl Caches {
 
     // Every cache of entries, which are dropped together when invalidations may have been missed
     // and loaded ahead of time. Named field by field, so a new field must be placed in or out.
-    fn tiers(&self) -> [&dyn Tier; 17] {
+    fn tiers(&self) -> [&dyn Tier; 18] {
         let Caches {
             sessions,
             api_keys,
@@ -1229,6 +1239,7 @@ impl Caches {
             prompt_versions,
             mcp_credentials,
             guardrails,
+            with_sources,
             mcp_handshakes: _,
             client_documents: _,
             portal_tokens,
@@ -1260,6 +1271,7 @@ impl Caches {
             prompt_versions,
             mcp_credentials,
             guardrails,
+            with_sources,
             portal_tokens,
         ]
     }
@@ -1333,6 +1345,7 @@ impl Caches {
                 Some(("ptok", key)) => self.portal_tokens.drop_local(key).await,
                 Some(("mcred", group)) => self.mcp_credentials.drop_group(group),
                 Some(("grd", group)) => self.guardrails.drop_group(group),
+                Some(("srcs", group)) => self.with_sources.drop_group(group),
                 Some(("kpmr", _)) => self.kpmr_changed.notify_one(),
                 Some(("agtl", agent)) => {
                     if let Ok(id) = agent.parse() {
@@ -2028,6 +2041,40 @@ mod tests {
         subscription.set(false);
         assert_eq!(cache.keep_warm().await, 0);
         assert_eq!(loads.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn an_answer_assumed_while_nothing_loads_never_replaces_one_that_did() {
+        let subscription = Arc::new(Subscription::default());
+        subscription.set(true);
+        let cache = memory_cache(&subscription);
+        let away = || futures::future::ready(Err::<Option<String>, _>("away".to_owned()));
+        assert_eq!(
+            cache.get_or_refresh("org", "p:openai", away).await,
+            Err("away".to_owned())
+        );
+        cache.assume("org", "p:openai", "assumed".to_owned()).await;
+        let assumed = cache.get_or_refresh("org", "p:openai", away).await;
+        assert_eq!(assumed, Ok(Some(Arc::new("assumed".to_owned()))));
+        cache.invalidate_group("org").await;
+
+        let loads = Arc::new(AtomicUsize::new(0));
+        let once = {
+            let loads = loads.clone();
+            move || {
+                let first = loads.fetch_add(1, Ordering::SeqCst) == 0;
+                futures::future::ready(if first {
+                    Ok(Some("v1".to_owned()))
+                } else {
+                    Err("away".to_owned())
+                })
+            }
+        };
+        let first = cache.get_or_refresh("org", "p:openai", once).await;
+        assert_eq!(first, Ok(Some(Arc::new("v1".to_owned()))));
+        assert_eq!(cache.keep_warm().await, 1);
+        assert_eq!(loads.load(Ordering::SeqCst), 2);
+        assert_eq!(current(&cache).await.as_deref(), Some(&"v1".to_owned()));
     }
 
     #[tokio::test]

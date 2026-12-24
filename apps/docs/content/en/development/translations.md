@@ -187,7 +187,8 @@ Switching languages loads the data again. `crates/kaeso-server/tests/server/erro
 
 The catalog files are split by area, but a language loads its texts in pieces that the build cuts by route (`scripts/catalogs.mjs`), so a person loads only what the pages they open can show:
 
-- **First**, before the first paint: every text that the entry, the root and signed-in frames, `src/shell` and the shared words (`src/i18n/common.ts`) reach through their imports. The gateway's error messages are among them, since any page can show one.
+- **First**, before the first paint: every text that the entry, the root and signed-in frames, `src/shell` and the shared words (`src/i18n/common.ts`) reach through their imports.
+- **With the first error**: the gateway's error messages, with the rules that recognize them (`src/api/gateway-errors.ts`). Code that shows one loads both with `loadGatewayErrors()`; an error the API client throws is translated already. Only `Sign in first.` is a first text, because everyone who opens the console signed out gets it.
 - **With each route**: every text its route file reaches through its imports, including dialogs and sheets it loads later, less the first texts. Routes with the same texts share one piece.
 - A route waits for its texts before its `beforeLoad` (`src/i18n/translated.ts`), so neither the page nor its pending and error views draw in English first. The first route of a change of page starts the texts of every route it reaches, beside their code and data, and pointing at a link fetches them with the rest.
 
