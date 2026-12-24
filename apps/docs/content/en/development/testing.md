@@ -380,7 +380,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | Job | Runs |
 | --- | --- |
 | Changes | Decides which areas a pull request changes |
-| Repository checks | No `TODO`, `FIXME`, `XXX` or `HACK` notes in comments and no comments in Markdown code blocks; `actionlint` and `zizmor` when a workflow changed; `docker compose config` for both Compose files when `deploy/` changed |
+| Repository checks | No change to a file that [only a release writes](releasing.md#the-mcp-view), in a pull request; no `TODO`, `FIXME`, `XXX` or `HACK` notes in comments and no comments in Markdown code blocks; `actionlint` and `zizmor` when a workflow changed; `docker compose config` for both Compose files when `deploy/` changed |
 | Rust checks | `cargo fmt` and `cargo clippy` for the workspace and `fuzz/`, `cargo check` of the fuzz targets, then the PostgreSQL migrations and `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` and the doc tests of `kaeso-kpp` and `kaeso-codecs`, when one of them changed |
 | Test CLI | `cargo test -p kaeso-cli` on macOS (an Intel Mac) and Windows; Linux runs it with the gateway's tests, or in **Repository tooling** when the gateway didn't change |
@@ -398,7 +398,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | Kubernetes test | `pytest -q e2e/kubernetes` with the gateway, mock provider and console images, on a kind cluster |
 | TypeScript checks | `pnpm knip`, then `pnpm format:check`, `pnpm lint`, and `pnpm i18n` at the same time, then `pnpm typecheck` |
 | TypeScript test | `pnpm test`: the UI library in one job, the tokens, the docs site, the showcase, the scripts, the MCP views and the page of the app for Windows and Linux in another, and the console in three shards whose coverage is merged and checked in one more job |
-| TypeScript build | `pnpm build`, `pnpm licenses:check` and `pnpm release:check` |
+| TypeScript build | `pnpm build`, `pnpm licenses:check` and `pnpm release:check`; its summary says whether the gateway holds the [MCP view](releasing.md#the-mcp-view) these sources build |
 | End-to-end console, docs and showcase | Each package's `e2e`, the console's in five parts and the showcase's in shards, its accessibility checks in shards of their own and its WebKit test in one job of its own |
 | App for Mac | On the newest macOS image, with Xcode 27: checks that the Xcode project isn't committed, generates it with XcodeGen and runs the [app's tests](#the-app-for-mac), signed ad hoc |
 | App for Linux, App for Windows | The [app's checks](#the-app-for-windows-and-linux), then the packages: deb, rpm and AppImage on Linux, where the installed deb must start, and the installer on Windows. The packages are the artifacts `desktop-linux` and `desktop-windows` |

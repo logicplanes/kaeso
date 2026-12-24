@@ -70,7 +70,7 @@ Ein Entwurf, der nach einer Korrektur noch scheitert, fällt auf die Titel zurü
 
 ### Prüfung vor dem Tag
 
-Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos` und für die [App für Windows und Linux](#die-app-für-windows-und-linux) in `release-desktop`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog, [datiert die Seiten](architecture/docs-site.md#änderungsdaten) der Dokumentation und des Showcase, die sich seit dem letzten Release geändert haben, und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
+Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos` und für die [App für Windows und Linux](#die-app-für-windows-und-linux) in `release-desktop`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und die [MCP-Ansicht](#die-mcp-ansicht), die das Gateway enthält, [datiert die Seiten](architecture/docs-site.md#änderungsdaten) der Dokumentation und des Showcase, die sich seit dem letzten Release geändert haben, und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
 
 **Tag** wartet danach auf Ihre Freigabe, lesen Sie also zuerst die Zusammenfassung. Stimmt darin etwas nicht, lehnen Sie **Tag** ab, beheben Sie die Ursache auf `dev` und starten Sie Release erneut.
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### Commits und Attestierungen
 
-Der Lauf beginnt auf dem Commit von `prod`. Ändert sich die Version, committet der Job Tag darauf `Release X.Y.Z` und taggt diesen Commit als `vX.Y.Z`. Der Release-Commit ändert nur `CHANGELOG.md`, die Daten der Seiten in `apps/docs/lastmod.json` und `apps/showcase/lastmod.json` und die Dateien, die `node scripts/version.mjs files` auflistet. Vor dem Commit prüft der Job Tag, dass diese Änderungen außer `CHANGELOG.md` und den Daten der Seiten dem entsprechen, was `node scripts/version.mjs set` in einem eigenen Job schreibt.
+Der Lauf beginnt auf dem Commit von `prod`. Ändert sich die Version, committet der Job Tag darauf `Release X.Y.Z` und taggt diesen Commit als `vX.Y.Z`. Der Release-Commit ändert nur `CHANGELOG.md`, die Daten der Seiten in `apps/docs/lastmod.json` und `apps/showcase/lastmod.json`, die [MCP-Ansicht](#die-mcp-ansicht) und die Dateien, die `node scripts/version.mjs files` auflistet. Vor dem Commit prüft der Job Tag, dass die Ansicht die ist, die ein anderer Job gebaut hat, und dass die übrigen Änderungen außer `CHANGELOG.md` und den Daten der Seiten dem entsprechen, was `node scripts/version.mjs set` in einem eigenen Job schreibt.
 
 Der Job Tag pusht den Tag und bringt `prod` danach per Fast-Forward auf den Release-Commit, oder er überlässt Ihnen diesen Push in Schritt 5. Außerdem bringt er `claude-plugin` per Fast-Forward auf den Release-Commit oder zeigt in seiner Zusammenfassung den Befehl dafür. Jedes Image, jedes Paket und jedes Asset wird aus dem Tag gebaut.
 
@@ -189,6 +189,14 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 ```
 
 Der Befehl gibt die beiden Zeilen der öffentlichen Schlüssel für `release-keys.txt` aus. Fügen Sie sie per Pull Request hinzu und setzen Sie das Secret vor dem nächsten Release, das die ersten Updater mit den Schlüsseln dann prüfen.
+
+## Die MCP-Ansicht
+
+`crates/kaeso-server/assets/mcp-stats.html` ist die Seite, in der der MCP-Server von Kaeso seine Nutzungsstatistik zeigt: ein einziges Dokument, gebaut aus `apps/mcp-views` und der UI-Bibliothek. Das Gateway übernimmt sie, wie sie ist, daher braucht `cargo build` kein Node.js.
+
+Nur ein Release schreibt sie. Fast jede Änderung an der UI-Bibliothek ergibt eine andere Seite; Pull Requests, die jeweils ihre eigene mitbrächten, gerieten daher immer in Konflikt. **Prepare** baut die Seite aus den Quellen des Release, und **Check the MCP view** tut es unabhängig davon noch einmal. **Tag** macht nur weiter, wenn beide Byte für Byte gleich sind; das Gateway eines Release, auch eines Vorab-Release, enthält also immer die Seite seiner eigenen Quellen.
+
+Zwischen zwei Releases zeigt ein aus `dev` gebautes Gateway die Seite des letzten Release. CI baut und prüft die neue trotzdem für jeden Pull Request, sagt in der Zusammenfassung von **TypeScript build**, ob sich die beiden unterscheiden, und lehnt einen Pull Request ab, der die Datei ändert. Um Ihre Seite in einem Gateway auszuprobieren, führen Sie `pnpm --filter kaeso-mcp-views build` und `pnpm --filter kaeso-mcp-views embed` aus, und nehmen Sie die Datei vor dem Commit zurück.
 
 ## Die App für den Mac
 

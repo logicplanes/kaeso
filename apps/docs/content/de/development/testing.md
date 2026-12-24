@@ -380,7 +380,7 @@ Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und
 | Job | Führt aus |
 | --- | --- |
 | Changes | Entscheidet, welche Bereiche ein Pull Request ändert |
-| Repository checks | Keine `TODO`-, `FIXME`-, `XXX`- oder `HACK`-Notizen in Kommentaren und keine Kommentare in Codeblöcken in Markdown; `actionlint` und `zizmor`, wenn sich ein Workflow geändert hat; `docker compose config` für beide Compose-Dateien, wenn sich `deploy/` geändert hat |
+| Repository checks | In einem Pull Request keine Änderung an einer Datei, die [nur ein Release schreibt](releasing.md#die-mcp-ansicht); keine `TODO`-, `FIXME`-, `XXX`- oder `HACK`-Notizen in Kommentaren und keine Kommentare in Codeblöcken in Markdown; `actionlint` und `zizmor`, wenn sich ein Workflow geändert hat; `docker compose config` für beide Compose-Dateien, wenn sich `deploy/` geändert hat |
 | Rust checks | `cargo fmt` und `cargo clippy` für den Workspace und `fuzz/`, `cargo check` der Fuzz-Targets, dann die PostgreSQL-Migrationen und `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` und die Doc-Tests von `kaeso-kpp` und `kaeso-codecs`, wenn sich eines davon geändert hat |
 | Test CLI | `cargo test -p kaeso-cli` unter macOS (auf einem Intel-Mac) und Windows; unter Linux läuft es mit den Tests des Gateways oder, wenn sich das Gateway nicht geändert hat, in **Repository tooling** |
@@ -398,7 +398,7 @@ Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und
 | Kubernetes test | `pytest -q e2e/kubernetes` mit den Images von Gateway, Mock-Anbieter und Konsole, auf einem kind-Cluster |
 | TypeScript checks | `pnpm knip`, dann gleichzeitig `pnpm format:check`, `pnpm lint` und `pnpm i18n`, dann `pnpm typecheck` |
 | TypeScript test | `pnpm test`: die UI-Bibliothek in einem Job, die Tokens, die Docs-Site, der Showcase, die Skripte, die MCP-Ansichten und die Seite der App für Windows und Linux in einem weiteren und die Konsole in drei Shards, deren Coverage ein weiterer Job zusammenführt und prüft |
-| TypeScript build | `pnpm build`, `pnpm licenses:check` und `pnpm release:check` |
+| TypeScript build | `pnpm build`, `pnpm licenses:check` und `pnpm release:check`; seine Zusammenfassung sagt, ob das Gateway die [MCP-Ansicht](releasing.md#die-mcp-ansicht) enthält, die diese Quellen ergeben |
 | End-to-end console, docs und showcase | Das `e2e` jedes Pakets; die Konsole in fünf Teilen, der Showcase in Shards, seine Barrierefreiheitsprüfungen in eigenen Shards und sein WebKit-Test in einem eigenen Job |
 | App for Mac | Auf dem neuesten macOS-Image, mit Xcode 27: prüft, dass das Xcode-Projekt nicht committet ist, erzeugt es mit XcodeGen und führt die [Tests der App](#die-app-für-den-mac) aus, ad hoc signiert |
 | App for Linux, App for Windows | Die [Prüfungen der App](#die-app-für-windows-und-linux), dann die Pakete: deb, rpm und AppImage unter Linux, wo das installierte deb starten muss, und das Installationsprogramm unter Windows. Die Pakete sind die Artefakte `desktop-linux` und `desktop-windows` |

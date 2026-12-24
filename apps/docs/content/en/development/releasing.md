@@ -70,7 +70,7 @@ A draft that still fails after one correction falls back to the titles. A title 
 
 ### Review before the tag
 
-Every job that uses a secret, writes to the repository or publishes runs in the `release` environment, in `release-macos` for the [app for Mac](#the-app-for-mac) or in `release-desktop` for the [app for Windows and Linux](#the-app-for-windows-and-linux), so it waits for the maintainer's approval. Approving **Release notes** lets the model draft. **Prepare** then writes the changelog, [dates the pages](architecture/docs-site.md#dates) of the documentation and the showcase that changed since the last release, and shows the section and the GitHub release in its summary, exactly as the release publishes them.
+Every job that uses a secret, writes to the repository or publishes runs in the `release` environment, in `release-macos` for the [app for Mac](#the-app-for-mac) or in `release-desktop` for the [app for Windows and Linux](#the-app-for-windows-and-linux), so it waits for the maintainer's approval. Approving **Release notes** lets the model draft. **Prepare** then writes the changelog and the [MCP view](#the-mcp-view) the gateway holds, [dates the pages](architecture/docs-site.md#dates) of the documentation and the showcase that changed since the last release, and shows the section and the GitHub release in its summary, exactly as the release publishes them.
 
 **Tag** waits for your approval after that, so read the summary first. If anything in it is wrong, reject **Tag**, fix the cause on `dev` and run Release again.
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### Commits and attestations
 
-The run starts on `prod`'s commit. When the version changes, the Tag job commits `Release X.Y.Z` on top of it and tags that commit `vX.Y.Z`. The release commit changes only `CHANGELOG.md`, the pages' dates in `apps/docs/lastmod.json` and `apps/showcase/lastmod.json`, and the files `node scripts/version.mjs files` lists. Before it commits, the Tag job checks that these changes, apart from `CHANGELOG.md` and the dates, equal what `node scripts/version.mjs set` writes in a job of its own.
+The run starts on `prod`'s commit. When the version changes, the Tag job commits `Release X.Y.Z` on top of it and tags that commit `vX.Y.Z`. The release commit changes only `CHANGELOG.md`, the pages' dates in `apps/docs/lastmod.json` and `apps/showcase/lastmod.json`, the [MCP view](#the-mcp-view), and the files `node scripts/version.mjs files` lists. Before it commits, the Tag job checks that the view is the one another job built, and that the other changes, apart from `CHANGELOG.md` and the dates, equal what `node scripts/version.mjs set` writes in a job of its own.
 
 The Tag job pushes the tag and then fast-forwards `prod` to the release commit, or leaves that push to you in step 5. It also fast-forwards `claude-plugin` to the release commit, or shows the command for it in its summary. Every image, package and asset is built from the tag.
 
@@ -189,6 +189,14 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 ```
 
 The command prints the two public key lines for `release-keys.txt`. Add them in a pull request, and set the secret before the next release, which the first updaters with the keys will then verify.
+
+## The MCP view
+
+`crates/kaeso-server/assets/mcp-stats.html` is the page Kaeso's MCP server shows its usage statistics in, one document built from `apps/mcp-views` and the UI library. The gateway takes it as it is, so `cargo build` needs no Node.js.
+
+Only a release writes it. Nearly every change to the UI library builds another page, so pull requests that each brought their own would always conflict. **Prepare** builds the page from the release's sources, and so does **Check the MCP view**, on its own. **Tag** goes on only when both are the same, byte for byte, so the gateway of a release, prereleases included, always holds the page of its own sources.
+
+Between releases, a gateway built from `dev` shows the last release's page. CI still builds and checks the new one for every pull request, says in the summary of **TypeScript build** whether the two differ, and refuses a pull request that changes the file. To try your page in a gateway, run `pnpm --filter kaeso-mcp-views build` and `pnpm --filter kaeso-mcp-views embed`, and take the file back before you commit.
 
 ## The app for Mac
 

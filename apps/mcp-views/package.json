@@ -17,10 +17,11 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/embed.mjs",
+    "build": "tsc -b && vite build && node scripts/view.mjs check",
+    "embed": "node scripts/view.mjs embed",
     "lint": "eslint .",
     "typecheck": "tsc -b",
-    "test": "vitest run --coverage && vite build && node scripts/embed.mjs --check",
+    "test": "vitest run --coverage && vite build && node scripts/view.mjs check",
     "licenses:check": "node scripts/licenses.mjs"
   },
   "devDependencies": {
