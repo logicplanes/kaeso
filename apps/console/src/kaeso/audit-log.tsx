@@ -363,9 +363,10 @@ function phoneRow(
   return {
     id: r.id,
     textValue: title,
-    title,
+    // Many actions are too long for one line on a phone, above all in German.
+    title: <span className="whitespace-normal">{title}</span>,
     subtitle: [actorText(r.actor, partyLabel), target].filter(Boolean).join(" · "),
-    leading: <Avatar name={partyText(label)} src={label.avatarUrl} size={32} {...(agent ? { agent: agentName(agent) } : { decorative: true })} />,
+    leading: <Avatar name={label.name} src={label.avatarUrl} size={32} {...(agent ? { agent: agentName(agent) } : { decorative: true })} />,
     date: <time dateTime={r.at}>{clockTime(r.at)}</time>,
   };
 }
