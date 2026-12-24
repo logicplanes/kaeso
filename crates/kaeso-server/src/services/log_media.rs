@@ -46,6 +46,8 @@ const NESTED_MAX: usize = 4;
 // The codecs refuse deeper nesting (`kaeso_codecs::limits`); the search keeps a frame per
 // level, so a body nested deeper is logged as one file instead of being searched.
 const DEPTH_MAX: usize = 128;
+// The levels around a message of a request: the request and its list of messages.
+const HISTORY_DEPTH: usize = 2;
 // Inside text that is no longer read as JSON, a run of base64 alphabet this long is a file.
 const RUN_MIN_CHARS: usize = 256;
 
@@ -65,6 +67,11 @@ impl Keep {
         Keep {
             left: Some(KEPT_PER_REQUEST),
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn up_to(bytes: u64) -> Self {
+        Keep { left: Some(bytes) }
     }
 
     pub fn keeps_media(&self) -> bool {
@@ -947,22 +954,33 @@ pub(crate) struct TooDeep;
 // Reads JSON's strings without parsing it, so a body a parser refuses (cut off, with a lone
 // surrogate or a trailing comma) is searched like any other. Objects that start at one of
 // `skip`, in order, are passed over. `outer` levels are open around the text.
-fn find(text: &str, skip: &[Range<usize>], outer: usize) -> Result<Vec<Finding>, TooDeep> {
+fn find(
+    text: &str,
+    skip: impl Iterator<Item = Range<usize>>,
+    outer: usize,
+) -> Result<Vec<Finding>, TooDeep> {
     let bytes = text.as_bytes();
-    let mut skip = skip.iter().peekable();
+    let mut skip = skip.peekable();
     let mut stack: Vec<Frame<'_>> = Vec::new();
     let mut found = Vec::new();
     let mut i = 0;
     while let Some(&b) = bytes.get(i) {
         match b {
-            b'{' if skip.peek().is_some_and(|at| at.start == i) => {
-                i = skip.next().map_or(i + 1, |at| at.end);
-            }
             b'{' | b'[' => {
                 if stack.len() + outer >= DEPTH_MAX {
                     return Err(TooDeep);
                 }
                 let under = stack.last().and_then(Frame::current_key);
+                let known = skip.next_if(|at| at.start == i);
+                if let Some(at) = known
+                    && stack.len() <= HISTORY_DEPTH
+                    && !under
+                        .as_deref()
+                        .is_some_and(|key| MEDIA_KEYS.contains(&key))
+                {
+                    i = at.end;
+                    continue;
+                }
                 stack.push(Frame::new(b == b'{', under));
                 i += 1;
             }
@@ -1021,7 +1039,7 @@ pub(crate) struct Swap {
 }
 
 fn strip(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
-    let Ok(found) = find(text, &[], 0) else {
+    let Ok(found) = find(text, std::iter::empty(), 0) else {
         let bytes = text.len() as u64;
         return keep
             .left_out(bytes)
@@ -1048,17 +1066,17 @@ pub(crate) fn swapped(text: &str, swaps: &[Swap]) -> String {
 pub(crate) fn media(
     text: &str,
     keep: &mut Keep,
-    skip: &[Range<usize>],
+    skip: impl Iterator<Item = Range<usize>>,
 ) -> Result<Vec<Swap>, TooDeep> {
     let found = find(text, skip, 0)?;
     Ok(swaps_of(text, found, keep, 0))
 }
 
-/// Whether an object inside a request's history, two levels deep, holds no media however much of
-/// it is kept: searching a request finds the same in it as searching it alone, since what decides
-/// is in the object itself.
+/// Whether an object inside a request's history holds no media however much of it is kept:
+/// searching a request finds the same in it as searching it alone, since what decides is in the
+/// object itself, unless it is nested deeper or under a key that holds media.
 pub(crate) fn holds_no_media(object: &str) -> bool {
-    find(object, &[], 2)
+    find(object, std::iter::empty(), HISTORY_DEPTH)
         .is_ok_and(|found| swaps_of(object, found, &mut Keep::nothing(), 0).is_empty())
 }
 

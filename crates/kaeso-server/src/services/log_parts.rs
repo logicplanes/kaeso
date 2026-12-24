@@ -25,12 +25,51 @@ pub(crate) fn history_keys(dialect: DialectId) -> &'static [&'static str] {
     }
 }
 
+/// Where each part is in the body, one after the other. A long request holds this for its whole
+/// call, so the text beside the parts is copied out only when the log is written.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Split {
-    pub(crate) skeleton: String,
+pub struct Split(Vec<(Hash, Range<usize>)>);
+
+/// A body with a placeholder in place of each part.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Skeleton {
+    pub(crate) text: String,
     pub(crate) placeholders: u32,
     /// Where each distinct part is in the body, in the order the body first names it.
     pub(crate) parts: Vec<(Hash, Range<usize>)>,
+}
+
+impl Split {
+    /// How much of a body of `len` bytes is in none of the parts.
+    pub(crate) fn rest(&self, len: usize) -> usize {
+        self.0
+            .iter()
+            .fold(len, |rest, (_, at)| rest.saturating_sub(at.len()))
+    }
+
+    /// `None` when these aren't parts of `body`.
+    pub(crate) fn skeleton(&self, body: &str) -> Option<Skeleton> {
+        const PLACEHOLDER_BYTES: usize = 50;
+        let room = self.rest(body.len()) + self.0.len() * PLACEHOLDER_BYTES;
+        let mut text = String::with_capacity(room);
+        let mut seen = HashSet::new();
+        let mut parts = Vec::new();
+        let mut from = 0;
+        for (hash, at) in &self.0 {
+            text.push_str(body.get(from..at.start)?);
+            text.push_str(&parts::placeholder(hash));
+            from = at.end;
+            if seen.insert(*hash) {
+                parts.push((*hash, at.clone()));
+            }
+        }
+        text.push_str(body.get(from..)?);
+        Some(Skeleton {
+            text,
+            placeholders: u32::try_from(self.0.len()).ok()?,
+            parts,
+        })
+    }
 }
 
 /// What is known of the parts of a body the log keeps.
@@ -60,12 +99,15 @@ pub(crate) fn hash(bytes: &str) -> Hash {
 // A longer part, most often a file, is searched for media each time rather than hashed first.
 const MOST_KNOWN_BYTES: usize = 64 << 10;
 
-// Parts read before that are whole JSON and hold no media, by hash, so a conversation's next turn
-// reads only what is new in it. What a slot says depends on the part's bytes alone; a newer hash
-// takes the slot of an older one, and a part it no longer names is read again.
+// What was found in parts read before, by hash, so a conversation's next turn reads only what is
+// new in it. What a slot says depends on the part's bytes alone; a newer hash takes the slot of
+// an older one, and a part it no longer names is read again.
 struct ReadBefore(Box<[[AtomicU64; 2]]>);
 
 static READ_BEFORE: LazyLock<ReadBefore> = LazyLock::new(|| ReadBefore::new(1 << 16));
+
+// Set in the slot of a part that has to be read every time.
+const EVERY_TIME: u64 = 1;
 
 impl ReadBefore {
     fn new(slots: usize) -> ReadBefore {
@@ -76,23 +118,31 @@ impl ReadBefore {
         let whole = u128::from_le_bytes(*hash);
         let halves = [whole as u64, (whole >> 64) as u64];
         // An empty slot reads as zeros.
-        if halves == [0, 0] {
+        if halves[0] == 0 {
             return None;
         }
         let at = usize::try_from(halves[0]).ok()? % self.0.len();
         Some((self.0.get(at)?, halves))
     }
 
-    fn contains(&self, hash: &Hash) -> bool {
-        self.slot(hash).is_some_and(|([a, b], halves)| {
-            [a.load(Ordering::Relaxed), b.load(Ordering::Relaxed)] == halves
-        })
+    /// Whether the part is whole JSON without media; `None` when nothing is known of it.
+    fn plain(&self, hash: &Hash) -> Option<bool> {
+        let ([a, b], halves) = self.slot(hash)?;
+        if a.load(Ordering::Relaxed) != halves[0] {
+            return None;
+        }
+        match b.load(Ordering::Relaxed) ^ halves[1] {
+            0 => Some(true),
+            EVERY_TIME => Some(false),
+            _ => None,
+        }
     }
 
-    fn insert(&self, hash: &Hash) {
+    fn remember(&self, hash: &Hash, plain: bool) {
         if let Some(([a, b], halves)) = self.slot(hash) {
+            let mark = if plain { 0 } else { EVERY_TIME };
             a.store(halves[0], Ordering::Relaxed);
-            b.store(halves[1], Ordering::Relaxed);
+            b.store(halves[1] ^ mark, Ordering::Relaxed);
         }
     }
 }
@@ -143,49 +193,53 @@ struct Cut {
     split: Option<Split>,
 }
 
-// `None` for a body without a history to look at, before anything is taken from `keep`.
+// `None` for a body without a history to look at, before anything is taken from `keep`. Nothing
+// has checked the body yet, so of its history only what is long enough for a part is listed.
 fn cut(body: &str, keys: &[&str], keep: Option<&mut Keep>, before: &ReadBefore) -> Option<Cut> {
     if keys.is_empty() || body.len() < MIN_PART_BYTES {
         return None;
     }
-    let mut elements: Vec<(Range<usize>, Option<Hash>)> = history(body, keys, 0)?
-        .into_iter()
-        .map(|at| (at, None))
-        .collect();
-    let mut known = Vec::new();
-    for (at, hashed) in &mut elements {
+    let elements = history(body, keys, MIN_PART_BYTES)?;
+    let mut known: Vec<(Hash, Range<usize>)> = Vec::new();
+    for at in &elements {
         let element = body.get(at.clone())?;
         // Only what decides about media inside an object is in the object itself.
-        if !(MIN_PART_BYTES..=MOST_KNOWN_BYTES).contains(&element.len())
-            || !element.starts_with('{')
-        {
+        if element.len() > MOST_KNOWN_BYTES || !element.starts_with('{') {
             continue;
         }
         let h = hash(element);
-        let fine = before.contains(&h) || {
-            let fine = is_json(element) && log_media::holds_no_media(element);
-            if fine {
-                before.insert(&h);
-            }
-            fine
-        };
-        if fine {
-            *hashed = Some(h);
-            known.push(at.clone());
+        let plain = before.plain(&h).unwrap_or_else(|| {
+            let plain = is_json(element) && log_media::holds_no_media(element);
+            before.remember(&h, plain);
+            plain
+        });
+        if plain {
+            known.push((h, at.clone()));
         }
     }
     let swaps = match keep {
-        Some(keep) => log_media::media(body, keep, &known).ok()?,
+        Some(keep) => log_media::media(body, keep, known.iter().map(|(_, at)| at.clone())).ok()?,
         None => Vec::new(),
     };
-    let text = (!swaps.is_empty()).then(|| log_media::swapped(body, &swaps));
-    move_past(&mut elements, &swaps);
-    let split = split(text.as_deref().unwrap_or(body), elements);
-    Some(Cut { text, split })
+    if swaps.is_empty() {
+        return Some(Cut {
+            text: None,
+            split: split(body, elements, known),
+        });
+    }
+    // With the log's words for media in them, other elements are long enough for a part.
+    let text = log_media::swapped(body, &swaps);
+    move_past(&mut known, &swaps);
+    let split =
+        history(&text, keys, MIN_PART_BYTES).and_then(|elements| split(&text, elements, known));
+    Some(Cut {
+        text: Some(text),
+        split,
+    })
 }
 
-// Where the elements are once `swaps` are made; none of them is in an element already hashed.
-fn move_past(elements: &mut [(Range<usize>, Option<Hash>)], swaps: &[Swap]) {
+// Where the parts are once `swaps` are made; none of the swaps is in one of them.
+fn move_past(known: &mut [(Hash, Range<usize>)], swaps: &[Swap]) {
     let (mut cut, mut added) = (0, 0);
     let mut rest = swaps.iter().peekable();
     let mut moved = |at: usize| {
@@ -195,7 +249,7 @@ fn move_past(elements: &mut [(Range<usize>, Option<Hash>)], swaps: &[Swap]) {
         }
         at + added - cut
     };
-    for (at, _) in elements {
+    for (_, at) in known {
         *at = moved(at.start)..moved(at.end);
     }
 }
@@ -204,40 +258,33 @@ fn is_json(text: &str) -> bool {
     serde_json::from_str::<IgnoredAny>(text).is_ok()
 }
 
-fn split(body: &str, elements: Vec<(Range<usize>, Option<Hash>)>) -> Option<Split> {
-    if body.len() < MIN_PART_BYTES || parts::mentions_placeholders(body) {
+fn split(
+    body: &str,
+    elements: Vec<Range<usize>>,
+    known: Vec<(Hash, Range<usize>)>,
+) -> Option<Split> {
+    if elements.is_empty() || parts::mentions_placeholders(body) {
         return None;
     }
-    let mut placeholders = 0;
-    let mut skeleton = String::with_capacity(body.len() / 4);
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    let mut from = 0;
-    for (cut, hashed) in elements {
-        if cut.len() < MIN_PART_BYTES {
-            continue;
-        }
-        let part = body.get(cut.clone())?;
-        let h = match hashed {
-            Some(h) => h,
-            None if is_json(part) => hash(part),
-            None => return None,
+    let mut known = known.into_iter().peekable();
+    let mut cuts = Vec::with_capacity(elements.len());
+    for at in elements {
+        let hash = match known.next_if(|(_, known)| *known == at) {
+            Some((hash, _)) => hash,
+            None => {
+                let part = body.get(at.clone())?;
+                if !is_json(part) {
+                    return None;
+                }
+                hash(part)
+            }
         };
-        placeholders += 1;
-        skeleton.push_str(body.get(from..cut.start)?);
-        skeleton.push_str(&parts::placeholder(&h));
-        from = cut.end;
-        if seen.insert(h) {
-            out.push((h, cut));
-        }
+        cuts.push((hash, at));
     }
-    skeleton.push_str(body.get(from..)?);
+    let split = Split(cuts);
     // The body is JSON when it is with a placeholder in place of each part, which is itself.
-    (placeholders > 0 && is_json(&skeleton)).then_some(Split {
-        skeleton,
-        placeholders,
-        parts: out,
-    })
+    let whole = is_json(&split.skeleton(body)?.text);
+    whole.then_some(split)
 }
 
 // Where the values under `keys` are in a JSON object, an array's elements one by one, leaving out
@@ -407,19 +454,20 @@ mod tests {
     }
 
     // A body the log keeps as it is.
-    fn kept(body: &str, keys: &[&str]) -> Option<Split> {
-        read(Bytes::from(body.to_owned()), keys, None).split
+    fn kept(body: &str, keys: &[&str]) -> Option<Skeleton> {
+        let split = read(Bytes::from(body.to_owned()), keys, None).split?;
+        Some(split.skeleton(body).unwrap())
     }
 
-    fn round_trip(body: &str, dialect: DialectId) -> Split {
+    fn round_trip(body: &str, dialect: DialectId) -> Skeleton {
         let s = kept(body, history_keys(dialect)).unwrap();
         let parts: HashMap<Hash, String> = s
             .parts
             .iter()
             .map(|(h, at)| (*h, body[at.clone()].to_owned()))
             .collect();
-        assert_eq!(parts::splice(&s.skeleton, &parts), body);
-        assert_eq!(parts::hashes(&s.skeleton).len(), s.placeholders as usize);
+        assert_eq!(parts::splice(&s.text, &parts), body);
+        assert_eq!(parts::hashes(&s.text).len(), s.placeholders as usize);
         s
     }
 
@@ -441,10 +489,10 @@ mod tests {
         let s = round_trip(&anthropic, DialectId::AnthropicMessages);
         assert_eq!(s.placeholders, 3, "system, one long message, one tool");
         assert!(
-            s.skeleton.contains(r#"{"role":"user","content":"hi"}"#),
+            s.text.contains(r#"{"role":"user","content":"hi"}"#),
             "short ones stay"
         );
-        assert!(s.skeleton.contains(&big), "metadata isn't history");
+        assert!(s.text.contains(&big), "metadata isn't history");
         assert_eq!(s.parts.len(), 3);
 
         let chat = format!(
@@ -681,13 +729,13 @@ mod tests {
 
     // The same, read from the start each time: media left out first, then one look at whether the
     // rest is JSON, then its history.
-    fn plainly(body: &str, keys: &[&str], keep: &mut Keep) -> (String, Option<Split>) {
+    fn plainly(body: &str, keys: &[&str], keep: &mut Keep) -> (String, Option<Skeleton>) {
         let text = log_media::into_text(log_media::shared_body(Bytes::from(body.to_owned()), keep));
         let split = plain_split(&text, keys);
         (text, split)
     }
 
-    fn plain_split(text: &str, keys: &[&str]) -> Option<Split> {
+    fn plain_split(text: &str, keys: &[&str]) -> Option<Skeleton> {
         let cuts = Some(text)
             .filter(|t| t.len() >= MIN_PART_BYTES && !parts::mentions_placeholders(t))
             .filter(|t| serde_json::from_str::<IgnoredAny>(t).is_ok())
@@ -706,8 +754,8 @@ mod tests {
                 }
             }
             skeleton += &text[from..];
-            Split {
-                skeleton,
+            Skeleton {
+                text: skeleton,
                 placeholders: u32::try_from(cuts.len()).unwrap(),
                 parts: distinct,
             }
@@ -717,7 +765,9 @@ mod tests {
     // The first reading knows no part, the second all it can.
     fn reads_as_plainly(body: &str, keys: &[&str]) {
         let before = ReadBefore::new(256);
-        for keep in [Keep::nothing(), Keep::media()] {
+        // Too little for the second file, for the first, for any.
+        let some = [40_000, 1_300, 1].map(Keep::up_to);
+        for keep in [Keep::nothing(), Keep::media()].into_iter().chain(some) {
             let mut left = keep;
             let (text, split) = plainly(body, keys, &mut left);
             for turn in ["first", "next"] {
@@ -725,7 +775,8 @@ mod tests {
                 let body = Bytes::from(body.to_owned());
                 let read = read_with(body.clone(), keys, Some(&mut ours), &before);
                 assert_eq!(read.text, text, "{turn}");
-                assert_eq!(read.split, split, "{turn}: {body:.200?}");
+                let cut = read.split.map(|split| split.skeleton(&text).unwrap());
+                assert_eq!(cut, split, "{turn}: {body:.200?}");
                 assert_eq!(ours, left, "{turn}");
             }
         }
@@ -872,22 +923,65 @@ mod tests {
     }
 
     #[test]
+    fn a_known_part_is_searched_where_what_is_around_it_makes_it_media() {
+        // Base64 that starts like no file is one only in an object that holds files.
+        let part = format!(r#"{{"data":"{}"}}"#, "Zm9vYmFyMTIz".repeat(140));
+        let nested = format!(
+            r#"{{"text":"{}","a":{}1{}}}"#,
+            long(600),
+            "[".repeat(122),
+            "]".repeat(122)
+        );
+        let before = ReadBefore::new(256);
+        for part in [&part, &nested] {
+            let body = format!(r#"{{"messages":[{part}]}}"#);
+            cut(&body, &KEYS, Some(&mut Keep::nothing()), &before).unwrap();
+            assert_eq!(before.plain(&hash(part)), Some(true));
+        }
+        for around in ["source", "audio", "inlineData"] {
+            // Where the history starts and where the search is differ once a body is no JSON.
+            let body = format!(r#"{{"{around}":x[1,"messages":[{part}]}}"#);
+            let (text, _) = plainly(&body, &KEYS, &mut Keep::nothing());
+            assert!(!text.contains("Zm9v"), "{text}");
+            let read = read_with(body.into(), &KEYS, Some(&mut Keep::nothing()), &before);
+            assert_eq!(read.text, text);
+        }
+        for open in [3, 10] {
+            let body = format!(r#"{{"a":x{}1,"messages":[{nested}]}}"#, "[".repeat(open));
+            let (text, _) = plainly(&body, &KEYS, &mut Keep::nothing());
+            let read = read_with(body.into(), &KEYS, Some(&mut Keep::nothing()), &before);
+            assert_eq!(read.text, text, "{open}");
+        }
+    }
+
+    // A few kilobytes of gzip hold millions of these, and nothing has checked the body yet.
+    #[test]
+    fn a_history_of_countless_short_elements_is_not_listed() {
+        for element in ["", "0", "{}"] {
+            let body = format!(r#"{{"messages":[{}]}}"#, vec![element; 100_000].join(","));
+            assert_eq!(history(&body, &KEYS, MIN_PART_BYTES).unwrap().capacity(), 0);
+            reads_as_plainly(&body, &KEYS);
+        }
+    }
+
+    #[test]
     fn a_known_part_is_neither_searched_nor_checked_again() {
         let before = ReadBefore::new(256);
         let part = format!(r#"{{"role":"user","content":"{}"}}"#, long(600));
         let body = format!(r#"{{"messages":[{part}]}}"#);
-        assert!(!before.contains(&hash(&part)));
+        assert_eq!(before.plain(&hash(&part)), None);
         let first = cut(&body, &KEYS, Some(&mut Keep::nothing()), &before).unwrap();
         assert!(first.text.is_none());
-        assert!(before.contains(&hash(&part)));
+        assert_eq!(before.plain(&hash(&part)), Some(true));
         // Marked by hand, a part that is no JSON shows that it isn't looked at.
         let broken = format!(r#"{{"role":tru,"content":"{}"}}"#, long(600));
         let body = format!(r#"{{"messages":[{broken}]}}"#);
         let read = |b: &ReadBefore| cut(&body, &KEYS, Some(&mut Keep::nothing()), b).unwrap();
         assert_eq!(read(&before).split, None);
-        before.insert(&hash(&broken));
+        assert_eq!(before.plain(&hash(&broken)), Some(false));
+        before.remember(&hash(&broken), true);
         assert!(read(&before).split.is_some());
-        assert!(!before.contains(&[0; 16]), "an empty slot is no part");
+        assert_eq!(before.plain(&[0; 16]), None, "an empty slot is no part");
     }
 
     #[test]

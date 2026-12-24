@@ -497,6 +497,25 @@ mod tests {
         crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new())
     }
 
+    // The parts found while the request was decoded are places in the text before it was masked.
+    #[tokio::test]
+    async fn a_masked_body_is_cut_into_parts_again() {
+        use crate::services::log_parts::{self, Cuts};
+        let body = format!(
+            r#"{{"messages":[{{"content":"{ADA} {}"}}]}}"#,
+            "x".repeat(600)
+        );
+        let read = log_parts::read(body.into(), &["messages"], None);
+        assert!(read.split.is_some());
+        let mut o = outcome();
+        o.request_body = Some(read.text);
+        o.request_cuts = read.split.into();
+        let o = logged(o).await;
+        assert!(matches!(o.request_cuts, Cuts::Unread));
+        let kept = o.request_body.unwrap();
+        assert!(kept.starts_with(br#"{"messages":[{"content":"[EMAIL_1] x"#));
+    }
+
     #[tokio::test]
     async fn the_log_masks_a_value_wherever_a_reply_repeats_it() {
         let mut reply = Response::new(
