@@ -550,6 +550,7 @@ const HEADER_TIMEOUT: Duration = Duration::from_millis(300);
 fn connections(header_read_timeout: Duration, max: usize) -> kaeso_server::serve::Connections {
     kaeso_server::serve::Connections {
         header_read_timeout,
+        idle_timeout: header_read_timeout,
         max,
         metered: true,
     }
@@ -567,6 +568,13 @@ async fn serving_at_most(
     header_read_timeout: Duration,
     max: usize,
 ) -> (std::net::SocketAddr, CancellationToken) {
+    serving_with(router, connections(header_read_timeout, max)).await
+}
+
+async fn serving_with(
+    router: Router,
+    connections: kaeso_server::serve::Connections,
+) -> (std::net::SocketAddr, CancellationToken) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let shutdown = CancellationToken::new();
@@ -575,7 +583,7 @@ async fn serving_at_most(
         router,
         shutdown.clone(),
         Duration::from_secs(1),
-        connections(header_read_timeout, max),
+        connections,
         CancellationToken::new(),
     ));
     (addr, shutdown)
@@ -740,6 +748,38 @@ async fn a_client_that_stalls_in_the_http2_preface_is_disconnected() {
     let (received, waited) = until_closed(&mut stalled).await;
     assert!(received.is_empty(), "{received:?}");
     assert!(waited >= HEADER_TIMEOUT, "{waited:?}");
+    shutdown.cancel();
+}
+
+#[tokio::test]
+async fn an_idle_connection_outlasts_the_header_timeout_while_the_gateway_has_room() {
+    let router = Router::new().route("/", get(|| async { "hi" }));
+    let idle_timeout = HEADER_TIMEOUT * 10;
+    let with_room_for = |max| kaeso_server::serve::Connections {
+        idle_timeout,
+        ..connections(HEADER_TIMEOUT, max)
+    };
+
+    let (addr, shutdown) = serving_with(router.clone(), with_room_for(4)).await;
+    let mut reused = TcpStream::connect(addr).await.unwrap();
+    assert!(answer_to(&mut reused).await.contains("200 OK"));
+    tokio::time::sleep(HEADER_TIMEOUT * 2).await;
+    assert!(answer_to(&mut reused).await.contains("200 OK"));
+    let (_, waited) = until_closed(&mut reused).await;
+    assert!(waited >= idle_timeout, "{waited:?}");
+    let mut silent = TcpStream::connect(addr).await.unwrap();
+    let (_, waited) = until_closed(&mut silent).await;
+    assert!(waited < idle_timeout, "no request yet: {waited:?}");
+    shutdown.cancel();
+
+    let (addr, shutdown) = serving_with(router, with_room_for(1)).await;
+    let mut only = TcpStream::connect(addr).await.unwrap();
+    assert!(answer_to(&mut only).await.contains("200 OK"));
+    let (_, waited) = until_closed(&mut only).await;
+    assert!(
+        (HEADER_TIMEOUT..idle_timeout).contains(&waited),
+        "{waited:?}"
+    );
     shutdown.cancel();
 }
 

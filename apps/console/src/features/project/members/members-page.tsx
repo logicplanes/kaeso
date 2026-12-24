@@ -23,7 +23,9 @@ import { useProjectRights } from "~/auth/rights";
 import { useProjectGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
+import { phoneLines } from "~/kaeso/two-lines";
 import { useEdited } from "~/kaeso/unsaved";
+import { usePhone } from "~/shell/use-phone";
 import { compareNames } from "~/format/collate";
 import { common } from "~/i18n/common";
 import { partyText } from "~/kaeso/party";
@@ -32,6 +34,7 @@ import { patchSearch, type SearchPatch } from "~/search";
 export type MembersSearch = { member?: string; role?: string; add?: boolean };
 
 export function MembersPage({ org, project, search }: { org: string; project: string; search: MembersSearch }) {
+  const phone = usePhone();
   const navigate = useNavigate();
   const session = useSession();
   const rights = useProjectRights(org, project);
@@ -60,7 +63,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
   const items = shown.map((m: ProjectMemberView) => ({
     id: m.user.id,
     textValue: m.user.name,
-    title: partyText({ name: m.user.name, you: m.user.id === session.user.id }),
+    title: phoneLines(phone, partyText({ name: m.user.name, you: m.user.id === session.user.id })),
     subtitle: m.user.email ?? undefined,
     leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={32} decorative />,
     meta: (

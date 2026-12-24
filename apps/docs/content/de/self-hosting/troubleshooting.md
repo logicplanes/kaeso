@@ -136,7 +136,7 @@ Konsole und Platform API antworten 503 mit „Kaeso erreicht seine Datenbank ger
 1. Führen Sie `docker compose ps postgres` und `docker compose logs postgres` aus.
 2. Beheben Sie die Ursache. Meist ist es eine volle Festplatte oder ein geändertes Passwort.
 
-Anfragen funktionieren wieder, sobald die Datenbank zurück ist, ohne Neustart. Dieselbe 503 gibt die Platform API, wenn eine Anfrage Valkey oder ClickHouse braucht und sie nicht erreicht.
+Anfragen funktionieren wieder, sobald die Datenbank zurück ist, ohne Neustart. Auf Kubernetes kann ein Gateway, das während eines langen Ausfalls gestartet ist, bis zu fünf Minuten auf seinen nächsten Versuch warten; `kubectl --namespace kaeso rollout restart deployment/kaeso-gateway` erspart das. Dieselbe 503 gibt die Platform API, wenn eine Anfrage Valkey oder ClickHouse braucht und sie nicht erreicht.
 
 Steht im Log des Gateways, dass der Server `takes no writes`, erreicht `KAESO_POSTGRES_URL` einen Standby, wie eine Weile nach einem Failover. Anfragen funktionieren wieder, sobald diese Adresse den Primary erreicht ([Mehrere Gateways](scaling.md#bei-einem-postgresql-failover)).
 
