@@ -16,6 +16,7 @@ import {
 import { notifications } from "~/test/fixtures/org";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { writeLast } from "./last";
 import { queryClient } from "~/query";
 import { setViewAs } from "~/auth/view-as";
 import { atFixtureTime } from "~/test/clock";
@@ -205,15 +206,17 @@ describe("the sidebar in an organization", () => {
     expect(within(nav).getByRole("link", { name: "Checkout assistant" })).toBeInTheDocument();
   });
 
-  it("lists the first of very many projects and a way to all of them, so Administration stays near", async () => {
+  it("lists the projects opened last of very many and a way to all of them, so Administration stays near", async () => {
     signedIn({ projects: Array.from({ length: 1200 }, (_, i) => project({ id: `proj_${i}`, name: `Team ${9999 - i}` })) });
+    writeLast({ org: ORG, project: "proj_499" });
+    writeLast({ org: "org_globex", project: "proj_elsewhere" });
+    writeLast({ org: ORG, project: "proj_1099" });
     await renderApp(`/orgs/${ORG}`);
     const group = await projectsGroup();
     expect(await within(group).findByRole("link", { name: "All 1,200 projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
     const shown = within(group).getAllByRole("link", { name: /^Team/ });
-    expect(shown).toHaveLength(10);
-    expect(shown[0]).toHaveTextContent("Team 8800");
-    expect(window.localStorage.getItem("kaeso:sidebar-projects")).toBe("11");
+    expect(shown.map((p) => p.textContent)).toEqual(["TTeam 8900", "TTeam 9500", "TTeam 8800", "TTeam 8801", "TTeam 8802"]);
+    expect(window.localStorage.getItem("kaeso:sidebar-projects")).toBe("6");
   });
 
   it("holds the rows the projects took last time while they load, so nothing below them moves", async () => {

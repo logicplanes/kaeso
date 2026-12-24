@@ -4,11 +4,12 @@ import { useLocation } from "@tanstack/react-router";
 import { Sidebar, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
+import type { ProjectView } from "~/api/generated/types";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { useMemberships, useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { readStored, writeStored } from "~/storage";
-import { PROJECT_ROWS_KEY, readLast } from "./last";
+import { PROJECT_ROWS_KEY, readLast, readRecentProjects } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
 import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, placePath, projectPath } from "./pages";
@@ -153,9 +154,15 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   );
 }
 
-// More projects than fit beside the pages: the first ones and a way to all of them, so Administration stays in the window.
+// More projects than fit beside the pages: the ones opened last and a way to all of them, so Administration stays in the window.
 const PROJECTS_AT_MOST = 20;
-const PROJECTS_SHOWN = 10;
+const PROJECTS_SHOWN = 5;
+
+function recentFirst(projects: ProjectView[]): ProjectView[] {
+  const recent = readRecentProjects();
+  const place = (p: ProjectView) => (recent.includes(p.id) ? recent.indexOf(p.id) : recent.length);
+  return [...projects].sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name));
+}
 
 function lastProjectRows(): number {
   const rows = Number(readStored(PROJECT_ROWS_KEY) ?? Number.NaN);
@@ -166,7 +173,7 @@ function Projects({ org }: { org: string }) {
   const projects = useQuery(orgProjectsQuery(org));
   const viewAs = useViewAs();
   const all = projects.data ?? [];
-  const list = all.length > PROJECTS_AT_MOST ? [...all].sort((a, b) => a.name.localeCompare(b.name)).slice(0, PROJECTS_SHOWN) : all;
+  const list = all.length > PROJECTS_AT_MOST ? recentFirst(all).slice(0, PROJECTS_SHOWN) : all;
   const rows = list.length + (list.length < all.length ? 1 : 0);
   // The rows there were last time are held while the projects load, or what stands under them jumps.
   const [known] = useState(lastProjectRows);
