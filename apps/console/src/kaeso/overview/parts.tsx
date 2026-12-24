@@ -9,7 +9,7 @@ import { dayLabel, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
 import type { Overview } from "./data";
-import { change, METRICS, PREVIOUS, type Dimension, type MetricId } from "./metrics";
+import { change, formatShare, METRICS, PREVIOUS, type Dimension, type MetricId } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 export const hourLabel = utcTimeFormat({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -155,7 +155,7 @@ export function rank(
       id: r.key,
       label: entityLabel(o, dim, r),
       value: m.formatRank(m.rank(r), o.money),
-      secondary: metric === "errors" ? formatPercent(r.errors / r.requests) : formatPercent(m.rank(r) / total, 0),
+      secondary: metric === "errors" ? formatPercent(r.errors / r.requests) : formatShare(m.rank(r) / total),
       ...moved(r),
       share: m.rank(r) / total,
     })),

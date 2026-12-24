@@ -13,7 +13,7 @@ import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, 
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
-import { cacheHit, change, type Dimension } from "./metrics";
+import { cacheHit, change, formatShare, type Dimension } from "./metrics";
 import { logsRange } from "./parts";
 import { keyLogFilter } from "~/features/project/sources/names";
 
@@ -57,6 +57,8 @@ function RankCell({
   items,
   busy,
   loading,
+  failed,
+  onRetry,
   empty = t("kaeso.overview.nothing", "Nothing in this period"),
   note,
   wide,
@@ -66,6 +68,9 @@ function RankCell({
   items: RankItem[];
   busy: boolean;
   loading?: boolean;
+  /** The rows couldn't load, which isn't the same as there being none. */
+  failed: boolean;
+  onRetry: () => void;
   empty?: string;
   note?: string | undefined;
   wide?: boolean;
@@ -73,7 +78,16 @@ function RankCell({
 }) {
   return (
     <DashboardCell className={wide ? "col-span-full" : "@dashboard-2:col-span-1"} title={title}>
-      <RankList aria-label={title} items={items} loading={busy || !!loading} rows={TOP} empty={empty} {...(onOpen ? { onOpen } : {})} />
+      <RankList
+        aria-label={title}
+        items={items}
+        loading={busy || !!loading}
+        rows={TOP}
+        empty={empty}
+        error={failed}
+        onRetry={onRetry}
+        {...(onOpen ? { onOpen } : {})}
+      />
       {note && (
         <CellInset>
           <Text as="p" variant="caption" tone="tertiary" className="mt-12">
@@ -194,7 +208,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       .filter((e) => value(e) > 0)
       .sort((a, b) => value(b) - value(a))
       .slice(0, TOP)
-      .map((e) => ({ id: e.key, label: label(e), value: format(e), secondary: formatPercent(value(e) / (all || 1), 0), share: value(e) / (all || 1) }));
+      .map((e) => ({ id: e.key, label: label(e), value: format(e), secondary: formatShare(value(e) / (all || 1)), share: value(e) / (all || 1) }));
   const failing = entities
     .filter((e) => e.requests >= MIN_REQUESTS && e.errors > 0)
     .sort((a, b) => b.errors / b.requests - a.errors / a.requests)
@@ -208,7 +222,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     }));
   const loading = now.isPending || o.namesLoading;
 
-  const cellProps = { busy: loading, onOpen: open };
+  const cellProps = { busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
 
   const heads = {
     requests: t("common.requests", "Requests"),
@@ -253,12 +267,9 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           ),
         ]
       : []),
-    col.custom(
-      { id: "share", header: heads.share, size: fit(heads.share, [], 84), priority: 3 },
-      (e: Entity) => e.requests / total,
-      (v: number) => formatPercent(v, 0),
-      { align: "end" },
-    ),
+    col.custom({ id: "share", header: heads.share, size: fit(heads.share, [], 84), priority: 3 }, (e: Entity) => e.requests / total, formatShare, {
+      align: "end",
+    }),
     col.custom(
       {
         id: "rate",
@@ -380,6 +391,8 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
             title={t("kaeso.analytics.movers", "Changed the most, {compare}", { compare: o.compare })}
             items={movers}
             loading={prev.isPending}
+            failed={now.isError || prev.isError}
+            onRetry={() => void (now.isError ? now : prev).refetch()}
             empty={t("kaeso.analytics.noneMoved", "Nothing changed")}
           />
         )}

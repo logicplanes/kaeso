@@ -176,7 +176,7 @@ export function HomeMetrics({
           loading={loading}
           value={metric}
           onValueChange={(v) => setMetric(v as HomeMetric)}
-          items={ids.map((id) => ({ id, ...amounts[id] }))}
+          items={ids.map((id) => ({ id, ...amounts[id], ...(now.isLoadingError ? { value: "—", detail: undefined } : {}) }))}
         />
         <DashboardCell className="col-span-full" title={t("kaeso.home.perDay", "{metric} per day", { metric: m.label() })} href={link(metric)}>
           <CellInset grow>
@@ -225,7 +225,7 @@ export function HomeMetrics({
             href={link("cost")}
           >
             <Readout
-              value={money.period(spent)}
+              value={month.isLoadingError ? "—" : money.period(spent)}
               {...(ahead ? { detail: t("project.home.onPace", "On pace for {amount}", { amount: money.period(ahead.projected.toFixed(2)) }) } : {})}
               loading={month.isPending}
             />

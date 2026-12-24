@@ -818,10 +818,40 @@ describe("the analytics views", () => {
     let fail = true;
     on("GET", USAGE, () => (fail ? apiError(500, "api_error", "ClickHouse is down.") : { data: [usageRow({ key: "openai/gpt-5.4-mini", requests: 7 })] }));
     const { user } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    // The table and each ranking says so: "No failed requests" would be a claim nobody checked.
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(5));
+    for (const claim of ["Nothing in this period", "No failed requests", "Nothing changed"]) expect(screen.queryByText(claim)).not.toBeInTheDocument();
+    fail = false;
+    await user.click(within(cell(/^Changed the most/)).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("row", { name: /gpt-5\.4-mini/ })).toBeInTheDocument();
+  });
+
+  it("doesn't say nothing changed when only the period before couldn't load", async () => {
+    signedIn();
+    projectData();
+    let fail = true;
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
+      query.get("from") === "2026-10-01"
+        ? { data: [usageRow({ key: "openai/gpt-5.4-mini", requests: 7 })] }
+        : fail
+          ? apiError(500, "api_error", "ClickHouse is down.")
+          : { data: [usageRow({ key: "openai/gpt-5.4-mini", requests: 2 })] },
+    );
+    const { user } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
     const retry = await screen.findByRole("button", { name: "Try again" });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByRole("row", { name: /gpt-5\.4-mini/ })).toBeInTheDocument();
+    await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent("+5"));
+  });
+
+  it("calls a share under half a percent less than one, not none", async () => {
+    signedIn();
+    projectData();
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 999 }), usageRow({ key: "openai/gpt-5", requests: 1 })] });
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    const shares = await screen.findByRole("list", { name: "Share of requests" });
+    await waitFor(() => expect(within(shares).getAllByRole("listitem")[1]).toHaveTextContent(/gpt-5<1%1$/));
+    expect(within(screen.getByRole("grid", { name: "Models in the period" })).getAllByRole("row")[2]).toHaveTextContent("<1%");
   });
 
   it("splits an organization's cost by project on its own view, naming a project that's gone by its id", async () => {
@@ -859,9 +889,22 @@ describe("the analytics views", () => {
 
     const failed = await waitFor(() => cell("Failed requests"));
     expect(await within(failed).findByText("Couldn't load this chart")).toBeInTheDocument();
+    expect(failed).toHaveTextContent(/^Failed requests—/);
     fail = false;
     await user.click(within(failed).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(failed).toHaveTextContent("10% of requests"));
+  });
+
+  it("shows a dash, not zero, for figures that couldn't load", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", USAGE, () => apiError(500, "api_error", "ClickHouse is down."));
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    await renderApp(projectPath(`analytics/efficiency?${PERIOD}`));
+    await waitFor(() => expect(cell("Cost")).toHaveTextContent(/^Cost—/));
+    expect(cell("Tokens per request")).toHaveTextContent(/^Tokens per request—/);
+    expect(cell("Cache hit")).not.toHaveTextContent("input tokens from cache");
   });
 
   it("says when a project's view doesn't exist", async () => {

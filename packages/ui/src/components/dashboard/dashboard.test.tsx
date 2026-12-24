@@ -238,6 +238,17 @@ describe("RankList", () => {
     fireEvent.click(rows[1]!);
     expect(open).toHaveBeenCalledWith("b");
   });
+  it("keeps a row's plate under the ring of the row the keyboard is on", () => {
+    render(<RankList aria-label="Models by requests" items={items} onOpen={() => {}} />);
+    const [row] = screen.getAllByRole("button");
+    expect(row).toHaveClass("isolate", "focus-ring-inset");
+    expect(row!.querySelector(".width-motion")!.parentElement).toHaveClass("-z-1");
+  });
+  it("draws no plate for a row with nothing, and still a sliver for one with almost nothing", () => {
+    render(<RankList aria-label="Projects" items={[...items, { id: "c", label: "Rare", share: 0.0001 }, { id: "d", label: "Quiet", value: "0", share: 0 }]} />);
+    const plates = [...screen.getByRole("list", { name: "Projects" }).querySelectorAll<HTMLElement>(".width-motion")];
+    expect(plates.map((p) => p.style.width).slice(2)).toEqual(["1%", "0%"]);
+  });
   it("grows rows that open something to 44px on a touch screen, and their loading shape with them", () => {
     const { rerender } = render(<RankList aria-label="Latest requests" items={items} onOpen={() => {}} />);
     for (const row of screen.getAllByRole("button")) expect(row).toHaveClass("h-36", "coarse:h-44");

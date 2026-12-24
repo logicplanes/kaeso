@@ -195,6 +195,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     prevDays: prevRowsByIndex,
     prevRows: compare && previous.data && prevRows.some((r) => r.requests > 0) ? prevRows : undefined,
     now: totals(rows),
+    /** The period's rows couldn't load: its figures are unknown, not zero. */
+    lost: daily.isLoadingError,
     toolsTab: (servers?.length ?? 0) > 0 || totals(rows).toolCalls > 0,
     loading: daily.isPending || (!!compare && previous.isLoading),
     refreshing: [daily, previous, byFirst, bySecond, byThird].some((q) => q.isPlaceholderData),
