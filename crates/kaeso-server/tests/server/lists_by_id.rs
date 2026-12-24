@@ -182,7 +182,13 @@ async fn an_organizations_service_accounts_are_named_only_where_the_caller_may_s
         .with_key(Method::GET, &all, None, agent.access_token())
         .await;
     assert_eq!(ids(&r), sorted([]), "an agent without the right");
-    let allowed = clients::agent_with(&app, &owner.cookie, &org, &["service_accounts.view"]).await;
+    let allowed = clients::agent_with(
+        &app,
+        &owner.cookie,
+        &org,
+        &["project.view", "service_accounts.view"],
+    )
+    .await;
     let r = app
         .with_key(Method::GET, &all, None, allowed.access_token())
         .await;
@@ -424,8 +430,8 @@ async fn keys_are_found_by_a_part_of_their_name_or_of_what_they_show() {
             .await
             .expect_status(StatusCode::CREATED);
         keys.push((
-            made.body["key"]["id"].as_str().unwrap().to_owned(),
-            made.body["key"]["redacted"].as_str().unwrap().to_owned(),
+            made.body["id"].as_str().unwrap().to_owned(),
+            made.body["redacted"].as_str().unwrap().to_owned(),
             made.body["secret"].as_str().unwrap().to_owned(),
         ));
     }
@@ -456,10 +462,10 @@ async fn keys_are_found_by_a_part_of_their_name_or_of_what_they_show() {
         );
     }
     let elsewhere = common::create_project(&app, &owner.org_id, &owner.cookie, "Next door").await;
-    let path = format!("/orgs/{}/projects/{elsewhere}/keys", owner.org_id);
+    let next_door = format!("/orgs/{}/projects/{elsewhere}/keys", owner.org_id);
     made(
         &app,
-        &path,
+        &next_door,
         json!({ "name": "checkout next door" }),
         &owner.cookie,
     )
