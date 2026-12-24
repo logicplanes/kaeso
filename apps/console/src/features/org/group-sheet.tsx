@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -149,7 +149,7 @@ interface EditProps {
 }
 
 function useReportEdited(edited: boolean, onEdited: (edited: boolean) => void) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     onEdited(edited);
     return () => onEdited(false);
   }, [edited, onEdited]);
