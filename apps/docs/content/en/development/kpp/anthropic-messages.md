@@ -260,7 +260,7 @@ Schema `ErrorResponse`. Decode errors, for requests and provider bodies alike, n
 | 402 | `billing_error` | `Billing` | `Billing` |
 | 403 | `permission_error` | `PermissionDenied` | `PermissionDenied` |
 | 404 | `not_found_error` | `NotFound` | `NotFound` |
-| 409 | `conflict_error` | `InvalidRequest` (status 409 kept) | none |
+| 409 | `conflict_error` | `InvalidRequest` (status 409 kept) | An error of the gateway's own with status 409, one without an `origin` |
 | 413 | `request_too_large` | `RequestTooLarge` | `RequestTooLarge` |
 | 429 | `rate_limit_error` | `RateLimited` | `RateLimited` |
 | 500 | `api_error` | `ProviderError` | `ProviderError` (a 5xx status is kept), unknown kinds |

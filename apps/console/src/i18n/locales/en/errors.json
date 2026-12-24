@@ -16,6 +16,7 @@
   "errors.accountSignedOut": "The {product} account of this project's provider key is signed out; sign in again.",
   "errors.accountUnreachable": "{product} can't be reached right now; try again shortly.",
   "errors.accountUnverified": "The answer from {product} could not be verified; start again.",
+  "errors.actorId": "`actor` must be the id of a user, an API key or a platform key.",
   "errors.adaptiveThinking": "Adaptive thinking applies only to Anthropic models.",
   "errors.addressInUse": "Another account uses this address.",
   "errors.addressInUseNow": "Another account uses this address now.",

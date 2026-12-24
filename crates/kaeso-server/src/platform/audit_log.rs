@@ -2,7 +2,9 @@ use axum::body::Body as HttpBody;
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use futures::stream::{self, StreamExt};
-use kaeso_core::id::{AgentId, AuditEventId, OrgId, ProjectId, RequestId, UserId};
+use kaeso_core::id::{
+    AgentId, ApiKeyId, AuditEventId, IdError, OrgId, OrgPlatformKeyId, ProjectId, RequestId, UserId,
+};
 use kaeso_store::pg::audit::{self, Event, Filter};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -111,8 +113,8 @@ impl AuditEventView {
         e.after = mask_address(&action, e.after);
         let actor_id = e.actor_id.map(|id| match e.actor_kind.as_str() {
             "user" | "agent" => UserId::from_uuid(id).to_string(),
-            "api_key" => kaeso_core::id::ApiKeyId::from_uuid(id).to_string(),
-            "org_platform_key" => kaeso_core::id::OrgPlatformKeyId::from_uuid(id).to_string(),
+            "api_key" => ApiKeyId::from_uuid(id).to_string(),
+            "org_platform_key" => OrgPlatformKeyId::from_uuid(id).to_string(),
             _ => id.to_string(),
         });
         AuditEventView {
@@ -141,11 +143,30 @@ impl AuditEventView {
     }
 }
 
+fn actor_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Uuid>, D::Error> {
+    let id = String::deserialize(d)?;
+    match id.split_once('_') {
+        Some(("key", _)) => id.parse::<ApiKeyId>().map(|id| id.uuid()),
+        Some(("opk", _)) => id.parse::<OrgPlatformKeyId>().map(|id| id.uuid()),
+        _ => id.parse::<UserId>().map(|id| id.uuid()),
+    }
+    .map(Some)
+    .map_err(|e| match e {
+        IdError::WrongPrefix { .. } => {
+            serde::de::Error::custom("expected the id of a user, an API key or a platform key")
+        }
+        IdError::Malformed => serde::de::Error::custom(e),
+    })
+}
+
 #[derive(Debug, Default, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct AuditFilter {
-    #[doc = "Only events by this user (`usr_…`)."]
-    pub actor: Option<UserId>,
+    #[doc = "Only events by this user (`usr_…`), API key (`key_…`) or platform key\n\
+        (`opk_…`)."]
+    #[serde(default, deserialize_with = "actor_id")]
+    #[param(value_type = Option<String>, example = "usr_01k7a3f8m2xq4v9c5r6t8w0yz1")]
+    pub actor: Option<Uuid>,
     #[doc = "Only actions starting with this, e.g. `project.` or `member.remove`."]
     #[serde(default, deserialize_with = "crate::platform::params::text")]
     pub action: Option<String>,
@@ -170,7 +191,7 @@ pub struct AuditFilter {
 impl AuditFilter {
     fn store(&self) -> Filter<'_> {
         Filter {
-            actor_id: self.actor.map(|a| a.uuid()),
+            actor_id: self.actor,
             action_prefix: self.action.as_deref(),
             target_id: self.target.as_deref(),
             project_id: self.project.map(|p| p.uuid()),

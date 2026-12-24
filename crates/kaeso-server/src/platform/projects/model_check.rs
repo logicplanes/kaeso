@@ -22,6 +22,7 @@ use crate::services::availability::{self, Listings, Probe};
 use crate::services::catalogue as service;
 use crate::services::credentials::{self, ResolveError};
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 const AT_ONCE: usize = 8;
 
@@ -153,7 +154,7 @@ async fn check_one(
         Probe::Served => found(Availability::Available),
         Probe::Unserved => found(Availability::Unavailable),
         Probe::Inconclusive(e) => {
-            tracing::info!(provider = eff.provider.id(), model = %eff.model_id, error = %e.message, "a model check was inconclusive");
+            tracing::info!(provider = eff.provider.id(), model = %eff.model_id, error = %Said(&e.message), "a model check was inconclusive");
             Ok(Some(Err(failure(
                 row,
                 name,
@@ -161,7 +162,7 @@ async fn check_one(
             ))))
         }
         Probe::Failed(e) => {
-            tracing::info!(provider = eff.provider.id(), model = %eff.model_id, kind = e.kind.as_str(), error = %e.message, "a model check failed");
+            tracing::info!(provider = eff.provider.id(), model = %eff.model_id, kind = e.kind.as_str(), error = %Said(&e.message), "a model check failed");
             let reason = match e.kind {
                 ErrorKind::Authentication | ErrorKind::PermissionDenied | ErrorKind::Billing => {
                     CheckFailureReason::KeyRefused

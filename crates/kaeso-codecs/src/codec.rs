@@ -815,7 +815,16 @@ pub fn should_retry(err: &KppError, status: u16) -> Option<bool> {
     }
 }
 
-pub(crate) fn push_should_retry(encoded: &mut EncodedError, err: &KppError) {
+/// Whether an error is a gateway's own conflict with what it is doing or keeps: no kind says so,
+/// and clients retry one by its status, 409.
+pub(crate) fn is_own_conflict(err: &KppError) -> bool {
+    err.origin.is_none() && err.status == Some(409)
+}
+
+pub(crate) fn finish_error(encoded: &mut EncodedError, err: &KppError) {
+    if is_own_conflict(err) {
+        encoded.status = 409;
+    }
     if encoded.headers.get(SHOULD_RETRY_HEADER).is_some() {
         return;
     }

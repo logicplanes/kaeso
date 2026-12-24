@@ -6,6 +6,7 @@ use utoipa::ToSchema;
 
 use crate::config::{Config, InstalledWith};
 use crate::state::AppState;
+use crate::telemetry::shown;
 use kaeso_store::StoreError;
 use kaeso_store::pg::usage_report::{self as store, Row};
 
@@ -352,7 +353,7 @@ pub async fn send_if_due(state: &AppState) -> Result<Sent, StoreError> {
     match outcome {
         Ok(()) => {
             store::record(&state.pg, at, Ok(&body), None).await?;
-            tracing::info!(destination = %url, "sent the anonymous usage report");
+            tracing::info!(destination = shown(&url), "sent the anonymous usage report");
             Ok(Sent::Sent)
         }
         Err((message, wait)) => {
@@ -409,11 +410,11 @@ pub async fn announce(state: &AppState) {
     };
     match (stopped_by(&state.config), destination(&state.config)) {
         (None, Some(url)) if consented(&state.config, &row) => tracing::info!(
-            destination = %url,
+            destination = shown(&url),
             "Kaeso sends an anonymous usage report once a day, without any id: the version, update channel, how it runs, CPU architecture, the replica count and yesterday's model requests as a range; never names, addresses or content. Turn it off with KAESO_USAGE_REPORT=off or under Instance › Updates in the console"
         ),
         (None, Some(url)) if notice(&state.config, &row) => tracing::info!(
-            destination = %url,
+            destination = shown(&url),
             "The anonymous usage report is off. It would tell Kaeso's maintainers once a day, without any id, the version, update channel, how Kaeso runs, CPU architecture, the replica count and yesterday's model requests as a range. An instance admin turns it on under Instance › Updates in the console, or set KAESO_USAGE_REPORT=on"
         ),
         _ => tracing::debug!("the anonymous usage report is off"),

@@ -14,6 +14,7 @@ use secrecy::SecretString;
 use url::Url;
 
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 const MAX_LISTING_PAGES: usize = 50;
 
@@ -218,7 +219,7 @@ impl Prober<'_> {
         query: &ModelsQuery,
     ) -> Result<(u16, HeaderList, Bytes), Failure> {
         let request = dispatch::encode_models_request(dialect, query).map_err(|e| {
-            tracing::warn!(error = %e.message, "cannot ask a server for its model listing");
+            tracing::warn!(error = %Said(&e.message), "cannot ask a server for its model listing");
             Failure::Unreadable
         })?;
         self.send(auth, Outgoing::from(request)).await

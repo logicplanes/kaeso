@@ -36,6 +36,7 @@ use super::message_batches::{Chunks, Lines};
 use super::pipeline;
 use crate::http::client_ip::ClientIp;
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 // Errors answer in OpenAI's shape, which every endpoint here belongs to.
 const D: DialectId = DialectId::OpenAiChat;
@@ -107,6 +108,7 @@ pub(super) fn replaced() -> KppError {
         409,
         "The provider key this file or batch lives under was replaced, so Kaeso can't reach it.",
     )
+    .with_retry(kaeso_kpp::Retry::Futile)
 }
 
 fn json_answer(status: StatusCode, body: Result<Value, KppError>) -> Response {
@@ -2045,7 +2047,7 @@ pub(crate) async fn settle_open(
             Err(e) => {
                 failed += 1;
                 let e = pipeline::without_key_fragments(e);
-                tracing::warn!(error = %e.message, "cannot ask the provider about a batch");
+                tracing::warn!(error = %Said(&e.message), "cannot ask the provider about a batch");
             }
         }
     }

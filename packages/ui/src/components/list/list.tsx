@@ -769,7 +769,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             <span
               className={cn(
                 "flex items-center gap-6 row-gives:min-w-0",
-                item.actions && "transition-control group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+                item.actions && "transition-control group-hover/row:opacity-0 group-focus-within/row:opacity-0 row-menu-open:opacity-0",
                 off && "opacity-50",
               )}
             >
@@ -778,7 +778,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             {item.actions && (
               <span
                 className={cn(
-                  "flex items-center gap-2 opacity-0 transition-control group-hover/row:opacity-100 group-focus-within/row:opacity-100 coarse:opacity-100",
+                  "flex items-center gap-2 opacity-0 transition-control group-hover/row:opacity-100 group-focus-within/row:opacity-100 row-menu-open:opacity-100 coarse:opacity-100",
                   item.meta && "absolute inset-y-0 right-0 coarse:static",
                 )}
               >

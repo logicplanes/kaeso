@@ -69,6 +69,62 @@ describe("organization analytics", () => {
     expect(within(table).getAllByRole("row")[1]).toHaveTextContent("$2.00");
   });
 
+  it("ranks the projects by the metric chosen, and opens one from the ranking", async () => {
+    signedIn();
+    usage({
+      project: wrap([
+        usageRow(PROJECT, { requests: 30, cost: "2.00", converted_cost: "2.00" }),
+        usageRow(OTHER_PROJECT, { requests: 10, cost: "6.00", converted_cost: "6.00" }),
+      ]),
+      member: wrap([usageRow("user:usr_gone", { requests: 4 })]),
+    });
+    const { user, router } = await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}`);
+    const items = async (name: string) => within(await screen.findByRole("list", { name })).findAllByRole("listitem");
+    await waitFor(async () => expect((await items("Requests by project"))[0]).toHaveTextContent(/Checkout assistant.*75%.*30$/));
+    await user.click(screen.getByRole("tab", { name: "Cost" }));
+    expect((await items("Cost by project"))[1]).toHaveTextContent(/Checkout assistant.*25%.*\$2\.00$/);
+
+    await user.click(screen.getByRole("radio", { name: "By member" }));
+    await user.click(screen.getByRole("tab", { name: "Requests" }));
+    const members = await items("Requests by member");
+    expect(members[0]).toHaveTextContent("Former member");
+    expect(within(members[0] as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "By project" }));
+    const [first] = await items("Requests by project");
+    await user.click(within(first as HTMLElement).getByRole("button"));
+    await waitFor(() => expect(router.state.location.pathname).toContain(`/projects/${PROJECT}`));
+  });
+
+  it("opens at the address's metric, names who and what paid beside their marks, and tries a failed ranking again", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", page([member({ user: { id: "usr_grace", name: "Grace Hopper", avatar_url: "/avatars/grace" } })]));
+    on("GET", "orgs/:org/credentials", page([credential({ id: "pcr_live", name: "Live key" })]));
+    let failing = true;
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+      if (query.get("group_by") === "billed_to")
+        return failing ? apiError(500, "internal_error", "Try again later.") : wrap([usageRow("pcr_live", { cost: "2.00", converted_cost: "2.00" })]);
+      return wrap(query.get("group_by") === "member" ? [usageRow("user:usr_grace", { cost: "3.00", converted_cost: "3.00" })] : []);
+    });
+    const { user } = await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&by=member&metric=cost`);
+    await waitFor(() => expect(screen.getByRole("list", { name: "Cost by member" })).toHaveTextContent("Grace Hopper"));
+    await waitFor(() => expect(screen.getByRole("list", { name: "Cost by member" }).querySelector("img")).toHaveAttribute("src", "/avatars/grace"));
+
+    await user.click(screen.getByRole("radio", { name: "By key that paid" }));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(2));
+    failing = false;
+    await user.click(screen.getAllByRole("button", { name: "Try again" })[0] as HTMLElement);
+    await waitFor(() => expect(screen.getByRole("list", { name: "Cost by key that paid" })).toHaveTextContent("Live key"));
+  });
+
+  it("falls back to requests when the address asks for a cost the person can't see", async () => {
+    withRights(ALL_ORG_RIGHTS.filter((r) => r !== "costs.org.view"));
+    usage({ project: wrap([usageRow(PROJECT, { requests: 30 })]) });
+    await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&metric=cost`);
+    expect(await screen.findByRole("list", { name: "Requests by project" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Cost" })).not.toBeInTheDocument();
+  });
+
   it("keeps requests on a 360px phone beside a cost with a second line, and opens a project from anywhere on its row", async () => {
     onPhone(312);
     signedIn();
@@ -85,6 +141,16 @@ describe("organization analytics", () => {
     expect(within(table).getAllByRole("row")[1]).toHaveTextContent("+1 unknown");
     await user.click(within(within(table).getAllByRole("row")[1] as HTMLElement).getAllByRole("gridcell")[1] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}`));
+  });
+
+  it("stays where it is when the row of a project that's gone is clicked, and gives a row without requests no error rate", async () => {
+    onPhone();
+    signedIn();
+    usage({ project: wrap([usageRow("prj_gone", { requests: 0, errors: 0 })]) });
+    const { user, router } = await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}`);
+    const table = await breakdown();
+    await user.click(await within(table).findByText("prj_gone"));
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/analytics/breakdown`);
   });
 
   it("groups from a menu on a phone and puts a service account's project under its name", async () => {

@@ -260,7 +260,7 @@ Schema `ErrorResponse`. Dekodierfehler, bei Anfragen wie bei Antworten von Anbie
 | 402 | `billing_error` | `Billing` | `Billing` |
 | 403 | `permission_error` | `PermissionDenied` | `PermissionDenied` |
 | 404 | `not_found_error` | `NotFound` | `NotFound` |
-| 409 | `conflict_error` | `InvalidRequest` (Status 409 bleibt erhalten) | keine |
+| 409 | `conflict_error` | `InvalidRequest` (Status 409 bleibt erhalten) | Ein eigener Fehler des Gateways mit Status 409, also einer ohne `origin` |
 | 413 | `request_too_large` | `RequestTooLarge` | `RequestTooLarge` |
 | 429 | `rate_limit_error` | `RateLimited` | `RateLimited` |
 | 500 | `api_error` | `ProviderError` | `ProviderError` (ein 5xx-Status bleibt erhalten), unbekannte Arten |

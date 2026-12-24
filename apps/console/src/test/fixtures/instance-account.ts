@@ -76,6 +76,7 @@ export function system(overrides: Partial<SystemView> = {}): SystemView {
       last_attempt_at: NOW,
       last_error: null,
     },
+    settings_to_check: [],
     ...overrides,
   };
 }

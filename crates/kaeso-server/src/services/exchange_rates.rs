@@ -10,6 +10,7 @@ use time::Date;
 use url::Url;
 
 use crate::state::AppState;
+use crate::telemetry::{shown, unsent};
 
 pub const DAILY: &str = "eurofxref-daily.xml";
 pub const HISTORY: &str = "eurofxref-hist-90d.xml";
@@ -142,6 +143,7 @@ pub async fn sync(state: &AppState) -> Result<crate::jobs::Ran, StoreError> {
 
 async fn fetch(base: &Url, file: &str) -> Result<String, String> {
     let url = base.join(file).map_err(|e| e.to_string())?;
+    let address = shown(&url);
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .connect_timeout(Duration::from_secs(10))
@@ -149,26 +151,26 @@ async fn fetch(base: &Url, file: &str) -> Result<String, String> {
         .user_agent(concat!("kaeso-gateway/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| e.to_string())?;
-    let mut resp = client.get(url.clone()).send().await.map_err(|e| {
-        let mut message = e.to_string();
-        let mut cause = std::error::Error::source(&e);
-        while let Some(c) = cause {
-            message = format!("{message}: {c}");
-            cause = c.source();
-        }
-        message
-    })?;
+    let mut resp = client
+        .get(url.clone())
+        .send()
+        .await
+        .map_err(|e| format!("{address}: {}", unsent(e)))?;
     if !resp.status().is_success() {
-        return Err(format!("{url} answered {}", resp.status()));
+        return Err(format!("{address} answered {}", resp.status()));
     }
     let mut bytes = Vec::new();
-    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| format!("{address}: {}", unsent(e)))?
+    {
         if bytes.len() + chunk.len() > MAX_FILE {
-            return Err(format!("{url} sent more than 1 MiB"));
+            return Err(format!("{address} sent more than 1 MiB"));
         }
         bytes.extend_from_slice(&chunk);
     }
-    String::from_utf8(bytes).map_err(|_| format!("{url} sent no text"))
+    String::from_utf8(bytes).map_err(|_| format!("{address} sent no text"))
 }
 
 pub fn known(state: &AppState, code: &str) -> bool {

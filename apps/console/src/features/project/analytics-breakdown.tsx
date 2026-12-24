@@ -18,6 +18,9 @@ import { GroupBy } from "~/kaeso/group-by";
 import { useRequestLogs } from "~/auth/session";
 import { keyLabel, serviceAccountName, usePartyName, usePartyNamesLoading } from "./keys/party";
 import type { AnalyticsSearch } from "~/kaeso/overview/views";
+import { BreakdownLead, breakdownMetrics } from "~/kaeso/overview/breakdown-lead";
+import type { Overview } from "~/kaeso/overview/data";
+import type { MetricId } from "~/kaeso/overview/metrics";
 import { useProjectRights } from "~/auth/rights";
 import { clientLabel } from "~/format/clients";
 import { t } from "~/i18n";
@@ -66,6 +69,8 @@ const fit = (header: string, values: string[], min: number) => columnWidth(heade
 const NOTABLE_ERROR_RATE = 0.05;
 
 export function Breakdown({
+  o,
+  initial,
   org,
   project,
   from,
@@ -82,6 +87,9 @@ export function Breakdown({
   onRetry,
   onByChange,
 }: {
+  o: Overview;
+  /** The metric the address names. */
+  initial?: MetricId | undefined;
   org: string;
   project: string;
   /** The period's first and last UTC day, which the rows count and their requests are found in. */
@@ -104,6 +112,8 @@ export function Breakdown({
   const navigate = useNavigate();
   const logs = useRequestLogs() && rights.has("logs.metadata.view");
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [picked, setMetric] = useState<MetricId>(initial ?? "requests");
+  const metric = breakdownMetrics(o).includes(picked) ? picked : "requests";
   const providers = useProviders(org);
   const money = useOrgMoney(org);
   const phone = usePhone();
@@ -124,7 +134,8 @@ export function Breakdown({
       (by === "key" && (keys.isLoading || modelTokens.isLoading || sources.loading)) ||
       (by === "source" && sources.loading) ||
       (by === "member" && partiesLoading));
-  const sorted = waiting ? [] : by === "day" ? [...rows].sort((a, b) => b.key.localeCompare(a.key)) : [...rows].sort((a, b) => b.requests - a.requests);
+  const ranked = waiting ? [] : [...rows].sort((a, b) => b.requests - a.requests);
+  const sorted = by === "day" ? [...ranked].sort((a, b) => b.key.localeCompare(a.key)) : sortUsage(ranked, [{ id: metric, desc: true }]);
   const shown = sortUsage(sorted, sorting);
   const memberOf = (key: string) => {
     const [kind, id = ""] = key.split(":");
@@ -144,7 +155,7 @@ export function Breakdown({
   };
   // The request log for what a row counts, in the period's UTC days; none for what the log
   // can't filter by, such as a route that wasn't recorded.
-  const logHref = (r: UsageRow): string | undefined => {
+  const logHref = (r: UsageRow, failed = false): string | undefined => {
     const period = { from, to };
     const filter = ((): Record<string, string> | undefined => {
       if (by === "day") return { from: r.key < from ? from : r.key, to: lastDay(r.key, granularity) > to ? to : lastDay(r.key, granularity) };
@@ -166,7 +177,9 @@ export function Breakdown({
       const m = memberOf(r.key);
       return { ...period, member: `${m.sa ? "sa" : "user"}:${m.id}` };
     })();
-    return filter && `/orgs/${org}/projects/${project}/logs?${new URLSearchParams(filter).toString()}`;
+    return (
+      filter && `/orgs/${org}/projects/${project}/logs?${new URLSearchParams({ ...filter, utc: "true", ...(failed ? { failed: "true" } : {}) }).toString()}`
+    );
   };
   const label = (r: UsageRow) => {
     if (by === "day") return <Text tabular>{bucketLabel(r.key, granularity, withYear)}</Text>;
@@ -221,6 +234,17 @@ export function Breakdown({
     const sa = kind === "service_account";
     const name = partyName({ kind: sa ? "service_account" : "user", id });
     return <Text truncate>{sa ? serviceAccountName(name) : name}</Text>;
+  };
+  // One line, as the ranking's rows are; the table under it has room for a second.
+  const rankLabel = (r: UsageRow) => {
+    if (by === "model") return label(r);
+    const provider = by === "route" ? r.key.split(":")[2] : undefined;
+    return (
+      <>
+        {provider && <ProviderBadge provider={provider} name={providers.name(provider)} size="sm" />}
+        <span className="min-w-0 truncate">{by === "route" ? routeFormats(r.key) : labelText(r)}</span>
+      </>
+    );
   };
   const header =
     by === "day"
@@ -349,49 +373,58 @@ export function Breakdown({
       ),
     );
   return (
-    <Section
-      title={t("project.overview.breakdown", "Breakdown")}
-      description={
-        showCost
-          ? t("project.overview.breakdownWithCost", "Requests, errors, tokens, cache hits and cost in the period")
-          : t("project.overview.breakdownHint", "Requests, errors, tokens and cache hits in the period")
-      }
-      actions={
-        <span className="flex max-w-full min-w-0 flex-wrap items-center gap-8">
-          <GroupBy
-            label={t("project.overview.groupBy", "Group by")}
-            value={by}
-            onChange={onByChange}
-            options={byOptions(granularity, clients, rights.has("sources.view"))}
-          />
+    <>
+      <div className="mb-12 flex min-w-0">
+        <GroupBy
+          label={t("project.overview.groupBy", "Group by")}
+          value={by}
+          onChange={onByChange}
+          options={byOptions(granularity, clients, rights.has("sources.view"))}
+        />
+      </div>
+      <BreakdownLead
+        o={o}
+        by={by}
+        metric={metric}
+        onMetric={setMetric}
+        rows={{ data: ranked, label: rankLabel, href: logs ? logHref : undefined, loading: waiting, failed, onRetry }}
+      />
+      <Section
+        title={t("project.overview.breakdown", "Breakdown")}
+        description={
+          showCost
+            ? t("project.overview.breakdownWithCost", "Requests, errors, tokens, cache hits and cost in the period")
+            : t("project.overview.breakdownHint", "Requests, errors, tokens and cache hits in the period")
+        }
+        actions={
           <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={shown.length === 0} onClick={download}>
             {t("project.overview.downloadCsv", "Download CSV")}
           </Button>
-        </span>
-      }
-    >
-      <DataTable
-        aria-label={t("project.overview.usageBreakdown", "Usage breakdown")}
-        data={shown}
-        columns={columns}
-        getRowId={(r) => r.key}
-        sorting={sorting}
-        onSortingChange={setSorting}
-        manualSorting
-        {...(logs
-          ? {
-              onRowClick: (r: UsageRow) => {
-                const href = logHref(r);
-                if (href) void navigate({ href });
-              },
-            }
-          : {})}
-        loading={waiting}
-        error={failed}
-        onRetry={onRetry}
-        empty={<Empty size="compact" title={t("project.overview.noRequests", "No requests in this period")} />}
-      />
-    </Section>
+        }
+      >
+        <DataTable
+          aria-label={t("project.overview.usageBreakdown", "Usage breakdown")}
+          data={shown}
+          columns={columns}
+          getRowId={(r) => r.key}
+          sorting={sorting}
+          onSortingChange={setSorting}
+          manualSorting
+          {...(logs
+            ? {
+                onRowClick: (r: UsageRow) => {
+                  const href = logHref(r);
+                  if (href) void navigate({ href });
+                },
+              }
+            : {})}
+          loading={waiting}
+          error={failed}
+          onRetry={onRetry}
+          empty={<Empty size="compact" title={t("project.overview.noRequests", "No requests in this period")} />}
+        />
+      </Section>
+    </>
   );
 }
 
@@ -432,12 +465,16 @@ const SHORT_DIALECTS: Record<string, string> = {
 };
 const shortDialectLabel = (d: string) => SHORT_DIALECTS[d] ?? d;
 
+function routeFormats(route: string): string {
+  const [ingress = "", egress = ""] = route.split(":");
+  if (!ingress) return t("project.overview.routeNotRecorded", "Route not recorded");
+  return egress ? `${shortDialectLabel(ingress)} → ${shortDialectLabel(egress)}` : shortDialectLabel(ingress);
+}
+
 // A route as text, for the download: its formats and provider, or that it wasn't recorded.
 function routeText(route: string, providerName: (id: string) => string): string {
-  const [ingress = "", egress = "", provider = ""] = route.split(":");
-  if (!ingress) return t("project.overview.routeNotRecorded", "Route not recorded");
-  const formats = egress ? `${shortDialectLabel(ingress)} → ${shortDialectLabel(egress)}` : shortDialectLabel(ingress);
-  return provider ? `${formats} (${providerName(provider)})` : formats;
+  const [ingress, , provider = ""] = route.split(":");
+  return ingress && provider ? `${routeFormats(route)} (${providerName(provider)})` : routeFormats(route);
 }
 
 function RouteLabel({ route, providerName }: { route: string; providerName: (id: string) => string }) {

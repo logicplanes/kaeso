@@ -269,6 +269,15 @@ gateway:
 
 迁移 Job 会先运行一次，除非该升级启动了内置数据存储（[只内置部分数据存储](#只内置部分数据存储)）；它成功后，网关才会滚动更新到新版本，迁移失败的升级不会改变任何内容。如果某个版本的说明要求手动步骤，或者是新的主版本，它还可能要求迁移期间不运行任何旧网关：此时请在升级前用 `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` 把网关缩到 0。控制台的**更新**页面会说明某个版本是否有此要求（[升级](../upgrades.md)）。
 
+### 回到较旧的版本
+
+如果后续版本已经迁移了数据库，仅靠 `helm rollback` 无法恢复较旧的版本：它的网关会拒绝启动。请先恢复备份：
+
+1. 用 `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` 把网关缩减到 0。
+2. [把 PostgreSQL 恢复](../backups.md#恢复-postgresql)到空数据库中；如果较新的版本迁移过 ClickHouse，也要[重置 ClickHouse](../backups.md#重置-clickhouse)。对于自带的数据存储，省略 `docker compose stop gateway`，其余命令用 `kubectl --namespace kaeso exec -i statefulset/kaeso-postgres --` 代替 `docker compose exec -T postgres` 来运行，`clickhouse` 和 `valkey` 同理。
+3. 用较旧的版本作为 `--version`，运行上面的 `helm upgrade` 命令。
+4. 如果网关仍为 0（例如启用自动扩缩时），请重新扩容。
+
 ## 卸载
 
 `helm uninstall kaeso --namespace kaeso` 会移除工作负载。它会保留存有主密钥的 Secret `<release>-generated` 以及内置数据存储的卷，因此在该命名空间中再次安装时能找到两者。

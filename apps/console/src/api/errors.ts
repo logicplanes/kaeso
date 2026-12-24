@@ -62,10 +62,5 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
 export const networkError = () => new ApiError({ type: "network", status: 0, message: t("common.unreachable", "Can't reach the gateway; try again.") });
 
 export async function translateGatewayMessage(message: string): Promise<string> {
-  if (locale() === "en") return message;
-  try {
-    return (await import("./gateway-errors")).translateMessage(message);
-  } catch {
-    return message;
-  }
+  return locale() === "en" ? message : (await import("~/i18n/translated")).gatewayMessage(message);
 }

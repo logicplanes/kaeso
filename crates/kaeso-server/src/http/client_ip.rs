@@ -1,6 +1,7 @@
 use std::net::{IpAddr, SocketAddr};
 
 use axum::extract::{ConnectInfo, FromRequestParts};
+use axum::http::HeaderMap;
 use axum::http::request::Parts;
 use ipnet::IpNet;
 
@@ -20,49 +21,63 @@ impl FromRequestParts<AppState> for ClientIp {
             .extensions
             .get::<ConnectInfo<SocketAddr>>()
             .map(|c| c.0.ip());
-        let forwarded = parts
-            .headers
-            .get_all("x-forwarded-for")
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-            .collect::<Vec<_>>()
-            .join(",");
-        Ok(ClientIp(resolve(
-            peer,
-            &forwarded,
-            &state.config.trusted_proxies,
-        )))
+        Ok(ClientIp(of(state, peer, &parts.headers)))
     }
+}
+
+/// The caller's address: the peer's, or what the trusted proxies say in `X-Forwarded-For`.
+pub fn of(state: &AppState, peer: Option<IpAddr>, headers: &HeaderMap) -> Option<IpAddr> {
+    let forwarded = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .collect::<Vec<_>>()
+        .join(",");
+    let seen = walk(peer, &forwarded, &state.config.trusted_proxies)?;
+    if seen.passes_on {
+        state.note_proxy(seen.client);
+    }
+    Some(seen.client)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Seen {
+    client: IpAddr,
+    /// Whether the client says in turn whom it asks for, as a proxy that isn't trusted does.
+    passes_on: bool,
 }
 
 // A dual-stack listener reports an IPv4 peer as ::ffff:a.b.c.d, which no IPv4 network of the
 // trusted proxies contains and which would count apart from the same client's other requests.
-pub fn resolve(peer: Option<IpAddr>, forwarded: &str, trusted: &[IpNet]) -> Option<IpAddr> {
+fn walk(peer: Option<IpAddr>, forwarded: &str, trusted: &[IpNet]) -> Option<Seen> {
     let is_trusted = |ip: &IpAddr| trusted.iter().any(|n| n.contains(ip));
-    let peer = peer?.to_canonical();
-    if !is_trusted(&peer) {
-        return Some(peer);
-    }
-    let mut client = peer;
-    for hop in forwarded
+    let mut hops = forwarded
         .rsplit(',')
         .map(str::trim)
-        .filter(|h| !h.is_empty())
-    {
-        let Ok(ip) = hop.parse::<IpAddr>().map(|ip| ip.to_canonical()) else {
-            break;
+        .filter(|h| !h.is_empty());
+    let mut client = peer?.to_canonical();
+    while is_trusted(&client) {
+        let Some(Ok(ip)) = hops.next().map(str::parse::<IpAddr>) else {
+            return Some(Seen {
+                client,
+                passes_on: false,
+            });
         };
-        client = ip;
-        if !is_trusted(&ip) {
-            break;
-        }
+        client = ip.to_canonical();
     }
-    Some(client)
+    Some(Seen {
+        client,
+        passes_on: hops.next().is_some(),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn resolve(peer: Option<IpAddr>, forwarded: &str, trusted: &[IpNet]) -> Option<IpAddr> {
+        walk(peer, forwarded, trusted).map(|seen| seen.client)
+    }
 
     fn nets() -> Vec<IpNet> {
         vec![
@@ -99,6 +114,24 @@ mod tests {
             ip("10.0.0.9")
         );
         assert_eq!(resolve(None, "1.2.3.4", &nets()), None);
+    }
+
+    #[test]
+    fn a_client_that_names_another_one_passes_requests_on() {
+        let passes_on = |peer: &str, forwarded: &str| {
+            walk(ip(peer), forwarded, &nets()).is_some_and(|seen| seen.passes_on)
+        };
+        assert!(passes_on("172.18.0.5", "198.51.100.7"), "the peer itself");
+        assert!(
+            passes_on("10.0.0.2", "198.51.100.7, 192.168.1.10"),
+            "a proxy behind a trusted one"
+        );
+        assert!(!passes_on("172.18.0.5", ""));
+        assert!(!passes_on("172.18.0.5", " , "));
+        assert!(!passes_on("10.0.0.2", "198.51.100.7"));
+        assert!(!passes_on("10.0.0.2", "198.51.100.7, 10.0.0.3"));
+        assert!(!passes_on("10.0.0.2", ""));
+        assert!(!passes_on("10.0.0.2", "198.51.100.7, unknown"));
     }
 
     #[test]
