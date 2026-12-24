@@ -317,6 +317,8 @@ export default defineConfig({
             { name: "gates", test: /[\\/]src[\\/](auth[\\/](route-gates|recent-sign-in-store)|shell[\\/](last|place)|api[\\/]queries[\\/]projects)\.ts$/ },
             // The browser sign-in and the app's bridge load together everywhere but on the Desktop page; split, they cost sign-in 0.2 kB.
             { name: "bridge", test: /[\\/]src[\\/](auth[\\/]app-sign-in|shell[\\/]desktop)\.ts$/ },
+            // The request logs' ranking shares the overviews' lists; split, they cost each overview 0.3 kB.
+            { name: "dashboard", test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+\.js$/ },
           ],
         },
       },

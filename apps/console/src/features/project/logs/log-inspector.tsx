@@ -389,9 +389,12 @@ const STATUS_OF_KIND: Record<string, readonly number[]> = {
 
 const restatesStatus = (kind: string, status: number) => !!STATUS_OF_KIND[kind]?.includes(status);
 
+// A phone leaves little room beside the labels, so a long value takes more lines there instead of losing its end.
+const WHOLE_ON_PHONE = "max-sm:whitespace-normal max-sm:wrap-anywhere";
+
 function Long({ children, mono }: { children: string; mono?: boolean }) {
   return (
-    <Text truncate mono={mono} variant={mono ? "small" : "body"}>
+    <Text truncate mono={mono} variant={mono ? "small" : "body"} className={WHOLE_ON_PHONE}>
       {children}
     </Text>
   );
@@ -400,9 +403,9 @@ function Long({ children, mono }: { children: string; mono?: boolean }) {
 function Named({ name, id }: { name: string; id: string }) {
   if (name === id) return <Long mono>{id}</Long>;
   return (
-    <span className="flex min-w-0 items-baseline gap-8">
-      <span className="shrink-0">{name}</span>
-      <Text mono variant="small" tone="secondary" truncate>
+    <span className="flex min-w-0 items-baseline gap-x-8 max-sm:flex-wrap">
+      <span className={`min-w-0 sm:shrink-0 ${WHOLE_ON_PHONE}`}>{name}</span>
+      <Text mono variant="small" tone="secondary" truncate className={`max-w-full ${WHOLE_ON_PHONE}`}>
         {id}
       </Text>
     </span>
@@ -415,8 +418,7 @@ function ClientSessionSection({ session: c, onFilter }: { session: LogClientSess
   return (
     <Section title={t("logs.inspector.session", "Session")} spacing="none">
       <KeyValue
-        layout="stacked"
-        className="-my-8 grid grid-cols-1 gap-x-32 sm:grid-cols-2"
+        className="-my-8"
         items={[
           {
             label: t("logs.filter.session", "Session"),
@@ -601,37 +603,31 @@ function Overview({
       )}
       {e.error_kind && (
         <Section title={t("logs.inspector.outcome", "Outcome")} spacing="none">
-          <div className="-my-8 flex flex-col">
-            <KeyValue
-              layout="stacked"
-              className="grid grid-cols-1 gap-x-32 sm:grid-cols-2"
-              items={[
-                {
-                  label: common.status(),
-                  value: (
-                    <Filtered label={t("logs.inspector.onlyStatus", "Show only requests with this status")} onFilter={only({ status: e.status })}>
-                      <StatusCode code={e.status} showText />
-                    </Filtered>
-                  ),
-                },
-                ...(restatesStatus(e.error_kind, e.status) ? [] : [{ label: t("logs.inspector.error", "Error"), value: errorKindLabel(e.error_kind) }]),
-              ]}
-            />
-            {message && (
-              <KeyValue
-                layout="stacked"
-                items={[
-                  {
-                    label: message.provider
-                      ? t("logs.inspector.messageFrom", "Message from {provider}", { provider: message.provider })
-                      : t("logs.inspector.message", "Message"),
-                    value: <CodeText text={message.text} />,
-                    wrap: true,
-                  },
-                ]}
-              />
-            )}
-          </div>
+          <KeyValue
+            className="-my-8"
+            items={[
+              {
+                label: common.status(),
+                value: (
+                  <Filtered label={t("logs.inspector.onlyStatus", "Show only requests with this status")} onFilter={only({ status: e.status })}>
+                    <StatusCode code={e.status} showText />
+                  </Filtered>
+                ),
+              },
+              ...(restatesStatus(e.error_kind, e.status) ? [] : [{ label: t("logs.inspector.error", "Error"), value: errorKindLabel(e.error_kind) }]),
+              ...(message
+                ? [
+                    {
+                      label: message.provider
+                        ? t("logs.inspector.messageFrom", "Message from {provider}", { provider: message.provider })
+                        : t("logs.inspector.message", "Message"),
+                      value: <CodeText text={message.text} />,
+                      wrap: true,
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </Section>
       )}
       <SummaryFacts
@@ -690,14 +686,13 @@ function Overview({
         <Section title={t("logs.inspector.timing", "Timing")} spacing="none">
           <div className="flex flex-col gap-16">
             {known(e.ttfb_ms) && known(e.duration_ms) && <RequestTimeline ttfbMs={e.ttfb_ms} totalMs={e.duration_ms} className="w-full" />}
-            {timing.length > 0 && <KeyValue layout="stacked" className="-my-8 grid grid-cols-2 gap-x-32" items={timing} />}
+            {timing.length > 0 && <KeyValue className="-my-8" items={timing} />}
           </div>
         </Section>
       )}
       <Section title={t("logs.inspector.route", "Route")} spacing="none">
         <KeyValue
-          layout="stacked"
-          className="-my-8 grid grid-cols-1 gap-x-32 sm:grid-cols-2"
+          className="-my-8"
           items={[
             {
               label: t("logs.inspector.format", "Format"),
@@ -877,8 +872,7 @@ function Overview({
       </Section>
       <Section title={t("logs.inspector.sentBy", "Sent by")} spacing="none">
         <KeyValue
-          layout="stacked"
-          className="-my-8 grid grid-cols-1 gap-x-32 sm:grid-cols-2"
+          className="-my-8"
           items={[
             {
               label: e.principal_kind === "service_account" ? t("logs.inspector.serviceAccount", "Service account") : t("logs.filter.member", "Member"),
@@ -1010,8 +1004,7 @@ function Overview({
       {e.guardrails.length > 0 && (
         <Section title={t("logs.inspector.guardrails", "Guardrails")} spacing="none">
           <KeyValue
-            layout="stacked"
-            className="-my-8 grid grid-cols-1 gap-x-32 sm:grid-cols-2"
+            className="-my-8"
             items={e.guardrails.map((g) => ({
               label: g.name,
               value: (
@@ -1051,8 +1044,7 @@ function Overview({
       {sp && (
         <Section title={t("logs.inspector.stream", "Stream")} spacing="none">
           <KeyValue
-            layout="stacked"
-            className="-my-8 grid grid-cols-2 gap-x-32 sm:grid-cols-4"
+            className="-my-8"
             items={[
               { label: t("logs.inspector.events", "Events"), value: formatNumber(sp.events) },
               { label: t("logs.inspector.bytesSent", "Bytes sent"), value: formatBytes(sp.bytes) },
@@ -1104,7 +1096,7 @@ function Overview({
                     }
               }
             />
-            {caching.length > 0 && <KeyValue layout="stacked" className="-my-8 grid grid-cols-1 gap-x-32 sm:grid-cols-2" items={caching} />}
+            {caching.length > 0 && <KeyValue className="-my-8" items={caching} />}
           </div>
         </Section>
       )}
@@ -1190,11 +1182,7 @@ function RequestTab({ e, Conversation, Decision }: { e: LogEntryView; Conversati
             )}
             {view.params.length > 0 && (
               <Section title={t("logs.inspector.parameters", "Parameters")} spacing="none">
-                <KeyValue
-                  layout="stacked"
-                  className="-my-8 grid grid-cols-2 gap-x-32 sm:grid-cols-3"
-                  items={view.params.map((p) => ({ label: p.label, value: <Long mono>{p.value}</Long> }))}
-                />
+                <KeyValue className="-my-8" items={view.params.map((p) => ({ label: p.label, value: <Long mono>{p.value}</Long> }))} />
               </Section>
             )}
           </>
