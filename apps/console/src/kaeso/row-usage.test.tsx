@@ -54,6 +54,25 @@ describe("what a key or a model did", () => {
     expect(requests("GET", USAGE).map((r) => r.query.get("group_by"))).not.toContain("day");
   });
 
+  it("names no figures for a model line, whose requests count for the model they went to", async () => {
+    signedIn();
+    projectData();
+    modelsApi({ models: [catalogueModel({ model_id: "claude-sonnet-latest", line_target: "claude-sonnet-4-5" })] });
+    answers("anthropic/claude-sonnet-4-5");
+    windowOf(1440);
+    const { unmount } = await renderApp(projectPath("models"));
+    const row = await screen.findByRole("gridcell", { name: /claude-sonnet-latest/ });
+    await waitFor(() => expect(row).toHaveTextContent("——"));
+    expect(row).not.toHaveTextContent("$0.00");
+    expect(requests("GET", USAGE).map((q) => q.query.get("model"))).not.toContain("anthropic/claude-sonnet-latest");
+    unmount();
+    queryClient.clear();
+
+    windowOf(390);
+    await renderApp(projectPath("models"));
+    expect(await screen.findByRole("gridcell", { name: /claude-sonnet-latest/ })).not.toHaveTextContent("in 30 days");
+  });
+
   it("leaves the cost out without the right to see it, and everything without the right to see usage", async () => {
     windowOf(1440);
     signedIn({ projectRights: without("costs.view") });

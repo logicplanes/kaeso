@@ -40,8 +40,23 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
       {costs && <span className="w-80 text-right">{t("kaeso.rowUsage.cost", "Cost, 30 d")}</span>}
     </>
   );
-  const cells = (id: string, name: string) => {
-    if (!shown || usage.isError) return null;
+  const cells = (id: string | null, name: string) => {
+    if (!shown || usage.isError || (phone && id === null)) return null;
+    if (id === null) {
+      return (
+        <>
+          <span className="w-96" />
+          <span className="flex w-96 justify-end">
+            <Text tone="tertiary">—</Text>
+          </span>
+          {costs && (
+            <span className="flex w-80 justify-end">
+              <Text tone="tertiary">—</Text>
+            </span>
+          )}
+        </>
+      );
+    }
     const row = usage.data?.find((r) => r.key === id);
     const cost = row ? <UsageCost row={row} money={money} /> : <Text tabular>{money.period("0")}</Text>;
     if (phone) {
