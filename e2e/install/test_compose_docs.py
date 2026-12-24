@@ -83,6 +83,15 @@ def test_caddy_and_the_updating_page_ask_crawlers_to_leave_their_own_answers_out
     assert '<meta name="robots" content="noindex, nofollow">' in page
 
 
+def test_the_model_apis_own_address_reaches_the_gateway_and_caddy():
+    unset, set_up = (config(values=values)["services"] for values in ({}, {"KAESO_API_URL": "https://llm.example.com", "KAESO_PUBLIC_URL_SERVES_API": "false"}))
+    for service in ("caddy-init", "caddy", "gateway"):
+        assert unset[service]["environment"]["KAESO_API_URL"] == "", service
+        assert set_up[service]["environment"]["KAESO_API_URL"] == "https://llm.example.com", f"a change of it starts {service} again"
+    assert unset["gateway"]["environment"]["KAESO_PUBLIC_URL_SERVES_API"] == "", "empty leaves it to the configuration file"
+    assert set_up["gateway"]["environment"]["KAESO_PUBLIC_URL_SERVES_API"] == "false"
+
+
 def test_caddy_reports_healthy_from_a_site_of_its_own_on_the_loopback_address():
     caddy = config()["services"]["caddy"]
     check = caddy["healthcheck"]["test"]

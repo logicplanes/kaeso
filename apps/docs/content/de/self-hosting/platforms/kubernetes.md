@@ -38,7 +38,7 @@ flowchart LR
 | Metrik-Service | Nur Port 9100, sodass kein Ingress und keine Route je die Metriken erreicht. Ein `ServiceMonitor` für den Prometheus Operator ist optional |
 | Konsolen-Deployment und -Service | Das Image `kaeso-console` auf Port 3000, schreibgeschützt, mit Arbeitsverzeichnissen für Caddy |
 | Migrations-Job | `kaeso-instance migrate` als Helm-Hook, bevor eine Installation oder ein Upgrade die Gateways erreicht, damit sie nie nebeneinander migrieren, oder danach, wenn sie ein mitgeliefertes PostgreSQL oder ClickHouse startet. Er wartet bis zu einer Minute auf den Start von jedem |
-| Ingress oder HTTPRoute | Die APIs zum Gateway und jeder andere Pfad zur Konsole, auf einem Host |
+| Ingress oder HTTPRoute | Die APIs zum Gateway und jeder andere Pfad zur Konsole, auf einem Host; mit `apiUrl` ein zweites für [den eigenen Hostnamen der Modell-API](../domains-and-tls.md#mit-dem-helm-chart) |
 | PodDisruptionBudgets, HorizontalPodAutoscaler | Höchstens ein Gateway und eine Konsole gleichzeitig nicht verfügbar; Gateways nach CPU zu skalieren ist optional |
 | Secret `<release>-generated` | Die Master-Keys, die das Chart erzeugt hat, und die Passwörter der mitgelieferten Datenspeicher |
 | Mitgelieferte Datenspeicher | Optional je ein StatefulSet für PostgreSQL, ClickHouse und Valkey, jeder für sich, mit den Images, die das Compose-Paket pinnt |

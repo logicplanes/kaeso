@@ -5,6 +5,13 @@
 # The URL people and apps use to reach Kaeso, such as https://kaeso.example.com. Required.
 publicUrl: ""
 
+# The URL apps use to reach the model API when it has a hostname of its own, such as
+# https://llm.example.com. The Ingress and the HTTPRoute then get a second object for that host,
+# which serves only /v1, /v1beta and /v2. publicUrl keeps serving the model API beside it until
+# publicUrlServesApi is false. https://docs.kaeso.app/self-hosting/domains-and-tls#separate-hostname-for-the-model-api
+apiUrl: ""
+publicUrlServesApi: true
+
 # Let search engines and AI crawlers index the console's sign-in page. Off, the gateway and the
 # console ask every crawler to keep the whole install out. Both read it, so set it here.
 # https://docs.kaeso.app/self-hosting/configuration#search-engines
@@ -178,6 +185,13 @@ ingress:
     certManager:
       issuer: ""
       kind: ClusterIssuer
+  # The Ingress of apiUrl's host, <release>-api. It takes the class, the timeouts and the issuer
+  # above, but none of the annotations: rules that keep people out of the console stay there.
+  api:
+    annotations: {}
+    tls:
+      # <release>-api-tls when empty.
+      secretName: ""
 
 # A Gateway API HTTPRoute, instead of or besides the Ingress.
 httpRoute:
@@ -188,6 +202,11 @@ httpRoute:
   # Such as { request: "0s" } where your implementation supports it, so streams aren't cut.
   timeouts: {}
   annotations: {}
+  # The HTTPRoute of apiUrl's host, <release>-api, with the timeouts above.
+  api:
+    # The parentRefs above when empty.
+    parentRefs: []
+    annotations: {}
 
 serviceAccount:
   create: true

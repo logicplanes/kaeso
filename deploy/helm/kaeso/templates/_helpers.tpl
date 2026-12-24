@@ -57,6 +57,39 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 {{- end -}}
 
+{{/*
+The model API's own hostname; empty without apiUrl, and when it names publicUrl's host, which the
+gateway takes as unset too.
+*/}}
+{{- define "kaeso.apiHost" -}}
+{{- if .Values.apiUrl -}}
+{{- $host := (urlParse .Values.apiUrl).hostname | lower -}}
+{{- if ne $host ((urlParse .Values.publicUrl).hostname | lower) -}}
+{{- $host -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* The annotations each Ingress of the chart gets whatever its host. */}}
+{{- define "kaeso.ingressAnnotations" -}}
+{{- if and .Values.ingress.tls.enabled .Values.ingress.tls.certManager.issuer }}
+{{- if eq .Values.ingress.tls.certManager.kind "Issuer" }}
+cert-manager.io/issuer: {{ .Values.ingress.tls.certManager.issuer | quote }}
+{{- else }}
+cert-manager.io/cluster-issuer: {{ .Values.ingress.tls.certManager.issuer | quote }}
+{{- end }}
+{{- end }}
+{{- if contains "nginx" .Values.ingress.className }}
+# Streams can be silent for minutes, and images and audio are large: ingress-nginx's
+# defaults of 60 seconds and 1 MiB would cut them.
+nginx.ingress.kubernetes.io/proxy-read-timeout: {{ .Values.ingress.streamTimeoutSeconds | quote }}
+nginx.ingress.kubernetes.io/proxy-send-timeout: {{ .Values.ingress.streamTimeoutSeconds | quote }}
+nginx.ingress.kubernetes.io/proxy-body-size: "64m"
+nginx.ingress.kubernetes.io/proxy-buffering: "off"
+nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+{{- end }}
+{{- end -}}
+
 {{/* The Secret that holds the chart's own credentials: master keys and the bundled stores'. */}}
 {{- define "kaeso.generatedSecret" -}}
 {{- printf "%s-generated" (include "kaeso.fullname" .) -}}
@@ -127,6 +160,18 @@ key: {{ $store.key }}
 {{- define "kaeso.gatewayEnv" -}}
 - name: KAESO_PUBLIC_URL
   value: {{ required "set publicUrl, such as https://kaeso.example.com" .Values.publicUrl | quote }}
+{{- $closed := eq (toString .Values.publicUrlServesApi) "false" }}
+{{- if and $closed (not (include "kaeso.apiHost" .)) }}
+{{- fail "set apiUrl, such as https://llm.example.com: publicUrlServesApi is false, so the model API needs a hostname of its own" }}
+{{- end }}
+{{- if .Values.apiUrl }}
+- name: KAESO_API_URL
+  value: {{ .Values.apiUrl | quote }}
+{{- if $closed }}
+- name: KAESO_PUBLIC_URL_SERVES_API
+  value: "false"
+{{- end }}
+{{- end }}
 - name: KAESO_UPDATES_INSTALLED_WITH
   value: helm
 - name: KAESO_LOG_FORMAT
@@ -137,6 +182,12 @@ key: {{ $store.key }}
 {{- range .Values.gateway.extraEnv }}{{ $extra = append $extra .name }}{{ end }}
 {{- if or (hasKey .Values.gateway.env "KAESO_SEARCH_ENGINES") (hasKey .Values.gateway.config "search_engines") (has "KAESO_SEARCH_ENGINES" $extra) }}
 {{- fail "set searchEngines instead: the console reads it too" }}
+{{- end }}
+{{- if or (hasKey .Values.gateway.env "KAESO_API_URL") (hasKey .Values.gateway.config "api_url") (has "KAESO_API_URL" $extra) }}
+{{- fail "set apiUrl instead: the Ingress and the HTTPRoute read it too" }}
+{{- end }}
+{{- if or (hasKey .Values.gateway.env "KAESO_PUBLIC_URL_SERVES_API") (hasKey .Values.gateway.config "public_url_serves_api") (has "KAESO_PUBLIC_URL_SERVES_API" $extra) }}
+{{- fail "set publicUrlServesApi instead: the chart checks it with apiUrl" }}
 {{- end }}
 - name: KAESO_SEARCH_ENGINES
   value: {{ .Values.searchEngines | quote }}
@@ -267,11 +318,18 @@ booleans, and arrays of plain values.
 {{- end -}}
 
 {{/*
+The paths of the model APIs, as prefixes: all that apiUrl's host serves.
+*/}}
+{{- define "kaeso.modelApiPaths" -}}
+{{- list "/v1" "/v1beta" "/v2" | toJson -}}
+{{- end -}}
+
+{{/*
 The paths the gateway answers, as prefixes: the model APIs, the Platform API, the MCP portal, the
 sign-in of agents and what sources report. Everything else is the console's.
 */}}
 {{- define "kaeso.gatewayPaths" -}}
-{{- list "/v1" "/v1beta" "/v2" "/platform" "/mcp" "/oauth" "/ingest" "/.well-known/oauth-authorization-server" "/.well-known/oauth-protected-resource" | toJson -}}
+{{- concat (include "kaeso.modelApiPaths" . | fromJsonArray) (list "/platform" "/mcp" "/oauth" "/ingest" "/.well-known/oauth-authorization-server" "/.well-known/oauth-protected-resource") | toJson -}}
 {{- end -}}
 
 {{/* A bundled store's StatefulSet volume claim. */}}
