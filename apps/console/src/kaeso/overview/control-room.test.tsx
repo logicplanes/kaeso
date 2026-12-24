@@ -884,7 +884,11 @@ describe("the analytics views", () => {
     expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14" });
   });
 
-  it("loads a view again after it failed", async () => {
+  it.each([
+    ["a ranking", () => cell("Share of requests")],
+    ["what changed the most", () => cell(/^Changed the most/)],
+    ["the table", () => screen.getByRole("grid", { name: "Models in the period" })],
+  ])("loads a view again from %s after it failed", async (_, place) => {
     signedIn();
     projectData();
     let fail = true;
@@ -894,7 +898,7 @@ describe("the analytics views", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(5));
     for (const claim of ["Nothing in this period", "No failed requests", "Nothing changed"]) expect(screen.queryByText(claim)).not.toBeInTheDocument();
     fail = false;
-    await user.click(within(cell(/^Changed the most/)).getByRole("button", { name: "Try again" }));
+    await user.click(within(place()).getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("row", { name: /gpt-5\.4-mini/ })).toBeInTheDocument();
   });
 
