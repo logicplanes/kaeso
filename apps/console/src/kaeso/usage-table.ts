@@ -3,6 +3,7 @@ import type { UsageRow } from "~/api/generated/types";
 import { USD, type Money } from "~/format/currency";
 import { t } from "~/i18n";
 import { totalTokens } from "./tokens";
+import { TWO_LINES } from "./two-lines";
 
 // The number each sortable usage column orders by; null for what isn't known, which sorts last.
 const SORT_VALUE: Record<string, (r: UsageRow) => number | null> = {
@@ -16,6 +17,9 @@ const SORT_VALUE: Record<string, (r: UsageRow) => number | null> = {
 
 /** Whether a usage table's column sorts: the numeric ones. */
 export const sortsUsage = (id: string): boolean => id in SORT_VALUE;
+
+/** On a phone a name takes a second line before it is cut. */
+export const nameLines = (phone: boolean) => (phone ? { className: TWO_LINES } : { truncate: true });
 
 /** A phone's usage table has room for the name, one count and the cost: the count is the one the page is ranked by. */
 export function usagePriority(column: "requests" | "errors" | "tokens", metric: string, phone: boolean): number {

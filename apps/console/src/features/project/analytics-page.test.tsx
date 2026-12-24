@@ -86,6 +86,8 @@ describe("AnalyticsPage", () => {
         .getAllByRole("columnheader")
         .map((h) => h.textContent),
     ).toEqual(headers);
+    expect(within(table).getByText("Claude Sonnet 4.5")).toHaveClass("line-clamp-2");
+    expect(within(table).queryByText("claude-sonnet-4-5")).not.toBeInTheDocument();
   });
 
   it("gives the model the room the number columns leave, each wide enough for its header and its widest usual value", async () => {

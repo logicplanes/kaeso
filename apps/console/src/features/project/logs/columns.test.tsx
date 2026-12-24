@@ -120,6 +120,16 @@ describe("logColumns", () => {
     }
   });
 
+  it("says on a phone why a request failed before it says when, so the time gives way", () => {
+    const row = table("phone", true, logRow({ status: 529, error_kind: "overloaded" }))[COLUMNS.indexOf("model")];
+    expect(row).toHaveTextContent(/529.*Provider overloaded\d+ \w+/);
+    expect(row?.querySelector("time")?.parentElement).toHaveClass("line-clamp-1");
+    cleanup();
+    expect(table("phone", true, logRow({ status: 200, error_kind: null }))[COLUMNS.indexOf("model")]?.querySelector("time")?.parentElement).toHaveClass(
+      "shrink-0",
+    );
+  });
+
   it("drops the seconds from a day's time on a tablet", () => {
     const [started] = table("narrow");
     expect(started?.textContent).toMatch(/\d{2}:\d{2}$/);

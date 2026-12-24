@@ -14,7 +14,8 @@ import { totalTokens } from "~/kaeso/tokens";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import { costWidth, PHONE_NAME_MIN_WIDTH, UsageCost, widest } from "~/kaeso/media-usage";
-import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv, usagePriority } from "~/kaeso/usage-table";
+import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv, usagePriority, nameLines } from "~/kaeso/usage-table";
+import { TWO_LINES } from "~/kaeso/two-lines";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { columnWidth } from "~/format/text-width";
 import { GroupBy } from "~/kaeso/group-by";
@@ -115,14 +116,14 @@ export function OrgUsageBreakdown({
     return members.data?.find((x) => x.user.id === id)?.user.name ?? t("orgHome.formerMember", "Former member");
   };
 
-  const label = (r: UsageRow) => {
+  const label = (r: UsageRow, lines = nameLines(phone)) => {
     if (by === "project") {
       const p = projects?.find((x) => x.id === r.key);
       if (!p) return <Id value={r.key} />;
       return (
         <span className="flex min-w-0 items-center gap-8">
           {!phone && <ProjectPicture org={org} project={p} />}
-          <Link href={projectPath(org, p.id)} className="min-w-0 truncate">
+          <Link href={projectPath(org, p.id)} className={phone ? TWO_LINES : "min-w-0 truncate"}>
             {p.name}
           </Link>
           {p.archived_at && <Badge>{t("common.archived", "Archived")}</Badge>}
@@ -138,7 +139,8 @@ export function OrgUsageBreakdown({
           provider={provider}
           providerName={providers.name(provider)}
           model={model}
-          mark={!!provider}
+          mark={!!provider && !!lines.truncate}
+          wrap={!lines.truncate}
           {...(r.name && r.name !== model ? { name: r.name } : {})}
         />
       );
@@ -150,7 +152,7 @@ export function OrgUsageBreakdown({
       return (
         <span className="flex min-w-0 items-center gap-8">
           <ProviderBadge provider={k.provider} name={providers.name(k.provider)} />
-          <Text truncate>{k.name}</Text>
+          <Text {...lines}>{k.name}</Text>
         </span>
       );
     }
@@ -185,14 +187,14 @@ export function OrgUsageBreakdown({
     return (
       <span className="flex min-w-0 items-center gap-8">
         {!phone && <Avatar name={m.user.name} size={20} decorative {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} />}
-        <Text truncate>{m.user.id === session.user.id ? t("orgHome.nameYou", "{name} (you)", { name: m.user.name }) : m.user.name}</Text>
+        <Text {...lines}>{m.user.id === session.user.id ? t("orgHome.nameYou", "{name} (you)", { name: m.user.name }) : m.user.name}</Text>
       </span>
     );
   };
 
   // One line, as the ranking's rows are; the table under it has room for a second.
   const rankLabel = (r: UsageRow) => {
-    if (by === "model") return label(r);
+    if (by === "model") return label(r, nameLines(false));
     const project = by === "project" ? projects?.find((p) => p.id === r.key) : undefined;
     const paid = by === "billed_to" ? paidBy(r.key) : undefined;
     const member = by === "member" ? members.data?.find((m) => `user:${m.user.id}` === r.key)?.user : undefined;

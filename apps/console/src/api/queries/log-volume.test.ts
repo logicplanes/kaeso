@@ -38,12 +38,8 @@ describe("logVolumeQuery", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    setFormatTimeZone("UTC");
   });
-  afterEach(() => {
-    vi.useRealTimers();
-    setFormatTimeZone(undefined);
-  });
+  afterEach(() => vi.useRealTimers());
 
   it("counts each hour in its own bar, up to the hour still running", async () => {
     const at = (start: string, count: number, errors: number) => ({ start, requests: count, errors });

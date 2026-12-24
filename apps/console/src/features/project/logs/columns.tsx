@@ -406,21 +406,26 @@ function PhoneRequest({
       </span>
       <span className="flex min-w-0 items-center gap-6">
         {shown.includes("status") && (row.running ? <RunningStatus running={row.running} /> : <StatusCode code={row.status} />)}
+        {/* Why it failed stands before when, which gives way where both don't fit. */}
+        {row.error_kind && (
+          <Text variant="small" tone="secondary" className="max-w-full min-w-0 shrink-0 truncate">
+            {errorKindLabel(row.error_kind)}
+          </Text>
+        )}
         {shown.includes("time") && (
-          <Text variant="small" tone="secondary" tabular className="shrink-0">
+          <Text
+            variant="small"
+            tone={row.error_kind ? "tertiary" : "secondary"}
+            tabular
+            className={row.error_kind ? "line-clamp-1 whitespace-normal" : "shrink-0"}
+          >
             <time dateTime={row.started_at}>{started}</time>
           </Text>
         )}
-        {row.error_kind ? (
-          <Text variant="small" tone="secondary" truncate>
-            {errorKindLabel(row.error_kind)}
+        {!row.error_kind && shown.includes("duration") && (
+          <Text variant="small" tone="tertiary" tabular className={shown.includes("time") ? "shrink-0 max-[374px]:hidden" : "shrink-0"}>
+            {row.running ? <RunningDuration running={row.running} bare /> : took === null ? "—" : formatDuration(took)}
           </Text>
-        ) : (
-          shown.includes("duration") && (
-            <Text variant="small" tone="tertiary" tabular className={shown.includes("time") ? "shrink-0 max-[374px]:hidden" : "shrink-0"}>
-              {row.running ? <RunningDuration running={row.running} bare /> : took === null ? "—" : formatDuration(took)}
-            </Text>
-          )
         )}
       </span>
     </span>
