@@ -45,7 +45,7 @@ The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds 
 | `Kaeso/Selector/`  | The instance selector: its model, its view and its window                                                                                                           |
 | `Kaeso/Web/`       | One instance's page: the web view, the bridge (`ShellScript.swift`, `shell.css`), links and popups, downloads, dialogs, problems and retries                        |
 | `Kaeso/Window/`    | The main window, the titlebar's controls, the find bar, the loading views, the sidebar's material and transparency, the window's frame and the remembered page look |
-| `Kaeso/Resources/` | The Icon Composer icon, `Localizable.xcstrings` and `InfoPlist.xcstrings`                                                                                           |
+| `Kaeso/Resources/` | The Icon Composer icon, Kaeso's icons (`Icons.xcassets`), `Localizable.xcstrings` and `InfoPlist.xcstrings`                                                         |
 | `KaesoTests/`      | The unit tests, one file per area                                                                                                                                   |
 | `project.yml`      | The XcodeGen project: targets, build settings and the Kaeso scheme                                                                                                  |
 | `scripts/`         | `package.sh` and `appcast.sh`, which the Release workflow runs, and the disk image's window in `dmg/`                                                               |
@@ -60,6 +60,7 @@ The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds 
 6. **The app's words follow Kaeso's voice**: plain words, a verb first on buttons, no exclamation points, problems that say what to do next. Menu items take macOS's title case.
 7. **Comments follow the root rule**: only a reason the code can't say, such as a WebKit quirk or a security invariant.
 8. **A visible change shows itself**: pictures before and after, from a build of the commit the branch leaves `origin/dev` at and one of the branch, in light and dark, in every material it touches ([pictures](../../AGENTS.md#pictures)).
+9. **Only Kaeso's icons.** `Kaeso/Resources/Icons.xcassets` is written by `node scripts/desktop-icons.mjs` from the repository root, after `pnpm build:packages`, from the UI library's drawings; add an icon to its list, never by hand and never as an SF Symbol. `scripts/desktop-icons.test.mjs` checks both.
 
 ## The bridge with the console
 
