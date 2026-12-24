@@ -2,6 +2,7 @@
   "errors.accountDeactivated": "此账户已停用。",
   "errors.accountDeactivatedContact": "此账户已停用，请联系 Kaeso 管理员。",
   "errors.accountExistsSignIn": "该地址已有账户，请直接登录。",
+  "errors.actorId": "`actor` 必须是用户、API 密钥或平台密钥的 ID。",
   "errors.adaptiveThinking": "自适应思考仅适用于 Anthropic 模型。",
   "errors.addressInUse": "另一个账户正在使用此地址。",
   "errors.addressInUseNow": "此地址现已被另一个账户使用。",

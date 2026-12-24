@@ -54,6 +54,9 @@ spec:
           value: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,127.0.0.0/8,::1/128
         - key: KAESO_METRICS_LISTEN
           value: 127.0.0.1:9100
+        # The smallest PostgreSQL there takes 22 connections: the pool and up to 11 of the background jobs fit.
+        - key: KAESO_POSTGRES_POOL_SIZE
+          value: "8"
         - key: KAESO_LOG_FORMAT
           value: json
         # A component's file system goes with each deploy, so usage has no spool to wait in.

@@ -116,9 +116,90 @@ describe("AnalyticsPage", () => {
         .map((h) => h.textContent),
     ).toEqual(["Model", "Requests", "Cost"]);
     expect(bodyRows(table)[0]).toHaveTextContent("+3 unknown");
-    const actions = screen.getByRole("button", { name: "Download CSV" }).parentElement;
-    expect(actions).toHaveClass("max-w-full", "min-w-0", "flex-wrap");
-    expect(within(actions as HTMLElement).getByRole("combobox", { name: "Group by" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Group by" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download CSV" })).toBeEnabled();
+  });
+
+  it("leads with the period's figure and the largest rows in the metric chosen, which the table follows", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    const rows: Record<string, UsageRow[]> = {
+      day: [usageRow({ key: "2026-10-13", requests: 160, errors: 8, cost: "9.5", converted_cost: "9.5" })],
+      model: [
+        usageRow({ key: "openai/gpt-5.4-mini", requests: 40, errors: 8, cost: "7", converted_cost: "7" }),
+        usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 120, errors: 0, cost: "2.5", converted_cost: "2.5" }),
+      ],
+    };
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+      const by = query.get("group_by") ?? "day";
+      if (query.get("from") !== "2026-10-01") return { data: by === "model" ? [usageRow({ key: "openai/gpt-5.4-mini", requests: 20 })] : [] };
+      return { data: rows[by] ?? [] };
+    });
+    const { user, router } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model`));
+    const table = await breakdown();
+    const items = async (name: string) => within(await screen.findByRole("list", { name })).findAllByRole("listitem");
+
+    await waitFor(async () => expect((await items("Requests by model"))[1]).toHaveTextContent(/gpt-5\.4-mini.*25%.*100%.*40$/));
+    expect((await items("Requests by model"))[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%New120$/);
+    expect(bodyRows(table)[0]).toHaveTextContent("Claude Sonnet 4.5");
+
+    await user.click(screen.getByRole("tab", { name: "Cost" }));
+    expect(screen.getByText("$9.50")).toBeInTheDocument();
+    expect((await items("Cost by model"))[0]).toHaveTextContent("gpt-5.4-mini");
+    expect(bodyRows(table)[0]).toHaveTextContent("gpt-5.4-mini");
+
+    await user.click(screen.getByRole("tab", { name: "Error rate" }));
+    const failed = await items("Failed requests by model");
+    expect(failed).toHaveLength(1);
+    await user.click(within(failed[0] as HTMLElement).getByRole("button"));
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
+    expect(router.state.location.search).toMatchObject({ model: "gpt-5.4-mini", provider: "openai" });
+    expect(router.state.location.searchStr).toContain("failed=true");
+  });
+
+  it("leads a grouping by day with the period's chart, and keeps the metric when the grouping changes", async () => {
+    signedIn();
+    projectData();
+    usage({
+      day: [usageRow({ key: "2026-10-12" })],
+      route: [usageRow({ key: "openai_chat:anthropic_messages:anthropic" }), usageRow({ key: "", requests: 1 })],
+    });
+    const { user } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&metric=tokens`));
+    await breakdown();
+    expect(await screen.findByRole("heading", { name: "Tokens per day, UTC" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Tokens" })).toHaveAttribute("aria-selected", "true");
+
+    await user.click(screen.getByRole("radio", { name: "By route" }));
+    await waitFor(() => expect(screen.getByRole("list", { name: "Tokens by route" })).toHaveTextContent("Chat → Messages"));
+    const list = screen.getByRole("list", { name: "Tokens by route" });
+    expect(within(list).getByText("Route not recorded").closest("button")).toBeNull();
+    expect(within(list).getByRole("button")).toHaveTextContent("Chat → Messages");
+  });
+
+  it("ranks rows that tie on the metric as the table does, by their requests", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({
+      model: [
+        usageRow({ key: "openai/tie-small", requests: 10, cost: "2", converted_cost: "2" }),
+        usageRow({ key: "openai/tie-large", requests: 90, cost: "2", converted_cost: "2" }),
+      ],
+    });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model&metric=cost`));
+    const table = await breakdown();
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Cost by model" })).getAllByRole("listitem")[0]).toHaveTextContent("tie-large"));
+    expect(bodyRows(table)[0]).toHaveTextContent("tie-large");
+  });
+
+  it("falls back to requests when the address asks for a cost the person can't see", async () => {
+    signedIn({ projectRights: without("costs.view") });
+    projectData();
+    usage({ route: [usageRow({ key: "openai_images::", requests: 2 }), usageRow({ key: "new_format:new_format:openai", requests: 1 })] });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=route&metric=cost`));
+    await waitFor(() => expect(screen.getByRole("list", { name: "Requests by route" })).toHaveTextContent("Images"));
+    expect(screen.getByRole("list", { name: "Requests by route" })).toHaveTextContent("new_format");
+    expect(screen.queryByRole("tab", { name: "Cost" })).not.toBeInTheDocument();
   });
 
   it("groups from a menu on a phone, where six segments would scroll out of sight", async () => {
@@ -370,7 +451,7 @@ describe("AnalyticsPage", () => {
     expect(router.state.location.pathname).toBe(projectPath("analytics/breakdown"));
     await user.click(bodyRows(table)[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", client: "codex" });
+    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", client: "codex", utc: true });
   });
 
   it("breaks usage down by the repository and branch coding tools worked in, each a click from its requests", async () => {
@@ -431,13 +512,19 @@ describe("AnalyticsPage", () => {
     expect(router.state.location.pathname).toBe(projectPath("analytics/breakdown"));
     await user.click(bodyRows(table)[1] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", branch: "main" });
+    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", branch: "main", utc: true });
     router.history.back();
     const again = await breakdown();
     await waitFor(() => expect(bodyRows(again)).toHaveLength(3));
     await user.click(bodyRows(again)[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", repository: "git.example.com/acme/shop", branch: "feat/totals" });
+    expect(router.state.location.search).toEqual({
+      from: "2026-10-01",
+      to: "2026-10-14",
+      repository: "git.example.com/acme/shop",
+      branch: "feat/totals",
+      utc: true,
+    });
   });
 
   it("offers no client breakdown beyond 62 days, and shows the days instead", async () => {
@@ -509,11 +596,13 @@ describe("AnalyticsPage", () => {
     let calls = 0;
     on("GET", `${USAGE}/span`, { first_day: null, last_day: null });
     on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
-      query.get("group_by") === "key" && ++calls === 1 ? apiError(403, "permission_denied", "Usage by key is hidden.") : { data: [] },
+      query.get("group_by") === "key" && query.get("from") === "2026-10-01" && ++calls === 1
+        ? apiError(403, "permission_denied", "Usage by key is hidden.")
+        : { data: [] },
     );
     const { user } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=key`));
 
-    expect(await screen.findByText("Couldn't load these rows")).toBeInTheDocument();
+    expect(await within(await breakdown()).findByText("Couldn't load these rows")).toBeInTheDocument();
     await user.click(within(await breakdown()).getByRole("button", { name: "Try again" }));
     expect(await within(await breakdown()).findByText("No requests in this period")).toBeInTheDocument();
   });
@@ -660,7 +749,7 @@ describe("AnalyticsPage", () => {
     };
     const opened = async (search: Record<string, string>) => {
       await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
-      expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", ...search });
+      expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", utc: true, ...search });
     };
     await open(null, 0);
     await opened({ model: "claude-sonnet-4-5", provider: "anthropic" });
@@ -690,12 +779,12 @@ describe("AnalyticsPage", () => {
     const table = await breakdown();
     await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
     await user.click(bodyRows(table)[1] as HTMLElement);
-    await waitFor(() => expect(router.state.location.search).toEqual({ from: "2026-06-03", to: "2026-06-07" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ from: "2026-06-03", to: "2026-06-07", utc: true }));
     await router.navigate({ to: projectPath("analytics"), search: { from: "2026-06-03", to: "2026-09-30" } } as never);
     const again = await breakdown();
     await waitFor(() => expect(bodyRows(again)).toHaveLength(2));
     await user.click(bodyRows(again)[0] as HTMLElement);
-    await waitFor(() => expect(router.state.location.search).toEqual({ from: "2026-09-28", to: "2026-09-30" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ from: "2026-09-28", to: "2026-09-30", utc: true }));
   });
 
   it("keeps the rows a plain table for someone who can't read the request log", async () => {

@@ -293,7 +293,11 @@ fn misses_context_words(err: &KppError) -> bool {
 }
 
 fn error_object(err: &KppError) -> ErrorObjectW {
-    let (_, ty) = wire_for_kind(&err.kind);
+    let ty = if crate::codec::is_own_conflict(err) {
+        "conflict_error"
+    } else {
+        wire_for_kind(&err.kind).1
+    };
     let message = if misses_context_words(err) {
         format!("{CONTEXT_TOO_LONG}: {}", err.message)
     } else {

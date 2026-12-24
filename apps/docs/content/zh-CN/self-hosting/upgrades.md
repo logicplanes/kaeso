@@ -271,11 +271,12 @@ version={{version}}
 
 要回到较旧的版本：
 
-1. 恢复升级前的 PostgreSQL 备份（[备份](backups.md#恢复-postgresql)）。
-2. 如果较新的版本迁移过 ClickHouse，也恢复 ClickHouse。
+1. 按照[恢复 PostgreSQL](backups.md#恢复-postgresql)，把升级前的 PostgreSQL 备份恢复到空数据库中，并让网关保持停止。该备份之后的一切都会丢失（[恢复会改变什么](backups.md#恢复会改变什么)）。
+2. 如果较新的版本迁移过 ClickHouse，也要[重置 ClickHouse](backups.md#重置-clickhouse)。
 3. 下载较旧版本的 `compose.yaml`，并用 `docker compose up -d --wait` 启动。
+4. 较旧的版本运行后，请[选择**手动**](#更新的安装方式)。恢复的设置可能重新启用自动更新，那样下一个更新窗口会安装最新版本。
 
-如果两个版本之间没有迁移，只需第 3 步。安装脚本和 `kaeso up` 发现较旧的 `compose.yaml` 与较新的网关并存时，会查询数据库：数据仍适用于较旧版本时启动该版本，否则继续使用较新版本。自动安装更新时，下一个更新窗口会再次安装最新版本，因此请先[选择**手动**](#更新的安装方式)。
+如果两个版本之间没有迁移，只需第 3 步和第 4 步。安装脚本和 `kaeso up` 发现较旧的 `compose.yaml` 与较新的网关并存时，会查询数据库：数据仍适用于较旧版本时启动该版本，否则继续使用较新版本。
 
 ## 升级到 0.9.0
 
@@ -355,7 +356,7 @@ docker compose exec gateway kaeso-instance setup-link
 - **MCP 工具名称。** Kaeso 的 MCP 服务器按路由为工具命名，不再重复路径中的 ID：`get_orgs_org_projects_project_logs` 现在是 `get_project_logs`，名称最长 48 个字符，Gemini CLI 不再截短名称。旧名称已弃用：在 0.7.x 中用旧名称调用仍然有效，从下一个次版本起将不再有效。工具列表只显示新名称，因此按名称允许工具的客户端设置（例如 Claude Code 的 `permissions.allow`）现在就需要改用新名称（[工具](../api/mcp.md#工具)）。
 - **MCP 工具集。** 连接到 Kaeso MCP 服务器的智能体从核心工具开始：组织和项目、用量、请求日志和正在运行的请求，以及项目的模型、别名和密钥。每次调用模型都发送所有已列出工具的客户端（例如 Codex 和 Gemini CLI）发送的内容因此约为之前的十分之一。智能体通过 `search_tools`、`describe_tools` 和 `call_tool` 使用其他所有工具，并通过 `enable_toolsets` 把工具集加入其列表。如需像以前一样列出全部工具，请在服务器地址后加上 `?toolsets=all`（[工具集](../api/mcp.md#工具集)）。
 
-当上一版本和此版本的网关同时运行时，例如在 Kubernetes 或某个平台上滚动更新期间，新网关迁移数据库后，上一版本将无法再读取限额。在被替换之前，它会以 503 和 `Retry-After` 回应模型请求。Compose 会先停止旧网关再启动新网关，因此 Compose 安装不会遇到这种情况。
+较新的版本迁移数据库后，0.7.0 的网关无法再记录用量。从 0.7.0 滚动更新期间，例如在 Kubernetes 或某个平台上，它会继续响应请求，但这些请求的消耗不会出现在用量和预算中。请在更新前停止 0.7.0 的网关；0.7.1 及更高版本在被替换之前会正确计数。Compose 会先停止旧网关再启动新网关，因此 Compose 安装不会遇到这种情况。
 
 ## 升级到 0.7.0
 
