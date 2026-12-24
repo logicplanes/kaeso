@@ -678,7 +678,7 @@ mod tests {
             "KAESO_PUBLIC_URL",
             "KAESO_PROVIDERS_OPENAI_BASE_URL",
         ] {
-            let address = "https://mirror:902/10777@mirror.example.com/";
+            let address = "https://mirror:pa/ss10777@mirror.example.com/";
             let err = load(&Map::minimal().set(name, address))
                 .unwrap_err()
                 .to_string();
