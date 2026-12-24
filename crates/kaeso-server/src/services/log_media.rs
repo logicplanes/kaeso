@@ -1032,10 +1032,11 @@ fn nested(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
     swap_runs(spans.as_deref().unwrap_or(text), keep).or(spans)
 }
 
-/// Text the log keeps in place of a JSON string.
-pub(crate) struct Swap {
-    pub(crate) at: Range<usize>,
-    pub(crate) with: String,
+/// A body without the media the log leaves out.
+pub(crate) struct Swapped {
+    pub(crate) text: String,
+    /// Where each string left out was, and how long what the log has in its place is.
+    pub(crate) at: Vec<(Range<usize>, usize)>,
 }
 
 fn strip(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
@@ -1045,31 +1046,18 @@ fn strip(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
             .left_out(bytes)
             .map(|reason| placeholder("application/json", bytes, None, reason));
     };
-    let swaps = swaps_of(text, found, keep, depth);
-    (!swaps.is_empty()).then(|| swapped(text, &swaps))
+    swapped(text, found, keep, depth).map(|swapped| swapped.text)
 }
 
-pub(crate) fn swapped(text: &str, swaps: &[Swap]) -> String {
-    let mut out = String::with_capacity(text.len().min(64 << 10));
-    let mut copied = 0;
-    for swap in swaps {
-        out.push_str(text.get(copied..swap.at.start).unwrap_or_default());
-        out.push_str(&swap.with);
-        copied = swap.at.end;
-    }
-    out.push_str(text.get(copied..).unwrap_or_default());
-    out
-}
-
-/// What [`without_media`] would leave out of `text`, which holds nothing of the kind in the
-/// objects at `skip`. Nothing is taken from `keep` when the text is nested too deep.
+/// [`without_media`] of `text`, which holds nothing of the kind in the objects at `skip`.
+/// Nothing is taken from `keep` when the text is nested too deep.
 pub(crate) fn media(
     text: &str,
     keep: &mut Keep,
     skip: impl Iterator<Item = Range<usize>>,
-) -> Result<Vec<Swap>, TooDeep> {
+) -> Result<Option<Swapped>, TooDeep> {
     let found = find(text, skip, 0)?;
-    Ok(swaps_of(text, found, keep, 0))
+    Ok(swapped(text, found, keep, 0))
 }
 
 /// Whether an object inside a request's history holds no media however much of it is kept:
@@ -1077,11 +1065,13 @@ pub(crate) fn media(
 /// object itself, unless it is nested deeper or under a key that holds media.
 pub(crate) fn holds_no_media(object: &str) -> bool {
     find(object, std::iter::empty(), HISTORY_DEPTH)
-        .is_ok_and(|found| swaps_of(object, found, &mut Keep::nothing(), 0).is_empty())
+        .is_ok_and(|found| swapped(object, found, &mut Keep::nothing(), 0).is_none())
 }
 
-fn swaps_of(text: &str, found: Vec<Finding>, keep: &mut Keep, depth: usize) -> Vec<Swap> {
+fn swapped(text: &str, found: Vec<Finding>, keep: &mut Keep, depth: usize) -> Option<Swapped> {
+    let mut out = String::new();
     let mut swaps = Vec::new();
+    let mut copied = 0;
     for Finding { token, kind } in found {
         let Some(raw) = text.get(token.start + 1..token.inner_end) else {
             continue;
@@ -1113,13 +1103,19 @@ fn swaps_of(text: &str, found: Vec<Finding>, keep: &mut Keep, depth: usize) -> V
             },
         };
         if let Some(with) = with {
-            swaps.push(Swap {
-                at: token.start..token.end,
-                with,
-            });
+            out.push_str(text.get(copied..token.start).unwrap_or_default());
+            out.push_str(&with);
+            copied = token.end;
+            swaps.push((token.start..token.end, with.len()));
         }
     }
-    swaps
+    (!swaps.is_empty()).then(|| {
+        out.push_str(text.get(copied..).unwrap_or_default());
+        Swapped {
+            text: out,
+            at: swaps,
+        }
+    })
 }
 
 /// JSON as the log keeps it: each image, audio clip, video and file that isn't kept replaced

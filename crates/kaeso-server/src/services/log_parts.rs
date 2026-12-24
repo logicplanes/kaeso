@@ -10,7 +10,7 @@ use kaeso_store::clickhouse::parts::{self, Hash};
 use serde::de::IgnoredAny;
 use time::OffsetDateTime;
 
-use crate::services::log_media::{self, Keep, Swap};
+use crate::services::log_media::{self, Keep, Swapped};
 
 // Smaller elements cost more as a hash and a row of their own than they would save.
 pub(crate) const MIN_PART_BYTES: usize = 512;
@@ -40,18 +40,17 @@ pub(crate) struct Skeleton {
 }
 
 impl Split {
-    /// How much of a body of `len` bytes is in none of the parts.
-    pub(crate) fn rest(&self, len: usize) -> usize {
-        self.0
-            .iter()
-            .fold(len, |rest, (_, at)| rest.saturating_sub(at.len()))
+    /// How long a body of `len` bytes is with a placeholder in place of each part.
+    pub(crate) fn skeleton_bytes(&self, len: usize) -> usize {
+        const PLACEHOLDER_BYTES: usize = 50;
+        self.0.iter().fold(len, |left, (_, at)| {
+            left.saturating_sub(at.len()) + PLACEHOLDER_BYTES
+        })
     }
 
     /// `None` when these aren't parts of `body`.
     pub(crate) fn skeleton(&self, body: &str) -> Option<Skeleton> {
-        const PLACEHOLDER_BYTES: usize = 50;
-        let room = self.rest(body.len()) + self.0.len() * PLACEHOLDER_BYTES;
-        let mut text = String::with_capacity(room);
+        let mut text = String::with_capacity(self.skeleton_bytes(body.len()));
         let mut seen = HashSet::new();
         let mut parts = Vec::new();
         let mut from = 0;
@@ -217,19 +216,18 @@ fn cut(body: &str, keys: &[&str], keep: Option<&mut Keep>, before: &ReadBefore) 
             known.push((h, at.clone()));
         }
     }
-    let swaps = match keep {
+    let swapped = match keep {
         Some(keep) => log_media::media(body, keep, known.iter().map(|(_, at)| at.clone())).ok()?,
-        None => Vec::new(),
+        None => None,
     };
-    if swaps.is_empty() {
+    let Some(Swapped { text, at }) = swapped else {
         return Some(Cut {
             text: None,
             split: split(body, elements, known),
         });
-    }
+    };
     // With the log's words for media in them, other elements are long enough for a part.
-    let text = log_media::swapped(body, &swaps);
-    move_past(&mut known, &swaps);
+    move_past(&mut known, &at);
     let split =
         history(&text, keys, MIN_PART_BYTES).and_then(|elements| split(&text, elements, known));
     Some(Cut {
@@ -238,14 +236,15 @@ fn cut(body: &str, keys: &[&str], keep: Option<&mut Keep>, before: &ReadBefore) 
     })
 }
 
-// Where the parts are once `swaps` are made; none of the swaps is in one of them.
-fn move_past(known: &mut [(Hash, Range<usize>)], swaps: &[Swap]) {
+// Where the parts are once `swaps` are made, each a place and the length of what is there now.
+// None of them is in a part of a body that is JSON; of any other, `split` refuses the rest.
+fn move_past(known: &mut [(Hash, Range<usize>)], swaps: &[(Range<usize>, usize)]) {
     let (mut cut, mut added) = (0, 0);
     let mut rest = swaps.iter().peekable();
     let mut moved = |at: usize| {
-        while let Some(swap) = rest.next_if(|swap| swap.at.end <= at) {
-            cut += swap.at.len();
-            added += swap.with.len();
+        while let Some((swapped, with)) = rest.next_if(|(swapped, _)| swapped.end <= at) {
+            cut += swapped.len();
+            added += with;
         }
         at + added - cut
     };
@@ -283,6 +282,7 @@ fn split(
     }
     let split = Split(cuts);
     // The body is JSON when it is with a placeholder in place of each part, which is itself.
+    // Only then are the parts where they were found, and under their own hashes.
     let whole = is_json(&split.skeleton(body)?.text);
     whole.then_some(split)
 }
@@ -467,6 +467,8 @@ mod tests {
             .map(|(h, at)| (*h, body[at.clone()].to_owned()))
             .collect();
         assert_eq!(parts::splice(&s.text, &parts), body);
+        let split = read(Bytes::from(body.to_owned()), history_keys(dialect), None).split;
+        assert_eq!(split.unwrap().skeleton_bytes(body.len()), s.text.len());
         assert_eq!(parts::hashes(&s.text).len(), s.placeholders as usize);
         s
     }

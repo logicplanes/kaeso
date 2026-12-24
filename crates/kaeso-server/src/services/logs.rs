@@ -1288,7 +1288,7 @@ async fn logged_content(o: &Outcome, body: Option<Bytes>, cuts: Cuts, keep: Keep
         .is_some_and(|left| left.keeps_media() == keep.keeps_media());
     let size = body.as_ref().map_or(0, |body| match &cuts {
         Cuts::Whole if read_early => 0,
-        Cuts::Parts(split) if read_early => split.rest(body.len()),
+        Cuts::Parts(split) if read_early => split.skeleton_bytes(body.len()),
         _ => body.len(),
     });
     let media = o.media_reply.is_some()
