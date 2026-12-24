@@ -1,6 +1,6 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../button/button.js";
-import { Dialog, KAESO_DIALOG_VARIANTS } from "./dialog.js";
+import { Dialog, KAESO_DIALOG_VARIANTS, type UnsavedQuestion } from "./dialog.js";
 import { focusDialogSection } from "./focus.js";
 import { useUiText } from "../../i18n/context.js";
 
@@ -49,6 +49,7 @@ export interface StepDialogProps {
   defaultStep?: number | undefined;
   result?: StepDialogResult | undefined;
   refusedStep?: string | undefined;
+  unsaved?: UnsavedQuestion | undefined;
 }
 
 export interface StepDialogControls {
@@ -68,7 +69,7 @@ function reducedMotion() {
 const bodyOf = (el: HTMLElement | null | undefined) => el?.closest<HTMLElement>("[data-dialog-body]") ?? null;
 
 export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function StepDialog(
-  { open, onOpenChange, title, steps, submitLabel, onSubmit, submitting, tone = "default", size = "sm", inline, defaultStep = 0, result, refusedStep },
+  { open, onOpenChange, title, steps, submitLabel, onSubmit, submitting, tone = "default", size = "sm", inline, defaultStep = 0, result, refusedStep, unsaved },
   ref,
 ) {
   const [index, setIndex] = useState(defaultStep);
@@ -208,6 +209,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
       {...frame}
       anchor="top"
       busy={waiting}
+      {...(unsaved ? { unsaved } : {})}
       size={size}
       title={title}
       description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : undefined}
