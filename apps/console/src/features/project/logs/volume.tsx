@@ -1,14 +1,12 @@
-import { Suspense, lazy } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Skeleton, Text } from "@logicplanes/kaeso-ui";
+import { BarChart } from "@logicplanes/kaeso-ui/charts/bar";
 import { dateFormatter, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { logVolumeQuery, volumeFilter } from "~/api/queries/log-volume";
 import type { LogFilters } from "~/api/queries/logs";
 import { useProjectRights } from "~/auth/rights";
 import { inZone } from "~/format/zone";
 import { locale, t } from "~/i18n";
-
-const BarChart = lazy(() => import("@logicplanes/kaeso-ui/charts/bar").then((m) => ({ default: m.BarChart })));
 
 const HEIGHT = 96;
 const LIVE_MS = 15_000;
@@ -72,23 +70,21 @@ export function LogVolume({
         )}
       </div>
       <div className="mt-8">
-        <Suspense fallback={<Skeleton shape="chart" />}>
-          <BarChart
-            aria-label={t("logs.volume.title", "Requests over time")}
-            layout="stacked"
-            height={HEIGHT}
-            categories={buckets.map((b) => `${write({ ...day, ...clock }, b.start)} – ${write(size >= 24 * HOUR ? { ...day, ...clock } : clock, b.end)}`)}
-            axisLabels={buckets.map((b) => write(axis, b.start))}
-            series={[
-              // A list of only failures, or of none, has no other bars to tell apart.
-              { id: "ok", label: t("logs.volume.succeeded", "Succeeded"), color: "var(--k-viz-1)", values: buckets.map((b) => b.requests - b.errors) },
-              { id: "failed", label: t("logs.volume.failed", "Failed"), color: "var(--k-danger)", values: buckets.map((b) => b.errors) },
-            ].filter((s) => filters.failed === undefined || (s.id === "failed") === filters.failed)}
-            formatValue={formatNumber}
-            partial={{ last: !filters.to, ongoing: !filters.to }}
-            loading={volume.isPending}
-          />
-        </Suspense>
+        <BarChart
+          aria-label={t("logs.volume.title", "Requests over time")}
+          layout="stacked"
+          height={HEIGHT}
+          categories={buckets.map((b) => `${write({ ...day, ...clock }, b.start)} – ${write(size >= 24 * HOUR ? { ...day, ...clock } : clock, b.end)}`)}
+          axisLabels={buckets.map((b) => write(axis, b.start))}
+          series={[
+            // A list of only failures, or of none, has no other bars to tell apart.
+            { id: "ok", label: t("logs.volume.succeeded", "Succeeded"), color: "var(--k-viz-1)", values: buckets.map((b) => b.requests - b.errors) },
+            { id: "failed", label: t("logs.volume.failed", "Failed"), color: "var(--k-danger)", values: buckets.map((b) => b.errors) },
+          ].filter((s) => filters.failed === undefined || (s.id === "failed") === filters.failed)}
+          formatValue={formatNumber}
+          partial={{ last: !filters.to, ongoing: !filters.to }}
+          loading={volume.isPending}
+        />
       </div>
     </section>
   );

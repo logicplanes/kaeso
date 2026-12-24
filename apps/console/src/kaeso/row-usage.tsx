@@ -45,7 +45,13 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
     const row = usage.data?.find((r) => r.key === id);
     const cost = row ? <UsageCost row={row} money={money} /> : <Text tabular>{money.period("0")}</Text>;
     if (phone) {
-      if (usage.isPending) return <Skeleton shape="word" className="w-120" />;
+      if (usage.isPending) {
+        return (
+          <Text>
+            <Skeleton shape="word" className="w-120" />
+          </Text>
+        );
+      }
       return (
         <span className="flex min-w-0 items-baseline gap-8">
           {costs && cost}
