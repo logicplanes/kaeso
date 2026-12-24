@@ -271,11 +271,12 @@ Migrationen lassen sich nicht rückgängig machen. Ein Gateway startet nicht mit
 
 So gehen Sie zu einem älteren Release zurück:
 
-1. Stellen Sie das PostgreSQL-Backup von vor dem Upgrade wieder her ([Backups](backups.md#postgresql-wiederherstellen)).
-2. Hat das neuere Release ClickHouse migriert, stellen Sie auch ClickHouse wieder her.
+1. Stellen Sie das PostgreSQL-Backup von vor dem Upgrade in einer leeren Datenbank wieder her, wie unter [PostgreSQL wiederherstellen](backups.md#postgresql-wiederherstellen), und lassen Sie das Gateway angehalten. Alles seit diesem Backup ist verloren ([was eine Wiederherstellung ändert](backups.md#was-eine-wiederherstellung-ändert)).
+2. Hat das neuere Release ClickHouse migriert, [setzen Sie auch ClickHouse zurück](backups.md#clickhouse-zurücksetzen).
 3. Laden Sie die `compose.yaml` des älteren Releases und starten Sie sie mit `docker compose up -d --wait`.
+4. [Wählen Sie **Von Hand**](#wie-updates-installiert-werden), sobald das ältere Release läuft. Mit automatischen Updates, die nach der Wiederherstellung wieder eingeschaltet sein können, installiert das nächste Update-Fenster das neueste Release.
 
-Liegt keine Migration zwischen den beiden Releases, genügt Schritt 3. Finden das Installationsskript und `kaeso up` eine ältere `compose.yaml` neben einem neueren Gateway, fragen sie die Datenbanken. Sie starten das ältere Release, wenn die Daten noch dazu passen, und machen sonst mit dem neueren weiter. Installieren sich Updates automatisch, installiert das nächste Update-Fenster wieder das neueste Release; [wählen Sie deshalb zuerst **Von Hand**](#wie-updates-installiert-werden).
+Liegt keine Migration zwischen den beiden Releases, genügen die Schritte 3 und 4. Finden das Installationsskript und `kaeso up` eine ältere `compose.yaml` neben einem neueren Gateway, fragen sie die Datenbanken. Sie starten das ältere Release, wenn die Daten noch dazu passen, und machen sonst mit dem neueren weiter.
 
 ## Upgrade auf 0.9.0
 
@@ -355,7 +356,7 @@ Was sich für Apps ändert:
 - **Namen der MCP-Tools.** Kaesos MCP-Server benennt ein Tool nach seiner Route ohne die IDs, die der Pfad wiederholt: `get_orgs_org_projects_project_logs` heißt jetzt `get_project_logs`, und kein Name ist länger als 48 Zeichen, sodass Gemini CLI keinen mehr kürzt. Die früheren Namen sind veraltet: Ein Aufruf mit einem von ihnen funktioniert in 0.7.x weiter und ab dem nächsten Minor-Release nicht mehr. Tool-Listen zeigen nur die neuen Namen, daher brauchen Client-Einstellungen, die Tools namentlich erlauben, etwa `permissions.allow` in Claude Code, schon jetzt die neuen Namen ([Tools](../api/mcp.md#tools)).
 - **MCP-Toolsets.** Ein Agent, der mit Kaesos MCP-Server verbunden ist, beginnt mit den Kern-Tools: Organisationen und Projekte, Nutzung, das Anfrageprotokoll und die laufenden Anfragen sowie die Modelle, Aliase und Schlüssel eines Projekts. Clients, die jedes gelistete Tool mit jedem Modellaufruf senden, etwa Codex und Gemini CLI, senden dann etwa ein Zehntel dessen, was sie vorher sendeten. Alle übrigen Tools erreicht der Agent mit `search_tools`, `describe_tools` und `call_tool`, und mit `enable_toolsets` fügt er seiner Liste Toolsets hinzu. Um wie bisher alle Tools zu listen, hängen Sie `?toolsets=all` an die Adresse des Servers an ([Toolsets](../api/mcp.md#toolsets)).
 
-Solange Gateways des vorigen Releases und dieses nebeneinander laufen, etwa während eines Rolling Updates auf Kubernetes oder einer Plattform, kann das vorige Release keine Limits mehr lesen, sobald das neue die Datenbank migriert hat. Bis es ersetzt ist, beantwortet es Modellanfragen mit 503 und `Retry-After`. Compose hält das alte Gateway an, bevor es das neue startet, daher sieht eine Compose-Installation das nicht.
+Ein Gateway von 0.7.0 kann keine Nutzung mehr erfassen, sobald ein späteres Release die Datenbank migriert hat. Während eines Rolling Updates von 0.7.0, etwa auf Kubernetes oder einer Plattform, beantwortet es weiter Anfragen, aber deren Verbrauch fehlt in Nutzung und Budgets. Halten Sie die Gateways von 0.7.0 vor dem Update an; ab 0.7.1 zählen sie richtig, bis sie ersetzt sind. Compose hält das alte Gateway an, bevor es das neue startet, daher betrifft das eine Compose-Installation nicht.
 
 ## Upgrade auf 0.7.0
 
