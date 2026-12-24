@@ -13,9 +13,13 @@ afterEach(() => {
 });
 
 describe("while an instance loads", () => {
-  it("names the instance it connects to", () => {
-    render(<Connecting t={t} instance={work} />);
+  it("names the instance and its address, and can switch to another", async () => {
+    const { shell } = fakeShell();
+    render(<Connecting t={t} shell={shell} instance={work} />);
     expect(screen.getByText("Connecting to Work…")).toBeInTheDocument();
+    expect(screen.getByText("kaeso.example.com")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Switch instance" }));
+    expect(shell.showSelector).toHaveBeenCalledOnce();
   });
 });
 
@@ -29,15 +33,11 @@ describe("when an instance can't be opened", () => {
     [
       { kind: "host-not-found" },
       "Can’t find Work",
-      "No server answers to kaeso.example.com. Check your internet connection, the address, or your network’s DNS. Trying again automatically…",
+      "No server answers to kaeso.example.com. Check your internet connection, the address, or your network’s DNS.",
     ],
-    [{ kind: "unreachable" }, "Can’t reach Work", "The install isn’t answering. It may be restarting, or it’s stopped. Trying again automatically…"],
-    [{ kind: "timed-out" }, "Work isn’t responding", "The install took too long to answer. Trying again automatically…"],
-    [
-      { kind: "gateway", status: 502 },
-      "Work is unavailable",
-      "The server in front of Kaeso answered with error 502. The gateway may be restarting. Trying again automatically…",
-    ],
+    [{ kind: "unreachable" }, "Can’t reach Work", "The install isn’t answering. It may be restarting, or it’s stopped."],
+    [{ kind: "timed-out" }, "Work isn’t responding", "The install took too long to answer."],
+    [{ kind: "gateway", status: 502 }, "Work is unavailable", "The server in front of Kaeso answered with error 502. The gateway may be restarting."],
     [{ kind: "certificate" }, "Can’t connect securely to Work", "The install’s certificate isn’t valid, or this computer doesn’t trust it."],
   ];
 
@@ -51,26 +51,32 @@ describe("when an instance can't be opened", () => {
     const { shell } = fakeShell();
     render(<ProblemScreen t={t} shell={shell} instance={work} problem={{ kind: "certificate" }} />);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(shell.openInstance).toHaveBeenCalledExactlyOnceWith("a");
+    expect(shell.retryInstance).toHaveBeenCalledExactlyOnceWith("a");
     await userEvent.click(screen.getByRole("button", { name: "Open in browser" }));
     expect(shell.openInBrowser).toHaveBeenCalledExactlyOnceWith("a");
     await userEvent.click(screen.getByRole("button", { name: "Switch instance" }));
     expect(shell.showSelector).toHaveBeenCalledOnce();
   });
 
-  it("tries again by itself every five seconds while the install may come back, and stops when the screen goes", () => {
+  it("tries again by itself five seconds after the last answer while the install may come back, and stops when the screen goes", async () => {
     vi.useFakeTimers();
-    const { shell } = fakeShell();
+    let answer = () => {};
+    const { shell } = fakeShell({ retryInstance: () => new Promise((resolve) => (answer = resolve)) });
     const { unmount } = render(<ProblemScreen t={t} shell={shell} instance={work} problem={{ kind: "unreachable" }} />);
-    vi.advanceTimersByTime(4999);
-    expect(shell.openInstance).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(shell.openInstance).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(5000);
-    expect(shell.openInstance).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Trying again automatically…")).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(shell.retryInstance).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(shell.retryInstance).toHaveBeenCalledExactlyOnceWith("a");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(shell.retryInstance).toHaveBeenCalledTimes(1);
+    answer();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(shell.retryInstance).toHaveBeenCalledTimes(2);
     unmount();
-    vi.advanceTimersByTime(20_000);
-    expect(shell.openInstance).toHaveBeenCalledTimes(2);
+    answer();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(shell.retryInstance).toHaveBeenCalledTimes(2);
   });
 
   it("never retries by itself what only a person can fix", () => {
@@ -78,6 +84,6 @@ describe("when an instance can't be opened", () => {
     const { shell } = fakeShell();
     render(<ProblemScreen t={t} shell={shell} instance={work} problem={{ kind: "not-kaeso" }} />);
     vi.advanceTimersByTime(60_000);
-    expect(shell.openInstance).not.toHaveBeenCalled();
+    expect(shell.retryInstance).not.toHaveBeenCalled();
   });
 });

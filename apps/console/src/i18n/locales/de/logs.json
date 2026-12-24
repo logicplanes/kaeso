@@ -196,6 +196,11 @@
   "logs.streamPill": "Stream",
   "logs.timeRange": "Zeitraum",
   "logs.utcDays": "Tage in UTC",
+  "logs.volume.failed": "Fehlgeschlagen",
+  "logs.volume.failedShare": "{count} fehlgeschlagen · {share}",
+  "logs.volume.requests": "{count, plural, one {# Anfrage} other {{formatted} Anfragen}}",
+  "logs.volume.succeeded": "Erfolgreich",
+  "logs.volume.title": "Anfragen im Zeitverlauf",
   "logs.title": "Anfrageprotokolle",
   "logs.tokens.cacheRead": "{count} aus dem Cache gelesen",
   "logs.tokens.cacheWrite": "{count} in den Cache geschrieben",
@@ -500,7 +505,6 @@
   "logs.stop.resume": "Fortsetzen",
   "logs.stop.bySomeone": "Jemand hat sie gestoppt",
   "logs.inspector.onlyGroup": "Nur Anfragen aus dieser Gruppe zeigen",
-  "logs.source.route": "Route",
   "logs.inspector.searchCap": "Websuchen",
   "logs.inspector.searchCapSet": "Von Kaeso wegen des Ausgabenbudgets auf {count, plural, one {# Suche} other {# Suchen}} begrenzt"
 }

@@ -20,10 +20,10 @@ const entries: Record<string, string> = {
   i18n: resolve(src, "i18n/index.tsx"),
   "i18n-provider": resolve(src, "i18n/provider.tsx"),
   "i18n-locales": resolve(src, "i18n/locale-tags.ts"),
-  octicons: resolve(src, "icons/octicons.ts"),
+  drawings: resolve(src, "icons/drawings.ts"),
 };
 // Each icon is an entry of its own, so a component's file brings only the icons it draws.
-for (const file of readdirSync(resolve(src, "icons/octicons"))) entries[`icons/${file.replace(/\.ts$/, "")}`] = resolve(src, "icons/octicons", file);
+for (const file of readdirSync(resolve(src, "icons/drawings"))) entries[`icons/${file.replace(/\.ts$/, "")}`] = resolve(src, "icons/drawings", file);
 for (const name of dirs(resolve(src, "components"))) {
   if (existsSync(resolve(src, "components", name, "index.ts"))) entries[`components/${name}`] = resolve(src, "components", name, "index.ts");
 }
@@ -81,7 +81,7 @@ function directIcons() {
       });
       out = out.replace(/import \{ icons \} from "\.\.\/\.\.\/icons\/vocabulary\.js";/, () =>
         [...used]
-          .map((i) => `import { ${i} as __icon_${i} } from "../../icons/octicons/${i.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()}.js";`)
+          .map((i) => `import { ${i} as __icon_${i} } from "../../icons/drawings/${i.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()}.js";`)
           .join("\n"),
       );
       return { code: out, map: null };

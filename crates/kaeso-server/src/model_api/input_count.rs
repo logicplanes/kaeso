@@ -9,6 +9,7 @@ use kaeso_upstream::{Call, ResponseBody, Timeouts, UpstreamError};
 use super::pipeline::base_url;
 use crate::services::credentials::Resolved;
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 const COUNT_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -58,7 +59,7 @@ impl InputCounter {
                 Ok(n) => return Input::Counted(n),
                 Err(e) => tracing::warn!(
                     provider = %provider,
-                    error = %super::pipeline::without_key_fragments(e).message,
+                    error = %Said(&super::pipeline::without_key_fragments(e).message),
                     "cannot count the input of a stream that ended early; estimating it from its size"
                 ),
             }

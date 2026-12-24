@@ -24,7 +24,6 @@ import { formatDate, formatDuration, formatNumber, formatRelative } from "@logic
 import { api, data } from "~/api/client";
 import { saveExport } from "~/api/download";
 import { isApiError } from "~/api/errors";
-import { translateMessage } from "~/api/gateway-errors";
 import type { CandidateView, EvalItemView, EvalView, ResultView } from "~/api/generated/types";
 import { datasetsQuery } from "~/api/queries/datasets";
 import { evalPath, evalQuery, evalResultsQuery, evalsKey } from "~/api/queries/evals";
@@ -38,6 +37,7 @@ import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { expectedText, itemTitle } from "../datasets/text";
 import { usePartyName } from "../keys/party";
+import { useGatewayErrors } from "../logs/messages";
 import { versionName } from "../prompts/text";
 import { estimateText, isOpen, passRate, progress, progressLabel, scorerName, shownState, stateLabel, stateTone } from "./text";
 
@@ -252,22 +252,28 @@ function ResultBadge({ n, result }: { n: number; result: ResultView }) {
   );
 }
 
+// A gateway message in the console's language, as the gateway wrote it until the translations are in.
+function useMessages(wanted: boolean): (message: string) => string {
+  const errors = useGatewayErrors(wanted);
+  return (message) => errors?.translateMessage(message) ?? message;
+}
+
 function ResultText({ result: r }: { result: ResultView }) {
-  if (r.state === "failed" && r.error) return <Text tone="danger">{translateMessage(r.error)}</Text>;
+  const inWords = useMessages(Boolean(r.error));
+  if (r.state === "failed" && r.error) return <Text tone="danger">{inWords(r.error)}</Text>;
   if (r.text !== null && r.text !== undefined) return <CodeBlock lang="text" code={r.text || t("project.evals.emptyReply", "An empty reply")} wrap />;
   if (r.state === "running") return <Text tone="secondary">{t("project.evals.sending", "Its call is running now.")}</Text>;
   if (r.state === "skipped") {
-    return <Text tone="secondary">{r.error ? translateMessage(r.error) : t("project.evals.skippedHint", "Not sent; the eval ended first.")}</Text>;
+    return <Text tone="secondary">{r.error ? inWords(r.error) : t("project.evals.skippedHint", "Not sent; the eval ended first.")}</Text>;
   }
   if (r.error)
-    return (
-      <Text tone="secondary">{t("project.evals.retrying", "Its last call failed and is tried again: {error}", { error: translateMessage(r.error) })}</Text>
-    );
+    return <Text tone="secondary">{t("project.evals.retrying", "Its last call failed and is tried again: {error}", { error: inWords(r.error) })}</Text>;
   return <Text tone="secondary">{t("project.evals.notYet", "Not sent yet.")}</Text>;
 }
 
 function ResultDialog({ org, project, run, item, onClose }: { org: string; project: string; run: EvalView; item: EvalItemView; onClose: () => void }) {
   const expected = expectedText(item.expected);
+  const inWords = useMessages(item.results.some((r) => scoresOf(r).some((s) => s.reason)));
   return (
     <Dialog
       open
@@ -294,13 +300,13 @@ function ResultDialog({ org, project, run, item, onClose }: { org: string; proje
                       value:
                         s.score === null
                           ? s.reason
-                            ? translateMessage(s.reason)
+                            ? inWords(s.reason)
                             : t("project.evals.notScored", "Not scored")
                           : s.reason
                             ? t("project.evals.scoreWhy", "{score}, {verdict}: {reason}", {
                                 score: formatNumber(s.score, { maximumFractionDigits: 2 }),
                                 verdict: s.passed ? t("project.evals.passed", "passed") : t("project.evals.notPassed", "not passed"),
-                                reason: translateMessage(s.reason),
+                                reason: inWords(s.reason),
                               })
                             : t("project.evals.scoreValue", "{score}, {verdict}", {
                                 score: formatNumber(s.score, { maximumFractionDigits: 2 }),

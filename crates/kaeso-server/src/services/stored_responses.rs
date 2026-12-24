@@ -188,6 +188,7 @@ pub fn replaced(id: &str) -> KppError {
         ),
     )
     .with_param("previous_response_id")
+    .with_retry(kaeso_kpp::Retry::Futile)
 }
 
 /// What a finished request that the provider keeps leaves to record.

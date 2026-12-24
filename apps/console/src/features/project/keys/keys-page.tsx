@@ -27,11 +27,13 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { ScopeTabs } from "~/kaeso/scope-tabs";
 import { LoadFailed } from "~/features/org/load-failed";
 import { ProjectHeader } from "~/shell/project-header";
-import { useBelowDesktop } from "~/shell/use-phone";
 import { KeySheet } from "./key-sheet";
 import { asKeyState, serviceAccountName, usePartyLabel } from "./party";
 import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
+import { common } from "~/i18n/common";
+import { useBelowDesktop, usePhone } from "~/shell/use-phone";
+import { useRowUsage } from "~/kaeso/row-usage";
 import { patchSearch, type SearchPatch } from "~/search";
 import { LastUsed } from "~/kaeso/last-used";
 import { ProvisionedKeys, WaitingKeys } from "~/kaeso/key-provisions";
@@ -46,8 +48,6 @@ const STATES = ["active", "disabled", "expired", "archived"] as const;
 export function KeysPage({ org, project, search }: { org: string; project: string; search: KeysSearch }) {
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
-  // Below 1280px the header can't hold the title, the tabs and three buttons in one row.
-  const narrow = useBelowDesktop();
   const [creating, setCreating] = useState(!!search.create);
   const [connecting, setConnecting] = useState(false);
   const owner = search.owner;
@@ -68,6 +68,9 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
     void navigate({ to: "/orgs/$org/projects/$project/keys", params: { org, project }, search: patchSearch(search, patch, ["create"]), replace: true });
   };
 
+  const phone = usePhone();
+  // Below 1280px the header can't hold the title, the tabs and three buttons in one row.
+  const wide = !useBelowDesktop();
   const [query, setQuery] = useState("");
   const list = useMemo(() => findKeys(keys.data ?? [], query, search.sort), [keys.data, query, search.sort]);
   const narrowed = !!owner || !!query.trim();
@@ -76,52 +79,81 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
     setSearch({ owner: undefined });
   };
   const bare = keys.isSuccess && keys.data.length === 0 && !narrowed && scope !== "archived";
-  const groups: ListGroup[] = useMemo(
-    () =>
-      (scope === "all" ? STATES : ([scope] as const))
-        .map((state) => ({
-          id: state,
-          title: keyStateLabel(state),
-          count: list.filter((k) => k.state === state).length,
-          items: list
-            .filter((k) => k.state === state)
-            .map((k) => {
-              const expiry = expiryText(k);
-              const who = partyLabel(k.principal);
-              return {
-                id: k.id,
-                textValue: k.name,
-                title: k.name,
-                subtitle: (
-                  <KeyDisplay
-                    redacted={k.redacted}
-                    state={asKeyState(k.state)}
-                    stateBadge={false}
-                    copy={false}
-                    {...(k.access !== "inference" ? { access: k.access } : {})}
-                  />
-                ),
-                meta: (
-                  <Text variant="small" tone={expiry.soon ? "warning" : "secondary"} className="sm:min-w-120 sm:text-right">
-                    {expiry.text}
-                  </Text>
-                ),
-                date: <LastUsed at={k.last_used_at} />,
-                avatar: <Avatar name={who.name} src={who.avatarUrl} size={20} />,
-              };
-            }),
-        }))
-        .filter((g) => g.items.length > 0),
-    [scope, list, partyLabel],
+  const usage = useRowUsage(
+    org,
+    project,
+    "key",
+    (scope === "all" ? STATES : [scope]).flatMap((state) => list.filter((k) => k.state === state).map((k) => k.id)),
   );
+  const groups: ListGroup[] = (scope === "all" ? STATES : ([scope] as const))
+    .map((state) => ({
+      id: state,
+      title: keyStateLabel(state),
+      count: list.filter((k) => k.state === state).length,
+      items: list
+        .filter((k) => k.state === state)
+        .map((k) => {
+          const expiry = expiryText(k);
+          const who = partyLabel(k.principal);
+          const expires = (
+            <Text variant="small" tone={expiry.soon ? "warning" : phone ? "tertiary" : "secondary"} truncate>
+              {expiry.text}
+            </Text>
+          );
+          return {
+            id: k.id,
+            textValue: k.name,
+            title: k.name,
+            subtitle: (
+              <span className="flex min-w-0 items-center gap-8">
+                <KeyDisplay
+                  redacted={k.redacted}
+                  state={asKeyState(k.state)}
+                  stateBadge={false}
+                  copy={false}
+                  {...(k.access !== "inference" ? { access: k.access } : {})}
+                />
+                {phone && expires}
+              </span>
+            ),
+            meta: phone ? (
+              usage.cells(k.id, k.name)
+            ) : (
+              <span className="flex items-center gap-24">
+                {!wide && <Avatar name={who.name} src={who.avatarUrl} size={20} />}
+                {wide && (
+                  <span className="flex w-140 min-w-0 items-center gap-8">
+                    <Avatar name={who.name} src={who.avatarUrl} size={20} />
+                    <Text variant="small" tone="secondary" truncate>
+                      {who.name}
+                    </Text>
+                  </span>
+                )}
+                {usage.cells(k.id, k.name)}
+                <span className="flex w-140 min-w-0 justify-end">{expires}</span>
+              </span>
+            ),
+            date: <LastUsed at={k.last_used_at} />,
+            ...(phone ? { avatar: <Avatar name={who.name} src={who.avatarUrl} size={20} /> } : {}),
+          };
+        }),
+    }))
+    .filter((g) => g.items.length > 0);
 
   const ownerOptions = [
     ...(members.data ?? []).map((m) => ({ value: `user:${m.user.id}`, label: m.user.name })),
     ...(accounts.data ?? []).map((a) => ({ value: `sa:${a.id}`, label: serviceAccountName(a.name) })),
   ];
 
-  const seesTokens = rights.has("keys.all.view");
-  const connects = !bare && rights.has("keys.own.create");
+  const more = [
+    ...(rights.has("keys.all.view")
+      ? [{ label: t("keys.identityProviderTokens", "Identity provider tokens"), icon: icons.session, run: () => setSearch({ tokenEntry: "all" }) }]
+      : []),
+    ...(!bare && rights.has("keys.own.create")
+      ? [{ label: t("keys.connectTools", "Connect a coding tool"), icon: icons.agent, run: () => setConnecting(true) }]
+      : []),
+  ];
+
   return (
     <>
       <ProjectHeader
@@ -132,29 +164,25 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         tabs={<ScopeTabs label={t("keys.keys", "Keys")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
         actions={
           <>
-            {narrow && seesTokens && connects ? (
+            {!wide && more.length > 1 ? (
               <Menu>
                 <Menu.Trigger>
                   <Button size="sm" variant="ghost" icon={icons.more} aria-label={t("keys.moreActions", "More actions")} />
                 </Menu.Trigger>
                 <Menu.Content align="end">
-                  <Menu.Item onClick={() => setSearch({ tokenEntry: "all" })}>{t("keys.identityProviderTokens", "Identity provider tokens")}</Menu.Item>
-                  <Menu.Item onClick={() => setConnecting(true)}>{t("keys.connectTools", "Connect a coding tool")}</Menu.Item>
+                  {more.map((a) => (
+                    <Menu.Item key={a.label} icon={a.icon} onClick={a.run}>
+                      {a.label}
+                    </Menu.Item>
+                  ))}
                 </Menu.Content>
               </Menu>
             ) : (
-              <>
-                {seesTokens && (
-                  <Button size="sm" onClick={() => setSearch({ tokenEntry: "all" })}>
-                    {t("keys.identityProviderTokens", "Identity provider tokens")}
-                  </Button>
-                )}
-                {connects && (
-                  <Button size="sm" onClick={() => setConnecting(true)}>
-                    {t("keys.connectTools", "Connect a coding tool")}
-                  </Button>
-                )}
-              </>
+              more.map((a) => (
+                <Button key={a.label} size="sm" onClick={a.run}>
+                  {a.label}
+                </Button>
+              ))
             )}
             {!bare &&
               (canCreate ? (
@@ -168,8 +196,19 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
       <AppFrame.Body padding="list">
         {!bare && (
           <FilterRow>
+            <div className="min-w-0 max-sm:w-full sm:w-240">
+              <Input
+                type="search"
+                size="sm"
+                aria-label={t("keys.search", "Search keys")}
+                placeholder={t("keys.nameOrKey", "Name or key")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onClear={() => setQuery("")}
+              />
+            </div>
             {(ownersLoading || ownerOptions.length > 0) && (
-              <div className="w-200">
+              <div className="min-w-0 max-sm:flex-1 sm:w-200">
                 <Combobox
                   aria-label={t("keys.whose", "Whose keys")}
                   size="sm"
@@ -181,17 +220,6 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 />
               </div>
             )}
-            <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
-              <Input
-                type="search"
-                size="sm"
-                aria-label={t("keys.search", "Search keys")}
-                placeholder={t("keys.nameOrKey", "Name or key")}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onClear={() => setQuery("")}
-              />
-            </div>
             <Select
               aria-label={t("keys.sort", "Sort")}
               size="sm"
@@ -216,6 +244,17 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
             {...(scope === "all" ? { groups } : { items: groups.flatMap((g) => g.items) })}
             loading={keys.isPending}
             onOpen={(item) => setSearch({ key: item.id })}
+            headings={{
+              title: t("keys.heading.key", "Key"),
+              meta: (
+                <span className="flex items-center gap-24">
+                  {wide && <span className="w-140">{t("keys.heading.owner", "Owner")}</span>}
+                  {usage.headings}
+                  <span className="w-140 text-right">{t("keys.heading.expires", "Expires")}</span>
+                </span>
+              ),
+              date: common.lastUsed(),
+            }}
             ghost={{ meta: 1 }}
             empty={
               owner ? (

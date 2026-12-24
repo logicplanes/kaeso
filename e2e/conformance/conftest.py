@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import os
 import pathlib
-import socket
 import subprocess
 import time
 import urllib.parse
@@ -14,12 +13,6 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "crates" / "kaeso-codecs" / "fixtures"
 TARGET = pathlib.Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def _wait(url: str, proc: subprocess.Popen | None) -> None:
@@ -42,13 +35,12 @@ def base_url():
         _wait(url, None)
         yield url
         return
-    port = _free_port()
-    env = dict(os.environ, KPP_CONFORMANCE_PORT=str(port))
+    env = dict(os.environ, KPP_CONFORMANCE_PORT="0")
     subprocess.run(["cargo", "build", "--release", "--quiet", "-p", "kpp-conformance"], cwd=ROOT, check=True)
     binary = TARGET / "release" / "kpp-conformance"
-    proc = subprocess.Popen([str(binary)], env=env)
-    url = f"http://127.0.0.1:{port}"
+    proc = subprocess.Popen([str(binary)], env=env, stdout=subprocess.PIPE, text=True)
     try:
+        url = proc.stdout.readline().strip()
         _wait(url, proc)
         yield url
     finally:

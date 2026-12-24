@@ -125,13 +125,13 @@ Prometheus 指标的地址。切勿公开转发。网关镜像设置为 `0.0.0.0
 
 `shutdown_grace` · 文本 · 默认值 `30s`
 
-收到关闭信号后，进行中的请求和流还能运行多久。届时仍未结束的以 503 结束，并照常计费和记录。Compose 给网关 75 秒时间停止；调高此值时，请在 `compose.override.yaml` 中把 `gateway` 服务的 `stop_grace_period` 调高同样的幅度。网关如果在启动过程中收到该信号，会先完成正在运行的 PostgreSQL 迁移，然后退出。
+收到关闭信号后，进行中的请求和流还能运行多久。届时仍未结束的以 503 结束，并照常计费和记录。Compose 给网关 75 秒时间停止；调高此值时，请在 `compose.override.yaml` 中把 `gateway` 服务的 `stop_grace_period` 调高同样的幅度。在自己的平台上运行时，停止时间至少要比此值多 45 秒：过早被强制结束的网关无法记录被中断的请求花费了多少。网关如果在启动过程中收到该信号，会先完成正在运行的 PostgreSQL 迁移，然后退出。
 
 #### `KAESO_SERVER_HEADER_READ_TIMEOUT`
 
 `server.header_read_timeout` · 文本 · 默认值 `30s`
 
-客户端发送请求头、或在两次请求之间保持连接空闲的最长时间；1s 到 10m。它从不中断正在进行的回复。
+客户端发送请求头、或在两次请求之间保持连接空闲的最长时间；1s 到 10m。它从不中断正在进行的回复。前面的代理或负载均衡器必须先放弃自己的空闲连接，否则它刚在这样的连接上发出的请求会得到 502：请让它到网关的空闲超时更短，或把此值调到高于该超时。随附的 Caddy、`kaeso-edge`、AWS 模板，以及使用 ingress-nginx 时的 Helm chart 都已这样设置。
 
 #### `KAESO_SERVER_BODY_READ_TIMEOUT`
 

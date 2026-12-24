@@ -11,6 +11,7 @@ use super::call::{connection_failure, handshake, handshake_key, owner, upstream_
 use super::snapshot::{PortalServer, PortalSnapshot};
 use crate::services::mcp_connections::{self, Credential};
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 // A list asks every server at once and leaves out one that is slow, so one server can't hold up
 // the others' prompts and resources.
@@ -175,7 +176,7 @@ async fn pages(
             Ok(Asked::Answer(v)) => v,
             Ok(Asked::NotOffered) => break,
             Err(e) => {
-                tracing::info!(server = %server.id, method, error = %e.message, "an MCP server's list was left out of its portal");
+                tracing::info!(server = %server.id, method, error = %Said(&e.message), "an MCP server's list was left out of its portal");
                 break;
             }
         };

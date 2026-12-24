@@ -12,6 +12,8 @@ export const requirement = (version) => (version.includes("-") ? version : versi
 export const ALLOWED = [
   { path: "CHANGELOG.md", why: "the sections of released versions" },
   { path: "pnpm-lock.yaml", why: "the versions of npm dependencies" },
+  { path: "deploy/console/caddy/go.mod", why: "the versions of the Go modules Caddy is built from" },
+  { path: "deploy/console/caddy/go.sum", why: "as above" },
   { path: "e2e/requirements.in", why: "the versions of Python dependencies" },
   { path: "e2e/requirements.txt", why: "the versions of Python dependencies" },
   { path: "scripts/version.mjs", why: "the versions this list names" },
@@ -46,6 +48,7 @@ export const ALLOWED = [
   { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.7.5", why: "an earlier run the page links to" },
   { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.10.5", why: "the release the gateway comparison measured" },
   { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.10.6", why: "the release the 20-round test compared with older ones" },
+  { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.10.7", why: "the release its own 20-round run measured" },
   { path: "apps/docs/content/*/development/architecture/updates.md", version: "0.1.0", why: "the signed release the updater's tests verify" },
   { path: "crates/kaeso-updater/tests/verify.rs", version: "0.1.0", why: "the signed images of the first release the updater's tests verify" },
   { path: "crates/kaeso-updater/tests/fixtures/*", version: "0.1.0", why: "the attestations and image indexes of the first release" },
@@ -62,7 +65,6 @@ export const ALLOWED = [
   },
   { path: "crates/kaeso-codecs/fixtures/openai_responses/providers/xai/*/RECORDED.md", version: "0.4.2", why: "as above" },
   { path: "crates/kaeso-codecs/fixtures/openai_responses/providers/xai/errors/recorded-codex-*.meta.json", version: "0.4.2", why: "as above" },
-  { path: "deploy/console.Dockerfile", version: "0.4.7", why: "xcaddy's version, which only shares the number" },
   {
     path: "apps/docs/content/*/console/custom-providers.md",
     version: "0.7.0",
@@ -70,6 +72,8 @@ export const ALLOWED = [
   },
   { path: ".github/workflows/ci.yml", version: "0.8.0", why: "kubeconform's version, which only shares the number" },
   { path: ".github/assets/benchmark-*.svg", version: "0.10.5", why: "the release the README's benchmark chart measured" },
+  { path: ".github/assets/versions-*.svg", version: "0.10.7", why: "the release the README's version chart measured" },
+  { path: "README.md", version: "0.10.7", why: "the release the README's version chart measured" },
   { path: "deny.toml", version: "0.9.0", why: "sqlx-sqlite's version in an advisory's reason, which only shares the number" },
   { path: "osv-scanner.toml", version: "0.9.0", why: "as above" },
 ];

@@ -55,6 +55,7 @@ use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
 use crate::services::unbound_thinking;
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 const MAX_ERROR_BODY: usize = 1 << 20;
 
@@ -125,7 +126,7 @@ pub(super) struct Recording {
     keep_in_cache: Option<response_cache::Slot>,
     // A response the provider keeps for the project, recorded once the request succeeded.
     pub(super) kept: Option<crate::services::stored_responses::Kept>,
-    logging: Option<tokio::task::JoinHandle<(Bytes, Keep)>>,
+    logging: Option<LoggedEarly>,
     // Moves into a stream's pump, so a stream counts until it ends.
     serving: Option<crate::metrics::Serving>,
     // How long the current step may take, from its first try: its retries share it.
@@ -329,7 +330,7 @@ impl Recording {
         });
         self.state.in_flight.finish(async move {
             if let Some(logging) = logging {
-                match logging.await {
+                match logging.await.and_then(|logged| logged) {
                     Ok((body, left)) => {
                         o.request_body = Some(body);
                         o.request_logged = Some(left);
@@ -1082,7 +1083,7 @@ fn unreadable(err: KppError, provider: &ProviderRef, dialect: DialectId) -> KppE
                 && err.raw.is_none()
                 && err.status.is_none() =>
         {
-            tracing::info!(provider = %c.id(), %dialect, error = %err.message, "a custom provider answered in a form its dialect cannot read");
+            tracing::info!(provider = %c.id(), %dialect, error = %Said(&err.message), "a custom provider answered in a form its dialect cannot read");
             error(
                 ErrorKind::ProviderError,
                 502,
@@ -1219,11 +1220,13 @@ pub(crate) fn in_place<T>(bytes: usize, work: impl FnOnce() -> T) -> T {
     }
 }
 
+type LoggedEarly = tokio::task::JoinHandle<Result<(Bytes, Keep), tokio::task::JoinError>>;
+
 // A large body is written as the log keeps it on a blocking thread while the request is
 // decoded, so the raw body is let go once both are done instead of being held for the whole
 // call. The allowance it leaves goes with it, so the record writes only the reply.
-fn logged_early(body: Bytes, keep_media: bool) -> tokio::task::JoinHandle<(Bytes, Keep)> {
-    tokio::task::spawn_blocking(move || {
+fn logged_early(body: Bytes, keep_media: bool) -> LoggedEarly {
+    let write = move || {
         let mut keep = if keep_media {
             Keep::media()
         } else {
@@ -1231,7 +1234,8 @@ fn logged_early(body: Bytes, keep_media: bool) -> tokio::task::JoinHandle<(Bytes
         };
         let logged = crate::services::log_media::shared_body(body, &mut keep);
         (logged, keep)
-    })
+    };
+    tokio::spawn(crate::off_thread::compute(write))
 }
 
 // An upload as the log keeps it. Kept media is written as base64, which for a large upload is
@@ -1332,7 +1336,7 @@ where
     if bytes < OFF_THREAD_BYTES {
         return Ok(work());
     }
-    tokio::task::spawn_blocking(work).await.map_err(|e| {
+    crate::off_thread::compute(work).await.map_err(|e| {
         tracing::error!(error = %e, "a translation on a blocking thread did not finish");
         error(
             ErrorKind::ProviderError,
@@ -2481,7 +2485,7 @@ async fn tries(
         rec.attempt_failed(Instant::now());
         let said = failure.logged();
         let status = failure.err.status.unwrap_or(500);
-        tracing::info!(model = step.model, status, error = %said.message, "a step's model failed for a moment; trying it again");
+        tracing::info!(model = step.model, status, error = %Said(&said.message), "a step's model failed for a moment; trying it again");
         fell.push(FellBack {
             catalogue_model_id: entry.id,
             path: step.path.to_owned(),
@@ -4082,7 +4086,7 @@ async fn attempt(
                 if err.kind == ErrorKind::NotFound && !credential.is_keyless() {
                     match Box::pin(state.availability.probe(state, &credential, &eff)).await {
                         Probe::Unserved => {
-                            tracing::info!(provider, model = %eff.model_id, upstream = %err.message, "the provider does not serve a catalogue model to the project's key");
+                            tracing::info!(provider, model = %eff.model_id, upstream = %Said(&err.message), "the provider does not serve a catalogue model to the project's key");
                             Box::pin(availability::record(
                                 state,
                                 &learnt(Availability::Unavailable),
@@ -4119,7 +4123,7 @@ async fn attempt(
                         refused.retry = None;
                     }
                     let said = redacted(err);
-                    tracing::warn!(provider, status, kind = said.kind.as_str(), upstream = %said.message, "the provider refused the project's provider key");
+                    tracing::warn!(provider, status, kind = said.kind.as_str(), upstream = %Said(&said.message), "the provider refused the project's provider key");
                     if !credential.is_keyless() {
                         Box::pin(crate::services::notifications::system::key_refused(
                             state,
@@ -4729,7 +4733,7 @@ async fn route(
             return Err(failure);
         };
         let said = failure.logged();
-        tracing::info!(alias = %alias.name, %model, status, reason = why, error = %said.message, "an alias step failed; falling back");
+        tracing::info!(alias = %alias.name, %model, status, reason = why, error = %Said(&said.message), "an alias step failed; falling back");
         metrics::counter!(crate::metrics::ALIAS_FALLBACKS, "provider" => rec.outcome().provider.unwrap_or("unknown"), "reason" => why)
             .increment(1);
         failed.push(FellBack {

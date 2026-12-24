@@ -256,7 +256,7 @@ Schema `ErrorResponse`。解码错误（无论是请求还是服务商的响应�
 | 402 | `billing_error` | `Billing` | `Billing` |
 | 403 | `permission_error` | `PermissionDenied` | `PermissionDenied` |
 | 404 | `not_found_error` | `NotFound` | `NotFound` |
-| 409 | `conflict_error` | `InvalidRequest`（保留状态码 409） | 无 |
+| 409 | `conflict_error` | `InvalidRequest`（保留状态码 409） | 网关自身状态码为 409 的错误，即没有 `origin` 的错误 |
 | 413 | `request_too_large` | `RequestTooLarge` | `RequestTooLarge` |
 | 429 | `rate_limit_error` | `RateLimited` | `RateLimited` |
 | 500 | `api_error` | `ProviderError` | `ProviderError`（保留 5xx 状态码）、未知类型 |

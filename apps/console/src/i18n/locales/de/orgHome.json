@@ -403,5 +403,7 @@
   "orgHome.mcp.change.keptOffBy": "Aus gelassen von {name}",
   "orgHome.mcp.change.superseded": "Erneut geändert",
   "orgHome.mcp.change.restored": "Zurückgeändert",
-  "orgHome.mcp.change.waiting": "Wartet auf Prüfung"
+  "orgHome.mcp.change.waiting": "Wartet auf Prüfung",
+  "orgHome.costUnknown": "Kosten unbekannt",
+  "orgHome.costIn30Days": "{cost} in 30 Tagen"
 }

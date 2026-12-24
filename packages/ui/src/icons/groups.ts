@@ -79,7 +79,7 @@ export const ICON_GROUPS = {
     "board",
     "stack",
   ],
-  Status: ["check", "success", "warning", "error", "info", "minus", "notification"],
+  Status: ["check", "success", "warning", "error", "offline", "unreachable", "insecure", "blocked", "info", "minus", "notification"],
   Navigation: ["chevronDown", "chevronUp", "chevronLeft", "chevronRight", "arrowRight"],
   Misc: ["calendar", "time", "code", "mail", "keyboard", "help", "github", "themeLight", "themeDark", "themeSystem", "language", "legal", "file", "audio"],
 } as const satisfies Readonly<Record<string, readonly IconName[]>>;

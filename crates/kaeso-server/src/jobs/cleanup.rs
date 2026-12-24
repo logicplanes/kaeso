@@ -7,6 +7,7 @@ use crate::state::AppState;
 
 const AGENT_ACTIVITY_KEPT: Duration = Duration::days(90);
 const UNUSED_CLIENTS_KEPT: Duration = Duration::days(1);
+const ENDED_PORTAL_TOKENS_KEPT: Duration = Duration::days(1);
 
 pub async fn run(state: AppState) -> Result<Ran, JobError> {
     let now = state.clock.now();
@@ -28,6 +29,8 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
         now - UNUSED_CLIENTS_KEPT,
     )
     .await?;
+    let portal_tokens =
+        kaeso_store::pg::portal_grants::sweep(&mut conn, now - ENDED_PORTAL_TOKENS_KEPT).await?;
     let deliveries =
         kaeso_store::pg::webhooks::prune(&state.pg, now - crate::services::webhooks::KEEP).await?;
     let quarters = kaeso_store::pg::limits::prune_quarters(
@@ -49,6 +52,7 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
         + swept.tokens
         + swept.clients
         + swept.activity
+        + portal_tokens
         + deliveries
         + quarters
         + results
@@ -58,7 +62,7 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
         format!(
             "deleted {sessions} sessions, {tokens} tokens, {invites} invites; revoked {agents} agents; \
              deleted {} agent requests, {} agent tokens, {} agent clients, {} agent tool calls, \
-             {deliveries} webhook deliveries, {quarters} quarter hours of usage and window alerts, \
+             {portal_tokens} portal tokens, {deliveries} webhook deliveries, {quarters} quarter hours of usage and window alerts, \
              {results} notes of recorded batch results, {writes} ids of usage writes",
             swept.requests, swept.tokens, swept.clients, swept.activity
         ),
