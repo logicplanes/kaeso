@@ -110,16 +110,7 @@ pub async fn insert<'a>(
     ch: &ClickHouse,
     rows: impl IntoIterator<Item = &'a PartRow>,
 ) -> Result<(), StoreError> {
-    let mut rows = rows.into_iter().peekable();
-    if rows.peek().is_none() {
-        return Ok(());
-    }
-    let mut insert = ch.insert_batch::<PartRow>("request_content_part").await?;
-    for r in rows {
-        insert.write(r).await?;
-    }
-    insert.end().await?;
-    Ok(())
+    ch.insert_batch("request_content_part", rows).await
 }
 
 #[derive(Row, Deserialize)]

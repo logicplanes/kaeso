@@ -2,6 +2,7 @@
 
 use kaeso_store::StoreError;
 use kaeso_store::clickhouse::ClickHouse;
+use kaeso_store::clickhouse::parts::{self, PartRow};
 use kaeso_testkit::services::TestServices;
 use secrecy::{ExposeSecret, SecretString};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -358,6 +359,98 @@ async fn a_right_missing_halfway_through_the_migrations_is_named_too() {
     let err = limited.client.migrate(&s.pg).await.unwrap_err();
     assert!(matches!(err, StoreError::ClickHouseRight(_)), "{err}");
     assert!(err.to_string().contains("ALTER ADD COLUMN"), "{err}");
+    limited.drop(&[]).await;
+    s.cleanup().await;
+}
+
+fn part(hash: u8) -> PartRow {
+    let now = time::OffsetDateTime::now_utc()
+        .replace_nanosecond(0)
+        .unwrap();
+    PartRow {
+        org_id: uuid::Uuid::now_v7(),
+        project_id: uuid::Uuid::now_v7(),
+        hash: [hash; 16],
+        body: "part".into(),
+        first_at: now,
+        last_at: now,
+        expires_at: now + time::Duration::days(1),
+    }
+}
+
+async fn parts_written(limited: &Limited) -> u64 {
+    limited
+        .client
+        .client()
+        .query("SELECT count() FROM request_content_part")
+        .fetch_one()
+        .await
+        .unwrap()
+}
+
+// A queue that takes three seconds to empty: what went through it shows in the time.
+#[tokio::test]
+async fn migrations_and_the_gateways_batches_dont_wait_in_clickhouses_queue() {
+    let s = TestServices::start().await;
+    let limited = Limited::new(&s, &s.clickhouse_database).await;
+    limited
+        .run(&format!(
+            "ALTER USER {} SETTINGS async_insert = 1, wait_for_async_insert = 1, \
+             async_insert_use_adaptive_busy_timeout = 0, async_insert_busy_timeout_max_ms = 3000",
+            limited.name
+        ))
+        .await;
+    limited
+        .run(&format!(
+            "GRANT ALL ON {}.* TO {}",
+            s.clickhouse_database, limited.name
+        ))
+        .await;
+    let started = std::time::Instant::now();
+    limited.client.migrate(&s.pg).await.unwrap();
+    let batches = 10;
+    for i in 0..batches {
+        parts::insert(&limited.client, [&part(i)]).await.unwrap();
+    }
+    let took = started.elapsed().as_secs();
+    let migrations: u64 = limited
+        .client
+        .client()
+        .query("SELECT count() FROM kaeso_migrations")
+        .fetch_one()
+        .await
+        .unwrap();
+    let queued = 3 * (migrations + u64::from(batches));
+    assert!(
+        took < queued / 2,
+        "{took} s; in the queue it would be {queued} s"
+    );
+    assert_eq!(parts_written(&limited).await, u64::from(batches));
+    limited.drop(&[]).await;
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_user_whose_admin_fixed_the_queue_still_migrates_and_writes() {
+    let s = TestServices::start().await;
+    let limited = Limited::new(&s, &s.clickhouse_database).await;
+    limited
+        .run(&format!(
+            "ALTER USER {} SETTINGS async_insert = 1 CONST",
+            limited.name
+        ))
+        .await;
+    limited
+        .run(&format!(
+            "GRANT ALL ON {}.* TO {}",
+            s.clickhouse_database, limited.name
+        ))
+        .await;
+    limited.client.migrate(&s.pg).await.unwrap();
+    for i in 0..2 {
+        parts::insert(&limited.client, [&part(i)]).await.unwrap();
+    }
+    assert_eq!(parts_written(&limited).await, 2);
     limited.drop(&[]).await;
     s.cleanup().await;
 }

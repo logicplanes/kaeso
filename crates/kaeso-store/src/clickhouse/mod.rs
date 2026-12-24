@@ -5,6 +5,8 @@ pub mod parts;
 pub mod prompts;
 pub mod tool_calls;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use sqlx::PgPool;
@@ -255,7 +257,13 @@ pub struct ClickHouse {
     asking: std::sync::Arc<std::sync::OnceLock<Option<reqwest::Client>>>,
     database: String,
     read_wait: std::time::Duration,
+    // Set once ClickHouse refused to write around its queue of inserts.
+    queues: std::sync::Arc<AtomicBool>,
 }
+
+const QUEUE: &str = "async_insert";
+// `READONLY` and `SETTING_CONSTRAINT_VIOLATION`.
+const FIXED_SETTING: [&str; 2] = ["Code: 164.", "Code: 452."];
 
 pub(crate) trait Bounded<T> {
     fn bounded<'a>(self, ch: &ClickHouse) -> futures::future::BoxFuture<'a, Result<T, StoreError>>
@@ -318,6 +326,7 @@ impl ClickHouse {
             asking: std::sync::Arc::default(),
             database: database.to_owned(),
             read_wait: READ_WAIT,
+            queues: std::sync::Arc::default(),
         })
     }
 
@@ -335,15 +344,65 @@ impl ClickHouse {
     // Since 26.3 ClickHouse queues every insert for its asynchronous buffer by default and answers
     // once the buffer is flushed, up to 200 ms later. A batch the gateway gathered itself gains
     // nothing there, and its rows wait in the gateway's memory meanwhile.
-    pub(crate) async fn insert_batch<T: clickhouse::Row>(
+    pub(crate) async fn insert_batch<'a, T>(
         &self,
         table: &str,
-    ) -> Result<clickhouse::insert::Insert<T>, clickhouse::error::Error> {
-        Ok(self
+        rows: impl IntoIterator<Item = &'a T>,
+    ) -> Result<(), StoreError>
+    where
+        T: clickhouse::RowOwned + clickhouse::RowWrite + Sync,
+    {
+        let rows: Vec<&T> = rows.into_iter().collect();
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let written = self.insert_rows(table, &rows).await;
+        if written.as_ref().is_err_and(|e| self.keeps_its_queue(e)) {
+            return Ok(self.insert_rows(table, &rows).await?);
+        }
+        Ok(written?)
+    }
+
+    async fn insert_rows<T>(&self, table: &str, rows: &[&T]) -> Result<(), clickhouse::error::Error>
+    where
+        T: clickhouse::RowOwned + clickhouse::RowWrite + Sync,
+    {
+        let mut insert = self.client.insert::<T>(table).await?;
+        if !self.queues.load(Ordering::Relaxed) {
+            insert = insert.with_setting(QUEUE, "0");
+        }
+        for row in rows {
+            insert.write(row).await?;
+        }
+        insert.end().await
+    }
+
+    // Whether ClickHouse refused an insert for the setting alone, as for a user whose admin fixed
+    // it. Every later insert then leaves the setting as it is.
+    fn keeps_its_queue(&self, e: &clickhouse::error::Error) -> bool {
+        let refused = matches!(e, clickhouse::error::Error::BadResponse(said)
+            if said.contains(QUEUE) && FIXED_SETTING.iter().any(|code| said.contains(code)));
+        if refused {
+            self.queues.store(true, Ordering::Relaxed);
+        }
+        refused
+    }
+
+    async fn record_migration(
+        &self,
+        migration: &Migration,
+    ) -> Result<(), clickhouse::error::Error> {
+        let mut query = self
             .client
-            .insert::<T>(table)
-            .await?
-            .with_setting("async_insert", "0"))
+            .query("INSERT INTO kaeso_migrations (version, name) VALUES (?, ?)");
+        if !self.queues.load(Ordering::Relaxed) {
+            query = query.with_setting(QUEUE, "0");
+        }
+        query
+            .bind(migration.version)
+            .bind(migration.name)
+            .execute()
+            .await
     }
 
     pub fn database(&self) -> &str {
@@ -435,13 +494,12 @@ impl ClickHouse {
             }
             // Queued, each of these would wait for the asynchronous buffer, a second or more over
             // a new database's migrations, while request logs wait in memory for the tables.
-            self.client
-                .query("INSERT INTO kaeso_migrations (version, name) VALUES (?, ?)")
-                .with_setting("async_insert", "0")
-                .bind(migration.version)
-                .bind(migration.name)
-                .execute()
-                .await?;
+            let recorded = self.record_migration(migration).await;
+            if recorded.as_ref().is_err_and(|e| self.keeps_its_queue(e)) {
+                self.record_migration(migration).await?;
+            } else {
+                recorded?;
+            }
             tracing::info!(
                 version = migration.version,
                 name = migration.name,

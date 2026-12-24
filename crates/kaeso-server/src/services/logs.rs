@@ -312,14 +312,17 @@ impl Buffer {
 
     // Each row goes back to its place in sequence order, whichever of two failed writes returns
     // first: trimming drops the oldest by the front of each queue.
-    fn put_back(&self, batch: Vec<Entry>, cap: u64) {
+    fn put_back(&self, mut batch: Vec<Entry>, cap: u64) {
+        // Before the locks a finished request waits for, since a batch can name very many parts.
+        for e in &mut batch {
+            self.counted(e);
+        }
         let mut being_written = self.lock_being_written();
         let mut shards = self.lock_all();
-        for mut e in batch {
+        for e in batch {
             if e.log.is_some() {
                 being_written.remove(&e.seq);
             }
-            self.counted(&mut e);
             let shard = usize::try_from(e.seq % SHARDS as u64).unwrap_or(0);
             if let Some(q) = shards.get_mut(shard) {
                 let at = q.partition_point(|held| held.seq < e.seq);
@@ -604,6 +607,10 @@ impl<'a> InWrite<'a> {
         self.buffer.release(&std::mem::take(&mut self.logs));
     }
 
+    fn parts_written(&mut self) {
+        self.buffer.release_parts(&std::mem::take(&mut self.parts));
+    }
+
     // Queuing the rows again lets go of their log entries in the same step; once they are queued,
     // another write may take them, so this one must not let go of them a second time.
     fn put_back(mut self, mut entries: Vec<Entry>, cap: u64) {
@@ -734,6 +741,9 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
                     },
                 )
                 .await;
+        }
+        if matches!(stage, Stage::Parts) {
+            in_write.parts_written();
         }
         batch = batch
             .into_iter()
@@ -1695,9 +1705,20 @@ async fn split_history(
             unwritten.push((hash, at));
         }
     }
-    let rows = state
-        .logs
-        .shared(caller.project_id, &body, &unwritten)
+    let copied: usize = unwritten.iter().map(|(_, at)| at.len()).sum();
+    let texts = if copied < crate::model_api::pipeline::OFF_THREAD_BYTES {
+        state.logs.shared(caller.project_id, &body, &unwritten)
+    } else {
+        let (state, project, parts) = (state.clone(), caller.project_id, unwritten.clone());
+        match crate::off_thread::compute(move || state.logs.shared(project, &body, &parts)).await {
+            Ok(texts) => texts,
+            Err(e) => {
+                tracing::error!(error = %e, request_id = %o.request_id, "cannot split a request's history for the log; it is logged without its content");
+                return (String::new(), 0, Vec::new());
+            }
+        }
+    };
+    let rows = texts
         .into_iter()
         .zip(&unwritten)
         .map(|(body, (hash, _))| PartRow {
@@ -1764,6 +1785,17 @@ fn text_bytes(log: &LogRow) -> u64 {
         &log.client_prompt_id,
         &log.client_agent_id,
         &log.client_parent_agent_id,
+        &log.client_agent_type,
+        &log.client_request_class,
+        &log.agent_tripped,
+        &log.alias,
+        &log.line,
+        &log.prompt_name,
+        &log.media_detail,
+        &log.reasoning_effort,
+        &log.repository,
+        &log.branch,
+        &log.prices,
     ]
     .iter()
     .map(|s| s.len() as u64)

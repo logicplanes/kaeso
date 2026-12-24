@@ -67,34 +67,14 @@ pub async fn insert_calls<'a>(
     ch: &ClickHouse,
     rows: impl IntoIterator<Item = &'a ToolCallRow>,
 ) -> Result<(), StoreError> {
-    let mut rows = rows.into_iter().peekable();
-    if rows.peek().is_none() {
-        return Ok(());
-    }
-    let mut insert = ch.insert_batch::<ToolCallRow>("tool_calls").await?;
-    for r in rows {
-        insert.write(r).await?;
-    }
-    insert.end().await?;
-    Ok(())
+    ch.insert_batch("tool_calls", rows).await
 }
 
 pub async fn insert_contents<'a>(
     ch: &ClickHouse,
     rows: impl IntoIterator<Item = &'a ToolCallContentRow>,
 ) -> Result<(), StoreError> {
-    let mut rows = rows.into_iter().peekable();
-    if rows.peek().is_none() {
-        return Ok(());
-    }
-    let mut insert = ch
-        .insert_batch::<ToolCallContentRow>("tool_call_content")
-        .await?;
-    for r in rows {
-        insert.write(r).await?;
-    }
-    insert.end().await?;
-    Ok(())
+    ch.insert_batch("tool_call_content", rows).await
 }
 
 pub async fn get(

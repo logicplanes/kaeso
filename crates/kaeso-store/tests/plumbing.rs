@@ -172,61 +172,6 @@ async fn request_content_compresses_runs_of_bodies_in_large_blocks() {
     s.cleanup().await;
 }
 
-// ClickHouse counts the inserts it queues for its asynchronous buffer across the whole server, so
-// other tests' inserts can add to the count: the gateway's own would add at least one each.
-#[tokio::test]
-async fn migrations_and_the_gateways_own_batches_are_written_at_once_not_queued() {
-    let s = TestServices::start().await;
-    let ch = &s.clickhouse;
-    #[derive(clickhouse::Row, serde::Deserialize)]
-    struct Count {
-        n: u64,
-    }
-    let queued = || async {
-        ch.client()
-            .query("SELECT toUInt64(sum(value)) AS n FROM system.events WHERE event = 'AsyncInsertQuery'")
-            .fetch_one::<Count>()
-            .await
-            .unwrap()
-            .n
-    };
-    let before = queued().await;
-    ch.migrate(&s.pg).await.unwrap();
-    let (org, project) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
-    let now = time::OffsetDateTime::now_utc()
-        .replace_nanosecond(0)
-        .unwrap();
-    let batches = 30u8;
-    for i in 0..batches {
-        let row = kaeso_store::clickhouse::parts::PartRow {
-            org_id: org,
-            project_id: project,
-            hash: [i; 16],
-            body: "part".into(),
-            first_at: now,
-            last_at: now,
-            expires_at: now + time::Duration::days(1),
-        };
-        kaeso_store::clickhouse::parts::insert(ch, [&row])
-            .await
-            .unwrap();
-    }
-    let added = queued().await - before;
-    let migrations = ch
-        .client()
-        .query("SELECT count() AS n FROM kaeso_migrations")
-        .fetch_one::<Count>()
-        .await
-        .unwrap()
-        .n;
-    let inserts = u64::from(batches) + migrations;
-    assert!(
-        added < inserts / 2,
-        "{added} of the {inserts} inserts waited in ClickHouse's queue"
-    );
-    s.cleanup().await;
-}
-
 #[tokio::test]
 async fn timings_logged_in_whole_milliseconds_read_as_microseconds_without_rewriting_them() {
     let s = TestServices::start().await;
