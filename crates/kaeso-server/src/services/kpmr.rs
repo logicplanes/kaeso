@@ -114,10 +114,16 @@ impl Kpmr {
             tracing::error!(error = %e, "the built-in KPMR snapshot does not parse");
             Catalogue::default()
         });
+        Kpmr::built_in(Arc::new(snapshot))
+    }
+
+    /// `snapshot` as the built-in one, with its hash and source: the tests change the model data
+    /// a gateway starts from.
+    pub fn built_in(snapshot: Arc<Catalogue>) -> Kpmr {
         Kpmr {
             current: RwLock::new(Arc::new(Loaded {
                 fetched_at: embedded_fetched_at(&snapshot),
-                snapshot: Arc::new(snapshot),
+                snapshot,
                 source: EMBEDDED_SOURCE.into(),
                 content_hash: EMBEDDED_HASH.clone(),
             })),

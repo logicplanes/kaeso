@@ -10,6 +10,7 @@ import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { locale, t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
+import { CodeText } from "~/kaeso/code-text";
 import { DeleteAliasDialog } from "./delete-alias-dialog";
 import { routeSummary } from "./route-summary";
 
@@ -81,14 +82,14 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
                       <span className="flex items-center gap-6">
                         {removed && <Badge tone="danger">{t("models.alias.modelRemoved", "Model removed")}</Badge>}
                         {a.shadows_model && (
-                          <Tooltip content={shadowText(a.name)}>
+                          <Tooltip content={<CodeText text={shadowText(a.name)} />}>
                             <Badge tone="warning" tabIndex={0}>
                               {t("models.alias.shadowsModel", "Shadows a model")}
                             </Badge>
                           </Tooltip>
                         )}
                         {clash && (
-                          <Tooltip content={clashText(a.spelled_like)}>
+                          <Tooltip content={<CodeText text={clashText(a.spelled_like)} />}>
                             <Badge tone="warning" tabIndex={0}>
                               {t("models.alias.nameClash", "Name clash")}
                             </Badge>

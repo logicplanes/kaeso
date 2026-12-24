@@ -29,6 +29,7 @@ import { isApiError } from "~/api/errors";
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { expiryDetail } from "~/features/project/keys/expiry";
 import { useOrgPartyName } from "./party";
+import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { lazyReady } from "~/shell/lazy-ready";
@@ -324,7 +325,7 @@ function RotatePlatformKeyDialog({ org, k, onClose }: { org: string; k: OrgKeyVi
 }
 
 function platformSnippets(org: string, secret: string): CodeTab[] {
-  const url = `${window.location.origin}/platform/v1/orgs/${org}/projects`;
+  const url = `${instanceOrigin()}/platform/v1/orgs/${org}/projects`;
   return [{ label: "curl", lang: "bash", code: `curl ${url} \\\n  -H "Authorization: Bearer ${secret}"` }];
 }
 
@@ -344,7 +345,7 @@ function usePlatformKeyReveal(org: string, created: CreatedKey_OrgKeyView | null
           <SecretReveal
             secret={created.secret}
             name={created.name}
-            baseUrl={window.location.origin}
+            baseUrl={instanceOrigin()}
             snippets={platformSnippets(org, created.secret)}
             onCopied={() => setCopied(true)}
           />

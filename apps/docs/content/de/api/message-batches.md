@@ -92,7 +92,7 @@ Ein Message Batch läuft bei Anthropic, mit dem Anthropic-Schlüssel des Projekt
 | `DELETE /v1/messages/batches/{message_batch_id}` | Löscht einen beendeten Batch, auch bei Anthropic |
 | `GET /v1/messages/batches/{message_batch_id}/results` | Streamt die Ergebnisse eines beendeten Batches als JSONL, eine Zeile je Anfrage |
 
-Ein Batch hat eine Kaeso-ID (`msgbatch_…`). Seine `results_url` zeigt auf die eigene Adresse der Installation (`public_url`), nie auf Anthropic. Er antwortet nur Schlüsseln des Projekts, das ihn angelegt hat; für jeden anderen Schlüssel gibt es ihn nicht. Er bleibt bei Anthropic unter dem Anbieter-Schlüssel, der ihn angelegt hat: Nutzt das Projekt einen anderen Schlüssel für Anthropic, erreicht Kaeso ihn nicht mehr.
+Ein Batch hat eine Kaeso-ID (`msgbatch_…`). Seine `results_url` zeigt auf die Adresse Ihrer Modell-API (`api_url`, oder `public_url`, wenn es keine gibt), nie auf Anthropic. Er antwortet nur Schlüsseln des Projekts, das ihn angelegt hat; für jeden anderen Schlüssel gibt es ihn nicht. Er bleibt bei Anthropic unter dem Anbieter-Schlüssel, der ihn angelegt hat: Nutzt das Projekt einen anderen Schlüssel für Anthropic, erreicht Kaeso ihn nicht mehr.
 
 Kaeso behält keine Kopie der Ergebnisse. Es streamt sie von Anthropic, sobald eine App danach fragt, und schreibt jede Zeile neu, wie sie ankommt; Anthropic behält sie 29 Tage nach dem Anlegen des Batches. Das Löschen eines Batches löscht seine Ergebnisse bei Anthropic, daher löscht Kaeso nur einen beendeten Batch, nachdem es seine Ergebnisse verbucht hat. Solange es sie noch verbucht, bekommt der Aufruf 409 `conflict_error`, den die Anthropic-SDKs von selbst wiederholen. Brechen Sie einen laufenden Batch zuerst ab.
 

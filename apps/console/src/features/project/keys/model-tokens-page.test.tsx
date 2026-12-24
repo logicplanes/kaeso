@@ -201,6 +201,19 @@ describe("Identity provider tokens", () => {
     expect(screen.queryByRole("link", { name: "Open organization security" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    [null, window.location.origin],
+    ["https://llm.example.com", "https://llm.example.com"],
+  ])("points Open WebUI at the model API's address, %s", async (api_url, address) => {
+    signedIn({ session: whoAmI({ api_url }) });
+    projectData();
+    on("GET", tokens, () => ({ issuer, items: [entry()] }));
+    await renderApp(projectPath("keys?tokenEntry=key_zeta"));
+    const sheet = await screen.findByRole("dialog", { name: "zeta-chat" });
+    expect(await within(sheet).findByText("Connect Open WebUI")).toBeInTheDocument();
+    await waitFor(() => expect(sheet).toHaveTextContent(`OPENAI_API_BASE_URL=${address}/v1`));
+  });
+
   it("writes Open WebUI's environment for this install and project", () => {
     const env = openWebUiEnv("https://kaeso.example.com", "proj_01");
     expect(env.split("\n")).toEqual([

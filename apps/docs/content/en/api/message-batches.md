@@ -92,7 +92,7 @@ A Message Batch runs at Anthropic, with the project's Anthropic key, at half the
 | `DELETE /v1/messages/batches/{message_batch_id}` | Deletes an ended batch, at Anthropic too |
 | `GET /v1/messages/batches/{message_batch_id}/results` | Streams an ended batch's results as JSONL, one line per request |
 
-A batch has a Kaeso id (`msgbatch_…`). Its `results_url` points at the install's own address (`public_url`), never at Anthropic. It answers only to keys of the project that made it; for any other key it doesn't exist. It stays at Anthropic under the provider key that made it: once the project uses another key for Anthropic, Kaeso can't reach it.
+A batch has a Kaeso id (`msgbatch_…`). Its `results_url` points at the address of your model API (`api_url`, or `public_url` without one), never at Anthropic. It answers only to keys of the project that made it; for any other key it doesn't exist. It stays at Anthropic under the provider key that made it: once the project uses another key for Anthropic, Kaeso can't reach it.
 
 Kaeso keeps no copy of the results. It streams them from Anthropic whenever an app asks, writing each line again as it arrives, and Anthropic keeps them for 29 days after the batch was created. Deleting a batch deletes its results at Anthropic, so Kaeso deletes only a batch that has ended, after it has recorded its results. While it is still recording them, the call gets 409 `conflict_error`, which the Anthropic SDKs try again by themselves. Cancel a running batch first.
 

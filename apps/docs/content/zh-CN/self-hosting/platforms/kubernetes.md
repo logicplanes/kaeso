@@ -38,7 +38,7 @@ flowchart LR
 | 指标 Service | 只有端口 9100，因此任何 Ingress 或路由都不会触及指标。可选为 Prometheus Operator 创建 `ServiceMonitor` |
 | 控制台 Deployment 和 Service | 端口 3000 上的 `kaeso-console` 镜像，只读，并为 Caddy 提供临时目录 |
 | 迁移 Job | 作为 Helm hook 运行 `kaeso-instance migrate`，在安装或升级到达网关之前执行，使网关永远不会同时迁移；如果它启动了内置的 PostgreSQL 或 ClickHouse，则在之后执行。它会为每个数据存储的启动等待最多一分钟 |
-| Ingress 或 HTTPRoute | 在同一主机名上，把 API 发往网关，其他所有路径发往控制台 |
+| Ingress 或 HTTPRoute | 在同一主机名上，把 API 发往网关，其他所有路径发往控制台；设置 `apiUrl` 时，还有第二个用于[模型 API 的独立主机名](../domains-and-tls.md#使用-helm-chart) |
 | PodDisruptionBudget、HorizontalPodAutoscaler | 同一时间最多有一个网关和一个控制台不可用；可选按 CPU 扩缩网关 |
 | Secret `<release>-generated` | chart 生成的主密钥，以及内置数据存储的密码 |
 | 内置数据存储 | 可选的 PostgreSQL、ClickHouse 和 Valkey 各一个 StatefulSet，每个都可单独启用，使用 Compose 安装包固定的镜像 |

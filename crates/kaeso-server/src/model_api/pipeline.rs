@@ -49,6 +49,7 @@ use crate::services::availability::{self, Probe};
 use crate::services::continuity;
 use crate::services::cooldowns;
 use crate::services::credentials::{self, ResolveError as CredentialError};
+use crate::services::guardrails::rules::LogMasks;
 use crate::services::log_media::Keep;
 use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
@@ -90,10 +91,11 @@ pub struct Incoming {
 /// A decision request a `classify` step sends: it goes to the step's model, never through a name
 /// that could reach an alias, and skips the guardrails, which already checked the request it
 /// labels, and the response cache, which the label cache stands in for.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Classifying {
     pub model: Uuid,
     pub routed_for: RequestId,
+    pub log_masks: LogMasks,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -337,7 +339,7 @@ impl Recording {
                     }
                 }
             }
-            crate::services::guardrails::rules::mask_logged(&mut o);
+            crate::services::guardrails::rules::mask_logged(&mut o).await;
             sink.finish_charged(&state, *o, done).await;
             if let Some((at, sample)) = sample {
                 state
@@ -510,7 +512,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         job_billed: false,
         content_type: None,
         guardrails: Vec::new(),
-        log_masks: Vec::new(),
+        log_masks: Default::default(),
         reasoning_effort: None,
         sources_noted: false,
         prompt: None,
@@ -661,7 +663,10 @@ async fn serve_attached(
     outcome.generation = inc.generation;
     outcome.source = inc.source;
     outcome.eval_run_id = inc.eval_run;
-    outcome.routed_for = inc.classifying.map(|c| c.routed_for);
+    if let Some(c) = &inc.classifying {
+        outcome.routed_for = Some(c.routed_for);
+        outcome.log_masks.clone_from(&c.log_masks);
+    }
     outcome.caller.clone_from(&inc.caller);
     outcome.started_at = now;
     outcome.client_ip = inc.client_ip;
@@ -1834,7 +1839,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         .await
         .map_err(|e| Failure::new(e, Stage::Catalogue))?,
     };
-    let target = match (&alias, classifying) {
+    let target = match (&alias, &classifying) {
         (_, Some(c)) => models
             .catalogue
             .entry(c.model)
@@ -2054,13 +2059,19 @@ async fn guard_request(
         request_bytes,
     };
     let mut runs = Vec::new();
-    let mut masks = crate::services::guardrails::Masks::default();
+    let mut restorer = None;
+    let masks = &mut rec.outcome().log_masks;
     let checked = Box::pin(crate::services::guardrails::check_request(
-        state, &armed, &ctx, req, &mut runs, &mut masks,
+        state,
+        &armed,
+        &ctx,
+        req,
+        &mut runs,
+        masks,
+        &mut restorer,
     ))
     .await;
     rec.outcome().guardrails = runs;
-    rec.outcome().log_masks = masks.logged;
     if let Err(e) = checked {
         // A blocked request reached no provider; it still counts against the request rates.
         let _ = crate::services::limits::admit_follow_up(state, caller, None, now).await;
@@ -2069,7 +2080,7 @@ async fn guard_request(
     Ok(Some(Guards {
         armed,
         ctx,
-        restorer: masks.restorer,
+        restorer,
     }))
 }
 
@@ -4464,6 +4475,7 @@ async fn route(
         request_id: rec.outcome().request_id,
         timeout: sh.timeout,
         content_off: content_off(sh.headers).unwrap_or(true),
+        log_masks: rec.outcome().log_masks.clone(),
     };
     let pass = in_box(|| super::labels::label(&asking, alias, &req, before)).await;
     rec.waited = rec.waited.saturating_add(pass.waited);
