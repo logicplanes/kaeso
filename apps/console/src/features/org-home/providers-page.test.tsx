@@ -868,7 +868,7 @@ describe("organization providers", () => {
       expect(parseFloat(header.style.minWidth)).toBeLessThanOrEqual(327);
     });
 
-    it("puts a default key's mark first and its cost last once the projects fold under its name", async () => {
+    it("puts a key's cost first and a default key's mark after it once the projects fold under its name", async () => {
       vi.stubGlobal("matchMedia", (query: string) => ({
         matches: query === "(max-width: 639px)",
         media: query,
