@@ -271,11 +271,12 @@ Migrations can't be undone. A gateway refuses to start against a PostgreSQL data
 
 To go back to an older release:
 
-1. Restore the PostgreSQL backup taken before the upgrade ([backups](backups.md#restore-postgresql)).
-2. If the newer release migrated ClickHouse, restore ClickHouse too.
+1. Restore the PostgreSQL backup taken before the upgrade into an empty database, as in [restore PostgreSQL](backups.md#restore-postgresql), and leave the gateway stopped. Everything since that backup is lost ([what a restore changes](backups.md#what-a-restore-changes)).
+2. If the newer release migrated ClickHouse, [set ClickHouse back](backups.md#set-clickhouse-back) too.
 3. Download the older release's `compose.yaml` and start it with `docker compose up -d --wait`.
+4. [Choose **Manually**](#choose-how-updates-install) once the older release runs. With automatic updates, which the restored settings may have on again, the next update window installs the newest release.
 
-Without a migration between the two releases, step 3 alone is enough. The installer and `kaeso up` ask the databases when they find an older `compose.yaml` beside a newer gateway. They start the older release when its data still fits, and otherwise go on with the newer one. While updates install automatically, the next update window installs the newest release again, so [choose **Manually**](#choose-how-updates-install) first.
+Without a migration between the two releases, steps 3 and 4 alone are enough. The installer and `kaeso up` ask the databases when they find an older `compose.yaml` beside a newer gateway. They start the older release when its data still fits, and otherwise go on with the newer one.
 
 ## Upgrading to 0.9.0
 
@@ -355,7 +356,7 @@ What changes for apps:
 - **MCP tool names.** Kaeso's MCP server names a tool after its route without the ids the path repeats, so `get_orgs_org_projects_project_logs` is now `get_project_logs`, and no name is longer than 48 characters, which Gemini CLI no longer shortens. The former names are deprecated: a call by one still works in 0.7.x and stops working in the next minor release. Tool lists show only the new names, so client settings that allow tools by name, such as Claude Code's `permissions.allow`, need the new names now ([tools](../api/mcp.md#tools)).
 - **MCP toolsets.** An agent connected to Kaeso's MCP server starts with the core tools: organizations and projects, usage, the request log and the requests running now, and a project's models, aliases and keys. Clients that send every listed tool with each model call, such as Codex and Gemini CLI, then send about a tenth of what they did. The agent reaches every other tool with `search_tools`, `describe_tools` and `call_tool`, and adds toolsets to its list with `enable_toolsets`. To list every tool as before, add `?toolsets=all` to the server's address ([toolsets](../api/mcp.md#toolsets)).
 
-While gateways of the previous release and this one run side by side, as during a rolling update on Kubernetes or a platform, the previous release can't read limits once the new one has migrated the database. Until it is replaced, it answers model requests with 503 and `Retry-After`. Compose stops the old gateway before it starts the new one, so a Compose install doesn't see this.
+A gateway of 0.7.0 can't record usage once a later release has migrated the database. During a rolling update from 0.7.0, as on Kubernetes or a platform, it goes on answering requests, but what they use is missing from usage and budgets. Stop the 0.7.0 gateways before you update; 0.7.1 and later count correctly until they are replaced. Compose stops the old gateway before it starts the new one, so a Compose install doesn't see this.
 
 ## Upgrading to 0.7.0
 

@@ -86,7 +86,7 @@ describe("the organization overview", () => {
     const news = await screen.findByRole("group", { name: "News" });
     expect(news).toHaveTextContent("Running now");
     expect(news).toHaveTextContent("Kaeso 40.4.2");
-    expect(news).toHaveTextContent("Search on every list.");
+    expect(news).not.toHaveTextContent("Search on every list.");
     await user.click(within(news).getByRole("button", { name: "Read what's new" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("40.4.2");
   });
@@ -104,7 +104,7 @@ describe("the organization overview", () => {
     while (section && !section.previousElementSibling?.classList.contains("empty:hidden")) section = section.parentElement;
     const banners = section?.previousElementSibling;
     expect(banners).toBeEmptyDOMElement();
-    expect(banners).toHaveClass("mb-48", "empty:hidden");
+    expect(banners).toHaveClass("mb-24", "empty:hidden");
     expect(section).not.toHaveClass("mt-48");
     cleanup();
 
@@ -156,15 +156,15 @@ describe("the organization overview", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument());
   });
 
-  it("holds each trend's place while the activity loads, so the cells don't grow when the lines draw", async () => {
+  it("holds the cache hit trend's place while the activity loads, so its cell doesn't grow when the line draws", async () => {
     signedIn();
     on("GET", "orgs/:org/usage", () => new Promise(() => {}));
     on("GET", "orgs/:org/usage/timeline", () => new Promise(() => {}));
     models(0);
     await renderApp(`/orgs/${ORG}`);
     const activity = await screen.findByRole("group", { name: "Activity" });
-    // Requests, tokens, cache hits, cost and failed requests: a plate each, as tall as the line that replaces it.
-    expect(activity.querySelectorAll("[aria-hidden].h-48")).toHaveLength(5);
+    // The cache hit's line; the metrics share the chart, which holds its own height.
+    expect(activity.querySelectorAll("[aria-hidden].h-48")).toHaveLength(1);
   });
 
   it("keeps the projects cell, with a link to all of them, while the list loads", async () => {
@@ -461,8 +461,6 @@ describe("the organization overview", () => {
     const news = await screen.findByRole("group", { name: "News", hidden: true });
     expect(news).toHaveTextContent(/Kaeso 40\.5\.0.*New release/);
     expect(news).not.toHaveTextContent("Added");
-    // Notes with headings alone leave no line to show; the banner says so instead of shrinking under the page.
-    expect(news).toHaveTextContent("There's no summary of this release to show here.");
   });
 
   it("calls a pre-release one under its name", async () => {

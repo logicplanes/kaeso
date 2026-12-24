@@ -68,7 +68,7 @@ describe.each(["Europe/Berlin", "America/Los_Angeles", "Asia/Tokyo", "UTC"])("in
     expect(oct?.getAttribute("x")).toBe("0");
   });
 
-  it("labels the points themselves like a bar chart over the same days", () => {
+  it("names the same days as a bar chart over them, with the first and last point on the plot's edges", () => {
     const times = utcDays("2026-09-21", 30);
     const names = times.map((d) => `d${iso(d).slice(8)}`);
     const { container } = render(
@@ -90,7 +90,8 @@ describe.each(["Europe/Berlin", "America/Los_Angeles", "Asia/Tokyo", "UTC"])("in
       [...f.querySelectorAll("svg text[text-anchor=middle]")].map((t) => Math.round(Number(t.getAttribute("x")))),
     );
     expect(line).toEqual(bars);
-    expect(lineAt!.every((at, i) => Math.abs(at - barsAt![i]!) <= 1)).toBe(true);
+    expect(Math.max(...lineAt!)).toBe(width - 52);
+    expect(Math.max(...barsAt!)).toBeLessThan(width - 52);
     expect(line).toContain("d20");
     const gaps = new Set(line!.slice(1).map((l, i) => names.indexOf(l!) - names.indexOf(line![i]!)));
     expect(gaps.size).toBe(1);
@@ -114,8 +115,8 @@ describe("points at equal steps", () => {
     const steps = new Set(xs.slice(1).map((v, i) => Math.round((v - xs[i]!) / 2)));
     expect(xs.length).toBeGreaterThan(2);
     expect(steps.size).toBe(1);
-    const slot = (width - 52) / 12;
-    hoverAt(container, slot * 2.9);
+    const step = (width - 52) / 11;
+    hoverAt(container, step * 2.4);
     expect(tooltip(container)).toMatch(/^month 3/);
   });
 });

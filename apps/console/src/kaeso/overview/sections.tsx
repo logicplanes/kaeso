@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { BarChart, Button, CellInset, Dashboard, DashboardCell, RankList, Readout, ShareBar, Text, UsageBreakdown, type RankItem } from "@logicplanes/kaeso-ui";
-import { useProjectColors } from "~/kaeso/project-picture";
+import { BarChart, Button, CellInset, Dashboard, DashboardCell, Legend, RankList, Readout, Text, UsageBreakdown, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatDuration, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketLabel, spansYears } from "~/format/buckets";
@@ -11,29 +10,27 @@ import { projectPath } from "~/shell/pages";
 import { DayContext, hourLabel, logsRange, MetricChart, rank, useOpenRow } from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
-import { cacheHit, change, METRICS } from "./metrics";
+import { cacheHit, METRICS, metricTotal, PREVIOUS } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 const monthName = dayFormat({ month: "long" });
 const hourOf = utcTimeFormat({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const ROWS = 5;
+const LEAD_HEIGHT = 240;
 // A 95th percentile of a handful of requests is one slow request, not a slow hour.
 const BUSY_HOUR = 10;
 
-function FailedCell({ o, className }: { o: Overview; className: string }) {
+function FailedCell({ o }: { o: Overview }) {
   const title = t("kaeso.overview.failed", "Failed requests");
   const withYear = spansYears(o.from, o.to, o.g);
-  const before = o.prevRows?.reduce((a, r) => a + r.errors, 0);
-  const moved = change(o.now.errors, before);
   return (
     <DashboardCell
-      className={className}
+      className="col-span-full"
       title={title}
       {...(o.project && o.showErrors ? { href: `${projectPath(o.org, o.project)}/logs?failed=true&${logsRange(o)}` } : {})}
     >
       <Readout
         value={formatNumber(o.now.errors)}
-        {...(moved === undefined ? {} : { change: { value: moved, better: "down" as const } })}
         detail={t("kaeso.overview.ofRequests", "{rate} of requests", { rate: formatPercent(o.now.requests ? o.now.errors / o.now.requests : 0) })}
         loading={o.loading}
       />
@@ -46,7 +43,7 @@ function FailedCell({ o, className }: { o: Overview; className: string }) {
               dates={o.points.map((p) => p.t)}
               series={[{ id: "failed", label: title, color: METRICS.errors.color, values: o.points.map((p) => p.row?.errors ?? 0) }]}
               shares={false}
-              height={132}
+              height={LEAD_HEIGHT}
               formatValue={formatNumber}
               loading={o.pointsLoading}
               error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
@@ -117,7 +114,7 @@ function FailedByCell({ o }: { o: Overview }) {
   );
 }
 
-function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["hours"]> }) {
+function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<Overview["hours"]>; className: string }) {
   const navigate = useNavigate();
   const title = t("kaeso.overview.slowest", "Slowest hours, 95th percentile");
   // An hour of only observed requests whose source sends no timing has no latency.
@@ -131,12 +128,13 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
       label: <span className="min-w-0 truncate">{hourOf(new Date(b.start))}</span>,
       secondary: t("kaeso.analytics.ofRequests", "{requests} requests", { requests: formatNumber(b.requests) }),
       value: formatDuration(b.p95),
+      share: b.p95,
     }));
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   // Every listed hour is one of these.
   const p95 = new Map(all.map((b) => [b.start, b.p95]));
   return (
-    <DashboardCell className="@dashboard-2:col-span-1" title={title}>
+    <DashboardCell className={className} title={title}>
       <RankList
         aria-label={title}
         items={items}
@@ -161,24 +159,50 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
 
 export function Reliability({ o }: { o: Overview }) {
   return (
-    <Dashboard aria-label={t("kaeso.overview.reliability", "Reliability")} busy={o.refreshing} columns={2} {...(o.hours ? { wideColumns: 3 as const } : {})}>
-      <FailedCell o={o} className={o.hours ? "@dashboard-2:col-span-2 @dashboard-3:col-span-1" : "@dashboard-2:col-span-1"} />
-      {o.failures ? <KindsCell o={o} failures={o.failures} /> : <FailedByCell o={o} />}
-      {o.hours && <SlowestCell o={o} hours={o.hours} />}
+    <Dashboard aria-label={t("kaeso.overview.reliability", "Reliability")} busy={o.refreshing} columns={2} surface="cards">
+      <FailedCell o={o} />
+      {o.failures && <KindsCell o={o} failures={o.failures} />}
+      <FailedByCell o={o} />
+      {o.hours && <SlowestCell o={o} hours={o.hours} className={o.failures ? "col-span-full" : "@dashboard-2:col-span-1"} />}
     </Dashboard>
+  );
+}
+
+function CostCell({ o }: { o: Overview }) {
+  const cost = metricTotal("cost", o.rows);
+  return (
+    <DashboardCell className="col-span-full" title={METRICS.cost.label()}>
+      <Readout value={METRICS.cost.format(cost, o.money)} loading={o.loading} />
+      <CellInset grow>
+        {o.prevRows && (!o.context || o.step) && (
+          <div className="mt-8">
+            <Legend
+              items={[
+                { id: "now", label: t("kaeso.overview.thisPeriod", "This period"), color: METRICS.cost.color },
+                { id: "before", label: o.compareLabel, color: PREVIOUS, dashed: true },
+              ]}
+            />
+          </div>
+        )}
+        <div className="mt-16">
+          {o.context && !o.step ? (
+            <DayContext o={o} context={o.context} metric="cost" height={LEAD_HEIGHT} />
+          ) : (
+            <MetricChart o={o} id="cost" height={LEAD_HEIGHT} />
+          )}
+        </div>
+      </CellInset>
+    </DashboardCell>
   );
 }
 
 function CacheCell({ o }: { o: Overview }) {
   const hit = cacheHit(o.rows);
-  const before = o.prevRows ? cacheHit(o.prevRows) : null;
-  const moved = hit === null ? undefined : change(hit, before ?? undefined);
   const read = o.rows.reduce((a, r) => a + r.cache_read_tokens, 0);
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.overview.cacheHit", "Cache hit")}>
       <Readout
         value={hit === null ? "—" : formatPercent(hit, 0)}
-        {...(moved === undefined ? {} : { change: { value: moved, better: "up" as const } })}
         detail={t("kaeso.overview.cacheRead", "{tokens} input tokens from cache", { tokens: formatTokens(read) })}
         loading={o.loading}
       />
@@ -235,11 +259,12 @@ export const efficiencyTitle = (o: Pick<Overview, "showCost">) =>
 
 export function Efficiency({ o }: { o: Overview }) {
   return (
-    <Dashboard aria-label={efficiencyTitle(o)} busy={o.refreshing} columns={2}>
-      <CacheCell o={o} />
-      <TokenCell o={o} />
+    <Dashboard aria-label={efficiencyTitle(o)} busy={o.refreshing} columns={2} surface="cards">
+      {o.showCost && <CostCell o={o} />}
       {o.showCost && <ForecastCell o={o} />}
+      <TokenCell o={o} />
       {o.showCost && <CostSplitCell o={o} />}
+      <CacheCell o={o} />
     </Dashboard>
   );
 }
@@ -277,53 +302,34 @@ function ForecastCell({ o }: { o: Overview }) {
   );
 }
 
-// The parts a cost split names, before the rest is Other.
-const SPLIT = 4;
-
 function CostSplitCell({ o }: { o: Overview }) {
-  const colors = useProjectColors(o.org);
-  const q = o.project ? o.grouped.model : o.grouped.project;
-  const priced = [...(q?.data ?? [])].filter((r) => Number(r.converted_cost ?? 0) > 0).sort((a, b) => Number(b.converted_cost) - Number(a.converted_cost));
-  const top = priced.slice(0, SPLIT).map((r) => ({
-    id: r.key,
-    label: o.project ? o.modelName(r.key, r.name) : (o.projectOf(r.key)?.name ?? r.key),
-    value: Number(r.converted_cost),
-    ...(o.project ? {} : { color: colors.get(r.key) }),
-  }));
-  const rest = priced.slice(SPLIT).reduce((a, r) => a + Number(r.converted_cost), 0);
-  const slices = rest > 0 ? [...top, { id: "other", label: t("kaeso.overview.other", "Other"), value: rest, color: "var(--k-fill-3)" }] : top;
+  const dim = o.project ? "model" : "project";
   const title = o.project ? t("kaeso.overview.costByModel", "Cost by model") : t("kaeso.overview.costByProject", "Cost by project");
+  const r = rank(o, dim, "cost", ROWS);
+  const open = useOpenRow(o, dim, false);
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={title}>
-      <CellInset>
-        <div className="mt-8 flex flex-col gap-12">
-          {/* The split keeps the room of its bar and of its most entries, loading, loaded or with no cost to split, and the
-              note's line stays, empty when every request has a price: the cells under it don't move when the answer lands. */}
-          <div className="relative">
-            <div aria-hidden className="invisible">
-              <ShareBar aria-label={title} slices={[]} loading entries={SPLIT + 1} />
-            </div>
-            <div className="absolute inset-0">
-              {slices.length > 0 || q?.isPending ? (
-                <ShareBar aria-label={title} slices={slices} loading={!!q?.isPending} entries={SPLIT + 1} formatValue={(v) => o.money.period(v.toFixed(6))} />
-              ) : (
-                <Text variant="small" tone="tertiary">
-                  {t("kaeso.overview.noCost", "No cost in this period")}
-                </Text>
-              )}
-            </div>
-          </div>
-          <Text as="p" variant="caption" tone="tertiary" {...(o.now.unpriced > 0 ? {} : { "aria-hidden": true })}>
-            {o.now.unpriced > 0
-              ? t(
-                  "kaeso.analytics.costShareUnpriced",
-                  "{count, plural, one {# request without a price isn't included.} other {# requests without a price aren't included.}}",
-                  { count: o.now.unpriced },
-                )
-              : "\u00a0"}
+      <RankList
+        aria-label={title}
+        items={r.items}
+        loading={r.loading}
+        error={r.failed}
+        onRetry={r.retry}
+        rows={ROWS}
+        empty={t("kaeso.overview.noCost", "No cost in this period")}
+        {...(open ? { onOpen: open } : {})}
+      />
+      {o.now.unpriced > 0 && (
+        <CellInset>
+          <Text as="p" variant="caption" tone="tertiary" className="mt-12">
+            {t(
+              "kaeso.analytics.costShareUnpriced",
+              "{count, plural, one {# request without a price isn't included.} other {# requests without a price aren't included.}}",
+              { count: o.now.unpriced },
+            )}
           </Text>
-        </div>
-      </CellInset>
+        </CellInset>
+      )}
     </DashboardCell>
   );
 }

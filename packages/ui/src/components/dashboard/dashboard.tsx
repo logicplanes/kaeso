@@ -12,7 +12,11 @@ export const KAESO_DASHBOARD_VARIANTS = {
   surface: {
     grid: {
       classes: "grid gap-1 overflow-hidden rounded-group bg-line shadow-xs forced-line",
-      description: "Cells on one raised surface with 6px corners, split by hairlines (default)",
+      description: "Cells on one raised surface with 12px corners, split by hairlines (default)",
+    },
+    cards: {
+      classes: "grid gap-12",
+      description: "Each cell a surface of its own, 12px apart, for parts that don't read as one table",
     },
   },
 } as const;
@@ -35,6 +39,7 @@ const COLS: Record<number, string> = {
 };
 
 const HeadingLevel = createContext<2 | 3>(3);
+const CardCells = createContext(false);
 
 export const Dashboard = forwardRef<
   HTMLDivElement,
@@ -42,25 +47,34 @@ export const Dashboard = forwardRef<
     children: ReactNode;
     columns?: 2 | 3 | 4 | 5 | 6 | 12 | undefined;
     wideColumns?: 2 | 3 | 4 | 6 | 12 | undefined;
+    surface?: keyof typeof KAESO_DASHBOARD_VARIANTS.surface | undefined;
     busy?: boolean | undefined;
     headingLevel?: 2 | 3 | undefined;
     "aria-label"?: string | undefined;
     className?: string | undefined;
   }
->(function Dashboard({ children, columns = 12, wideColumns, busy, headingLevel = 3, "aria-label": ariaLabel, className }, ref) {
+>(function Dashboard({ children, columns = 12, wideColumns, surface = "grid", busy, headingLevel = 3, "aria-label": ariaLabel, className }, ref) {
   return (
     <HeadingLevel.Provider value={headingLevel}>
-      <div className="@container min-w-0">
-        <div
-          ref={ref}
-          role="group"
-          aria-label={ariaLabel}
-          aria-busy={busy || undefined}
-          className={cn(KAESO_DASHBOARD_VARIANTS.surface.grid.classes, "busy-dim grid-cols-1", COLS[columns], wideColumns && COLS[wideColumns], className)}
-        >
-          {children}
+      <CardCells.Provider value={surface === "cards"}>
+        <div className="@container min-w-0">
+          <div
+            ref={ref}
+            role="group"
+            aria-label={ariaLabel}
+            aria-busy={busy || undefined}
+            className={cn(
+              KAESO_DASHBOARD_VARIANTS.surface[surface].classes,
+              "busy-dim grid-cols-1",
+              COLS[columns],
+              wideColumns && COLS[wideColumns],
+              className,
+            )}
+          >
+            {children}
+          </div>
         </div>
-      </div>
+      </CardCells.Provider>
     </HeadingLevel.Provider>
   );
 });
@@ -78,8 +92,9 @@ export const DashboardCell = forwardRef<
 >(function DashboardCell({ title, href, actions, children, className }, ref) {
   const Link = useLinkComponent();
   const Heading = useContext(HeadingLevel) === 2 ? "h2" : "h3";
+  const card = useContext(CardCells);
   return (
-    <section ref={ref} className={cn("flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20", className)}>
+    <section ref={ref} className={cn("flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20", card && "rounded-group shadow-xs forced-line", className)}>
       {(title || actions) && (
         // A title is never cut: one too long for its cell wraps, beside other cells too, rather than lose its end.
         <header className={cn("flex min-w-0 items-start justify-between gap-12", actions ? "pr-0" : "pr-12", href ? "pl-8" : "pl-12")}>

@@ -84,4 +84,23 @@ final class WindowRecoveryTests: XCTestCase {
         XCTAssertGreaterThan(PageRecovery.revealDelay(expectsConsole: true), PageRecovery.revealDelay(expectsConsole: false))
         XCTAssertLessThanOrEqual(PageRecovery.revealDelay(expectsConsole: true), .seconds(3))
     }
+
+    @MainActor
+    func testAPortNoPageMayUseSaysSoInsteadOfLeavingTheWindowBlank() async {
+        let page = InstancePage(
+            instance: .example("Northwind", url: "http://localhost:9"),
+            geometry: ShellGeometry(titlebar: 52, leading: 120),
+            appearance: ShellAppearance(sidebar: "solid", transparency: 0, styles: ["solid"]),
+            methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }
+        )
+        defer { page.stopRecovering() }
+        let failed = expectation(description: "the page says why it can't open")
+        failed.assertForOverFulfill = false
+        let delegate = RecordingPageDelegate()
+        delegate.onChange = { if $0.problem != nil { failed.fulfill() } }
+        page.delegate = delegate
+        await fulfillment(of: [failed], timeout: 10)
+        XCTAssertEqual(page.problem, .restrictedPort)
+        XCTAssertFalse(page.isWaiting)
+    }
 }

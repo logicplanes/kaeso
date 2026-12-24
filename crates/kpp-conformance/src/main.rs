@@ -130,10 +130,7 @@ async fn main() -> std::io::Result<()> {
         .with_state(app);
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    writeln!(
-        std::io::stderr(),
-        "kpp-conformance listening on http://{addr}"
-    )?;
+    writeln!(std::io::stdout(), "http://{}", listener.local_addr()?)?;
     axum::serve(listener, router).await
 }
 

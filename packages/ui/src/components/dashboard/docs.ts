@@ -11,8 +11,10 @@ export const docs = {
       children: "`MetricTabs` and `DashboardCell`s.",
       wideColumns:
         "More columns once the dashboard is wide enough for those too, when its cells need more room each than `columns` alone would leave them: two from 768px and four from 1024px keeps every cell wide enough to read. A cell spans in both (`@dashboard-2:col-span-1 @dashboard-4:col-span-2`).",
+      surface:
+        "How the cells meet: `grid` joins them on one surface split by hairlines, for totals with the chart they pick; `cards` sets each apart, for lists and charts that stand alone.",
       columns:
-        "Columns once the dashboard is wide enough for them: two from 768px of its own width, three and twelve from 960px, four from 1024px, five from 1280px, six from 1536px. Give it as many as `MetricTabs` has tabs, and let every cell span whole tabs, so each hairline below continues a tab's edge; 12 for free layouts.",
+        "Columns once the dashboard is wide enough for them: two from 768px of its own width, three and twelve from 960px, four from 1024px, five from 1280px, six from 1536px. 12 for free layouts.",
     },
   },
   DashboardCell: {
@@ -35,14 +37,14 @@ export const docs = {
   },
   MetricTabs: {
     description:
-      "The totals of a period as tabs across the top of a `Dashboard`: each says its label, its number and its change, in one row once the dashboard gives every tab 192px and two to a row below that. The chosen one has an ink bar along its foot and decides what the chart below draws; arrow keys, Home and End move between them.",
+      "The head of a `Dashboard`'s lead chart: a row of quiet pills names the metrics, and under it the chosen one's total stands alone and large, with its change and note. It decides what the chart below draws; arrow keys, Home and End move between them, and the row scrolls sideways where it doesn't fit. Never a grid of boxed totals.",
     props: {
       "aria-label": 'The tabs\' accessible name, such as "Metric to chart".',
       controls: "The id of the chart the tabs drive.",
       items: 'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days".',
-      loading: "While the totals load: every tab keeps its height and shows the number's shape.",
+      loading: "While the totals load: the pills stay usable, and the headline keeps its height and shows the number's shape.",
       orientation:
-        "Across the top of the surface (`horizontal`), or in a side column (`vertical`) from 1280px and a two-by-two grid below it, each tab with its number on its own line and its trend underneath.",
+        "Pills over one headline (`horizontal`), or totals in a side column (`vertical`) from 1280px and a two-by-two grid below it, each tab with its number on its own line and its trend underneath.",
       onValueChange: "Called with the chosen tab's id.",
       value: "The chosen tab's id.",
     },

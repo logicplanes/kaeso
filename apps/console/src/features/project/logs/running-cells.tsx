@@ -1,5 +1,6 @@
+import { SummaryFacts } from "~/kaeso/summary-facts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Spinner, Stat, StatGroup, Status, StatusCode, Text, VisuallyHidden } from "@logicplanes/kaeso-ui";
+import { Spinner, Status, StatusCode, Text, VisuallyHidden } from "@logicplanes/kaeso-ui";
 import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { RunningPhase } from "~/api/generated/types";
 import { locale, t } from "~/i18n";
@@ -138,43 +139,43 @@ export function RunningSummary({ row, output }: { row: LiveRow; output: Readonly
           ? t("logs.running.endedNote", "This request has ended; its details are on their way.")
           : t("logs.running.note", "{phase}. Its details appear here when it ends.", { phase: phaseLabel(running.phase) })}
       </Text>
-      <StatGroup aria-label={t("logs.inspector.summary", "Summary")}>
-        <Stat
-          variant="tile"
-          label={t("logs.column.duration", "Duration")}
-          value={<RunningDuration running={running} bare />}
-          detail={<time dateTime={row.started_at}>{startedLabel(row.started_at)}</time>}
-        />
-        <Stat
-          variant="tile"
-          label={t("logs.running.firstOutput", "First output")}
-          value={running.firstOutputMs === null ? "—" : formatDuration(running.firstOutputMs)}
-          detail={running.firstOutputMs === null ? phaseLabel(running.phase) : t("logs.inspector.fromProvider", "From the provider")}
-        />
-        <Stat
-          variant="tile"
-          label={common.tokens()}
-          value={<Ticking bare text={tokens.text} still={tokens.still} />}
-          detail={
-            <Ticking
-              bare
-              still={t("logs.inspector.estimated", "Estimated")}
-              text={(now) => {
-                const r = tokens.rate(now);
-                return r === null ? t("logs.inspector.estimated", "Estimated") : t("logs.running.perSecond", "{rate} a second", { rate: formatNumber(r) });
-              }}
-            />
-          }
-        />
-        <Stat
-          variant="tile"
-          label={common.cost()}
-          value="—"
-          detail={
-            running.tries > 1 ? t("logs.running.tries", "{count} tries", { count: formatNumber(running.tries) }) : t("logs.running.costLater", "Once it ends")
-          }
-        />
-      </StatGroup>
+      <SummaryFacts
+        aria-label={t("logs.inspector.summary", "Summary")}
+        items={[
+          {
+            label: t("logs.column.duration", "Duration"),
+            value: <RunningDuration running={running} bare />,
+            detail: <time dateTime={row.started_at}>{startedLabel(row.started_at)}</time>,
+          },
+          {
+            label: t("logs.running.firstOutput", "First output"),
+            value: running.firstOutputMs === null ? "—" : formatDuration(running.firstOutputMs),
+            detail: running.firstOutputMs === null ? phaseLabel(running.phase) : t("logs.inspector.fromProvider", "From the provider"),
+          },
+          {
+            label: common.tokens(),
+            value: <Ticking bare text={tokens.text} still={tokens.still} />,
+            detail: (
+              <Ticking
+                bare
+                still={t("logs.inspector.estimated", "Estimated")}
+                text={(now) => {
+                  const r = tokens.rate(now);
+                  return r === null ? t("logs.inspector.estimated", "Estimated") : t("logs.running.perSecond", "{rate} a second", { rate: formatNumber(r) });
+                }}
+              />
+            ),
+          },
+          {
+            label: common.cost(),
+            value: "—",
+            detail:
+              running.tries > 1
+                ? t("logs.running.tries", "{count} tries", { count: formatNumber(running.tries) })
+                : t("logs.running.costLater", "Once it ends"),
+          },
+        ]}
+      />
     </div>
   );
 }

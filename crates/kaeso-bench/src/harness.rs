@@ -12,12 +12,8 @@ use kaeso_testkit::mock_provider::MockProvider;
 use kaeso_testkit::services::TestServices;
 use secrecy::ExposeSecret;
 use serde_json::{Value, json};
-#[cfg(feature = "gateway")]
-use tokio::io::Lines;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-#[cfg(feature = "gateway")]
-use tokio::process::ChildStdout;
-use tokio::process::{Child, ChildStdin, Command};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
 
 use crate::client::{Call, connect, read_all};
 #[cfg(feature = "gateway")]
@@ -115,8 +111,49 @@ impl Drop for ProviderRuntime {
     }
 }
 
-fn free_port() -> Result<SocketAddr> {
-    Ok(TcpListener::bind("127.0.0.1:0")?.local_addr()?)
+// The address for apps and the one for metrics.
+type Ports = [SocketAddr; 2];
+
+fn free_ports() -> Result<Ports> {
+    let (apps, metrics) = (
+        TcpListener::bind("127.0.0.1:0")?,
+        TcpListener::bind("127.0.0.1:0")?,
+    );
+    Ok([apps.local_addr()?, metrics.local_addr()?])
+}
+
+// How the system words a port that is in use, on Linux and macOS.
+const PORT_TAKEN: &str = "Address already in use";
+const STARTS: usize = 5;
+
+enum Started {
+    Ready(Gateway),
+    PortTaken,
+}
+
+// Copies the gateway's output into its log until it ends; says whether it told of a taken port.
+async fn keep_output(
+    mut out: Lines<BufReader<ChildStdout>>,
+    mut err: Lines<BufReader<ChildStderr>>,
+    mut file: tokio::fs::File,
+) -> bool {
+    let (mut out_open, mut err_open) = (true, true);
+    let mut taken = false;
+    while out_open || err_open {
+        let (open, line) = tokio::select! {
+            line = out.next_line(), if out_open => (&mut out_open, line),
+            line = err.next_line(), if err_open => (&mut err_open, line),
+        };
+        let Ok(Some(line)) = line else {
+            *open = false;
+            continue;
+        };
+        taken |= line.contains(PORT_TAKEN);
+        if file.write_all(line.as_bytes()).await.is_err() || file.write_all(b"\n").await.is_err() {
+            break;
+        }
+    }
+    taken
 }
 
 impl Install {
@@ -289,8 +326,37 @@ impl Gateway {
         settings: &Settings,
         log: &Path,
     ) -> Result<Gateway> {
-        let addr = free_port()?;
-        let metrics = free_port()?;
+        Gateway::start_on(services, mock, settings, log, free_ports).await
+    }
+
+    // The ports are free when they are chosen, and a connection of the load, whose own port comes
+    // from the same range, can take one before the gateway listens.
+    async fn start_on(
+        services: &TestServices,
+        mock: &str,
+        settings: &Settings,
+        log: &Path,
+        mut ports: impl FnMut() -> Result<Ports>,
+    ) -> Result<Gateway> {
+        for _ in 0..STARTS {
+            let started = Gateway::launch(services, mock, settings, log, ports()?).await?;
+            if let Started::Ready(gateway) = started {
+                return Ok(gateway);
+            }
+        }
+        Err(fail(&format!(
+            "the gateway found its port taken {STARTS} times; see {}",
+            log.display()
+        )))
+    }
+
+    async fn launch(
+        services: &TestServices,
+        mock: &str,
+        settings: &Settings,
+        log: &Path,
+        [addr, metrics]: Ports,
+    ) -> Result<Started> {
         let mut command = match &settings.program {
             #[cfg(feature = "gateway")]
             Program::Itself => {
@@ -332,32 +398,22 @@ impl Gateway {
             .stderr
             .take()
             .ok_or_else(|| fail("no gateway output"))?;
-        let mut file = tokio::fs::OpenOptions::new()
+        let file = tokio::fs::OpenOptions::new()
             .create(true)
             .append(true)
             .open(log)
             .await?;
-        let mut lines = BufReader::new(stdout).lines();
+        let lines = BufReader::new(stdout).lines();
         #[cfg(feature = "gateway")]
-        let printed_token = match settings.program {
-            Program::Itself => ready_line(&mut lines, &mut file, log).await?,
-            Program::Binary { .. } => None,
-        };
-        tokio::spawn(async move {
-            let mut err = BufReader::new(stderr).lines();
-            loop {
-                let line = tokio::select! {
-                    l = lines.next_line() => l,
-                    l = err.next_line() => l,
-                };
-                let Ok(Some(line)) = line else { break };
-                if file.write_all(line.as_bytes()).await.is_err()
-                    || file.write_all(b"\n").await.is_err()
-                {
-                    break;
-                }
+        let (lines, file, printed_token) = match settings.program {
+            Program::Itself => {
+                let (mut lines, mut file) = (lines, file);
+                let token = ready_line(&mut lines, &mut file, log).await?;
+                (lines, file, token)
             }
-        });
+            Program::Binary { .. } => (lines, file, None),
+        };
+        let output = tokio::spawn(keep_output(lines, BufReader::new(stderr).lines(), file));
         let mut gateway = Gateway {
             child,
             stdin,
@@ -369,8 +425,19 @@ impl Gateway {
             addr,
             metrics,
         };
-        gateway.wait_ready(log).await?;
-        Ok(gateway)
+        if gateway.wait_ready().await? {
+            return Ok(Started::Ready(gateway));
+        }
+        if matches!(
+            tokio::time::timeout(Duration::from_secs(10), output).await,
+            Ok(Ok(true))
+        ) {
+            return Ok(Started::PortTaken);
+        }
+        Err(fail(&format!(
+            "the gateway stopped before it was ready; see {}",
+            log.display()
+        )))
     }
 
     pub(crate) async fn setup_token(&self, settings: &Settings) -> Result<String> {
@@ -382,17 +449,14 @@ impl Gateway {
         token.ok_or_else(|| fail("the gateway printed no setup link"))
     }
 
-    async fn wait_ready(&mut self, log: &Path) -> Result<()> {
+    // Whether it answers; `false` when it stopped before it did. Its end is watched while it is
+    // asked: whoever has its port instead may take the connection and never answer.
+    async fn wait_ready(&mut self) -> Result<bool> {
         let deadline = Instant::now() + START_WAIT;
+        let addr = self.addr;
         loop {
-            if self.child.try_wait()?.is_some() {
-                return Err(fail(&format!(
-                    "the gateway stopped before it was ready; see {}",
-                    log.display()
-                )));
-            }
             let ready = async {
-                let mut conn = connect(self.addr, None).await?;
+                let mut conn = connect(addr, None).await?;
                 let resp = conn
                     .send(Call {
                         method: Method::GET,
@@ -406,8 +470,16 @@ impl Gateway {
                     .await?;
                 Ok::<_, crate::Error>(resp.status().is_success())
             };
-            if matches!(ready.await, Ok(true)) {
-                return Ok(());
+            let ready = tokio::select! {
+                biased;
+                ended = self.child.wait() => {
+                    ended?;
+                    return Ok(false);
+                }
+                ready = ready => ready,
+            };
+            if matches!(ready, Ok(true)) {
+                return Ok(true);
             }
             if Instant::now() > deadline {
                 return Err(fail("the gateway did not answer /healthz in time"));
@@ -772,5 +844,88 @@ mod tests {
             kinds.into_iter().collect::<Vec<_>>(),
             [("client_stalled".to_owned(), 4), ("timeout".to_owned(), 3)]
         );
+    }
+
+    // Stands in for a built gateway: a script that ends with an error on some addresses, and
+    // elsewhere runs until it is stopped.
+    fn stand_in(name: &str, ends_on: &str, error: &str) -> (Settings, PathBuf) {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("kaeso-bench-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("gateway");
+        let script = format!(
+            "#!/bin/sh\ncase \"$KAESO_LISTEN\" in {ends_on}) echo \"{error}\" >&2; exit 1;; esac\n\
+             exec sleep 60\n"
+        );
+        std::fs::write(&path, script).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let settings = Settings {
+            program: Program::Binary { path, cpus: None },
+            idle_timeout: Duration::from_secs(1),
+            max_connections: 1,
+            request_logs: false,
+            environment: Vec::new(),
+        };
+        (settings, dir)
+    }
+
+    // Answers `/healthz` where the stand-in would.
+    fn answering() -> SocketAddr {
+        use std::io::{Read as _, Write as _};
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let _ = stream.read(&mut [0; 1024]);
+                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n");
+            }
+        });
+        addr
+    }
+
+    #[tokio::test]
+    async fn a_gateway_whose_port_was_taken_starts_on_another_and_other_ends_are_errors() {
+        let services = TestServices::start_unmigrated().await;
+        let held = TcpListener::bind("127.0.0.1:0").unwrap();
+        let taken = held.local_addr().unwrap();
+        let metrics = free_ports().unwrap()[1];
+        let free = answering();
+        // What the system itself says, as the gateway passes it on.
+        let refused = TcpListener::bind(taken).unwrap_err();
+        let said = format!("Error: cannot listen on {taken}: {refused}");
+
+        let (settings, dir) = stand_in("taken", &taken.to_string(), &said);
+        let log = dir.join("gateway.log");
+        let mut choices = vec![[free, metrics], [taken, metrics]];
+        let gateway = Gateway::start_on(&services, "http://mock", &settings, &log, || {
+            Ok(choices.pop().unwrap())
+        })
+        .await
+        .unwrap();
+        assert_eq!(gateway.addr, free);
+        assert!(std::fs::read_to_string(&log).unwrap().contains(&said));
+        drop(gateway);
+
+        for (error, times, why) in [
+            (said.as_str(), STARTS, "found its port taken 5 times"),
+            (
+                "Error: the database is gone",
+                1,
+                "stopped before it was ready",
+            ),
+        ] {
+            let (settings, _) = stand_in("taken", "*", error);
+            let mut starts = 0;
+            let ended = Gateway::start_on(&services, "http://mock", &settings, &log, || {
+                starts += 1;
+                Ok([taken, metrics])
+            })
+            .await;
+            let ended = ended.err().unwrap().to_string();
+            assert!(ended.contains(why), "{ended}");
+            assert_eq!(starts, times, "{error}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+        services.cleanup().await;
     }
 }
