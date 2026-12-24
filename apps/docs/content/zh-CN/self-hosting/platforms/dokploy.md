@@ -40,7 +40,7 @@ order: 9
    | `KAESO_SMTP_HOST`、`KAESO_SMTP_PORT`、`KAESO_SMTP_TLS`、`KAESO_SMTP_USER`、`KAESO_SMTP_PASSWORD`、`KAESO_SMTP_FROM` | 您的 SMTP 服务器 |
 
 5. 部署，并等待所有服务都健康。
-6. 把 **Environment** 中的 `KAESO_MASTER_KEYS` 复制到密码管理器。Kaeso 用它加密提供商密钥，没有它就无法读取数据库备份（[备份和主密钥](../backups.md)）。
+6. 把 **Environment** 中的 `KAESO_MASTER_KEYS` 复制到密码管理器。Kaeso 用它加密服务商密钥，没有它就无法读取数据库备份（[备份和主密钥](../backups.md)）。
 7. 打开设置链接创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。使用 SMTP 时，链接会发送到 `KAESO_SETUP_EMAIL`。否则在服务器上输出它，把 `kaeso-example` 换成该服务 **General** 标签页中的应用名称：
 
    ```bash

@@ -62,7 +62,7 @@ ChatGPT 账号无法发送次数上限，因此通过它进行的网页搜索仍
 
 有些应用发送的网页搜索没有次数上限，例如使用 OpenAI Responses `web_search` 的 Codex。适用支出预算时，Kaeso 会在发给服务商的请求上自行设置上限，并预留这么多次搜索可能产生的费用，而不是拒绝该请求。应用自己设置的上限始终保持其发送时的样子。
 
-- **次数。** 默认每个请求 5 次搜索，与 Anthropic 示例中的相同：足以让智能体查找并核实信息，同时发给 OpenAI 的请求预留不超过六个上下文窗口。可在**项目设置** › **支出预算下的网页搜索**中更改（1 到 50 次），也可通过 Platform API 的 `…/projects/{project}/search-cap` 更改；或选择**拒绝请求**（0），像以前一样拒绝此类请求。更改它需要**管理限额**（`limits.manage`）权限。
+- **次数。** 默认每个请求 5 次搜索，与 Anthropic 示例中的相同：足以让智能体查找并核实信息，同时发给 OpenAI 的请求预留不超过六个上下文窗口。可在项目的**设置** › **支出预算下的网页搜索**中更改（1 到 50 次），也可通过 Platform API 的 `…/projects/{project}/search-cap` 更改；或选择**拒绝请求**（0），像以前一样拒绝此类请求。更改它需要**管理限额**（`limits.manage`）权限。
 - **位置。** Anthropic `web_search` 工具上的 `max_uses`（Kaeso 将其发给 OpenAI Responses 时也是如此），以及 OpenAI Responses 请求上的 `max_tool_calls`。以 `null` 发送的字段视为未发送。OpenAI 将所有内置工具都计入 `max_tool_calls`，因此同时带有由应用运行的内置工具（例如 `local_shell` 或 `apply_patch`）的请求仍会被拒绝；没有此类字段的格式也是如此：Chat Completions 的 `web_search_options`、ChatGPT 账号和批处理。
 - **如何显示。** 回复的 [`kaeso-adapted`](../api/replies.md#kaeso-adapted) 头会指出 Kaeso 设置的字段，请求的日志条目会显示**网页搜索：因支出预算，Kaeso 将其限制为 5 次搜索**（Platform API 中的 `search_cap`）。
 

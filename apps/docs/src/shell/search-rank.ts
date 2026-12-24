@@ -1,4 +1,6 @@
+import type { Locale } from "~/i18n/locales";
 import type { SearchEntry, SearchSection } from "~/markdown/ast";
+import { SEARCH_WORDS } from "./search-words";
 
 export interface Hit {
   kind: "page" | "heading" | "text";
@@ -27,6 +29,12 @@ const TEXT = 10;
 const PER_PAGE = 3;
 const SNIPPET = 140;
 const LEAD = 32;
+// The pages for contributors name every format and field: someone who runs or calls Kaeso wants the guides first.
+const CONTRIBUTORS = /(^|\/)development(\/|$)/;
+const BEHIND = 65;
+const FEW = 3;
+const LITERAL = 12;
+const CJK = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff]/u;
 
 // "limits" also finds "limit": a Latin word loses a plural s, so the shorter form matches both as part of a word.
 function stem(word: string): string {
@@ -36,8 +44,24 @@ function stem(word: string): string {
   return word;
 }
 
-export function terms(query: string): string[] {
-  return [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean).map(stem))];
+// What a query asks for, each word once; the words that only make it a question are left out while others remain.
+export function terms(query: string, locale: Locale = "en"): string[] {
+  const { empty } = SEARCH_WORDS[locale];
+  const typed = query
+    .toLowerCase()
+    .replace(/[?？!！。，]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const asked = typed.map((w) => (CJK.test(w) ? [...empty].reduce((left, e) => left.replaceAll(e, ""), w) : empty.has(w) ? "" : w)).filter(Boolean);
+  return [...new Set((asked.length ? asked : typed).map(stem))];
+}
+
+// The words the pages use for one a reader typed: "uninstall" also finds "Remove Kaeso".
+function others(t: string, locale: Locale): string[] {
+  return Object.entries(SEARCH_WORDS[locale].also).flatMap(([typed, words]) => {
+    if (CJK.test(typed)) return t.includes(typed) ? words.map((w) => t.replace(typed, w)) : [];
+    return t.startsWith(typed) ? [...words] : [];
+  });
 }
 
 // A Latin word matches at the start of a word ("limit" in "limits", not in "unlimited"); Chinese has no
@@ -47,12 +71,23 @@ function at(hay: string, t: string): number {
   for (let i = hay.indexOf(t); i >= 0; i = hay.indexOf(t, i + 1)) if (i === 0 || !LETTER.test(hay[i - 1] ?? "")) return i;
   return -1;
 }
-const found = (hay: string, t: string) => at(hay, t) >= 0;
-
-const holds = (text: string, ts: string[]) => {
+interface Term {
+  word: string;
+  also: string[];
+}
+const found = (hay: string, t: Term) => at(hay, t.word) >= 0 || t.also.some((w) => at(hay, w) >= 0);
+const holds = (text: string, ts: Term[]) => {
   const hay = text.toLowerCase();
   return ts.every((t) => found(hay, t));
 };
+const asTyped = (text: string, ts: Term[]) =>
+  holds(
+    text,
+    ts.map((t) => ({ ...t, also: [] })),
+  );
+const spelled = (ts: Term[]) => ts.flatMap((t) => [t.word, ...t.also]);
+const everything = (e: SearchEntry) => [e.title, e.description, ...e.sections.map((x) => `${x.label} ${x.text} ${x.more}`)].join(" ");
+const behind = (e: SearchEntry) => (CONTRIBUTORS.test(e.path) ? BEHIND : 0);
 
 // One typo in a longer word: a letter changed, left out, added or two swapped.
 function near(a: string, b: string): boolean {
@@ -70,13 +105,13 @@ const words = (text: string) =>
     .split(/[^\p{L}\p{N}_]+/u)
     .filter(Boolean);
 const typo = (w: string, t: string) => t.length >= 5 && (near(w, t) || near(w.slice(0, t.length), t) || near(w.slice(0, t.length + 1), t));
-const roughly = (text: string, ts: string[]) => {
+const roughly = (text: string, ts: Term[]) => {
   const ws = words(text);
-  return ts.every((t) => ws.some((w) => (LATIN_WORD.test(t) ? w.startsWith(t) : w.includes(t)) || typo(w, t)));
+  return ts.every(({ word: t }) => ws.some((w) => (LATIN_WORD.test(t) ? w.startsWith(t) : w.includes(t)) || typo(w, t)));
 };
 
 // A line of the text around the first word searched, so the reader sees why it matched.
-export function snippet(text: string, ts: string[], room = SNIPPET): string {
+export function snippet(text: string, ts: readonly string[], room = SNIPPET): string {
   const lower = text.toLowerCase();
   const hits = ts.map((t) => at(lower, t)).filter((i) => i >= 0);
   const first = hits.length ? Math.min(...hits) : -1;
@@ -91,9 +126,21 @@ export function snippet(text: string, ts: string[], room = SNIPPET): string {
   return `${start > 0 ? "…" : ""}${text.slice(start, end).trim()}${end < text.length ? "…" : ""}`;
 }
 
-function rank(entries: SearchEntry[], query: string, match: (text: string, ts: string[]) => boolean, fuzzy: boolean): Results {
-  const ts = terms(query);
+interface Found {
+  pages: Hit[];
+  headings: Hit[];
+  text: Hit[];
+}
+
+function pageHit(e: SearchEntry, score: number, order: number): Hit {
+  return { kind: "page", path: e.path, label: e.title, ...(e.section ? { hint: e.section } : {}), snippet: e.description, score, order };
+}
+
+function rank(entries: SearchEntry[], query: string, ts: Term[], match: (text: string, ts: Term[]) => boolean, fuzzy: boolean): Found {
   const q = query.trim().toLowerCase();
+  const alone = ts.length === 1 ? spelled(ts) : [];
+  const same = (name: string) => name === q || alone.includes(stem(name));
+  const starts = (name: string) => name.startsWith(ts[0]?.word ?? "");
   const pages: Hit[] = [];
   const headings: Hit[] = [];
   const text: Hit[] = [];
@@ -103,36 +150,70 @@ function rank(entries: SearchEntry[], query: string, match: (text: string, ts: s
     const described = !named && match(e.description, ts);
     // A title or heading that holds some of the words, whose text holds the rest, is found too, below full matches.
     const inTitle = ts.filter((t) => found(title, t)).length;
-    const whole =
-      !fuzzy &&
-      inTitle > 0 &&
-      !named &&
-      !described &&
-      holds([e.title, e.description, ...e.sections.map((x) => `${x.label} ${x.text} ${x.more}`)].join(" "), ts);
-    if (named || described || whole) {
-      const score = named ? 100 + (title === q ? 50 : 0) + (title.startsWith(ts[0] ?? "") ? 10 : 0) : described ? 40 : 30 + 10 * inTitle;
-      pages.push({ kind: "page", path: e.path, label: e.title, ...(e.section ? { hint: e.section } : {}), snippet: e.description, score, order });
-    }
+    const whole = !fuzzy && inTitle > 0 && !named && !described && holds(everything(e), ts);
+    const less = (label: string) => behind(e) + (fuzzy || asTyped(label, ts) ? 0 : LITERAL);
+    if (named) pages.push(pageHit(e, 100 + (same(title) ? 50 : 0) + (starts(title) ? 10 : 0) - less(title), order));
+    else if (described) pages.push(pageHit(e, 40 - less(e.description), order));
+    else if (whole) pages.push(pageHit(e, 30 + 10 * inTitle - behind(e), order));
     for (const s of e.sections) {
       const label = s.label.toLowerCase();
       const inLabel = ts.filter((t) => found(label, t)).length;
       if (s.label && match(s.label, ts)) {
-        const score = 70 + (label === q ? 50 : 0) + (s.level === 2 ? 5 : 0) + (label.startsWith(ts[0] ?? "") ? 5 : 0);
+        const score = 70 + (same(label) ? 50 : 0) + (s.level === 2 ? 5 : 0) + (starts(label) ? 5 : 0) - less(label);
         headings.push(sectionHit("heading", e, s, ts, score, order));
       } else if (!fuzzy && s.label && inLabel > 0 && holds(`${s.label} ${s.text} ${s.more}`, ts)) {
-        headings.push(sectionHit("heading", e, s, ts, 40 + 5 * inLabel, order));
+        headings.push(sectionHit("heading", e, s, ts, 40 + 5 * inLabel - behind(e), order));
       } else if (!fuzzy && match(`${e.title} ${s.label} ${s.text} ${s.more}`, ts) && ts.some((t) => holds(`${s.text} ${s.more}`, [t]))) {
         if (!s.id && (named || described)) continue;
-        const count = ts.reduce((n, t) => n + (found(s.text.toLowerCase(), t) ? s.text.toLowerCase().split(t).length - 1 : 0), 0);
-        text.push(sectionHit("text", e, s, ts, 10 + Math.min(count, 10) + (holds(s.text, ts) ? 5 : 0), order));
+        const count = ts.reduce((n, t) => n + (found(s.text.toLowerCase(), t) ? s.text.toLowerCase().split(t.word).length - 1 : 0), 0);
+        text.push(sectionHit("text", e, s, ts, 10 + Math.min(count, 10) + (holds(s.text, ts) ? 5 : 0) - behind(e), order));
       }
     }
   });
+  return { pages, headings, text };
+}
+
+// Chinese has no spaces between words: a phrase nothing holds is looked for in pairs of characters.
+const pairs = (t: Term): Term[] =>
+  CJK.test(t.word) && t.word.length > 2 ? Array.from({ length: t.word.length - 1 }, (_, i) => ({ word: t.word.slice(i, i + 2), also: [] })) : [t];
+
+// When no page holds every word, the ones that hold the most, a rare word counting for more than a common one.
+function closest(entries: SearchEntry[], asked: Term[]): Found {
+  const ts = asked.flatMap(pairs);
+  const pages: Hit[] = [];
+  const headings: Hit[] = [];
+  if (ts.length < 2) return { pages, headings, text: [] };
+  const hays = entries.map((e) => everything(e).toLowerCase());
+  const weights = ts.map((t) => {
+    const n = hays.filter((hay) => found(hay, t)).length;
+    return n > 0 ? Math.log(1 + entries.length / n) : 0;
+  });
+  const sum = (worth: (t: Term) => number) => ts.reduce((n, t, i) => n + (weights[i] ?? 0) * worth(t), 0);
+  entries.forEach((e, order) => {
+    const title = e.title.toLowerCase();
+    const description = e.description.toLowerCase();
+    const least = behind(e) ? 0.5 : 1;
+    const score = sum((t) => (found(title, t) ? 3 : found(description, t) ? 1 : 0)) * least;
+    if (score > 0) pages.push(pageHit(e, score, order));
+    for (const s of e.sections) {
+      const label = s.label.toLowerCase();
+      const body = `${s.text} ${s.more}`.toLowerCase();
+      if (!s.label || !ts.some((t) => found(label, t))) continue;
+      headings.push(sectionHit("heading", e, s, ts, sum((t) => (found(label, t) ? 3 : found(body, t) || found(title, t) ? 1 : 0)) * least, order));
+    }
+  });
+  const best = Math.max(0, ...pages.map((h) => h.score), ...headings.map((h) => h.score));
+  const near = (h: Hit) => h.score >= best * 0.6;
+  return { pages: pages.filter(near), headings: headings.filter(near), text: [] };
+}
+
+function shown(rounds: Found[], ts: Term[]): Results {
   const best = (a: Hit, b: Hit) => b.score - a.score || a.order - b.order;
-  const capped = (hits: Hit[], max: number, taken = new Set<string>()) => {
+  const taken = new Set<string>();
+  const capped = (kind: "pages" | "headings" | "text", max: number) => {
     const per = new Map<string, number>();
-    return hits
-      .sort(best)
+    return rounds
+      .flatMap((r) => r[kind].sort(best))
       .filter((h) => {
         const key = `${h.path}#${h.id ?? ""}`;
         const n = per.get(h.path) ?? 0;
@@ -143,27 +224,30 @@ function rank(entries: SearchEntry[], query: string, match: (text: string, ts: s
       })
       .slice(0, max);
   };
-  const shown = new Set<string>();
-  return { terms: ts, pages: capped(pages, PAGES, shown), headings: capped(headings, HEADINGS, shown), text: capped(text, TEXT, shown) };
+  return { terms: spelled(ts), pages: capped("pages", PAGES), headings: capped("headings", HEADINGS), text: capped("text", TEXT) };
 }
 
-function sectionHit(kind: "heading" | "text", e: SearchEntry, s: SearchSection, ts: string[], score: number, order: number): Hit {
+function sectionHit(kind: "heading" | "text", e: SearchEntry, s: SearchSection, ts: Term[], score: number, order: number): Hit {
   return {
     kind,
     path: e.path,
     ...(s.id ? { id: s.id } : {}),
     label: s.label || e.title,
     ...(s.id ? { hint: e.title } : e.section ? { hint: e.section } : {}),
-    snippet: snippet(s.text || e.description, ts),
+    snippet: snippet(s.text || e.description, spelled(ts)),
     score,
     order,
   };
 }
 
 // Pages whose title or description holds every word first, then headings, then sections whose text does; with
-// nothing found, the same again allowing one typo in each longer word of titles and headings.
-export function search(entries: SearchEntry[], query: string): Results {
-  const exact = rank(entries, query, holds, false);
-  if (exact.pages.length || exact.headings.length || exact.text.length) return exact;
-  return rank(entries, query, roughly, true);
+// nothing found, the same again allowing one typo in each longer word of titles and headings. When that leaves the
+// reader with next to nothing, the pages and headings closest to what was asked follow.
+export function search(entries: SearchEntry[], query: string, locale: Locale = "en"): Results {
+  const ts = terms(query, locale).map((word): Term => ({ word, also: others(word, locale) }));
+  const size = (r: Found) => r.pages.length + r.headings.length + r.text.length;
+  const exact = rank(entries, query, ts, holds, false);
+  const first = size(exact) ? exact : rank(entries, query, ts, roughly, true);
+  const guides = [...first.pages, ...first.headings, ...first.text].filter((h) => !CONTRIBUTORS.test(h.path));
+  return shown(guides.length < FEW ? [first, closest(entries, ts)] : [first], ts);
 }

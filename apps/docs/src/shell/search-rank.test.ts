@@ -75,6 +75,56 @@ describe("search", () => {
   });
 });
 
+describe("what readers type", () => {
+  const pages = [
+    entry("/development/kpp/openai-embeddings", "OpenAI Embeddings", "How every field maps."),
+    entry("/development/kpp/fields", "Fields", "How a stream maps.", [section("Streaming", "The encoder streams.")]),
+    entry("/api/model-api", "Model API", "Call models, embeddings included.", [section("Streaming", "Ask for a stream.")]),
+    entry("/console/account", "Account", "Your profile.", [
+      section("Change your password", "Enter a new password."),
+      section("Change your email", "Confirm the new address."),
+    ]),
+    entry("/get-started/from-litellm", "Move from LiteLLM", "Map its keys to Kaeso."),
+    entry("/console/single-sign-on", "Single sign-on", "Sign in through your provider."),
+  ];
+
+  it("lists the guides before the pages for contributors", () => {
+    expect(paths(search(pages, "embeddings").pages)).toEqual(["/api/model-api", "/development/kpp/openai-embeddings"]);
+    expect(paths(search(pages, "streaming").headings)).toEqual(["/api/model-api#streaming", "/development/kpp/fields#streaming"]);
+  });
+
+  it("finds a page by another word for its title, below a page that has the word itself", () => {
+    expect(paths(search(pages, "migrate from litellm").pages)).toEqual(["/get-started/from-litellm"]);
+    expect(paths(search(pages, "sso").pages)).toEqual(["/console/single-sign-on"]);
+    const both = [entry("/a", "Upgrades", "New releases."), entry("/b", "Update the CLI", "The command.")];
+    expect(paths(search(both, "update the cli").pages)).toEqual(["/b"]);
+    expect(
+      search([entry("/a", "Kinds of upgrade", "New releases."), entry("/b", "Kinds of update", "The command.")], "update").pages.map((p) => p.path),
+    ).toEqual(["/b", "/a"]);
+  });
+
+  it("reads a question by the words that say what it is about", () => {
+    expect(terms("How do I reset my password?")).toEqual(["reset", "password"]);
+    expect(terms("how to")).toEqual(["how", "to"]);
+    expect(terms("Wie ändere ich mein Passwort?", "de")).toEqual(["ändere", "passwort"]);
+    expect(terms("如何重置密码？", "zh-CN")).toEqual(["重置密码"]);
+    expect(paths(search(pages, "how do I reset my password?").headings)[0]).toBe("/console/account#change-your-password");
+  });
+
+  it("finds Chinese words inside a phrase, and the words the pages use for them", () => {
+    const zh = [entry("/zh-CN/console/account", "账户", "您的个人资料。", [section("更改密码", "输入新密码。")]), entry("/zh-CN/limits", "限额", "限制支出。")];
+    expect(paths(search(zh, "忘记密码", "zh-CN").headings)).toEqual(["/zh-CN/console/account#更改密码"]);
+    expect(paths(search(zh, "账户更改", "zh-CN").headings)).toEqual(["/zh-CN/console/account#更改密码"]);
+  });
+
+  it("falls back to the pages and headings that hold the most of a longer query", () => {
+    const { pages: found, headings } = search(pages, "litellm password teleport");
+    expect(paths(found)).toEqual(["/get-started/from-litellm"]);
+    expect(paths(headings)).toEqual(["/console/account#change-your-password"]);
+    expect(search(pages, "teleport")).toMatchObject({ pages: [], headings: [], text: [] });
+  });
+});
+
 describe("snippet", () => {
   it("starts a little before the first word searched, at a word, and marks what it leaves out", () => {
     const text = `${"Lorem ipsum dolor sit amet. ".repeat(4)}The gateway answers 429 when a key's rate limit is reached, and the console shows it in the request log.`;

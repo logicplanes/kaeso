@@ -481,7 +481,8 @@ const tokens = (s: string) =>
     .split(/[^\p{L}\p{N}_]+/u)
     .filter((w) => w.length >= 2);
 
-// One entry per heading, and one for the text before the first: its opening prose and the other words in it.
+// One entry per heading, and one for the text before the first: its opening prose and the other words in it. A list of
+// link cards ("Next steps") repeats what the pages it leads to say of themselves, so only those pages are found by it.
 function sectionsOf(bs: Block[], labels: Map<Block, string[]>): SearchSection[] {
   const out: SearchSection[] = [];
   let current: { id: string; label: string; level: number; body: Block[] } = { id: "", label: "", level: 1, body: [] };
@@ -499,7 +500,7 @@ function sectionsOf(bs: Block[], labels: Map<Block, string[]>): SearchSection[] 
     if (b.t === "heading") {
       close();
       current = { id: b.id, label: inlineText(b.c), level: b.level, body: [] };
-    } else current.body.push(b);
+    } else if (b.t !== "links") current.body.push(b);
   }
   close();
   return out;

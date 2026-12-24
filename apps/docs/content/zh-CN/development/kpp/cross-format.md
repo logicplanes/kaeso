@@ -90,7 +90,7 @@ OpenAI Chat 已弃用的函数调用在 Chat 内部可以往返，但不会转�
 | `file.filename` | document，来自 `openai_chat` | OpenAI 要求随内联 `file_data` 一起提供的文件名。属于元数据，不是指令。 | `openai_chat/requests/file-pdf-data.json` |
 | `prompt_cache_key` | request，来自 `openai_chat` | 把请求路由到某个提示缓存。会传给同样按它路由的 OpenAI Responses，发往其他目标时丢弃（[缓存提示](#缓存提示)）。 | `openai_chat/requests/all-params-sdk.json` |
 | `prompt_cache_key` | request，来自 `openai_responses` | 把请求路由到某个提示缓存。会传给 Chat Completions，发往其他目标时丢弃（[缓存提示](#缓存提示)）。配置带有 `without_cache_key()` 的 Chat Completions 服务商（例如 Groq）不会收到它，并在 `kaeso-left-out` 中注明（[服务商配置](openai-chat-providers.md#服务商配置)）。 | `openai_responses/requests/sampling-and-ids.json` |
-| `model_id` | 仅助手消息，来自 `openai_chat` | 写出某条重放的助手消息的模型，由 Grok Build TUI（原 Grok CLI）记在它自己的历史里。属于模型从不读取的簿记信息；记录下来的请求正文会保留它。它是 `cross::CHAT_ASSISTANT_BOOKKEEPING` 中唯一的键，Chat 提供商只有在 `with_message_bookkeeping()` 下才会收到（[Chat 提供商](openai-chat-providers.md)）；出现在其他消息上时，发往其他格式的请求会被拒绝；Chat 提供商按原样收到它。 | Grok Build TUI 在每条重放的助手消息上都会发送；`openai_chat/requests/grok-cli-model-id.json` |
+| `model_id` | 仅助手消息，来自 `openai_chat` | 写出某条重放的助手消息的模型，由 Grok Build TUI（原 Grok CLI）记在它自己的历史里。属于模型从不读取的簿记信息；记录下来的请求正文会保留它。它是 `cross::CHAT_ASSISTANT_BOOKKEEPING` 中唯一的键，Chat 服务商只有在 `with_message_bookkeeping()` 下才会收到（[Chat 服务商](openai-chat-providers.md)）；出现在其他消息上时，发往其他格式的请求会被拒绝；Chat 服务商按原样收到它。 | Grok Build TUI 在每条重放的助手消息上都会发送；`openai_chat/requests/grok-cli-model-id.json` |
 | `client_metadata` | request，来自 `openai_responses` | 请求元数据：轮次和线程 ID、W3C 追踪上下文以及 `x-codex-turn-metadata`。它从不到达模型，记录下来的请求正文会保留它。 | Codex 每一轮都会发送；`openai_responses/requests/codex-namespace-tools.json` |
 | `detail`（位于 `input_image` 上；Responses 把 `auto` 作为形式标记） | image，来自 `openai_responses`、`openai_decisions` | 图像分辨率提示，同 Chat 的 `image_url.detail`，并以该字段到达 Chat Completions；`original` 除外，Chat 不接受它。`input_file.detail`（PDF 渲染）**不**在允许列表中。 | `openai_responses/requests/image-base64-file-id.json` |
 | `response`、`responseJsonSchema` | tool，来自 `gemini` | 描述应用的函数的返回值，由应用读取，而不是模型；模型调用函数时不需要它们。会被省略，并按应用的写法在 `kaeso-left-out` 中注明，例如 google-genai 的 `tools[0].functionDeclarations[0].response_json_schema`。 | google-genai 为它自动调用的每个 Python 函数都附上 `response_json_schema`（`gemini/requests/sdk-automatic-function-calling.json`），用 `from_callable_with_api_option` 构建的函数则附上 `response`（`gemini/requests/sdk-function-response-schema.json`） |
@@ -202,7 +202,7 @@ Anthropic 模型按原样收到这些块，连同 `anthropic-beta` 中的 beta `
 | `web_search_20260209` | `anthropic_messages` | `gemini` | 总是：同上 |
 | `web_search_20260318` | `anthropic_messages` | `gemini` | 总是：同上 |
 
-要求使用被省略工具的 `tool_choice`（直接指定或在 `allowed_tools` 中）为 `Unsupported`。所有工具都被省略时，`tool_choice: "auto"` 或 `"none"` 以及 `parallel_tool_calls` 也随之省略，并在 `kaeso-left-out` 中注明，因为服务商在没有工具时会拒绝它们。`tool_choice: "required"` 或指定某个工具为 `Unsupported`，因为已没有可调用的工具。只有 OpenAI 的 Responses API 接受应用在没有工具的请求中发送的 `tool_choice`，例如 Codex 的辅助调用；对其他所有提供商，`auto` 和 `none` 同样省略，强制使用某个工具则为 `invalid_request`。
+要求使用被省略工具的 `tool_choice`（直接指定或在 `allowed_tools` 中）为 `Unsupported`。所有工具都被省略时，`tool_choice: "auto"` 或 `"none"` 以及 `parallel_tool_calls` 也随之省略，并在 `kaeso-left-out` 中注明，因为服务商在没有工具时会拒绝它们。`tool_choice: "required"` 或指定某个工具为 `Unsupported`，因为已没有可调用的工具。只有 OpenAI 的 Responses API 接受应用在没有工具的请求中发送的 `tool_choice`，例如 Codex 的辅助调用；对其他所有服务商，`auto` 和 `none` 同样省略，强制使用某个工具则为 `invalid_request`。
 
 Claude 的搜索以 `web_search_call` 项到达 Responses 应用。名为 `web_search` 的 `server_tool_use` 块变为 ID 为 `ws_kaeso_…`、带 `action: {type: search, query}` 的项。匹配的 `web_search_tool_result` 到达后，其状态为 `completed`；该结果是错误时为 `failed`；回复在它之前结束时为 `in_progress`，例如 `pause_turn`。流会发送 `response.output_item.added`、`response.web_search_call.in_progress`、`.searching`、`.completed` 和 `response.output_item.done`。搜索结果本身和回答中的引用会被省略，与应用格式无法显示的其他数据一样。
 
@@ -231,7 +231,7 @@ OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商�
 
 ## Codex 智能体消息
 
-Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通信：根智能体交给子智能体的任务（`NEW_TASK`），以及各智能体的回复，带有 `author` 和 `recipient` 路径，例如 `/root/request_path`。只有 OpenAI 能读取它们。其他所有提供商在每种格式下都把它们作为消息收到：
+Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通信：根智能体交给子智能体的任务（`NEW_TASK`），以及各智能体的回复，带有 `author` 和 `recipient` 路径，例如 `/root/request_path`。只有 OpenAI 能读取它们。其他所有服务商在每种格式下都把它们作为消息收到：
 
 - **角色。** 发起请求的智能体自己写的消息成为 `assistant` 消息，收到的消息成为 `user` 消息。若第一条智能体消息之前没有来自模型的内容（子智能体的第一次请求），发起请求的智能体就是它的接收方，否则是它的作者（根智能体）。
 - **文本。** 消息的 `input_text` 和 `output_text` 部分，以及 Codex 写入任务明文的 `encrypted_content` 部分。Codex 自己的头部（`Message Type: …`、`Sender: …`）保留在开头；没有头部时，文本以 `Message from <author> to <recipient>:` 开头。
@@ -247,15 +247,15 @@ Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通
 
 在每种格式中，工具调用的参数都是一个 JSON 对象。Chat Completions 和 Responses 以字符串传递参数，因此调用到达时携带的文本可能不是对象。Kaeso 在每条路径上都以相同方式处理这类文本：
 
-- **空白参数。** 调用没有参数的工具（例如 Codex 的 `get_goal`）时，参数为 `{}`。Claude 流式传输这类调用时不带参数文本，因此 Chat Completions 和 Responses 应用会在该块结束时收到 `"{}"`，因为 `arguments` 以 JSON 形式保存调用的参数（`ChatCompletionMessageToolCall`、`FunctionToolCall`）。应用发回的空白 `arguments` 读取为 `{}`；与应用格式相同的提供商按原样收到它们。Fixture：`anthropic_messages/streams/tools-no-input.sse`、`openai_responses/requests/codex-desktop-blank-arguments.json`。
-- **对话中的其他值（发往 Anthropic 时）。** `tool_use.input` 必须是对象，只要历史中有一个不是，Anthropic 就会拒绝整个请求。因此，来自其他格式、参数为其他值的调用会变为对象：不是 JSON 的文本（例如被输出上限截断的参数）变为 `{"input": "<该文本>"}`，与[自由格式工具的输入](#codex-工具历史)相同；数组、数字或布尔值变为 `{"input": <该值>}`；`null` 变为 `{}`。模型能看到它写下的内容以及随后的工具结果。每个这样的调用都会在 `kaeso-adapted` 中以 `tool call` 加其 ID 注明，例如 `tool call call_abc`。Chat Completions 和 Responses 的提供商按原样收到参数。Anthropic 应用自己的 `tool_use` 若 `input` 不是对象，仍为 `Unsupported`。
+- **空白参数。** 调用没有参数的工具（例如 Codex 的 `get_goal`）时，参数为 `{}`。Claude 流式传输这类调用时不带参数文本，因此 Chat Completions 和 Responses 应用会在该块结束时收到 `"{}"`，因为 `arguments` 以 JSON 形式保存调用的参数（`ChatCompletionMessageToolCall`、`FunctionToolCall`）。应用发回的空白 `arguments` 读取为 `{}`；与应用格式相同的服务商按原样收到它们。Fixture：`anthropic_messages/streams/tools-no-input.sse`、`openai_responses/requests/codex-desktop-blank-arguments.json`。
+- **对话中的其他值（发往 Anthropic 时）。** `tool_use.input` 必须是对象，只要历史中有一个不是，Anthropic 就会拒绝整个请求。因此，来自其他格式、参数为其他值的调用会变为对象：不是 JSON 的文本（例如被输出上限截断的参数）变为 `{"input": "<该文本>"}`，与[自由格式工具的输入](#codex-工具历史)相同；数组、数字或布尔值变为 `{"input": <该值>}`；`null` 变为 `{}`。模型能看到它写下的内容以及随后的工具结果。每个这样的调用都会在 `kaeso-adapted` 中以 `tool call` 加其 ID 注明，例如 `tool call call_abc`。Chat Completions 和 Responses 的服务商按原样收到参数。Anthropic 应用自己的 `tool_use` 若 `input` 不是对象，仍为 `Unsupported`。
 - **回复。** 发给 Anthropic 应用的回复中，若工具调用的参数不是对象，会被拒绝，因为应用会用模型从未写过的参数运行工具（[Anthropic 回复](anthropic-messages.md#回复)）。
 
 ## 空内容
 
 一条消息可以什么都不说：内容为 `null` 或 `""`、一个空文本部分，或来自 Chat Completions 的 `content: []`。OpenAI 的 schema 要求至少一个部分（`minItems: 1`），OpenAI 也拒绝 `[]`。Grok Build（原 Cursor）仍会把只有工具调用的轮次以 `content: []` 发回。
 
-- **来自 Chat Completions 的 `[]`。** 在助手消息上表示没有内容，与 `null` 相同。在其他消息上是一个空文本块，与 `""` 相同。Chat 提供商改为收到 `null` 或 `""`，因为 OpenAI 拒绝 `[]`。配置文件带有 `with_empty_content_arrays()` 的提供商收到原样的 `[]`。
+- **来自 Chat Completions 的 `[]`。** 在助手消息上表示没有内容，与 `null` 相同。在其他消息上是一个空文本块，与 `""` 相同。Chat 服务商改为收到 `null` 或 `""`，因为 OpenAI 拒绝 `[]`。配置文件带有 `with_empty_content_arrays()` 的服务商收到原样的 `[]`。
 - **什么都没有的消息。** 没有内容、工具调用、旧版 `function_call`、拒绝、音频或回传推理的助手消息会像 `null` 一样被拒绝（"Message N has no content."）。
 - **空文本。** Anthropic、Bedrock 和 Gemini 在它们拒绝空文本的位置不会收到空文本，也不会收到因此变空的消息（[Anthropic](anthropic-messages.md#来自其他方言的请求)、[Bedrock](bedrock-converse.md#请求)、[Gemini](gemini.md#来自其他方言的请求)）。
 
