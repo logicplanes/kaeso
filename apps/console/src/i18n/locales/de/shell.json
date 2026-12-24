@@ -67,7 +67,7 @@
   "shell.palette.darkTheme": "Dunkles Design verwenden",
   "shell.palette.empty": "Keine Treffer. Versuchen Sie ein anderes Wort.",
   "shell.palette.find": "Suchen",
-  "shell.palette.foundSome": "Suchen ({shown} von {total} Treffern; weitertippen grenzt ein)",
+  "shell.palette.foundSome": "Suchen ({shown} von {total}; weitertippen grenzt ein)",
   "shell.palette.incomplete": "Nicht alle Schlüssel konnten durchsucht werden. Versuchen Sie es gleich noch einmal.",
   "shell.palette.goTo": "Wechseln zu",
   "shell.palette.help": "Hilfe",
