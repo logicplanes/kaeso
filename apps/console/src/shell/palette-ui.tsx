@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { CommandPalette, icons, useTheme, type CommandGroup, type CommandItem } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
-import { allKeysQuery } from "~/api/queries/keys";
+import type { KeyView } from "~/api/generated/types";
+import { useDebounced } from "./use-debounced";
+import { firstKeysQuery, keySearchQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
@@ -88,10 +90,26 @@ function fairly(lists: CommandItem[][]): { items: CommandItem[]; total: number }
   return { items: lists.flatMap((list, i) => list.slice(0, taken[i])), total };
 }
 
-const foundLabel = (shown: number, total: number): string =>
-  shown < total
-    ? t("shell.palette.foundSome", "Find ({shown} of {total}; type more to narrow them down)", { shown, total: formatNumber(total) })
+const foundLabel = (shown: number, total: number, more = false): string =>
+  shown < total || more
+    ? t("shell.palette.foundSome", "Find ({shown} of {total}; type more to narrow them down)", { shown, total: more ? `${formatNumber(total)}+` : formatNumber(total) })
     : t("shell.palette.find", "Find");
+
+// What a key shows of itself: its start, and nothing after it. A whole key pasted here never leaves the browser.
+const shownStart = (query: string): string => query.replace(/^(sk-kso-(?:org-)?[A-Za-z0-9]{6}).*$/, "$1");
+
+/** The project's keys a word finds: among the first ones at once, and from the server where there are more than those. */
+function useFoundKeys(org: string, project: string, query: string, enabled: boolean): { found: KeyView[]; more: boolean; loading: boolean } {
+  const word = shownStart(query).slice(0, 100);
+  const typed = useDebounced(word, 200);
+  const first = useQuery({ ...firstKeysQuery(org, project), enabled });
+  const beyond = first.data?.has_more === true;
+  const searched = useQuery({ ...keySearchQuery(org, project, typed), enabled: enabled && beyond && typed.length > 0 });
+  const held = (first.data?.data ?? []).filter((k) => [k.name, k.redacted].some((text) => text.toLowerCase().includes(word.toLowerCase())));
+  if (!beyond) return { found: held, more: false, loading: first.isFetching };
+  const answer = typed === word ? searched.data : undefined;
+  return { found: answer?.data ?? held, more: answer?.has_more ?? false, loading: !answer && !searched.isError };
+}
 
 // A request's id as the gateway gives it in `kaeso-request-id`: `req_` and 26 characters of
 // Kaeso's base32 alphabet.
@@ -105,7 +123,7 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
   const requestId = on && requestLogs && rights.has("logs.metadata.view") && REQUEST_ID.test(query.trim()) ? query.trim() : null;
   const named = useQuery({ ...projectQuery(org, project), enabled: !!requestId });
   const projects = useQuery({ ...orgProjectsQuery(org), enabled: on });
-  const keys = useQuery({ ...allKeysQuery(org, project), enabled: on && rights.has("keys.all.view") });
+  const keys = useFoundKeys(org, project, query, on && rights.has("keys.all.view"));
   const models = useQuery({ ...catalogueQuery(org, project), enabled: on && rights.has("models.view") });
   const members = useQuery({ ...projectMembersQuery(org, project), enabled: on && rights.has("project.members.view") });
   const accounts = useQuery({ ...serviceAccountsQuery(org, project), enabled: on && rights.has("service_accounts.view") });
@@ -142,9 +160,7 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
         keywords: [query],
         onSelect: go(projectPath(org, p.id)),
       })),
-    (keys.data ?? [])
-      .filter((k) => has(k.name, k.redacted))
-      .map((k) => ({
+    keys.found.map((k) => ({
         id: `find:key:${k.id}`,
         label: k.name,
         icon: icons.key,
@@ -184,9 +200,9 @@ function useFindGroup(org: string, project: string, query: string, enabled: bool
       })),
   ]);
   return {
-    label: foundLabel(items.length, total),
+    label: foundLabel(items.length, total, keys.more),
     items,
-    loading: projects.isFetching || keys.isFetching || models.isFetching || members.isFetching || accounts.isFetching,
+    loading: projects.isFetching || keys.loading || models.isFetching || members.isFetching || accounts.isFetching,
   };
 }
 

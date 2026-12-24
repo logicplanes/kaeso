@@ -18,6 +18,26 @@ export function keyFilter({ owner, archived }: { owner?: string | undefined; arc
   };
 }
 
+const AT_ONCE = 100;
+
+const keysPage = async (org: string, project: string, search?: string) =>
+  data(
+    await api.GET("/platform/v1/orgs/{org}/projects/{project}/keys", {
+      params: { path: { org, project }, query: { limit: AT_ONCE, ...(search ? { search } : {}) } },
+    }),
+  );
+
+/** The project's first active keys, which for most projects are all of them. */
+export const firstKeysQuery = (org: string, project: string) =>
+  queryOptions({ queryKey: ["orgs", org, "projects", project, "keys", "first"], staleTime: fresh.moving, queryFn: () => keysPage(org, project) });
+
+export const keySearchQuery = (org: string, project: string, search: string) =>
+  queryOptions({
+    queryKey: ["orgs", org, "projects", project, "keys", "search", search],
+    staleTime: fresh.moving,
+    queryFn: () => keysPage(org, project, search),
+  });
+
 const unarchivedKeys = (keys: KeyView[]): KeyView[] => keys.filter((k) => k.state !== "archived");
 
 export const allKeysQuery = (org: string, project: string, { include_archived, ...owner }: KeyFilter = {}) =>
