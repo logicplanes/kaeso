@@ -24,7 +24,7 @@
   "account.about.source": "源代码",
   "account.about.status": "状态",
   "account.about.tagline": "由您自行部署的开源 AI 网关",
-  "account.about.typeset": "字体为 Inter 和 Geist Mono，图标来自 Octicons。",
+  "account.about.typeset": "字体为 Inter 和 Geist Mono，图标为 Kaeso 专门绘制。",
   "account.about.upToDate": "Kaeso 已是最新版本",
   "account.about.updateAvailable": "Kaeso {version} 现已推出",
   "account.about.website": "网站",

@@ -280,7 +280,7 @@ function Colophon() {
           {t("account.about.licensed", "Kaeso is open-source software under the MIT License.")}
         </Text>
         <Text as="p" variant="small" tone="tertiary" className="text-balance">
-          {t("account.about.typeset", "Set in Inter and Geist Mono, with icons from Octicons.")}
+          {t("account.about.typeset", "Set in Inter and Geist Mono, with icons drawn for Kaeso.")}
         </Text>
         <Text as="p" variant="small" tone="tertiary">
           {COPYRIGHT}
