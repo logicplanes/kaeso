@@ -93,8 +93,8 @@ function sorted(list: CatalogueModelView[], sort: ModelsSort): CatalogueModelVie
   return [...list].sort(by);
 }
 
-/** A model as the usage groups name it; a line has no usage of its own, its requests count for the model they went to. */
-const usageKey = (m: CatalogueModelView) => (m.line_target ? null : `${m.provider}/${m.model_id}`);
+/** A model as the usage groups name it. */
+const usageKey = (m: CatalogueModelView) => `${m.provider}/${m.model_id}`;
 
 export function ModelsPage({ org, project, search }: { org: string; project: string; search: ModelsSearch }) {
   const navigate = useNavigate();
@@ -154,7 +154,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
     org,
     project,
     "model",
-    grouped.flatMap((g) => g.items.flatMap((m) => usageKey(m) ?? [])),
+    grouped.flatMap((g) => g.items.map(usageKey)),
   );
   const groups: ListGroup[] = grouped.map(({ provider: p, items }) => {
     return {
@@ -176,9 +176,19 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
           />
         ),
         meta: phone ? (
-          <PhoneMeta m={m} prices={prices} shutdown={retiringById.get(m.id)} usage={usage.cells(usageKey(m), m.effective.display_name ?? m.model_id)} />
+          <PhoneMeta
+            m={m}
+            prices={prices}
+            shutdown={retiringById.get(m.id)}
+            usage={usage.cells(usageKey(m), m.effective.display_name ?? m.model_id, !!m.line_target)}
+          />
         ) : (
-          <ModelMeta m={m} prices={prices} shutdown={retiringById.get(m.id)} usage={usage.cells(usageKey(m), m.effective.display_name ?? m.model_id)} />
+          <ModelMeta
+            m={m}
+            prices={prices}
+            shutdown={retiringById.get(m.id)}
+            usage={usage.cells(usageKey(m), m.effective.display_name ?? m.model_id, !!m.line_target)}
+          />
         ),
         date: !phone && m.effective.release_date ? monthLabel(m.effective.release_date) : undefined,
       })),

@@ -40,9 +40,13 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
       {costs && <span className="w-80 text-right">{t("kaeso.rowUsage.cost", "Cost, 30 d")}</span>}
     </>
   );
-  const cells = (id: string | null, name: string) => {
-    if (!shown || usage.isError || (phone && id === null)) return null;
-    if (id === null) {
+  /** `line`: a model line, whose requests count for the model they went to unless a source reported the line's own name. */
+  const cells = (id: string, name: string, line = false) => {
+    if (!shown || usage.isError) return null;
+    const row = usage.data?.find((r) => r.key === id);
+    const cost = row ? <UsageCost row={row} money={money} /> : <Text tabular>{money.period("0")}</Text>;
+    if (line && usage.isSuccess && !row) {
+      if (phone) return null;
       return (
         <>
           <span className="w-96" />
@@ -57,8 +61,6 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
         </>
       );
     }
-    const row = usage.data?.find((r) => r.key === id);
-    const cost = row ? <UsageCost row={row} money={money} /> : <Text tabular>{money.period("0")}</Text>;
     if (phone) {
       if (usage.isPending) {
         return (

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { signedIn, without } from "~/test/fixtures";
 import { apiKey, catalogueModel, modelsApi, projectData, projectPath, usageRow } from "~/test/fixtures/project";
@@ -64,13 +64,20 @@ describe("what a key or a model did", () => {
     const row = await screen.findByRole("gridcell", { name: /claude-sonnet-latest/ });
     await waitFor(() => expect(row).toHaveTextContent("——"));
     expect(row).not.toHaveTextContent("$0.00");
-    expect(requests("GET", USAGE).map((q) => q.query.get("model"))).not.toContain("anthropic/claude-sonnet-latest");
     unmount();
     queryClient.clear();
 
     windowOf(390);
     await renderApp(projectPath("models"));
-    expect(await screen.findByRole("gridcell", { name: /claude-sonnet-latest/ })).not.toHaveTextContent("in 30 days");
+    const phoneRow = await screen.findByRole("gridcell", { name: /claude-sonnet-latest/ });
+    await waitFor(() => expect(requests("GET", USAGE).at(-1)?.query.get("group_by")).toBe("model"));
+    expect(phoneRow).not.toHaveTextContent("in 30 days");
+    cleanup();
+    queryClient.clear();
+
+    answers("anthropic/claude-sonnet-latest");
+    await renderApp(projectPath("models"));
+    expect(await screen.findByText("1,200 requests in 30 days")).toBeInTheDocument();
   });
 
   it("leaves the cost out without the right to see it, and everything without the right to see usage", async () => {
