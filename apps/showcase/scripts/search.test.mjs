@@ -146,6 +146,7 @@ test("a name counts for more than what others call a page, and that for more tha
 test("what a page doesn't hold isn't found, nor a word others use from its middle", () => {
   assert.equal(nearness("Button", button, ["cta"], "carousel", german), null);
   assert.equal(nearness("Installation", undefined, ["tailwind"], "win", english), null);
+  assert.equal(nearness("Button", button, [], "components pressed", english, "Components"), 9);
   assert.deepEqual(found("carousel"), []);
   assert.equal(found("").length, start.length + pages.length);
 });

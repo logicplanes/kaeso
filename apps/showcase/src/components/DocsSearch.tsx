@@ -46,25 +46,27 @@ export function DocsSearch({ sections, open, onOpenChange }: { sections: NavSect
     };
     const slugOf = (it: NavItem) => it.href.split("/").pop() ?? "";
     const labelOf = (it: NavItem, s: NavSection) => (s.title === "Overview" ? docsText(lang, it.title) : it.title);
-    return ranked(sections, (it: NavItem, s) => nearness(labelOf(it, s), index?.[slugOf(it)], ALSO[slugOf(it)] ?? [], query, t)).map((s) => {
-      const section = docsText(lang, s.title);
-      const overview = s.title === "Overview";
-      return {
-        label: section,
-        items: s.items.map((it) => {
-          const label = labelOf(it, s);
-          const entry = overview ? undefined : index?.[slugOf(it)];
-          const reason = entry && query.trim() ? matchReason(label, entry, query, t, labels) : null;
-          return {
-            id: it.href,
-            label,
-            icon: it.icon ? icons[it.icon as IconName] : icons.code,
-            hint: reason ?? (overview ? undefined : section),
-            onSelect: go(it.href),
-          };
-        }) as CommandGroup["items"],
-      };
-    });
+    return ranked(sections, (it: NavItem, s) => nearness(labelOf(it, s), index?.[slugOf(it)], ALSO[slugOf(it)] ?? [], query, t, docsText(lang, s.title))).map(
+      (s) => {
+        const section = docsText(lang, s.title);
+        const overview = s.title === "Overview";
+        return {
+          label: section,
+          items: s.items.map((it) => {
+            const label = labelOf(it, s);
+            const entry = overview ? undefined : index?.[slugOf(it)];
+            const reason = entry && query.trim() ? matchReason(label, entry, query, t, labels) : null;
+            return {
+              id: it.href,
+              label,
+              icon: it.icon ? icons[it.icon as IconName] : icons.code,
+              hint: reason ?? (overview ? undefined : section),
+              onSelect: go(it.href),
+            };
+          }) as CommandGroup["items"],
+        };
+      },
+    );
   }, [sections, onOpenChange, lang, query, index]);
   return (
     <CommandPalette

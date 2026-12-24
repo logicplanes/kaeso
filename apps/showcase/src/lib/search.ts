@@ -63,10 +63,10 @@ const wordsOf = (text: string) => text.split(/[\s-]+/);
 
 /**
  * How near a page is to a query, nearest first, or null when it holds nothing of it: its name, what others call it, its
- * parts, its props, its description, a word somewhere in its examples. What others call a page counts from the start of
+ * parts, its props, its description, a word somewhere in its examples or its section's name. What others call a page counts from the start of
  * a word: "win" is not "tailwind".
  */
-export function nearness(label: string, entry: SearchEntry | undefined, also: string[], query: string, t: Translate): number | null {
+export function nearness(label: string, entry: SearchEntry | undefined, also: string[], query: string, t: Translate, section = ""): number | null {
   const q = joined(query);
   if (!q) return 0;
   const starts = (names: string[]) => names.some((n) => joined(n).startsWith(q));
@@ -86,7 +86,7 @@ export function nearness(label: string, entry: SearchEntry | undefined, also: st
     return words.every((w) => text.includes(w));
   };
   if (holds([entry.description, t(entry.description)])) return 8;
-  return holds([label, name, ...also, ...searchKeywords(entry, t)]) ? 9 : null;
+  return holds([section, label, name, ...also, ...searchKeywords(entry, t)]) ? 9 : null;
 }
 
 /** The sections with what a query finds, the section with the nearest page first and in each the nearest pages first. */
