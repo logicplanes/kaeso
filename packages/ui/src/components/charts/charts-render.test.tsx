@@ -51,7 +51,7 @@ describe("TimeseriesChart", () => {
     for (const v of values) expect([v.getAttribute("x"), v.getAttribute("paint-order")]).toEqual(["0", "stroke"]);
     expect(labels.some((l) => l.textContent === "0")).toBe(false);
     const dates = labels.filter((l) => /Jan/.test(l.textContent ?? ""));
-    expect(dates.map((l) => l.textContent)).toEqual(["Jan 4", "Jan 9", "Jan 14"]);
+    expect(dates.map((l) => l.textContent)).toEqual(["4 Jan", "9 Jan", "14 Jan"]);
     expect(dates.at(-1)).toHaveAttribute("text-anchor", "end");
     // The line reaches the edge the values would otherwise take.
     expect(dates.at(-1)).toHaveAttribute("x", "640");

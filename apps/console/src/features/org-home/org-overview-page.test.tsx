@@ -76,10 +76,10 @@ describe("the organization overview", () => {
       total: 2,
     });
     await renderApp(`/orgs/${ORG}`);
-    const old = (await screen.findByRole("heading", { name: "claude-old" })).closest("article, section") as HTMLElement;
-    expect(old).toHaveTextContent("Released 2 Jan 2026");
-    const older = screen.getByRole("heading", { name: "claude-older" }).closest("article, section") as HTMLElement;
-    expect(older).toHaveTextContent("Released Jan 2026");
+    const list = await screen.findByRole("list", { name: "New models" });
+    expect(await within(list).findByRole("button", { name: /claude-old\b/ })).toHaveTextContent("2 Jan 2026");
+    const older = within(list).getByRole("button", { name: /claude-older/ });
+    expect(older).toHaveTextContent("Jan 2026");
     expect(older).not.toHaveTextContent("Dec 2025");
   });
 
@@ -160,7 +160,7 @@ describe("the organization overview", () => {
   });
 
   it("tells loading, failed and empty cells apart", async () => {
-    signedIn();
+    signedIn({ projects: fourProjects });
     on("GET", "orgs/:org/usage", () => new Promise(() => {}));
     on("GET", "orgs/:org/usage/timeline", () => new Promise(() => {}));
     on("GET", "orgs/:org/credentials", page([]));
@@ -319,22 +319,19 @@ describe("the organization overview", () => {
     expect(screen.queryByRole("img", { name: /^Cost by project/ })).not.toBeInTheDocument();
   });
 
-  it("leads a new organization to its first provider key, then into its project", async () => {
+  it.each([
+    ["its first provider key", [], "Add a provider key", "Open providers", `/orgs/${ORG}/providers`],
+    ["its project once it has one", [credential()], "No requests yet", "Open Checkout assistant", `/orgs/${ORG}/projects/${PROJECT}`],
+  ])("leads a new organization to %s", async (_, keys, title, action, href) => {
     signedIn();
     on("GET", "orgs/:org/usage", { data: [] });
     on("GET", "orgs/:org/usage/timeline", { data: [] });
     on("GET", "orgs/:org/projects/:project/usage", { data: [] });
-    on("GET", "orgs/:org/credentials", page([]));
+    on("GET", "orgs/:org/credentials", page(keys));
     models(0);
-    const { unmount } = await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("heading", { name: "Add a provider key" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open providers" })).toHaveAttribute("href", `/orgs/${ORG}/providers`);
-    unmount();
-
-    on("GET", "orgs/:org/credentials", page([credential()]));
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("heading", { name: "No requests yet" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Checkout assistant" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: action })).toHaveAttribute("href", href);
   });
 
   it("only says there were no requests to someone who can't take the next step", async () => {
@@ -644,7 +641,7 @@ describe("the organization overview", () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe("?provider=anthropic"));
     expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models`);
 
-    await router.navigate({ to: `/orgs/${ORG}` });
+    await router.navigate({ to: String(`/orgs/${ORG}`) });
     await user.click(await screen.findByRole("button", { name: "See all 5" }));
     const dialog = await screen.findByRole("dialog", { name: "New models" });
     const mystery = within(dialog).getByRole("button", { name: /mystery/ });

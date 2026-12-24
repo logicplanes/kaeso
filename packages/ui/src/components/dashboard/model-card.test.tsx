@@ -87,11 +87,10 @@ describe("Announcement", () => {
     );
     const section = screen.getByRole("heading", { name: "Kaeso 40.5.0-rc.1", level: 2 }).closest("section") as HTMLElement;
     expect(section).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowRead what's new");
-    expect(section).toHaveClass("min-h-52");
-    expect(screen.getByText("Pre-release, running now")).toHaveClass("@cell-lg:truncate", "min-h-36", "@cell-lg:min-h-0");
-    expect(screen.getByText("Pre-release, running now")).not.toHaveClass("truncate");
-    expect(screen.getByText("Pre-release, running now")).not.toHaveClass("hidden");
-    expect(screen.getByText("Pre-release, running now").parentElement).toHaveClass("flex-col", "@cell-lg:flex-row");
+    expect(section).toHaveClass("min-h-44");
+    // One line at every width: the kind gives way before the name does.
+    expect(screen.getByText("Pre-release, running now")).toHaveClass("truncate");
+    expect(screen.getByRole("heading", { name: "Kaeso 40.5.0-rc.1" })).toHaveClass("shrink-0");
     expect(screen.queryByText("Search on every list.")).not.toBeInTheDocument();
     expect(container.querySelector(".release-accent")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));

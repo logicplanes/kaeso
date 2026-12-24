@@ -77,7 +77,7 @@ describe("the project overview", () => {
 
     // Today still runs, so neither it nor the day it would be held against counts as a change.
     await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests41↑100%$/));
-    expect(metric("Requests")).toHaveAccessibleDescription("2 Oct to 14 Oct against 18 Sept to 30 Sept: whole days only, without today");
+    expect(metric("Requests")).toHaveAccessibleDescription("2 Oct to 14 Oct against 18 Sep to 30 Sep: whole days only, without today");
     expect(metric("Cost")).toHaveTextContent(/^Cost\$1\.60↑50%$/);
     // A rate changes by points, never by a percentage of a percentage.
     expect(metric("Error rate")).toHaveTextContent(/^Error rate2 failed4\.9%↓5 pt better$/);
@@ -132,35 +132,37 @@ describe("the project overview", () => {
     expect(screen.queryByRole("region", { name: "Error rate, table" })).not.toBeInTheDocument();
   });
 
-  it("leads a new project through its first steps, one at a time", async () => {
-    const start = async (data: Parameters<typeof projectData>[0]) => {
-      signedIn();
-      projectData(data);
-      on("GET", "orgs/:org/projects/:project/logs", listed([]));
-      usage({});
-      return renderApp(projectPath());
-    };
-    const none = await start({ models: [], keys: [] });
-    expect(await screen.findByRole("heading", { name: "Add the first models" })).toBeInTheDocument();
-    expect(cell("Per day, UTC")).toContainElement(screen.getAllByRole("link", { name: "Add models" })[0] ?? null);
-    expect(screen.queryByRole("heading", { name: "Create an API key" })).not.toBeInTheDocument();
+  it.each([
+    ["models", { models: [], keys: [] }, "Add the first models", "Add models", `${projectPath("models")}?add=true`],
+    ["a key", { models: [catalogueModel()], keys: [] }, "Create an API key", "Create key", `${projectPath("keys")}?create=true`],
+    [
+      "its first request",
+      { models: [catalogueModel()], keys: [apiKey({ last_used_at: null })] },
+      "Send the first request",
+      "Open playground",
+      projectPath("playground"),
+    ],
+  ])("leads a new project to %s, one step at a time", async (_, data, title, action, href) => {
+    signedIn();
+    projectData(data);
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    expect(within(cell("Per day, UTC")).getAllByRole("heading", { level: 2 })).toHaveLength(1);
+    expect(within(cell("Per day, UTC")).getByRole("link", { name: action })).toHaveAttribute("href", href);
     expect(await screen.findByText("No requests yet; they show here as they arrive")).toBeInTheDocument();
-    none.unmount();
+  });
 
-    const listedModels = await start({ models: [catalogueModel()], keys: [] });
-    expect(await screen.findByRole("heading", { name: "Create an API key" })).toBeInTheDocument();
-    expect(within(cell("Per day, UTC")).getByRole("link", { name: "Create key" })).toHaveAttribute("href", `${projectPath("keys")}?create=true`);
-    listedModels.unmount();
-
-    const unused = await start({ models: [catalogueModel()], keys: [apiKey({ last_used_at: null })] });
-    expect(await screen.findByRole("heading", { name: "Send the first request" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open playground" })).toHaveAttribute("href", projectPath("playground"));
-    unused.unmount();
-
-    // A project that only rests has nothing to set up.
-    await start({ models: [catalogueModel()], keys: [apiKey()] });
-    expect(await within(await waitFor(() => cell("Per day, UTC"))).findByText("No requests in this period")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Send the first request" })).not.toBeInTheDocument();
+  it("asks nothing of a project that only rests", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()], keys: [apiKey({ last_used_at: "2026-08-01T00:00:00Z" })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    const chart = await waitFor(() => cell("Per day, UTC"));
+    expect(await within(chart).findByText("No requests in this period")).toBeInTheDocument();
+    expect(within(chart).queryByRole("link", { name: "Open playground" })).not.toBeInTheDocument();
   });
 
   it("still charts the days before when the period itself had no requests", async () => {
@@ -170,7 +172,7 @@ describe("the project overview", () => {
     usage({ "2026-09-18": [usageRow({ key: "2026-09-20", requests: 20 })] });
     await renderApp(projectPath());
     expect(await screen.findByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
-    expect(screen.queryByText("No requests in this period")).not.toBeInTheDocument();
+    expect(within(cell("Per day, UTC")).queryByText("No requests in this period")).not.toBeInTheDocument();
   });
 
   it("counts the requests the cost leaves out because no price covers them", async () => {

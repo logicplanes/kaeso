@@ -13,15 +13,14 @@ export const Route = createFileRoute("/_app/orgs/$org/")({
     // is in by then draws with the page instead of when React reveals it.
     preloadOrgOverview();
     const news = queryClient.prefetchQuery(whatsNewQuery);
-    const projects = queryClient.prefetchQuery(orgProjectsQuery(org, true));
+    void queryClient.prefetchQuery(orgProjectsQuery(org, true));
     const session = queryClient.getQueryData(sessionQuery.queryKey);
     if (session && orgRights(session, org).has("costs.org.view")) void queryClient.prefetchQuery(monthByProjectQuery(org, utcDay(new Date())));
     void import("@logicplanes/kaeso-ui/charts/sparkline");
     // The retiring-models warning sits above the figures, so the page waits for this short list: arriving after the first
-    // frame, it pushed everything under it down. What's new decides whether the release banner stands above it, and the
-    // number of projects how the figures stand beside their list, so it waits for those too. The layout route waits for
-    // the providers meanwhile, so none of them costs an extra trip.
-    await Promise.all([queryClient.prefetchQuery(orgRetirementsQuery(org)), news, projects]);
+    // frame, it pushed everything under it down. What's new decides whether the release banner stands above it, so it
+    // waits for that too. The layout route waits for the providers meanwhile, so neither costs an extra trip.
+    await Promise.all([queryClient.prefetchQuery(orgRetirementsQuery(org)), news]);
     if (queryClient.getQueryData(orgRetirementsQuery(org).queryKey)?.data.length) await Promise.allSettled([RetiringProjects.preload()]);
   },
   component: Overview,
