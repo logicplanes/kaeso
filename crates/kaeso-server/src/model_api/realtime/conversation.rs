@@ -124,11 +124,14 @@ impl Conversation {
         );
     }
 
-    pub(super) fn made(&mut self, delta: &Delta, format: AudioFormat) {
+    pub(super) fn spoke(&mut self, response: &str, ms: u64) {
+        if let Some(open) = self.open.get_mut(response) {
+            open.spoken_ms = open.spoken_ms.saturating_add(ms);
+        }
+    }
+
+    pub(super) fn wrote(&mut self, delta: &Delta) {
         if let Some(open) = self.open.get_mut(&delta.response_id) {
-            open.spoken_ms = open
-                .spoken_ms
-                .saturating_add(format.milliseconds(delta.audio_bytes));
             open.text = open.text.saturating_add(text_tokens(&delta.text));
         }
     }
@@ -208,11 +211,9 @@ mod tests {
 
     use super::*;
 
-    const PCM: AudioFormat = AudioFormat::Pcm { rate: 24_000 };
-
     fn delta(event: &str) -> Delta {
         match read_server_event(event) {
-            Ok(ServerEvent::Delta(d)) => d,
+            Ok(ServerEvent::TextDelta(d)) => d,
             other => panic!("{other:?}"),
         }
     }
@@ -227,13 +228,14 @@ mod tests {
         c.speech_stopped(3_000);
         c.committed();
         c.began("a".into());
-        c.made(
-            &delta(r#"{"type":"response.output_text.delta","response_id":"a","delta":"Hi"}"#),
-            PCM,
-        );
+        c.wrote(&delta(
+            r#"{"type":"response.output_text.delta","response_id":"a","delta":"Hi"}"#,
+        ));
+        c.spoke("a", 1_000);
+        c.spoke("another", 9_000);
         let first = c.estimated();
         assert_eq!(first.len(), 1);
-        assert_eq!((first[0].input_tokens, first[0].output_tokens), (20, 1));
+        assert_eq!((first[0].input_tokens, first[0].output_tokens), (20, 21));
         assert_eq!(first[0].cache_read_tokens, 0);
 
         let mut counted = Usage::new(25, 30);

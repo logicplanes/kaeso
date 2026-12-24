@@ -25,7 +25,7 @@ order: 8
 | `session.update` | `ClientEvent::SessionUpdate` | `session.type`、`session.model`、`session.instructions`、`session.audio.input.format`、`session.audio.output.format`；事件指定了模型时，`with_model` 写入服务商对该模型的名称，`encode` 写出事件，其他字段保持原样 |
 | `response.create` | `ClientEvent::ResponseCreate` | `response.instructions`、为数字时的 `response.max_output_tokens`、`response.output_modalities`，以及 `response.input` 添加的内容 |
 | `input_audio_buffer.append` | `ClientEvent::AudioAppend` | `audio` 解码后的字节数，用于日志中的音频秒数 |
-| `conversation.item.create` | `ClientEvent::ItemCreate` | `Added`：消息条目各内容部分的 `text` 和 `transcript` 及其 `role`，用于保留内容的日志；以及其中的文本、音频和图片，用于在 OpenAI 未计数时为响应计数 |
+| `conversation.item.create` | `ClientEvent::ItemCreate` | 消息条目各内容部分的 `text` 和 `transcript` 及其 `role`，用于保留内容的日志；`added` 读取其中的文本、音频和图片，用于在 OpenAI 未计数时为响应计数 |
 | 其他事件 | `ClientEvent::Other` | 它的 `type` |
 
 ## OpenAI 发送的事件
@@ -36,9 +36,10 @@ order: 8
 | `response.done` | `ServerEvent::ResponseDone` | `response.id`、`response.status`、`response.usage`，以及 `response.output` 的文本和转写文本 |
 | `error` | `ServerEvent::Error` | `error.type`、`code`、`message`、`param` 和 `event_id` |
 | `response.created` | `ServerEvent::ResponseCreated` | `response.id` |
-| `response.output_audio.delta`、`response.output_text.delta`、`response.output_audio_transcript.delta`、`response.function_call_arguments.delta`、`response.mcp_call_arguments.delta` | `ServerEvent::Delta` | `response_id`，以及音频 `delta` 解码后的字节数或其他 `delta` 的文本 |
+| `response.output_audio.delta` | `ServerEvent::AudioDelta` | `delta` 解码后的字节数；`response_id` 读取它所属的响应 |
+| `response.output_text.delta`、`response.output_audio_transcript.delta`、`response.function_call_arguments.delta`、`response.mcp_call_arguments.delta` | `ServerEvent::TextDelta` | `response_id` 和 `delta` |
 | `input_audio_buffer.speech_started`、`speech_stopped`、`committed` | `ServerEvent::SpeechStarted`、`SpeechStopped`、`InputCommitted` | `audio_start_ms` 和 `audio_end_ms` |
-| `conversation.item.input_audio_transcription.completed` | `ServerEvent::InputTranscript` | `transcript`，即用户所说的内容，以及 `usage`：转写模型的令牌数或音频秒数 |
+| `conversation.item.input_audio_transcription.completed` | `ServerEvent::InputTranscript` | `transcript`，即用户所说的内容；`transcribed` 读取 `usage`：转写模型的令牌数或音频秒数 |
 | 其他事件 | `ServerEvent::Other` | 它的 `type` |
 
 ## 用量

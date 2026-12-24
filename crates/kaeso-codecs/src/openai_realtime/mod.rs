@@ -330,8 +330,6 @@ pub struct ResponseCreate {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Added {
-    /// The text of message items, for a request log that keeps content.
-    pub said: Vec<Said>,
     /// All text the model reads: messages, the names and arguments of calls, and their results.
     pub texts: Vec<String>,
     /// The bytes of audio once decoded.
@@ -344,7 +342,6 @@ impl Added {
     fn read<'a>(items: impl IntoIterator<Item = &'a Value>) -> Added {
         let mut out = Added::default();
         for item in items {
-            said_by(Some(item), &mut out.said);
             for name in ["name", "arguments", "output"] {
                 out.texts.extend(text_of(item.get(name)).map(str::to_owned));
             }
@@ -384,8 +381,8 @@ pub enum ClientEvent {
     ResponseCreate(ResponseCreate),
     /// `input_audio_buffer.append`, with the bytes of audio it carries once decoded.
     AudioAppend(AudioBytes),
-    /// `conversation.item.create`, with what its item adds.
-    ItemCreate(Added),
+    /// `conversation.item.create`, with the text of a message item; [`added`] reads the rest of it.
+    ItemCreate(Vec<Said>),
     /// Any other event, named by its `type`.
     Other(String),
 }
@@ -398,24 +395,20 @@ pub struct AudioBytes {
     pub bytes: u64,
 }
 
-/// A piece of a response as it is made.
+/// A piece of a response's text as it is made.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Delta {
     /// `response_id`.
     pub response_id: String,
-    /// The bytes of audio once its base64 is decoded.
-    pub audio_bytes: u64,
     /// The text, transcript or call arguments.
     pub text: String,
 }
 
-/// What `conversation.item.input_audio_transcription.completed` says.
+/// What `conversation.item.input_audio_transcription.completed` says a transcript took.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Transcribed {
-    /// What the app's audio said.
-    pub said: Said,
     /// The transcription model's tokens, for one billed by them.
     pub usage: Usage,
     /// The length of the audio in milliseconds, for a transcription model billed by it.
@@ -436,12 +429,6 @@ impl Transcribed {
             .and_then(Value::as_f64)
             .filter(|s| s.is_finite() && *s > 0.0);
         Transcribed {
-            said: Said {
-                role: "user".to_owned(),
-                text: text_of(event.get("transcript"))
-                    .unwrap_or_default()
-                    .to_owned(),
-            },
             usage,
             audio_ms: seconds.map_or(0, |s| {
                 u64::try_from(std::time::Duration::from_secs_f64(s.min(86_400.0)).as_millis())
@@ -495,10 +482,14 @@ pub enum ServerEvent {
     Error(ErrorEvent),
     /// `response.created`, with the response's id.
     ResponseCreated(String),
-    /// A piece of a response's audio, text, transcript or call arguments.
-    Delta(Delta),
-    /// `conversation.item.input_audio_transcription.completed`: what the app's audio said.
-    InputTranscript(Transcribed),
+    /// `response.output_audio.delta`, with the bytes of audio it carries once decoded;
+    /// [`response_id`] names its response.
+    AudioDelta(AudioBytes),
+    /// A piece of a response's text, transcript or call arguments.
+    TextDelta(Delta),
+    /// `conversation.item.input_audio_transcription.completed`: what the app's audio said;
+    /// [`transcribed`] reads what the transcript took.
+    InputTranscript(Said),
     /// `input_audio_buffer.speech_started`, with `audio_start_ms`.
     SpeechStarted(u64),
     /// `input_audio_buffer.speech_stopped`, with `audio_end_ms`.
@@ -572,17 +563,19 @@ fn decoded_len(b64: &str) -> u64 {
 struct Carried<'a> {
     #[serde(borrow, default)]
     audio: Option<Cow<'a, str>>,
+    #[serde(borrow, default)]
+    delta: Option<Cow<'a, str>>,
 }
 
-fn carried(text: &str) -> AudioBytes {
+fn carried(text: &str, pick: fn(Carried<'_>) -> Option<Cow<'_, str>>) -> AudioBytes {
     let bytes = serde_json::from_str::<Carried<'_>>(text)
         .ok()
-        .and_then(|c| c.audio)
+        .and_then(pick)
         .map_or(0, |b64| decoded_len(&b64));
     AudioBytes { bytes }
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct Piece<'a> {
     #[serde(borrow, default)]
     response_id: Option<Cow<'a, str>>,
@@ -590,20 +583,32 @@ struct Piece<'a> {
     delta: Option<Cow<'a, str>>,
 }
 
-fn delta(text: &str, audio: bool) -> Delta {
-    let Ok(piece) = serde_json::from_str::<Piece<'_>>(text) else {
-        return Delta::default();
-    };
-    let made = piece.delta.unwrap_or_default();
+fn delta(text: &str) -> Delta {
+    let piece = serde_json::from_str::<Piece<'_>>(text).unwrap_or_default();
     Delta {
         response_id: piece.response_id.unwrap_or_default().into_owned(),
-        audio_bytes: if audio { decoded_len(&made) } else { 0 },
-        text: if audio {
-            String::new()
-        } else {
-            made.into_owned()
-        },
+        text: piece.delta.unwrap_or_default().into_owned(),
     }
+}
+
+/// The `response_id` of an event about a response, or an empty one.
+pub fn response_id(text: &str) -> String {
+    serde_json::from_str::<Piece<'_>>(text)
+        .ok()
+        .and_then(|p| p.response_id)
+        .unwrap_or_default()
+        .into_owned()
+}
+
+/// What a `conversation.item.create` adds to the conversation.
+pub fn added(text: &str) -> Added {
+    value(text).map_or_else(|_| Added::default(), |event| Added::read(event.get("item")))
+}
+
+/// What the transcript took that a `conversation.item.input_audio_transcription.completed`
+/// brings, for the transcription model's own price.
+pub fn transcribed(text: &str) -> Transcribed {
+    Transcribed::read(&value(text).unwrap_or(Value::Null))
 }
 
 fn text_of(v: Option<&Value>) -> Option<&str> {
@@ -665,10 +670,12 @@ pub fn read_client_event(text: &str) -> Result<ClientEvent, KppError> {
                 input,
             })
         }
-        "input_audio_buffer.append" => ClientEvent::AudioAppend(carried(text)),
+        "input_audio_buffer.append" => ClientEvent::AudioAppend(carried(text, |c| c.audio)),
         "conversation.item.create" => {
             let event = value(text)?;
-            ClientEvent::ItemCreate(Added::read(event.get("item")))
+            let mut said = Vec::new();
+            said_by(event.get("item"), &mut said);
+            ClientEvent::ItemCreate(said)
         }
         _ => ClientEvent::Other(ty),
     })
@@ -765,11 +772,11 @@ pub fn read_server_event(text: &str) -> Result<ServerEvent, KppError> {
                 .unwrap_or_default()
                 .to_owned(),
         ),
-        "response.output_audio.delta" => ServerEvent::Delta(delta(text, true)),
+        "response.output_audio.delta" => ServerEvent::AudioDelta(carried(text, |c| c.delta)),
         "response.output_text.delta"
         | "response.output_audio_transcript.delta"
         | "response.function_call_arguments.delta"
-        | "response.mcp_call_arguments.delta" => ServerEvent::Delta(delta(text, false)),
+        | "response.mcp_call_arguments.delta" => ServerEvent::TextDelta(delta(text)),
         "input_audio_buffer.speech_started" => {
             ServerEvent::SpeechStarted(count(Some(&value(text)?), "audio_start_ms"))
         }
@@ -778,7 +785,13 @@ pub fn read_server_event(text: &str) -> Result<ServerEvent, KppError> {
         }
         "input_audio_buffer.committed" => ServerEvent::InputCommitted,
         "conversation.item.input_audio_transcription.completed" => {
-            ServerEvent::InputTranscript(Transcribed::read(&value(text)?))
+            let event = value(text)?;
+            ServerEvent::InputTranscript(Said {
+                role: "user".to_owned(),
+                text: text_of(event.get("transcript"))
+                    .unwrap_or_default()
+                    .to_owned(),
+            })
         }
         _ => ServerEvent::Other(ty),
     })

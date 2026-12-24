@@ -25,7 +25,7 @@ Look up how Kaeso reads the events of OpenAI's Realtime API, as apps send them a
 | `session.update` | `ClientEvent::SessionUpdate` | `session.type`, `session.model`, `session.instructions`, `session.audio.input.format`, `session.audio.output.format`; `with_model` writes the provider's name for a model the event names, and `encode` writes the event with every other field as it was |
 | `response.create` | `ClientEvent::ResponseCreate` | `response.instructions`, `response.max_output_tokens` when it is a number, `response.output_modalities`, and what `response.input` adds |
 | `input_audio_buffer.append` | `ClientEvent::AudioAppend` | The bytes of `audio` once decoded, for the seconds of audio in the log |
-| `conversation.item.create` | `ClientEvent::ItemCreate` | `Added`: the `text` and `transcript` of a message item's content parts with their `role`, for a log that keeps content, and its text, audio and images, to count a response OpenAI doesn't |
+| `conversation.item.create` | `ClientEvent::ItemCreate` | The `text` and `transcript` of a message item's content parts with their `role`, for a log that keeps content; `added` reads its text, audio and images, to count a response OpenAI doesn't |
 | any other | `ClientEvent::Other` | Its `type` |
 
 ## Events OpenAI sends
@@ -36,9 +36,10 @@ Look up how Kaeso reads the events of OpenAI's Realtime API, as apps send them a
 | `response.done` | `ServerEvent::ResponseDone` | `response.id`, `response.status`, `response.usage` and the text and transcripts of `response.output` |
 | `error` | `ServerEvent::Error` | `error.type`, `code`, `message`, `param` and `event_id` |
 | `response.created` | `ServerEvent::ResponseCreated` | `response.id` |
-| `response.output_audio.delta`, `response.output_text.delta`, `response.output_audio_transcript.delta`, `response.function_call_arguments.delta`, `response.mcp_call_arguments.delta` | `ServerEvent::Delta` | `response_id`, and the bytes of an audio `delta` once decoded or the text of another |
+| `response.output_audio.delta` | `ServerEvent::AudioDelta` | The bytes of `delta` once decoded; `response_id` reads its response |
+| `response.output_text.delta`, `response.output_audio_transcript.delta`, `response.function_call_arguments.delta`, `response.mcp_call_arguments.delta` | `ServerEvent::TextDelta` | `response_id` and `delta` |
 | `input_audio_buffer.speech_started`, `speech_stopped`, `committed` | `ServerEvent::SpeechStarted`, `SpeechStopped`, `InputCommitted` | `audio_start_ms` and `audio_end_ms` |
-| `conversation.item.input_audio_transcription.completed` | `ServerEvent::InputTranscript` | `transcript`, as what the user said, and `usage`: the transcription model's tokens or the seconds of audio |
+| `conversation.item.input_audio_transcription.completed` | `ServerEvent::InputTranscript` | `transcript`, as what the user said; `transcribed` reads `usage`: the transcription model's tokens or the seconds of audio |
 | any other | `ServerEvent::Other` | Its `type` |
 
 ## Usage

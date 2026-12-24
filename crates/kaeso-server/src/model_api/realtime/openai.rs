@@ -736,9 +736,9 @@ struct Transcriber {
 
 impl Transcriber {
     /// What a transcript cost at KPMR's price and the project's share of it; `None` without one.
-    fn cost(&self, heard: &rt::Transcribed) -> Option<rust_decimal::Decimal> {
+    fn cost(&self, took: &rt::Transcribed) -> Option<rust_decimal::Decimal> {
         let units = MediaUnits {
-            input_ms: heard.audio_ms,
+            input_ms: took.audio_ms,
             ..MediaUnits::default()
         };
         let model = self
@@ -746,11 +746,11 @@ impl Transcriber {
             .snapshot
             .model(PROVIDER, self.model.as_deref().unwrap_or_default());
         let prices = model.map(kaeso_core::catalogue::Fields::from_kpmr);
-        if !kaeso_core::cost::is_priced(&heard.usage, prices.as_ref(), Some(&units)) {
+        if !kaeso_core::cost::is_priced(&took.usage, prices.as_ref(), Some(&units)) {
             return None;
         }
         let cost = prices.map_or(rust_decimal::Decimal::ZERO, |p| {
-            kaeso_core::cost::cost_with_media(&heard.usage, &p, Some(&units))
+            kaeso_core::cost::cost_with_media(&took.usage, &p, Some(&units))
         });
         Some(crate::services::usage::at_share(cost, Some(&self.origin)))
     }
@@ -808,7 +808,7 @@ impl Talking {
         }
     }
 
-    fn pass(&mut self, event: ClientEvent) -> Passed {
+    fn pass(&mut self, event: ClientEvent, text: &str) -> Passed {
         match event {
             ClientEvent::SessionUpdate(update) => {
                 match update.session.session_type {
@@ -844,10 +844,11 @@ impl Talking {
                 self.conversation.heard(ms);
                 Passed::On(None)
             }
-            ClientEvent::ItemCreate(added) => {
-                self.conversation.added(&added, self.measured.input_format);
+            ClientEvent::ItemCreate(said) => {
+                self.conversation
+                    .added(&rt::added(text), self.measured.input_format);
                 if self.keeps_content {
-                    self.measured.heard(added.said);
+                    self.measured.heard(said);
                 }
                 Passed::On(None)
             }
@@ -876,7 +877,7 @@ impl Talking {
 impl Relay for Talking {
     fn on_app(&mut self, text: ws::Utf8Bytes) -> ToProvider {
         match rt::read_client_event(text.as_str()) {
-            Ok(event) => match self.pass(event) {
+            Ok(event) => match self.pass(event, text.as_str()) {
                 Passed::On(None) => ToProvider::Send(super::passed(text)),
                 Passed::On(Some(renamed)) => {
                     ToProvider::Send(kaeso_upstream::ws::Message::text(renamed))
@@ -932,22 +933,20 @@ impl Relay for Talking {
                 cleaned = scrubbed(text.as_str());
             }
             // Only what Kaeso passed on is measured.
-            Ok(ServerEvent::Delta(_)) if self.app_left => {}
-            Ok(ServerEvent::Delta(delta)) => {
-                let format = self.measured.output_format;
-                self.conversation.made(&delta, format);
-                self.measured.output_ms = self
-                    .measured
-                    .output_ms
-                    .saturating_add(format.milliseconds(delta.audio_bytes));
+            Ok(ServerEvent::AudioDelta(_) | ServerEvent::TextDelta(_)) if self.app_left => {}
+            Ok(ServerEvent::AudioDelta(audio)) => {
+                let ms = self.measured.output_format.milliseconds(audio.bytes);
+                self.conversation.spoke(&rt::response_id(text.as_str()), ms);
+                self.measured.output_ms = self.measured.output_ms.saturating_add(ms);
             }
-            Ok(ServerEvent::InputTranscript(heard)) => {
-                match self.transcriber.cost(&heard) {
+            Ok(ServerEvent::TextDelta(delta)) => self.conversation.wrote(&delta),
+            Ok(ServerEvent::InputTranscript(said)) => {
+                match self.transcriber.cost(&rt::transcribed(text.as_str())) {
                     Some(cost) => self.measured.transcripts += cost,
                     None => self.measured.transcripts_unpriced = true,
                 }
                 if self.keeps_content {
-                    self.measured.heard(vec![heard.said]);
+                    self.measured.heard(vec![said]);
                 }
             }
             Ok(_) => {}
@@ -1060,8 +1059,8 @@ mod tests {
         ));
         match s.as_mut() {
             Ok(ServerEvent::InputTranscript(heard)) => {
-                heard.said.role = role.to_owned();
-                heard.said.clone()
+                heard.role = role.to_owned();
+                heard.clone()
             }
             other => panic!("{other:?}"),
         }

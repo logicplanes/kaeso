@@ -151,35 +151,38 @@ fn response_create_and_the_measured_client_events_are_read() {
     );
     assert_eq!(
         read_client_event(&fixture("client", "conversation-item-create")).unwrap(),
-        ClientEvent::ItemCreate(Added {
-            said: vec![Said {
-                role: "user".into(),
-                text: "Say hello in one short sentence.".into(),
-            }],
-            texts: vec!["Say hello in one short sentence.".into()],
-            ..Added::default()
-        })
+        ClientEvent::ItemCreate(vec![Said {
+            role: "user".into(),
+            text: "Say hello in one short sentence.".into(),
+        }])
     );
     assert_eq!(
-        read_client_event(
+        added(&fixture("client", "conversation-item-create")).texts,
+        ["Say hello in one short sentence."]
+    );
+    assert_eq!(
+        added(
             r#"{"type":"conversation.item.create","item":{"type":"message","role":"user","content":[{"type":"input_audio","audio":"AAAAAAAA"},{"type":"input_image","image_url":"data:image/png;base64,AA=="}]}}"#
-        )
-        .unwrap(),
-        ClientEvent::ItemCreate(Added {
+        ),
+        Added {
             audio_bytes: 6,
             images: 1,
             ..Added::default()
-        })
+        }
     );
     assert_eq!(
         read_client_event(
             r#"{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"c","output":"{}"}}"#
         )
         .unwrap(),
-        ClientEvent::ItemCreate(Added {
-            texts: vec!["{}".into()],
-            ..Added::default()
-        })
+        ClientEvent::ItemCreate(Vec::new())
+    );
+    assert_eq!(
+        added(
+            r#"{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"c","output":"{}"}}"#
+        )
+        .texts,
+        ["{}"]
     );
     assert_eq!(
         read_client_event(&fixture("client", "input-audio-buffer-commit")).unwrap(),
@@ -268,20 +271,20 @@ fn errors_sessions_audio_and_transcripts_are_read() {
     }
     assert_eq!(
         read_server_event(&fixture("server", "response-output-audio-delta")).unwrap(),
-        ServerEvent::Delta(Delta {
-            response_id: "resp_C9G5XyP8cLeWq5SnJvDhB".into(),
-            audio_bytes: 9600,
-            text: String::new(),
-        })
+        ServerEvent::AudioDelta(AudioBytes { bytes: 9600 })
     );
+    assert_eq!(
+        response_id(&fixture("server", "response-output-audio-delta")),
+        "resp_C9G5XyP8cLeWq5SnJvDhB"
+    );
+    assert_eq!(response_id("{}"), "");
     assert_eq!(
         read_server_event(
             r#"{"type":"response.function_call_arguments.delta","response_id":"r","delta":"{\"a\""}"#
         )
         .unwrap(),
-        ServerEvent::Delta(Delta {
+        ServerEvent::TextDelta(Delta {
             response_id: "r".into(),
-            audio_bytes: 0,
             text: "{\"a\"".into(),
         })
     );
@@ -310,28 +313,27 @@ fn errors_sessions_audio_and_transcripts_are_read() {
         cancel_event("r"),
         r#"{"response_id":"r","type":"response.cancel"}"#
     );
-    let ServerEvent::InputTranscript(heard) =
-        read_server_event(&fixture("server", "input-audio-transcription-completed")).unwrap()
-    else {
-        panic!("not a transcript");
-    };
-    assert_eq!(heard.said.role, "user");
-    assert_eq!(heard.said.text, "Say hello in one short sentence.");
+    let transcript = fixture("server", "input-audio-transcription-completed");
+    assert_eq!(
+        read_server_event(&transcript).unwrap(),
+        ServerEvent::InputTranscript(Said {
+            role: "user".into(),
+            text: "Say hello in one short sentence.".into(),
+        })
+    );
+    let took = transcribed(&transcript);
     assert_eq!(
         (
-            heard.usage.input_tokens,
-            heard.usage.input_audio_tokens,
-            heard.usage.output_tokens,
-            heard.audio_ms
+            took.usage.input_tokens,
+            took.usage.input_audio_tokens,
+            took.usage.output_tokens,
+            took.audio_ms
         ),
         (13, Some(13), 9, 0)
     );
-    let ServerEvent::InputTranscript(timed) = read_server_event(
+    let timed = transcribed(
         r#"{"type":"conversation.item.input_audio_transcription.completed","transcript":"Hi","usage":{"type":"duration","seconds":3.5}}"#,
-    )
-    .unwrap() else {
-        panic!("not a transcript");
-    };
+    );
     assert_eq!((timed.audio_ms, timed.usage.input_tokens), (3500, 0));
     assert_eq!(
         read_server_event(&fixture("server", "rate-limits-updated")).unwrap(),
