@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use clickhouse::Row;
@@ -81,7 +82,8 @@ pub struct PartRow {
     #[serde(with = "clickhouse::serde::uuid")]
     pub project_id: Uuid,
     pub hash: Hash,
-    pub body: String,
+    #[serde(with = "shared")]
+    pub body: Arc<str>,
     #[serde(with = "clickhouse::serde::time::datetime64::millis")]
     pub first_at: OffsetDateTime,
     #[serde(with = "clickhouse::serde::time::datetime64::millis")]
@@ -90,23 +92,25 @@ pub struct PartRow {
     pub expires_at: OffsetDateTime,
 }
 
+mod shared {
+    use std::sync::Arc;
+
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(text: &Arc<str>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(text)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Arc<str>, D::Error> {
+        String::deserialize(d).map(Arc::from)
+    }
+}
+
 pub async fn insert<'a>(
     ch: &ClickHouse,
     rows: impl IntoIterator<Item = &'a PartRow>,
 ) -> Result<(), StoreError> {
-    let mut rows = rows.into_iter().peekable();
-    if rows.peek().is_none() {
-        return Ok(());
-    }
-    let mut insert = ch
-        .client()
-        .insert::<PartRow>("request_content_part")
-        .await?;
-    for r in rows {
-        insert.write(r).await?;
-    }
-    insert.end().await?;
-    Ok(())
+    ch.insert_batch("request_content_part", rows).await
 }
 
 #[derive(Row, Deserialize)]
@@ -128,11 +132,14 @@ pub async fn bodies(
     let mut hex: Vec<String> = wanted.iter().map(hex_of).collect();
     hex.sort_unstable();
     hex.dedup();
+    // Compared as text, ClickHouse drops a hash's last bytes when they are zero, as one part's in
+    // 256 is, and never finds it.
     let found = ch
         .client()
         .query(
             "SELECT hash, any(body) AS body FROM request_content_part \
-             WHERE org_id = ? AND project_id = ? AND hash IN (SELECT unhex(arrayJoin(?))) \
+             WHERE org_id = ? AND project_id = ? \
+             AND hash IN (SELECT toFixedString(unhex(arrayJoin(?)), 16)) \
              GROUP BY hash",
         )
         .bind(org)

@@ -9,9 +9,9 @@ final class FindBar: NSView, NSSearchFieldDelegate {
     var onClose: () -> Void = {}
     let field = NSSearchField()
     private let status = NSTextField(labelWithString: "")
-    private lazy var previous = Self.button("chevron.up", String(localized: "Previous Match"), self, #selector(findPrevious(_:)))
-    private lazy var next = Self.button("chevron.down", String(localized: "Next Match"), self, #selector(findNext(_:)))
-    private lazy var done = Self.button("xmark", String(localized: "Done"), self, #selector(close(_:)))
+    private lazy var previous = Self.button(.chevronUp16, String(localized: "Previous Match"), self, #selector(findPrevious(_:)))
+    private lazy var next = Self.button(.chevronDown16, String(localized: "Next Match"), self, #selector(findNext(_:)))
+    private lazy var done = Self.button(.close16, String(localized: "Done"), self, #selector(close(_:)))
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -27,6 +27,10 @@ final class FindBar: NSView, NSSearchFieldDelegate {
         field.focusRingType = .none
         field.controlSize = .regular
         field.delegate = self
+        if let cell = field.cell as? NSSearchFieldCell {
+            cell.searchButtonCell?.image = NSImage(resource: .search14)
+            cell.cancelButtonCell?.image = NSImage(resource: .close14)
+        }
         field.target = self
         field.action = #selector(search(_:))
         status.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
@@ -94,13 +98,12 @@ final class FindBar: NSView, NSSearchFieldDelegate {
         ])
     }
 
-    private static func button(_ symbol: String, _ label: String, _ target: AnyObject, _ action: Selector) -> NSButton {
-        let button = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(), target: target, action: action)
+    private static func button(_ icon: ImageResource, _ label: String, _ target: AnyObject, _ action: Selector) -> NSButton {
+        let button = NSButton(image: NSImage(resource: icon), target: target, action: action)
         button.isBordered = false
         button.bezelStyle = .accessoryBarAction
         button.toolTip = label
         button.setAccessibilityLabel(label)
-        button.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
         button.contentTintColor = .secondaryLabelColor
         button.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([button.widthAnchor.constraint(equalToConstant: 26), button.heightAnchor.constraint(equalToConstant: 26)])
