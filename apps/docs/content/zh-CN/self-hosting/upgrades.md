@@ -286,6 +286,8 @@ version={{version}}
 curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
 ```
 
+如果要直接升级到更新的版本，请改为填写那个版本号，并在本页和发布说明中查看其间每个版本的变化。
+
 - **变化。** 由 `docker-filter` 代替 `docker-proxy` 挂载 Docker 的套接字，`docker-proxy` 现在只能通过它访问 Docker。它会拒绝任何 Kaeso 服务都不需要的内容：特权容器、超出 Docker 默认集合的 capability、主机的设备和命名空间、除 `compose.yaml` 之外实例文件夹的可写挂载、未按摘要固定的拉取、使用 `EDGE_SUBNET` 以外网段的新网络，以及对其他栈容器的任何调用。
 - **Capability。** `caddy-init`、`updater-init` 和 compose 运行器改用 `DAC_OVERRIDE`，不再使用 `DAC_READ_SEARCH`，后者可以通过句柄打开主机上的文件。
 - **您自己的服务。** `compose.override.yaml` 中需要超出这些限制的服务，更新器将无法再应用。请用安装器更新这样的实例。更新器会让 Kaeso 留在您手动创建的网络中（例如与代理共享的网络），但不会加入还没有任何 Kaeso 服务的网络：添加这样的网络后，请自己运行一次 `docker compose up -d --wait`。

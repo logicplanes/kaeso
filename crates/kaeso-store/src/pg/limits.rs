@@ -998,7 +998,8 @@ async fn used_daily(
 }
 
 // `from` is a whole quarter hour; rows come by quarter, or by day before quarters were kept, when
-// the whole days that start at or after `from` stand in for them.
+// the whole days that start at or after `from` stand in for them. Quarters began within a day, so
+// that day counts too, less what its quarters hold: what it used before the first of them.
 async fn used_by_quarter(
     db: impl PgExecutor<'_>,
     c: &Counted<'_>,
@@ -1015,7 +1016,12 @@ async fn used_by_quarter(
            SELECT day::timestamp AT TIME ZONE 'UTC', input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost, \
              requests - errors, org_id, project_id, source_id, user_id, service_account_id, api_key_id, catalogue_model_id, provider, model_id \
            FROM usage_daily, kept WHERE $12 < kept.since AND day::timestamp AT TIME ZONE 'UTC' >= $12 \
-             AND day < (kept.since AT TIME ZONE 'UTC')::date) \
+             AND day <= (kept.since AT TIME ZONE 'UTC')::date \
+           UNION ALL \
+           SELECT date_trunc('day', kept.since, 'UTC'), -input_tokens, -output_tokens, -cache_read_tokens, -cache_write_tokens, -cost, \
+             errors - requests, org_id, project_id, source_id, user_id, service_account_id, api_key_id, catalogue_model_id, provider, model_id \
+           FROM usage_quarter_hours, kept WHERE date_trunc('day', kept.since, 'UTC') >= $12 \
+             AND quarter >= kept.since AND quarter < date_trunc('day', kept.since, 'UTC') + interval '1 day') \
          SELECT quarter AS \"quarter!\", sum(input_tokens)::bigint AS \"input!\", sum(output_tokens)::bigint AS \"output!\", \
            sum(cache_read_tokens)::bigint AS \"cache_read!\", sum(cache_write_tokens)::bigint AS \"cache_write!\", \
            sum(cost) AS \"cost!\", sum(succeeded)::bigint AS \"succeeded!\" FROM rows \
