@@ -725,6 +725,27 @@ fn a_stream_that_breaks_off_keeps_geminis_newest_count() {
     );
 }
 
+// Gemini Enterprise Agent Platform's chunks before the last name the traffic type, and the cached tokens when there are
+// any, without a count of the output.
+#[test]
+fn a_stream_that_breaks_off_without_a_count_reports_none() {
+    for usage in [
+        json!({"trafficType": "ON_DEMAND"}),
+        json!({"trafficType": "ON_DEMAND", "cachedContentTokenCount": 900}),
+    ] {
+        let mut first = chunk(json!([{"text": "Hello"}]), None, 0);
+        first["usageMetadata"] = usage;
+        let events = stream(&frames(&[first]));
+        assert!(
+            events
+                .iter()
+                .all(|e| !matches!(e, StreamEvent::ResponseDelta(_))),
+            "{events:?}"
+        );
+        assert!(matches!(events.last(), Some(StreamEvent::Error(_))));
+    }
+}
+
 // Gemini ends most streams with a part of empty text, with a signature or without.
 #[test]
 fn empty_text_at_the_end_of_a_stream_is_no_text_of_its_own() {
@@ -751,5 +772,26 @@ fn empty_text_at_the_end_of_a_stream_is_no_text_of_its_own() {
             .count();
         assert_eq!(opened, texts, "{first} {last}");
         assert_sse_eq("a Gemini app gets it as sent", &sent, &replayed(&events));
+    }
+}
+
+#[test]
+fn a_signature_on_empty_text_stays_on_it_for_a_gemini_app() {
+    let signed = json!({"text": "", "thoughtSignature": "c2ln"});
+    let call = json!({"functionCall": {"name": "f", "args": {}}});
+    let mut signed_call = call.clone();
+    signed_call["thoughtSignature"] = "b3RoZXI=".into();
+    for parts in [
+        json!([signed, {"text": "Hi"}]),
+        json!([signed, call]),
+        json!([signed, signed_call]),
+        json!([signed, signed]),
+        json!([{"text": "Hi"}, signed]),
+    ] {
+        let sent = frames(&[
+            chunk(parts, None, 40),
+            chunk(json!([{"text": "."}]), Some("STOP"), 41),
+        ]);
+        assert_sse_eq("signatures", &sent, &replayed(&stream(&sent)));
     }
 }

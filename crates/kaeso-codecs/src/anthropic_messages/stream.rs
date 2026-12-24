@@ -24,9 +24,14 @@ use crate::wire::{Ext, add_nested_extra, extras_from, type_tag, verbatim_into_fo
 pub(crate) const IN_START_FORM: &str = "in_start";
 pub(crate) const CONTENT_BLOCK_FORM: &str = "content_block";
 pub(crate) const INDEX_FORM: &str = "index";
-pub(crate) const LEFT_OPEN_FORM: &str = "left_open";
+const LEFT_OPEN_FORM: &str = "left_open";
 pub(crate) const EVENT_FORM: &str = "event";
 pub(crate) const SSE_FORM: &str = "sse";
+
+/// Whether a `BlockStop` ends a block Claude left open, whose tool call is cut off.
+pub(crate) fn left_open(stop: &Extras) -> bool {
+    stop.form_flag(D, LEFT_OPEN_FORM)
+}
 
 const KNOWN_EVENTS: [&str; 7] = [
     "message_start",

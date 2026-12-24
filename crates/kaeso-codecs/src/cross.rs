@@ -1110,7 +1110,7 @@ pub fn reply_policy(origin: Option<&Origin>, target: DialectId) -> ReplyPolicy {
 
 /// Whether another format's stop reason says that the model's output broke off or didn't fit its
 /// schema, so that an app must neither use the text nor run the tool calls: Claude's
-/// `schema_enforcement_failed`, Gemini's malformed calls and replies, and Converse's.
+/// `schema_enforcement_failed`, Gemini's malformed or missing pieces, and Converse's.
 pub(crate) fn stopped_broken(reason: &str) -> bool {
     matches!(
         reason,
@@ -1118,6 +1118,8 @@ pub(crate) fn stopped_broken(reason: &str) -> bool {
             | "MALFORMED_FUNCTION_CALL"
             | "MALFORMED_RESPONSE"
             | "UNEXPECTED_TOOL_CALL"
+            | "TOO_MANY_TOOL_CALLS"
+            | "MISSING_THOUGHT_SIGNATURE"
             | "malformed_tool_use"
             | "malformed_model_output"
     )

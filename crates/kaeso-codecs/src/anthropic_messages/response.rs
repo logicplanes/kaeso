@@ -237,19 +237,15 @@ fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRe
             has(|b| matches!(b, Block::Refusal(r) if !r.text.is_empty())),
         )
     };
-    // KPP keeps arguments that aren't JSON, as an output limit leaves them, as a JSON string.
-    enc.cut_call = match r.blocks.last() {
-        Some(Block::ToolCall(c))
-            if !own
-                && !matches!(stop, StopReason::EndTurn | StopReason::ToolUse)
-                && c.arguments.get().starts_with('"') =>
-        {
-            Some(c.id.clone())
-        }
-        _ => None,
-    };
     let searches = crate::web_search::for_anthropic_reply(&r.blocks);
-    let content = enc.blocks(searches.as_deref().unwrap_or(&r.blocks))?;
+    let blocks = searches.as_deref().unwrap_or(&r.blocks);
+    let early = !own
+        && !matches!(
+            stop_to_wire(&stop, false).0.as_str(),
+            "end_turn" | "tool_use"
+        );
+    let cut = early.then(|| without_cut_arguments(blocks)).flatten();
+    let content = enc.blocks(cut.as_deref().unwrap_or(blocks))?;
     let (stop_reason, stop_sequence) = encode_stop(Some(&stop), &r.extras, "");
     let searches = crate::web_search::completed_searches(&r.blocks);
     let usage = to_raw(&crate::cost::priced(
@@ -276,6 +272,19 @@ fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRe
         extra,
         verbatim_from_form(&r.extras, D, ""),
     ))
+}
+
+// A reply that stops early can break off in its last call, whose arguments KPP then keeps as a
+// JSON string. Its `input` is empty, as an Anthropic SDK reads it from a stream.
+fn without_cut_arguments(blocks: &[Block]) -> Option<Vec<Block>> {
+    let mut blocks = match blocks.last() {
+        Some(Block::ToolCall(c)) if c.arguments.get().starts_with('"') => blocks.to_vec(),
+        _ => return None,
+    };
+    if let Some(Block::ToolCall(c)) = blocks.last_mut() {
+        c.arguments = RawJson::empty_object();
+    }
+    Some(blocks)
 }
 
 pub(crate) fn with_web_searches(mut usage: Value, u: &Usage, searches: u64) -> Value {

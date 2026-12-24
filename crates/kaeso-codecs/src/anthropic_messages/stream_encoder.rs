@@ -11,8 +11,8 @@ use super::common::{D, internal, nested_ext, to_raw};
 use super::error::stream_error_data;
 use super::response::{UsageShape, add_default, encode_stop, encode_usage, with_web_searches};
 use super::stream::{
-    CONTENT_BLOCK_FORM, EVENT_FORM, IN_START_FORM, INDEX_FORM, LEFT_OPEN_FORM, SSE_FORM,
-    default_start_block,
+    CONTENT_BLOCK_FORM, EVENT_FORM, IN_START_FORM, INDEX_FORM, SSE_FORM, default_start_block,
+    left_open,
 };
 use super::wire::{
     BlockDeltaW, BlockStartW, BlockStopW, CitationsDeltaW, InputJsonDeltaW, MessageDeltaDeltaW,
@@ -268,7 +268,7 @@ impl Encoder {
             }
             State::Active => {
                 slot.state = State::Closed;
-                if !extras.form_flag(D, LEFT_OPEN_FORM) {
+                if !left_open(extras) {
                     write_block_stop(slot, extras, out)?;
                 }
                 self.active = None;
@@ -446,12 +446,8 @@ impl Encoder {
                     self.message_delta(d, &mut out)?;
                 } else {
                     let merged = self.merged.get_or_insert_with(ResponseDelta::default);
-                    if let Some(stop) = &d.stop {
-                        merged.stop = Some(crate::cross::stop_told_by_blocks(
-                            stop,
-                            self.calls,
-                            self.refused,
-                        ));
+                    if d.stop.is_some() {
+                        merged.stop.clone_from(&d.stop);
                     }
                     if d.usage.is_some() {
                         merged.usage.clone_from(&d.usage);
@@ -461,7 +457,10 @@ impl Encoder {
             StreamEvent::ResponseStop(s) => {
                 self.ensure_started(&mut out)?;
                 self.close_all(&mut out)?;
-                if let Some(merged) = self.merged.take() {
+                if let Some(mut merged) = self.merged.take() {
+                    merged.stop = merged.stop.map(|stop| {
+                        crate::cross::stop_told_by_blocks(&stop, self.calls, self.refused)
+                    });
                     self.message_delta(&merged, &mut out)?;
                 } else if !self.delta_sent {
                     self.message_delta(&ResponseDelta::default(), &mut out)?;

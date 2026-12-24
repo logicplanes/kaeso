@@ -132,6 +132,12 @@ fn an_anthropic_app_runs_a_call_that_a_chat_provider_ended_with_stop() {
         &forced,
         &[(A, "tool_use"), (R, "completed"), (G, "STOP"), (C, "stop")],
     );
+    let late = String::from_utf8(forced.1.clone()).unwrap();
+    let (delta, rest) = late.split_once("\n\n").unwrap();
+    let (finish, done) = rest.split_once("\n\n").unwrap();
+    let late = format!("{finish}\n\n{delta}\n\n{done}");
+    let events = streamed(C, late.as_bytes(), A);
+    assert_eq!(stream_stop(A, &events), "tool_use", "a call after the stop");
     let recorded = fixture(C, "providers/hetzner/responses/recorded-forced-tool.json");
     assert_eq!(stop(A, &whole(C, &recorded, A)), "tool_use");
 }
@@ -169,6 +175,8 @@ fn output_that_broke_its_schema_is_never_a_finished_reply() {
         "MALFORMED_FUNCTION_CALL",
         "MALFORMED_RESPONSE",
         "UNEXPECTED_TOOL_CALL",
+        "TOO_MANY_TOOL_CALLS",
+        "MISSING_THOUGHT_SIGNATURE",
     ] {
         check(
             G,
@@ -229,7 +237,7 @@ fn a_call_cut_off_by_the_output_limit_reaches_an_anthropic_app_with_its_stop_rea
     assert_eq!(reply["stop_reason"], "max_tokens");
     assert_eq!(reply["content"][0]["type"], "tool_use");
     assert_eq!(reply["content"][0]["input"], json!({}));
-    for finish in ["tool_calls", "stop"] {
+    for finish in ["tool_calls", "stop", "function_call", "abort"] {
         let (body, _) = chat(call(r#"{"city":"Os"#), finish);
         let err = try_whole(C, &body, A).unwrap_err();
         assert!(err.message.contains("not a JSON object"), "{}", err.message);
@@ -269,6 +277,13 @@ fn a_strict_call_claude_leaves_open_ends_the_stream_with_its_stop_reason() {
         assert_eq!(stream_stop(R, &events), responses_stop, "{name}");
         assert_eq!(events.last().unwrap()["type"], "response.incomplete");
         assert!(events.iter().all(|e| e["type"] != "error"), "{name}");
+        let done: Vec<&Value> = events
+            .iter()
+            .filter(|e| e["type"] == "response.output_item.done")
+            .map(|e| &e["item"]["status"])
+            .collect();
+        assert_eq!(*done.last().unwrap(), "incomplete", "{name}");
+        assert!(done.iter().rev().skip(1).all(|s| **s == "completed"));
     }
 }
 
