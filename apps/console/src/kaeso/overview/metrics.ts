@@ -101,9 +101,6 @@ export const METRICS: Record<MetricId, Metric> = {
 /** A metric's formatter for a chart, with amounts of spend in `money`. */
 export const formatWith = (id: MetricId, money: Money) => (v: number) => METRICS[id].format(v, money);
 
-/** A share in whole percents; one that isn't nothing but rounds to it reads "<1%", never "0%". */
-export const formatShare = (share: number) => (share > 0 && share < 0.005 ? `<${formatPercent(0.01, 0)}` : formatPercent(share, 0));
-
 export const change = (now: number, before: number | undefined) => (before ? (now - before) / before : undefined);
 
 export function metricTotal(id: MetricId, rows: UsageRow[]): number {

@@ -13,8 +13,8 @@ import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, 
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
-import { cacheHit, change, formatShare, type Dimension } from "./metrics";
-import { logsRange } from "./parts";
+import { cacheHit, change, type Dimension } from "./metrics";
+import { formatShare, logsRange } from "./parts";
 import { keyLogFilter } from "~/features/project/sources/names";
 
 const VALUE_MAX = 168;

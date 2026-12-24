@@ -20,58 +20,6 @@ type Window = "7d" | "14d" | "30d";
 const WINDOW_DAYS: Record<Window, number> = { "7d": 7, "14d": 14, "30d": 30 };
 const CHART_HEIGHT = 260;
 
-function TrendCell({
-  className,
-  title,
-  href,
-  value,
-  trend,
-  labels,
-  format,
-  color,
-  loading,
-}: {
-  className: string;
-  title: string;
-  href: string;
-  value: string;
-  trend: number[];
-  labels: string[];
-  format: (v: number) => string;
-  color: string;
-  loading: boolean;
-}) {
-  return (
-    <DashboardCell className={className} title={title} href={href}>
-      <Readout value={value} loading={loading} />
-      {/* The line sits under its number rather than at the cell's foot: the month cell's extra often comes after the first
-          frame and grows the row, which would slide every line in it down. The plate keeps the line's height meanwhile. */}
-      <CellInset>
-        <div className="mt-16">
-          {loading ? (
-            <Skeleton shape="trend" />
-          ) : (
-            trend.length > 1 && (
-              <Suspense fallback={<Skeleton shape="trend" />}>
-                <Sparkline
-                  values={trend}
-                  fluid
-                  height={48}
-                  color={color}
-                  labels={labels}
-                  seriesLabel={title}
-                  formatValue={format}
-                  aria-label={t("kaeso.home.perDay", "{metric} per day", { metric: title })}
-                />
-              </Suspense>
-            )
-          )}
-        </div>
-      </CellInset>
-    </DashboardCell>
-  );
-}
-
 type HomeMetric = Extract<MetricId, "requests" | "tokens" | "cost" | "errors">;
 
 export function HomeMetrics({
@@ -105,10 +53,8 @@ export function HomeMetrics({
   if (!canUsage) return null;
   const daily = byBucket(now.data ?? [], from, today);
   const earlier = byBucket(prev.data ?? [], before.from, before.to);
-  const labels = daily.map((d) => dayLabel(d.day));
   const all = now.data ?? [];
   const was = prev.data ?? [];
-  const beforeLabel = t("kaeso.home.before", "Previous {days} days", { days });
   const window = range === "14d" ? "30d" : range;
   const link = (metric?: MetricId) => `${analytics}?period=${window}${metric ? `&metric=${metric}` : ""}`;
   const loading = now.isPending;
@@ -119,16 +65,14 @@ export function HomeMetrics({
   const m = METRICS[metric];
   const compared = was.some((r) => r.requests > 0);
   const ids: HomeMetric[] = ["requests", "tokens", ...(showCost ? (["cost"] as const) : []), "errors"];
-  const amounts: Record<HomeMetric, { label: string; value: string; detail?: string }> = {
-    requests: { label: METRICS.requests.label(), value: formatNumber(s.requests) },
-    tokens: { label: METRICS.tokens.label(), value: METRICS.tokens.format(s.tokens, money) },
+  const amounts: Record<HomeMetric, { value: string; detail?: string }> = {
+    requests: { value: formatNumber(s.requests) },
+    tokens: { value: METRICS.tokens.format(s.tokens, money) },
     cost: {
-      label: METRICS.cost.label(),
       value: money.period(s.cost ?? "0"),
       ...(s.unpriced ? { detail: t("kaeso.usage.unpriced", "{count, plural, one {# request} other {# requests}} unknown", { count: s.unpriced }) } : {}),
     },
     errors: {
-      label: METRICS.errors.label(),
       value: METRICS.errors.format(metricTotal("errors", all), money),
       detail: t("kaeso.home.failedCount", "{count, plural, one {# request} other {{formatted} requests}} failed", {
         count: s.errors,
@@ -136,25 +80,15 @@ export function HomeMetrics({
       }),
     },
   };
-  const series = [
-    {
-      id: metric,
-      label: t("kaeso.overview.thisPeriod", "This period"),
-      color: m.color,
-      points: daily.map((d) => ({ t: new Date(`${d.day}T00:00:00Z`), v: m.of(d.row) })),
-    },
-    ...(compared
-      ? [
-          {
-            id: `${metric}-before`,
-            label: beforeLabel,
-            color: PREVIOUS,
-            dashed: true,
-            points: daily.map((d, i) => ({ t: new Date(`${d.day}T00:00:00Z`), v: m.of(earlier[i]?.row) })),
-          },
-        ]
-      : []),
+  // The legend and the chart name the same two lines.
+  const lines = [
+    { id: metric as string, label: t("kaeso.overview.thisPeriod", "This period"), color: m.color, dashed: false },
+    ...(compared ? [{ id: `${metric}-before`, label: t("kaeso.home.before", "Previous {days} days", { days }), color: PREVIOUS, dashed: true }] : []),
   ];
+  const series = lines.map((line) => ({
+    ...line,
+    points: daily.map((d, i) => ({ t: new Date(`${d.day}T00:00:00Z`), v: m.of((line.dashed ? earlier[i] : d)?.row) })),
+  }));
   return (
     <>
       <div className="mb-12 flex items-center justify-between gap-12">
@@ -176,18 +110,13 @@ export function HomeMetrics({
           loading={loading}
           value={metric}
           onValueChange={(v) => setMetric(v as HomeMetric)}
-          items={ids.map((id) => ({ id, ...amounts[id], ...(now.isLoadingError ? { value: "—", detail: undefined } : {}) }))}
+          items={ids.map((id) => ({ id, label: METRICS[id].label(), ...(now.isLoadingError ? { value: "—" } : amounts[id]) }))}
         />
         <DashboardCell className="col-span-full" title={t("kaeso.home.perDay", "{metric} per day", { metric: m.label() })} href={link(metric)}>
           <CellInset grow>
             <div>
               {compared ? (
-                <Legend
-                  items={[
-                    { id: "now", label: t("kaeso.overview.thisPeriod", "This period"), color: m.color },
-                    { id: "before", label: beforeLabel, color: PREVIOUS, dashed: true },
-                  ]}
-                />
+                <Legend items={lines} />
               ) : (
                 <Text variant="small" aria-hidden>
                   {"\u00a0"}
@@ -236,17 +165,31 @@ export function HomeMetrics({
             )}
           </DashboardCell>
         )}
-        <TrendCell
-          className={showCost ? "@dashboard-2:col-span-1" : "col-span-full"}
-          title={METRICS.cache.label()}
-          href={link()}
-          value={hit === null ? "—" : METRICS.cache.format(hit, money)}
-          trend={daily.map((d) => METRICS.cache.of(d.row))}
-          labels={labels}
-          format={formatWith("cache", money)}
-          color={METRICS.cache.color}
-          loading={loading}
-        />
+        <DashboardCell className={showCost ? "@dashboard-2:col-span-1" : "col-span-full"} title={METRICS.cache.label()} href={link()}>
+          <Readout value={hit === null ? "—" : METRICS.cache.format(hit, money)} loading={loading} />
+          {/* The line sits under its number rather than at the cell's foot: the month cell's extra often comes after the first
+              frame and grows the row, which would slide the line down. The plate keeps the line's height meanwhile. */}
+          <CellInset>
+            <div className="mt-16">
+              {loading ? (
+                <Skeleton shape="trend" />
+              ) : (
+                <Suspense fallback={<Skeleton shape="trend" />}>
+                  <Sparkline
+                    values={daily.map((d) => METRICS.cache.of(d.row))}
+                    fluid
+                    height={48}
+                    color={METRICS.cache.color}
+                    labels={daily.map((d) => dayLabel(d.day))}
+                    seriesLabel={METRICS.cache.label()}
+                    formatValue={formatWith("cache", money)}
+                    aria-label={t("kaeso.home.perDay", "{metric} per day", { metric: METRICS.cache.label() })}
+                  />
+                </Suspense>
+              )}
+            </div>
+          </CellInset>
+        </DashboardCell>
       </Dashboard>
     </>
   );

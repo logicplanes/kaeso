@@ -9,10 +9,13 @@ import { dayLabel, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
 import type { Overview } from "./data";
-import { change, formatShare, METRICS, PREVIOUS, type Dimension, type MetricId } from "./metrics";
+import { change, METRICS, PREVIOUS, type Dimension, type MetricId } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 export const hourLabel = utcTimeFormat({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** A share in whole percents; one that isn't nothing but rounds to it reads "<1%", never "0%". */
+export const formatShare = (share: number) => (share > 0 && share < 0.005 ? `<${formatPercent(0.01, 0)}` : formatPercent(share, 0));
 
 /** The period as the request logs and the breakdown tabs read it from their address. */
 // Analytics counts by UTC day, and the request log reads days in the install's time zone unless told otherwise.

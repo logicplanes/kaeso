@@ -20,12 +20,6 @@ export interface RankItem {
   change?: Change | string | undefined;
 }
 
-/** A column as wide as its longest text, up to the width it has on a larger screen: on a phone the rest is the names' room. */
-const snug = (max: number, cells: ReactNode[]) => {
-  const longest = Math.max(...cells.map((c) => textOf(c).length));
-  return longest ? `min(${max}px, ${longest}ch)` : `${max}px`;
-};
-
 const SKELETON_WIDTHS = ["w-160", "w-120", "w-140", "w-96", "w-112"];
 
 export const RankList = forwardRef<
@@ -140,6 +134,8 @@ export const RankList = forwardRef<
     );
   const max = Math.max(...items.map((i) => i.share ?? 0), 0);
   const changes = items.some((i) => i.change !== undefined);
+  // A column as wide as its longest text, up to the width it has on a larger screen: on a phone the rest is the names' room.
+  const snug = (most: number, column: "secondary" | "value") => `min(${most}px, ${Math.max(...items.map((i) => textOf(i[column]).length)) || most}ch)`;
   const shown = (
     <ol
       ref={(el) => {
@@ -149,18 +145,7 @@ export const RankList = forwardRef<
       }}
       aria-label={ariaLabel}
       className={cn("flex flex-col gap-2", className)}
-      style={
-        {
-          "--k-rank-note": snug(
-            56,
-            items.map((i) => i.secondary),
-          ),
-          "--k-rank-value": snug(
-            64,
-            items.map((i) => i.value),
-          ),
-        } as CSSProperties
-      }
+      style={{ "--k-rank-note": snug(56, "secondary"), "--k-rank-value": snug(64, "value") } as CSSProperties}
     >
       {items.map((item) => {
         const body = (
