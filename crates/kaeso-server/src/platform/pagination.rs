@@ -30,6 +30,15 @@ impl PageParams {
         self.page_by(decode)
     }
 
+    // A list narrowed to `ids` answers with all of them unless the caller asks for less.
+    pub fn page_of(&self, ids: Option<&[Uuid]>) -> Result<Page, ApiError> {
+        let mut page = self.page()?;
+        if ids.is_some() && self.limit.is_none() {
+            page.limit = MAX_LIMIT;
+        }
+        Ok(page)
+    }
+
     pub fn page_by<C>(&self, decode: impl Fn(&str) -> Option<C>) -> Result<Page<C>, ApiError> {
         let limit = self.limit.unwrap_or(DEFAULT_LIMIT);
         if !(1..=MAX_LIMIT).contains(&limit) {

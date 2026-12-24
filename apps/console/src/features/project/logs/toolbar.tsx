@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, DateRangePicker, FilterChip, type FilterChipChoice, type FilterChipProps, Input, Menu, Select, Text, icons } from "@logicplanes/kaeso-ui";
 import type { LogRange } from "~/api/queries/logs";
@@ -9,7 +9,7 @@ import { useProjectRights } from "~/auth/rights";
 import { dayKey } from "~/format/zone";
 import { pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
-import { keyLabel } from "../keys/party";
+import { keyLabel, useKeysById, usePartyName } from "../keys/party";
 import { scrollParentOf } from "./live";
 
 export const ranges = (): { value: LogRange; label: string }[] => [
@@ -72,6 +72,8 @@ export interface FilterDef {
   groups?: FilterChipProps["groups"];
   /** Builds the groups only while the chip is shown, for choices too costly to build on every render of the page. */
   withGroups?: (chip: (groups: FilterChipProps["groups"]) => ReactNode) => ReactNode;
+  /** Loads the values once the chip is there, for lists nobody needs before. */
+  withValues?: (chip: (values: FilterChipChoice[]) => ReactNode) => ReactNode;
   width?: FilterChipProps["width"];
   searchable?: boolean;
   /** How the value compares, such as “contains”; “is” when left out. */
@@ -113,13 +115,13 @@ export function FilterBar({
             />
           );
         const picked = { current: false };
-        const chip = (groups = f.groups) => (
+        const chip = (groups = f.groups, values = f.values) => (
           <FilterChip
             key={id}
             property={f.label}
             operator={f.operator ?? t("logs.filter.is", "is")}
-            value={f.value ? (f.valueLabel?.(f.value) ?? f.values?.find((c) => c.value === f.value)?.label ?? f.value) : t("logs.filter.any", "any")}
-            {...(groups ? { groups, width: f.width } : { values: f.values, searchable: !!f.searchable, width: f.width })}
+            value={f.value ? (f.valueLabel?.(f.value) ?? values?.find((c) => c.value === f.value)?.label ?? f.value) : t("logs.filter.any", "any")}
+            {...(groups ? { groups, width: f.width } : { values, searchable: !!f.searchable, width: f.width })}
             {...(f.freeText ? { freeText: f.freeText } : {})}
             selected={f.value ? [f.value] : []}
             defaultValuesOpen={adding === id}
@@ -137,6 +139,7 @@ export function FilterBar({
             }}
           />
         );
+        if (f.withValues) return <Fragment key={id}>{f.withValues((values) => chip(undefined, values))}</Fragment>;
         return f.withGroups ? <Fragment key={id}>{f.withGroups(chip)}</Fragment> : chip();
       })}
       <Menu>
@@ -207,35 +210,70 @@ export function IdSearch({ label, placeholder, onOpen }: { label: string; placeh
   );
 }
 
-export function usePartyFilters(org: string, project: string) {
+interface ChoicesProps {
+  org: string;
+  project: string;
+  chip: (values: FilterChipChoice[]) => ReactNode;
+}
+
+// Drawn anew once the values are in, so the menu of a filter just added opens with them.
+const Loaded = ({ loading, children }: { loading: boolean; children: ReactNode }) => <Fragment key={loading ? "loading" : "in"}>{children}</Fragment>;
+
+function KeyChoices({ org, project, chip }: ChoicesProps) {
   const rights = useProjectRights(org, project);
   const keys = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: rights.has("keys.all.view") });
   const modelTokens = useQuery({ ...modelTokensQuery(org, project), enabled: rights.has("keys.all.view") });
+  return (
+    <Loaded loading={keys.isLoading || modelTokens.isLoading}>
+      {chip([
+        ...(keys.data ?? []).map((k) => ({ value: k.id, label: keyLabel(k) })),
+        ...(modelTokens.data?.items ?? []).map((token) => ({ value: token.id, label: token.name })),
+      ])}
+    </Loaded>
+  );
+}
+
+function MemberChoices({ org, project, chip }: ChoicesProps) {
+  const rights = useProjectRights(org, project);
   const members = useQuery({ ...projectMembersQuery(org, project), enabled: rights.has("project.members.view") });
   const accounts = useQuery({ ...serviceAccountsQuery(org, project, true), enabled: rights.has("service_accounts.view") });
+  return (
+    <Loaded loading={members.isLoading || accounts.isLoading}>
+      {chip([
+        ...(members.data ?? []).map((m) => ({ value: `user:${m.user.id}`, label: m.user.name })),
+        ...(accounts.data ?? []).map((a) => ({ value: `sa:${a.id}`, label: accountLabel(a.name) })),
+      ])}
+    </Loaded>
+  );
+}
+
+const accountLabel = (name: string) => t("logs.filter.serviceAccount", "{name} (service account)", { name });
+
+export function usePartyFilters(org: string, project: string) {
+  const rights = useProjectRights(org, project);
+  const { find } = useKeysById(org, project);
+  const modelTokens = useQuery({ ...modelTokensQuery(org, project), enabled: rights.has("keys.all.view") });
+  const partyName = usePartyName(org, project);
   // The tables' columns name keys with this, so it changes only with the keys: a new function draws every row again.
   const keyName = useCallback(
     (id: string) => {
-      const key = keys.data?.find((k) => k.id === id);
-      return key ? keyLabel(key) : (modelTokens.data?.items.find((token) => token.id === id)?.name ?? id);
+      const token = modelTokens.data?.items.find((x) => x.id === id);
+      if (token) return token.name;
+      if (modelTokens.isLoading) return "…";
+      const key = find(id);
+      return key ? keyLabel(key) : key === undefined ? "…" : id;
     },
-    [keys.data, modelTokens.data],
+    [find, modelTokens.data, modelTokens.isLoading],
   );
-  const keyOptions: FilterChipChoice[] = useMemo(
-    () => [
-      ...(keys.data ?? []).map((k) => ({ value: k.id, label: keyLabel(k) })),
-      ...(modelTokens.data?.items ?? []).map((token) => ({ value: token.id, label: token.name })),
-    ],
-    [keys.data, modelTokens.data],
-  );
-  const memberOptions = useMemo(
-    () => [
-      ...(members.data ?? []).map((m) => ({ value: `user:${m.user.id}`, label: m.user.name })),
-      ...(accounts.data ?? []).map((a) => ({ value: `sa:${a.id}`, label: t("logs.filter.serviceAccount", "{name} (service account)", { name: a.name }) })),
-    ],
-    [members.data, accounts.data],
-  );
-  return { keyName, keyOptions, memberOptions };
+  const memberName = (value: string): string => {
+    const [kind, id = ""] = value.split(":");
+    return kind === "sa" ? accountLabel(partyName({ kind: "service_account", id })) : partyName({ kind: "user", id });
+  };
+  const choices = (Choices: typeof KeyChoices): NonNullable<FilterDef["withValues"]> =>
+    function LoadedChoices(chip) {
+      return <Choices org={org} project={project} chip={chip} />;
+    };
+  return { keyName, memberName, keyChoices: choices(KeyChoices), memberChoices: choices(MemberChoices) };
 }
 
 export function useLoadMoreNearEnd(

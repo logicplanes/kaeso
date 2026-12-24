@@ -4,11 +4,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { Avatar, Badge, Button, DataTable, Empty, Link, ModelLabel, ProviderBadge, Section, Text, col, icons, type SortingState } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { ProjectView, UsageRow } from "~/api/generated/types";
-import { serviceAccountLookupQuery } from "~/api/queries/members";
-import { orgMembersQuery } from "~/api/queries/orgs";
+import { orgMemberByIdQuery, orgServiceAccountByIdQuery } from "~/api/queries/by-id";
 import { orgUsageQuery } from "~/api/queries/usage";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
-import { everyProjectRights, useOrgRights, useSession } from "~/auth/session";
+import { useOrgRights, useSession } from "~/auth/session";
+import { NameOnItsWay, useById } from "~/kaeso/by-id";
 import { useProviders } from "~/kaeso/providers";
 import { totalTokens } from "~/kaeso/tokens";
 import { projectPath } from "~/shell/pages";
@@ -81,39 +81,25 @@ export function OrgUsageBreakdown({
   const providers = useProviders(org);
   const money = useOrgMoney(org);
   const usage = useQuery({ ...orgUsageQuery(org, from, to, by), enabled: ready });
-  const members = useQuery({ ...orgMembersQuery(org), enabled: by === "member" && rights.has("members.view") });
+  const members = useById((id) => orgMemberByIdQuery(org, id), by === "member" && rights.has("members.view"));
+  const accounts = useById((id) => orgServiceAccountByIdQuery(org, id), by === "member");
   const keys = useQuery({ ...orgCredentialsQuery(org), enabled: by === "billed_to" && rights.has("provider_credentials.view") });
   const paidBy = (id: string) => keys.data?.find((k) => k.id === id);
-  const everyProject = everyProjectRights(session, org).has("service_accounts.view");
-  const accountIds = by === "member" ? (usage.data ?? []).flatMap((r) => (r.key.startsWith("service_account:") ? [r.key.slice(16)] : [])).sort() : [];
-  const accounts = useQuery({
-    ...serviceAccountLookupQuery(
-      org,
-      (projects ?? []).map((p) => ({ id: p.id, name: p.name })),
-      accountIds,
-    ),
-    enabled: everyProject && !!projects && accountIds.length > 0,
-  });
-  const named = accounts.data ?? [];
-  const loading =
-    usage.isPending ||
-    (by === "project" && !projects) ||
-    (by === "member" && (members.isLoading || accounts.isLoading)) ||
-    (by === "billed_to" && keys.isLoading);
+  const loading = usage.isPending || (by === "project" && !projects) || (by === "billed_to" && keys.isLoading);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [picked, setMetric] = useState<MetricId>(initial ?? "requests");
   const metric = breakdownMetrics(o).includes(picked) ? picked : "requests";
   const ranked = loading ? [] : [...(usage.data ?? [])].sort((a, b) => b.requests - a.requests || a.key.localeCompare(b.key));
   const rows = sortUsage(sortUsage(ranked, [{ id: metric, desc: true }]), sorting);
-  // A row as text, for the download.
-  const labelText = (r: UsageRow): string => {
+  // A row as text, for the ranking and, once every name is in, for the download.
+  const labelText = (r: UsageRow, find = { member: members.find, account: accounts.find }): string => {
     if (by === "project") return projects?.find((x) => x.id === r.key)?.name ?? r.key;
     if (by === "model") return r.key.includes("/") ? r.key : t("orgHome.noModel", "No model");
     if (by === "billed_to")
       return r.key === "none" ? t("orgHome.noProviderSent", "No provider") : (paidBy(r.key)?.name ?? t("orgHome.removedKey", "Removed key"));
     const [kind, id = r.key] = r.key.split(":");
-    if (kind === "service_account") return named.find((n) => n.account.id === id)?.account.name ?? t("orgHome.serviceAccount", "Service account");
-    return members.data?.find((x) => x.user.id === id)?.user.name ?? t("orgHome.formerMember", "Former member");
+    if (kind === "service_account") return find.account(id)?.name ?? t("orgHome.serviceAccount", "Service account");
+    return find.member(id)?.user.name ?? t("orgHome.formerMember", "Former member");
   };
 
   const label = (r: UsageRow, lines = nameLines(phone)) => {
@@ -158,15 +144,17 @@ export function OrgUsageBreakdown({
     }
     const [kind, id = r.key] = r.key.split(":");
     if (kind === "service_account") {
-      const found = named.find((n) => n.account.id === id);
+      const found = accounts.find(id);
+      if (found === undefined) return <NameOnItsWay />;
+      const project = found && projects?.find((p) => p.id === found.project_id);
       return (
         <Pair
           phone={phone}
-          main={<Text truncate>{found?.account.name ?? t("orgHome.serviceAccount", "Service account")}</Text>}
+          main={<Text truncate>{found?.name ?? t("orgHome.serviceAccount", "Service account")}</Text>}
           sub={
-            found ? (
+            project ? (
               <Text variant={phone ? "caption" : "small"} tone={phone ? "tertiary" : "secondary"} truncate>
-                {t("orgHome.serviceAccountIn", "Service account in {project}", { project: found.project })}
+                {t("orgHome.serviceAccountIn", "Service account in {project}", { project: project.name })}
               </Text>
             ) : (
               <Id value={id} />
@@ -175,12 +163,13 @@ export function OrgUsageBreakdown({
         />
       );
     }
-    const m = members.data?.find((x) => x.user.id === id);
+    const m = members.find(id);
+    if (m === undefined) return <NameOnItsWay />;
     if (!m)
       return (
         <Pair
           phone={phone}
-          main={<Text tone="secondary">{members.data ? t("orgHome.formerMember", "Former member") : t("orgHome.member", "Member")}</Text>}
+          main={<Text tone="secondary">{rights.has("members.view") ? t("orgHome.formerMember", "Former member") : t("orgHome.member", "Member")}</Text>}
           sub={<Id value={id} />}
         />
       );
@@ -197,7 +186,10 @@ export function OrgUsageBreakdown({
     if (by === "model") return label(r, nameLines(false));
     const project = by === "project" ? projects?.find((p) => p.id === r.key) : undefined;
     const paid = by === "billed_to" ? paidBy(r.key) : undefined;
-    const member = by === "member" ? members.data?.find((m) => `user:${m.user.id}` === r.key)?.user : undefined;
+    const id = r.key.split(":")[1] ?? "";
+    const who = by !== "member" ? null : r.key.startsWith("service_account:") ? accounts.find(id) : members.find(id);
+    if (who === undefined) return <NameOnItsWay />;
+    const member = who && "user" in who ? who.user : undefined;
     return (
       <>
         {project && <ProjectPicture org={org} project={project} />}
@@ -279,12 +271,14 @@ export function OrgUsageBreakdown({
         ]
       : []),
   ].map((c) => ({ ...c, enableSorting: sortsUsage(String(c.id)), enableResizing: false }));
-  const download = () =>
+  const download = async () => {
+    const ids = (kind: string) => rows.flatMap((r) => (by === "member" && r.key.startsWith(`${kind}:`) ? [r.key.slice(kind.length + 1)] : []));
+    const [member, account] = await Promise.all([members.load(ids("user")), accounts.load(ids("service_account"))]);
     saveCsv(
       `usage-${by}-${from}-${to}.csv`,
       usageCsv(
         [
-          { header: heading(by), value: labelText },
+          { header: heading(by), value: (r) => labelText(r, { member, account }) },
           { header: t("orgHome.id", "Id"), value: (r) => r.key },
           { header: t("common.requests", "Requests"), value: (r) => r.requests },
           { header: t("orgHome.errors", "Errors"), value: (r) => r.errors },
@@ -294,6 +288,7 @@ export function OrgUsageBreakdown({
         rows,
       ),
     );
+  };
 
   return (
     <>
@@ -326,7 +321,7 @@ export function OrgUsageBreakdown({
             : t("orgHome.breakdownHint", "Requests, errors and tokens in the period")
         }
         actions={
-          <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={rows.length === 0} onClick={download}>
+          <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={rows.length === 0} onClick={() => void download()}>
             {t("orgHome.downloadCsv", "Download CSV")}
           </Button>
         }

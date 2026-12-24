@@ -35,7 +35,7 @@ import { isApiError } from "~/api/errors";
 import type { LogClientSessionView, LogEntryView, RouteLabelView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
 import type { SearchPatch } from "~/search";
-import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
+import { projectMemberByIdQuery, serviceAccountByIdQuery } from "~/api/queries/by-id";
 import { useModelApiOrigin } from "~/auth/addresses";
 import { dialectLabel, errorKindLabel } from "~/format/labels";
 import { useProviders } from "~/kaeso/providers";
@@ -497,12 +497,12 @@ function useTargets(org: string, project: string, e: LogEntryView, keyName: (id:
   const catalogue = useQuery({ ...catalogueQuery(org, project), enabled: rights.has("models.view") });
   const aliases = useQuery({ ...aliasesQuery(org, project), enabled: !!e.alias && rights.has("models.view") });
   const user = e.principal_kind !== "service_account";
-  const members = useQuery({ ...projectMembersQuery(org, project), enabled: user && rights.has("project.members.view") });
-  const accounts = useQuery({ ...serviceAccountsQuery(org, project, true), enabled: !user && rights.has("service_accounts.view") });
+  const member = useQuery({ ...projectMemberByIdQuery(org, project, e.principal_id), enabled: user && rights.has("project.members.view") });
+  const account = useQuery({ ...serviceAccountByIdQuery(org, project, e.principal_id), enabled: !user && rights.has("service_accounts.view") });
   const base = `/orgs/${org}/projects/${project}`;
   const model = catalogue.data?.find((m) => m.provider === e.provider && m.model_id === e.model);
   const alias = aliases.data?.find((a) => a.name === e.alias);
-  const sender = user ? members.data?.some((m) => m.user.id === e.principal_id) : accounts.data?.some((a) => a.id === e.principal_id);
+  const sender = !!(user ? member : account).data?.item;
   return {
     model: model && `${base}/models?model=${model.id}`,
     alias: alias && `${base}/models/aliases/${alias.id}`,

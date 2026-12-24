@@ -153,6 +153,30 @@ pub fn text<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error>
     Ok(Some(s))
 }
 
+pub const MAX_IDS: usize = 100;
+
+// `ids=usr_…,usr_…`: the objects a list is narrowed to. One that doesn't exist, or isn't in the list, is left out.
+pub fn ids<'de, T: PublicId + FromStr, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Vec<uuid::Uuid>>, D::Error> {
+    let Some(s) = Option::<std::borrow::Cow<'de, str>>::deserialize(d)? else {
+        return Ok(None);
+    };
+    let ids: Option<Vec<_>> = s
+        .split(',')
+        .take(MAX_IDS + 1)
+        .map(|id| id.parse::<T>().ok().map(|id| id.uuid()))
+        .collect();
+    ids.filter(|ids| ids.len() <= MAX_IDS)
+        .map(Some)
+        .ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "expected 1 to {MAX_IDS} ids starting with `{}`, separated by commas",
+                T::PREFIX
+            ))
+        })
+}
+
 pub fn rfc3339<'de, D: Deserializer<'de>>(d: D) -> Result<Option<OffsetDateTime>, D::Error> {
     let Some(s) = Option::<std::borrow::Cow<'de, str>>::deserialize(d)? else {
         return Ok(None);
@@ -275,6 +299,55 @@ mod tests {
         let (m, p) = reject::<Required>("model=x").await;
         assert_eq!(m, "`provider` is required.");
         assert_eq!(p.as_deref(), Some("provider"));
+    }
+
+    #[tokio::test]
+    async fn ids_are_1_to_100_of_one_kind_separated_by_commas() {
+        #[derive(Debug, Deserialize)]
+        struct Named {
+            #[serde(default, deserialize_with = "ids::<UserId, _>")]
+            ids: Option<Vec<uuid::Uuid>>,
+        }
+        let read = async |query: String| {
+            let (mut parts, ()) = Request::builder()
+                .uri(format!("/x?{query}"))
+                .body(())
+                .unwrap()
+                .into_parts();
+            Query::<Named>::from_request_parts(&mut parts, &())
+                .await
+                .map(|Query(n)| n.ids)
+        };
+        let many: Vec<UserId> = (0..101).map(|_| UserId::new()).collect();
+        let listed = |ids: &[UserId]| {
+            ids.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        assert_eq!(read(String::new()).await.unwrap(), None);
+        assert_eq!(
+            read(format!("ids={}", listed(&many[..100]))).await.unwrap(),
+            Some(many[..100].iter().map(PublicId::uuid).collect())
+        );
+        let one = many[0];
+        for wrong in [
+            String::new(),
+            ",".into(),
+            format!("{one},"),
+            format!("{one}, {one}"),
+            "usr_nope".into(),
+            "key_01k7a3f8m2xq4v9c5r6t8w0yz1".into(),
+            listed(&many),
+        ] {
+            let (message, param) =
+                reject::<Named>(&format!("ids={}", wrong.replace(' ', "%20"))).await;
+            assert_eq!(
+                message, "`ids` must be 1 to 100 ids starting with `usr_`, separated by commas.",
+                "{wrong}"
+            );
+            assert_eq!(param.as_deref(), Some("ids"));
+        }
     }
 
     #[test]

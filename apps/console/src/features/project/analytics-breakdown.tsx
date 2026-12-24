@@ -4,10 +4,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { Button, DataTable, Empty, ModelLabel, ProviderBadge, Section, Text, col, icons, type SortingState } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
-import { allKeysQuery } from "~/api/queries/keys";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { keyLogFilter, useSourceNames } from "./sources/names";
 import { ReportedBy } from "./sources/reported-by";
+import { NameOnItsWay } from "~/kaeso/by-id";
+import { partyText, type PartyRef } from "~/kaeso/party";
 import { useProviders } from "~/kaeso/providers";
 import { totalTokens } from "~/kaeso/tokens";
 import { costWidth, PHONE_NAME_MIN_WIDTH, hasMedia, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
@@ -16,7 +17,7 @@ import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv, usagePriority, n
 import { useOrgMoney } from "~/kaeso/org-money";
 import { GroupBy } from "~/kaeso/group-by";
 import { useRequestLogs } from "~/auth/session";
-import { keyLabel, serviceAccountName, usePartyName, usePartyNamesLoading } from "./keys/party";
+import { keyLabel, serviceAccountName, useKeysById, useParties } from "./keys/party";
 import type { AnalyticsSearch } from "~/kaeso/overview/views";
 import { BreakdownLead, breakdownMetrics } from "~/kaeso/overview/breakdown-lead";
 import type { Overview } from "~/kaeso/overview/data";
@@ -117,41 +118,40 @@ export function Breakdown({
   const providers = useProviders(org);
   const money = useOrgMoney(org);
   const phone = usePhone();
-  const keys = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: by === "key" && rights.has("keys.all.view") });
+  const keys = useKeysById(org, project, by === "key");
   const modelTokens = useQuery({ ...modelTokensQuery(org, project), enabled: by === "key" && rights.has("keys.all.view") });
-  const partyName = usePartyName(org, project);
-  const partiesLoading = usePartyNamesLoading(org, project);
+  const parties = useParties(org, project);
   const sources = useSourceNames(org, project);
-  const keyName = (id: string) => {
+  const isKey = (id: string) => id !== "playground" && !id.startsWith("source:") && !modelTokens.data?.items.some((token) => token.id === id);
+  const keyName = (id: string, find = keys.find) => {
     if (id === "playground") return t("project.overview.playground", "Playground");
     if (id.startsWith("source:")) return sources.asKey(id.slice(7));
-    const key = keys.data?.find((k) => k.id === id);
-    return key ? keyLabel(key) : (modelTokens.data?.items.find((token) => token.id === id)?.name ?? id);
+    const token = modelTokens.data?.items.find((x) => x.id === id);
+    if (token) return token.name;
+    const key = find(id);
+    return key ? keyLabel(key) : id;
   };
-  const waiting =
-    !failed &&
-    (loading ||
-      (by === "key" && (keys.isLoading || modelTokens.isLoading || sources.loading)) ||
-      (by === "source" && sources.loading) ||
-      (by === "member" && partiesLoading));
+  const waiting = !failed && (loading || (by === "key" && (modelTokens.isLoading || sources.loading)) || (by === "source" && sources.loading));
   const ranked = waiting ? [] : [...rows].sort((a, b) => b.requests - a.requests);
   const sorted = by === "day" ? [...ranked].sort((a, b) => b.key.localeCompare(a.key)) : sortUsage(ranked, [{ id: metric, desc: true }]);
   const shown = sortUsage(sorted, sorting);
   const memberOf = (key: string) => {
     const [kind, id = ""] = key.split(":");
-    return { sa: kind === "service_account", id };
+    return { kind: kind === "service_account" ? "service_account" : "user", id };
   };
-  const labelText = (r: UsageRow): string => {
+  const waits = (r: UsageRow): boolean =>
+    by === "key" ? isKey(r.key) && keys.find(r.key) === undefined : by === "member" && !!parties.label(memberOf(r.key)).waits;
+  const labelText = (r: UsageRow, names = { key: keys.find, party: (p: PartyRef) => partyText(parties.label(p)) }): string => {
     if (by === "day") return bucketLabel(r.key, granularity, withYear);
     if (by === "model") return modelName(r.key, r.name);
-    if (by === "key") return keyName(r.key);
+    if (by === "key") return keyName(r.key, names.key);
     if (by === "route") return routeText(r.key, providers.name);
     if (by === "client") return clientLabel(r.key);
     if (by === "repository" || by === "branch") return workspaceKey(r.key, by);
     if (by === "source") return r.key === "gateway" ? t("project.overview.gateway", "Gateway") : sources.name(r.key);
     const m = memberOf(r.key);
-    const name = partyName({ kind: m.sa ? "service_account" : "user", id: m.id });
-    return m.sa ? serviceAccountName(name) : name;
+    const name = names.party(m);
+    return m.kind === "service_account" ? serviceAccountName(name) : name;
   };
   // The request log for what a row counts, in the period's UTC days; none for what the log
   // can't filter by, such as a route that wasn't recorded.
@@ -175,13 +175,14 @@ export function Breakdown({
       if (by === "repository") return r.key ? { ...period, repository: r.key } : undefined;
       if (by === "branch") return branchFilter(r.key, period);
       const m = memberOf(r.key);
-      return { ...period, member: `${m.sa ? "sa" : "user"}:${m.id}` };
+      return { ...period, member: `${m.kind === "service_account" ? "sa" : "user"}:${m.id}` };
     })();
     return (
       filter && `/orgs/${org}/projects/${project}/logs?${new URLSearchParams({ ...filter, utc: "true", ...(failed ? { failed: "true" } : {}) }).toString()}`
     );
   };
   const label = (r: UsageRow, lines = nameLines(phone)) => {
+    if (waits(r)) return <NameOnItsWay />;
     if (by === "day") return <Text tabular>{bucketLabel(r.key, granularity, withYear)}</Text>;
     if (by === "model") {
       const [provider = "", ...rest] = r.key.split("/");
@@ -230,14 +231,11 @@ export function Breakdown({
           {clientLabel(r.key)}
         </Text>
       );
-    const [kind, id = ""] = r.key.split(":");
-    const sa = kind === "service_account";
-    const name = partyName({ kind: sa ? "service_account" : "user", id });
-    return <Text {...lines}>{sa ? serviceAccountName(name) : name}</Text>;
+    return <Text {...lines}>{labelText(r)}</Text>;
   };
   // One line, as the ranking's rows are; the table under it has room for a second.
   const rankLabel = (r: UsageRow) => {
-    if (by === "model") return label(r, nameLines(false));
+    if (by === "model" || waits(r)) return label(r, nameLines(false));
     const provider = by === "route" ? r.key.split(":")[2] : undefined;
     return (
       <>
@@ -355,12 +353,16 @@ export function Breakdown({
       (v: string) => (v ? <Text truncate>{v}</Text> : <Text tone="secondary">—</Text>),
     ),
   ].map((c) => ({ ...c, enableSorting: sortsUsage(String(c.id)), enableResizing: false }));
-  const download = () =>
+  const download = async () => {
+    const [key, party] = await Promise.all([
+      keys.load(by === "key" ? shown.map((r) => r.key).filter(isKey) : []),
+      parties.load(by === "member" ? shown.map((r) => memberOf(r.key)) : []),
+    ]);
     saveCsv(
       `usage-${by}-${from}-${to}.csv`,
       usageCsv(
         [
-          { header, value: labelText },
+          { header, value: (r) => labelText(r, { key, party }) },
           { header: t("project.overview.id", "Id"), value: (r) => r.key },
           { header: common.requests(), value: (r) => r.requests },
           { header: t("project.overview.errors", "Errors"), value: (r) => r.errors },
@@ -372,6 +374,7 @@ export function Breakdown({
         shown,
       ),
     );
+  };
   return (
     <>
       <div className="mb-12 flex min-w-0">
@@ -401,7 +404,7 @@ export function Breakdown({
             : t("project.overview.breakdownHint", "Requests, errors, tokens and cache hits in the period")
         }
         actions={
-          <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={shown.length === 0} onClick={download}>
+          <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={shown.length === 0} onClick={() => void download()}>
             {t("project.overview.downloadCsv", "Download CSV")}
           </Button>
         }
