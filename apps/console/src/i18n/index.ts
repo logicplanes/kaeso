@@ -47,9 +47,6 @@ export interface Loaded {
   provider: typeof LocaleProvider | undefined;
 }
 
-/** Set by code that writes the gateway's errors, so that a change of language loads their texts too. */
-export const used = { errors: false };
-
 let provider: typeof LocaleProvider | undefined;
 let routes: () => readonly AnyRouter[] = () => [];
 

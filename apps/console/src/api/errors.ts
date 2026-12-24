@@ -66,8 +66,8 @@ export async function translateGatewayMessage(message: string): Promise<string> 
   // Everyone who opens the console signed out gets this one, which is no reason to load the others.
   if (message === "Sign in first.") return t("errors.signInFirst", "Sign in first.");
   try {
-    const [rules] = await Promise.all([import("./gateway-errors"), import("~/i18n/translated").then((m) => m.errorTexts())]);
-    return rules.translateMessage(message);
+    const { loadGatewayErrors } = await import("./gateway-rules");
+    return (await loadGatewayErrors()).rules.translateMessage(message);
   } catch {
     return message;
   }

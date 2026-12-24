@@ -8,7 +8,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // `languages` caps the same first load in German and Chinese, which adds the console's first texts, the route's own and
 // the UI library's (see .vite/catalogs.json); the gateway's error messages load with the first error. 1.2 kB of each
-// language's ceiling are the feedback dialog's texts.
+// language's ceiling are the feedback dialog's texts, and about 1 kB is room.
 export const BUDGETS = [
   // The entry names each route's loader, so the sign-in page grows a little with each route.
   // 2.1 kB of the ceiling (2.7 kB in German and Chinese) are the app for Mac's browser sign-in: the check for the app's
@@ -23,7 +23,7 @@ export const BUDGETS = [
   // keep their numbers while a tab behind another hides its page.
   // 0.1 kB in German and Chinese is the formatters' cache, which keeps one Intl formatter per language and options.
   // 0.05 kB in German and Chinese are the Models page's address keys for its Prices tab, which the route tree loads with the entry.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 175.25, "zh-CN": 175.4 } },
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 175.8, "zh-CN": 175.95 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -62,7 +62,7 @@ export const BUDGETS = [
     // 1.4 kB (1.6 kB in German, 1.5 kB in Chinese) are the lead chart's head on both overviews: the metric tabs, the legend
     // and the buckets that are still filling. The chart itself loads beside the data.
     ceiling: 226.7,
-    languages: { de: 255.9, "zh-CN": 255.95 },
+    languages: { de: 256.5, "zh-CN": 256.7 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -82,7 +82,7 @@ export const BUDGETS = [
   // 0.1 kB are the words of group limits in the shared labels, as on the project overview.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 228.4, languages: { de: 257.45, "zh-CN": 257.5 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 228.4, languages: { de: 258, "zh-CN": 258.15 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

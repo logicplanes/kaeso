@@ -1,8 +1,6 @@
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
-import { locale, t, used } from "~/i18n";
+import { locale, t } from "~/i18n";
 import english from "~/i18n/locales/en/errors.json";
-
-used.errors = true;
 
 type Values = Record<string, string>;
 type Convert = "limit" | "who" | "whoList" | "number" | "date" | "codeList" | "codeChoice" | "codeOr" | "toolChoice" | "timeoutStage" | "wait";

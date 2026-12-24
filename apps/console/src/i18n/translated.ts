@@ -1,5 +1,5 @@
 import type { AnyRoute, AnyRouter } from "@tanstack/react-router";
-import { locale, used, type Loaded, type Locale } from "./index";
+import { locale, type Loaded, type Locale } from "./index";
 import { LocaleProvider, loadUiMessages } from "./library";
 
 export type Catalog = typeof import("virtual:kaeso-catalog/de");
@@ -12,6 +12,8 @@ interface Language {
 }
 
 const languages = new Map<Locale, Language>();
+// Once an error needed its texts, a change of language brings them along.
+let errorsUsed = false;
 const following = new WeakSet<AnyRoute>();
 
 // A route's texts merge into its language's messages, which `t` reads once that language is applied. A catalog that
@@ -48,6 +50,7 @@ function errorsOf(language: Language): Promise<boolean> {
 
 /** Loads the texts of the gateway's errors, which only an error needs, in the console's language; whether they are in. */
 export async function errorTexts(): Promise<boolean> {
+  errorsUsed = true;
   const language = languages.get(locale());
   return language ? errorsOf(language) : false;
 }
@@ -79,7 +82,7 @@ async function withRoutes(next: Locale, catalog: Catalog, routers: readonly AnyR
   }
   for (const router of routers) follow(router);
   const routes = routers.flatMap((router) => router.getMatchedRoutes(router.latestLocation.pathname)[0].map((route) => routeTexts(next, route.id)));
-  await Promise.all(used.errors ? [...routes, errorsOf(language)] : routes);
+  await Promise.all(errorsUsed ? [...routes, errorsOf(language)] : routes);
   return language.messages;
 }
 
