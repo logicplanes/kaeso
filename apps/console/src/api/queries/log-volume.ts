@@ -20,6 +20,8 @@ export interface VolumeBucket {
 export interface LogVolume {
   buckets: VolumeBucket[];
   size: number;
+  /** Whether the last bar is still filling. */
+  ongoing: boolean;
   requests: number;
   errors: number;
 }
@@ -105,6 +107,12 @@ export const logVolumeQuery = (org: string, project: string, filters: LogFilters
         b.requests += r.requests;
         b.errors += r.errors;
       }
-      return { buckets, size, requests: buckets.reduce((a, b) => a + b.requests, 0), errors: buckets.reduce((a, b) => a + b.errors, 0) };
+      return {
+        buckets,
+        size,
+        ongoing: (buckets.at(-1)?.end ?? 0) > Date.now(),
+        requests: buckets.reduce((a, b) => a + b.requests, 0),
+        errors: buckets.reduce((a, b) => a + b.errors, 0),
+      };
     },
   });

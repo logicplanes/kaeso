@@ -388,9 +388,12 @@ const STATUS_OF_KIND: Record<string, readonly number[]> = {
 
 const restatesStatus = (kind: string, status: number) => !!STATUS_OF_KIND[kind]?.includes(status);
 
+// A phone leaves little room beside the labels, so a long value takes more lines there instead of losing its end.
+const WHOLE_ON_PHONE = "max-sm:whitespace-normal max-sm:wrap-anywhere";
+
 function Long({ children, mono }: { children: string; mono?: boolean }) {
   return (
-    <Text truncate mono={mono} variant={mono ? "small" : "body"}>
+    <Text truncate mono={mono} variant={mono ? "small" : "body"} className={WHOLE_ON_PHONE}>
       {children}
     </Text>
   );
@@ -400,8 +403,8 @@ function Named({ name, id }: { name: string; id: string }) {
   if (name === id) return <Long mono>{id}</Long>;
   return (
     <span className="flex min-w-0 items-baseline gap-x-8 max-sm:flex-wrap">
-      <span className="shrink-0">{name}</span>
-      <Text mono variant="small" tone="secondary" truncate className="max-w-full">
+      <span className={`min-w-0 sm:shrink-0 ${WHOLE_ON_PHONE}`}>{name}</span>
+      <Text mono variant="small" tone="secondary" truncate className={`max-w-full ${WHOLE_ON_PHONE}`}>
         {id}
       </Text>
     </span>

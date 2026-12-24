@@ -87,6 +87,12 @@ describe("logVolumeQuery", () => {
     expect(week?.buckets.every((b, i, all) => i === 0 || all[i - 1]?.end === b.start)).toBe(true);
   });
 
+  it("knows a range ending today is still filling, and one ending yesterday isn't", async () => {
+    on("GET", TIMELINE, page([]));
+    expect(await load({ from: "2026-10-12", to: "2026-10-15" })).toMatchObject({ ongoing: true });
+    expect(await load({ from: "2026-10-12", to: "2026-10-14" })).toMatchObject({ ongoing: false });
+  });
+
   it("asks for nothing the counts can't answer", async () => {
     const before = requests("GET", TIMELINE).length;
     expect(await load({ status: 500 })).toBeNull();

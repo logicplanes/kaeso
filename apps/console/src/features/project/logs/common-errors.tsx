@@ -66,10 +66,8 @@ export function CommonErrors({
           return {
             id: String(i),
             label: <span className="truncate">{g.example || kind}</span>,
-            secondary: phone
-              ? String(g.status)
-              : [...(g.example ? [kind] : []), String(g.status), ...(g.provider ? [providerName(g.provider)] : [])].join(" · "),
-            value: t("logs.commonErrorsCount", "{count, plural, one {# request} other {# requests}}", { count: g.count }),
+            secondary: [...(g.example && !phone ? [kind] : []), String(g.status), ...(g.provider ? [providerName(g.provider)] : [])].join(" · "),
+            value: phone ? formatNumber(g.count) : t("logs.commonErrorsCount", "{count, plural, one {# request} other {# requests}}", { count: g.count }),
             share: g.count,
           };
         })}

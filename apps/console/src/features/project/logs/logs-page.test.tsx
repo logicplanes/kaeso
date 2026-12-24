@@ -472,6 +472,7 @@ describe("LogsPage", () => {
     expect(await within(volume).findByText("40 requests")).toBeInTheDocument();
     await user.click(within(volume).getByRole("button", { name: "4 failed · 10%" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ failed: true }));
+    expect(volume).toHaveFocus();
     await router.navigate({ to: projectPath("logs"), search: { status: 500 } } as never);
     await waitFor(() => expect(screen.queryByRole("region", { name: "Requests over time" })).not.toBeInTheDocument());
   });
@@ -524,7 +525,7 @@ describe("LogsPage", () => {
     expect(screen.queryByRole("button", { name: /^Show (all|the most common)/ })).not.toBeInTheDocument();
   });
 
-  it("on a phone, names a common error by its message and status", async () => {
+  it("on a phone, names a common error by its message, status and provider", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
@@ -540,7 +541,8 @@ describe("LogsPage", () => {
     await renderApp(projectPath("logs?failed=true"));
     const list = await screen.findByRole("list", { name: "Most common errors" });
     await waitFor(() => expect(list).toHaveTextContent("Rate limit reached for gpt-5.4-mini"));
-    expect(list).not.toHaveTextContent("OpenAI");
+    expect(list).toHaveTextContent("429 · OpenAI");
+    expect(list).not.toHaveTextContent("requests");
     expect(screen.queryByText("Choose one to list its requests")).not.toBeInTheDocument();
   });
 
