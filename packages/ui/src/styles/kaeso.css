@@ -1238,13 +1238,13 @@
 @utility rule-b {
   box-shadow: inset 0 -1px 0 var(--k-line-strong);
   /* A framed group right under a section's heading is its own line; a rule above it would draw the edge twice. */
-  &:has(+ [data-framed], + div > [data-framed]:first-child) {
+  &:has(+ [data-framed]) {
     margin-block-end: var(--spacing-4);
     box-shadow: none;
   }
   @media (forced-colors: active) {
     border-block-end: 1px solid CanvasText;
-    &:has(+ [data-framed], + div > [data-framed]:first-child) {
+    &:has(+ [data-framed]) {
       border-block-end: 0;
     }
   }
@@ -1402,44 +1402,21 @@
 @utility grid-cols-label {
   grid-template-columns: var(--k-width-field-label) minmax(0, 1fr);
 }
-/* A settings page's column, wider where a section's heading fits beside its rows. */
-@utility settings-column {
-  margin-inline: auto;
-  @variant lg {
-    max-width: var(--container-settings);
-  }
-  @variant @settings-split {
-    max-width: var(--container-settings-wide);
-  }
-}
-/* A settings section's heading beside its rows. Its rule goes: the two columns already part them. */
-@utility section-beside {
-  @variant @settings-split {
-    display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    column-gap: var(--spacing-40);
-    align-items: start;
-    & > header {
-      flex-direction: column;
-      flex-wrap: nowrap;
-      align-items: flex-start;
-      justify-content: flex-start;
-      margin-block-end: 0;
-      padding-block: var(--spacing-12) 0;
-      box-shadow: none;
-      border-block-end: 0;
-    }
-    & > header > * {
-      flex: none;
-      max-width: 100%;
-    }
-    & > header > :nth-child(2):has(> .material-ghost:first-child) {
-      margin-inline-start: calc(-1 * var(--spacing-12));
-    }
-  }
-}
 @utility grid-cols-aside {
   grid-template-columns: minmax(0, 1fr) var(--k-width-aside);
+}
+/* A settings row names its control, so a field or a select in it is ringed as quietly as the buttons beside it until it is
+   pointed at, typed in or the person asks for more contrast. Selects under each other start on one line too. */
+@utility controls-quiet {
+  & > [role="combobox"] {
+    min-width: 120px;
+  }
+  @media not (prefers-contrast: more) {
+    --k-shadow-field: inset 0 0 0 1px var(--k-line-strong);
+    --k-shadow-field-hover: inset 0 0 0 1px var(--k-line-field);
+    --k-shadow-selector: inset 0 0 0 1px var(--k-line-strong);
+    --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
+  }
 }
 /* A settings row's control on a phone: a button or a select stays at the row's end while the text keeps 160px beside it,
    and a field takes a line of its own, edge to edge. */

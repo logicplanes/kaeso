@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
       return context.queryClient.prefetchQuery(modelTokensQuery(params.org, params.project));
     }
     // A key's sheet shows its allowed networks, split from the page.
-    void Promise.allSettled([import("~/kaeso/allowed-networks-section")]);
+    void Promise.allSettled([import("~/kaeso/allowed-networks")]);
     const keys = allKeysQuery(params.org, params.project, keyFilter(deps));
     return unlessShown(context.queryClient, cause, keys, keys.queryKey.slice(0, -1));
   },

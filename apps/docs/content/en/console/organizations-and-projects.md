@@ -53,7 +53,7 @@ Changing the policy needs **Change member roles** and a console session; no agen
 
 ## Delete an organization
 
-Under **General**, choose **Delete organization** and type the organization's name to confirm. You need the right **Delete organization**, which owners have, and the install must allow deleting organizations.
+Under **General**, choose **Delete** beside **Delete organization** and type the organization's name to confirm. You need the right **Delete organization**, which owners have, and the install must allow deleting organizations.
 
 1. Every API key of the organization stops working at once, and Kaeso emails the members.
 2. For a grace period, 7 days unless the install sets another, the organization is read-only and every page shows a banner. An owner can still choose **Restore organization**.
@@ -91,15 +91,15 @@ A project's **Settings** page holds these settings:
 | --- | --- |
 | Picture, project name | Shown in the sidebar and in request logs |
 | Project id | The id the Platform API uses |
-| Maximum key lifetime | **Use the organization's limit**, or a shorter maximum for new keys in this project |
+| Maximum key lifetime | **Use the organization's key lifetime**, or a shorter maximum for new keys in this project |
 | Content logging | Whether request and reply bodies are kept with their log entries. It can't be on while the organization has it off |
 | Keep media | Whether logged content keeps its images, audio and files ([request logs](log-retention.md#media-in-requests-and-replies)). It can't be on while the organization keeps none |
 | Retries | How many times, from **Never** to 3, a request that names a model, or an alias step without its own, tries the model again after a dropped connection, a 5xx or an overloaded provider ([alias routes](../concepts/alias-routes.md#fallbacks)) |
 | Response cache | Whether repeated identical requests get a stored reply, and for how long ([response cache](response-cache.md#turn-the-cache-on)) |
-| Guardrails | The organization's guardrails this project's requests pass, in order ([guardrails](guardrails.md#choose-the-projects)) |
-| Allow responses stored at the provider | Whether Responses apps may let the provider keep their responses and continue them ([stored responses](#stored-responses)). It can't be on while the organization doesn't allow it |
+| Stored responses | Whether Responses apps may let the provider keep their responses and continue them ([stored responses](#stored-responses)). It can't be on while the organization doesn't allow it |
 | Cost in replies | Whether a reply's usage object says what the request cost ([cost in replies](../api/replies.md#cost-in-replies)). On by default; off for apps that refuse members their provider's API doesn't define |
 | Web searches under a spend budget | How many searches, 5 by default, Kaeso caps a web search the app sent without a cap at while a spend budget applies, or **Refuse the request** ([a web search without a cap](../concepts/limits.md#a-web-search-without-a-cap)). Shown to those who see limits; changing it needs **Manage limits** |
+| Guardrails | The organization's guardrails this project's requests pass, in order ([guardrails](guardrails.md#choose-the-projects)) |
 | Model retirement | Whether aliases move to a retired model's replacement on its shutdown day, and whether requests to it get the replacement ([model lifecycle](../concepts/model-lifecycle.md)) |
 | Archive project | Archives the project with its keys and service accounts, for good. Its keys stop working at once |
 
@@ -111,8 +111,8 @@ Kaeso archives projects and never deletes them, so their usage and logs stay. An
 
 An app that speaks OpenAI's Responses format can ask OpenAI to keep a response and continue the conversation later with `previous_response_id`, instead of sending the whole conversation each time ([conversation state](https://developers.openai.com/api/docs/guides/migrate-to-responses)). OpenAI then keeps the conversation for 30 days. That is a decision about where your data lives, so it is off until both switches are on:
 
-1. An organization admin opens **Organization settings**, then **Logging**, and turns on **Allow responses stored at the provider**. This needs the **Edit organization** right. Turning it off stops it in every project.
-2. A project admin turns on **Allow responses stored at the provider** in the project's **Settings**.
+1. An organization admin opens **Organization settings**, then **Logging**, and turns on **Stored responses**. This needs the **Edit organization** right. Turning it off stops it in every project.
+2. A project admin turns on **Stored responses** in the project's **Settings**.
 
 Then, for requests in the Responses format to an OpenAI model with an OpenAI API key:
 

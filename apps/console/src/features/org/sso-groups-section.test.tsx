@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { SsoGroups } from "~/api/generated/types";
 import { ORG, PROJECT, signedIn, withRights } from "~/test/fixtures";
 import { notifications, security, sso } from "~/test/fixtures/org";
-import { on, page, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const nth = (name: string, i: number) => screen.getAllByRole("button", { name })[i] as HTMLElement;
@@ -25,11 +25,13 @@ describe("single sign-on groups", () => {
   it("edits the claim, the mode and the rules", async () => {
     signedIn();
     on("GET", "orgs/:org/security", security({ sso: sso() }));
-    on("GET", GROUPS, groups());
-    on("PUT", GROUPS, ({ body }: { body: SsoGroups }) => groups(body));
+    let current = groups();
+    on("GET", GROUPS, () => current);
+    on("PUT", GROUPS, ({ body }: { body: SsoGroups }) => (current = groups(body)));
     const { user } = await renderApp(PATH);
     expect(await screen.findByDisplayValue("kaeso-admins")).toBeInTheDocument();
     expect(screen.getByText("Never takes anything away.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save group rules" })).not.toBeInTheDocument();
     expect(screen.getByText("None yet; sign in through the provider to see yours.")).toBeInTheDocument();
 
     const claim = screen.getByRole("textbox", { name: "Groups claim" });
@@ -40,7 +42,7 @@ describe("single sign-on groups", () => {
     expect(screen.getByText("Takes away what a rule gave once no rule gives it.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add rule" }));
-    await user.type(screen.getByRole("textbox", { name: "Group of rule 2" }), "everyone");
+    await user.type(screen.getByRole("textbox", { name: "Group of rule 2" }), "everyone ");
     await user.click(screen.getByRole("combobox", { name: "Role of rule 2" }));
     await user.click(await screen.findByRole("option", { name: "Developer" }));
     await user.click(nth("Add project", 1));
@@ -55,6 +57,7 @@ describe("single sign-on groups", () => {
 
     await user.click(screen.getByRole("button", { name: "Save group rules" }));
     expect(await notifications().findByText("Group rules saved")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save group rules" })).not.toBeInTheDocument());
     expect(requests("PUT", GROUPS).map((r) => r.body)).toEqual([
       {
         claim: "roles",
@@ -66,6 +69,34 @@ describe("single sign-on groups", () => {
         ],
       },
     ]);
+  });
+
+  it("keeps a refused change on the page, says why where it was made, and asks before it is left", async () => {
+    signedIn();
+    on("GET", "orgs/:org/security", security({ sso: sso() }));
+    on("GET", GROUPS, groups());
+    on("PUT", GROUPS, ({ body }: { body: SsoGroups }) =>
+      body.claim === "gr oups"
+        ? apiError(400, "invalid_request", "Name the claim without spaces.", { param: "claim" })
+        : apiError(400, "invalid_request", "Two rules name one group.", { param: "rules" }),
+    );
+    const { user } = await renderApp(PATH);
+    const claim = await screen.findByRole("textbox", { name: "Groups claim" });
+    await user.clear(claim);
+    await user.type(claim, "gr oups");
+    await user.click(screen.getByRole("button", { name: "Save group rules" }));
+    await waitFor(() => expect(claim).toHaveAccessibleDescription(expect.stringContaining("Name the claim without spaces.")));
+    expect(claim).toHaveValue("gr oups");
+    await user.clear(claim);
+    await user.type(claim, "roles");
+    expect(claim).not.toHaveAccessibleDescription(expect.stringContaining("Name the claim without spaces."));
+    await user.click(screen.getByRole("button", { name: "Save group rules" }));
+    await waitFor(() => expect(within(screen.getByRole("main")).getByText("Two rules name one group.")).toBeInTheDocument());
+
+    await user.click(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: "Limits" }));
+    const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    expect(screen.getByRole("textbox", { name: "Groups claim" })).toHaveValue("roles");
   });
 
   it("shows the groups of your last sign-in, a missing claim, and removes a rule", async () => {

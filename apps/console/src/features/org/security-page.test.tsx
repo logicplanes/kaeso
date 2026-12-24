@@ -83,10 +83,10 @@ describe("organization security", () => {
     serveSecurity(security());
     await renderApp(PATH);
     expect(await screen.findByRole("heading", { name: "Security", level: 1 })).toBeInTheDocument();
-    expect(await screen.findByText("Not connected.")).toBeInTheDocument();
+    expect(await screen.findByText("Not connected; OpenID Connect and SAML work.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Require single sign-on" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Require two-factor authentication" })).not.toBeChecked();
-    expect(screen.getByRole("switch", { name: "No limit" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Unlimited key lifetime" })).toBeChecked();
     expect(screen.getByText("Keys may never expire.")).toBeInTheDocument();
     expect(screen.queryByRole("spinbutton", { name: "Maximum key lifetime" })).not.toBeInTheDocument();
   });
@@ -195,9 +195,9 @@ describe("organization security", () => {
       screen.getByRole("switch", { name: "Require two-factor authentication" }),
       "You need Require two-factor; ask an owner or admin for it.",
     );
-    await hoverReason(user, screen.getByRole("switch", { name: "No limit" }), "You need Set key lifetime; ask an owner or admin for it.");
+    await hoverReason(user, screen.getByRole("switch", { name: "Unlimited key lifetime" }), "You need Set key lifetime; ask an owner or admin for it.");
     expect(screen.getByRole("spinbutton", { name: "Maximum key lifetime" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByText("You need Set key lifetime; ask an owner or admin for it.")).toBeInTheDocument();
   });
 
   it("shows the provider without its actions to people who can't manage it", async () => {
@@ -541,7 +541,7 @@ describe("maximum key lifetime", () => {
     serveSecurity(security());
     on("PUT", "orgs/:org/security/key-policy", security({ max_key_lifetime_days: 90 }));
     const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("switch", { name: "No limit" }));
+    await user.click(await screen.findByRole("switch", { name: "Unlimited key lifetime" }));
     expect(await notifications().findByText("Key lifetime saved")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/security/key-policy").map((r) => r.body)).toEqual([{ max_key_lifetime_days: 90 }]);
   });
@@ -555,7 +555,7 @@ describe("maximum key lifetime", () => {
     const days = screen.getByRole("spinbutton", { name: "Maximum key lifetime" });
     expect(days).toHaveValue("30");
     const save = () => screen.getByRole("button", { name: "Save" });
-    await hoverReason(user, save(), "No change to save");
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await user.clear(days);
     await hoverReason(user, save(), "Enter a number of days");
     await user.type(days, "0");
@@ -573,7 +573,7 @@ describe("maximum key lifetime", () => {
     on("PUT", "orgs/:org/security/key-policy", security({ max_key_lifetime_days: null }));
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("New keys expire within 1 day at most.")).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: "No limit" }));
+    await user.click(screen.getByRole("switch", { name: "Unlimited key lifetime" }));
     expect(await notifications().findByText("Key lifetime saved")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/security/key-policy").map((r) => r.body)).toEqual([{ max_key_lifetime_days: null }]);
   });
@@ -589,7 +589,7 @@ describe("allowed networks", () => {
     on("GET", "me/address", { address: "203.0.113.7" });
     on("PUT", PUT, security({ allowed_networks: ["203.0.113.0/24", "2001:db8::/32"] }));
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("API keys work from every address.")).toBeInTheDocument();
+    expect(await screen.findByText("API keys work from every address; sign-ins aren't checked.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit allowed networks" }));
     await user.type(networksField(), "203.0.113.0/24\n2001:db8::/32");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -659,8 +659,7 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("https://login.northwind.test/saml/metadata")).toBeInTheDocument();
     expect(screen.getByText("https://login.northwind.test/saml/sso")).toBeInTheDocument();
     expect(screen.getByText(/^Last read .+; read again every six hours\.$/)).toBeInTheDocument();
-    // An inline copy button is named by the value it shows; its label is the tooltip.
-    expect(screen.getByRole("button", { name: "https://login.northwind.test/saml/metadata" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy metadata URL" })).toBeInTheDocument();
     expect(screen.getByText("3F:A2:C4:E1:B7:D9:A0:F5:8C:6E:2D:1B:4A:7F:9C:03:E5:D8:B2:A6:F1:C4:E7:D0:A3:B9:C5:F8:E2:D1:A4:B7")).toBeInTheDocument();
     expect(screen.getByText(/^Expires on /)).toBeInTheDocument();
     expect(screen.getByText("Asks for a persistent id that never changes.")).toBeInTheDocument();
@@ -668,8 +667,10 @@ describe("SAML single sign-on", () => {
     expect(screen.getByText("From the attribute displayName.")).toBeInTheDocument();
     expect(screen.getByText("From the attribute memberOf.")).toBeInTheDocument();
     expect(screen.getByText("Allowed from its app launcher.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata" })).toBeInTheDocument();
+    expect(screen.getByText("https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy ACS URL" })).toBeInTheDocument();
+    expect(screen.getByText("https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy entity id" })).toBeInTheDocument();
     expect(screen.queryByText("Client id")).not.toBeInTheDocument();
     expect(screen.queryByText("Key id")).not.toBeInTheDocument();
     expect(screen.queryByText("Email addresses")).not.toBeInTheDocument();

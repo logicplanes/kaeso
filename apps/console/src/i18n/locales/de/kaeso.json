@@ -649,7 +649,6 @@
   "kaeso.networks.saved": "Erlaubte Netzwerke gespeichert",
   "kaeso.networks.title": "Erlaubte Netzwerke",
   "kaeso.networks.tooMany": "Eine Liste nimmt höchstens {max} Netzwerke auf.",
-  "kaeso.networks.none": "Keine Liste",
   "kaeso.createKey.choosePrincipal": "Wählen Sie, für wen der Schlüssel ist",
   "kaeso.createKey.delivery": "Wer sieht das Geheimnis?",
   "kaeso.createKey.deliveryClaim": "Nur das Mitglied",

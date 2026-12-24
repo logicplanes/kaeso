@@ -7,7 +7,7 @@ import { usageReportQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { docsPage } from "~/format/docs";
 import { LoadFailed } from "~/features/org/load-failed";
-import { SettingsLoading } from "~/shell/settings-page";
+import { RowsLoading } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
 
@@ -67,7 +67,7 @@ export function UsageReportSettings() {
       {report.isError && !r ? (
         <LoadFailed query={report} title={t("instance.usageReport.failed", "The usage report couldn't load")} />
       ) : !r ? (
-        <SettingsLoading rows={2} />
+        <RowsLoading rows={2} />
       ) : (
         <UsageReportRows r={r} />
       )}
@@ -109,7 +109,7 @@ function UsageReportRows({ r }: { r: UsageReportView }) {
           title={t("instance.usageReport.lastSent", "Last sent")}
           {...(r.last_error ? { description: t("instance.usageReport.lastFailed", "The last report wasn't taken: {error}", { error: r.last_error }) } : {})}
           control={
-            <Status tone={r.last_error ? "warning" : r.last_sent_at ? "success" : "neutral"}>
+            <Status tone={r.last_error ? "warning" : "neutral"}>
               {r.last_sent_at ? formatDate(r.last_sent_at, { time: true }) : t("instance.usageReport.never", "Not yet")}
             </Status>
           }

@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_app/settings/orgs/$org")({
     await context.queryClient.ensureQueryData(sessionQuery);
     prefetchOrgSettingsPage(context.queryClient, params.org, location.pathname, location.search);
     // Security and platform keys show allowed networks, split from their pages.
-    if (/\/(security|platform-keys)$/.test(location.pathname)) void Promise.allSettled([import("~/kaeso/allowed-networks-section")]);
+    if (/\/(security|platform-keys)$/.test(location.pathname)) void Promise.allSettled([import("~/kaeso/allowed-networks")]);
   },
   component: OrgSettingsLayout,
   errorComponent: RouteError,

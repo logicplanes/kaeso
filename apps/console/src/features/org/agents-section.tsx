@@ -50,11 +50,7 @@ export function OrgAgents({ org }: { org: string }) {
   const locked = canManage ? {} : { disabledReason: needs("members.rights.update") };
   return (
     <>
-      <Section
-        spacing="settings"
-        title={t("org.agents.title", "Agents")}
-        description={t("org.agents.description", "Members' agents act here only with rights the member holds and this allows.")}
-      >
+      <Section spacing="settings" title={t("org.agents.title", "Agents")}>
         {p && (
           <SettingsGroup>
             <SettingsRow
@@ -91,11 +87,7 @@ export function OrgAgents({ org }: { org: string }) {
         )}
       </Section>
       {agents.data && agents.data.length > 0 && (
-        <Section
-          spacing="settings"
-          title={t("org.agents.withAccess", "Agents with access")}
-          description={t("org.agents.withAccessHint", "Each agent a member opened this organization to.")}
-        >
+        <Section spacing="settings" title={t("org.agents.withAccess", "Agents with access")}>
           <SettingsGroup>
             {agents.data.map((a) => (
               <SettingsRow

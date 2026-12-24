@@ -68,7 +68,7 @@ export function InstanceUpdatesPage() {
       {updates.isError && !u ? (
         <LoadFailed query={updates} title={t("instance.updates.failed", "The update status couldn't load")} />
       ) : !u ? (
-        <SettingsLoading rows={3} />
+        <SettingsLoading sections={[{ rows: 1 }, { title: t("common.settings", "Settings"), rows: 4, fields: true }]} />
       ) : (
         <>
           <UpdateState u={u} onUpdate={(release) => show({ release })} onProgress={(job) => show({ job })} />
@@ -177,7 +177,7 @@ function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (r
   const job = u.job;
   return (
     <>
-      <SettingsGroup className="mt-40">
+      <SettingsGroup className="mt-32">
         <SettingsRow
           title={t("instance.updates.runningVersion", "Kaeso {version}", { version: u.current })}
           description={description}

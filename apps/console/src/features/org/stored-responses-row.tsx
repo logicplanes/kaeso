@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { SettingsGroup, SettingsRow, Section, Switch } from "@logicplanes/kaeso-ui";
+import { SettingsRow, Switch } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { orgStoredResponsesQuery } from "~/api/queries/orgs";
 import { useApiMutation } from "~/auth/mutation";
@@ -8,7 +8,7 @@ import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
 
-export function OrgStoredResponsesSection({ org }: { org: string }) {
+export function OrgStoredResponsesRow({ org }: { org: string }) {
   const needs = useNeedsRight(org);
   const canUpdate = useOrgRights(org).has("org.update");
   const policy = useQuery(orgStoredResponsesQuery(org));
@@ -26,31 +26,23 @@ export function OrgStoredResponsesSection({ org }: { org: string }) {
   const p = policy.data;
   const reason = !canUpdate ? needs("org.update") : undefined;
   return (
-    <Section
-      spacing="settings"
+    <SettingsRow
       title={t("org.storedResponses.title", "Stored responses")}
-      description={t("org.storedResponses.hint", "Providers such as OpenAI may keep responses so apps can continue them.")}
-    >
-      <SettingsGroup>
-        <SettingsRow
-          title={t("org.storedResponses.allow", "Allow responses stored at the provider")}
-          description={
-            p?.allowed
-              ? t("org.storedResponses.allowedHint", "Each project turns it on in its settings.")
-              : t("org.storedResponses.forbiddenHint", "Apps must send each conversation whole.")
-          }
-          control={
-            <Switch
-              aria-label={t("org.storedResponses.allow", "Allow responses stored at the provider")}
-              checked={!!p?.allowed}
-              disabled={!p || !!reason}
-              {...(reason ? { disabledReason: reason } : {})}
-              loading={save.isPending}
-              onCheckedChange={(on) => save.mutate(on)}
-            />
-          }
+      description={
+        !p || p.allowed
+          ? t("org.storedResponses.allowedHint", "Projects may let apps continue responses OpenAI keeps.")
+          : t("org.storedResponses.forbiddenHint", "Apps must send each conversation whole.")
+      }
+      control={
+        <Switch
+          aria-label={t("org.storedResponses.title", "Stored responses")}
+          checked={!!p?.allowed}
+          disabled={!p || !!reason}
+          {...(reason ? { disabledReason: reason } : {})}
+          loading={save.isPending}
+          onCheckedChange={(on) => save.mutate(on)}
         />
-      </SettingsGroup>
-    </Section>
+      }
+    />
   );
 }
