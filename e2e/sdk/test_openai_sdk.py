@@ -16,7 +16,7 @@ def user(text: str) -> list:
 
 
 def test_chat_completions(oa, mock):
-    r = oa.chat.completions.create(model="gpt-4o", messages=user("Hello"))
+    r = oa.chat.completions.create(model="gpt-5.6-luna", messages=user("Hello"))
     assert r.object == "chat.completion" and r.choices[0].message.content
     sent = mock.last()
     assert sent["path"] == "/v1/responses"
@@ -35,18 +35,18 @@ def test_chat_streaming(oa, mock):
     chunks = list(oa.chat.completions.create(model="claude-haiku-4-5", messages=user("Hello"), stream=True))
     assert "".join(c.choices[0].delta.content or "" for c in chunks if c.choices)
     chunks = list(oa.chat.completions.create(
-        model="gpt-4o", messages=user("Hello"), stream=True, stream_options={"include_usage": True}
+        model="gpt-5.6-luna", messages=user("Hello"), stream=True, stream_options={"include_usage": True}
     ))
     assert chunks[-1].usage is not None
 
 
 def test_responses(oa, mock):
-    r = oa.responses.create(model="gpt-4o", input="Hello")
+    r = oa.responses.create(model="gpt-5.6-luna", input="Hello")
     assert r.output_text
     r = oa.responses.create(model="claude-haiku-4-5", input="Hello")
     assert r.output_text
     assert mock.last()["path"] == "/v1/messages"
-    with oa.responses.stream(model="gpt-4o", input="Hello") as s:
+    with oa.responses.stream(model="gpt-5.6-luna", input="Hello") as s:
         events = [e.type for e in s]
     assert "response.completed" in events
 
@@ -73,7 +73,7 @@ def test_tools(oa, mock):
     assert r.choices[0].finish_reason == "tool_calls"
     assert r.choices[0].message.tool_calls
     r = oa.responses.create(
-        model="gpt-4o",
+        model="gpt-5.6-luna",
         input="Weather? [mock:fixture=tools-function]",
         tools=[{"type": "function", "name": "get_weather", "parameters": tools[0]["function"]["parameters"]}],
     )
@@ -92,7 +92,7 @@ def test_images_and_pdfs(oa, mock):
         {"type": "text", "text": "Summarise."},
         {"type": "file", "file": {"filename": "a.pdf", "file_data": f"data:application/pdf;base64,{TINY_PDF}"}},
     ]
-    r = oa.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": content}])
+    r = oa.chat.completions.create(model="gpt-5.6-luna", messages=[{"role": "user", "content": content}])
     assert r.choices[0].message.content
 
 
@@ -144,7 +144,7 @@ def test_reasoning_summaries_from_claude_through_a_tool_loop(oa, mock):
 
 
 def test_token_counting(oa, mock):
-    r = oa.responses.input_tokens.count(model="gpt-4o", input="Hello")
+    r = oa.responses.input_tokens.count(model="gpt-5.6-luna", input="Hello")
     assert r.input_tokens > 0
     r = oa.responses.input_tokens.count(model="claude-haiku-4-5", input="Hello")
     assert r.input_tokens > 0
@@ -161,7 +161,7 @@ def test_embeddings(oa, mock):
 
 def test_models(oa):
     ids = [m.id for m in oa.models.list()]
-    assert {"gpt-4o", "claude-haiku-4-5", "chat-default"} <= set(ids)
+    assert {"gpt-5.6-luna", "claude-haiku-4-5", "chat-default"} <= set(ids)
     m = oa.models.retrieve("claude-haiku-4-5")
     assert m.owned_by == "anthropic" and m.created > 0
     with pytest.raises(openai.NotFoundError):
@@ -169,7 +169,7 @@ def test_models(oa):
 
 
 def test_usage_says_the_cost(oa):
-    for model in ("gpt-4o", "claude-haiku-4-5"):
+    for model in ("gpt-5.6-luna", "claude-haiku-4-5"):
         raw = oa.chat.completions.with_raw_response.create(
             model=model, messages=[{"role": "user", "content": "Hello"}]
         )
@@ -206,7 +206,7 @@ def test_a_project_turns_the_cost_in_usage_off(oa, install):
     turn(False)
     try:
         raw = oa.chat.completions.with_raw_response.create(
-            model="gpt-4o", messages=[{"role": "user", "content": "Hello"}]
+            model="gpt-5.6-luna", messages=[{"role": "user", "content": "Hello"}]
         )
         assert not raw.parse().usage.model_extra
         assert float(raw.headers["kaeso-cost"]) > 0
@@ -236,7 +236,7 @@ def stream_chunks(install, body: dict) -> list[dict]:
     return chunks
 
 
-@pytest.mark.parametrize("model", ["claude-haiku-4-5", "gpt-4o"])
+@pytest.mark.parametrize("model", ["claude-haiku-4-5", "gpt-5.6-luna"])
 def test_a_grok_build_style_client_reads_the_cost_from_the_last_chunk(install, model):
     body = json.loads(GROK_BUILD_REQUEST.read_text())
     body["model"] = model
@@ -300,7 +300,7 @@ def test_a_library_prompt_fills_in_chat_and_responses_requests(oa, install, mock
             "name": "e2e-support",
             "version": {
                 "messages": [{"role": "system", "content": "You answer mail for {{company}}."}],
-                "settings": {"model": "gpt-4o"},
+                "settings": {"model": "gpt-5.6-luna"},
                 "labels": ["production"],
             },
         },
@@ -315,7 +315,7 @@ def test_a_library_prompt_fills_in_chat_and_responses_requests(oa, install, mock
 
     oa.responses.create(prompt={"id": "e2e-support", "variables": {"company": "Acme"}}, input="Hi")
     sent = mock.last()["body"]
-    assert sent["model"] == "gpt-4o" and "prompt" not in sent
+    assert sent["model"] == "gpt-5.6-luna" and "prompt" not in sent
     assert "You answer mail for Acme." in json.dumps(sent)
 
     with pytest.raises(openai.BadRequestError) as refused:

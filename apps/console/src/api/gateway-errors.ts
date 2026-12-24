@@ -1924,6 +1924,9 @@ const messages = (): Rule[] => [
       v,
     ),
   ),
+  rule("errors.modelApi.notAtThisAddress", (v) =>
+    t("errors.modelApi.notAtThisAddress", "This address doesn't serve the model API; send requests to {api_origin}.", v),
+  ),
   rule("errors.edgeUnreachable", () => t("errors.edgeUnreachable", "Kaeso can't be reached right now; try again in a minute.")),
   rule("errors.edgeUpdating", () => t("errors.edgeUpdating", "Kaeso is being updated; try again in a minute.")),
 ];

@@ -8,12 +8,14 @@ import {
   DataTable,
   DialogScope,
   Empty,
+  Icon,
   Input,
   LayerDialog,
   List,
   ModelLabel,
   ProviderPicker,
   Text,
+  Tooltip,
   col,
   icons,
   type RowSelectionState,
@@ -38,6 +40,7 @@ import { contextLabel, priceLabel } from "./model-fields";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import type { Prices } from "~/format/prices";
 import { t } from "~/i18n";
+import { CodeText } from "~/kaeso/code-text";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
 
@@ -443,7 +446,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         {ownProvider ? (
           <Autocomplete
             label={t("models.modelId", "Model id")}
-            description={t("models.modelIdHint", "The id {provider} uses, sent as `model`.", { provider: name })}
+            description={<CodeText text={t("models.modelIdHint", "The id {provider} uses, sent as `model`.", { provider: name })} />}
             suggestions={offeredIds}
             value={custom.modelId}
             onValueChange={(modelId) =>
@@ -453,7 +456,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         ) : (
           <Input
             label={t("models.modelId", "Model id")}
-            description={t("models.modelIdHint", "The id {provider} uses, sent as `model`.", { provider: name })}
+            description={<CodeText text={t("models.modelIdHint", "The id {provider} uses, sent as `model`.", { provider: name })} />}
             value={custom.modelId}
             onChange={(e) => setCustom({ ...custom, modelId: e.target.value, checked: false })}
             onBlur={() => void checkCustom()}
@@ -596,7 +599,7 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
   return [
     fixed(
       col.custom(
-        { id: "model", header: t("common.model", "Model"), size: 224, minWidth: 200, priority: 1, grow: true },
+        { id: "model", header: t("common.model", "Model"), size: 168, minWidth: 160, priority: 1, grow: true },
         (h: SearchHit) => h.model_id,
         (_id: string, h: SearchHit) => (
           <span className="flex min-w-0 items-center gap-8">
@@ -608,9 +611,7 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
               stacked
               {...(h.name && h.name !== h.model_id ? { name: h.name } : {})}
             />
-            {h.catalogue_model_id ? (
-              <Badge>{t("models.inCatalogue", "In catalogue")}</Badge>
-            ) : h.deprecated ? (
+            {h.catalogue_model_id ? null : h.deprecated ? (
               <Badge tone="warning">{t("models.deprecated", "Deprecated")}</Badge>
             ) : (
               <>
@@ -632,7 +633,7 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
     ),
     fixed(
       col.custom(
-        { id: "price", header: t("models.priceInOut", "Per 1M in / out"), size: 128, priority: 3 },
+        { id: "price", header: t("models.priceInOut", "Per 1M in / out"), size: 136, priority: 3 },
         (h: SearchHit) => Number(h.input_price ?? -1),
         (_v: number, h: SearchHit) => priceLabel(h, prices),
         { align: "end" },
@@ -640,7 +641,7 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
     ),
     fixed(
       col.custom(
-        { id: "released", header: t("models.field.released", "Released"), size: 96, priority: 5 },
+        { id: "released", header: t("models.field.released", "Released"), size: 120, priority: 5 },
         (h: SearchHit) => h.release_date ?? "",
         (_v: string, h: SearchHit) => (h.release_date ? monthLabel(h.release_date) : ""),
         { align: "end" },
@@ -651,7 +652,13 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
         { id: "review", header: "", size: 48, priority: 2 },
         (h: SearchHit) => h.model_id,
         (_id: string, h: SearchHit) =>
-          h.catalogue_model_id ? null : (
+          h.catalogue_model_id ? (
+            <Tooltip content={t("models.inCatalogue", "In catalogue")}>
+              <span className="flex w-32 justify-center">
+                <Icon icon={icons.check} label={t("models.inCatalogue", "In catalogue")} />
+              </span>
+            </Tooltip>
+          ) : (
             <Button
               variant="ghost"
               size="sm"
