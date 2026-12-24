@@ -67,30 +67,30 @@ const rowsOf = (group: string) => {
   const start = all.findIndex((c) => c?.startsWith(group));
   const rest = all.slice(start + 1);
   const end = rest.findIndex((c) => /^(Anthropic|OpenAI)\d+$/.test(c ?? ""));
-  return (end < 0 ? rest : rest.slice(0, end)).map((c) => c?.split(/No longer|Overridden|Custom|messages|responses|embeddings/)[0]);
+  return (end < 0 ? rest : rest.slice(0, end)).map((c) => c?.split(/No longer|Overridden|Custom|200K|1\.5M|—|\$/)[0]);
 };
 
 describe("ModelsPage", () => {
-  it("groups the catalogue by provider with each model's flags, aliases, format, context and price", async () => {
+  it("groups the catalogue by provider with each model's flags, aliases, context and price", async () => {
     setUp();
     await renderApp(projectPath("models"));
 
     expect(await screen.findByText("gpt-5")).toBeInTheDocument();
     expect(cells()).toEqual([
       "Anthropic2",
-      "claude-haiku-4-5No longer listedmessages1.5M$1 / $5Oct 2025",
-      "Claude Sonnet 4.5claude-sonnet-4-5Overridden 1fastdefault+1messages200K$3 / $15Sep 2025",
+      "claude-haiku-4-5No longer listed1.5M$1 / $5Oct 2025",
+      "Claude Sonnet 4.5claude-sonnet-4-5Overridden 1fast+2200K$3 / $15Sep 2025",
       "OpenAI2",
-      "GPT-5gpt-5responses——Aug 2025",
-      "text-embedding-3Customembeddings—$0.13",
+      "GPT-5gpt-5——Aug 2025",
+      "text-embedding-3Custom—$0.13",
     ]);
     expect(screen.getByRole("tab", { name: /Catalogue/ })).toHaveTextContent("4");
     expect(await screen.findByRole("tab", { name: /Aliases/ })).toHaveTextContent("1");
     // Beside the sidebar, a laptop's window leaves the list less room than a tablet's: the aliases wait for a wide one, so a model's name never gives way to them.
-    expect(screen.getByText("fast").closest(".xl\\:contents")).toHaveClass("hidden");
+    expect(screen.getByText("fast").closest(".hidden")).toHaveClass("2xl:contents");
   });
 
-  it("shows a missing price as a dash and a format it doesn't know by its id", async () => {
+  it("shows a missing price as a dash", async () => {
     signedIn();
     projectData();
     const base = catalogueModel().effective;
@@ -108,7 +108,7 @@ describe("ModelsPage", () => {
     await renderApp(projectPath("models"));
 
     await screen.findByText("claude-opus-4-1");
-    expect(cells()).toEqual(["Anthropic2", "claude-opus-4-1bedrock_invoke200K$3 / $15", "claude-sonnet-4-5messages200K— / $5"]);
+    expect(cells()).toEqual(["Anthropic2", "claude-opus-4-1200K$3 / $15", "claude-sonnet-4-5200K— / $5"]);
   });
 
   it("explains each price with its cache prices", async () => {
@@ -345,12 +345,12 @@ describe("ModelsPage", () => {
     await screen.findByText("claude-3-haiku");
     expect(cells()).toEqual([
       "Anthropic2",
-      "Claude Sonnet 4.5claude-3-haikuDeprecatedmessages200K$3 / $15Sep 2025",
-      "Claude Sonnet 4.5claude-sonnet-4-5Unavailablemessages200K$3 / $15Sep 2025",
+      "Claude Sonnet 4.5claude-3-haikuDeprecated200K$3 / $15Sep 2025",
+      "Claude Sonnet 4.5claude-sonnet-4-5Unavailable200K$3 / $15Sep 2025",
     ]);
   });
 
-  it("on a phone, still says which models are deprecated or unavailable, and gives the others no empty line", async () => {
+  it("on a phone, still says which models are deprecated or unavailable, with every model's price, context and release", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
@@ -373,7 +373,9 @@ describe("ModelsPage", () => {
     await screen.findByText("claude-3-haiku");
     expect(screen.getByRole("gridcell", { name: /claude-3-haiku/ })).toHaveTextContent("Deprecated");
     expect(screen.getByRole("gridcell", { name: /claude-2/ })).toHaveTextContent("Unavailable");
-    expect(screen.getByRole("gridcell", { name: /claude-sonnet-4-5/ })).toHaveTextContent(/^Claude Sonnet 4\.5claude-sonnet-4-5Sep 2025$/);
+    expect(screen.getByRole("gridcell", { name: /claude-sonnet-4-5/ })).toHaveTextContent(
+      /^Claude Sonnet 4\.5claude-sonnet-4-5\$3 \/ \$15 per 1M · 200K context · Sep 2025/,
+    );
     vi.unstubAllGlobals();
   });
 

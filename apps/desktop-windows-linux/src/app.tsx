@@ -21,7 +21,7 @@ export function App({ shell, first, messages }: { shell: Shell; first: Snapshot;
       <ThemeProvider>
         <TooltipProvider>
           {front.kind === "connecting" && instance ? (
-            <Connecting t={t} instance={instance} />
+            <Connecting t={t} shell={shell} instance={instance} />
           ) : front.kind === "problem" && instance ? (
             <ProblemScreen key={`${instance.id}:${front.problem.kind}`} t={t} shell={shell} instance={instance} problem={front.problem} />
           ) : (

@@ -280,6 +280,37 @@ describe("List", () => {
     await userEvent.click(screen.getByText("checkout-worker"));
     expect(opened).toEqual(["checkout-worker"]);
   });
+  it("keeps a row's actions in view, in place of its metadata, while their menu is open", async () => {
+    render(
+      <List
+        aria-label="Projects"
+        items={items.map((i) => ({
+          ...i,
+          meta: <span>{`Metadata of ${i.id}`}</span>,
+          actions: (
+            <Menu>
+              <Menu.Trigger>
+                <Button variant="ghost" icon={icons.more} aria-label={`Actions for ${i.id}`} size="xs" />
+              </Menu.Trigger>
+              <Menu.Content>
+                <Menu.Item>Make default</Menu.Item>
+              </Menu.Content>
+            </Menu>
+          ),
+        }))}
+      />,
+    );
+    const open = css.match(/@custom-variant row-menu-open \(:where\((.+)\) &\);/)![1]!;
+    const trigger = screen.getByRole("button", { name: "Actions for ci-runner" });
+    const row = trigger.closest("[data-row]")!;
+    expect(row.matches(open)).toBe(false);
+    await userEvent.click(trigger);
+    await screen.findByRole("menuitem", { name: "Make default" });
+    expect(row.matches(open)).toBe(true);
+    expect(screen.getByText("checkout-web").closest("[data-row]")!.matches(open)).toBe(false);
+    expect(trigger.parentElement).toHaveClass("row-menu-open:opacity-100");
+    expect(screen.getByText("Metadata of ci-runner").parentElement).toHaveClass("row-menu-open:opacity-0");
+  });
   it("wide, keeps the dates in a column that holds a full date in every language, so the metadata before it lines up", () => {
     const spy = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(900);
     render(

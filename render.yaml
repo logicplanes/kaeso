@@ -34,6 +34,9 @@ services:
     plan: 2c-4g
     region: frankfurt
     autoDeployTrigger: off
+    # KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write usage and logs, and send mail.
+    # Render waits 30 seconds unless told.
+    maxShutdownDelaySeconds: 75
     envVars:
       - key: KAESO_PUBLIC_URL
         sync: false

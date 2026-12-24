@@ -1,7 +1,7 @@
 import { TrippedBadge } from "./agent-tripped";
 import type { ReactNode } from "react";
 import { Badge, Icon, CopyButton, Tag, ProviderBadge, StatusCode, Text, Tooltip, col, icons, useProviderTile } from "@logicplanes/kaeso-ui";
-import { dateFormatter, formatDuration, formatNumber, formatPercent, formatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { dateFormatter, formatDuration, formatNumber, formatPercent, formatTimeZone, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { ExternalSourceView, LogView, Party } from "~/api/generated/types";
 import { dialectLabel, errorKindLabel, sourceLabel } from "~/format/labels";
 import { shownCost } from "~/format/currency";
@@ -77,6 +77,22 @@ const PROVIDER_WIDTH = 144;
 const MODEL_WIDTH = 280;
 const NARROW_MODEL_WIDTH = 160;
 const NARROW_BELOW = 800;
+const PHONE_FIGURES_WIDTH = 120;
+
+/** What a phone's two-line rows hold in two columns: the request on the left, its cost over its tokens on the right. */
+const PHONE_REQUEST: readonly ColumnId[] = ["model", "time", "status", "provider", "duration"];
+const PHONE_FIGURES: readonly ColumnId[] = ["cost", "tokens"];
+
+/** The columns a table draws of those chosen: a phone folds the main ones into two, the rest stay their own. */
+export function drawnColumns(shown: readonly ColumnId[], layout: LogsLayout): ColumnId[] {
+  if (layout !== "phone") return COLUMNS.filter((c) => shown.includes(c) && !(c === "provider" && providerInModel(layout, shown)));
+  const some = (folded: readonly ColumnId[]) => folded.some((c) => shown.includes(c));
+  return [
+    ...(some(PHONE_REQUEST) ? (["model"] as const) : []),
+    ...COLUMNS.filter((c) => shown.includes(c) && !PHONE_REQUEST.includes(c) && !PHONE_FIGURES.includes(c)),
+    ...(some(PHONE_FIGURES) ? (["cost"] as const) : []),
+  ];
+}
 
 export type LogsLayout = "wide" | "medium" | "narrow" | "phone";
 
@@ -183,8 +199,11 @@ export function logColumns({
   errors,
   timeZone,
   output,
+  shown = COLUMNS,
 }: {
   spansDays: boolean;
+  /** The columns chosen, of which a phone's rows show those they fold. */
+  shown?: readonly ColumnId[] | undefined;
   /** Output so far of the requests that still run, which their rows count up from. */
   output?: ReadonlyMap<string, Output> | undefined;
   timeZone?: string | undefined;
@@ -197,6 +216,7 @@ export function logColumns({
   /** The source that reported an observed request, when the person may see the project's sources. */
   sourceOf: (id: string | null | undefined) => ExternalSourceView | undefined;
 }) {
+  const phone = layout === "phone";
   return {
     time: startedColumn<LiveRow>(spansDays, layout, timeZone),
     status: col.custom(
@@ -208,23 +228,30 @@ export function logColumns({
     model: col.custom(
       {
         id: "model",
-        header: columnLabel("model"),
-        size: layout === "narrow" || layout === "phone" ? NARROW_MODEL_WIDTH : MODEL_WIDTH,
+        header: phone ? t("logs.inspector.title", "Request") : columnLabel("model"),
+        size: layout === "narrow" || phone ? NARROW_MODEL_WIDTH : MODEL_WIDTH,
         minWidth: 104,
         priority: 1,
         grow: true,
       },
       (r: LiveRow) => r.model,
-      (_v, r) => (
-        <ModelCell
-          row={r}
-          message={logMessage(errors, r.error_message, r.provider, providerName)}
-          provider={withProvider && r.provider ? <ProviderMark provider={r.provider} name={providerName(r.provider)} model={r.model || undefined} /> : null}
-        />
-      ),
+      (_v, r) => {
+        const mark = r.provider ? <ProviderMark provider={r.provider} name={providerName(r.provider)} model={r.model || undefined} /> : null;
+        return phone ? (
+          <PhoneRequest
+            row={r}
+            shown={shown}
+            provider={shown.includes("provider") ? mark : null}
+            name={providerName(r.provider)}
+            started={startedText(r.started_at, spansDays, timeZone)}
+          />
+        ) : (
+          <ModelCell row={r} message={logMessage(errors, r.error_message, r.provider, providerName)} provider={withProvider ? mark : null} />
+        );
+      },
     ),
     provider: col.custom(
-      { id: "provider", header: columnLabel("provider"), size: PROVIDER_WIDTH, priority: layout === "phone" ? 2 : 1 },
+      { id: "provider", header: columnLabel("provider"), size: PROVIDER_WIDTH, priority: 1 },
       (r: LiveRow) => r.provider,
       (v) => (v ? <ProviderBadge provider={v} name={providerName(v)} withName size="sm" /> : null),
     ),
@@ -257,16 +284,14 @@ export function logColumns({
       { align: "end" },
     ),
     cost: col.custom(
-      { id: "cost", header: columnLabel("cost"), size: KEPT_WIDTHS.cost, priority: 2 },
+      {
+        id: "cost",
+        header: columnLabel(phone && !shown.includes("cost") ? "tokens" : "cost"),
+        size: phone ? PHONE_FIGURES_WIDTH : KEPT_WIDTHS.cost,
+        priority: phone ? 1 : 2,
+      },
       (r: LiveRow) => shownCost(r).amount,
-      (v, r) =>
-        r.running ? (
-          <Text tone="tertiary">—</Text>
-        ) : r.cost_known ? (
-          shownCost(r).money.request(v)
-        ) : (
-          <Text tone="secondary">{t("kaeso.usage.costUnknown", "Unknown")}</Text>
-        ),
+      (_v, r) => (phone ? <PhoneFigures row={r} shown={shown} output={output} /> : <Cost row={r} />),
       { align: "end" },
     ),
     // An observed request came with no key of Kaeso's; the source that reported it stands in.
@@ -322,6 +347,97 @@ export function logColumns({
       r.feedback.map(namedScore).join(t("orgHome.listSeparator", ", ")),
     ),
   };
+}
+
+function Cost({ row }: { row: LiveRow }) {
+  if (row.running) return <Text tone="tertiary">—</Text>;
+  if (!row.cost_known) return <Text tone="secondary">{t("kaeso.usage.costUnknown", "Unknown")}</Text>;
+  const cost = shownCost(row);
+  return <Text tabular>{cost.money.request(cost.amount)}</Text>;
+}
+
+function startedText(iso: string, spansDays: boolean, timeZone = formatTimeZone()): string {
+  return dateFormatter(
+    {
+      ...(spansDays ? { day: "numeric", month: "short" } : { second: "2-digit" }),
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      ...(timeZone ? { timeZone } : {}),
+    },
+    locale(),
+  )(iso);
+}
+
+/** A phone's row: the model over its status, its start and how long it took, or how it failed. */
+function PhoneRequest({
+  row,
+  shown,
+  provider,
+  name,
+  started,
+}: {
+  row: LiveRow;
+  shown: readonly ColumnId[];
+  provider: ReactNode;
+  name: string;
+  started: string;
+}) {
+  const took = row.duration_ms ?? null;
+  return (
+    <span className="flex w-full min-w-0 flex-col gap-2">
+      <span className="flex min-w-0 items-center gap-8">
+        {provider}
+        {"agent_tripped" in row && row.agent_tripped[0] && <TrippedBadge tripped={row.agent_tripped[0]} />}
+        {shown.includes("model") ? (
+          <Text mono variant="small" truncate tone={row.model ? undefined : "secondary"}>
+            {row.model || row.requested_model || row.endpoint}
+          </Text>
+        ) : (
+          provider && <Text truncate>{name}</Text>
+        )}
+      </span>
+      <span className="flex min-w-0 items-center gap-6">
+        {shown.includes("status") && (row.running ? <RunningStatus running={row.running} /> : <StatusCode code={row.status} />)}
+        {shown.includes("time") && (
+          <Text variant="small" tone="secondary" tabular className="shrink-0">
+            <time dateTime={row.started_at}>{started}</time>
+          </Text>
+        )}
+        {row.error_kind ? (
+          <Text variant="small" tone="secondary" truncate>
+            {errorKindLabel(row.error_kind)}
+          </Text>
+        ) : (
+          shown.includes("duration") && (
+            <Text variant="small" tone="tertiary" tabular className={shown.includes("time") ? "shrink-0 max-[374px]:hidden" : "shrink-0"}>
+              {row.running ? <RunningDuration running={row.running} bare /> : took === null ? "—" : formatDuration(took)}
+            </Text>
+          )
+        )}
+      </span>
+    </span>
+  );
+}
+
+function PhoneFigures({ row, shown, output }: { row: LiveRow; shown: readonly ColumnId[]; output: ReadonlyMap<string, Output> | undefined }) {
+  const u = row.usage;
+  return (
+    <span className="flex min-w-0 flex-col items-end gap-2">
+      {shown.includes("cost") && <Cost row={row} />}
+      {shown.includes("tokens") && (
+        <Text variant="small" tone="tertiary" tabular truncate className="max-w-full">
+          {row.running && output ? (
+            <RunningTokens row={row} output={output} />
+          ) : row.media && totalTokens(u) === 0 ? (
+            mediaShort(row.media)
+          ) : (
+            `${u.estimated ? "≈ " : ""}${formatTokens(inputTokens(u))} / ${formatTokens(u.output_tokens)}`
+          )}
+        </Text>
+      )}
+    </span>
+  );
 }
 
 const errorTone = (row: LogView) => (row.error_kind === "client_disconnected" ? "neutral" : row.status >= 500 ? "danger" : "warning");

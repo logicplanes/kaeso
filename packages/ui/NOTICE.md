@@ -6,7 +6,7 @@ Provider logos are held back while Kaeso clarifies their use with each provider;
 
 OpenTelemetry's logo is drawn in its official colours under The Linux Foundation's trademark usage guidelines, from the path data of Simple Icons, which records it as CC BY 4.0. These terms cover the drawing, not the owner's trademark.
 
-Fonts: Inter, Copyright 2016 The Inter Project Authors, and Geist Mono, Copyright 2024 The Geist Project Authors, both under the SIL Open Font License 1.1, as the Latin and Latin Extended subsets Fontsource builds, in `dist/fonts/` with `LICENSE-Inter.txt` and `LICENSE-GeistMono.txt`. Icons: Octicons 19.43.0, MIT, Copyright (c) 2026 GitHub Inc., their 16px drawings unchanged in `dist/octicons.js`; `mark-github` is GitHub's Invertocat, for links to GitHub.
+Fonts: Inter, Copyright 2016 The Inter Project Authors, and Geist Mono, Copyright 2024 The Geist Project Authors, both under the SIL Open Font License 1.1, as the Latin and Latin Extended subsets Fontsource builds, in `dist/fonts/` with `LICENSE-Inter.txt` and `LICENSE-GeistMono.txt`. Icons: Kaeso's own drawings, in `dist/drawings.js`, except `mark-github`, GitHub's Invertocat from Octicons 19.43.0, MIT, Copyright (c) 2026 GitHub Inc., unmodified, for links to GitHub.
 
 The runtime dependencies are listed in `package.json`; each is MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0 or 0BSD licensed. The repository's [`NOTICE.md`](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md) lists the source of every mark Kaeso shows and the marks it holds back.
 

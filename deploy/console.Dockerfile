@@ -1,10 +1,13 @@
-# caddy:2.11.7-alpine is built with Go 1.26.8 and x/net 0.59.0; Go 1.26.9 and x/net 0.60.0 fix
-# GO-2026-6603, GO-2026-6609, GO-2026-6610, GO-2026-6611, GO-2026-6612 and GO-2026-6617.
+# Caddy with its standard modules, built from the versions and checksums in deploy/console/caddy: the official image
+# is built with older releases of Go and of modules whose fixes an install's front door needs.
 FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS caddy
-ENV CGO_ENABLED=0 GOTOOLCHAIN=local XCADDY_GO_BUILD_FLAGS="-trimpath -ldflags=-buildid="
-RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7 \
-  && xcaddy build v2.11.7 --output /caddy --replace golang.org/x/net=golang.org/x/net@v0.60.0 \
-  && go version -m /caddy | grep -qE '^\s+(dep|=>)\s+golang\.org/x/net\s+v0\.60\.0\s'
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly
+WORKDIR /src
+COPY deploy/console/caddy/go.mod deploy/console/caddy/go.sum ./
+RUN go mod download && go mod verify
+COPY deploy/console/caddy/main.go ./
+# The tags Caddy's own releases are built with leave out database drivers of its certificate authority.
+RUN go build -tags nobadger,nomysql,nopgx -trimpath -ldflags="-s -w -buildid=" -o /caddy .
 COPY deploy/console/caddy-notices.sh /caddy-notices.sh
 RUN sh /caddy-notices.sh /caddy > /THIRD-PARTY-NOTICES-caddy.txt
 

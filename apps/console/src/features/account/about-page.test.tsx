@@ -146,7 +146,7 @@ describe("the About page", () => {
     await renderApp(PATH);
     expect(screen.getByRole("link", { name: /^Website/ })).toHaveAttribute("href", "https://kaeso.app");
     expect(screen.getByRole("link", { name: /^Changelog/ })).toHaveAttribute("href", "https://kaeso.app/changelog");
-    expect(screen.getByText("Set in Inter and Geist Mono, with icons from Octicons.")).toBeInTheDocument();
+    expect(screen.getByText("Set in Inter and Geist Mono, with icons drawn for Kaeso.")).toBeInTheDocument();
   });
 
   it("says why the version is missing and loads it again on request", async () => {

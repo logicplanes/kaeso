@@ -19,7 +19,7 @@
   "90 days": "90 天",
   "A 1px line, for when space and tone cannot separate two regions.": "1px 分隔线，用于留白和色调无法区分两个区域时。",
   "A 4px track, an ink range and an ink thumb; a value bubble while dragging; ticks and ranges.": "4px 轨道、墨色区间和墨色滑块；拖动时显示数值气泡；支持刻度和范围。",
-  "An icon from `icons` in `@logicplanes/kaeso-ui`, or one of the drawings in `@logicplanes/kaeso-ui/octicons`.": "来自 `@logicplanes/kaeso-ui` 中 `icons` 的图标，或 `@logicplanes/kaeso-ui/octicons` 中的图形之一。",
+  "An icon from `icons` in `@logicplanes/kaeso-ui`, or one of the drawings in `@logicplanes/kaeso-ui/drawings`.": "来自 `@logicplanes/kaeso-ui` 中 `icons` 的图标，或 `@logicplanes/kaeso-ui/drawings` 中的图形之一。",
   "A Platform API key": "Platform API 密钥",
   "A bottom-right status area. Unused by default.": "右下角的状态区域。默认不使用。",
   "A caption in the middle of a horizontal line (\"or\").": "横线中间的说明文字（“或”）。",
@@ -275,7 +275,7 @@
   "How many images to hold room for while they are made.": "生成图片期间预留位置的图片数量。",
   "How much room each message gets.": "每条消息占用的空间。",
   "How much room each row gets.": "每行占用的空间。",
-  "Octicons, in currentColor. One icon per Kaeso concept.": "Octicons，使用 currentColor。每个 Kaeso 概念对应一个图标。",
+  "Kaeso's own icons, in currentColor. One icon per Kaeso concept, in a line form and a filled form.": "Kaeso 自己的图标，使用 currentColor。每个 Kaeso 概念对应一个图标，有线条和填充两种形式。",
   "Icon only": "仅图标",
   "Icon, prefix and suffix": "图标、前缀和后缀",
   "Icons": "图标",
@@ -1377,5 +1377,8 @@
   "Columns once the dashboard is wide enough for them: two from 768px of its own width, three and twelve from 960px, four from 1024px, five from 1280px, six from 1536px. 12 for free layouts.": "仪表板宽度足够时的列数：按其自身宽度，768px 起两列，960px 起三列和十二列，1024px 起四列，1280px 起五列，1536px 起六列。自由布局用 12。",
   "How the cells meet: `grid` joins them on one surface split by hairlines, for totals with the chart they pick; `cards` sets each apart, for lists and charts that stand alone.": "单元格如何相接：`grid` 将它们合在一个由细线分隔的表面上，用于总计及其所选的图表；`cards` 让每个单元格各自独立，用于单独成立的列表和图表。",
   "Draws the rows on a raised surface of their own, as in a settings section; inside `AppFrame.Settings` lists already do. Pass it where a short list stands alone, such as under a sign-in form's field.": "将各行绘制在自己的凸起表面上，如同设置分区；`AppFrame.Settings` 内的列表已经如此。用于短列表单独出现的地方，例如登录表单的字段下方。",
+  "Draws the filled form, which marks the selected page: the body is filled and its details are cut out. An icon without a body gets a heavier line.": "绘制填充形式，用来标示所选页面：主体填充，细节镂空。没有主体的图标使用更粗的线条。",
+  "The selected page's icon, as in the sidebar.": "所选页面的图标，与侧边栏中相同。",
+  "Filled": "填充",
   "For a title people choose themselves, which can be any length: it is cut short once it would leave the tabs less than 260px.": "用于由用户自行填写、长度不限的标题：一旦留给标签页的宽度不足 260px，标题就会被截断。"
 }

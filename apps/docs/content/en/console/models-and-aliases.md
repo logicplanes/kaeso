@@ -27,6 +27,8 @@ The install keeps KPMR's data current by itself, asking for changes about every 
 
 The **Catalogue** tab groups models by provider. Narrow it to one provider, to a capability such as **Tool calling** or **Image input**, by **Status** to the models the provider doesn't serve (**Unavailable**) or KPMR deprecated or no longer lists, or with **Only overridden** to models with values changed in this project. After **Check availability** finds unavailable models, **Show them** in its notice lists them. On a phone, these filters sit under **Filters**. The sort menu orders each provider's models by **Model id**, **Input price** or **Newest release**.
 
+With the right to see usage, each model shows its requests of the last 30 days, and with the right to see costs what they cost. These figures show on a phone and in a window at least 1,280 pixels wide; from 1,440 pixels a line of the last 14 days joins them.
+
 ## Availability
 
 A model in the catalogue isn't always one the provider serves to the project's provider key. The provider may have retired it, or the key may have no access to it. The list marks such models **Unavailable**, and each model's sheet shows its **Availability**:

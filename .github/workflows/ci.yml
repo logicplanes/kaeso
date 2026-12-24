@@ -72,6 +72,7 @@ jobs:
           filters: |
             advisories:
               - '**/Cargo.lock'
+              - '**/go.mod'
               - pnpm-lock.yaml
               - '**/requirements.txt'
               - '**/osv-scanner.toml'
@@ -159,6 +160,7 @@ jobs:
               - .cargo/audit.toml
               - apps/desktop-windows-linux/src-tauri/deny.toml
               - apps/desktop-windows-linux/src-tauri/osv-scanner.toml
+              - deploy/console/caddy/osv-scanner.toml
               # scripts/locked-builds.test.mjs reads every command that installs or builds.
               - .github/workflows/**
               - .github/actions/**

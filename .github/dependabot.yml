@@ -36,6 +36,28 @@ updates:
     commit-message:
       prefix: rustup
 
+  - package-ecosystem: gomod
+    directory: /deploy/console/caddy
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - docker
+    commit-message:
+      prefix: go
+    # Caddy, and the modules whose fixes it takes later than an install's front door should.
+    allow:
+      - dependency-type: direct
+      - dependency-name: golang.org/x/*
+        dependency-type: all
+    groups:
+      go-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
   - package-ecosystem: npm
     directory: /
     schedule:

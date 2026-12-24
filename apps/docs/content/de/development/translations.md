@@ -187,7 +187,8 @@ Ein Sprachwechsel lädt die Daten neu. `crates/kaeso-server/tests/server/error_c
 
 Die Katalogdateien sind nach Bereichen geteilt, aber eine Sprache lädt ihre Texte in Stücken, die der Build nach Routen schneidet (`scripts/catalogs.mjs`). So lädt eine Person nur, was die Seiten zeigen können, die sie öffnet:
 
-- **Zuerst**, vor dem ersten Zeichnen: jeder Text, den der Einstiegspunkt, der Wurzel- und der angemeldete Rahmen, `src/shell` und die gemeinsamen Wörter (`src/i18n/common.ts`) über ihre Importe erreichen. Die Fehlermeldungen des Gateways gehören dazu, da jede Seite eine zeigen kann.
+- **Zuerst**, vor dem ersten Zeichnen: jeder Text, den der Einstiegspunkt, der Wurzel- und der angemeldete Rahmen, `src/shell` und die gemeinsamen Wörter (`src/i18n/common.ts`) über ihre Importe erreichen.
+- **Mit dem ersten Fehler**: die Fehlermeldungen des Gateways samt den Regeln, die sie erkennen (`src/api/gateway-errors.ts`). Code, der eine zeigt, lädt beides mit `loadGatewayErrors()`; ein Fehler, den der API-Client wirft, ist schon übersetzt. Nur `Sign in first.` gehört zu den ersten Texten, weil es jeder bekommt, der die Konsole abgemeldet öffnet.
 - **Mit jeder Route**: jeder Text, den ihre Routendatei über ihre Importe erreicht, auch Dialoge und Seitenpanels, die sie später lädt, ohne die ersten Texte. Routen mit denselben Texten teilen sich ein Stück.
 - Eine Route wartet vor ihrem `beforeLoad` auf ihre Texte (`src/i18n/translated.ts`), sodass weder die Seite noch ihre Lade- und Fehleransichten zuerst auf Englisch erscheinen. Die erste Route eines Seitenwechsels startet die Texte aller Routen, die er erreicht, neben ihrem Code und ihren Daten, und das Zeigen auf einen Link holt sie mit dem Rest.
 

@@ -345,7 +345,8 @@ describe("KeysPage", () => {
     expect(
       within(list)
         .getAllByRole("row")
-        .map((r) => r.textContent),
+        .map((r) => r.textContent)
+        .slice(1),
     ).toEqual([expect.stringContaining("ci-deploy"), expect.stringContaining("checkout-web")]);
     expect(screen.getByRole("combobox", { name: "Sort" })).toHaveTextContent("Last used");
 
@@ -354,10 +355,10 @@ describe("KeysPage", () => {
     expect(searchBox).toHaveFocus();
     expect(
       searchBox.compareDocumentPosition(screen.getByRole("combobox", { name: "Sort" })) & Node.DOCUMENT_POSITION_FOLLOWING,
-      "filters, then the search, then the sort, as on the projects list",
+      "the search before the sort, as on the projects list",
     ).toBeTruthy();
     await user.keyboard("zzzz");
-    await waitFor(() => expect(within(screen.getByRole("grid", { name: "Keys" })).getAllByRole("row")).toHaveLength(1));
+    await waitFor(() => expect(within(screen.getByRole("grid", { name: "Keys" })).getAllByRole("gridcell")).toHaveLength(1));
     await user.clear(searchBox);
     await user.type(searchBox, "nothing");
     expect(await screen.findByText("No keys match “nothing”")).toBeInTheDocument();

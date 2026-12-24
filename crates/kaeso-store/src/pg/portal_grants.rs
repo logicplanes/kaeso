@@ -76,6 +76,8 @@ pub struct PortalAuth {
     pub created_at: OffsetDateTime,
 }
 
+const SWEPT_AT_ONCE: u64 = 5000;
+
 pub async fn insert(db: impl PgExecutor<'_>, g: &NewGrant<'_>) -> Result<(), StoreError> {
     sqlx::query!(
         "INSERT INTO portal_grants (id, user_id, org_id, project_id, client_id, redirect_uri, \
@@ -376,13 +378,21 @@ pub async fn access_hashes_in(
     .await?)
 }
 
-pub async fn sweep(db: impl PgExecutor<'_>, before: OffsetDateTime) -> Result<u64, StoreError> {
-    Ok(sqlx::query!(
-        "DELETE FROM portal_tokens WHERE (expires_at IS NOT NULL AND expires_at < $1) \
-         OR (revoked_at IS NOT NULL AND revoked_at < $1)",
-        before
-    )
-    .execute(db)
-    .await?
-    .rows_affected())
+// A few thousand at a time: an install may hold months of them, too many for one transaction.
+pub async fn sweep(db: &mut PgConnection, before: OffsetDateTime) -> Result<u64, StoreError> {
+    let mut deleted = 0;
+    loop {
+        let some = sqlx::query!(
+            "DELETE FROM portal_tokens WHERE id IN (SELECT id FROM portal_tokens \
+             WHERE expires_at < $1 OR revoked_at < $1 LIMIT 5000)",
+            before
+        )
+        .execute(&mut *db)
+        .await?
+        .rows_affected();
+        deleted += some;
+        if some < SWEPT_AT_ONCE {
+            return Ok(deleted);
+        }
+    }
 }

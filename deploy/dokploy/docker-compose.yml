@@ -1,6 +1,13 @@
 # Kaeso on Dokploy: a public edge behind Dokploy's Traefik, a private gateway and console, and the Compose
 # package's PostgreSQL, ClickHouse and Valkey. template.toml generates every password and the master key.
 # Docs: https://docs.kaeso.app/self-hosting/platforms/dokploy
+# Dokploy sets no limit of its own, so without one Docker keeps every line a container ever logs.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   edge:
     image: ghcr.io/logicplanes/kaeso-console:0.10.7
@@ -12,6 +19,7 @@ services:
     tmpfs: ["/tmp:mode=1777", "/var/lib/console/data:mode=1777", "/var/lib/console/config:mode=1777"]
     mem_limit: 256m
     pids_limit: 128
+    logging: *logging
     expose: ["8080"]
     environment:
       KAESO_GATEWAY_UPSTREAM: gateway:8080
@@ -39,6 +47,7 @@ services:
     read_only: true
     mem_limit: 2g
     pids_limit: 1024
+    logging: *logging
     # KAESO_SHUTDOWN_GRACE (30s), then up to 10s each to record outcomes, write usage and logs, and send mail.
     stop_grace_period: 75s
     ulimits:
@@ -84,6 +93,7 @@ services:
     tmpfs: ["/tmp:mode=1777", "/var/lib/console/data:mode=1777", "/var/lib/console/config:mode=1777"]
     mem_limit: 256m
     pids_limit: 128
+    logging: *logging
     environment:
       KAESO_SEARCH_ENGINES: ${KAESO_SEARCH_ENGINES:-false}
 
@@ -95,6 +105,7 @@ services:
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     mem_limit: 2g
     pids_limit: 512
+    logging: *logging
     # The gateway signs in as kaeso, which owns its database but isn't a superuser, as in the Compose package.
     # PostgreSQL's sizing advice: a quarter of the memory for shared buffers, three quarters as the planner's cache estimate.
     command:
@@ -131,6 +142,7 @@ services:
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
     mem_limit: 4g
     pids_limit: 4096
+    logging: *logging
     # ClickHouse's own diagnostics tables, which Kaeso never reads, as in deploy/compose.yaml.
     command:
       - sh
@@ -180,14 +192,16 @@ services:
       retries: 30
 
   valkey:
-    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    image: valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     restart: unless-stopped
     # The image's own valkey user, so the entrypoint never needs root to walk /data.
     user: "999:1000"
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
+    read_only: true
     mem_limit: 1g
     pids_limit: 128
+    logging: *logging
     # Never evict, so a full Valkey refuses writes instead of dropping limit counters.
     command: ["valkey-server", "--appendonly", "yes", "--requirepass", "${VALKEY_PASSWORD}", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
     environment:

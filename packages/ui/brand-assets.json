@@ -314,16 +314,16 @@
         {
           "file": ".github/assets/badges/launch-on-aws-light.svg",
           "context": "deploy-button",
-          "sha256": "e9b99ea970ea428eb45223ce0f43c7f5bf699990fccae36d964caa95c6aea3dd"
+          "sha256": "789c175e11fcb2e9fbdedb0b4fb23554d122678cd0c5d715a50a157050a9ba40"
         },
         {
           "file": ".github/assets/badges/launch-on-aws-dark.svg",
           "context": "deploy-button",
-          "sha256": "cd50093080353c8e8ee79660701752cd9e18b9cf007eba8a1e79a54ab16954d6"
+          "sha256": "adcb472c23ff9b5be8bdc290d3e76c9879013685a4616acc297a9f94622a703e"
         }
       ],
       "source": {
-        "description": "Kaeso's own monochrome button with the words 'Launch on AWS' and an Octicon (MIT, GitHub Inc.); it shows no logo of Amazon Web Services.",
+        "description": "Kaeso's own monochrome button with the words 'Launch on AWS' and one of Kaeso's own icons; it shows no logo of Amazon Web Services.",
         "retrieved": "2026-12-10"
       },
       "modifications": [],
@@ -334,7 +334,7 @@
       "copyright": {
         "status": "own-work",
         "originality": "not-applicable",
-        "basis": "Kaeso's own drawing; the glyph is an Octicon under MIT, credited in NOTICE.md."
+        "basis": "Kaeso's own drawing, its icon included."
       },
       "contract": {
         "status": "no-restriction-found",
@@ -366,16 +366,16 @@
         {
           "file": ".github/assets/badges/deploy-to-azure-light.svg",
           "context": "deploy-button",
-          "sha256": "0951fc769af1a1de4b8c3b658315e17614a36bb73f60b860cf2fe5a5c9cfcef5"
+          "sha256": "a3958faee62665b25dc4096eba8178b8b9f36fe3c29383cedd32107d2eec35b9"
         },
         {
           "file": ".github/assets/badges/deploy-to-azure-dark.svg",
           "context": "deploy-button",
-          "sha256": "0f0c974d9f014eb6cf92dd62fdf60bc76b95f37479f775ef50048b5331368b7b"
+          "sha256": "184e79ed4f750944d0cde1b8831e517edb116a4e6ef1964055d5d025a8144e01"
         }
       ],
       "source": {
-        "description": "Kaeso's own monochrome button with the words 'Deploy to Azure' and an Octicon (MIT, GitHub Inc.); it shows no logo of Microsoft.",
+        "description": "Kaeso's own monochrome button with the words 'Deploy to Azure' and one of Kaeso's own icons; it shows no logo of Microsoft.",
         "retrieved": "2026-12-10"
       },
       "modifications": [],
@@ -386,7 +386,7 @@
       "copyright": {
         "status": "own-work",
         "originality": "not-applicable",
-        "basis": "Kaeso's own drawing; the glyph is an Octicon under MIT, credited in NOTICE.md."
+        "basis": "Kaeso's own drawing, its icon included."
       },
       "contract": {
         "status": "no-restriction-found",
@@ -418,16 +418,16 @@
         {
           "file": ".github/assets/badges/open-in-cloud-shell-light.svg",
           "context": "deploy-button",
-          "sha256": "d7522e2c96e4a5db7f3071d837c120730960d30a966c648dc2b25c734df469fa"
+          "sha256": "d81f8005d298e14274a1df87718e924416defd4e2bcd95545b855be689998bdf"
         },
         {
           "file": ".github/assets/badges/open-in-cloud-shell-dark.svg",
           "context": "deploy-button",
-          "sha256": "b0fdb4c0d399c6aa708d98c7f0f96d17e4a8b39aafaf953c64da93536d6a6fab"
+          "sha256": "8b15cd1085b1537dd4dc0318a716703b20e3e7fe3b585f516e60f16bb63797f6"
         }
       ],
       "source": {
-        "description": "Kaeso's own monochrome button with the words 'Open in Cloud Shell' and an Octicon (MIT, GitHub Inc.); it shows no logo of Google.",
+        "description": "Kaeso's own monochrome button with the words 'Open in Cloud Shell' and one of Kaeso's own icons; it shows no logo of Google.",
         "retrieved": "2026-12-10"
       },
       "modifications": [],
@@ -438,7 +438,7 @@
       "copyright": {
         "status": "own-work",
         "originality": "not-applicable",
-        "basis": "Kaeso's own drawing; the glyph is an Octicon under MIT, credited in NOTICE.md."
+        "basis": "Kaeso's own drawing, its icon included."
       },
       "contract": {
         "status": "no-restriction-found",
@@ -470,16 +470,16 @@
         {
           "file": ".github/assets/badges/deploy-to-digitalocean-light.svg",
           "context": "deploy-button",
-          "sha256": "71395ddfc3befb1f28ab6700b730eeaf73380e74a89a05ddd7e7dd87033866cd"
+          "sha256": "88608fd1751917a3f155c350e805b3f934fd2b5b74374257dd77ea883e349b1e"
         },
         {
           "file": ".github/assets/badges/deploy-to-digitalocean-dark.svg",
           "context": "deploy-button",
-          "sha256": "7a1a40b3bed85a5036409b660d2701c4ad64e2478c6301ce6fec2273c4fde618"
+          "sha256": "5003d46c4d739217c516473125fc07b521ae4b654eafd970055e195299b35c58"
         }
       ],
       "source": {
-        "description": "Kaeso's own monochrome button with the words 'Deploy to DigitalOcean' and an Octicon (MIT, GitHub Inc.); it shows no logo of DigitalOcean.",
+        "description": "Kaeso's own monochrome button with the words 'Deploy to DigitalOcean' and one of Kaeso's own icons; it shows no logo of DigitalOcean.",
         "retrieved": "2026-12-10"
       },
       "modifications": [],
@@ -490,7 +490,7 @@
       "copyright": {
         "status": "own-work",
         "originality": "not-applicable",
-        "basis": "Kaeso's own drawing; the glyph is an Octicon under MIT, credited in NOTICE.md."
+        "basis": "Kaeso's own drawing, its icon included."
       },
       "contract": {
         "status": "no-restriction-found",
@@ -522,16 +522,16 @@
         {
           "file": ".github/assets/badges/install-on-kubernetes-light.svg",
           "context": "deploy-button",
-          "sha256": "dfce6e40a3db775f1c009a80a38d5328b7bb452695aaa6d6d88849c57114503c"
+          "sha256": "5a773584c6ccdc2919cdc23fad3d53608aaf6640ed49a17c5b123b0c637af2a9"
         },
         {
           "file": ".github/assets/badges/install-on-kubernetes-dark.svg",
           "context": "deploy-button",
-          "sha256": "02b1dea47b5f93f3424c2bcce0842a7d1c6868625bceea4c654f2da565f08e0d"
+          "sha256": "5b7f7573c87b06c2a0899ea1b6cc525959e53d17a3f40d8661160bfe6fc49d79"
         }
       ],
       "source": {
-        "description": "Kaeso's own monochrome button with the words 'Install on Kubernetes' and an Octicon (MIT, GitHub Inc.); it shows no logo of The Linux Foundation.",
+        "description": "Kaeso's own monochrome button with the words 'Install on Kubernetes' and one of Kaeso's own icons; it shows no logo of The Linux Foundation.",
         "retrieved": "2026-12-10"
       },
       "modifications": [],
@@ -542,7 +542,7 @@
       "copyright": {
         "status": "own-work",
         "originality": "not-applicable",
-        "basis": "Kaeso's own drawing; the glyph is an Octicon under MIT, credited in NOTICE.md."
+        "basis": "Kaeso's own drawing, its icon included."
       },
       "contract": {
         "status": "no-restriction-found",
@@ -574,16 +574,16 @@
         {
           "file": ".github/assets/badges/deploy-to-render-light.svg",
           "context": "deploy-button",
-          "sha256": "4805f4d31acb37f9737a06639466cd7d56125e2d5c08875d878488b72b443c57"
+          "sha256": "b2a3fd73eb376167b3e54fdf9848f1107283f9f5413e04bf7e9668fca823c801"
         },
         {
           "file": ".github/assets/badges/deploy-to-render-dark.svg",
           "context": "deploy-button",
-          "sha256": "999b1ab78641d352f16a2b492b59aa5a0f28e39a63859b94423e270dc093ea44"
+          "sha256": "4782bdf4094d7303d2497948898362ecde00b8b514f480479580a8d81488eb19"
         }
       ],
       "source": {
-        "description": "Kaeso's own monochrome button with the words 'Deploy to Render' and an Octicon (MIT, GitHub Inc.); it shows no logo of Render.",
+        "description": "Kaeso's own monochrome button with the words 'Deploy to Render' and one of Kaeso's own icons; it shows no logo of Render.",
         "retrieved": "2026-12-10"
       },
       "modifications": [],
@@ -594,7 +594,7 @@
       "copyright": {
         "status": "own-work",
         "originality": "not-applicable",
-        "basis": "Kaeso's own drawing; the glyph is an Octicon under MIT, credited in NOTICE.md."
+        "basis": "Kaeso's own drawing, its icon included."
       },
       "contract": {
         "status": "no-restriction-found",
@@ -779,10 +779,10 @@
       "contexts": ["interface"],
       "uses": [
         {
-          "module": "octicon",
+          "module": "drawing",
           "key": "mark-github",
           "context": "interface",
-          "sha256": "d85af9f069e588758dd2395b50b856eb0be42417bb69af0362e8ddb23aef632e"
+          "sha256": "98c660ce20c996b7fd8136e29686af6b90f4df4285a0ac10a0defbd0be714248"
         }
       ],
       "source": {
