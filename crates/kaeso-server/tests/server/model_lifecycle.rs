@@ -7,15 +7,18 @@
 use crate::common;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use axum::http::{Method, StatusCode};
 use common::v1::{Answer, Capture, Env, call, chat};
 use kaeso_core::clock::Clock;
 use kaeso_core::kpmr;
 use kaeso_server::jobs::Ran;
-use kaeso_store::pg::limits::UsageRow;
+use kaeso_store::clickhouse::logs::{LogRow, insert_logs};
+use kaeso_store::pg::limits::{UsageRow, add_usage};
 use serde_json::{Value, json};
 use time::{Date, Duration};
+use uuid::Uuid;
 
 const LOOPBACK: (&str, &str) = ("KAESO_WEBHOOKS_ALLOWED_NETWORKS", "127.0.0.0/8");
 
@@ -179,37 +182,38 @@ async fn settings(env: &Env, body: Value) -> common::Resp {
         .await
 }
 
+fn usage(env: &Env, model: &str, on: Date, requests: i64) -> UsageRow {
+    UsageRow {
+        day: on,
+        quarter: None,
+        org_id: common::uuid(&env.owner.org_id),
+        project_id: common::uuid(&env.project),
+        user_id: Some(common::uuid(&env.owner.user_id)),
+        service_account_id: None,
+        api_key_id: None,
+        catalogue_model_id: None,
+        model_id: model.into(),
+        provider: "openai".into(),
+        ingress_dialect: "openai_chat".into(),
+        egress_dialect: "openai_chat".into(),
+        credential_id: None,
+        source_id: None,
+        requests,
+        errors: 0,
+        input_tokens: 10,
+        output_tokens: 10,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        reasoning_tokens: 0,
+        cost: rust_decimal::Decimal::ZERO,
+        media: Default::default(),
+    }
+}
+
 async fn used(env: &Env, model: &str, on: Date, requests: i64) {
-    kaeso_store::pg::limits::add_usage(
-        &env.app.state.pg,
-        &[UsageRow {
-            day: on,
-            quarter: None,
-            org_id: common::uuid(&env.owner.org_id),
-            project_id: common::uuid(&env.project),
-            user_id: Some(common::uuid(&env.owner.user_id)),
-            service_account_id: None,
-            api_key_id: None,
-            catalogue_model_id: None,
-            model_id: model.into(),
-            provider: "openai".into(),
-            ingress_dialect: "openai_chat".into(),
-            egress_dialect: "openai_chat".into(),
-            credential_id: None,
-            source_id: None,
-            requests,
-            errors: 0,
-            input_tokens: 10,
-            output_tokens: 10,
-            cache_read_tokens: 0,
-            cache_write_tokens: 0,
-            reasoning_tokens: 0,
-            cost: rust_decimal::Decimal::ZERO,
-            media: Default::default(),
-        }],
-    )
-    .await
-    .unwrap();
+    add_usage(&env.app.state.pg, &[usage(env, model, on, requests)])
+        .await
+        .unwrap();
 }
 
 async fn run_job(env: &Env) -> Ran {
@@ -554,6 +558,277 @@ async fn the_deprecations_view_names_aliases_route_steps_and_callers_and_a_move_
         "{:?}",
         audit.body
     );
+}
+
+async fn retiring(env: &Env) -> Value {
+    let path = format!("{}/deprecations", base(env));
+    let r = env.app.get(&path, &env.owner.cookie).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    r.body
+}
+
+// Models are counted together, so what one's callers sent must not reach another's.
+#[tokio::test]
+async fn each_retiring_model_has_its_own_callers_days_and_clients() {
+    let env = env().await;
+    let clickhouse = env.app.state.clickhouse.as_ref().unwrap();
+    clickhouse.migrate(&env.app.state.pg).await.unwrap();
+    let now = today(&env);
+    let ago = |days| now - Duration::days(days);
+    let (old, new) = ("gpt-4o", "gpt-4o-mini");
+    publish(
+        &env,
+        &[
+            // Announced 80 days ago, and 5 days ago.
+            (old, now + Duration::days(10), None),
+            (new, now + Duration::days(85), None),
+        ],
+    )
+    .await;
+    let me = common::uuid(&env.owner.user_id);
+    let [key, other_key, account] = [(); 3].map(|()| Uuid::now_v7());
+    let by_key = |key: Uuid, row: UsageRow| UsageRow {
+        api_key_id: Some(key),
+        ..row
+    };
+    let by_account = |row: UsageRow| UsageRow {
+        user_id: None,
+        service_account_id: Some(account),
+        ..row
+    };
+    let rows = [
+        by_key(key, usage(&env, old, now, 3)),
+        by_key(key, by_account(usage(&env, old, ago(29), 4))),
+        by_key(other_key, usage(&env, old, ago(1), 9)),
+        // In the chart, and too long ago for the callers.
+        by_key(other_key, by_account(usage(&env, old, ago(30), 100))),
+        // Before the announcement.
+        usage(&env, old, ago(81), 1000),
+        // The Playground has no key, and a source is no key.
+        usage(&env, old, ago(2), 5),
+        UsageRow {
+            source_id: Some(Uuid::now_v7()),
+            ..usage(&env, old, ago(2), 6)
+        },
+        by_key(key, usage(&env, new, now, 20)),
+        // Announced less than 30 days ago, a model's chart still shows 30.
+        by_key(key, usage(&env, new, ago(29), 1)),
+        by_key(key, usage(&env, new, ago(30), 50)),
+        // The same model of another provider, and another model.
+        UsageRow {
+            provider: "openrouter".into(),
+            ..usage(&env, old, now, 7000)
+        },
+        usage(&env, "gpt-4.1", now, 7000),
+    ];
+    add_usage(&env.app.state.pg, &rows).await.unwrap();
+
+    let at = env.app.clock.now() - Duration::days(1);
+    let called = |provider: &str, model: &str, agent: &str| LogRow {
+        provider: provider.into(),
+        resolved_model: model.into(),
+        user_agent: agent.into(),
+        ..crate::logs::row(
+            common::uuid(&env.owner.org_id),
+            common::uuid(&env.project),
+            at,
+            1,
+        )
+        .0
+    };
+    let mut calls = vec![
+        called("openai", old, "claude-cli/2.1.31 (external, cli)"),
+        called("openai", old, "claude-cli/2.0.0 (external, cli)"),
+        called("openai", old, "curl/8.7.1"),
+        called("openai", old, ""),
+        called("openai", new, "curl/8.7.1"),
+        called("openrouter", old, "codex_exec/0.179.0"),
+        called("openai", "gpt-4.1", "codex_exec/0.179.0"),
+    ];
+    calls.push(LogRow {
+        started_at: at - Duration::days(30),
+        ..called("openai", old, "codex_exec/0.179.0")
+    });
+    insert_logs(clickhouse, &calls).await.unwrap();
+
+    let body = retiring(&env).await;
+    let models: Vec<&str> = body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["model_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(models, [old, new], "soonest shutdown first");
+    let count = |id: String, requests: i64| json!({ "id": id, "requests": requests });
+    let on = |days: i64, requests: i64| json!({ "day": day(ago(days)), "requests": requests });
+    let key_id = |id| kaeso_core::id::ApiKeyId::from_uuid(id).to_string();
+    let user = kaeso_core::id::UserId::from_uuid(me).to_string();
+    let account = kaeso_core::id::ServiceAccountId::from_uuid(account).to_string();
+    assert_eq!(
+        body["data"][0]["usage"],
+        json!({
+            "requests": 27,
+            "keys": [count(key_id(other_key), 9), count(key_id(key), 7)],
+            "members": [count(user.clone(), 23)],
+            "service_accounts": [count(account, 4)],
+            "clients": [count("claude-code".into(), 2), count("curl".into(), 1)],
+            "daily": [on(30, 100), on(29, 4), on(2, 11), on(1, 9), on(0, 3)],
+        })
+    );
+    assert_eq!(
+        body["data"][1]["usage"],
+        json!({
+            "requests": 21,
+            "keys": [count(key_id(key), 21)],
+            "members": [count(user, 21)],
+            "service_accounts": [],
+            "clients": [count("curl".into(), 1)],
+            "daily": [on(29, 1), on(0, 20)],
+        })
+    );
+}
+
+// Counts the statements sqlx sends from this thread, which is where a test's requests run.
+#[derive(Clone, Default)]
+struct Statements(Arc<AtomicUsize>);
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Statements {
+    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        if event.metadata().target() == "sqlx::query" {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+}
+
+// Passes everything through to ClickHouse and counts the reads of the request log.
+async fn count_log_reads(
+    listener: tokio::net::TcpListener,
+    upstream: String,
+    reads: Arc<AtomicUsize>,
+) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    while let Ok((client, _)) = listener.accept().await {
+        let (upstream, reads) = (upstream.clone(), reads.clone());
+        tokio::spawn(async move {
+            let server = tokio::net::TcpStream::connect(&upstream).await.unwrap();
+            let (mut from_client, mut to_client) = client.into_split();
+            let (mut from_server, mut to_server) = server.into_split();
+            let back =
+                tokio::spawn(
+                    async move { tokio::io::copy(&mut from_server, &mut to_client).await },
+                );
+            let mut buf = vec![0u8; 256 * 1024];
+            while let Ok(n @ 1..) = from_client.read(&mut buf).await {
+                let read = b"FROM request_log WHERE";
+                let found = buf[..n].windows(read.len()).filter(|w| w == read).count();
+                reads.fetch_add(found, Ordering::SeqCst);
+                if to_server.write_all(&buf[..n]).await.is_err() {
+                    break;
+                }
+            }
+            back.abort();
+        });
+    }
+}
+
+#[tokio::test]
+async fn more_retiring_models_or_projects_take_no_more_queries() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut url = url::Url::parse(&kaeso_testkit::services::clickhouse_url()).unwrap();
+    let upstream = format!(
+        "{}:{}",
+        url.host_str().unwrap(),
+        url.port_or_known_default().unwrap()
+    );
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(proxy.local_addr().unwrap().port()))
+        .unwrap();
+    let reads = Arc::new(AtomicUsize::new(0));
+    let counting = tokio::spawn(count_log_reads(proxy, upstream, reads.clone()));
+    let extra = [LOOPBACK, ("KAESO_CLICKHOUSE_URL", url.as_str())];
+    let env = common::v1::env(Some(Arc::new(Capture::default())), Some(&extra)).await;
+    let clickhouse = env.app.state.clickhouse.as_ref().unwrap();
+    clickhouse.migrate(&env.app.state.pg).await.unwrap();
+    let statements = Statements::default();
+    let _counted =
+        tracing::subscriber::set_default(tracing_subscriber::registry().with(statements.clone()));
+    let of_org = format!("/orgs/{}/deprecations", env.owner.org_id);
+    let of_project = format!("{}/deprecations", base(&env));
+    // The rows, the statements to PostgreSQL and the reads of the request log, once what the
+    // first request looked up is remembered.
+    let asked = async |path: &str| {
+        env.app.get(path, &env.owner.cookie).await;
+        statements.0.store(0, Ordering::SeqCst);
+        reads.store(0, Ordering::SeqCst);
+        let r = env.app.get(path, &env.owner.cookie).await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+        (
+            r.body["data"].as_array().unwrap().len(),
+            statements.0.load(Ordering::SeqCst),
+            reads.load(Ordering::SeqCst),
+        )
+    };
+
+    let soon = today(&env) + Duration::days(20);
+    let more = [
+        "gpt-4o",
+        "gpt-4o-mini",
+        "gpt-4.1",
+        "gpt-4.1-mini",
+        "gpt-4.1-nano",
+    ];
+    publish(&env, &[("gpt-4o", soon, None)]).await;
+    // The built-in catalogue may retire another of the project's models.
+    let (few, statements_for_few, reads_for_few) = asked(&of_project).await;
+    assert_eq!(reads_for_few, 1);
+    assert!(statements_for_few > 0, "statements are counted");
+    let (projects, one_project, _) = asked(&of_org).await;
+    assert_eq!(projects, 1);
+
+    let retiring: Vec<_> = more.iter().map(|m| (*m, soon, None)).collect();
+    publish(&env, &retiring).await;
+    let had = env
+        .app
+        .get(&format!("{}/models", base(&env)), &env.owner.cookie)
+        .await;
+    for model in more {
+        let listed = had.body["data"].as_array().unwrap();
+        if !listed.iter().any(|m| m["model_id"] == model) {
+            add_model(&env, model).await;
+        }
+    }
+    let (many, statements_for_many, reads_for_many) = asked(&of_project).await;
+    assert!(many >= few + 3, "{few} became {many}");
+    assert_eq!(
+        (statements_for_many, reads_for_many),
+        (statements_for_few, 1)
+    );
+
+    for name in ["Search", "Support", "Billing"] {
+        let created = env
+            .app
+            .post(
+                &format!("/orgs/{}/projects", env.owner.org_id),
+                json!({ "name": name }),
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.body);
+        let project = created.body["id"].as_str().unwrap();
+        let added = env
+            .app
+            .post(
+                &format!("/orgs/{}/projects/{project}/models", env.owner.org_id),
+                json!({ "provider": "openai", "model_id": "gpt-4o" }),
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
+    }
+    assert_eq!(asked(&of_org).await, (4, one_project, 0));
+    counting.abort();
 }
 
 #[tokio::test]

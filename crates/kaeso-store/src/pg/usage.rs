@@ -170,6 +170,70 @@ pub async fn usage(
         .await?)
 }
 
+/// A model, and the day from which its calls are counted by day.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Counted {
+    pub provider: String,
+    pub model_id: String,
+    pub since: Date,
+}
+
+/// A model's requests of one day, key or member: one of `day`, `key`, `user` and
+/// `service_account` is set, and none of them for requests without a key or member.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelCalls {
+    pub provider: String,
+    pub model_id: String,
+    pub day: Option<Date>,
+    pub key: Option<Uuid>,
+    pub user: Option<Uuid>,
+    pub service_account: Option<Uuid>,
+    /// Since the model's own first day.
+    pub requests: i64,
+    /// Since the day all models share.
+    pub recent: i64,
+}
+
+/// The requests of a project's `models` by day, oldest first, and by key and member, in one
+/// query however many models there are. No model's `since` is later than `recent`.
+pub async fn calls_of_models(
+    db: impl PgExecutor<'_>,
+    org: Uuid,
+    project: Uuid,
+    models: &[Counted],
+    recent: Date,
+    to: Date,
+) -> Result<Vec<ModelCalls>, StoreError> {
+    let providers: Vec<String> = models.iter().map(|m| m.provider.clone()).collect();
+    let ids: Vec<String> = models.iter().map(|m| m.model_id.clone()).collect();
+    let since: Vec<Date> = models.iter().map(|m| m.since).collect();
+    let first = since.iter().min().copied().unwrap_or(recent);
+    Ok(sqlx::query_as!(
+        ModelCalls,
+        "WITH counted AS (SELECT * FROM unnest($3::text[], $4::text[], $5::date[]) AS c (provider, model_id, since)), \
+         calls AS (SELECT u.provider, u.model_id, u.day, u.user_id, u.requests, \
+         CASE WHEN u.source_id IS NULL THEN u.api_key_id END AS key_id, \
+         CASE WHEN u.user_id IS NULL THEN u.service_account_id END AS account_id \
+         FROM usage_daily u JOIN counted c ON c.provider = u.provider AND c.model_id = u.model_id AND u.day >= c.since \
+         WHERE u.org_id = $1 AND u.project_id = $2 AND u.day >= $6 AND u.day <= $7) \
+         SELECT provider AS \"provider!\", model_id AS \"model_id!\", day AS \"day?\", key_id AS \"key?\", \
+         user_id AS \"user?\", account_id AS \"service_account?\", sum(requests)::bigint AS \"requests!\", \
+         coalesce(sum(requests) FILTER (WHERE calls.day >= $8), 0)::bigint AS \"recent!\" \
+         FROM calls GROUP BY provider, model_id, GROUPING SETS ((day), (key_id), (user_id, account_id)) \
+         ORDER BY day",
+        org,
+        project,
+        &providers,
+        &ids,
+        &since,
+        first,
+        to,
+        recent,
+    )
+    .fetch_all(db)
+    .await?)
+}
+
 pub async fn costs_by_day(
     db: impl PgExecutor<'_>,
     org: Uuid,
