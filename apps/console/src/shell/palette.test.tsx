@@ -153,7 +153,7 @@ describe("the command palette", () => {
       signedIn();
       projectData();
       on("GET", KEYS, ({ query }: { query: URLSearchParams }) =>
-        query.has("search") ? found(query.get("search") ?? "") : paged([apiKey({ name: "north-web" })], "cur_2"),
+        query.has("search") ? found(query.get("search") ?? "") : query.has("after") ? paged([]) : paged([apiKey({ name: "north-web" })], "cur_2"),
       );
     };
 
