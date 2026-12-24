@@ -47,6 +47,7 @@ test("a pin that can't be read stops the check, so that none goes unseen", () =>
     ["ci.yml", "https://github.com/a/b/releases/download/v40.2.3-rc.1/b.zip"],
     ["ci.yml", "https://github.com/a/b/releases/download/b-v40.2.3/b.zip"],
     ["ci.yml", "https://github.com/a/b/releases/download/v${{ env.V }}/b.zip"],
+    ["ci.yml", "https://github.com/a/b/releases/download/${{ format('v{0}', env.V || 'a/b') }}/b.zip"],
     ["ci.yml", "https://get.helm.sh/helm-v$V-linux-amd64.tar.gz"],
     ["a.Dockerfile", "RUN cargo install cargo-chef --version 40.1 --locked"],
     [".github/workflows/ci.yml", "  tool: cargo-hack@40.6"],
@@ -57,6 +58,25 @@ test("a pin that can't be read stops the check, so that none goes unseen", () =>
     [".node-version", "lts/*\n"],
   ];
   for (const [file, text] of unreadable) assert.throws(() => pinned(file, text), /can't tell which release/, text);
+});
+
+test("a long run of what an expression repeats is read at once", () => {
+  const download = "https://github.com/a/b/releases/download/";
+  const long = [
+    ["ci.yml", (n) => download + "${{{{}}}}".repeat(n)],
+    ["ci.yml", (n) => download + "${{".repeat(n)],
+    ["ci.yml", (n) => `${download}\${{ ${"}".repeat(n)}`],
+    ["ci.yml", (n) => "https://get.helm.sh/helm-".repeat(n)],
+    [".github/workflows/ci.yml", (n) => "\n".repeat(n)],
+  ];
+  // The short run first: an expression whose time multiplies with each repetition fails there instead of never ending in the long one.
+  for (const times of [11, 50_000])
+    for (const [file, text] of long) {
+      const start = performance.now();
+      assert.deepEqual(pinned(file, text(times)), []);
+      const took = performance.now() - start;
+      assert.ok(took < 1000, `${JSON.stringify(text(1))}, ${times} times, took ${Math.round(took)} ms`);
+    }
 });
 
 test("Kaeso's own releases and tools without a version aren't pins", () => {

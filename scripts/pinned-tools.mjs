@@ -42,10 +42,10 @@ function* refsIn(file, text) {
     for (const m of all(/^ +url: https:\/\/github\.com\/([\w-]+\/[\w.-]+?)(?:\.git)?\n(?: *#.*\n)* +(.*)$/gm))
       yield { tool: m[1], ref: /^exactVersion: (\S+)$/.exec(m[2])?.[1] ?? m[2], index: m.index + m[0].lastIndexOf(m[2]) };
   }
-  for (const m of all(/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/download\/((?:\$\{\{.*?\}\}|[^/\s"'`])+)\//g))
+  for (const m of all(/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/download\/((?:\$\{\{(?:[^}\n]|\}(?!\}))*\}\}|(?!\$\{\{)[^/\s"'`])+)\//g))
     yield { tool: m[1], ref: m[2], index: m.index };
   for (const m of all(/raw\.githubusercontent\.com\/([\w.-]+\/[\w.-]+)\/(v?\d[^/\s]*)\//g)) yield { tool: m[1], ref: m[2], index: m.index };
-  for (const m of all(/get\.helm\.sh\/helm-(\S+?)-(?:linux|darwin|windows)/g)) yield { tool: "helm/helm", ref: m[1], index: m.index };
+  for (const m of all(/get\.helm\.sh\/helm-([^/\s]+?)-(?:linux|darwin|windows)/g)) yield { tool: "helm/helm", ref: m[1], index: m.index };
   for (const m of all(/dl\.k8s\.io\/release\/([^/\s"']+)\//g)) yield { tool: "kubernetes/kubernetes", ref: m[1], index: m.index };
   for (const m of all(/\bcargo install((?:[^\n\\&|;]|\\\n)*)/g)) {
     const words = m[1]
@@ -57,7 +57,7 @@ function* refsIn(file, text) {
     if (ref !== undefined) yield { tool: `crate ${crate}`, ref, index: m.index };
   }
   if (file.startsWith(".github/")) {
-    for (const m of all(/^\s*tool:\s*(.*)$/gm)) {
+    for (const m of all(/^[ \t]*tool:\s*(.*)$/gm)) {
       if (/^[|>]/.test(m[1])) yield { tool: "install-action's list", ref: m[1], index: m.index + m[0].indexOf("tool:") };
       for (const [name, ref] of m[1].split(/[\s,]+/).map((tool) => tool.split("@"))) {
         if (ref === undefined) continue;
