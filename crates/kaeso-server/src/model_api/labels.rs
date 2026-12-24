@@ -16,6 +16,7 @@ use super::hooks::{Caller, Classified, Source};
 use super::pipeline::{self, Classifying, Failure, Incoming, Stage};
 use crate::services::catalogue as service;
 use crate::services::cooldowns;
+use crate::services::guardrails::rules::LogMasks;
 use crate::state::AppState;
 use crate::telemetry::Said;
 
@@ -42,6 +43,8 @@ pub(super) struct Asking<'a> {
     /// The app sent `kaeso-log-content: off`, which holds for the decision requests too: they carry
     /// the app's text.
     pub content_off: bool,
+    /// What the log masks in the request, whose text the decision requests carry.
+    pub log_masks: LogMasks,
 }
 
 /// Asks the decision model of every `classify` step the request reaches, steps one after another
@@ -239,6 +242,7 @@ async fn ask(
         classifying: Some(Classifying {
             model,
             routed_for: asking.request_id,
+            log_masks: asking.log_masks.clone(),
         }),
     };
     let refused: Arc<Mutex<Option<Failure>>> = Arc::new(Mutex::new(None));

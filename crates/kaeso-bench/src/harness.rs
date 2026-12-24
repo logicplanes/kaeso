@@ -24,7 +24,7 @@ use crate::client::{Call, connect, read_all};
 use crate::gateway::{READY, SETUP_TOKEN};
 use crate::{Result, fail};
 
-pub(crate) const MODEL: &str = "gpt-4o";
+pub(crate) const MODEL: &str = "gpt-6-luna";
 pub(crate) const AGENT_MODEL: &str = "bench-agent";
 const DETECTORS: [&str; 6] = ["secrets", "email", "phone", "iban", "card", "ip"];
 pub(crate) const LARGE_MODEL: &str = "claude-haiku-4-5";

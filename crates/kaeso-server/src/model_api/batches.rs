@@ -869,9 +869,16 @@ async fn guard_line(
         request_bytes: bytes,
     };
     let mut runs = Vec::new();
-    let mut masks = guardrails::Masks::default();
+    // A line's own log entry has no content, and a batch's output is stored as it came.
+    let (mut masks, mut restorer) = Default::default();
     Box::pin(guardrails::check_request(
-        state, g.armed, &ctx, &mut req, &mut runs, &mut masks,
+        state,
+        g.armed,
+        &ctx,
+        &mut req,
+        &mut runs,
+        &mut masks,
+        &mut restorer,
     ))
     .await
     .map_err(|e| {

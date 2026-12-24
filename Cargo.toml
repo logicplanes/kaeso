@@ -118,6 +118,7 @@ percent-encoding = "2.3"
 thiserror = "2"
 anyhow = "1"
 
+aho-corasick = "1.1"
 regex = { version = "1.12", default-features = false, features = ["std", "perf", "unicode"] }
 # Without its default features it never fetches a schema's references from the network.
 jsonschema = { version = "0.65.0", default-features = false }

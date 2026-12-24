@@ -79,6 +79,7 @@ pub struct Parts {
     pub sink: Option<Arc<dyn crate::model_api::hooks::Sink>>,
     pub dns: Option<Arc<dyn crate::services::dns::TxtLookup>>,
     pub accounts: Option<crate::services::provider_accounts::Endpoints>,
+    pub kpmr: Option<Arc<kaeso_core::kpmr::Catalogue>>,
 }
 
 impl AppState {
@@ -125,7 +126,10 @@ impl AppState {
             caches,
             model_token_jwks: Default::default(),
             response_cache,
-            kpmr: crate::services::kpmr::Kpmr::embedded(),
+            kpmr: match p.kpmr {
+                Some(snapshot) => crate::services::kpmr::Kpmr::built_in(snapshot),
+                None => crate::services::kpmr::Kpmr::embedded(),
+            },
             exchange_rates: crate::services::exchange_rates::Rates::default(),
             upstream: kaeso_upstream::Upstream::new(
                 connect_timeout,
