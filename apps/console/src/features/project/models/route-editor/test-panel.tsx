@@ -8,7 +8,6 @@ import { api, data } from "~/api/client";
 import type { CatalogueModelView, KeyView, RouteFeature, RouteFormat, RouteStep, RouteTraceRequest, TraceRanking, TraceStep } from "~/api/generated/types";
 import { dialectLabel } from "~/format/labels";
 import { t } from "~/i18n";
-import { useGatewayErrors } from "../../logs/messages";
 import { metricsOf } from "../../playground/metrics";
 import { replyView } from "../../playground/responses";
 import { ELSE_LABEL, classifiers, freshId, fromRoute, headerProblem, traced, walk, type DraftStep, type Trace } from "./draft";
@@ -499,7 +498,6 @@ export function TestPanel({
           ? bestTitle(step)
           : stepName(step);
   const sending = mode === "send";
-  const errors = useGatewayErrors(Boolean(error));
   return (
     <FlowWorkspace.Panel
       title={t("models.route.test", "Test a request")}
@@ -587,7 +585,7 @@ export function TestPanel({
           {blocked ? (
             <Banner tone="warning">{t("models.route.needsFixes", "Fix the steps marked on the route first.")}</Banner>
           ) : error ? (
-            <Banner tone="danger">{errors?.translateMessage(error.message) ?? error.message}</Banner>
+            <Banner tone="danger">{error.message}</Banner>
           ) : (
             <Section title={t("models.route.stepsTaken", "Steps it takes")}>
               {loading && !trace ? null : (

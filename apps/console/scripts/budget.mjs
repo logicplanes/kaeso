@@ -7,18 +7,14 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // `languages` caps the same first load in German and Chinese, which adds the console's first texts, the route's own and
-// the UI library's (see .vite/catalogs.json); most of those first texts are the gateway's error messages. 1.2 kB of each
+// the UI library's (see .vite/catalogs.json); the gateway's error messages load with the first error. 1.2 kB of each
 // language's ceiling are the feedback dialog's texts and the gateway's feedback messages (1.15 kB in German, 1.2 kB in Chinese).
 export const BUDGETS = [
-  // Every gateway message has a rule in api/gateway-errors.ts, and the rules and the English error catalog load with
-  // the entry, so the sign-in page grows a little with each new message. The entry also names each route's loader.
+  // The entry names each route's loader, so the sign-in page grows a little with each route.
   // 2.1 kB of the ceiling (2.7 kB in German and Chinese) are the app for Mac's browser sign-in: the check for the app's
   // shell, the Continue in browser screen with its texts, and the link to a password instead. 0.1 kB (up to 0.35 kB in German
   // and Chinese) are the /device route's name and the gateway's two messages about a device's code, on every budget here.
   // 0.15 kB are the route of the Kaeso apps' Desktop page, its name in German and Chinese, and the bridge's check for updates.
-  // 0.4 kB in German and 0.45 kB in Chinese are the gateway's 17 messages about classify steps, route labels and their filter.
-  // 0.05 kB (0.25 kB in German and Chinese) are the gateway's messages about identity provider tokens and their entries.
-  // 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an eval's key.
   // 0.1 kB in German and Chinese covers the gateway message about agents granting tools.use, which loads with the entry.
   // 0.5 kB (0.6 kB in German and Chinese) are View as: the previewed rights in place of the session's and the client's
   // refusal of every change, with its message; they sit in the client, so every budget here carries them.
@@ -27,16 +23,9 @@ export const BUDGETS = [
   // 0.6 kB (0.7 kB in German and Chinese) are the app for Mac's tabs, as far as a browser loads them: the tab a page's title
   // reports to, the start that loads the tabs only in a window that draws them, and the library's measuring hooks, which
   // keep their numbers while a tab behind another hides its page.
-  // 0.1 kB in German and Chinese are each message rule's words around its placeholders, checked before its pattern.
   // 0.1 kB in German and Chinese is the formatters' cache, which keeps one Intl formatter per language and options.
-  // 0.15 kB in German and 0.2 kB in Chinese are the gateway's messages about what groups give, which load with the entry.
-  // 0.15 kB in German and Chinese are the gateway's messages about the request log's repository and branch filters.
-  // 0.6 kB in German and 0.5 kB in Chinese are the gateway's 16 messages about project prices and the right to change them.
-  // 0.05 kB in German are the gateway's messages about the request log's group filter.
   // 0.05 kB in German and Chinese are the Models page's address keys for its Prices tab, which the route tree loads with the entry.
-  // 0.3 kB in German and Chinese are the gateway's messages about the limits of groups.
-  // 0.05 kB in German and Chinese are the gateway's messages about the search cap and the audit log's names for its change.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 207.8, "zh-CN": 206.4 } },
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 175.25, "zh-CN": 175.4 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -53,28 +42,17 @@ export const BUDGETS = [
   // around the current page (the docs site's sidebar). 0.1 kB (0.15 kB in German and Chinese) are the route of the Kaeso
   // apps' Desktop page and its name.
   // 0.05 kB (0.1 kB in Chinese) are buttons that say to screen readers they open a new tab, as links do.
-  // 0.45 kB in German and 0.5 kB in Chinese are the gateway's messages about classify steps and route labels, as on sign-in.
-  // 0.05 kB (0.3 kB in German and Chinese) are the gateway's messages about identity provider tokens, as on sign-in,
-  // and the audit log's name for their entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool
-  // and inference access and an eval's key, as on sign-in. 0.05 kB in Chinese are the frame's page as a panel set inside
+  // 0.05 kB in Chinese are the frame's page as a panel set inside
   // it and the sidebar on the frame's ground. 1 kB (1.15 kB in German and Chinese) are View as, as on
   // sign-in, with the shell's host for its banner and the project list of the previewed member. 0.1 kB (0.15 kB in
   // Chinese) are the organization sidebar's Administration group: Members, Limits, Audit log and Settings.
-  // 0.5 kB in German and 0.4 kB in Chinese are the gateway's messages about keys created for other members, as on sign-in.
   // 1.35 kB (1.45 kB in German and Chinese) are the app for Mac's tabs as on sign-in, with AppFrame's title band for them,
   // placed before the page measures it, and the frame that renders once around every tab's page.
   // 0.1 kB (0.15 kB in German and Chinese) are the phone bar's lead: the organization's switcher, or Back to app in settings, at its
-  // left, beside the tabs' band. 0.15 kB are the formatters' cache. 0.25 kB in German and Chinese are the gateway's messages
-  // about groups and the audit log's names of group events. 0.3 kB in German and 0.25 kB in Chinese are the gateway's messages
-  // about limits of each agent session, as on sign-in, and the names of their period and kinds. 0.35 kB in Chinese (and 0.5 kB in
-  // German on the org overview, 0.4 kB in German on the project overview and 0.35 kB on sign-in) are the words of agent
-  // protection, its refusals and its audit events. 0.25 kB more are the stopped sessions' error kind, audit events and the gateway's messages about stopping them.
-  // 0.15 kB in German and Chinese are the gateway's messages about what groups give, as on sign-in.
-  // 0.1 kB in German and 0.05 kB in Chinese are the gateway's messages about the request log's repository and branch filters, as on sign-in.
-  // 0.65 kB in German and 0.5 kB in Chinese are the gateway's messages about project prices, as on sign-in.
+  // left, beside the tabs' band. 0.15 kB are the formatters' cache. The rest are the names of group events,
+  // of the limits of each agent session, of agent protection and its stopped sessions, and of their audit events.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, so the next small change to the entry doesn't trip it.
-  // 0.05 kB in German and Chinese are the gateway's messages about the search cap, as on sign-in.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
@@ -84,10 +62,7 @@ export const BUDGETS = [
     // is room, which it left at 34 B. 0.15 kB are the words of group limits in the shared labels (a group's limit, each
     // member's), and room.
     ceiling: 225.3,
-    // 0.1 kB more in Chinese is room for the gateway's messages about what groups give, which left 40 B here.
-    // 0.05 kB in German are the gateway's messages about the request log's group filter, as on sign-in.
-    // 0.3 kB in German and Chinese are the gateway's messages about the limits of groups, as on sign-in.
-    languages: { de: 286.65, "zh-CN": 285.4 },
+    languages: { de: 254.3, "zh-CN": 254.45 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -99,28 +74,16 @@ export const BUDGETS = [
   // 0.05 kB (in English and Chinese) are the sidebar's scroll lines moving from its root to the bands on either side of
   // its list, which remember the band they marked, so the line under the top sits under the search, not on it. 0.1 kB
   // (0.15 kB in German and Chinese) are the Desktop page's route and name, as on the project overview. 0.05 kB in
-  // Chinese are buttons that say to screen readers they open a new tab, as links do. 0.05 kB (0.45 kB in German, 0.5 kB in
-  // Chinese) are the gateway's messages about classify steps and route labels, as on sign-in. 0.05 kB (0.3 kB in German and
-  // Chinese) are the gateway's messages about identity provider tokens, as on sign-in, and the audit log's name for their
-  // entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an
-  // eval's key, as on sign-in. 0.05 kB in German and Chinese are the frame's page as a panel, as on the project overview. 1 kB (1.15 kB in German and 1.2 kB in Chinese)
+  // Chinese are buttons that say to screen readers they open a new tab, as links do. 0.05 kB in German and Chinese are the frame's page as a panel, as on the project overview. 1 kB (1.15 kB in German and 1.2 kB in Chinese)
   // are View as and 0.1 kB (0.15 kB in German) the Administration group, as on the project overview.
-  // 0.5 kB in German and 0.4 kB in Chinese are the gateway's messages about keys created for other members, as on sign-in.
   // 1.35 kB (1.45 kB in German and Chinese) are the app for Mac's tabs, their title band and the frame, as on the project overview.
-  // 0.1 kB are the phone bar's lead and 0.15 kB the formatters' cache, as on the project overview. 0.25 kB in German and
-  // 0.35 kB in Chinese are the gateway's messages about groups, what they give, and the audit log's names of group events.
-  // 0.15 kB more in German are the gateway's messages about what groups give, as on sign-in. 0.1 kB in German and 0.05 kB in
-  // Chinese are the gateway's messages about the request log's repository and branch filters, as on the project overview.
-  // 0.65 kB in German and 0.5 kB in Chinese are the gateway's messages about project prices, as on sign-in.
-  // 0.15 kB more in Chinese are the gateway's messages about what groups give, which outgrew the ceiling by 13 B, and room.
+  // 0.1 kB are the phone bar's lead and 0.15 kB the formatters' cache, as on the project overview.
   // 0.05 kB (and 0.05 kB more in German and Chinese) are the request log's group filter in its route's search and the
   // gateway's messages about it, as on the project overview; 0.1 kB more is room, which it left at 45 B.
-  // 0.3 kB in German and Chinese are the gateway's messages about the limits of groups, as on sign-in.
   // 0.1 kB are the words of group limits in the shared labels, as on the project overview.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
-  // 0.05 kB in German and Chinese are the gateway's messages about the search cap, as on sign-in.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227, languages: { de: 288.25, "zh-CN": 287 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227, languages: { de: 255.85, "zh-CN": 256 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
