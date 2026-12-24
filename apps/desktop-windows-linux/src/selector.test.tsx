@@ -58,6 +58,17 @@ describe("the first start", () => {
 });
 
 describe("an address that can't be added as typed", () => {
+  it("can be corrected where it stands: the field keeps the focus and every key as the notice comes and goes", async () => {
+    show({}, { checkAddress: async (text) => ({ status: "problem", url: `https://${text}`, address: text, problem: { kind: "unreachable" } }) });
+    const field = screen.getByRole("textbox", { name: "Address of your Kaeso install" });
+    await userEvent.type(field, "kaeso.example.org{Enter}");
+    expect(await screen.findByText("Can’t reach this address. Check the address, or add it anyway.")).toBeInTheDocument();
+    expect(field).toHaveFocus();
+    await userEvent.keyboard("{Backspace}{Backspace}{Backspace}com");
+    expect(field).toHaveValue("kaeso.example.com");
+    expect(field).toHaveFocus();
+  });
+
   it.each([
     ["empty", "Enter a web address, such as kaeso.example.com."],
     ["insecure", "Addresses on the internet need https://."],
