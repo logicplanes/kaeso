@@ -78,7 +78,7 @@ order: 3
 6. 打开邮件中的设置链接，创建第一个用户。
 7. 要使用自己的域名，在规范的 `domains` 下加入该域名并设 `type: PRIMARY`，用 `doctl apps update` 应用规范，再按应用 **Networking** 标签页的提示设置 DNS 记录。
 
-开发用数据库费用很低，但不保留备份。生产环境请创建托管 PostgreSQL 集群，并通过 `production: true` 和它的 `cluster_name` 让 `kaeso-postgres` 指向它（[备份和主密钥](../backups.md)）。
+开发用数据库费用很低，但不保留备份。生产环境请创建托管 PostgreSQL 集群，并通过 `production: true` 和它的 `cluster_name` 让 `kaeso-postgres` 指向它（[备份和主密钥](../backups.md)）。该应用把网关的连接池保持在 8 个连接，因为最小的集群只接受 22 个连接，而后台作业最多需要 11 个；使用更大的集群时，请调高 `KAESO_POSTGRES_POOL_SIZE`。
 
 ## 更新和回滚
 

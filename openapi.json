@@ -64914,6 +64914,54 @@
           }
         }
       },
+      "SettingProblem": {
+        "type": "string",
+        "description": "Why a setting is likely a mistake.",
+        "enum": [
+          "proxy_not_trusted",
+          "every_proxy_trusted",
+          "every_network_allowed",
+          "valkey_evicts_keys",
+          "too_few_postgres_connections",
+          "sender_is_localhost",
+          "smtp_password_without_tls",
+          "sign_in_links_not_sent"
+        ]
+      },
+      "SettingToCheck": {
+        "type": "object",
+        "description": "A setting that is likely a mistake.",
+        "required": [
+          "problem",
+          "setting"
+        ],
+        "properties": {
+          "found": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the gateway found: an address, a network, a host, Valkey's eviction policy or a number of connections."
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The most PostgreSQL takes, for `too_few_postgres_connections`."
+          },
+          "problem": {
+            "$ref": "#/components/schemas/SettingProblem",
+            "description": "What is likely wrong."
+          },
+          "setting": {
+            "type": "string",
+            "description": "The environment variable of the setting.",
+            "example": "KAESO_TRUSTED_PROXIES"
+          }
+        }
+      },
       "SettingsUpdate": {
         "type": "object",
         "description": "Changes to the instance settings.",
@@ -66853,7 +66901,8 @@
           "clickhouse",
           "storage",
           "log_buffer",
-          "model_data"
+          "model_data",
+          "settings_to_check"
         ],
         "properties": {
           "clickhouse": {
@@ -66871,6 +66920,13 @@
           "postgres": {
             "type": "string",
             "description": "`ok` or `down`."
+          },
+          "settings_to_check": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingToCheck"
+            },
+            "description": "Settings of the gateway or its stores that are likely a mistake."
           },
           "status": {
             "type": "string",

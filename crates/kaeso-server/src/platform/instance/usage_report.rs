@@ -55,7 +55,7 @@ async fn view(state: &AppState) -> ApiResult<UsageReportView> {
         enabled: service::decided(&row) && row.enabled,
         config: state.config.usage_report,
         stopped_by: service::stopped_by(&state.config).map(service::StoppedBy::as_str),
-        destination: service::destination(&state.config).map(|u| u.to_string()),
+        destination: service::destination(&state.config).map(|u| crate::telemetry::shown(&u)),
         next: service::report(state).await?,
         next_at: sending.then(|| service::due_at(&row, state.clock.now())),
         last_sent_at: row.last_sent_at,
