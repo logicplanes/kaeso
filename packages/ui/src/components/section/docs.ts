@@ -19,7 +19,8 @@ export const docs = {
       children: "The section's content.",
       description: "One sentence under the heading.",
       rule: "The 1px rule under the heading. Turn it off above content that draws its own frame, such as a Dashboard.",
-      spacing: "The space above the section: the default, or none.",
+      spacing:
+        "The space above the section: the default, or none. `settings` is a section of `AppFrame.Settings`: where the page is wide enough, its heading and actions stand in a 240px column beside its rows, without the rule.",
       title: "The section's heading.",
     },
   },

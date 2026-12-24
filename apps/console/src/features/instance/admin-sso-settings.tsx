@@ -44,7 +44,7 @@ export function AdminSsoSettings({ settings }: { settings: SettingsView }) {
           title={t("instance.adminSso.label", "Single sign-on for instance admins")}
           description={description}
           control={
-            <div className="w-240">
+            <div className="w-full sm:w-240">
               <Select
                 aria-label={t("instance.adminSso.label", "Single sign-on for instance admins")}
                 size="sm"

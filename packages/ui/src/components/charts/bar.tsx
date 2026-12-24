@@ -54,6 +54,7 @@ export interface BarChartProps extends ChartState {
   height?: number | undefined;
   formatValue?: ((v: number) => string) | undefined;
   highlight?: number | undefined;
+  /** The words under the bars where they differ from the categories; an empty one leaves its bar without. */
   axisLabels?: string[] | undefined;
   dates?: readonly AxisDate[] | undefined;
   shares?: boolean | undefined;

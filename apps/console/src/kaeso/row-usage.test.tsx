@@ -72,6 +72,17 @@ describe("what a key or a model did", () => {
     expect(screen.queryByText("$4.32")).not.toBeInTheDocument();
   });
 
+  it("leaves a narrow window's place to a model's release when the cost can't load", async () => {
+    windowOf(1024);
+    signedIn();
+    projectData();
+    modelsApi({ models: [catalogueModel()] });
+    on("GET", USAGE, () => apiError(503, "unavailable", "No usage."));
+    await renderApp(projectPath("models"));
+    expect(await screen.findByText("Sep 2025")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /Cost, 30 d/ })).not.toBeInTheDocument();
+  });
+
   it("gives a model's cost the place of its release in a narrow window, unless the list is sorted by release", async () => {
     windowOf(1024);
     signedIn();
@@ -207,5 +218,16 @@ describe("what a key or a model did", () => {
     await renderApp(projectPath("keys"));
     expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
     expect(screen.queryByText(/in 30 days/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the other columns under their headings with dashes when usage can't load in a wide window", async () => {
+    windowOf(1440);
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", USAGE, apiError(400, "invalid_request", "No usage."));
+    await renderApp(projectPath("keys"));
+    const row = await screen.findByRole("gridcell", { name: /checkout-web/ });
+    await waitFor(() => expect(row).toHaveTextContent("Ada Okafor——"));
+    expect(row).not.toHaveTextContent("$0.00");
   });
 });

@@ -14,6 +14,8 @@ import {
   Input,
   KeyValue,
   Link,
+  List,
+  Pagination,
   Section,
   Sheet,
   Skeleton,
@@ -21,6 +23,8 @@ import {
   Tooltip,
   col,
   icons,
+  type ListGroup,
+  type ListItemData,
 } from "@logicplanes/kaeso-ui";
 import { dateFormatter, formatDate } from "@logicplanes/kaeso-ui/format";
 import { modelLabel } from "~/format/agent";
@@ -50,12 +54,7 @@ const ACTION_MIN = 152;
 const ACTION_MAX = 264;
 // An earlier year's event shows its date alone, so its year never needs a wider column; its sheet has the whole time.
 const eventTime = (v: string) => (yearOf(new Date(v)) === yearOf(new Date()) ? shortTime(v) : formatDate(v));
-function compactTime(v: string): string {
-  const at = new Date(v);
-  if (dayKey(at) === dayKey(new Date())) return dateFormatter({ hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...inZone() }, locale())(at);
-  const thisYear = yearOf(at) === yearOf(new Date());
-  return dateFormatter({ day: "numeric", month: "short", ...(thisYear ? {} : { year: "2-digit" }), ...inZone() }, locale())(at);
-}
+const clockTime = (v: string) => dateFormatter({ hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...inZone() }, locale())(v);
 // Sized by every label and time the columns can show, not by the rows loaded so far: the columns keep their widths while the
 // first page arrives and when Load more brings longer ones.
 const widths = new Map<Locale, { action: number; time: number }>();
@@ -138,42 +137,12 @@ export function AuditLog({
   const lang = locale();
   const phone = usePhone();
   const columns = useMemo(() => {
-    const timeHeader = t("kaeso.audit.timeIn", "Time ({zone})", { zone: zoneName(new Date()) });
-    // No room for columns on a phone: who acted, what they did, and under it when and to what.
-    if (phone)
-      return [
-        col.custom(
-          { id: "action", header: `${t("kaeso.audit.action", "Action")} · ${timeHeader}`, size: ACTION_MIN, priority: 1, grow: true },
-          (r: AuditEventView) => r.action,
-          (v: string, r) => (
-            <span className="flex min-w-0 items-center gap-8">
-              <ActorPicture actor={r.actor} partyLabel={partyLabel} />
-              <span className="flex min-w-0 flex-col">
-                <Text truncate>{auditActionLabel(v)}</Text>
-                <span className="flex min-w-0 gap-6">
-                  <Text variant="small" tone="secondary" tabular className="shrink-0">
-                    <time dateTime={r.at}>{compactTime(r.at)}</time>
-                  </Text>
-                  {!about && r.target_id && (
-                    <>
-                      <Text variant="small" tone="secondary" aria-hidden>
-                        ·
-                      </Text>
-                      <TargetCell kind={r.target_kind} id={r.target_id} name={nameOf} bare small />
-                    </>
-                  )}
-                </span>
-              </span>
-            </span>
-          ),
-        ),
-      ].map((c) => ({ ...c, enableSorting: false }));
     const { action: actionWidth, time: timeWidth } = columnWidths(lang);
     return [
       col.custom(
         {
           id: "time",
-          header: timeHeader,
+          header: t("kaeso.audit.timeIn", "Time ({zone})", { zone: zoneName(new Date()) }),
           size: timeWidth,
           priority: 1,
         },
@@ -224,7 +193,35 @@ export function AuditLog({
           ) : null,
       ),
     ].map((c) => ({ ...c, enableSorting: false }));
-  }, [lang, phone, partyLabel, targetHref, nameOf, about]);
+  }, [lang, partyLabel, targetHref, nameOf, about]);
+
+  const failed = log.isError && rows.length === 0;
+  const empty = filtered ? (
+    <Empty
+      title={t("kaeso.audit.noMatch", "No events match these filters")}
+      description={t("kaeso.audit.noMatchHint", "Remove a filter or widen the days.")}
+      actions={
+        <Button
+          onClick={() => {
+            setTarget("");
+            set({
+              actor: undefined,
+              action: undefined,
+              target: undefined,
+              from: undefined,
+              to: undefined,
+              by_agents: undefined,
+              event: undefined,
+            });
+          }}
+        >
+          {t("kaeso.audit.clearFilters", "Clear filters")}
+        </Button>
+      }
+    />
+  ) : (
+    <Empty title={t("kaeso.audit.empty", "No events yet")} description={t("kaeso.audit.emptyHint", "Every change is recorded here.")} />
+  );
 
   return (
     <>
@@ -290,49 +287,36 @@ export function AuditLog({
           disabledDays={(d) => afterToday(d)}
         />
       </FilterRow>
-      <DataTable
-        aria-label={t("kaeso.audit.title", "Audit log")}
-        data={rows}
-        columns={columns}
-        density={phone ? "comfortable" : "default"}
-        getRowId={(r) => r.id}
-        loading={log.isPending}
-        error={log.isError && rows.length === 0 ? t("kaeso.audit.loadFailed", "The audit log couldn't load") : undefined}
-        onRetry={() => void log.refetch()}
-        empty={
-          filtered ? (
-            <Empty
-              title={t("kaeso.audit.noMatch", "No events match these filters")}
-              description={t("kaeso.audit.noMatchHint", "Remove a filter or widen the days.")}
-              actions={
-                <Button
-                  onClick={() => {
-                    setTarget("");
-                    set({
-                      actor: undefined,
-                      action: undefined,
-                      target: undefined,
-                      from: undefined,
-                      to: undefined,
-                      by_agents: undefined,
-                      event: undefined,
-                    });
-                  }}
-                >
-                  {t("kaeso.audit.clearFilters", "Clear filters")}
-                </Button>
-              }
-            />
-          ) : (
-            <Empty title={t("kaeso.audit.empty", "No events yet")} description={t("kaeso.audit.emptyHint", "Every change is recorded here.")} />
-          )
-        }
-        hasMore={log.hasNextPage}
-        loadingMore={log.isFetchingNextPage}
-        onLoadMore={() => void log.fetchNextPage()}
-        onRowClick={(r) => set({ event: r.id })}
-        activeRowId={event}
-      />
+      {phone && !failed ? (
+        <>
+          <List
+            aria-label={t("kaeso.audit.title", "Audit log")}
+            density="comfortable"
+            groups={dayGroups(rows, (r) => phoneRow(r, partyLabel, about ? undefined : nameOf))}
+            onOpen={(item) => set({ event: item.id })}
+            loading={log.isPending}
+            ghost={{ leading: true }}
+            empty={empty}
+          />
+          <Pagination variant="load-more" hasMore={log.hasNextPage} loading={log.isFetchingNextPage} onLoadMore={() => void log.fetchNextPage()} />
+        </>
+      ) : (
+        <DataTable
+          aria-label={t("kaeso.audit.title", "Audit log")}
+          data={rows}
+          columns={columns}
+          getRowId={(r) => r.id}
+          loading={log.isPending}
+          error={failed ? t("kaeso.audit.loadFailed", "The audit log couldn't load") : undefined}
+          onRetry={() => void log.refetch()}
+          empty={empty}
+          hasMore={log.hasNextPage}
+          loadingMore={log.isFetchingNextPage}
+          onLoadMore={() => void log.fetchNextPage()}
+          onRowClick={(r) => set({ event: r.id })}
+          activeRowId={event}
+        />
+      )}
       <AuditEventSheet
         scope={scope}
         eventId={event}
@@ -346,6 +330,45 @@ export function AuditLog({
       />
     </>
   );
+}
+
+function dayGroups(rows: AuditEventView[], item: (r: AuditEventView) => ListItemData): ListGroup[] {
+  const groups = new Map<string, ListGroup>();
+  for (const r of rows) {
+    const day = dayKey(new Date(r.at));
+    let group = groups.get(day);
+    if (!group) {
+      const zone = groups.size === 0 && (
+        <Text variant="small" tone="tertiary">
+          {zoneName(new Date(r.at))}
+        </Text>
+      );
+      group = { id: day, title: formatDate(r.at), items: [], ...(zone ? { actions: zone } : {}) };
+      groups.set(day, group);
+    }
+    group.items.push(item(r));
+  }
+  return [...groups.values()];
+}
+
+function phoneRow(
+  r: AuditEventView,
+  partyLabel: (p: PartyRef) => PartyLabel,
+  nameOf: ((kind: string, id: string) => string | undefined) | undefined,
+): ListItemData {
+  const agent = r.actor.agent;
+  const label = partyLabel(agent ? { kind: "user", id: r.actor.id } : r.actor);
+  const target = nameOf && r.target_kind && r.target_id ? (nameOf(r.target_kind, r.target_id) ?? r.target_id) : undefined;
+  const title = auditActionLabel(r.action);
+  return {
+    id: r.id,
+    textValue: title,
+    // Many actions are too long for one line on a phone, above all in German.
+    title: <span className="whitespace-normal">{title}</span>,
+    subtitle: [actorText(r.actor, partyLabel), target].filter(Boolean).join(" · "),
+    leading: <Avatar name={label.name} src={label.avatarUrl} size={32} {...(agent ? { agent: agentName(agent) } : { decorative: true })} />,
+    date: <time dateTime={r.at}>{clockTime(r.at)}</time>,
+  };
 }
 
 function agentName(agent: NonNullable<ActorView["agent"]>): { name: string; model: string } {
@@ -366,25 +389,12 @@ function actorText(actor: ActorView, partyLabel: (p: PartyRef) => PartyLabel): s
 
 function AgentActor({ agent, label }: { agent: NonNullable<ActorView["agent"]>; label: PartyLabel }) {
   const shown = agentName(agent);
+  const text = viaAgent(partyText(label), shown);
   return (
-    <Tooltip content={viaAgent(partyText(label), shown)}>
+    <Tooltip content={text}>
       <span className="flex min-w-0 items-center gap-8">
         <Avatar name={label.name} src={label.avatarUrl} agent={shown} size={20} />
         <span className="truncate">{partyText(label)}</span>
-      </span>
-    </Tooltip>
-  );
-}
-
-// A picture that names who acted, for a row without a column for them.
-function ActorPicture({ actor, partyLabel }: { actor: ActorView; partyLabel: (p: PartyRef) => PartyLabel }) {
-  const agent = actor.agent && agentName(actor.agent);
-  const label = partyLabel(agent ? { kind: "user", id: actor.id } : actor);
-  const text = partyText(label);
-  return (
-    <Tooltip content={agent ? viaAgent(text, agent) : text}>
-      <span className="flex shrink-0">
-        <Avatar name={agent ? label.name : text} src={label.avatarUrl} {...(agent ? { agent } : {})} size={20} />
       </span>
     </Tooltip>
   );
@@ -396,22 +406,18 @@ function TargetCell({
   href,
   name,
   bare,
-  small,
 }: {
   kind?: string | null | undefined;
   id?: string | null | undefined;
   href?: ((kind: string, id: string) => string | undefined) | undefined;
   name?: ((kind: string, id: string) => string | undefined) | undefined;
   bare?: boolean | undefined;
-  small?: boolean | undefined;
 }) {
   if (!kind || !id) return <Text tone="tertiary">{t("common.none", "None")}</Text>;
   const to = href?.(kind, id);
   const named = name?.(kind, id);
   const label = named ? (
-    <Text truncate {...(small ? { variant: "small", tone: "secondary" } : {})}>
-      {named}
-    </Text>
+    <Text truncate>{named}</Text>
   ) : (
     <Text mono variant="small" tone="secondary" truncate>
       {id}

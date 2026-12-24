@@ -58,17 +58,14 @@ export const SettingsRow = forwardRef<HTMLDivElement, SettingsRowProps>(function
           <Icon icon={icon} size="md" />
         </span>
       )}
-      <span className="flex min-w-0 flex-1 basis-140 flex-col">
+      <span className="flex min-w-0 flex-1 basis-160 flex-col">
         <span id={id ? `${id}-title` : undefined} className={cn("text-body-lg font-medium", danger ? "text-danger-text" : "text-fg")}>
           {title}
         </span>
         {description && <span className="text-small text-fg-secondary text-pretty wrap-anywhere">{description}</span>}
       </span>
       {control && (
-        <span
-          data-row-control=""
-          className={cn("flex max-w-full shrink-0 items-center", !compact && "@max-settings-row:basis-full", !compact && icon && "@max-settings-row:pl-36")}
-        >
+        <span data-row-control="" className={cn("flex max-w-full shrink-0 items-center", !compact && "row-field")}>
           {control}
         </span>
       )}
