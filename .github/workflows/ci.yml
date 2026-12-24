@@ -57,6 +57,7 @@ jobs:
       deploy: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' || steps.filter.outputs.pipeline == 'true' }}
       repository: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' || steps.filter.outputs.pipeline == 'true' }}
       workflows: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      written-by-a-release: ${{ steps.filter.outputs.written-by-a-release == 'true' && steps.filter.outputs.release-workflow != 'true' }}
     steps:
       # A merge group has no list of changed files to ask for, so the filter compares its commits: with dev, not with the
       # group before it, whose own failure the queue can be set to overlook.
@@ -77,8 +78,7 @@ jobs:
               - '**/requirements.txt'
               - '**/osv-scanner.toml'
             # What the gateway, the updater and the mock provider are built from and tested with: every crate but those only the
-            # kaeso command is built from, and without the MCP view, which TypeScript build and TypeScript test check. The UI
-            # library is in that view, so most changes to the library write it anew.
+            # kaeso command is built from.
             gateway: &gateway
               - Cargo.toml
               - Cargo.lock
@@ -87,10 +87,7 @@ jobs:
               - .config/**
               - .sqlx/**
               - openapi.json
-              - crates/!(kaeso-server|kaeso-cli|kaeso-instances|kaeso-setup)/**/*
-              - crates/kaeso-server/!(assets)/**/*
-              - crates/kaeso-server/*
-              - crates/kaeso-server/assets/!(mcp-stats.html)
+              - crates/!(kaeso-cli|kaeso-instances|kaeso-setup)/**/*
               - deploy/compose.dev.yaml
               # Read by the gateway's tests.
               - deploy/compose.yaml
@@ -171,7 +168,6 @@ jobs:
               - plugins/**
               - .claude-plugin/**
               - .cursor-plugin/**
-              - crates/kaeso-server/assets/mcp-stats.html
               # scripts/product-names.test.mjs reads every Markdown file and the emails.
               - '**/*.md'
               - crates/kaeso-mail/src/templates.rs
@@ -316,6 +312,14 @@ jobs:
               - .editorconfig
               - .gitattributes
               - .gitignore
+            # Files the Release workflow writes, where pull requests would only conflict with each other. A change to how it
+            # writes them may bring them along.
+            written-by-a-release:
+              - apps/docs/lastmod.json
+              - apps/showcase/lastmod.json
+              - crates/kaeso-server/assets/mcp-stats.html
+            release-workflow:
+              - .github/workflows/release.yml
             # What CI's own jobs are made of, so a change runs all of them but those on Macs.
             pipeline:
               - .github/workflows/ci.yml
@@ -368,7 +372,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: No pull request changes a file that only a release writes
+        if: needs.changes.outputs.written-by-a-release == 'true'
+        run: |
+          echo "::error::Take apps/docs/lastmod.json, apps/showcase/lastmod.json and crates/kaeso-server/assets/mcp-stats.html from dev: only a release writes them."
+          exit 1
       - name: Comments hold no to-do notes
+        if: ${{ !cancelled() }}
         run: |
           if git grep -nIP '(//|/\*|\*|#|--|<!--)\s*(TODO|FIXME|XXX|HACK)\b' -- ':!CHANGELOG.md' ':!*.lock' ':!pnpm-lock.yaml'; then
             echo "::error::Open an issue instead of leaving a TODO, FIXME, XXX or HACK note in a comment."
@@ -1447,8 +1457,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/node
       - run: pnpm build
-      - name: The gateway ships the MCP view this checkout builds
-        run: git diff --exit-code -- crates/kaeso-server/assets/mcp-stats.html
       - run: pnpm licenses:check
       - run: pnpm release:check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

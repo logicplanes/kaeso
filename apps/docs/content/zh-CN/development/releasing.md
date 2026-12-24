@@ -70,7 +70,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 ### 打标签前的审阅
 
-每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行（[Mac 版应用](#mac-版应用)的任务在 `release-macos` 中运行，[Windows 和 Linux 版应用](#windows-和-linux-版应用)的任务在 `release-desktop` 中运行），因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志，为文档和展示站点中自上次发布以来有改动的页面[标注日期](architecture/docs-site.md#日期)，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
+每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行（[Mac 版应用](#mac-版应用)的任务在 `release-macos` 中运行，[Windows 和 Linux 版应用](#windows-和-linux-版应用)的任务在 `release-desktop` 中运行），因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志和网关内置的 [MCP 视图](#mcp-视图)，为文档和展示站点中自上次发布以来有改动的页面[标注日期](architecture/docs-site.md#日期)，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
 
 之后 **Tag** 等待您的批准，所以请先阅读摘要。如果其中有任何问题，请拒绝 **Tag**，在 `dev` 上修正原因，然后重新运行 Release。
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### 提交与证明
 
-运行从 `prod` 的提交开始。版本需要变化时，Tag 作业会在其上提交 `Release X.Y.Z`，并把这个提交标记为 `vX.Y.Z`。这个版本提交只修改 `CHANGELOG.md`、`apps/docs/lastmod.json` 和 `apps/showcase/lastmod.json` 中的页面日期，以及 `node scripts/version.mjs files` 列出的文件。提交之前，Tag 作业会检查除 `CHANGELOG.md` 和页面日期外的这些修改，与 `node scripts/version.mjs set` 在单独作业中写出的内容完全相同。
+运行从 `prod` 的提交开始。版本需要变化时，Tag 作业会在其上提交 `Release X.Y.Z`，并把这个提交标记为 `vX.Y.Z`。这个版本提交只修改 `CHANGELOG.md`、`apps/docs/lastmod.json` 和 `apps/showcase/lastmod.json` 中的页面日期、[MCP 视图](#mcp-视图)，以及 `node scripts/version.mjs files` 列出的文件。提交之前，Tag 作业会检查该视图与另一个作业构建的视图相同，并检查除 `CHANGELOG.md` 和页面日期外的其他修改，与 `node scripts/version.mjs set` 在单独作业中写出的内容完全相同。
 
 Tag 作业推送标签后，会把 `prod` 快进到版本提交；推送失败时，由您在第 5 步完成。它还会把 `claude-plugin` 快进到版本提交，失败时在摘要中给出相应命令。每个镜像、软件包和资产都从该标签构建。
 
@@ -189,6 +189,14 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 ```
 
 该命令会打印两行公钥，供写入 `release-keys.txt`。请通过拉取请求加入它们，并在下一个版本之前设置好机密；首批带有这些密钥的更新器会验证该版本。
+
+## MCP 视图
+
+`crates/kaeso-server/assets/mcp-stats.html` 是 Kaeso 的 MCP 服务器用来显示用量统计的页面，由 `apps/mcp-views` 和 UI 库构建成一份文档。网关原样内置它，因此 `cargo build` 不需要 Node.js。
+
+只有发布会写入它。对 UI 库的改动几乎都会产生不同的页面，如果每个拉取请求都带上自己的页面，它们之间就总会冲突。**Prepare** 用该发布的源代码构建这个页面，**Check the MCP view** 会独立地再构建一次。只有两者逐字节相同，**Tag** 才会继续，因此每次发布（包括预发布版本）的网关都内置由其自身源代码构建的页面。
+
+在两次发布之间，从 `dev` 构建的网关显示上一次发布的页面。CI 仍会为每个拉取请求构建并检查新页面，在 **TypeScript build** 的摘要中说明两者是否不同，并拒绝修改该文件的拉取请求。要在网关中试用您的页面，请运行 `pnpm --filter kaeso-mcp-views build` 和 `pnpm --filter kaeso-mcp-views embed`，并在提交前还原该文件。
 
 ## Mac 版应用
 
