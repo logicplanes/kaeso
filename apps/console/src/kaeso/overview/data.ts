@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useSourceNames } from "~/features/project/sources/names";
 import { useQuery, type QueryKey } from "@tanstack/react-query";
 import type { UsageRow } from "~/api/generated/types";
@@ -5,7 +6,7 @@ import { awaitingFirst } from "~/api/first-answer";
 import { limitsQuery } from "~/api/queries/limits";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
 import { catalogueQuery } from "~/api/queries/models";
-import { orgMemberByIdQuery, orgServiceAccountByIdQuery } from "~/api/queries/by-id";
+import { orgMemberByIdQuery } from "~/api/queries/by-id";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { projectServersQuery } from "~/api/queries/tools";
 import { orgUsageQuery, projectUsageQuery, timelineQuery, usageSpanQuery, type GroupBy, type TimelineStep } from "~/api/queries/usage";
@@ -19,6 +20,7 @@ import { useOrgMoney } from "~/kaeso/org-money";
 import { useProviders } from "~/kaeso/providers";
 import { byBucket, totals } from "~/kaeso/usage-panels";
 import { keyLabel, serviceAccountName, useKeysById, usePartyLabel } from "~/features/project/keys/party";
+import { useOrgServiceAccounts } from "~/features/org/party";
 import { useById } from "~/kaeso/by-id";
 import { partyText } from "~/kaeso/party";
 import { forecast, forecastFrom, type Dimension } from "./metrics";
@@ -117,8 +119,11 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const keys = useKeysById(org, project ?? "", !!project);
   const sources = useSourceNames(org, project ?? "");
   const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !project });
-  const orgMembers = useById((id) => orgMemberByIdQuery(org, id), !project && orgRights.has("members.view"));
-  const accounts = useById((id) => orgServiceAccountByIdQuery(org, id), !project);
+  const orgMembers = useById(
+    useCallback((id: string) => orgMemberByIdQuery(org, id), [org]),
+    !project && orgRights.has("members.view"),
+  );
+  const accounts = useOrgServiceAccounts(org, !project);
   const limits = useQuery({ ...limitsQuery(org, project ?? "", { level: "project" }), enabled: !!project && can("limits.view") });
   const showErrors = !!project && logsOn && can("logs.metadata.view");
   const providers = useProviders(org);
@@ -149,7 +154,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     }
     if (id === session.user.id) return { name: t("orgHome.nameYou", "{name} (you)", { name: session.user.name }) };
     const m = orgMembers.find(id);
-    return { name: m ? m.user.name : t("orgHome.formerMember", "Former member"), waits: m === undefined };
+    const unknown = orgMembers.failed(id) ? t("orgHome.member", "Member") : t("orgHome.formerMember", "Former member");
+    return { name: m ? m.user.name : unknown, waits: m === undefined };
   };
   const projectOf = (id: string) => projects.data?.find((p) => p.id === id);
 

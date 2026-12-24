@@ -35,7 +35,7 @@ import { isApiError } from "~/api/errors";
 import type { LogClientSessionView, LogEntryView, RouteLabelView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
 import type { SearchPatch } from "~/search";
-import { projectMemberByIdQuery, serviceAccountByIdQuery } from "~/api/queries/by-id";
+import { keyByIdQuery, projectMemberByIdQuery, serviceAccountByIdQuery } from "~/api/queries/by-id";
 import { useModelApiOrigin } from "~/auth/addresses";
 import { dialectLabel, errorKindLabel } from "~/format/labels";
 import { useProviders } from "~/kaeso/providers";
@@ -492,13 +492,14 @@ function Filtered({ children, label, onFilter }: { children: ReactNode; label: s
 
 // Where the inspector's values open: a model's sheet, an alias's route editor, a key's or a
 // sender's sheet. Nothing for a target that is gone or that the person may not open.
-function useTargets(org: string, project: string, e: LogEntryView, keyName: (id: string) => string) {
+function useTargets(org: string, project: string, e: LogEntryView) {
   const rights = useProjectRights(org, project);
   const catalogue = useQuery({ ...catalogueQuery(org, project), enabled: rights.has("models.view") });
   const aliases = useQuery({ ...aliasesQuery(org, project), enabled: !!e.alias && rights.has("models.view") });
   const user = e.principal_kind !== "service_account";
   const member = useQuery({ ...projectMemberByIdQuery(org, project, e.principal_id), enabled: user && rights.has("project.members.view") });
   const account = useQuery({ ...serviceAccountByIdQuery(org, project, e.principal_id), enabled: !user && rights.has("service_accounts.view") });
+  const key = useQuery({ ...keyByIdQuery(org, project, e.key_id ?? ""), enabled: !!e.key_id && rights.has("keys.all.view") });
   const base = `/orgs/${org}/projects/${project}`;
   const model = catalogue.data?.find((m) => m.provider === e.provider && m.model_id === e.model);
   const alias = aliases.data?.find((a) => a.name === e.alias);
@@ -506,8 +507,7 @@ function useTargets(org: string, project: string, e: LogEntryView, keyName: (id:
   return {
     model: model && `${base}/models?model=${model.id}`,
     alias: alias && `${base}/models/aliases/${alias.id}`,
-    // The keys the log page lists, archived ones included, are the ones the person may open.
-    key: e.key_id && keyName(e.key_id) !== e.key_id ? `${base}/keys?key=${e.key_id}` : undefined,
+    key: key.data?.item ? `${base}/keys?key=${e.key_id}` : undefined,
     sender: sender ? (user ? `${base}/members?member=${e.principal_id}` : `${base}/service-accounts?account=${e.principal_id}`) : undefined,
     source: e.source_id && rights.has("sources.view") ? `${base}/sources?source=${e.source_id}` : undefined,
     prompt: e.prompt && rights.has("prompts.view") ? `${base}/prompts?prompt=${e.prompt.id}` : undefined,
@@ -554,7 +554,7 @@ function Overview({
 }) {
   const partyName = usePartyName(org, project);
   const modelName = useModelName(org, project);
-  const targets = useTargets(org, project, e, keyName);
+  const targets = useTargets(org, project, e);
   const sources = useSourceNames(org, project);
   const groupNames = useGroupNames(org);
   const only = (filter: InspectorFilter) => () => onFilter(filter);

@@ -404,6 +404,7 @@ const messages = (): Rule[] => [
   rule("errors.fieldNoNul", (v) => t("errors.fieldNoNul", "`{name}` must be text without a NUL character.", v)),
   rule("errors.fieldDate", (v) => t("errors.fieldDate", "`{name}` must be a date, YYYY-MM-DD.", v)),
   rule("errors.fieldFormat", (v) => t("errors.fieldFormat", "`{name}` must be a format, such as `openai_responses`.", v)),
+  rule("errors.ids", (v) => t("errors.ids", "`{param}` must be 1 to 100 ids starting with `{prefix}`, separated by commas.", v)),
   rule("errors.fieldLength100", (v) => t("errors.fieldLength100", "`{name}` must be 1 to 100 characters.", v)),
   rule("errors.fieldPositive", (v) => t("errors.fieldPositive", "`{name}` must be positive.", v)),
   rule("errors.limitParamRange", (v) => t("errors.limitParamRange", "`limit` must be between 1 and {max}.", v)),

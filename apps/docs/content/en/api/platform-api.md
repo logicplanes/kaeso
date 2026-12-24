@@ -135,7 +135,7 @@ A list takes `limit`, from 1 to 100 with a default of 20, and `after`, the `next
 
 `next_cursor` is `null` on the last page.
 
-To name what usage, logs and audit events give by id, ask for just those: a project's `keys`, `members` and `service-accounts` and an organization's `members` take `ids`, 1 to 100 ids separated by commas, and answer them on one page. `GET orgs/{org}/service-accounts?ids=…` finds service accounts in any project of the organization. Ids you may not see, or that aren't in the list, are left out without an error.
+To name what usage, logs and audit events give by id, ask for just those: a project's `keys`, `members` and `service-accounts` and an organization's `members` take `ids`, 1 to 100 ids separated by commas, and answer them on one page. `GET orgs/{org}/service-accounts?ids=…` finds service accounts in any project of the organization. Ids you may not see, or that aren't in the list, are left out without an error; archived keys and service accounts too, unless you add `include_archived=true`.
 
 ### Revisions
 

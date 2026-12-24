@@ -135,7 +135,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 
 最后一页的 `next_cursor` 为 `null`。
 
-用量、日志和审计事件只给出 ID；要取得名称，只需查询这些 ID：项目的 `keys`、`members` 和 `service-accounts` 以及组织的 `members` 接受 `ids`，即 1 到 100 个以逗号分隔的 ID，并在一页中返回。`GET orgs/{org}/service-accounts?ids=…` 可查找组织任一项目中的服务账号。您无权查看或不在列表中的 ID 会被略去，不会报错。
+用量、日志和审计事件只给出 ID；要取得名称，只需查询这些 ID：项目的 `keys`、`members` 和 `service-accounts` 以及组织的 `members` 接受 `ids`，即 1 到 100 个以逗号分隔的 ID，并在一页中返回。`GET orgs/{org}/service-accounts?ids=…` 可查找组织任一项目中的服务账号。您无权查看或不在列表中的 ID 会被略去，不会报错；已归档的密钥和服务账号也是如此，除非添加 `include_archived=true`。
 
 ### 修订版本
 

@@ -1,13 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Avatar, Badge, Button, DataTable, Empty, Link, ModelLabel, ProviderBadge, Section, Text, col, icons, type SortingState } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { ProjectView, UsageRow } from "~/api/generated/types";
-import { orgMemberByIdQuery, orgServiceAccountByIdQuery } from "~/api/queries/by-id";
+import { orgMemberByIdQuery } from "~/api/queries/by-id";
 import { orgUsageQuery } from "~/api/queries/usage";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { useOrgRights, useSession } from "~/auth/session";
+import { useOrgServiceAccounts } from "~/features/org/party";
 import { NameOnItsWay, useById } from "~/kaeso/by-id";
 import { useProviders } from "~/kaeso/providers";
 import { totalTokens } from "~/kaeso/tokens";
@@ -81,8 +82,11 @@ export function OrgUsageBreakdown({
   const providers = useProviders(org);
   const money = useOrgMoney(org);
   const usage = useQuery({ ...orgUsageQuery(org, from, to, by), enabled: ready });
-  const members = useById((id) => orgMemberByIdQuery(org, id), by === "member" && rights.has("members.view"));
-  const accounts = useById((id) => orgServiceAccountByIdQuery(org, id), by === "member");
+  const members = useById(
+    useCallback((id: string) => orgMemberByIdQuery(org, id), [org]),
+    by === "member" && rights.has("members.view"),
+  );
+  const accounts = useOrgServiceAccounts(org, by === "member");
   const keys = useQuery({ ...orgCredentialsQuery(org), enabled: by === "billed_to" && rights.has("provider_credentials.view") });
   const paidBy = (id: string) => keys.data?.find((k) => k.id === id);
   const loading = usage.isPending || (by === "project" && !projects) || (by === "billed_to" && keys.isLoading);
@@ -169,7 +173,11 @@ export function OrgUsageBreakdown({
       return (
         <Pair
           phone={phone}
-          main={<Text tone="secondary">{rights.has("members.view") ? t("orgHome.formerMember", "Former member") : t("orgHome.member", "Member")}</Text>}
+          main={
+            <Text tone="secondary">
+              {rights.has("members.view") && !members.failed(id) ? t("orgHome.formerMember", "Former member") : t("orgHome.member", "Member")}
+            </Text>
+          }
           sub={<Id value={id} />}
         />
       );

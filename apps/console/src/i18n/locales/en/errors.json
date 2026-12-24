@@ -351,6 +351,7 @@
   "errors.idpRefused": "The identity provider refused the sign-in.",
   "errors.idpUnreachable": "The identity provider could not be reached.",
   "errors.idpUnverified": "The identity provider's answer could not be verified.",
+  "errors.ids": "`{param}` must be 1 to 100 ids starting with `{prefix}`, separated by commas.",
   "errors.ifMatchForm": "`If-Match` must be an entity tag from `ETag`, such as “3”.",
   "errors.imageExpiredRunning": "Kaeso stopped waiting a day after the image started; ElevenLabs never finished it.",
   "errors.imageExpiredUnasked": "Kaeso stopped waiting a day after the image started; it couldn't ask ElevenLabs.",

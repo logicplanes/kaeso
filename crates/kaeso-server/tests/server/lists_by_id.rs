@@ -162,32 +162,58 @@ async fn an_organizations_service_accounts_are_named_only_where_the_caller_may_s
         .unwrap()
         .to_owned();
     let r = app.with_key(Method::GET, &all, None, &key).await;
-    if r.status == StatusCode::OK {
-        assert_eq!(
-            ids(&r),
-            sorted([&here]),
-            "a project's key reads its own project only"
-        );
-    } else {
-        assert!(
-            matches!(r.status, StatusCode::FORBIDDEN | StatusCode::NOT_FOUND),
-            "{:?}",
-            r.body
-        );
-    }
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    let platform = app
+        .post(
+            &format!("/orgs/{org}/platform-keys"),
+            json!({ "name": "automation" }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED)
+        .body["secret"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let r = app.with_key(Method::GET, &all, None, &platform).await;
+    assert_eq!(ids(&r), sorted([&here, &hidden]), "a platform key");
     let agent = clients::agent(&app, &owner.cookie, &org).await;
-    let r = app.with_key(Method::GET, &all, None, agent.access_token()).await;
+    let r = app
+        .with_key(Method::GET, &all, None, agent.access_token())
+        .await;
     assert_eq!(ids(&r), sorted([]), "an agent without the right");
+    let allowed = clients::agent_with(&app, &owner.cookie, &org, &["service_accounts.view"]).await;
+    let r = app
+        .with_key(Method::GET, &all, None, allowed.access_token())
+        .await;
+    assert_eq!(ids(&r), sorted([&here, &hidden]), "an agent with it");
+    let networks = format!("/orgs/{org}/projects/{closed}/allowed-networks");
+    app.call(
+        Method::PUT,
+        &networks,
+        Some(json!({ "allowed_networks": ["192.0.2.0/24"] })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let r = app
+        .with_key(Method::GET, &all, None, allowed.access_token())
+        .await;
+    assert_eq!(
+        ids(&r),
+        sorted([&here]),
+        "an agent outside a project's networks"
+    );
 
     for (query, message) in [
         ("", "`ids` is required."),
         (
             "?ids=",
-            "`ids` must be 1 to 100 ids starting with `sa_`, separated by commas.",
+            "`ids` must be 1 to 100 ids starting with `svc_`, separated by commas.",
         ),
         (
-            "?ids=sa_nope",
-            "`ids` must be 1 to 100 ids starting with `sa_`, separated by commas.",
+            "?ids=svc_nope",
+            "`ids` must be 1 to 100 ids starting with `svc_`, separated by commas.",
         ),
     ] {
         let r = app.get(&format!("{base}{query}"), &owner.cookie).await;
@@ -309,10 +335,17 @@ async fn naming_ids_never_widens_a_list() {
     );
     let as_grace = app.get(&format!("{members}?limit=100"), &grace).await;
     let named = app.get(&format!("{members}?ids={everyone}"), &grace).await;
-    assert_eq!(as_grace.status, named.status);
-    if named.status == StatusCode::OK {
-        assert_eq!(ids(&as_grace), ids(&named));
-    }
+    assert_eq!(ids(&as_grace), ids(&named));
+    app.call(
+        Method::PATCH,
+        &format!("{members}/{grace_id}"),
+        Some(json!({ "role": "member", "rights_added": [], "rights_removed": ["members.view"] })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let refused = app.get(&format!("{members}?ids={everyone}"), &grace).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{:?}", refused.body);
 
     // The other filters, the cursor and the limit still count.
     let two = format!("{base}/keys?ids={},{}", keys[0], keys[1]);
@@ -346,7 +379,7 @@ async fn a_list_of_100_ids_is_one_page() {
     let project = common::first_project(&app, &owner).await;
     let path = format!("/orgs/{}/projects/{project}/service-accounts", owner.org_id);
     let mut named = Vec::new();
-    for i in 0..25 {
+    for i in 0..100 {
         named.push(
             made(
                 &app,
@@ -360,7 +393,7 @@ async fn a_list_of_100_ids_is_one_page() {
     let r = app
         .get(&format!("{path}?ids={}", named.join(",")), &owner.cookie)
         .await;
-    assert_eq!(ids(&r).len(), 25);
+    assert_eq!(ids(&r).len(), 100);
     assert_eq!(r.body["has_more"], false);
     let r = app
         .get(
@@ -372,7 +405,7 @@ async fn a_list_of_100_ids_is_one_page() {
             &owner.cookie,
         )
         .await;
-    assert_eq!((ids(&r).len(), &r.body["has_more"]), (25, &json!(false)));
+    assert_eq!((ids(&r).len(), &r.body["has_more"]), (100, &json!(false)));
     assert_eq!(ids(&app.get(&path, &owner.cookie).await).len(), 20);
     s.cleanup().await;
 }

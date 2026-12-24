@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, projectData, projectPath, retiringModel, retiringReplacement, retiringUsage, serviceAccount } from "~/test/fixtures/project";
@@ -69,10 +69,20 @@ describe("retiring models", () => {
 
   it("are there from the first frame when they come just after a slow catalogue", async () => {
     setUp([]);
-    const after = (ms: number, value: unknown) => () => new Promise((resolve) => setTimeout(() => resolve(value), ms));
-    on("GET", "orgs/:org/projects/:project/aliases", after(600, { data: [], has_more: false, next_cursor: null }));
-    on("GET", RETIRING, after(700, { data: [retiringModel()], soon: 1 }));
-    await renderApp(projectPath("models"));
+    const answers: Record<string, () => void> = {};
+    const held = (name: string, value: unknown) => () => new Promise((resolve) => (answers[name] = () => resolve(value)));
+    on("GET", "orgs/:org/projects/:project/aliases", held("aliases", { data: [], has_more: false, next_cursor: null }));
+    on("GET", RETIRING, held("retiring", { data: [retiringModel()], soon: 1 }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const drawn = renderApp(projectPath("models"));
+    await vi.waitFor(() => expect(Object.keys(answers)).toHaveLength(2));
+    await vi.advanceTimersByTimeAsync(500);
+    answers.aliases?.();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(screen.queryByRole("tab", { name: /Catalogue/ })).not.toBeInTheDocument();
+    answers.retiring?.();
+    await drawn;
     await screen.findByRole("tab", { name: /Catalogue/ });
     expect(screen.getByText("1 model shuts down soon")).toBeInTheDocument();
   });

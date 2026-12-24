@@ -257,7 +257,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
   const columns = [
     col.custom(
       { id: "name", header: dimensionTitle(dim), size: 220, minWidth: phone ? PHONE_NAME_MIN_WIDTH : 140, priority: 1, grow: true },
-      (e: Entity) => e.key,
+      (e: Entity) => nameOf(e.row).name,
       (_v, e) => label(e.row),
     ),
     col.number(
