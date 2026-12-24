@@ -182,7 +182,13 @@ async fn an_organizations_service_accounts_are_named_only_where_the_caller_may_s
         .with_key(Method::GET, &all, None, agent.access_token())
         .await;
     assert_eq!(ids(&r), sorted([]), "an agent without the right");
-    let allowed = clients::agent_with(&app, &owner.cookie, &org, &["service_accounts.view"]).await;
+    let allowed = clients::agent_with(
+        &app,
+        &owner.cookie,
+        &org,
+        &["project.view", "service_accounts.view"],
+    )
+    .await;
     let r = app
         .with_key(Method::GET, &all, None, allowed.access_token())
         .await;
