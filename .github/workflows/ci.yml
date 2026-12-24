@@ -1333,6 +1333,13 @@ jobs:
         run: |
           read -ra specs <<< "$SPECS"
           pnpm --filter kaeso-console exec playwright test "${specs[@]}" --reporter=list,blob
+      # The suites above run the development server; what people load is the build, in many files. This part has WebKit already.
+      - name: Build the console
+        if: needs.changes.outputs.console == 'true' && contains(steps.specs.outputs.specs, '32-navigation')
+        run: pnpm --filter kaeso-console exec vite build
+      - name: First loads of the build
+        if: needs.changes.outputs.console == 'true' && contains(steps.specs.outputs.specs, '32-navigation')
+        run: pnpm --filter kaeso-console first-load
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
