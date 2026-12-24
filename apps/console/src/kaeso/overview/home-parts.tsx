@@ -33,10 +33,16 @@ export function PeriodSwitch({ home }: { home: Home }) {
 }
 
 function HomeTabs({ home }: { home: Home }) {
+  const phone = usePhone();
   const { now, rows, money } = home;
   const s = totals(rows);
   const ids: HomeMetric[] = ["requests", "tokens", ...(home.showCost ? (["cost"] as const) : []), "errors"];
-  const amount = (id: HomeMetric) => (id === "cost" ? money.period(s.cost ?? "0") : METRICS[id].format(metricTotal(id, rows), money));
+  // Half a phone has room for ten figures at most, and a figure cut short would read as another one.
+  const amount = (id: HomeMetric) => {
+    if (phone && id === "requests" && s.requests >= 10_000_000) return formatTokens(s.requests);
+    if (id === "cost") return phone && Number(s.cost ?? 0) >= 100_000 ? money.format(s.cost ?? "0", { decimals: 0 }) : money.period(s.cost ?? "0");
+    return METRICS[id].format(metricTotal(id, rows), money);
+  };
   const { before } = home;
   const span = (a: string, b: string) => t("kaeso.home.span", "{from} to {to}", { from: dayLabel(a), to: dayLabel(b) });
   // Today still runs, so it and the day it would be held against stay out of every change.

@@ -228,6 +228,22 @@ describe("the project overview", () => {
     expect(asked[0]).toBe("7");
   });
 
+  it("on a phone, writes figures in the millions short instead of cutting them", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({ "2026-10-02": [usageRow({ key: "2026-10-14", requests: 2_309_711_508, cost: "4306324.81" })] });
+    await renderApp(projectPath());
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests2\.31B$/));
+    expect(metric("Cost")).toHaveTextContent(/^Cost\$4,306,325$/);
+  });
+
   it("on a phone, gives the latest requests' models the room their keys and durations took", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
