@@ -482,10 +482,11 @@ const tokens = (s: string) =>
     .filter((w) => w.length >= 2);
 
 // One entry per heading, and one for the text before the first: its opening prose and the other words in it. A list of
-// link cards ("Next steps") repeats what the pages it leads to say of themselves, so only those pages are found by it.
+// link cards repeats what the pages it leads to say of themselves, so only those pages are found by it; a heading over nothing
+// but such a list ("Next steps") is left out.
 function sectionsOf(bs: Block[], labels: Map<Block, string[]>): SearchSection[] {
   const out: SearchSection[] = [];
-  let current: { id: string; label: string; level: number; body: Block[] } = { id: "", label: "", level: 1, body: [] };
+  let current: { id: string; label: string; level: number; body: Block[]; cards?: boolean } = { id: "", label: "", level: 1, body: [] };
   const close = () => {
     const parts: string[] = [];
     const code: string[] = [];
@@ -494,13 +495,15 @@ function sectionsOf(bs: Block[], labels: Map<Block, string[]>): SearchSection[] 
     const text = clip(all, SECTION_TEXT);
     const seen = new Set(tokens(`${current.label} ${text}`));
     const more = [...new Set(tokens(`${all.slice(text.length)} ${code.join(" ")}`))].filter((w) => !seen.has(w)).join(" ");
-    if (current.label || text) out.push({ id: current.id, label: current.label, level: current.level, text, more: clip(more, SECTION_MORE) });
+    if (text || more || (current.label && !current.cards))
+      out.push({ id: current.id, label: current.label, level: current.level, text, more: clip(more, SECTION_MORE) });
   };
   for (const b of bs) {
     if (b.t === "heading") {
       close();
       current = { id: b.id, label: inlineText(b.c), level: b.level, body: [] };
-    } else if (b.t !== "links") current.body.push(b);
+    } else if (b.t === "links") current.cards = true;
+    else current.body.push(b);
   }
   close();
   return out;

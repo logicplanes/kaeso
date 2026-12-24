@@ -70,7 +70,7 @@ Die Zeichnungen sind in `apps/docs/diagrams/` committet, benannt nach einem Hash
 
 - Fährt jemand mit der Maus über einen Link oder fokussiert ihn, wird der Chunk der Seite geladen (`defaultPreload: "intent"`), sodass sich Seiten sofort öffnen.
 - Der Code der Suche lädt kurz nach dem ersten Zeichnen. Ihr Index, der Anfangstext jedes Abschnitts, lädt, sobald jemand auf die Suchschaltfläche zeigt, sie fokussiert oder die Suche öffnet. Was jemand tippt, bevor sie geladen ist, wird zu ihrer Abfrage.
-- Die Suche nennt zuerst Seiten, deren Titel jedes Wort enthält, dann Überschriften, dann Abschnitte, deren Text es enthält, und zeigt eine Zeile dieses Textes mit den markierten Wörtern. Ein Plural findet auch den Singular, und findet sie nichts, erlaubt sie einen Tippfehler in einem längeren Wort.
+- Die Suche sucht zuerst nach den Wörtern, wie sie getippt wurden: Seiten nach Titel oder Beschreibung, dann Überschriften, dann Abschnitte nach ihrem Text, und zeigt eine Zeile dieses Textes mit den markierten Wörtern. Seiten, die dasselbe anders nennen (`src/shell/search-words.ts`), stehen danach unter **Verwandte Themen** oder an deren Stelle, wenn keine Seite die getippten Wörter enthält. In jeder Gruppe stehen die Anleitungen vor den Seiten unter „Entwicklung“. Ein Plural findet auch den Singular, und wenn nichts gefunden wird, erlaubt die Suche einen Tippfehler in einem längeren Wort.
 - Das HTML jeder Seite lädt die Chunks ihrer Sprache und der Seite selbst vorab.
 - `vite.config.ts` schreibt Importe aus `@logicplanes/kaeso-ui` auf die Einstiegspunkte der einzelnen Komponenten um (`uiEntryImports`), wie in der Konsole.
 - Die Website lädt nichts außer ihren eigenen Chunks, die die Loader des Routers behalten, und braucht daher kein TanStack Query.

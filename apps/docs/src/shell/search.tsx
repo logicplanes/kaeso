@@ -64,6 +64,7 @@ export default function Search({ index }: SearchProps) {
       ...(found.pages.length ? [{ label: t("search.pages"), items: found.pages.map(item) }] : []),
       ...(found.headings.length ? [{ label: t("search.headings"), items: found.headings.map(item) }] : []),
       ...(found.text.length ? [{ label: t("search.mentioned"), items: found.text.map(item) }] : []),
+      ...(found.related.length ? [{ label: t("search.related"), items: found.related.map(item) }] : []),
       ...settings,
     ];
   }, [index, query, navigate, setTheme, t, locale, switchLocale]);

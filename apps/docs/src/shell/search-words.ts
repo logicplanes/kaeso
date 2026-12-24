@@ -1,10 +1,16 @@
 import type { Locale } from "~/i18n/locales";
 
+type Words = Readonly<Record<string, readonly string[]>>;
+
 export interface SearchWords {
   // Words of a question that say nothing about what is asked: "how do I …".
   empty: ReadonlySet<string>;
-  // What readers type and the words the pages use for it; a * at the end stands for any ending.
-  also: Readonly<Record<string, readonly string[]>>;
+  // What readers type and what the pages call the same thing. A * after what is typed stands for any ending; what the pages
+  // say are whole words, each form of its own.
+  same: Words;
+  // What the pages say where a reader types something close to it: a forgotten password is changed. It counts beside another
+  // word of the query, or where no page has the word itself.
+  near: Words;
 }
 
 export const SEARCH_WORDS: Readonly<Record<Locale, SearchWords>> = {
@@ -14,24 +20,26 @@ export const SEARCH_WORDS: Readonly<Record<Locale, SearchWords>> = {
         " ",
       ),
     ),
-    also: {
+    same: {
       "2fa": ["two-factor"],
       cert: ["tls"],
-      forgot: ["change", "reset"],
       k8s: ["kubernetes"],
-      local: ["self-hosted"],
       login: ["sign-in", "sign in"],
       logout: ["sign out"],
       mfa: ["two-factor"],
       "migrat*": ["move"],
       pii: ["personal data"],
-      reset: ["change"],
-      spend: ["budget"],
-      spending: ["budget"],
       ssl: ["tls"],
       sso: ["single sign-on"],
       uninstall: ["remove"],
       "updat*": ["upgrade"],
+    },
+    near: {
+      forgot: ["change", "reset"],
+      local: ["self-hosted"],
+      reset: ["change"],
+      spend: ["budget"],
+      spending: ["budget"],
       user: ["member"],
       vision: ["image"],
     },
@@ -42,46 +50,51 @@ export const SEARCH_WORDS: Readonly<Record<Locale, SearchWords>> = {
         " ",
       ),
     ),
-    also: {
+    same: {
       "2fa": ["zwei-faktor"],
       "aktualisier*": ["upgrade", "update"],
       ausgabenlimit: ["budget"],
       "ausweich*": ["fallback"],
-      benutzer: ["mitglied"],
-      "deinstallier*": ["entfern"],
-      "einlogg*": ["anmeld"],
+      "deinstallier*": ["entfernen", "entfernt"],
+      "einlogg*": ["anmelden", "anmeldung"],
       hauptschlüssel: ["master-key"],
       kennwort: ["passwort"],
-      login: ["anmeld"],
-      "lokal*": ["selbst betrieben"],
+      login: ["anmelden", "anmeldung"],
       "migrier*": ["umsteigen"],
-      nutzer: ["mitglied"],
       sicherung: ["backup"],
       ssl: ["tls"],
       sso: ["single sign-on"],
       update: ["upgrade"],
+      zwischenspeicher: ["cache"],
+    },
+    near: {
+      benutzer: ["mitglied", "mitglieder"],
+      "lokal*": ["selbst betrieben", "selbst betriebene", "selbst betriebenen"],
+      nutzer: ["mitglied", "mitglieder"],
       vergessen: ["ändern", "zurücksetzen"],
       zurück: ["ändern"],
       zurücksetzen: ["ändern"],
-      zwischenspeicher: ["cache"],
     },
   },
   "zh-CN": {
     empty: new Set(["kaeso", "如何", "怎么", "怎样", "什么", "的"]),
-    also: {
+    same: {
       "2fa": ["双重验证"],
       sso: ["单点登录"],
       ssl: ["tls"],
       供应商: ["服务商"],
       卸载: ["移除"],
-      忘记: ["更改", "重置"],
       提供商: ["服务商"],
       故障排查: ["故障排除"],
       更新: ["升级"],
+      部署: ["安装"],
+      配额: ["限额"],
+    },
+    near: {
+      忘记: ["更改", "重置"],
       本地: ["自托管"],
       用户: ["成员"],
       重置: ["更改"],
-      配额: ["限额"],
     },
   },
 };

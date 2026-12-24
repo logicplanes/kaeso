@@ -93,14 +93,14 @@ describe("what readers type", () => {
     expect(paths(search(pages, "streaming").headings)).toEqual(["/api/model-api#streaming", "/development/kpp/fields#streaming"]);
   });
 
-  it("finds a page by another word for its title, below a page that has the word itself", () => {
+  it("finds a page by another word for its title, as related once a page has the word itself", () => {
     expect(paths(search(pages, "migrate from litellm").pages)).toEqual(["/get-started/from-litellm"]);
     expect(paths(search(pages, "sso").pages)).toEqual(["/console/single-sign-on"]);
     const both = [entry("/a", "Upgrades", "New releases."), entry("/b", "Update the CLI", "The command.")];
-    expect(paths(search(both, "update the cli").pages)).toEqual(["/b"]);
-    expect(
-      search([entry("/a", "Kinds of upgrade", "New releases."), entry("/b", "Kinds of update", "The command.")], "update").pages.map((p) => p.path),
-    ).toEqual(["/b", "/a"]);
+    const found = search(both, "update");
+    expect(paths(found.pages)).toEqual(["/b"]);
+    expect(paths(found.related)).toEqual(["/a"]);
+    expect(paths(search(both.slice(0, 1), "update").pages)).toEqual(["/a"]);
   });
 
   it("reads a question by the words that say what it is about", () => {
@@ -117,6 +117,24 @@ describe("what readers type", () => {
     expect(paths(search(zh, "忘记密码", "zh-CN").headings)).toEqual(["/zh-CN/console/account#更改密码"]);
     expect(paths(search(zh, "账户更改", "zh-CN").headings)).toEqual(["/zh-CN/console/account#更改密码"]);
     expect(paths(search(zh, "如何更改密码？", "zh-CN").headings)).toEqual(["/zh-CN/console/account#更改密码"]);
+  });
+
+  it("takes a word that only comes close beside a typed one, and as a whole word", () => {
+    const some = [
+      entry("/password", "Change your password", "Reset it under Security."),
+      entry("/evals", "Evals", "Change a run."),
+      entry("/log", "Changelog", "Releases."),
+    ];
+    expect(paths(search(some, "reset password").pages)).toEqual(["/password"]);
+    expect(paths(search(some, "reset").pages)).toEqual(["/password"]);
+    expect(paths(search([entry("/log", "Changelog", "Releases.")], "reset").pages)).toEqual([]);
+  });
+
+  it("reads Latin and Chinese letters in one word as two, and needs both", () => {
+    const some = [entry("/helm", "Kubernetes", "使用 Helm 部署。"), entry("/else", "请求何时走 else", "部署。"), entry("/labs", "ElevenLabs API", "语音。")];
+    expect(terms("Helm部署", "zh-CN")).toEqual(["helm", "部署"]);
+    const found = search(some, "Helm部署", "zh-CN");
+    expect(paths([...found.pages, ...found.headings, ...found.related])).toEqual(["/helm"]);
   });
 
   it("falls back to the pages and headings that hold the most of a longer query", () => {
