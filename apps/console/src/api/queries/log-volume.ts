@@ -1,7 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
 import { fresh } from "../fresh";
-import { dayKey, dayStart } from "~/format/zone";
+import { shiftDay } from "~/format/period";
+import { dayEnd, dayKey, dayStart } from "~/format/zone";
 import { logsParams, type LogFilters } from "./logs";
 
 const MINUTE = 60_000;
@@ -28,11 +29,12 @@ const COUNTED = ["range", "from", "to", "utc", "key", "member", "model", "provid
 /** The filters the counts take, or null when the list is narrowed by one they can't follow, so the two never disagree. */
 export function volumeFilter(f: LogFilters) {
   const others = Object.entries(f).some(([k, v]) => v !== undefined && !COUNTED.includes(k));
-  if (others || (f.model && !f.provider)) return null;
+  // The counts read what stands before a slash as the provider.
+  if (others || (!f.provider && f.model?.includes("/"))) return null;
   return {
     ...(f.key ? { key: f.key } : {}),
     ...(f.member ? { member: f.member.replace(/^sa:/, "service_account:") } : {}),
-    ...(f.model ? { model: `${f.provider}/${f.model}` } : f.provider ? { provider: f.provider } : {}),
+    ...(f.model ? { model: f.provider ? `${f.provider}/${f.model}` : f.model } : f.provider ? { provider: f.provider } : {}),
     ...(f.source_id ? { source: f.source_id } : {}),
     ...(f.failed !== undefined ? { failed: f.failed } : {}),
   };
@@ -41,6 +43,32 @@ export function volumeFilter(f: LogFilters) {
 export function bucketSize(from: number, to: number): number {
   const span = to - from;
   return span <= 2 * HOUR ? 2 * MINUTE : span <= 2 * DAY ? HOUR : span <= 8 * DAY ? 4 * HOUR : DAY;
+}
+
+interface Span {
+  start: number;
+  end: number;
+}
+
+function evenSpans(from: number, to: number, size: number): Span[] {
+  const spans: Span[] = [];
+  for (let start = from - (from % (size > HOUR ? DAY : size)); start < to; start += size) if (start + size > from) spans.push({ start, end: start + size });
+  return spans;
+}
+
+// Every day starts at its own midnight; the last part of a day takes the hour a clock change adds or drops.
+function zoneSpans(from: number, to: number, size: number): Span[] {
+  const spans: Span[] = [];
+  const parts = DAY / size;
+  for (let day = dayKey(new Date(from)); Date.parse(dayStart(day)) < to; day = shiftDay(day, 1)) {
+    const midnight = Date.parse(dayStart(day));
+    for (let i = 0; i < parts; i++) {
+      const start = midnight + i * size;
+      const end = i === parts - 1 ? Date.parse(dayEnd(day)) : start + size;
+      if (start < to && end > from) spans.push({ start, end });
+    }
+  }
+  return spans;
 }
 
 export const logVolumeQuery = (org: string, project: string, filters: LogFilters) =>
@@ -65,12 +93,14 @@ export const logVolumeQuery = (org: string, project: string, filters: LogFilters
         }),
       );
       // Buckets start on the clock, as the counts do: at midnight and every four hours after it, on the hour, or on an even minute.
-      const first = size > HOUR && !filters.utc ? Date.parse(dayStart(dayKey(new Date(from)))) : from - (from % (size > HOUR ? DAY : size));
-      const starts: number[] = [];
-      for (let at = first; at < to; at += size) if (at + size > from) starts.push(at);
-      const buckets = starts.map((start): VolumeBucket => ({ start, end: start + size, requests: 0, errors: 0 }));
+      const buckets = (size > HOUR && !filters.utc ? zoneSpans(from, to, size) : evenSpans(from, to, size)).map((span): VolumeBucket => ({
+        ...span,
+        requests: 0,
+        errors: 0,
+      }));
       for (const r of rows) {
-        const b = buckets[Math.max(0, Math.floor((Date.parse(r.start) - (starts[0] ?? 0)) / size))];
+        const at = Date.parse(r.start);
+        const b = buckets.find((x) => at < x.end);
         if (!b) continue;
         b.requests += r.requests;
         b.errors += r.errors;

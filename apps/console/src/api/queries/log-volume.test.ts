@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { on, page, requests } from "~/test/network";
 import { bucketSize, logVolumeQuery, volumeFilter } from "./log-volume";
 import type { LogFilters } from "./logs";
@@ -20,7 +21,8 @@ describe("volumeFilter", () => {
     expect(volumeFilter({ provider: "openai", model: "gpt-5" })).toEqual({ model: "openai/gpt-5" });
     expect(volumeFilter({ provider: "openai" })).toEqual({ provider: "openai" });
     expect(volumeFilter({ source_id: "src_1" })).toEqual({ source: "src_1" });
-    expect(volumeFilter({ model: "gpt-5" })).toBeNull();
+    expect(volumeFilter({ model: "gpt-5" })).toEqual({ model: "gpt-5" });
+    expect(volumeFilter({ model: "openai/gpt-5" })).toBeNull();
     expect(volumeFilter({ status: 429 })).toBeNull();
     expect(volumeFilter({ failed: true, error: "rate_limited" })).toBeNull();
   });
@@ -65,6 +67,24 @@ describe("logVolumeQuery", () => {
       expect(volume).toMatchObject({ requests: 2, errors: 1, size: 4 * HOUR });
       expect(volume?.buckets.find((b) => b.requests)).toMatchObject({ start: Date.parse("2026-10-15T04:00:00Z") });
     }
+  });
+
+  it.each([
+    ["the day clocks go back", "2026-10-27T12:00:00Z", "2026-10-25T22:30:00Z"],
+    ["the day clocks go forward", "2026-03-31T12:00:00Z", "2026-03-29T21:30:00Z"],
+  ])("starts every bar's day at its own midnight across %s", async (_, now, lateThatDay) => {
+    setFormatTimeZone("Europe/Berlin");
+    onTestFinished(() => setFormatTimeZone(undefined));
+    vi.setSystemTime(now);
+    on("GET", TIMELINE, page([{ start: lateThatDay, requests: 4, errors: 1 }]));
+    const clock = (at: number) => new Date(at).toLocaleTimeString("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+    const month = await load({ range: "30d" });
+    expect(new Set(month?.buckets.map((b) => clock(b.start)))).toEqual(new Set(["00:00"]));
+    const late = Date.parse(lateThatDay);
+    expect(month?.buckets.find((b) => b.requests)).toSatisfy((b: { start: number; end: number }) => b.start <= late && late < b.end);
+    const week = await load({ range: "7d" });
+    expect(week?.buckets.filter((b) => clock(b.start) === "00:00").length).toBeGreaterThanOrEqual(7);
+    expect(week?.buckets.every((b, i, all) => i === 0 || all[i - 1]?.end === b.start)).toBe(true);
   });
 
   it("asks for nothing the counts can't answer", async () => {
