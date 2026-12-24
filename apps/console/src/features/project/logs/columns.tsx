@@ -250,7 +250,7 @@ export function logColumns({
             shown={shown}
             provider={shown.includes("provider") ? mark : null}
             name={providerName(r.provider)}
-            started={startedText(r.started_at, spansDays, timeZone)}
+            started={r.error_kind ? shortStarted(r.started_at, spansDays, timeZone) : startedText(r.started_at, spansDays, timeZone)}
           />
         ) : (
           <ModelCell row={r} message={logMessage(errors, r.error_message, r.provider, providerName)} provider={withProvider ? mark : null} />
@@ -376,6 +376,14 @@ function startedText(iso: string, spansDays: boolean, timeZone = formatTimeZone(
   )(iso);
 }
 
+/** The start beside a reason, whole but short: the clock for today's requests, or where the list has one day alone, and the day for any other. */
+function shortStarted(iso: string, spansDays: boolean, timeZone = formatTimeZone()): string {
+  const zone = timeZone ? { timeZone } : {};
+  const day = dateFormatter({ day: "numeric", month: "short", ...zone }, locale());
+  const clock = !spansDays || (day(iso) === day(new Date()) && Date.now() - Date.parse(iso) < 2 * 86_400_000);
+  return clock ? dateFormatter({ hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...zone }, locale())(iso) : day(iso);
+}
+
 /** A phone's row: the model over its status, its start and how long it took, or how it failed. */
 function PhoneRequest({
   row,
@@ -404,21 +412,17 @@ function PhoneRequest({
           provider && <Text truncate>{name}</Text>
         )}
       </span>
-      <span className="flex min-w-0 items-center gap-6">
-        {shown.includes("status") && (row.running ? <RunningStatus running={row.running} /> : <StatusCode code={row.status} />)}
-        {/* Why it failed stands before when, which gives way where both don't fit. */}
-        {row.error_kind && (
-          <Text variant="small" tone="secondary" className="max-w-full min-w-0 shrink-0 truncate">
-            {errorKindLabel(row.error_kind)}
-          </Text>
-        )}
+      <span className="flex min-w-0 whole-pieces items-center gap-x-6">
+        <span className="flex max-w-full min-w-0 items-center gap-6">
+          {shown.includes("status") && (row.running ? <RunningStatus running={row.running} /> : <StatusCode code={row.status} />)}
+          {row.error_kind && (
+            <Text variant="small" tone="secondary" truncate>
+              {errorKindLabel(row.error_kind)}
+            </Text>
+          )}
+        </span>
         {shown.includes("time") && (
-          <Text
-            variant="small"
-            tone={row.error_kind ? "tertiary" : "secondary"}
-            tabular
-            className={row.error_kind ? "line-clamp-1 whitespace-normal" : "shrink-0"}
-          >
+          <Text variant="small" tone={row.error_kind ? "tertiary" : "secondary"} tabular className="shrink-0">
             <time dateTime={row.started_at}>{started}</time>
           </Text>
         )}
