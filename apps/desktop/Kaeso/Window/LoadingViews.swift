@@ -20,10 +20,10 @@ final class PagePlaceholder: NSView {
         layer?.addSublayer(card)
         card.cornerCurve = .continuous
         spinner.style = .spinning
-        spinner.controlSize = .small
+        spinner.controlSize = .regular
         spinner.isDisplayedWhenStopped = false
         spinner.setAccessibilityLabel(String(localized: "Loading"))
-        caption.font = .systemFont(ofSize: 12)
+        caption.font = .systemFont(ofSize: 13)
         caption.textColor = .secondaryLabelColor
         caption.alignment = .center
         caption.alphaValue = 0
@@ -64,7 +64,7 @@ final class PagePlaceholder: NSView {
         let size = spinner.fittingSize
         spinner.frame = NSRect(x: (area.midX - size.width / 2).rounded(), y: (area.midY - size.height / 2).rounded(), width: size.width, height: size.height)
         let text = caption.fittingSize
-        caption.frame = NSRect(x: (area.midX - text.width / 2).rounded(), y: spinner.frame.minY - 12 - text.height, width: text.width, height: text.height)
+        caption.frame = NSRect(x: (area.midX - text.width / 2).rounded(), y: spinner.frame.minY - 14 - text.height, width: text.width, height: text.height)
     }
 
     // The progress bar covers an ordinary load; the spinner shows only when it takes long, and the address later still.

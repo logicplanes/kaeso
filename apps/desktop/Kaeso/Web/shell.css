@@ -53,6 +53,7 @@
   --k-fill-3: var(--shell-fill-2);
   --k-line: var(--shell-edge);
   --k-line-strong: var(--shell-edge-strong);
+  --k-bg-raised: var(--shell-raised);
 }
 
 /* The console's tabs stand on the title band, on the window's material like the sidebar, with fills and lines as translucent. */
