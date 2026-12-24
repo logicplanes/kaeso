@@ -101,6 +101,6 @@ test("a run with a newer one beside it stays as it is, since starting it again w
 test("the workflow listens to workflows that exist, and the job outlasts the script's patience", () => {
   const read = (file) => parse(readFileSync(new URL(`../.github/workflows/${file}`, import.meta.url), "utf8"));
   const workflow = read("unstarted-jobs.yml");
-  assert.deepEqual(workflow.on.workflow_run.workflows, [read("ci.yml").name, read("release.yml").name]);
+  assert.deepEqual(workflow.on.workflow_run.workflows, [read("ci.yml").name, read("release.yml").name, read("arm-macs.yml").name]);
   assert.ok(workflow.jobs["start-again"]["timeout-minutes"] > PATIENCE);
 });

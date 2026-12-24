@@ -96,18 +96,6 @@ nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
 {{- end -}}
 
 {{/*
-A value of the generated Secret: the one it already holds, so upgrades keep it, or a new one.
-*/}}
-{{- define "kaeso.generated" -}}
-{{- $existing := lookup "v1" "Secret" .root.Release.Namespace (include "kaeso.generatedSecret" .root) -}}
-{{- if and $existing $existing.data (hasKey $existing.data .key) -}}
-{{- index $existing.data .key | b64dec -}}
-{{- else -}}
-{{- .new -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
 "true" when the chart runs this store itself: its own bundled.<store>.enabled when set, otherwise
 bundled.enabled. Empty when the store comes from the operator.
 */}}

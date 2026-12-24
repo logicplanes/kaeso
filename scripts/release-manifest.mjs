@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
-import { isVersion } from "./version.mjs";
+import { isVersion } from "./semver.mjs";
 
 export const SCHEMA = 1;
 export const UPDATER_PROTOCOL = 2;
