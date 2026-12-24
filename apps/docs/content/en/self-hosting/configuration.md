@@ -740,7 +740,7 @@ Largest response body the gateway reads from a provider when it doesn't stream. 
 
 `logs.buffer_size` · text · default `256MiB`
 
-Memory for request log rows that wait for ClickHouse. Beyond it, the oldest rows are dropped.
+Memory for request log rows that wait for ClickHouse, about 50,000 requests with 2 KB of prompt each. Beyond it, the oldest rows are dropped: the gateway's log says so, at most once a minute, and `kaeso_log_rows_dropped_total` counts them.
 
 #### `KAESO_LOGS_FLUSH_INTERVAL`
 

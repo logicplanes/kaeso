@@ -1,6 +1,6 @@
 use kaeso_kpp::{
-    CacheWriteBreakdown, CountTokensResponse, KppError, Origin, RawJson, RawUsage, Reply, Response,
-    StopReason, Usage,
+    Block, CacheWriteBreakdown, CountTokensResponse, KppError, Origin, RawJson, RawUsage, Reply,
+    Response, StopReason, Usage,
 };
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
@@ -227,9 +227,26 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
 fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRespW>, KppError> {
     let own = r.extras.is_from(D);
     let mut enc = BlockEncoder::new(Origin::new(D), Side::Reply);
+    let stop = if own {
+        r.stop.clone()
+    } else {
+        let has = |f: fn(&Block) -> bool| r.blocks.iter().any(f);
+        crate::cross::stop_told_by_blocks(
+            &r.stop,
+            has(|b| matches!(b, Block::ToolCall(_))),
+            has(|b| matches!(b, Block::Refusal(r) if !r.text.is_empty())),
+        )
+    };
     let searches = crate::web_search::for_anthropic_reply(&r.blocks);
-    let content = enc.blocks(searches.as_deref().unwrap_or(&r.blocks))?;
-    let (stop_reason, stop_sequence) = encode_stop(Some(&r.stop), &r.extras, "");
+    let blocks = searches.as_deref().unwrap_or(&r.blocks);
+    let early = !own
+        && !matches!(
+            stop_to_wire(&stop, false).0.as_str(),
+            "end_turn" | "tool_use"
+        );
+    let cut = early.then(|| without_cut_arguments(blocks)).flatten();
+    let content = enc.blocks(cut.as_deref().unwrap_or(blocks))?;
+    let (stop_reason, stop_sequence) = encode_stop(Some(&stop), &r.extras, "");
     let searches = crate::web_search::completed_searches(&r.blocks);
     let usage = to_raw(&crate::cost::priced(
         with_web_searches(encode_usage(&r.usage, UsageShape::Full), &r.usage, searches),
@@ -255,6 +272,20 @@ fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRe
         extra,
         verbatim_from_form(&r.extras, D, ""),
     ))
+}
+
+// A reply that stops early can break off in its last call, whose arguments KPP then keeps as a
+// JSON string. Its `input` is empty, so that no app takes the arguments that did arrive for all of
+// them. (From a stream, an Anthropic SDK keeps those that were complete.)
+fn without_cut_arguments(blocks: &[Block]) -> Option<Vec<Block>> {
+    let mut blocks = match blocks.last() {
+        Some(Block::ToolCall(c)) if c.arguments.get().starts_with('"') => blocks.to_vec(),
+        _ => return None,
+    };
+    if let Some(Block::ToolCall(c)) = blocks.last_mut() {
+        c.arguments = RawJson::empty_object();
+    }
+    Some(blocks)
 }
 
 pub(crate) fn with_web_searches(mut usage: Value, u: &Usage, searches: u64) -> Value {

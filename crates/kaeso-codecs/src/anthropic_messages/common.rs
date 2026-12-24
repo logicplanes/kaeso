@@ -83,7 +83,7 @@ pub(crate) fn parse_base64_data_url(url: &str) -> Option<(String, String)> {
     (!media_type.is_empty()).then(|| (media_type, parsed.data.to_owned()))
 }
 
-pub(crate) const STOP_REASONS: [&str; 7] = [
+pub(crate) const STOP_REASONS: [&str; 8] = [
     "end_turn",
     "max_tokens",
     "stop_sequence",
@@ -91,6 +91,7 @@ pub(crate) const STOP_REASONS: [&str; 7] = [
     "pause_turn",
     "refusal",
     "model_context_window_exceeded",
+    "schema_enforcement_failed",
 ];
 
 pub(crate) fn stop_from_wire(reason: &str, sequence: Option<&str>) -> StopReason {
@@ -118,6 +119,7 @@ pub(crate) fn stop_to_wire(stop: &StopReason, own: bool) -> (String, Option<Stri
             "length" | "max_output_tokens" | "max_completion_tokens" => "max_tokens",
             "function_call" | "tool_calls" => "tool_use",
             "content_filter" => "refusal",
+            other if crate::cross::stopped_broken(other) => "schema_enforcement_failed",
             _ => "end_turn",
         },
         _ => "end_turn",

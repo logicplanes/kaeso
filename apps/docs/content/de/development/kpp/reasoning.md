@@ -26,7 +26,7 @@ Reasoning-Einstellungen werden zwischen einer Aufwandsstufe und einem Token-Budg
 | Nur ein Budget | Claude Opus 4.7 und neuer, die Budgets ablehnen | Adaptives Thinking mit dem Aufwand, für den das Budget steht (Tabelle unten), sofern die Anfrage keinen Aufwand nennt; beim Aufwand `none` Thinking aus |
 | Ein Anthropic-Budget | OpenAI | Ein Aufwand aus der Tabelle unten |
 | Anthropic `thinking: {type: "disabled"}` | OpenAI | Aufwand `none` |
-| Aufwand `minimal` bis `high` | Gemini | `thinkingLevel` mit dieser Stufe; `xhigh` und `max` werden zu `HIGH` |
+| Aufwand `minimal` bis `high` | Gemini | `thinkingLevel` mit dieser Stufe; `xhigh` und `max` werden zu `XHIGH` für ein Modell, das es annimmt, sonst zu `HIGH` |
 | Nur ein Budget | Gemini | `thinkingBudget` mit diesem Budget, das Gemini 3 auf die nächstliegende Stufe abbildet |
 | Aufwand `none` oder Thinking aus | Gemini | `thinkingBudget: 0` |
 | Adaptives Thinking ohne Aufwand | Gemini | `thinkingBudget: -1`, dynamisches Thinking |
