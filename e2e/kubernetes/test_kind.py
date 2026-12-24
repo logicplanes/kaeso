@@ -490,7 +490,9 @@ def test_an_evicted_gateway_finishes_its_request_and_the_budget_keeps_the_other(
 
     def slow() -> None:
         # The provider answers after 25 seconds: past the pause before the signal, within the gateway's 30 after it.
-        content = "[mock:fail=gpt-6-luna stream:stream-include-usage 25000] Hello"
+        # The gateway asks OpenAI in its Responses format, so the mock needs a stream of that folder; without
+        # one it drops the connection instead of answering.
+        content = "[mock:fail=gpt-6-luna stream:text-basic-stream 25000] Hello"
         answers.append(httpx.post(
             f"{install['url']}/v1/chat/completions", timeout=90, headers={"authorization": f"Bearer {key}", "kaeso-tags": "kind-evicted"},
             json={"model": "gpt-6-luna", "stream": True, "messages": [{"role": "user", "content": content}]},
