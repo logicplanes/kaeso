@@ -7,7 +7,7 @@ import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const CAP = "orgs/:org/projects/:project/search-cap";
-const NAME = "Searches per request";
+const NAME = "Web searches under a spend budget";
 
 function setUp({ rights, searches = 5, archived = false }: { rights?: string[]; searches?: number; archived?: boolean } = {}) {
   signedIn({ ...(rights ? { projectRights: rights } : {}), projects: [project(archived ? { archived_at: "2026-11-01T00:00:00Z" } : {})] });

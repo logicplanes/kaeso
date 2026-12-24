@@ -20,10 +20,10 @@ export function ModelLifecycleSection({ org, project, canChange, archived }: { o
   });
   const s = settings.data;
   const locked = !canChange ? needs("models.manage") : archived ? t("project.settings.archivedReadOnly", "An archived project can't change") : undefined;
-  const row = (key: keyof ModelLifecycleSettings, title: string, on: string, off: string) => (
+  const row = (key: keyof ModelLifecycleSettings, title: string, description: string) => (
     <SettingsRow
       title={title}
-      description={s ? (s[key] ? on : off) : undefined}
+      description={description}
       control={
         <Switch
           aria-label={title}
@@ -37,23 +37,17 @@ export function ModelLifecycleSection({ org, project, canChange, archived }: { o
     />
   );
   return (
-    <Section
-      spacing="settings"
-      title={t("project.lifecycle.title", "Model retirement")}
-      description={t("project.lifecycle.hint", "What happens when a provider shuts down a model this project uses.")}
-    >
+    <Section spacing="settings" title={t("project.lifecycle.title", "Model retirement")}>
       <SettingsGroup>
         {row(
           "move_on_shutdown",
           t("project.lifecycle.move", "Move aliases on shutdown"),
-          t("project.lifecycle.moveOn", "On the shutdown day, aliases move to the replacement."),
-          t("project.lifecycle.moveOff", "Aliases keep the model; move them yourself."),
+          t("project.lifecycle.moveHint", "Off, they keep the model until you move them."),
         )}
         {row(
           "serve_replacement",
           t("project.lifecycle.serve", "Answer retired models with the replacement"),
-          t("project.lifecycle.serveOn", "Apps that name a retired model get its replacement."),
-          t("project.lifecycle.serveOff", "Requests to a retired model fail with 410."),
+          t("project.lifecycle.serveHint", "Off, requests to a retired model fail with 410."),
         )}
       </SettingsGroup>
     </Section>

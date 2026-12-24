@@ -34,7 +34,7 @@ import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { leaveUnsaved, useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
-import { AllowedNetworksSection } from "~/kaeso/allowed-networks-section";
+import { AllowedNetworks } from "~/kaeso/allowed-networks-section";
 import { LastUsed } from "~/kaeso/last-used";
 import { LimitsSection } from "~/kaeso/limits-section";
 import { ModelAccessSection } from "~/kaeso/model-access-section";
@@ -269,7 +269,8 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
           />
         </>
       )}
-      <AllowedNetworksSection
+      <AllowedNetworks
+        as="section"
         networks={token.allowed_networks}
         description={t("keys.tokenNetworks", "Where tokens are accepted from, such as the address of your app's server.")}
         empty={t("keys.networksEmpty", "No list of its own; the project's and the organization's networks apply.")}

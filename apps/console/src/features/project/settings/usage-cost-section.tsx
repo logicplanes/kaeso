@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { SettingsGroup, SettingsRow, Section, Switch } from "@logicplanes/kaeso-ui";
+import { SettingsRow, Switch } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectUsageCostQuery } from "~/api/queries/project-settings";
 import { useApiMutation } from "~/auth/mutation";
@@ -7,7 +7,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
 
-export function UsageCostSection({ org, project, canChange, archived }: { org: string; project: string; canChange: boolean; archived: boolean }) {
+export function UsageCostRow({ org, project, canChange, archived }: { org: string; project: string; canChange: boolean; archived: boolean }) {
   const needs = useNeedsRight(org, project);
   const query = projectUsageCostQuery(org, project);
   const settings = useQuery(query);
@@ -21,33 +21,19 @@ export function UsageCostSection({ org, project, canChange, archived }: { org: s
   const s = settings.data;
   const locked = !canChange ? needs("project.update") : archived ? t("project.settings.archivedReadOnly", "An archived project can't change") : undefined;
   return (
-    <Section
-      spacing="settings"
+    <SettingsRow
       title={t("project.usageCost.title", "Cost in replies")}
-      description={t("project.usageCost.hint", "Coding tools and SDKs read what a request cost from its reply.")}
-    >
-      <SettingsGroup>
-        <SettingsRow
-          title={t("project.usageCost.use", "Put the cost in the usage object")}
-          description={
-            !s
-              ? undefined
-              : s.enabled
-                ? t("project.usageCost.onHint", "Keys whose owner may view costs get usage.cost.")
-                : t("project.usageCost.offHint", "Replies hold only what the provider's API defines.")
-          }
-          control={
-            <Switch
-              aria-label={t("project.usageCost.use", "Put the cost in the usage object")}
-              checked={!!s?.enabled}
-              disabled={!s || !!locked}
-              {...(locked ? { disabledReason: locked } : {})}
-              loading={save.isPending}
-              onCheckedChange={(on) => save.mutate(on)}
-            />
-          }
+      description={t("project.usageCost.onHint", "Keys whose owner may view costs get usage.cost.")}
+      control={
+        <Switch
+          aria-label={t("project.usageCost.title", "Cost in replies")}
+          checked={!!s?.enabled}
+          disabled={!s || !!locked}
+          {...(locked ? { disabledReason: locked } : {})}
+          loading={save.isPending}
+          onCheckedChange={(on) => save.mutate(on)}
         />
-      </SettingsGroup>
-    </Section>
+      }
+    />
   );
 }

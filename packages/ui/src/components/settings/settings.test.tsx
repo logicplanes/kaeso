@@ -93,7 +93,7 @@ describe("Settings", () => {
 });
 
 describe("Settings rows", () => {
-  it("are exactly 64px with a description: no gap between title and description lines", () => {
+  it("are exactly 60px with a description: no gap between title and description lines", () => {
     render(
       <SettingsGroup aria-label="Account">
         <SettingsRow title="Email" description="owner@example.com" href="/settings/email" />
@@ -102,7 +102,7 @@ describe("Settings rows", () => {
     );
     const title = screen.getByText("Email");
     expect(title.parentElement).not.toHaveClass("gap-2");
-    expect(screen.getByRole("link", { name: /Email/ })).toHaveClass("min-h-64", "py-12");
+    expect(screen.getByRole("link", { name: /Email/ })).toHaveClass("min-h-60", "py-10");
   });
 
   it("divides rows by a hairline across the whole plate, as checkbox and radio cards in a group are, and hovers in the raised tone", () => {
@@ -124,15 +124,24 @@ describe("Settings rows", () => {
     expect(screen.getByRole("group", { name: "Account" })).toHaveAttribute("data-framed");
   });
 
-  it("gives a settings section the same header as Section: wrapping, actions on the title's line", () => {
+  it("opens a form across the row under its title", () => {
     render(
-      <Section spacing="settings" title="Members" description="People in the organization." actions={<button type="button">Invite</button>}>
-        <p>Rows</p>
-      </Section>,
+      <SettingsRow title="Allowed networks">
+        <textarea aria-label="Networks" />
+      </SettingsRow>,
     );
-    const header = screen.getByRole("heading", { name: "Members" }).closest("header")!;
-    expect(header).toHaveClass("mb-16", "flex-wrap", "pb-12", "rule-b");
-    expect(screen.getByRole("button", { name: "Invite" }).parentElement).toHaveClass("shrink-0");
+    expect(screen.getByRole("textbox", { name: "Networks" }).parentElement).toHaveClass("basis-full");
+  });
+
+  it("rings a field as quietly as the buttons beside it, and leaves a switch its own ring", () => {
+    render(
+      <SettingsGroup aria-label="Project">
+        <SettingsRow title="Name" control={<input aria-label="Name" />} />
+        <SettingsRow title="Cost in replies" control={<Switch aria-label="Cost in replies" />} />
+      </SettingsGroup>,
+    );
+    expect(screen.getByRole("textbox", { name: "Name" }).closest("[data-row-control]")).toHaveClass("controls-quiet");
+    expect(screen.getByRole("switch", { name: "Cost in replies" }).closest("[data-row-control]")).not.toHaveClass("controls-quiet");
   });
 
   it("breaks a long id or address in a description instead of widening the row", () => {

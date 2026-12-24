@@ -177,7 +177,7 @@ function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (r
   const job = u.job;
   return (
     <>
-      <SettingsGroup className="mt-40">
+      <SettingsGroup className="mt-32">
         <SettingsRow
           title={t("instance.updates.runningVersion", "Kaeso {version}", { version: u.current })}
           description={description}

@@ -8,7 +8,7 @@ import { renderApp } from "~/test/render";
 import type { ProjectStoredResponses } from "~/api/generated/types";
 
 const STORED = "orgs/:org/projects/:project/stored-responses";
-const NAME = "Allow responses stored at the provider";
+const NAME = "Stored responses";
 
 const settings = (over: Partial<ProjectStoredResponses> = {}): ProjectStoredResponses => ({
   enabled: false,

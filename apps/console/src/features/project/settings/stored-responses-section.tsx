@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { SettingsGroup, SettingsRow, Section, Switch } from "@logicplanes/kaeso-ui";
+import { SettingsRow, Switch } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectStoredResponsesQuery } from "~/api/queries/project-settings";
 import { useApiMutation } from "~/auth/mutation";
@@ -7,7 +7,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
 
-export function StoredResponsesSection({ org, project, canChange, archived }: { org: string; project: string; canChange: boolean; archived: boolean }) {
+export function StoredResponsesRow({ org, project, canChange, archived }: { org: string; project: string; canChange: boolean; archived: boolean }) {
   const needs = useNeedsRight(org, project);
   const query = projectStoredResponsesQuery(org, project);
   const settings = useQuery(query);
@@ -29,35 +29,23 @@ export function StoredResponsesSection({ org, project, canChange, archived }: { 
         ? t("project.storedResponses.orgOff", "Off for the organization")
         : undefined;
   return (
-    <Section
-      spacing="settings"
+    <SettingsRow
       title={t("project.storedResponses.title", "Stored responses")}
-      description={t("project.storedResponses.hint", "Lets Responses apps continue a response that OpenAI keeps for 30 days.")}
-    >
-      <SettingsGroup>
-        <SettingsRow
-          title={t("project.storedResponses.use", "Allow responses stored at the provider")}
-          description={
-            !s
-              ? undefined
-              : !s.org_allowed
-                ? t("project.storedResponses.orgOffHint", "Off for the organization; it can't be turned on here.")
-                : s.enabled
-                  ? t("project.storedResponses.onHint", "Apps may use store and previous_response_id.")
-                  : t("project.storedResponses.offHint", "Apps must send each conversation whole.")
-          }
-          control={
-            <Switch
-              aria-label={t("project.storedResponses.use", "Allow responses stored at the provider")}
-              checked={!!s?.enabled}
-              disabled={!s || !!locked}
-              {...(locked ? { disabledReason: locked } : {})}
-              loading={save.isPending}
-              onCheckedChange={(on) => save.mutate(on)}
-            />
-          }
+      description={
+        s && !s.org_allowed
+          ? t("project.storedResponses.orgOffHint", "Off for the organization; it can't be turned on here.")
+          : t("project.storedResponses.hint", "Apps may continue a response that OpenAI keeps for 30 days.")
+      }
+      control={
+        <Switch
+          aria-label={t("project.storedResponses.title", "Stored responses")}
+          checked={!!s?.enabled}
+          disabled={!s || !!locked}
+          {...(locked ? { disabledReason: locked } : {})}
+          loading={save.isPending}
+          onCheckedChange={(on) => save.mutate(on)}
         />
-      </SettingsGroup>
-    </Section>
+      }
+    />
   );
 }

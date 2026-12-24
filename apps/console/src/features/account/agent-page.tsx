@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Banner, Button, Code, Empty, GrantSummary, Input, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, Code, Empty, Field, GrantSummary, Input, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
@@ -16,6 +16,7 @@ import { t } from "~/i18n";
 import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
+import { EmptyRow, SavedField } from "~/kaeso/setting-controls";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 
@@ -102,11 +103,6 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
   });
 
   const changedRights = JSON.stringify(toGrant(draft)) !== JSON.stringify(toGrant(saved));
-  const nameReason = !name.trim()
-    ? t("account.enterName", "Enter a name")
-    : name.trim() === agent.name
-      ? t("account.noChange", "No change to save")
-      : undefined;
   const stored = rights.isSuccess && JSON.stringify(toGrant(rights.variables)) === JSON.stringify(toGrant(draft));
   // A right the address asked for is filled in, not entered.
   const entered = JSON.stringify(toGrant(draft)) !== JSON.stringify(toGrant(requested?.draft ?? saved));
@@ -149,30 +145,21 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
         <SettingsGroup>
           <SettingsRow
             title={t("common.name", "Name")}
-            description={t("account.agentNameHint", "Shown in your agent list and the audit log.")}
             control={
-              <div className="flex min-w-0 items-start gap-8">
-                <div className="w-full min-w-0 sm:w-240">
-                  <Input
-                    aria-label={t("common.name", "Name")}
-                    size="sm"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && !nameReason && !details.isPending && void details.mutateAsync()}
-                    maxLength={100}
-                    error={fieldError(details.error, "name")}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  loading={details.isPending}
-                  disabled={!!nameReason}
-                  {...(nameReason ? { disabledReason: nameReason } : {})}
-                  onClick={() => void details.mutateAsync()}
+              <Field error={fieldError(details.error, "name")}>
+                <SavedField
+                  changed={name !== agent.name}
+                  reason={name.trim() ? undefined : t("account.enterName", "Enter a name")}
+                  saving={details.isPending}
+                  onSave={() => {
+                    setName(name.trim());
+                    if (name.trim() !== agent.name) details.mutate();
+                  }}
+                  onReset={() => setName(agent.name)}
                 >
-                  {t("common.save", "Save")}
-                </Button>
-              </div>
+                  <Input aria-label={t("common.name", "Name")} size="sm" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+                </SavedField>
+              </Field>
             }
           />
         </SettingsGroup>
@@ -274,7 +261,7 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
       ) : activity.isPending ? (
         <SettingsLoading rows={3} />
       ) : calls.length === 0 ? (
-        <Empty icon={icons.tools} size="md" title={t("account.agentNoActivity", "No tool calls yet")} />
+        <EmptyRow>{t("account.agentNoActivity", "No tool calls yet")}</EmptyRow>
       ) : (
         <SettingsGroup>
           {calls.map((c) => {

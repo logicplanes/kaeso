@@ -7,7 +7,7 @@ import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const COST = "orgs/:org/projects/:project/usage-cost";
-const NAME = "Put the cost in the usage object";
+const NAME = "Cost in replies";
 
 function setUp({ rights, enabled = true, archived = false }: { rights?: string[]; enabled?: boolean; archived?: boolean } = {}) {
   signedIn({ ...(rights ? { projectRights: rights } : {}), projects: [project(archived ? { archived_at: "2026-11-01T00:00:00Z" } : {})] });

@@ -18,8 +18,7 @@ describe("log settings", () => {
     expect(screen.getByRole("spinbutton", { name: "Content retention" })).toHaveValue("30");
     expect(screen.getByText("Timing, tokens, cost and errors; up to 365 days.")).toBeInTheDocument();
     expect(screen.getByText("Bodies, up to 180 days, no longer than metadata.")).toBeInTheDocument();
-    await hoverReason(user, screen.getByRole("button", { name: "Save metadata retention" }), "No change to save");
-    await hoverReason(user, screen.getByRole("button", { name: "Save content retention" }), "No change to save");
+    expect(screen.queryByRole("button", { name: /^Save/ })).not.toBeInTheDocument();
   });
 
   it("turns content logging off and on", async () => {

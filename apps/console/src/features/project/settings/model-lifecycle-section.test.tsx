@@ -76,7 +76,7 @@ describe("model retirement settings", () => {
   it("is left out without the right to see the models", async () => {
     setUp({ rights: ["project.view"] });
     await renderApp(projectPath("settings"));
-    expect(await screen.findByRole("switch", { name: "Allow responses stored at the provider" })).toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: "Stored responses" })).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: MOVE })).not.toBeInTheDocument();
   });
 });

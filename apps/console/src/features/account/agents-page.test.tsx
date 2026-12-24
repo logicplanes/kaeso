@@ -103,10 +103,9 @@ describe("the agents tab", () => {
     expect(await screen.findByRole("heading", { name: "Kaeso CLI" })).toBeInTheDocument();
     expect(screen.getByText(/^Added .* · used .+$/)).toBeInTheDocument();
     expect(screen.queryByText(/Unknown model/)).not.toBeInTheDocument();
-    const save = screen.getByRole("button", { name: "Save" });
-    await hoverReason(user, save, "No change to save");
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText("Name"));
-    await hoverReason(user, save, "Enter a name");
+    await hoverReason(user, screen.getByRole("button", { name: "Save" }), "Enter a name");
   });
 
   it("says how to connect one when there are none", async () => {
@@ -114,7 +113,7 @@ describe("the agents tab", () => {
     agentApi();
     on("GET", "me/agents", { data: [], has_more: false, next_cursor: null });
     await renderApp("/settings/account/agents");
-    expect(await screen.findByText("No agents yet")).toBeInTheDocument();
+    expect(await screen.findByText("No agents yet; sign in from Kaeso CLI or connect an MCP client.")).toBeInTheDocument();
   });
 
   it("keeps the registered client visible after a CLI sign-in is renamed", async () => {

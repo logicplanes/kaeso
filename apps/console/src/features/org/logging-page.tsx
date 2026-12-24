@@ -43,8 +43,9 @@ import { afterUtcToday, pickedDay, UTC_DAY_PRESETS } from "~/format/picked-day";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { OrgResponseCacheSection } from "./response-cache-section";
-import { OrgStoredResponsesSection } from "./stored-responses-section";
+import { EmptyRow, SavedField } from "~/kaeso/setting-controls";
+import { OrgResponseCacheRow } from "./response-cache-section";
+import { OrgStoredResponsesRow } from "./stored-responses-section";
 import type { LoggingTab } from "~/api/queries/settings-prefetch";
 import { useNeedsRight } from "~/auth/needs-right";
 
@@ -68,11 +69,21 @@ export function OrgLoggingPage({ org, tab }: { org: string; tab: LoggingTab }) {
       ) : (
         <div className="flex flex-col gap-32">
           <LogsOff />
-          <OrgResponseCacheSection org={org} />
-          <OrgStoredResponsesSection org={org} />
+          <RequestPolicies org={org} />
         </div>
       )}
     </OrgPage>
+  );
+}
+
+function RequestPolicies({ org }: { org: string }) {
+  return (
+    <Section spacing="settings" title={common.requests()}>
+      <SettingsGroup>
+        <OrgResponseCacheRow org={org} />
+        <OrgStoredResponsesRow org={org} />
+      </SettingsGroup>
+    </Section>
   );
 }
 
@@ -107,8 +118,7 @@ function LoggingTabs({ org, shown, canStorage }: { org: string; shown: LoggingTa
       </Tabs.List>
       <Tabs.Panel value="settings">
         <LogSettings org={org} />
-        <OrgResponseCacheSection org={org} />
-        <OrgStoredResponsesSection org={org} />
+        <RequestPolicies org={org} />
       </Tabs.Panel>
       <Tabs.Panel value="storage">
         <Storage org={org} />
@@ -173,7 +183,6 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
   });
   const metadata = drafts.metadata_retention_days ?? String(settings.metadata_retention_days);
   const content = drafts.content_retention_days ?? String(settings.content_retention_days);
-  const setDraft = (field: RetentionField) => (value: string) => setDrafts((d) => ({ ...d, [field]: value }));
   const m = Number(metadata);
   const c = Number(content);
   const whole = (n: number) => Number.isInteger(n) && n >= 1;
@@ -188,9 +197,7 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
         ? t("org.logging.metadataMax", "Metadata can be kept up to {days} on this install", { days: maxMetadata })
         : m < settings.content_retention_days
           ? t("org.logging.metadataShorter", "Metadata can't be kept shorter than content; shorten content first")
-          : m === settings.metadata_retention_days
-            ? t("org.noChange", "No change to save")
-            : undefined;
+          : undefined;
   const contentReason = !canManage
     ? needs("logs.settings.manage")
     : !whole(c)
@@ -199,25 +206,35 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
         ? t("org.logging.contentMax", "Content can be kept up to {days} on this install", { days: maxContent })
         : c > settings.metadata_retention_days
           ? t("org.logging.contentLonger", "Content can't be kept longer than metadata")
-          : c === settings.content_retention_days
-            ? t("org.noChange", "No change to save")
-            : undefined;
+          : undefined;
   const saving = (field: RetentionField) => save.isPending && save.variables?.[field] !== undefined;
-  const saveButton = (reason: string | undefined, field: RetentionField, value: number, label: string) => (
-    <Button
-      size="sm"
-      aria-label={label}
-      disabled={!!reason}
-      {...(reason ? { disabledReason: reason } : {})}
-      loading={saving(field)}
-      onClick={() => {
-        if (value >= settings[field]) return save.mutate({ [field]: value });
-        setShortening({ field, days: value });
+  const retention = (field: RetentionField, value: string, reason: string | undefined, label: string, saveLabel: string) => (
+    <SavedField
+      number
+      changed={value !== String(settings[field])}
+      reason={reason}
+      saving={saving(field)}
+      saveLabel={saveLabel}
+      onSave={() => {
+        const next = Number(value);
+        if (next >= settings[field]) return save.mutate({ [field]: next });
+        setShortening({ field, days: next });
         setConfirming(true);
       }}
+      onReset={() => setDrafts(({ [field]: _, ...others }) => others)}
     >
-      {common.save()}
-    </Button>
+      <NumberInput
+        aria-label={label}
+        size="sm"
+        integer
+        value={value}
+        onValueChange={(v) => setDrafts((d) => ({ ...d, [field]: v }))}
+        min="1"
+        step="1"
+        unit={days}
+        disabled={!canManage}
+      />
+    </SavedField>
   );
   const shortDays = shortening && t("org.days", "{count, plural, one {# day} other {# days}}", { count: shortening.days });
   return (
@@ -269,46 +286,24 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
           <SettingsRow
             title={t("org.logging.metadata", "Metadata")}
             description={t("org.logging.metadataHint", "Timing, tokens, cost and errors; up to {days}.", { days: maxMetadata })}
-            control={
-              <div className="flex min-w-0 items-center gap-8">
-                <div className="w-160 min-w-0">
-                  <NumberInput
-                    aria-label={t("org.logging.metadataRetention", "Metadata retention")}
-                    size="sm"
-                    integer
-                    value={metadata}
-                    onValueChange={setDraft("metadata_retention_days")}
-                    min="1"
-                    step="1"
-                    unit={days}
-                    disabled={!canManage}
-                  />
-                </div>
-                {saveButton(metadataReason, "metadata_retention_days", m, t("org.logging.saveMetadata", "Save metadata retention"))}
-              </div>
-            }
+            control={retention(
+              "metadata_retention_days",
+              metadata,
+              metadataReason,
+              t("org.logging.metadataRetention", "Metadata retention"),
+              t("org.logging.saveMetadata", "Save metadata retention"),
+            )}
           />
           <SettingsRow
             title={t("org.logging.contentTitle", "Content")}
             description={t("org.logging.contentHint", "Bodies, up to {days}, no longer than metadata.", { days: maxContent })}
-            control={
-              <div className="flex min-w-0 items-center gap-8">
-                <div className="w-160 min-w-0">
-                  <NumberInput
-                    aria-label={t("org.logging.contentRetention", "Content retention")}
-                    size="sm"
-                    integer
-                    value={content}
-                    onValueChange={setDraft("content_retention_days")}
-                    min="1"
-                    step="1"
-                    unit={days}
-                    disabled={!canManage}
-                  />
-                </div>
-                {saveButton(contentReason, "content_retention_days", c, t("org.logging.saveContent", "Save content retention"))}
-              </div>
-            }
+            control={retention(
+              "content_retention_days",
+              content,
+              contentReason,
+              t("org.logging.contentRetention", "Content retention"),
+              t("org.logging.saveContent", "Save content retention"),
+            )}
           />
         </SettingsGroup>
       </Section>
@@ -461,26 +456,28 @@ function Deletions({ org }: { org: string }) {
   const list = jobs.data ?? [];
   return (
     <div>
-      <Section
-        spacing="settings"
-        title={t("org.logging.delete", "Delete logs")}
-        description={t("org.logging.deleteHint", "Deletes a period's entries for good, in one project or all.")}
-        actions={
-          canDelete ? (
-            <Button size="sm" variant="danger-secondary" onClick={() => setDeleting(true)}>
-              {t("org.logging.delete", "Delete logs")}
-            </Button>
-          ) : null
-        }
-      >
+      {canDelete && (
+        <Section spacing="settings">
+          <SettingsGroup>
+            <SettingsRow
+              title={t("org.logging.delete", "Delete logs")}
+              description={t("org.logging.deleteHint", "Deletes a period's entries for good, in one project or all.")}
+              control={
+                <Button size="sm" variant="danger-secondary" aria-label={t("org.logging.delete", "Delete logs")} onClick={() => setDeleting(true)}>
+                  {common.delete()}
+                </Button>
+              }
+            />
+          </SettingsGroup>
+        </Section>
+      )}
+      <Section spacing="settings">
         {jobs.isError ? (
           <LoadFailed query={jobs} title={t("org.logging.deletionsFailed", "The deletions couldn't load")} size="md" />
         ) : jobs.isPending ? (
           <Skeleton announce lines={4} />
         ) : list.length === 0 ? (
-          <Text variant="small" tone="secondary">
-            {t("org.logging.noDeletions", "No deletions yet.")}
-          </Text>
+          <EmptyRow>{t("org.logging.noDeletions", "No deletions yet.")}</EmptyRow>
         ) : (
           <Table aria-label={t("org.logging.deletionsTable", "Log deletions")}>
             <Table.Head>

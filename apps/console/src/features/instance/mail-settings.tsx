@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Code, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section, Text, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
@@ -20,11 +20,7 @@ export function Mail({ settings }: { settings: SettingsView }) {
       spacing="settings"
       title={t("instance.mail", "Mail")}
       description={t("instance.setInConfig", "Set in the gateway's configuration.")}
-      actions={
-        <Button size="sm" onClick={() => setOpen(true)}>
-          {t("instance.sendTestEmail", "Send test email")}
-        </Button>
-      }
+      actions={<Button size="sm" variant="quiet" icon={icons.mail} aria-label={t("instance.sendTestEmail", "Send test email")} onClick={() => setOpen(true)} />}
     >
       <SettingsGroup>
         <SettingsRow
@@ -32,7 +28,7 @@ export function Mail({ settings }: { settings: SettingsView }) {
           description={transportHint(mail.transport)}
           control={<Text tone="secondary">{transportName(mail.transport)}</Text>}
         />
-        {mail.host && <SettingsRow title={t("instance.host", "Host")} control={<Code>{`${mail.host}:${mail.port}`}</Code>} />}
+        {mail.host && <SettingsRow title={t("instance.host", "Host")} control={<Text tone="secondary">{`${mail.host}:${mail.port}`}</Text>} />}
         <SettingsRow title={t("instance.from", "From")} control={<Text tone="secondary">{mail.from}</Text>} />
       </SettingsGroup>
       <DialogScope open={open}>

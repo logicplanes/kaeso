@@ -20,7 +20,7 @@ Die Adresse der Entitäts-ID liefert auch Kaesos eigene Metadaten, für Anbieter
 
 ## Den Anbieter verbinden
 
-Wählen Sie unter **Sicherheit** **Identitätsanbieter verbinden** und dann **SAML 2.0**:
+Wählen Sie unter **Sicherheit** neben **Identitätsanbieter** die Option **Verbinden** und dann **SAML 2.0**:
 
 1. **Wo ist Ihr Identitätsanbieter?** Kopieren Sie die **ACS-URL** und die **Entitäts-ID** in die App Ihres Anbieters.
 2. **Wo sind die Metadaten des Anbieters?** Geben Sie die Metadaten-URL der App ein oder fügen Sie ihr Metadaten-XML ein.

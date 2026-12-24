@@ -139,7 +139,7 @@ describe("Account › Connections", () => {
     signedIn();
     on("GET", MINE, page([]));
     await renderApp(PATH);
-    expect(await screen.findByText("No servers ask for your own account")).toBeInTheDocument();
+    expect(await screen.findByText("No server asks for it yet.")).toBeInTheDocument();
   });
 
   it("says when your connections couldn't load", async () => {

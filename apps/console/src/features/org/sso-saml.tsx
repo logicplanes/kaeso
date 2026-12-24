@@ -3,6 +3,7 @@ import { Badge, CopyButton, Field, Input, Segmented, Select, SettingsRow, Switch
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { SamlCertificate, SamlView, SsoView } from "~/api/generated/types";
 import { t } from "~/i18n";
+import { CopyRow } from "~/kaeso/setting-controls";
 
 export type Protocol = "oidc" | "saml";
 export type NameIdFormat = "email" | "persistent" | "unspecified";
@@ -133,15 +134,17 @@ export function SamlRows({ saml }: { saml: SamlView }) {
 export function SamlAddresses({ acsUrl, entityId }: { acsUrl: string; entityId: string }) {
   return (
     <>
-      <SettingsRow
+      <CopyRow
         title={t("org.sso.acsUrl", "ACS URL")}
-        description={t("org.sso.acsUrlHint", "Register it at the provider as the reply address.")}
-        control={<CopyButton display="inline" value={acsUrl} label={t("org.sso.copyAcsUrl", "Copy ACS URL")} />}
+        hint={t("org.sso.acsUrlHint", "Register it at the provider as the reply address.")}
+        value={acsUrl}
+        label={t("org.sso.copyAcsUrl", "Copy ACS URL")}
       />
-      <SettingsRow
+      <CopyRow
         title={t("org.sso.entityId", "Entity id")}
-        description={t("org.sso.entityIdHint", "Register it as the audience; it serves Kaeso's metadata.")}
-        control={<CopyButton display="inline" value={entityId} label={t("org.sso.copyEntityId", "Copy entity id")} />}
+        hint={t("org.sso.entityIdHint", "Register it as the audience; it serves Kaeso's metadata.")}
+        value={entityId}
+        label={t("org.sso.copyEntityId", "Copy entity id")}
       />
     </>
   );

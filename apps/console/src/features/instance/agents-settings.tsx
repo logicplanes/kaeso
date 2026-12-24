@@ -17,11 +17,7 @@ export function AgentsSettings() {
   const p = policy.data;
   if (!p) return null;
   return (
-    <Section
-      spacing="settings"
-      title={t("instance.agents.title", "Agents")}
-      description={t("instance.agents.description", "Agents sign in through the MCP server at /mcp and act for their user.")}
-    >
+    <Section spacing="settings" title={t("instance.agents.title", "Agents")}>
       <SettingsGroup>
         <SettingsRow
           title={t("instance.agents.allow", "Allow agents")}

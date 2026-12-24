@@ -83,10 +83,10 @@ describe("organization security", () => {
     serveSecurity(security());
     await renderApp(PATH);
     expect(await screen.findByRole("heading", { name: "Security", level: 1 })).toBeInTheDocument();
-    expect(await screen.findByText("Not connected.")).toBeInTheDocument();
+    expect(await screen.findByText("Not connected; OpenID Connect and SAML work.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Require single sign-on" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Require two-factor authentication" })).not.toBeChecked();
-    expect(screen.getByRole("switch", { name: "No limit" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Unlimited key lifetime" })).toBeChecked();
     expect(screen.getByText("Keys may never expire.")).toBeInTheDocument();
     expect(screen.queryByRole("spinbutton", { name: "Maximum key lifetime" })).not.toBeInTheDocument();
   });
@@ -195,7 +195,7 @@ describe("organization security", () => {
       screen.getByRole("switch", { name: "Require two-factor authentication" }),
       "You need Require two-factor; ask an owner or admin for it.",
     );
-    await hoverReason(user, screen.getByRole("switch", { name: "No limit" }), "You need Set key lifetime; ask an owner or admin for it.");
+    await hoverReason(user, screen.getByRole("switch", { name: "Unlimited key lifetime" }), "You need Set key lifetime; ask an owner or admin for it.");
     expect(screen.getByRole("spinbutton", { name: "Maximum key lifetime" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
@@ -541,7 +541,7 @@ describe("maximum key lifetime", () => {
     serveSecurity(security());
     on("PUT", "orgs/:org/security/key-policy", security({ max_key_lifetime_days: 90 }));
     const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("switch", { name: "No limit" }));
+    await user.click(await screen.findByRole("switch", { name: "Unlimited key lifetime" }));
     expect(await notifications().findByText("Key lifetime saved")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/security/key-policy").map((r) => r.body)).toEqual([{ max_key_lifetime_days: 90 }]);
   });
@@ -555,7 +555,7 @@ describe("maximum key lifetime", () => {
     const days = screen.getByRole("spinbutton", { name: "Maximum key lifetime" });
     expect(days).toHaveValue("30");
     const save = () => screen.getByRole("button", { name: "Save" });
-    await hoverReason(user, save(), "No change to save");
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await user.clear(days);
     await hoverReason(user, save(), "Enter a number of days");
     await user.type(days, "0");
@@ -573,7 +573,7 @@ describe("maximum key lifetime", () => {
     on("PUT", "orgs/:org/security/key-policy", security({ max_key_lifetime_days: null }));
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("New keys expire within 1 day at most.")).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: "No limit" }));
+    await user.click(screen.getByRole("switch", { name: "Unlimited key lifetime" }));
     expect(await notifications().findByText("Key lifetime saved")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/security/key-policy").map((r) => r.body)).toEqual([{ max_key_lifetime_days: null }]);
   });

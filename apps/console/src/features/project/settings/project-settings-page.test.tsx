@@ -40,7 +40,7 @@ describe("project settings", () => {
     await renderApp(projectPath("settings"));
 
     await screen.findByRole("button", { name: "Upload" });
-    const picture = () => document.querySelector<HTMLElement>(".size-40[aria-hidden]");
+    const picture = () => document.querySelector<HTMLElement>(".size-32[aria-hidden]");
     await waitFor(() => expect(picture()?.style.backgroundColor).toMatch(/^var\(--k-swatch-\d+\)$/));
     expect(picture()).toHaveTextContent(/^C$/);
   });
@@ -50,7 +50,7 @@ describe("project settings", () => {
     await renderApp(projectPath("settings"));
 
     const column = (await screen.findByRole("textbox", { name: "Project name" })).closest("[data-frame-body] > div");
-    expect(column).toHaveClass("w-full", "px-gutter", "settings-column");
+    expect(column).toHaveClass("w-full", "px-gutter", "lg:max-w-settings");
     expect(column).toContainElement(within(screen.getByRole("main")).getByRole("heading", { level: 1, name: "Settings" }));
     expect(document.title).toBe("Settings · Checkout assistant · Kaeso");
   });
@@ -87,22 +87,20 @@ describe("project settings", () => {
     expect(requests("GET", LOG_SETTINGS)).toHaveLength(before.logging);
   });
 
-  it("saves the name only with Save or Enter, and says why Save waits", async () => {
+  it("saves the name only with Save or Enter, and shows Save with a change", async () => {
     setUp();
     on("PATCH", PROJECT_URL, ({ body }: { body: { name: string } }) => project({ name: body.name }));
     const { user } = await renderApp(projectPath("settings"));
 
     const input = await screen.findByRole("textbox", { name: "Project name" });
-    const save = saveName();
-    expect(save).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, save, "No change to save");
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await user.clear(input);
     await user.tab();
-    await hoverReason(user, save, "Enter a name");
+    await hoverReason(user, saveName(), "Enter a name");
     await user.type(input, "Checkout bot");
     await user.click(document.body);
     expect(requests("PATCH", PROJECT_URL)).toHaveLength(0);
-    await user.click(save);
+    await user.click(saveName());
     expect(await notifications().findByText("Project renamed")).toBeInTheDocument();
     expect(requests("PATCH", PROJECT_URL).map((r) => r.body)).toEqual([{ name: "Checkout bot" }]);
   });
@@ -171,7 +169,7 @@ describe("project settings", () => {
     const upload = screen.getByRole("button", { name: "Upload" });
     expect(upload).toHaveAttribute("aria-disabled", "true");
     await hoverReason(user, upload, /You need Edit project/);
-    expect(screen.queryByText("Key lifetime")).not.toBeInTheDocument();
+    expect(screen.queryByText("Use the organization's key lifetime")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Archive project" })).not.toBeInTheDocument();
     const logging = await screen.findByRole("switch", { name: "Log request content" });
     expect(logging).toHaveAttribute("aria-disabled", "true");
@@ -197,7 +195,7 @@ describe("project settings", () => {
     expect(await screen.findByText("Its keys and service accounts went with it; history is kept.")).toBeInTheDocument();
     expect(screen.getByText("19 Oct 2026")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Archive project" })).not.toBeInTheDocument();
-    expect(await screen.findByRole("switch", { name: "Use the organization's limit" })).toHaveAttribute("aria-disabled", "true");
+    expect(await screen.findByRole("switch", { name: "Use the organization's key lifetime" })).toHaveAttribute("aria-disabled", "true");
     expect(await screen.findByRole("switch", { name: "Log request content" })).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -253,7 +251,7 @@ describe("key lifetime", () => {
     const { user } = await renderApp(projectPath("settings"));
 
     expect(await screen.findByText("At most 30 days.")).toBeInTheDocument();
-    const inherit = screen.getByRole("switch", { name: "Use the organization's limit" });
+    const inherit = screen.getByRole("switch", { name: "Use the organization's key lifetime" });
     expect(inherit).toBeChecked();
     expect(screen.queryByRole("spinbutton", { name: "Maximum key lifetime" })).not.toBeInTheDocument();
     await user.click(inherit);
@@ -269,7 +267,7 @@ describe("key lifetime", () => {
 
     const days = await screen.findByRole("spinbutton", { name: "Maximum key lifetime" });
     expect(days).toHaveValue("14");
-    expect(saveLifetime()).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await user.clear(days);
     await user.type(days, "45");
     await hoverReason(user, saveLifetime(), "The organization allows at most 30 days.");
@@ -281,7 +279,7 @@ describe("key lifetime", () => {
     await user.click(saveLifetime());
     await waitFor(() => expect(requests("PUT", KEY_POLICY).map((r) => r.body)).toEqual([{ max_key_lifetime_days: 21 }]));
 
-    await user.click(screen.getByRole("switch", { name: "Use the organization's limit" }));
+    await user.click(screen.getByRole("switch", { name: "Use the organization's key lifetime" }));
     await waitFor(() => expect(requests("PUT", KEY_POLICY).map((r) => r.body)).toContainEqual({ max_key_lifetime_days: null }));
   });
 
@@ -291,7 +289,7 @@ describe("key lifetime", () => {
     const { user } = await renderApp(projectPath("settings"));
 
     expect(await screen.findByText("The organization sets no limit.")).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: "Use the organization's limit" }));
+    await user.click(screen.getByRole("switch", { name: "Use the organization's key lifetime" }));
     await waitFor(() => expect(requests("PUT", KEY_POLICY).map((r) => r.body)).toEqual([{ max_key_lifetime_days: 90 }]));
   });
 });
@@ -402,8 +400,6 @@ describe("the project's allowed networks", () => {
     on("PUT", PUT, project({ allowed_networks: ["203.0.113.0/24"] }));
     const { user } = await renderApp(projectPath("settings"));
     expect(await screen.findByText("The organization's networks apply.")).toBeInTheDocument();
-    expect(screen.getByText("No list")).toBeInTheDocument();
-    expect(screen.getByText("Where this project's keys work from, inside the organization's list.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit allowed networks" }));
     const field = screen.getByRole("textbox", { name: "Networks" });
     expect(field).toHaveAccessibleDescription("One network per line, inside the organization's list; empty leaves just that list.");

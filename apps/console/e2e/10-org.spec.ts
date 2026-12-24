@@ -296,13 +296,13 @@ test("security: the maximum key lifetime is set; requiring two-factor authentica
   await openOrgSettings(page, "Security");
   await expect(page.getByRole("switch", { name: "Require single sign-on" })).toHaveAttribute("aria-disabled", "true");
 
-  await page.getByRole("switch", { name: "No limit" }).click();
+  await page.getByRole("switch", { name: "Unlimited key lifetime" }).click();
   await expect(toastText(page, "Key lifetime saved")).toBeVisible();
   const days = page.getByRole("spinbutton", { name: "Maximum key lifetime" });
   await days.fill("30");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("New keys expire within 30 days at most.")).toBeVisible();
-  await page.getByRole("switch", { name: "No limit" }).click();
+  await page.getByRole("switch", { name: "Unlimited key lifetime" }).click();
   await expect(page.getByText("Keys may never expire.")).toBeVisible();
 
   const tfa = page.getByRole("switch", { name: "Require two-factor authentication" });

@@ -30,6 +30,7 @@ describe("single sign-on groups", () => {
     const { user } = await renderApp(PATH);
     expect(await screen.findByDisplayValue("kaeso-admins")).toBeInTheDocument();
     expect(screen.getByText("Never takes anything away.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save group rules" })).not.toBeInTheDocument();
     expect(screen.getByText("None yet; sign in through the provider to see yours.")).toBeInTheDocument();
 
     const claim = screen.getByRole("textbox", { name: "Groups claim" });

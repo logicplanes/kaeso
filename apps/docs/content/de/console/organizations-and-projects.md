@@ -91,15 +91,15 @@ Die Seite **Einstellungen** eines Projekts enthält diese Einstellungen:
 | --- | --- |
 | Bild, Projektname | Erscheinen in der Seitenleiste und in den Anfrageprotokollen |
 | Projekt-ID | Die ID, die die Platform API verwendet |
-| Maximale Schlüssellaufzeit | **Vorgabe der Organisation verwenden** oder ein kürzeres Maximum für neue Schlüssel dieses Projekts |
+| Maximale Schlüssellaufzeit | **Schlüssellaufzeit der Organisation verwenden** oder ein kürzeres Maximum für neue Schlüssel dieses Projekts |
 | Inhaltsprotokollierung | Ob Anfragen und Antworten mit ihren Protokolleinträgen gespeichert werden. Lässt sich nicht einschalten, solange die Organisation sie ausgeschaltet hat |
 | Medien aufbewahren | Ob protokollierte Inhalte ihre Bilder, Audios und Dateien behalten ([Anfrageprotokolle](log-retention.md#medien-in-anfragen-und-antworten)). Lässt sich nicht einschalten, solange die Organisation keine aufbewahrt |
 | Wiederholungen | Wie oft, von **Nie** bis 3, eine Anfrage, die ein Modell nennt, oder ein Alias-Schritt ohne eigene Einstellung das Modell nach einer abgebrochenen Verbindung, einem 5xx oder einem überlasteten Anbieter erneut versucht ([Alias-Routen](../concepts/alias-routes.md#fallbacks)) |
 | Antwort-Cache | Ob wiederholte identische Anfragen eine gespeicherte Antwort bekommen, und wie lange ([Antwort-Cache](response-cache.md#cache-einschalten)) |
-| Guardrails | Die Guardrails der Organisation, die die Anfragen dieses Projekts der Reihe nach durchlaufen ([Guardrails](guardrails.md#die-projekte-wählen)) |
-| Beim Anbieter gespeicherte Antworten erlauben | Ob Responses-Apps den Anbieter ihre Antworten aufbewahren lassen und fortsetzen dürfen ([Gespeicherte Antworten](#gespeicherte-antworten)). Lässt sich nicht einschalten, solange die Organisation es nicht erlaubt |
+| Gespeicherte Antworten | Ob Responses-Apps den Anbieter ihre Antworten aufbewahren lassen und fortsetzen dürfen ([Gespeicherte Antworten](#gespeicherte-antworten)). Lässt sich nicht einschalten, solange die Organisation es nicht erlaubt |
 | Kosten in Antworten | Ob das Nutzungsobjekt einer Antwort die Kosten der Anfrage nennt ([Kosten in Antworten](../api/replies.md#kosten-in-antworten)). Standardmäßig an; aus für Apps, die Felder ablehnen, die die API ihres Anbieters nicht definiert |
 | Websuchen unter einem Ausgabenbudget | Auf wie viele Suchen, standardmäßig 5, Kaeso eine Websuche begrenzt, die die App ohne Obergrenze gesendet hat, solange ein Ausgabenbudget gilt, oder **Anfrage ablehnen** ([eine Websuche ohne Obergrenze](../concepts/limits.md#eine-websuche-ohne-obergrenze)). Sichtbar für alle, die Limits sehen; ändern braucht **Limits verwalten** |
+| Guardrails | Die Guardrails der Organisation, die die Anfragen dieses Projekts der Reihe nach durchlaufen ([Guardrails](guardrails.md#die-projekte-wählen)) |
 | Modellabschaltung | Ob Aliasse am Abschalttag eines Modells zu seinem Ersatz wechseln und ob Anfragen an ein abgeschaltetes Modell den Ersatz bekommen ([Modell-Lebenszyklus](../concepts/model-lifecycle.md)) |
 | Projekt archivieren | Archiviert das Projekt mit seinen Schlüsseln und Dienstkonten endgültig. Seine Schlüssel hören sofort auf zu funktionieren |
 
@@ -111,8 +111,8 @@ Kaeso archiviert Projekte und löscht sie nie, damit ihre Nutzung und Protokolle
 
 Eine App im Responses-Format von OpenAI kann OpenAI bitten, eine Antwort aufzubewahren, und die Unterhaltung später mit `previous_response_id` fortsetzen, statt jedes Mal die ganze Unterhaltung zu senden ([Gesprächszustand](https://developers.openai.com/api/docs/guides/migrate-to-responses)). OpenAI bewahrt die Unterhaltung dann 30 Tage auf. Das entscheidet, wo Ihre Daten liegen, deshalb ist es aus, bis beide Schalter an sind:
 
-1. Ein Organisations-Admin öffnet **Organisationseinstellungen**, dann **Protokollierung**, und schaltet **Beim Anbieter gespeicherte Antworten erlauben** ein. Dafür braucht es das Recht **Organisation bearbeiten**. Ausgeschaltet, endet es in jedem Projekt.
-2. Ein Projekt-Admin schaltet **Beim Anbieter gespeicherte Antworten erlauben** in den **Einstellungen** des Projekts ein.
+1. Ein Organisations-Admin öffnet **Organisationseinstellungen**, dann **Protokollierung**, und schaltet **Gespeicherte Antworten** ein. Dafür braucht es das Recht **Organisation bearbeiten**. Ausgeschaltet, endet es in jedem Projekt.
+2. Ein Projekt-Admin schaltet **Gespeicherte Antworten** in den **Einstellungen** des Projekts ein.
 
 Dann gilt für Anfragen im Responses-Format an ein Modell von OpenAI mit einem API-Schlüssel von OpenAI:
 

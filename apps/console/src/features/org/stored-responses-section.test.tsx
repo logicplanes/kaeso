@@ -7,7 +7,7 @@ import { renderApp } from "~/test/render";
 
 const PATH = `/settings/orgs/${ORG}/logging`;
 const POLICY = "orgs/:org/stored-responses";
-const NAME = "Allow responses stored at the provider";
+const NAME = "Stored responses";
 
 describe("organization stored responses", () => {
   it("allows and forbids responses kept at providers", async () => {

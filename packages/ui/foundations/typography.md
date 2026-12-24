@@ -12,7 +12,7 @@ Ten steps, each with its own line height and tracking. Larger sizes tighten, as 
 | `text-caption`  | Group labels, column headers, field hints, key caps          |
 | `text-small`    | Descriptions, secondary cells, metadata                      |
 | `text-body`     | The base: labels, rows, controls; popover titles in semibold |
-| `text-body-lg`  | Lead sentences, settings titles                              |
+| `text-body-lg`  | Lead sentences, headings on settings pages                   |
 | `text-title-sm` | Section, dialog and sheet titles                             |
 | `text-title`    | Empty states, compact page titles                            |
 | `text-title-lg` | Page titles                                                  |
