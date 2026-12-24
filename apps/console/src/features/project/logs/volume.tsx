@@ -2,16 +2,15 @@ import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Skeleton, Text } from "@logicplanes/kaeso-ui";
 import { BarChart } from "@logicplanes/kaeso-ui/charts/bar";
-import { dateFormatter, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
+import { formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { logVolumeQuery, volumeFilter } from "~/api/queries/log-volume";
 import type { LogFilters } from "~/api/queries/logs";
 import { useProjectRights } from "~/auth/rights";
-import { inZone } from "~/format/zone";
-import { locale, t } from "~/i18n";
+import { t } from "~/i18n";
+import { barLabels, barSpans } from "./volume-labels";
 
 const HEIGHT = 96;
 const LIVE_MS = 15_000;
-const HOUR = 3_600_000;
 
 /** How many of the listed requests came when, and how many failed. */
 export function LogVolume({
@@ -32,13 +31,7 @@ export function LogVolume({
   const volume = useQuery({ ...logVolumeQuery(org, project, filters), enabled: shown, meta: { quiet: true }, ...(live ? { refetchInterval: LIVE_MS } : {}) });
   if (!shown || volume.isError || volume.data === null) return null;
   const v = volume.data;
-  const clock = { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...inZone() } as const;
-  const day = { day: "numeric", month: "short", ...inZone() } as const;
-  const write = (options: Intl.DateTimeFormatOptions, at: number) => dateFormatter(options, locale())(new Date(at));
-  const size = v?.size ?? HOUR;
-  const span = v ? v.buckets.length * size : 0;
-  const axis = span > 48 * HOUR ? day : clock;
-  const buckets = v?.buckets ?? [];
+  const bars = { buckets: v?.buckets ?? [], size: v?.size ?? 0 };
   const ongoing = v?.ongoing ?? !filters.to;
   return (
     <section ref={section} tabIndex={-1} aria-label={t("logs.volume.title", "Requests over time")} className="mx-36 mt-8 mb-16 max-sm:mx-28">
@@ -81,12 +74,12 @@ export function LogVolume({
           aria-label={t("logs.volume.title", "Requests over time")}
           layout="stacked"
           height={HEIGHT}
-          categories={buckets.map((b) => `${write({ ...day, ...clock }, b.start)} – ${write(size >= 24 * HOUR ? { ...day, ...clock } : clock, b.end)}`)}
-          axisLabels={buckets.map((b) => write(axis, b.start))}
+          categories={barSpans(bars)}
+          axisLabels={barLabels(bars)}
           series={[
             // A list of only failures, or of none, has no other bars to tell apart.
-            { id: "ok", label: t("logs.volume.succeeded", "Succeeded"), color: "var(--k-viz-1)", values: buckets.map((b) => b.requests - b.errors) },
-            { id: "failed", label: t("logs.volume.failed", "Failed"), color: "var(--k-danger)", values: buckets.map((b) => b.errors) },
+            { id: "ok", label: t("logs.volume.succeeded", "Succeeded"), color: "var(--k-viz-1)", values: bars.buckets.map((b) => b.requests - b.errors) },
+            { id: "failed", label: t("logs.volume.failed", "Failed"), color: "var(--k-danger)", values: bars.buckets.map((b) => b.errors) },
           ].filter((s) => filters.failed === undefined || (s.id === "failed") === filters.failed)}
           formatValue={formatNumber}
           partial={{ last: ongoing, ongoing }}

@@ -14,6 +14,9 @@ import { utcTimeFormat } from "./timeline";
 
 export const hourLabel = utcTimeFormat({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
+/** A share in whole percents; one that isn't nothing but rounds to it reads "<1%", never "0%". */
+export const formatShare = (share: number) => (share > 0 && share < 0.005 ? `<${formatPercent(0.01, 0)}` : formatPercent(share, 0));
+
 /** The period as the request logs and the breakdown tabs read it from their address. */
 // Analytics counts by UTC day, and the request log reads days in the install's time zone unless told otherwise.
 export const logsRange = (o: Overview) => `from=${o.from}&to=${o.to}&utc=true`;
@@ -155,7 +158,7 @@ export function rank(
       id: r.key,
       label: entityLabel(o, dim, r),
       value: m.formatRank(m.rank(r), o.money),
-      secondary: metric === "errors" ? formatPercent(r.errors / r.requests) : formatPercent(m.rank(r) / total, 0),
+      secondary: metric === "errors" ? formatPercent(r.errors / r.requests) : formatShare(m.rank(r) / total),
       ...moved(r),
       share: m.rank(r) / total,
     })),

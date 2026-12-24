@@ -6,6 +6,8 @@ Kaeso's own icon set, one icon per Kaeso concept. The same idea always looks the
 
 Use the names, not the icons: `icons.key` always means a key, `icons.model` a model. Import `icons` from `@logicplanes/kaeso-ui` and pass one to a component's `icon`, `leadingIcon` or `trailingIcon`, or to `<Icon icon={icons.key} size="md" />`. Sizes: `xs`, `sm`, `md`, `lg`, `xl`.
 
+A single drawing comes from `@logicplanes/kaeso-ui/drawings`. Draw it with `Icon`, which sets the line; in an `<svg>` of your own it needs `fill="none"` and a stroke. A filled shape of your own, passed as an `icon`, says so itself: `["path", { d: "…", fill: "currentColor", stroke: "none" }]`.
+
 ## Rules
 
 - An icon accompanies a word or names a button that has an accessible label. Decorative icons are hidden from assistive technology.

@@ -30,6 +30,7 @@ import { LinePanel } from "./lines";
 import { useNeedsRight } from "~/auth/needs-right";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
+import { useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { usePhone } from "~/shell/use-phone";
 
@@ -85,6 +86,7 @@ function ModelBody({ org, project, modelId, onClose, onPrices }: { org: string; 
   const providers = useProviders(org);
   const [editing, setEditing] = useState<FieldDraft | null>(null);
   const [start, setStart] = useState<FieldDraft | undefined>(undefined);
+  const unsaved = useUnsaved(!!editing && JSON.stringify(editing) !== JSON.stringify(start), "model");
   const [removing, setRemoving] = useState(false);
   const prices = useOrgPrices(org);
   const rates = useQuery(exchangeRatesQuery);
@@ -137,6 +139,7 @@ function ModelBody({ org, project, modelId, onClose, onPrices }: { org: string; 
       });
     return (
       <div className="flex flex-col gap-20">
+        {unsaved.confirm}
         <ModelForm
           value={editing}
           onChange={setEditing}

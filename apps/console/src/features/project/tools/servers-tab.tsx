@@ -142,6 +142,8 @@ function Servers({
   if (failed) return <LoadFailed query={failed} title={t("project.tools.serversFailed", "The servers couldn't load")} />;
   return (
     <List
+      density="comfortable"
+      wrapSubtitle
       aria-label={t("project.tools.tabServers", "Servers")}
       loading={pending}
       ghost={{ meta: 2 }}
