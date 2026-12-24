@@ -182,6 +182,90 @@ def test_an_http_route_sends_the_same_paths(default):
     assert "set httpRoute.parentRefs" in refused("--set", f"publicUrl={URL}", *STORES, "--set", "httpRoute.enabled=true")
 
 
+API = ["--set", "apiUrl=https://LLM.example.com/"]
+ROUTE = ["--set", "httpRoute.enabled=true", "--set", "httpRoute.parentRefs[0].name=public"]
+
+
+def test_an_api_url_adds_a_host_that_serves_only_the_model_api():
+    before = render(*STORES, *ROUTE)
+    docs = render(*STORES, *ROUTE, *API)
+    ingress = one(docs, "Ingress", "kaeso-api")
+    [rule] = ingress["spec"]["rules"]
+    assert rule["host"] == "llm.example.com"
+    paths = [(p["path"], p["pathType"], p["backend"]["service"]) for p in rule["http"]["paths"]]
+    service = {"name": "kaeso-gateway", "port": {"name": "http"}}
+    assert paths == [(path, "Prefix", service) for path in ("/v1", "/v1beta", "/v2")]
+    assert "defaultBackend" not in ingress["spec"]
+    assert ingress["spec"]["tls"] == [{"hosts": ["llm.example.com"], "secretName": "kaeso-api-tls"}]
+    route = one(docs, "HTTPRoute", "kaeso-api")
+    assert route["spec"]["hostnames"] == ["llm.example.com"]
+    assert route["spec"]["parentRefs"] == [{"name": "public"}]
+    [only] = route["spec"]["rules"]
+    assert [m["path"] for m in only["matches"]] == [{"type": "PathPrefix", "value": path} for path in ("/v1", "/v1beta", "/v2")]
+    assert only["backendRefs"] == [{"name": "kaeso-gateway", "port": 8080}]
+    for kind in ("Ingress", "HTTPRoute"):
+        assert one(docs, kind, "kaeso") == one(before, kind, "kaeso"), "the install's own host keeps every path"
+    for workload in (one(docs, "Deployment", "kaeso-gateway"), one(docs, "Job", "kaeso-migrate")):
+        [container] = workload["spec"]["template"]["spec"]["containers"]
+        env = env_of(container)
+        assert env["KAESO_API_URL"]["value"] == "https://LLM.example.com/"
+        assert "KAESO_PUBLIC_URL_SERVES_API" not in env
+
+
+def test_the_api_host_has_annotations_and_a_certificate_of_its_own():
+    docs = render(
+        *STORES, *ROUTE, *API,
+        "--set", "ingress.className=nginx", "--set", "ingress.tls.certManager.issuer=letsencrypt",
+        "--set", "ingress.annotations.sign-in=proxy", "--set", "httpRoute.annotations.sign-in=proxy",
+        "--set", "ingress.api.annotations.rate=high", "--set", "ingress.api.tls.secretName=llm",
+        "--set", "httpRoute.api.annotations.rate=high", "--set", "httpRoute.api.parentRefs[0].name=apps",
+    )
+    ingress = one(docs, "Ingress", "kaeso-api")
+    annotations = ingress["metadata"]["annotations"]
+    assert annotations["rate"] == "high" and "sign-in" not in annotations, "apps can't pass what keeps people out of the console"
+    assert annotations["cert-manager.io/cluster-issuer"] == "letsencrypt"
+    assert annotations["nginx.ingress.kubernetes.io/proxy-read-timeout"] == "3600"
+    assert ingress["spec"]["ingressClassName"] == "nginx"
+    assert ingress["spec"]["tls"] == [{"hosts": ["llm.example.com"], "secretName": "llm"}]
+    route = one(docs, "HTTPRoute", "kaeso-api")
+    assert route["metadata"]["annotations"] == {"rate": "high"}
+    assert route["spec"]["parentRefs"] == [{"name": "apps"}]
+
+
+@pytest.mark.parametrize("language", ["en", "de", "zh-CN"])
+def test_the_chart_takes_the_values_the_docs_show_for_a_separate_hostname(language, tmp_path):
+    page = (ROOT / "apps" / "docs" / "content" / language / "self-hosting" / "domains-and-tls.md").read_text()
+    [shown] = re.findall(r'```yaml title="values.yaml"\n(.*?)```', page, re.S)
+    (tmp_path / "values.yaml").write_text(shown)
+    docs = render(*STORES, "--values", str(tmp_path / "values.yaml"))
+    assert one(docs, "Ingress", "kaeso-api")["spec"]["tls"][0]["secretName"] == "llm-example-com-tls"
+    assert any("auth-url" in name for name in one(docs, "Ingress", "kaeso")["metadata"]["annotations"])
+    assert not one(docs, "Ingress", "kaeso-api")["metadata"]["annotations"]
+
+
+def test_without_an_api_url_nothing_changes(default):
+    names = [(d["kind"], d["metadata"]["name"]) for d in default]
+    assert ("Ingress", "kaeso-api") not in names
+    [gateway] = one(default, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]
+    assert not {"KAESO_API_URL", "KAESO_PUBLIC_URL_SERVES_API"} & env_of(gateway).keys()
+    same = render(*STORES, "--set", "apiUrl=https://Kaeso.example.com")
+    assert [(d["kind"], d["metadata"]["name"]) for d in same] == names, "publicUrl's own host needs no second Ingress"
+
+
+def test_public_url_stops_serving_the_model_api_only_beside_an_api_url():
+    docs = render(*STORES, *API, "--set", "publicUrlServesApi=false")
+    [gateway] = one(docs, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]
+    assert env_of(gateway)["KAESO_PUBLIC_URL_SERVES_API"]["value"] == "false"
+    base = ["--set", f"publicUrl={URL}", *STORES]
+    assert "set apiUrl, such as https://llm.example.com" in refused(*base, "--set", "publicUrlServesApi=false")
+    for where in ("gateway.env.KAESO_API_URL=https://llm.example.com", "gateway.config.api_url=https://llm.example.com"):
+        assert "set apiUrl instead" in refused(*base, "--set", where)
+    for where in ("gateway.env.KAESO_PUBLIC_URL_SERVES_API=false", "gateway.config.public_url_serves_api=false"):
+        assert "set publicUrlServesApi instead" in refused(*base, "--set", where)
+    for url in ("http://llm.example.com", "https://llm.example.com/v1", "https://ada@llm.example.com", "llm.example.com"):
+        assert "apiUrl" in refused(*base, "--set", f"apiUrl={url}"), url
+
+
 def test_migrations_run_once_before_the_gateways_change_with_the_gateways_settings(default, bundled):
     job = one(default, "Job", "kaeso-migrate")
     assert job["metadata"]["annotations"]["helm.sh/hook"] == "pre-install,pre-upgrade"

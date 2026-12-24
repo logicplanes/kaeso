@@ -109,6 +109,10 @@ pub struct WhoAmI {
     #[doc = "Whether the install keeps request logs. When `false`, the logs\n\
         endpoints answer `404` and usage is still counted."]
     pub request_logs: bool,
+    #[doc = "The origin apps reach the model API at when it has a hostname of its own\n\
+        (`api_url`); `null` when that is the address of this install."]
+    #[schema(example = "https://llm.example.com")]
+    pub api_url: Option<String>,
     #[doc = "Whether the install is a public, read-only demo (`auth.demo_user`):\n\
         every visitor is its demo user, and every change is refused."]
     pub demo: bool,
@@ -235,6 +239,7 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
         ),
         timezone: instance.timezone,
         request_logs: state.request_logs(),
+        api_url: state.config.own_api_origin(),
         demo: state.config.auth.demo_user().is_some(),
         legal: super::methods::LegalLinksView::of(&state),
         usage_report_notice,

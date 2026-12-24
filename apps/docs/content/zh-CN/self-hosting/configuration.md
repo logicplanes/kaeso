@@ -28,6 +28,7 @@ services:
 | `KAESO_CLICKHOUSE_URL` | 否 | 您自己的 ClickHouse 的 URL，或留空以关闭请求日志（[选择请求日志的保存方式](installation.md#选择请求日志的保存方式)）。 |
 | `VALKEY_PASSWORD` | 是 | Valkey 要求每个连接提供的密码。 |
 | `KAESO_PUBLIC_URL` | 否 | 公开 URL 不是 `https://` 加域名时使用，例如在您自己的代理后面。 |
+| `KAESO_API_URL`、`KAESO_PUBLIC_URL_SERVES_API` | 否 | 模型 API 使用独立主机名时的地址；第二项设为 `false` 时只在该地址提供（[独立主机名](domains-and-tls.md#模型-api-的独立主机名)）。 |
 | `KAESO_SMTP_HOST`、`KAESO_SMTP_PORT`、`KAESO_SMTP_TLS`、`KAESO_SMTP_USER`、`KAESO_SMTP_PASSWORD`、`KAESO_SMTP_FROM` | 除非只记录邮件，否则需要 `KAESO_SMTP_HOST` | 网关发送邮件的方式（[电子邮件](#电子邮件)）。 |
 | `KAESO_MAIL_TRANSPORT` | 否 | 设为 `log` 时只记录邮件，不发送。 |
 | `KAESO_UPDATER_TOKEN`、`COMPOSE_PROFILES` | 否 | 网关和更新器共享的令牌，以及用于启动更新器的 `updater`（[更新器](upgrades.md#更新器)）。 |
@@ -101,6 +102,18 @@ Prometheus 指标的地址。切勿公开转发。网关镜像设置为 `0.0.0.0
 `public_url` · 文本 · 必填
 
 用户和应用使用的地址，例如 `https://kaeso.example.com`，不带路径。必须是 `https`，开发时可在回环地址上使用 `http`。
+
+#### `KAESO_API_URL`
+
+`api_url` · 文本
+
+模型 API 使用独立主机名时应用所用的地址，例如 `https://llm.example.com`；该主机名此后只提供 `/v1`、`/v1beta` 和 `/v2`。规则与 `KAESO_PUBLIC_URL` 相同，且主机名必须不同：仅端口不同是不够的。填写公开 URL 本身等同于未设置（[独立主机名](domains-and-tls.md#模型-api-的独立主机名)）。
+
+#### `KAESO_PUBLIC_URL_SERVES_API`
+
+`public_url_serves_api` · 布尔 · 默认值 `true`
+
+公开 URL 是否在 `KAESO_API_URL` 之外继续提供模型 API。关闭后，发往公开 URL 的此类请求会收到状态码 421 和应使用的地址，格式与所调用的 API 一致。没有设置 `KAESO_API_URL` 时关闭它，网关不会启动。
 
 #### `KAESO_TRUSTED_PROXIES`
 

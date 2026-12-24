@@ -42,6 +42,11 @@ pub struct SignInMethodsView {
         (`auth/app-handoff`), where passkeys and SSO work. `false` on a read-only\n\
         demo, which signs the app in by itself."]
     pub app_handoff: bool,
+    #[doc = "The origin apps reach the model API at when it has a hostname of its own\n\
+        (`api_url`), which `kaeso setup` writes into coding tools; `null` when\n\
+        that is the address of this install."]
+    #[schema(example = "https://llm.example.com")]
+    pub api_url: Option<String>,
     #[doc = "The operator's legal pages, which the page links (`legal.*`)."]
     pub legal: LegalLinksView,
 }
@@ -119,6 +124,7 @@ fn install(state: &AppState, sign_up: bool, set_up: bool) -> SignInMethodsView {
         set_up,
         demo,
         app_handoff: !demo,
+        api_url: state.config.own_api_origin(),
         legal: LegalLinksView::of(state),
     }
 }

@@ -37,6 +37,7 @@ import type { LogClientSessionView, LogEntryView, RouteLabelView } from "~/api/g
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
 import type { SearchPatch } from "~/search";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
+import { useModelApiOrigin } from "~/auth/addresses";
 import { dialectLabel, errorKindLabel } from "~/format/labels";
 import { useProviders } from "~/kaeso/providers";
 import { shownCost } from "~/format/currency";
@@ -1134,7 +1135,8 @@ function RequestTab({ e, Conversation, Decision }: { e: LogEntryView; Conversati
   const view = useMemo(() => requestView(e.ingress_dialect, body), [e.ingress_dialect, body]);
   const media = useMemo(() => collectMedia(body), [body]);
   const readable = useMemo(() => forReading(body), [body]);
-  const curl = useMemo(() => curlCommand(e, window.location.origin), [e]);
+  const modelApi = useModelApiOrigin();
+  const curl = useMemo(() => curlCommand(e, modelApi), [e, modelApi]);
   if (!e.content) return <NotLogged observed={e.source === "observed"} />;
   const embeddings = embeddingsView(e.ingress_dialect, body);
   const decision = decisionView(e.ingress_dialect, body);

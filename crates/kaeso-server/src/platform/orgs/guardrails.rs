@@ -870,17 +870,19 @@ fn rules_test(
         changed |= mask_parts(&mut m, &mut said.content);
     }
     let blocked = m.blocked.clone();
+    let why = blocked
+        .as_deref()
+        .map(service::rules::what)
+        .or_else(|| m.too_many.then(service::rules::too_many));
     GuardrailTestResult {
-        action: Some(if blocked.is_some() {
+        action: Some(if why.is_some() {
             Action::Block
         } else if changed {
             Action::Replace
         } else {
             Action::Allow
         }),
-        message: blocked
-            .as_deref()
-            .and_then(|k| contract::message(Some(&service::rules::what(k)))),
+        message: contract::message(why.as_deref()),
         category: blocked,
         messages: changed.then_some(messages),
         failure: None,

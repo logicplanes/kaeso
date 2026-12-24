@@ -1,10 +1,13 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { mcpServersQuery } from "~/api/queries/mcp-servers";
+import { projectServersQuery } from "~/api/queries/tools";
 import { queryClient } from "~/query";
-import { ORG, PROJECT, myMembership, signedIn, whoAmI, membership } from "~/test/fixtures";
+import { ORG, OTHER_PROJECT, PROJECT, myMembership, signedIn, whoAmI, membership } from "~/test/fixtures";
 import { apiKey, listed, me, projectData, projectPath } from "~/test/fixtures/project";
+import { methods } from "~/test/fixtures/public";
 import { logRow } from "~/test/fixtures/project-logs";
-import { on, page, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp, type RenderedApp } from "~/test/render";
 
 const OTHER_ORG = "org_contoso";
@@ -67,6 +70,113 @@ describe("moving around the console", () => {
     await go(app, `/orgs/${ORG}`);
     expect(frame()).toBe(kept.frame);
     expect(sidebar()).toBe(theirs);
+  });
+
+  it("shows a loading page while the first page's data takes longer than a second, not a blank one", async () => {
+    project();
+    const held: (() => void)[] = [];
+    on("GET", "orgs/:org/projects/:project/keys", () => new Promise((resolve) => held.push(() => resolve(page([apiKey()])))));
+    const opening = renderApp(projectPath("keys"));
+    expect(await screen.findByRole("navigation", { name: "Console" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("grid", { name: "Loading" }, { timeout: 4000 })).toHaveAttribute("aria-busy", "true");
+    act(() => held.splice(0).forEach((answer) => answer()));
+    await opening;
+    expect(await screen.findByRole("heading", { name: "API keys", level: 1 }, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it("shows a loading settings page while an organization's data takes longer than a second", async () => {
+    project();
+    const held: (() => void)[] = [];
+    on("GET", "instance/orgs/:org", () => new Promise((resolve) => held.push(() => resolve(apiError(404, "not_found", "No such organization.")))));
+    const opening = renderApp(`/settings/instance/orgs/${ORG}`);
+    await waitFor(() => expect(skeletons().length).toBeGreaterThan(0), { timeout: 4000 });
+    expect(screen.getByRole("navigation", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("grid", { name: "Loading" })).not.toBeInTheDocument();
+    act(() => held.splice(0).forEach((answer) => answer()));
+    await opening;
+  });
+
+  it("says it is opening while the sign-in page's methods take longer than a second", async () => {
+    on("GET", "auth/session", apiError(401, "authentication", "Sign in to continue."));
+    const held: (() => void)[] = [];
+    on("GET", "auth/methods", () => new Promise((resolve) => held.push(() => resolve(methods()))));
+    const opening = renderApp("/sign-in");
+    expect(await screen.findByRole("heading", { name: "Opening Kaeso…" }, { timeout: 4000 })).toBeInTheDocument();
+    act(() => held.splice(0).forEach((answer) => answer()));
+    await opening;
+    expect(await screen.findByRole("heading", { name: "Sign in" }, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it("shows a loading page when the next page's data takes longer than a second, not the last page", async () => {
+    project();
+    const held: (() => void)[] = [];
+    on("GET", "orgs/:org/projects/:project/keys", () => new Promise((resolve) => held.push(() => resolve(page([apiKey()])))));
+    const app = await renderApp(projectPath("members"));
+    await screen.findByRole("heading", { name: "Members", level: 1 });
+    await app.user.click(within(sidebar()).getByRole("link", { name: "API keys" }));
+    expect(screen.getByRole("heading", { name: "Members", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("grid", { name: "Loading" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Members", level: 1 })).not.toBeInTheDocument();
+    act(() => held.splice(0).forEach((answer) => answer()));
+    expect(await screen.findByRole("heading", { name: "API keys", level: 1 }, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it("keeps the page's header while the keys a filter asks for take longer than a second", async () => {
+    project();
+    const held: (() => void)[] = [];
+    on("GET", "orgs/:org/projects/:project/keys", ({ query }: { query: URLSearchParams }) =>
+      query.get("user") ? new Promise((resolve) => held.push(() => resolve(page([apiKey()])))) : page([apiKey()]),
+    );
+    const app = await renderApp(projectPath("keys"));
+    const title = await screen.findByRole("heading", { name: "API keys", level: 1 });
+    act(() => void app.router.navigate({ href: projectPath("keys?owner=user:usr_ada") }));
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    expect(title).toBeVisible();
+    expect(screen.getByRole("grid", { name: "Keys" })).toHaveAttribute("aria-busy", "true");
+    act(() => held.splice(0).forEach((answer) => answer()));
+    expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
+  });
+
+  it("shows a loading page, not another project's buttons, while that project's keys take longer than a second", async () => {
+    project();
+    const held: (() => void)[] = [];
+    on("GET", "orgs/:org/projects/:project/keys", ({ params }: { params: Record<string, string> }) =>
+      params.project === OTHER_PROJECT ? new Promise((resolve) => held.push(() => resolve(page([])))) : page([apiKey()]),
+    );
+    const app = await renderApp(projectPath("keys"));
+    await screen.findByRole("gridcell", { name: /checkout-web/ });
+    act(() => void app.router.navigate({ href: `/orgs/${ORG}/projects/${OTHER_PROJECT}/keys` }));
+    expect(await screen.findByRole("grid", { name: "Loading" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create key" })).not.toBeInTheDocument();
+    act(() => held.splice(0).forEach((answer) => answer()));
+    expect(await screen.findByText("No keys yet", undefined, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a project's", projectPath("analytics"), "orgs/:org/projects/:project/mcp-servers", projectServersQuery(ORG, PROJECT).queryKey],
+    ["the organization's", `/orgs/${ORG}/analytics`, "orgs/:org/mcp-servers", mcpServersQuery(ORG).queryKey],
+  ])("keeps %s analytics while its server list is asked for again with another period", async (_whose, path, servers, queryKey) => {
+    project();
+    on("GET", servers, page([]));
+    const app = await renderApp(path);
+    const title = await screen.findByRole("heading", { name: "Analytics", level: 1 });
+    const known = queryClient.getQueryCache().find({ queryKey });
+    expect(known?.state.data).toBeDefined();
+    known?.setState({ dataUpdatedAt: 0 });
+    let asked = 0;
+    on("GET", servers, () => new Promise(() => void asked++));
+    act(() => void app.router.navigate({ href: `${path}?period=30d` }));
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    expect(asked).toBe(1);
+    expect(title).toBeVisible();
+  });
+
+  it("opens analytics without asking for servers someone may not see", async () => {
+    signedIn({ projectRights: ["project.view", "usage.view"] });
+    projectData();
+    await renderApp(projectPath("analytics"));
+    expect(await screen.findByRole("heading", { name: "Analytics", level: 1 })).toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/projects/:project/mcp-servers")).toHaveLength(0);
   });
 
   it("starts a page's data when a pointer reaches its link in the sidebar, before the click", async () => {
