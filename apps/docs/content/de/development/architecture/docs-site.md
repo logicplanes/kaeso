@@ -104,5 +104,5 @@ Der Build endet mit zwei Prüfungen. `scripts/budget.ts` prüft den Rahmen und j
 - Ein Pull Request ändert die Datei nie, daher geraten zwei Pull Requests, die Seiten ändern, darin nie in Konflikt.
 - `<lastmod>` in der Sitemap und `dateModified` im `TechArticle` sind dieser Tag. Ein Build zwischen zwei Releases gibt einer Seite, die sich seit dem letzten geändert hat, den Tag des Builds.
 - Im Markdown einer Seite steht `\{{version}}`, nicht die Version, daher datiert ein Release allein keine Seite.
-- Die Fixture-Seiten haben ihre eigene Datei in `e2e/fixtures/`, die bleibt, wie sie ist.
+- Die Fixture-Seiten haben ihre eigene Datei in `e2e/fixtures/`, die nichts schreibt: Eine Fixture-Seite, die Sie ändern, bekommt den Tag des Builds.
 - `apps/showcase/lastmod.json` des Showcase funktioniert genauso, mit einem Hash des Textes jeder gebauten Seite.

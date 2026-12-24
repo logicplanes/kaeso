@@ -18,8 +18,13 @@ export function readLastmod(file) {
   } catch {
     throw new Error(`${file} is not JSON; only a release writes it, so take it from the branch you merge into`);
   }
+  // Nothing but the two: an entry of the time when pull requests dated their pages also has a version, and its date is not a
+  // release's.
   for (const [page, entry] of Object.entries(manifest))
-    if (typeof entry?.hash !== "string" || !isDate(entry.date ?? "")) throw new Error(`${file}: ${page} needs a hash and a date (YYYY-MM-DD)`);
+    if (typeof entry?.hash !== "string" || !isDate(entry.date ?? "") || Object.keys(entry).length !== 2)
+      throw new Error(
+        `${file}: ${page} needs a hash and a date (YYYY-MM-DD) and nothing else; only a release writes it, so take it from the branch you merge into`,
+      );
   return manifest;
 }
 

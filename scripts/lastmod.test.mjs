@@ -61,6 +61,8 @@ test("writes one page a line, in address order, as Prettier would, and reads it 
     writeFileSync(file, JSON.stringify({ "/": entry("a", date) }));
     assert.throws(() => readLastmod(file), /\/ needs a hash and a date \(YYYY-MM-DD\)/, date);
   }
+  writeFileSync(file, JSON.stringify({ "/": { ...entry("a", "2026-10-01"), since: "1.4.0" } }));
+  assert.throws(() => readLastmod(file), /and nothing else; only a release writes it/, "a pull request's own entry, kept in a merge");
   writeFileSync(file, "<<<<<<< HEAD\n{}\n");
   assert.throws(() => readLastmod(file), /is not JSON; only a release writes it, so take it from the branch you merge into/);
 });

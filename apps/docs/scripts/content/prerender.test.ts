@@ -6,7 +6,6 @@ import type { Rollup } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LOCALES } from "../../src/i18n/locales.ts";
 import { inlineContent } from "../../../../scripts/csp.mjs";
-import { type Lastmod } from "../../../../scripts/lastmod.mjs";
 import { buildDocs, kaesoVersion } from "./docs.ts";
 import { htmlFiles, kaesoDocs } from "./plugin.ts";
 import { moveStyles, notFoundPath, prerenderSite, prerenderTargets, styleSheet, withBody, type RenderPage } from "./prerender.ts";
@@ -87,9 +86,9 @@ describe("rendering the pages into their HTML", () => {
     }
   });
 
-  it("dates every page in the sitemap and in its article by the fixture pages' lastmod.json", () => {
-    const manifest = JSON.parse(readFileSync(join(docsRoot, "e2e/fixtures/lastmod.json"), "utf8")) as Lastmod;
-    const live = (page: string) => manifest[page]?.date;
+  it("dates every page in the sitemap and in its article as buildDocs does", () => {
+    const live = (page: string) => docs.dates?.[page];
+    expect(live("/")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const xml = readFileSync(join(outDir, "sitemap.xml"), "utf8");
     expect(xml.match(/<lastmod>/g)).toHaveLength(sitemap().length);
     expect(xml).toContain(`<loc>${SITE}/de/guides/keys-and-limits</loc>\n    <lastmod>${live("/de/guides/keys-and-limits")}</lastmod>`);
