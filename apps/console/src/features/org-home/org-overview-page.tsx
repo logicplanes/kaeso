@@ -31,7 +31,7 @@ export function OrgOverviewPage({ org }: { org: string }) {
       />
       <AppFrame.Body padding="page">
         <div className="flex flex-col">
-          <div className="mb-48 flex flex-col gap-24 empty:hidden">
+          <div className="mb-24 flex flex-col gap-24 empty:hidden">
             <Suspense fallback={<ReleaseBannerPending />}>
               <ReleaseBanner />
             </Suspense>

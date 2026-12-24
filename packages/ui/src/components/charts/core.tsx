@@ -205,7 +205,7 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
   return (
     <figure
       ref={ref}
-      className={cn("@container flex w-full min-w-0 flex-col gap-12", className)}
+      className={cn("@container flex w-full min-w-0 flex-col gap-4", className)}
       aria-label={label}
       {...(state.loading ? { "aria-busy": true } : {})}
     >
@@ -479,8 +479,8 @@ export const Legend = forwardRef<HTMLUListElement, LegendProps>(function Legend(
 Legend.displayName = "Legend";
 
 export const AXIS = {
-  grid: { stroke: "var(--k-line)", strokeWidth: 1 },
-  baseline: { stroke: "var(--k-line-strong)", strokeWidth: 1 },
+  grid: { stroke: "var(--k-line-subtle)", strokeWidth: 1 },
+  baseline: { stroke: "var(--k-line)", strokeWidth: 1 },
   label: { fill: "var(--k-text-tertiary)", fontSize: 12, fontWeight: 500, style: { fontVariantNumeric: "tabular-nums" as const } },
   name: { fill: "var(--k-text-tertiary)", fontSize: 12, fontWeight: 500 },
 };
@@ -489,7 +489,7 @@ export const AXIS = {
 export const axisText = (label: string) => (tabularText(label) ? AXIS.label : AXIS.name);
 
 export const KAESO_CHARTS_VARIANTS = {
-  chrome: { default: { classes: "", description: "Solid 1px hairline grid, so only data is ever dashed; tertiary 12px labels, a strong baseline; no frame" } },
+  chrome: { default: { classes: "", description: "Solid 1px hairline grid of few, quiet lines, so only data is ever dashed; tertiary 12px labels; no frame" } },
 } as const;
 export const KAESO_CHARTS_DEFAULT_VARIANTS = { chrome: "default" } as const;
 

@@ -59,8 +59,10 @@ export const BUDGETS = [
     // 0.05 kB is the request log's group filter in its route's search; 0.1 kB more
     // is room, which it left at 34 B. 0.15 kB are the words of group limits in the shared labels (a group's limit, each
     // member's), and room.
-    ceiling: 225.3,
-    languages: { de: 254.3, "zh-CN": 254.45 },
+    // 1.4 kB (1.6 kB in German, 1.5 kB in Chinese) are the lead chart's head on both overviews: the metric tabs, the legend
+    // and the buckets that are still filling. The chart itself loads beside the data.
+    ceiling: 226.7,
+    languages: { de: 255.9, "zh-CN": 255.95 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -80,7 +82,7 @@ export const BUDGETS = [
   // 0.1 kB are the words of group limits in the shared labels, as on the project overview.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227, languages: { de: 255.85, "zh-CN": 256 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 228.4, languages: { de: 257.45, "zh-CN": 257.5 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

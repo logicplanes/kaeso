@@ -82,7 +82,7 @@ describe("LogInspector", () => {
     const outcome = section(dialog, "Outcome");
     expect(outcome).toHaveTextContent("Stream interrupted");
     expect(outcome).toHaveTextContent("Message from AnthropicThe provider closed the stream.");
-    expect(within(dialog).getByRole("list", { name: "Summary" })).toHaveTextContent("None arrived");
+    expect(within(dialog).getByRole("group", { name: "Summary" })).toHaveTextContent("None arrived");
     expect(dialog).toHaveTextContent("120 in · 30 out · 10 reasoning");
     const timing = section(dialog, "Timing");
     expect(within(timing).queryByRole("img")).not.toBeInTheDocument();
@@ -133,8 +133,8 @@ describe("LogInspector", () => {
     expect(timing).toHaveTextContent("Request upload40 ms");
     expect(timing).toHaveTextContent("Kaeso overhead3 ms");
     expect(timing).not.toHaveTextContent("Stream processing");
-    expect(within(dialog).getByRole("list", { name: "Summary" })).toHaveTextContent("From the provider");
-    expect(within(dialog).getByRole("list", { name: "Summary" })).toHaveTextContent("None counted");
+    expect(within(dialog).getByRole("group", { name: "Summary" })).toHaveTextContent("From the provider");
+    expect(within(dialog).getByRole("group", { name: "Summary" })).toHaveTextContent("None counted");
     noSection(dialog, "Outcome");
     noSection(dialog, "Usage");
     noSection(dialog, "Stream");
@@ -342,7 +342,7 @@ describe("LogInspector", () => {
     logsData({ rows: [logRow(observed)], entries: [logEntry(observed)] });
     await renderApp(projectPath("logs?log=req_0001"));
     const panel = await sheet();
-    const summary = await within(panel).findByRole("list", { name: "Summary" });
+    const summary = await within(panel).findByRole("group", { name: "Summary" });
     expect(summary).toHaveTextContent(/Duration—/);
     expect(summary).not.toHaveTextContent("0 ms");
     noSection(panel, "Timing");
