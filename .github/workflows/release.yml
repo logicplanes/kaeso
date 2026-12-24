@@ -66,6 +66,7 @@ jobs:
           {
             echo "### Pull requests since $(jq -r '.since // "the first commit"' "$pulls")"
             echo
+            jq -r 'if (.withdrawn | length) == 0 then empty else "Withdrawn since then, so their notes go into this release: \(.withdrawn | join(", ")).\n" end' "$pulls"
             jq -r 'if (.pulls | length) == 0 then "None." else .pulls[] | "- #\(.number) \(.title) (\(.labels | join(", ") | if . == "" then "no labels" else . end))" end' "$pulls"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -318,6 +319,7 @@ jobs:
       contents: write # pushes the tag, prod and claude-plugin
     env:
       VERSION: ${{ needs.validate.outputs.version }}
+      MANUAL: ${{ inputs.manual }}
     steps:
       # Keeps the token: this job pushes the tag, prod and claude-plugin with it, and uploads no artifact.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # zizmor: ignore[artipacked]
@@ -379,7 +381,9 @@ jobs:
             git commit --message "Release $VERSION"
             made="Committed \"Release $VERSION\" on top of prod's commit and tagged it"
           fi
-          git tag --annotate "v$VERSION" --message "Kaeso $VERSION"
+          message=(--message "Kaeso $VERSION")
+          if [[ "$MANUAL" == true ]]; then message+=(--message "Installs update to it by hand."); fi
+          git tag --annotate "v$VERSION" "${message[@]}"
           git push origin "refs/tags/v$VERSION"
           echo "$made: [v$VERSION](https://github.com/$GITHUB_REPOSITORY/tree/v$VERSION) at \`$(git rev-parse --short=12 HEAD)\`." >> "$GITHUB_STEP_SUMMARY"
           # A failed push leaves the release complete; the summary hands it to the maintainer.
@@ -1006,22 +1010,23 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/manifest"
           mkdir -p "$out"
-          previous="$(git -c versionsort.suffix=- tag --list 'v*' --sort=-v:refname --merged HEAD | grep -vxF "v$VERSION" | head -n 1 || true)"
+          # A release withdrawn after its tag has no release.json: its steps by hand count for this one.
+          before="$(node scripts/published-releases.mjs previous "$VERSION" "$GITHUB_REPOSITORY")"
+          previous="$(jq -r '.previous // empty' <<<"$before")"
+          by_hand="$(jq -r '.by_hand | join(", ")' <<<"$before")"
+          if [[ -n "$by_hand" ]]; then MANUAL=true; fi
           since=()
           if [[ -n "$previous" ]]; then
             git show "$previous:deploy/compose.yaml" > "$RUNNER_TEMP/previous-compose.yaml"
-            since+=(--previous "$RUNNER_TEMP/previous-compose.yaml" --previous-tag "$previous")
-            if gh release view "$previous" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qxF release.json; then
-              gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern release.json --output "$RUNNER_TEMP/previous-release.json"
-              since+=(--previous-manifest "$RUNNER_TEMP/previous-release.json")
-            fi
+            gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern release.json --output "$RUNNER_TEMP/previous-release.json"
+            since=(--previous "$RUNNER_TEMP/previous-compose.yaml" --previous-manifest "$RUNNER_TEMP/previous-release.json")
           fi
           mkdir -p "$RUNNER_TEMP/compose"
           node scripts/release-manifest.mjs --version "$VERSION" --commit "$GITHUB_SHA" --digests "$RUNNER_TEMP/published" \
             --compose deploy/compose.yaml --compose-out "$RUNNER_TEMP/compose/compose.yaml" \
             --migrations crates/kaeso-store/migrations --manual "$MANUAL" "${since[@]}" > "$out/release.json"
           if [[ "$(jq -r .manual "$out/release.json")" == true ]]; then
-            echo "Installs update to $VERSION by hand: it was marked so, or it changes docker-proxy, docker-filter or their network." >> "$GITHUB_STEP_SUMMARY"
+            echo "Installs update to $VERSION by hand: it${by_hand:+ or the withdrawn $by_hand} was marked so, or it changes docker-proxy, docker-filter or their network." >> "$GITHUB_STEP_SUMMARY"
           fi
           cat "$out/release.json"
           grep -E 'image: ghcr\.io/logicplanes/kaeso-' "$RUNNER_TEMP/compose/compose.yaml"

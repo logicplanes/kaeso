@@ -22,6 +22,7 @@ import {
   isPerson,
   plain,
   prompt,
+  render,
   review,
   write,
 } from "./release-notes.mjs";
@@ -464,6 +465,27 @@ test("a stable release after pre-releases hands their notes to the model, which 
   assert.deepEqual(check(output, facts), []);
 });
 
+test("the release after a withdrawn one takes over its notes and compares with the last published one", async () => {
+  const text = changelog().replace(
+    "## [1.0.0]",
+    `## [1.0.1] - 2026-09-20\n\n**Full changes:** [v1.0.0...v1.0.1](${repo}/compare/v1.0.0...v1.0.1)\n\n### Added\n\n- Batch results. ([#9](${repo}/pull/9))\n\n## [1.0.0]`,
+  );
+  const facts = factsOf({ ...collected, withdrawn: ["1.0.1"] }, text, "1.1.0");
+  assert.equal(facts.previous_version, "1.0.0");
+  assert.deepEqual(facts.must_list, [9, 11, 12, 14]);
+  assert.deepEqual(
+    facts.prerelease_notes.map(({ version }) => version),
+    ["1.0.1"],
+  );
+  const output = valid();
+  output.sections[1].topics[0].entries.push({ text: "Batch results are kept.", prs: [9] });
+  assert.deepEqual(check(output, facts), []);
+  const next = release(text, "1.1.0", "2026-10-05", collected.pulls, render(output, facts), ["1.0.1"]);
+  assert.match(next, /\*\*Full changes:\*\* \[v1\.0\.0\.\.\.v1\.1\.0\]/);
+  assert.doesNotMatch(next, /1\.0\.1/);
+  assert.match(body({ changelog: next, version: "1.1.0" }).at(-1), /\/compare\/v1\.0\.0\.\.\.v1\.1\.0\)$/);
+});
+
 test("curated lines that link pull requests merged before the last pre-release make the model list those too", () => {
   const text = changelog(`### Added\n\n- Batch results, with their own page. ([#9](${repo}/pull/9), [#12](${repo}/pull/12))`);
   const facts = factsOf(collected, text, "1.1.0");
@@ -601,18 +623,44 @@ test("collecting finds every merged pull request since the tag, with its files, 
   );
 });
 
+const released =
+  (...releases) =>
+  (args) => {
+    if (args[0] !== "api" || !args[2]?.startsWith("repos/logicplanes/kaeso/releases")) throw new Error(`unexpected gh ${args.join(" ")}`);
+    return releases.map(([tag, prerelease = false]) => JSON.stringify({ tag, prerelease, assets: [] })).join("\n");
+  };
+const TAGS = "-c versionsort.suffix=- tag --list v* --sort=-v:refname";
+
 test("without --since, collecting takes every commit no release tag contains and counts from the newest tag", () => {
   const git = fakeGit({
-    "-c versionsort.suffix=- tag --list v* --sort=-v:refname": "v1.1.0-rc.1\nv1.0.0\n",
+    [TAGS]: "v1.1.0-rc.1\nv1.0.0\n",
     "log -1 --format=%cI v1.1.0-rc.1": "2026-09-20T12:00:00Z\n",
     [`${LOG_FORMAT} HEAD --not --tags=v*`]: "",
   });
-  assert.deepEqual(collect({ repository: "logicplanes/kaeso", git, gh: () => "" }), {
+  assert.deepEqual(collect({ repository: "logicplanes/kaeso", git, gh: released(["v1.1.0-rc.1", true], ["v1.0.0"]) }), {
     repository: "logicplanes/kaeso",
     since: "v1.1.0-rc.1",
+    withdrawn: [],
     pulls: [],
     contributors: [],
   });
+});
+
+test("after a withdrawn release, collecting starts at the last one that was published", () => {
+  const git = fakeGit({
+    [TAGS]: "v1.1.1\nv1.1.0\nv1.0.0\n",
+    "log -1 --format=%cI v1.0.0": "2026-09-01T12:00:00Z\n",
+    [`${LOG_FORMAT} v1.0.0..HEAD`]: "",
+  });
+  // The one has no release on GitHub, the other one that is marked as a pre-release.
+  const { since, withdrawn } = collect({ repository: "logicplanes/kaeso", git, gh: released(["v1.1.0", true], ["v1.0.0"]) });
+  assert.equal(since, "v1.0.0");
+  assert.deepEqual(withdrawn, ["1.1.1", "1.1.0"]);
+});
+
+test("collecting stops when GitHub shows no release for any tag, rather than take them all for withdrawn", () => {
+  const git = fakeGit({ [TAGS]: "v1.1.0\nv1.0.0\n" });
+  assert.throws(() => collect({ repository: "logicplanes/kaeso", git, gh: released() }), /no release for any of 2 tags/);
 });
 
 const hiddenGh =

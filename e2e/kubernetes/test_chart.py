@@ -1,6 +1,8 @@
 """The Helm chart as `helm template` renders it, checked against the Compose install it mirrors."""
 
 import base64
+import contextlib
+import io
 import itertools
 import json
 import re
@@ -10,6 +12,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import schemas
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -624,13 +627,43 @@ def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
     for name, args in [("default", STORES), ("full", full), *mixes]:
         out = helm("template", "kaeso", str(CHART), "--set", f"publicUrl={URL}", *args).stdout
         (tmp_path / f"{name}.yaml").write_text(out)
-    catalog = "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+    absent = schemas.missing()
+    assert not absent, f"schemas missing, which says nothing about the chart: run `python e2e/kubernetes/schemas.py` for {', '.join(absent)}"
     r = subprocess.run(
-        ["kubeconform", "-strict", "-summary", "-kubernetes-version", "1.31.0", "-schema-location", "default", "-schema-location", catalog, str(tmp_path)],
+        [
+            "kubeconform", "-strict", "-summary", "-output", "json",
+            "-schema-location", f"{schemas.FOLDER}/kubernetes/{{{{.ResourceKind}}}}{{{{.KindSuffix}}}}.json",
+            "-schema-location", f"{schemas.FOLDER}/resources/{{{{.Group}}}}/{{{{.ResourceKind}}}}_{{{{.ResourceAPIVersion}}}}.json",
+            str(tmp_path),
+        ],
         capture_output=True,
         text=True,
     )
-    assert r.returncode == 0, r.stdout + r.stderr
+    found = json.loads(r.stdout)["resources"] or []
+    unknown = sorted({f"{f['kind']} ({f['version']})" for f in found if "could not find schema" in f["msg"]})
+    assert not unknown, f"schemas missing for what the chart renders now: add {', '.join(unknown)} to SCHEMAS in e2e/kubernetes/schemas.py"
+    assert r.returncode == 0, "\n".join(f"{f['filename']}: {f['kind']} {f['name']}: {f['msg']}" for f in found) + r.stderr
+
+
+def test_a_schema_is_downloaded_again_after_a_failure_and_never_half(tmp_path, monkeypatch):
+    replies = [OSError("reset"), b"{", b'{"type": "object"}']
+
+    def answer(url, timeout):
+        reply = replies.pop(0)
+        if isinstance(reply, OSError):
+            raise reply
+        return contextlib.closing(io.BytesIO(reply))
+
+    monkeypatch.setattr(schemas.urllib.request, "urlopen", answer)
+    assert json.loads(schemas.fetch("https://example.com/a.json", waits=[0, 0])) == {"type": "object"}
+    replies[:] = [OSError("reset"), OSError("reset")]
+    with pytest.raises(SystemExit, match="https://example.com/a.json: reset"):
+        schemas.fetch("https://example.com/a.json", waits=[0])
+
+
+def test_every_schema_comes_from_a_commit():
+    for source in schemas.SOURCES.values():
+        assert re.fullmatch(r"https://raw\.githubusercontent\.com/[\w.-]+/[\w.-]+/[0-9a-f]{40}", source), source
 
 
 def test_helm_lint_passes():

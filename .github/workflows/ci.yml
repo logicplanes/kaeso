@@ -453,6 +453,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/stack-ports
       - name: Pull PostgreSQL while the toolchain installs
         run: nohup docker compose -f deploy/compose.dev.yaml pull --quiet postgres > "$RUNNER_TEMP/pull.log" 2>&1 &
       - run: rustup toolchain install
@@ -672,6 +673,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/stack-ports
       - name: Pull the development stack while the toolchain installs
         run: nohup docker compose -f deploy/compose.dev.yaml pull --quiet > "$RUNNER_TEMP/pull.log" 2>&1 &
       - run: rustup toolchain install
@@ -748,7 +750,7 @@ jobs:
       # They read crates and workflows, whose changes don't start the TypeScript tests or the install test.
       - name: CI's areas, the settings reference, the wordmark and the release's names and rights
         if: ${{ !cancelled() }}
-        run: node --test scripts/ci-jobs.test.mjs scripts/settings-reference.test.mjs scripts/wordmark.test.mjs
+        run: node --test scripts/ci-jobs.test.mjs scripts/settings-reference.test.mjs scripts/stack-ports.test.mjs scripts/wordmark.test.mjs
       - if: ${{ !cancelled() }}
         uses: ./.github/actions/python
       - if: ${{ !cancelled() }}
@@ -836,6 +838,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/stack-ports
       - name: Pull the development stack while the toolchain installs
         run: nohup docker compose -f deploy/compose.dev.yaml pull --quiet > "$RUNNER_TEMP/pull.log" 2>&1 &
       - run: rustup toolchain install
@@ -1253,6 +1256,12 @@ jobs:
           chmod +x "$bin/kind" "$bin/kubectl"
           echo "$bin" >> "$GITHUB_PATH"
       - uses: ./.github/actions/python
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/kaeso/kubernetes-schemas
+          key: kubernetes-schemas-${{ hashFiles('e2e/kubernetes/schemas.py') }}
+      - name: The schemas kubeconform checks the chart with
+        run: python e2e/kubernetes/schemas.py
       - name: The chart lints and renders as the tests expect
         run: pytest -q e2e/kubernetes/test_chart.py
       - name: A kind cluster with the images of this change
