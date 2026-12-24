@@ -27,6 +27,9 @@ export function cacheHit(rows: UsageRow[]): number | null {
   return all ? read / all : null;
 }
 
+/** The line of the period before, beside a metric's own color. */
+export const PREVIOUS = "var(--k-text-tertiary)";
+
 // The chart palette's tokens by name: importing VIZ would load the chart code into every page that shows a metric.
 const viz = (i: number) => `var(--k-viz-${i + 1})`;
 const costOf = (r: UsageRow | undefined) => Number(r?.converted_cost ?? 0);

@@ -498,4 +498,10 @@ describe("a subtitle beside its title", () => {
     expect(css).toMatch(/@custom-variant subtitle-sliver \(@container subtitle \(width < 4rem\)\);/);
     expect(css).toMatch(/@utility subtitle-room \{\s*container: subtitle \/ inline-size;/);
   });
+
+  it("draws its rows on a surface of their own when asked, outside a settings section too", () => {
+    render(<List aria-label="Instances" inset items={[{ id: "a", title: "Work", subtitle: "kaeso.example.com" }]} />);
+    expect(screen.getByRole("grid", { name: "Instances" })).toHaveClass("rounded-group", "shadow-xs");
+    expect(screen.getByRole("row")).toHaveTextContent("Workkaeso.example.com");
+  });
 });

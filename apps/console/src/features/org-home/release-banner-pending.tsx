@@ -13,26 +13,25 @@ export function useReleases() {
   return { loading: news.isPending, releases: unique.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? "")), running: news.data?.running };
 }
 
-export function ReadWhatsNew({ quiet }: { quiet?: boolean | undefined }) {
+export function ReadWhatsNew() {
   return (
-    <Button size="sm" variant={quiet ? "secondary" : "primary"} onClick={() => showWhatsNew()}>
+    <Button size="sm" onClick={() => showWhatsNew()}>
       {t("kaeso.home.readWhatsNew", "Read what's new")}
     </Button>
   );
 }
 
 // What's new always has the running release, so the banner keeps its place while it loads; its summary always takes
-// two lines' room. The page waits for what's new, so while the banner's code loads its place has the banner's shape: a
-// card, or a pre-release's slim row. Someone who closed a release's banner most likely still has it closed, so it holds
+// two lines' room. The page waits for what's new, so while the banner's code loads its place has the banner's
+// shape, a slim row. Someone who closed a release's banner most likely still has it closed, so it holds
 // no place then.
 export function ReleaseBannerPending() {
-  const quiet = !!useReleases().releases[0]?.prerelease;
   if (dismissedRelease() !== null) return null;
   return (
     <Dashboard aria-label={t("kaeso.home.news", "News")} busy>
       <Announcement
         className="col-span-full"
-        quiet={quiet}
+        quiet
         eyebrow={<Skeleton shape="word" className="w-80" />}
         title={<Skeleton shape="word" className="w-160" />}
         description={
@@ -41,7 +40,7 @@ export function ReleaseBannerPending() {
             <Skeleton shape="word" className="w-3/5" />
           </>
         }
-        actions={<ReadWhatsNew quiet={quiet} />}
+        actions={<ReadWhatsNew />}
       />
     </Dashboard>
   );

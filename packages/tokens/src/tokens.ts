@@ -346,13 +346,13 @@ export const lengths = [
 
 export const radius = {
   pill: "9999px",
-  panel: "8px",
+  panel: "12px",
   menu: "10px",
   item: "4px",
   popover: "10px",
   dialog: "14px",
   sheet: "10px",
-  group: "6px",
+  group: "12px",
   well: "4px",
   tooltip: "8px",
   palette: "14px",

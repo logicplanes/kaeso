@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, project, signedIn, withRights } from "~/test/fixtures";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
 import { hoverReason, notifications, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -34,7 +34,7 @@ describe("organization projects", () => {
     const { user, router } = await renderApp(PATH);
     const zeta = await within(await list()).findByRole("gridcell", { name: /Zeta/ });
     expect(zeta.querySelector('img[src="/avatars/zeta.webp"]')).not.toBeNull();
-    expect(await titles()).toEqual(["AlphaCreated 15 Oct 2026", "Checkout assistantCreated 15 Oct 2026", "ZetaCreated 15 Oct 2026"]);
+    expect(await titles()).toEqual(["Alpha$0.00Created 15 Oct 2026", "Checkout assistant$0.00Created 15 Oct 2026", "Zeta$0.00Created 15 Oct 2026"]);
     expect(within(await list()).queryByRole("button")).not.toBeInTheDocument();
     expect(requests("GET", PROJECTS)[0]?.query.get("include_archived")).toBe("true");
     await user.click(within(await list()).getByRole("gridcell", { name: /Alpha/ }));
@@ -48,6 +48,60 @@ describe("organization projects", () => {
     expect(await within(await list()).findByText("12,345 requests in 30 days")).toBeInTheDocument();
     expect(within(await list()).getByText("No requests in 30 days")).toBeInTheDocument();
     expect(requests("GET", "orgs/:org/usage")[0]?.query.get("group_by")).toBe("project");
+  });
+
+  it("shows each project's cost and trend beside it, asked of the organization so no project right is needed", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) =>
+      query.get("group_by") === "day"
+        ? { data: query.get("project") === PROJECT ? [usageRow("2026-10-15", { requests: 40 })] : [] }
+        : { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] },
+    );
+    await renderApp(PATH);
+    expect(await within(await list()).findByText("$12.50")).toBeInTheDocument();
+    expect(await within(await list()).findByRole("img", { name: "Checkout assistant: requests per day, the last 14 days" })).toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/projects/:project/usage")).toHaveLength(0);
+  });
+
+  it("says when requests have no price instead of showing them as free", async () => {
+    signedIn({ projects: [project(), project({ id: OTHER_PROJECT, name: "Support triage" })] });
+    on("GET", "orgs/:org/usage", {
+      data: [usageRow(PROJECT, { requests: 4, unpriced: 4, cost: "0" }), usageRow(OTHER_PROJECT, { requests: 9, unpriced: 3, cost: "2" })],
+    });
+    await renderApp(PATH);
+    expect(await within(await list()).findByText("Unknown")).toBeInTheDocument();
+    expect(within(await list()).getByText("+3 unknown")).toBeInTheDocument();
+  });
+
+  it("shows no figures on a phone to someone who can't see costs", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn({ projects: [project()] });
+    withRights(ALL_ORG_RIGHTS.filter((r) => r !== "costs.org.view"));
+    on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
+    await renderApp(PATH);
+    expect(await within(await list()).findByText("Checkout assistant")).toBeInTheDocument();
+    expect(within(await list()).queryByText("$12.50")).not.toBeInTheDocument();
+  });
+
+  it("keeps the cost on a phone, where the trend has no room", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
+    await renderApp(PATH);
+    expect(await within(await list()).findByText("$12.50")).toBeInTheDocument();
+    expect(within(await list()).queryByRole("img", { name: /requests per day/ })).not.toBeInTheDocument();
   });
 
   it("asks for no usage from people who can't see the organization's usage", async () => {

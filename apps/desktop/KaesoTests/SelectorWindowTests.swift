@@ -88,6 +88,16 @@ final class SelectorWindowTests: XCTestCase {
         let (controller, model, store) = makeSelector(instances: 0)
         _ = show(controller)
         XCTAssertEqual(model.rows, [.demo])
+        assertFits(controller, model, store, expectedHeight(rows: 1, extra: SelectorLayout.welcomeHeight))
+    }
+
+    func testTheWelcomeStaysWhileTheFirstAddressIsTypedAndLeavesWithTheFirstInstance() {
+        let (controller, model, store) = makeSelector(instances: 0)
+        _ = show(controller)
+        model.query = "kaeso.example.org"
+        assertFits(controller, model, store, expectedHeight(rows: 1, extra: SelectorLayout.welcomeHeight))
+        store.add(url: url("https://kaeso.example.org"), name: "Example")
+        model.query = ""
         assertFits(controller, model, store, expectedHeight(rows: 1))
     }
 

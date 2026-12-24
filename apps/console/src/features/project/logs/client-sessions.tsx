@@ -1,6 +1,7 @@
+import { SummaryFacts } from "~/kaeso/summary-facts";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Collapsible, Segmented, Stat, StatGroup, Text, Waterfall, type FilterChipChoice, type WaterfallRow } from "@logicplanes/kaeso-ui";
+import { Badge, Collapsible, Segmented, Text, Waterfall, type FilterChipChoice, type WaterfallRow } from "@logicplanes/kaeso-ui";
 import { formatDate, formatDuration, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { ClientGroupView, LogView } from "~/api/generated/types";
 import { logSessionsQuery, type LogFilters } from "~/api/queries/logs";
@@ -204,44 +205,38 @@ function SessionStats({ all, prompts, agents }: { all: ClientGroupView | undefin
         })
       : undefined;
   return (
-    <StatGroup aria-label={t("logs.session.stats", "The session in numbers")}>
-      <Stat
-        variant="tile"
-        label={common.cost()}
-        loading={loading}
-        value={all ? cost(all) : ""}
-        detail={
-          all && all.cost_unknown > 0
-            ? t("logs.session.unpriced", "{count, plural, one {# request has no price} other {# requests have no price}}", { count: all.cost_unknown })
-            : undefined
-        }
-      />
-      <Stat
-        variant="tile"
-        label={common.requests()}
-        loading={loading}
-        value={all ? formatNumber(all.requests) : ""}
-        detail={all && all.failed > 0 ? t("logs.session.failedCount", "{count} failed", { count: formatNumber(all.failed) }) : counts}
-      />
-      <Stat
-        variant="tile"
-        label={common.tokens()}
-        loading={loading}
-        value={all ? formatTokens(tokensOf(all)) : ""}
-        detail={
-          all && input > 0 && all.cache_read_tokens > 0
-            ? t("logs.session.fromCache", "{share} of input read from the cache", { share: formatPercent(all.cache_read_tokens / input, 0) })
-            : undefined
-        }
-      />
-      <Stat
-        variant="tile"
-        label={t("logs.session.time", "Time")}
-        loading={loading}
-        value={all ? formatDuration(Date.parse(all.ended_at) - Date.parse(all.first_at)) : ""}
-        detail={all ? t("logs.session.startedAt", "Started {date}", { date: formatDate(all.first_at, { time: true }) }) : undefined}
-      />
-    </StatGroup>
+    <SummaryFacts
+      aria-label={t("logs.session.stats", "The session in numbers")}
+      loading={loading}
+      items={[
+        {
+          label: common.cost(),
+          value: all ? cost(all) : "",
+          detail:
+            all && all.cost_unknown > 0
+              ? t("logs.session.unpriced", "{count, plural, one {# request has no price} other {# requests have no price}}", { count: all.cost_unknown })
+              : undefined,
+        },
+        {
+          label: common.requests(),
+          value: all ? formatNumber(all.requests) : "",
+          detail: all && all.failed > 0 ? t("logs.session.failedCount", "{count} failed", { count: formatNumber(all.failed) }) : counts,
+        },
+        {
+          label: common.tokens(),
+          value: all ? formatTokens(tokensOf(all)) : "",
+          detail:
+            all && input > 0 && all.cache_read_tokens > 0
+              ? t("logs.session.fromCache", "{share} of input read from the cache", { share: formatPercent(all.cache_read_tokens / input, 0) })
+              : undefined,
+        },
+        {
+          label: t("logs.session.time", "Time"),
+          value: all ? formatDuration(Date.parse(all.ended_at) - Date.parse(all.first_at)) : "",
+          detail: all ? t("logs.session.startedAt", "Started {date}", { date: formatDate(all.first_at, { time: true }) }) : undefined,
+        },
+      ]}
+    />
   );
 }
 

@@ -9,11 +9,10 @@ import { dayLabel, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
 import type { Overview } from "./data";
-import { change, METRICS, type Dimension, type MetricId } from "./metrics";
+import { change, METRICS, PREVIOUS, type Dimension, type MetricId } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 export const hourLabel = utcTimeFormat({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-export const PREVIOUS = "var(--k-text-tertiary)";
 
 /** The period as the request logs and the breakdown tabs read it from their address. */
 // Analytics counts by UTC day, and the request log reads days in the install's time zone unless told otherwise.
@@ -169,7 +168,9 @@ export function useOpenRow(o: Overview, dim: Ranked, failed: boolean): ((id: str
   if (dim === "project") return (id) => void navigate({ href: projectPath(o.org, id) });
   if (!o.project || !o.showErrors) return undefined;
   const logs = `${projectPath(o.org, o.project)}/logs`;
-  const filter = (id: string) =>
-    dim === "model" ? `model=${encodeURIComponent(id.split("/").slice(1).join("/"))}` : new URLSearchParams(keyLogFilter(id)).toString();
+  const filter = (id: string) => {
+    const [provider = "", ...model] = id.split("/");
+    return new URLSearchParams(dim === "model" ? { model: model.join("/"), provider } : keyLogFilter(id)).toString();
+  };
   return (id) => void navigate({ href: `${logs}?${filter(id)}${failed ? "&failed=true" : ""}&${logsRange(o)}` });
 }

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
 import { atFixtureTime } from "~/test/clock";
@@ -32,6 +32,8 @@ function usage(byFrom: Record<string, UsageRow[]>, byGroup: Partial<Record<strin
   on("GET", `${USAGE}/timeline`, { data: [] });
 }
 
+const metric = (name: string) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
+const headline = () => document.querySelector("[data-metric-headline]");
 const cell = (title: string) => screen.getByRole("link", { name: title }).closest("section") as HTMLElement;
 
 describe("the project overview", () => {
@@ -69,15 +71,31 @@ describe("the project overview", () => {
     const { user } = await renderApp(projectPath());
 
     expect(await screen.findByRole("heading", { name: "Activity", level: 2 })).toBeInTheDocument();
-    await waitFor(() => expect(cell("Requests")).toHaveTextContent("40"));
-    expect(cell("Requests")).toHaveTextContent("↑100%vs. the 14 days before");
-    expect(cell("Failed requests")).toHaveTextContent("↓50% better5% of requests");
-    expect(cell("Cache hit")).toHaveTextContent(/50%.*vs\. the 14 days before/);
-    expect(screen.getByRole("link", { name: "Requests" })).toHaveAttribute("href", `${projectPath("analytics")}?period=30d&metric=requests`);
+    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+    expect(screen.getByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+    expect(cell("Cache hit")).toHaveTextContent("50%");
+    await user.click(metric("Error rate"));
+    expect(headline()).toHaveTextContent(/5%.*2 requests failed/);
+    await user.click(metric("Requests"));
+    expect(screen.getByRole("link", { name: "Requests per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=30d&metric=requests`);
+
+    await user.click(metric("Tokens"));
+    expect(screen.getByRole("link", { name: "Tokens per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=30d&metric=tokens`);
+    await user.click(metric("Requests"));
 
     await user.click(screen.getByRole("radio", { name: "7d" }));
     await waitFor(() => expect(requests("GET", USAGE).map((r) => r.query.get("from"))).toContain("2026-10-09"));
-    expect(screen.getByRole("link", { name: "Requests" })).toHaveAttribute("href", `${projectPath("analytics")}?period=7d&metric=requests`);
+    expect(screen.getByRole("link", { name: "Requests per day" })).toHaveAttribute("href", `${projectPath("analytics")}?period=7d&metric=requests`);
+  });
+
+  it("still charts the days before when the period itself had no requests", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({ "2026-09-18": [usageRow({ key: "2026-09-20", requests: 20 })] });
+    await renderApp(projectPath());
+    expect(await screen.findByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+    expect(screen.queryByText("No requests in this period")).not.toBeInTheDocument();
   });
 
   it("counts the requests the cost leaves out because no price covers them", async () => {
@@ -87,7 +105,24 @@ describe("the project overview", () => {
     usage({ "2026-10-02": [usageRow({ key: "2026-10-14", requests: 40, cost: "1.5", unpriced: 2 })] });
     await renderApp(projectPath());
 
-    await waitFor(() => expect(cell("Cost")).toHaveTextContent(/\$1\.50.*2 requests unknown/));
+    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
+    await waitFor(() => expect(headline()).toHaveTextContent(/\$1\.50.*2 requests unknown/));
+  });
+
+  it("loads the days again after their chart failed", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    let fail = true;
+    on("GET", USAGE, () => (fail ? apiError(500, "api_error", "ClickHouse is down.") : { data: [usageRow({ key: "2026-10-14", requests: 40 })] }));
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    const { user } = await renderApp(projectPath());
+
+    const chart = await waitFor(() => cell("Requests per day"));
+    expect(await within(chart).findByText("Couldn't load this chart")).toBeInTheDocument();
+    fail = false;
+    await user.click(within(chart).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
   });
 
   it("lists the latest requests with their models and keys, and opens one in the request logs", async () => {

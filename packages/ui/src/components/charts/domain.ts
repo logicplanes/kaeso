@@ -11,7 +11,7 @@ export function valueExtent(values: readonly number[], also: readonly number[] =
   const lo = Math.min(0, ...all);
   const hi = Math.max(0, ...all);
   if (lo === 0 && hi === 0) return [0, 1];
-  return [lo * 1.08, hi * 1.08];
+  return [lo * 1.04, hi * 1.04];
 }
 
 export function axisRoom(

@@ -34,14 +34,13 @@ const preRelease = {
 };
 
 describe("the release banner's place while its code loads", () => {
-  it("is a card for a release, so the activity below doesn't drop when the banner arrives", async () => {
+  it("is a slim row for a release, so the activity below doesn't drop when the banner arrives", async () => {
     overview();
     await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
     expect(news).toHaveAttribute("aria-busy", "true");
     expect(within(news).getByRole("button", { name: "Read what's new" })).toBeInTheDocument();
-    // The kind and the summary's two lines' room.
-    expect(news.querySelectorAll("p")).toHaveLength(2);
+    expect(news.querySelectorAll("p")).toHaveLength(1);
   });
 
   it("is a slim row for a pre-release from the first frame, since the page waits for what's new", async () => {
