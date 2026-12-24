@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { usePhone } from "../../hooks/use-phone.js";
-import { usePhoneSheets } from "../../utils/phone-sheets.js";
+import { usePhoneSheets } from "../../theme/theme-provider.js";
 
 export interface PopoverProps {
   children: ReactNode;

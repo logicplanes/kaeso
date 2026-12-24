@@ -24,7 +24,7 @@ import { Kbd } from "../kbd/kbd.js";
 import { icons } from "../../icons/vocabulary.js";
 import { usePhone } from "../../hooks/use-phone.js";
 import { openerName, PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
-import { usePhoneSheets } from "../../utils/phone-sheets.js";
+import { usePhoneSheets } from "../../theme/theme-provider.js";
 import { anchorWidthStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { MENU_DANGER, MENU_HINT, MENU_ICON, MENU_ITEM, MENU_LABEL, MENU_POPUP, MENU_SEPARATOR } from "./styles.js";
 

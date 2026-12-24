@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ORG, PROJECT, membership, myMembership, signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
+import { projectData, projectPath } from "~/test/fixtures/project";
 import { on } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -73,6 +74,25 @@ describe("the bar of a narrow window", () => {
     await renderApp(`/orgs/${ORG}/projects`);
     const switcher = await bar().findByRole("button", { name });
     expect(within(switcher).getByText(name)).toHaveClass("truncate");
+  });
+
+  it("in a project, shows a phone the organization's picture alone, but still says its name", async () => {
+    projectData({});
+    signedIn();
+    await renderApp(projectPath("limits"));
+    const inBar = () => bar().getByRole("button", { name: /^Northwind Labs/ });
+    expect(inBar()).toHaveClass("switcher-picture");
+    expect(inBar()).toHaveAccessibleDescription("Switch or open settings");
+  });
+
+  it("in a project, names an organization that is being deleted on a phone too, with the day", async () => {
+    projectData({});
+    const leaving = { org_state: "scheduled_for_deletion", org_deletion_due_at: "2027-01-05T00:00:00Z" } as const;
+    signedIn({ session: whoAmI({ memberships: [membership(leaving)] }), memberships: [myMembership(leaving)] });
+    await renderApp(projectPath("limits"));
+    const switcher = bar().getByRole("button", { name: /^Northwind Labs/ });
+    expect(switcher).not.toHaveClass("switcher-picture");
+    expect(switcher).toHaveTextContent(/Deletion on/);
   });
 
   it("leaves the start empty outside every organization, as the sidebar's head", async () => {

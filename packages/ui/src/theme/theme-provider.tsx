@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PhoneSheetsContext } from "../utils/phone-sheets.js";
 
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -36,7 +35,10 @@ interface ThemeContextValue {
   setTheme: (theme: ThemePreference) => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+const ThemeContext = createContext<(ThemeContextValue & { sheetsOnPhone: boolean }) | null>(null);
+
+/** Whether menus, selects and popovers come from the foot of a phone's screen, as `sheetsOnPhone` says. */
+export const usePhoneSheets = (): boolean => useContext(ThemeContext)?.sheetsOnPhone ?? true;
 
 function readStored(fallback: ThemePreference): ThemePreference {
   try {
@@ -119,12 +121,11 @@ export function ThemeProvider({ children, defaultTheme = "system", target, sheet
     window.dispatchEvent(new CustomEvent<ThemePreference>(THEME_EVENT, { detail: next }));
   }, []);
 
-  const value = useMemo<ThemeContextValue>(() => ({ theme, resolvedTheme: theme === "system" ? system : theme, setTheme }), [theme, system, setTheme]);
-  return (
-    <ThemeContext.Provider value={value}>
-      <PhoneSheetsContext.Provider value={sheetsOnPhone}>{children}</PhoneSheetsContext.Provider>
-    </ThemeContext.Provider>
+  const value = useMemo(
+    () => ({ theme, resolvedTheme: theme === "system" ? system : theme, setTheme, sheetsOnPhone }),
+    [theme, system, setTheme, sheetsOnPhone],
   );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 ThemeProvider.displayName = "ThemeProvider";
 

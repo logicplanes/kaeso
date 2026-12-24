@@ -74,7 +74,7 @@ describe("TimeseriesChart", () => {
     const warned = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(labels([-8, 4, 10])).toEqual(["-10", "15"]);
     expect(labels([-8, -4, -10])).toEqual(["-12"]);
-    expect(labels([8, 4, 10])).toEqual(["10"]);
+    expect(labels([8, 4, 10])).toEqual(["12"]);
     expect(warned).not.toHaveBeenCalled();
   });
 

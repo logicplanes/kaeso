@@ -88,7 +88,6 @@
   "shell.orgNameNeeded": "Give the organization a name",
   "shell.orgSettings": "Organization settings",
   "shell.orgSwitcher.description": "Switch or open settings",
-  "shell.orgSwitcher.named": "{name}, switch or open settings",
   "shell.orgSwitcher.personDescription": "Account and sign out",
   "shell.organizations": "Organizations",
   "shell.page.analytics": "Analytics",

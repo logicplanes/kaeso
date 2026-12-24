@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useState, type ReactNode } from "react";
 import { cn } from "./cn.js";
 import { usePhone } from "../hooks/use-phone.js";
-import { usePhoneSheets } from "./phone-sheets.js";
+import { usePhoneSheets } from "../theme/theme-provider.js";
 import { useSwipeDismiss } from "./swipe-dismiss.js";
 
 const HANDLE = "[data-layer-handle]";

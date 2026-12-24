@@ -318,7 +318,18 @@ export default defineConfig({
             // The browser sign-in and the app's bridge load together everywhere but on the Desktop page; split, they cost sign-in 0.2 kB.
             { name: "bridge", test: /[\\/]src[\\/](auth[\\/]app-sign-in|shell[\\/]desktop)\.ts$/ },
             // The request logs' ranking shares the overviews' lists; split, they cost each overview 0.3 kB.
-            { name: "dashboard", test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+\.js$/ },
+            // So do the drawings of the button that swaps a chart for its table, which Analytics shares with them.
+            {
+              name: "dashboard",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+|icons[\\/](trend|list))\.js$/,
+            },
+            // What every sheet on a phone shares, without what it imports. Split, each lazy part names three small files in place of
+            // one, and those lists load with every page.
+            {
+              name: "sheets",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](phone-layer|use-phone|swipe-dismiss)-[\w-]+\.js$/,
+              includeDependenciesRecursively: false,
+            },
           ],
         },
       },

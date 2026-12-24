@@ -274,6 +274,20 @@
   }
 }
 
+/* A sidebar switcher in a phone's bar with its picture alone; its name stays for screen readers and in its tooltip. */
+@utility switcher-picture {
+  @media (width < 40rem) {
+    gap: 2px;
+    & > :nth-child(2) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+
 /* On a phone the controls of a page's head and its toolbar carry a soft fill in place of a ring: a row of outlines there
    weighs more than the page under it. Typing and errors still draw theirs. */
 @utility phone-controls-soft {
