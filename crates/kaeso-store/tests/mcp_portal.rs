@@ -1219,11 +1219,23 @@ async fn portal_grants_and_tokens_are_bound_to_one_portal() {
             .unwrap()
             .is_none()
     );
-    assert_eq!(grants::sweep(&mut *conn, at(4)).await.unwrap(), 3);
+    assert_eq!(grants::sweep(&mut conn, at(4)).await.unwrap(), 3);
 
     grants::insert_token(&mut *conn, &token(TokenKind::Access, b"again", false))
         .await
         .unwrap();
+    sqlx::query(
+        "INSERT INTO portal_tokens (id, grant_id, kind, token_hash, family, resource, created_at, expires_at) \
+         SELECT gen_random_uuid(), $1, 'access', sha256(n::text::bytea), $2, 'https://kaeso.test/mcp', $3, $3 \
+         FROM generate_series(1, 11000) n",
+    )
+    .bind(grant)
+    .bind(family)
+    .bind(at(0))
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    assert_eq!(grants::sweep(&mut conn, at(4)).await.unwrap(), 11_000);
     assert!(
         grants::revoke(&mut conn, acme.project, grant, at(5))
             .await

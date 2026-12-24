@@ -19,7 +19,7 @@
   "90 days": "90 Tage",
   "A 1px line, for when space and tone cannot separate two regions.": "Eine 1px-Linie, wenn Raum und Tonwert zwei Bereiche nicht trennen können.",
   "A 4px track, an ink range and an ink thumb; a value bubble while dragging; ticks and ranges.": "Eine 4px-Spur, ein Ink-Bereich und ein Ink-Griff; eine Wertblase beim Ziehen; Marken und Bereiche.",
-  "An icon from `icons` in `@logicplanes/kaeso-ui`, or one of the drawings in `@logicplanes/kaeso-ui/octicons`.": "Ein Symbol aus `icons` in `@logicplanes/kaeso-ui` oder eine der Zeichnungen in `@logicplanes/kaeso-ui/octicons`.",
+  "An icon from `icons` in `@logicplanes/kaeso-ui`, or one of the drawings in `@logicplanes/kaeso-ui/drawings`.": "Ein Symbol aus `icons` in `@logicplanes/kaeso-ui` oder eine der Zeichnungen in `@logicplanes/kaeso-ui/drawings`.",
   "A Platform API key": "Ein Platform-API-Schlüssel",
   "A bottom-right status area. Unused by default.": "Ein Statusbereich unten rechts. Standardmäßig ungenutzt.",
   "A caption in the middle of a horizontal line (\"or\").": "Eine Beschriftung in der Mitte einer waagerechten Linie („oder“).",
@@ -275,7 +275,7 @@
   "How many images to hold room for while they are made.": "Für wie viele Bilder Platz freigehalten wird, während sie entstehen.",
   "How much room each message gets.": "Wie viel Platz jede Nachricht bekommt.",
   "How much room each row gets.": "Wie viel Platz jede Zeile bekommt.",
-  "Octicons, in currentColor. One icon per Kaeso concept.": "Octicons, in currentColor. Ein Symbol pro Kaeso-Begriff.",
+  "Kaeso's own icons, in currentColor. One icon per Kaeso concept, in a line form and a filled form.": "Kaesos eigene Symbole, in currentColor. Ein Symbol pro Kaeso-Begriff, als Linie und gefüllt.",
   "Icon only": "Nur Symbol",
   "Icon, prefix and suffix": "Symbol, Präfix und Suffix",
   "Icons": "Symbole",
@@ -1378,5 +1378,8 @@
   "Columns once the dashboard is wide enough for them: two from 768px of its own width, three and twelve from 960px, four from 1024px, five from 1280px, six from 1536px. 12 for free layouts.": "Spalten, sobald das Dashboard breit genug für sie ist: zwei ab 768px seiner eigenen Breite, drei und zwölf ab 960px, vier ab 1024px, fünf ab 1280px, sechs ab 1536px. 12 für freie Layouts.",
   "How the cells meet: `grid` joins them on one surface split by hairlines, for totals with the chart they pick; `cards` sets each apart, for lists and charts that stand alone.": "Wie die Zellen aneinanderstoßen: `grid` verbindet sie auf einer Fläche, geteilt durch Haarlinien, für Summen mit dem Diagramm, das sie wählen; `cards` setzt jede für sich, für Listen und Diagramme, die allein stehen.",
   "Draws the rows on a raised surface of their own, as in a settings section; inside `AppFrame.Settings` lists already do. Pass it where a short list stands alone, such as under a sign-in form's field.": "Zeichnet die Zeilen auf einer eigenen erhöhten Fläche, wie in einem Einstellungsabschnitt; in `AppFrame.Settings` tun Listen das bereits. Setzen Sie es, wo eine kurze Liste allein steht, etwa unter dem Feld eines Anmeldeformulars.",
-  "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.": "Die Frage, falls beim Schließen jetzt verloren ginge, was jemand eingegeben hat. Solange sie gesetzt ist, stellen Escape, der Schließen-Kreis und ein Klick daneben sie zuerst; eine Abbrechen-Schaltfläche schließt sofort."
+  "The question to ask when closing now would lose what a person entered. While it is set, Escape, the close circle and a press outside ask it first; a Cancel button closes at once.": "Die Frage, falls beim Schließen jetzt verloren ginge, was jemand eingegeben hat. Solange sie gesetzt ist, stellen Escape, der Schließen-Kreis und ein Klick daneben sie zuerst; eine Abbrechen-Schaltfläche schließt sofort.",
+  "Draws the filled form, which marks the selected page: the body is filled and its details are cut out. An icon without a body gets a heavier line.": "Zeichnet die gefüllte Form, die die ausgewählte Seite kennzeichnet: Der Körper ist gefüllt, seine Details sind ausgeschnitten. Ein Symbol ohne Körper bekommt eine kräftigere Linie.",
+  "The selected page's icon, as in the sidebar.": "Das Symbol der ausgewählten Seite, wie in der Seitenleiste.",
+  "Filled": "Gefüllt"
 }

@@ -2,6 +2,12 @@
 	admin off
 	auto_https off
 	persist_config off
+	# Longer than the 300 seconds the AWS template's load balancer keeps an idle connection, which must give it up first.
+	servers {
+		timeouts {
+			idle 310s
+		}
+	}
 }
 
 # KAESO_SEARCH_ENGINES, which serve.sh turns into true or false, imports one of these two.
@@ -44,6 +50,9 @@
 	root * /srv
 	encode zstd gzip
 
+	# On its own: a deletion makes Caddy set the whole block's headers as a handler writes the answer, and a 404 or
+	# another error isn't written there. Those keep Caddy's Server header.
+	header -Server
 	header {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
@@ -52,7 +61,6 @@
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-origin"
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
-		-Server
 	}
 
 	import search-engines-{$KAESO_SEARCH_ENGINES:false}
@@ -65,6 +73,9 @@
 	handle /assets/* {
 		@hashed file
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		# While the console is being updated, a file that is missing now may be there a moment later.
+		@missing not file
+		header @missing Cache-Control "no-store"
 		file_server
 	}
 

@@ -46,8 +46,13 @@ describe("organization projects", () => {
     const { user, router } = await renderApp(PATH);
     const zeta = await within(await list()).findByRole("gridcell", { name: /Zeta/ });
     expect(zeta.querySelector('img[src="/avatars/zeta.webp"]')).not.toBeNull();
-    const quiet = (name: string) => `${name}No requests in 30 days$0.00Created 15 Oct 2026`;
-    await waitFor(async () => expect(await titles()).toEqual([quiet("Alpha"), quiet("Checkout assistant"), quiet("Zeta")]));
+    await waitFor(async () =>
+      expect(await titles()).toEqual([
+        "AlphaNo requests in 30 days$0.00Created 15 Oct 2026",
+        "Checkout assistantNo requests in 30 days$0.00Created 15 Oct 2026",
+        "ZetaNo requests in 30 days$0.00Created 15 Oct 2026",
+      ]),
+    );
     expect(within(await list()).queryByRole("button")).not.toBeInTheDocument();
     expect(requests("GET", PROJECTS)[0]?.query.get("include_archived")).toBe("true");
     await user.click(within(await list()).getByRole("gridcell", { name: /Alpha/ }));
@@ -77,6 +82,15 @@ describe("organization projects", () => {
     expect(requests("GET", "orgs/:org/projects/:project/usage")).toHaveLength(0);
   });
 
+  it("leaves the cost blank when the usage can't load, instead of showing no spend", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/usage", () => apiError(500, "api_error", "ClickHouse is down."));
+    await renderApp(PATH);
+    const row = await within(await list()).findByRole("gridcell", { name: /Checkout assistant/ });
+    await waitFor(() => expect(row.querySelector("[data-skeleton], .inline-block[aria-hidden]")).toBeNull());
+    expect(row).not.toHaveTextContent("$0.00");
+  });
+
   it("says when requests have no price instead of showing them as free", async () => {
     signedIn({ projects: [project(), project({ id: OTHER_PROJECT, name: "Support triage" })] });
     on("GET", "orgs/:org/usage", {
@@ -85,14 +99,6 @@ describe("organization projects", () => {
     await renderApp(PATH);
     expect(await within(await list()).findByText("Unknown")).toBeInTheDocument();
     expect(within(await list()).getByText("+3 unknown")).toBeInTheDocument();
-  });
-
-  it("shows a dash, not $0.00, for costs that couldn't load", async () => {
-    signedIn({ projects: [project()] });
-    on("GET", "orgs/:org/usage", () => apiError(500, "api_error", "ClickHouse is down."));
-    await renderApp(PATH);
-    expect(await within(await list()).findByText("—")).toBeInTheDocument();
-    expect(within(await list()).queryByText("$0.00")).not.toBeInTheDocument();
   });
 
   it("shows no figures on a phone to someone who can't see costs", async () => {

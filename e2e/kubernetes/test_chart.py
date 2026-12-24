@@ -155,6 +155,20 @@ def test_an_nginx_ingress_lets_streams_stay_silent_and_large_bodies_through():
     assert not any(k.startswith("nginx.") for k in plain or {})
 
 
+def test_behind_nginx_the_gateway_keeps_idle_connections_longer_than_nginx_unless_told_otherwise():
+    setting = "KAESO_SERVER_HEADER_READ_TIMEOUT"
+    nginx = ["--set", "ingress.className=nginx"]
+
+    def of(*args: str) -> dict:
+        return env_of(one(render(*STORES, *args), "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"][0])
+
+    assert of(*nginx)[setting]["value"] == "75s", "ingress-nginx keeps them for 60 seconds"
+    assert setting not in of()
+    assert setting not in of(*nginx, "--set", "ingress.enabled=false")
+    assert of(*nginx, "--set", f"gateway.env.{setting}=90s")[setting]["value"] == "90s"
+    assert setting not in of(*nginx, "--set", "gateway.config.server.header_read_timeout=90s")
+
+
 def test_an_http_route_sends_the_same_paths(default):
     docs = render(*STORES, "--set", "httpRoute.enabled=true", "--set", "httpRoute.parentRefs[0].name=public", "--set", "ingress.enabled=false")
     route = one(docs, "HTTPRoute", "kaeso")
