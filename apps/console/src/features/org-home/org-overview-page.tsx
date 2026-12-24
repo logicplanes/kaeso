@@ -8,10 +8,11 @@ import { t } from "~/i18n";
 import { GlancePending } from "~/kaeso/overview/glance-pending";
 import { useHome } from "~/kaeso/overview/home";
 import type { HomeSearch } from "~/kaeso/overview/home-search";
-import { HomeChart, HomeFigures, PeriodSwitch, type FiguresLayout } from "~/kaeso/overview/home-parts";
+import type { FiguresLayout } from "~/kaeso/overview/home-figures";
+import { HomeChart, PeriodSwitch } from "~/kaeso/overview/home-parts";
 import { OrgHeader } from "~/shell/org-header";
 import { orgPath } from "~/shell/pages";
-import { CostByProject, OrgGlance, OrgStep, ReleaseBanner, RetiringProjects } from "./org-overview-parts";
+import { CostByProject, HomeFigures, OrgGlance, OrgStep, ReleaseBanner, RetiringProjects } from "./org-overview-parts";
 import { ReleaseBannerPending } from "./release-banner-pending";
 
 const FEW = 3;
@@ -59,17 +60,19 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
                     </OrgStep>
                   )}
                 />
-                <HomeFigures
-                  home={home}
-                  layout={layout}
-                  monthExtra={
-                    split && (
-                      <Suspense fallback={null}>
-                        <CostByProject org={org} spenders={spenders} />
-                      </Suspense>
-                    )
-                  }
-                />
+                <Suspense fallback={null}>
+                  <HomeFigures
+                    home={home}
+                    layout={layout}
+                    monthExtra={
+                      split && (
+                        <Suspense fallback={null}>
+                          <CostByProject org={org} spenders={spenders} />
+                        </Suspense>
+                      )
+                    }
+                  />
+                </Suspense>
               </>
             )}
             <Suspense

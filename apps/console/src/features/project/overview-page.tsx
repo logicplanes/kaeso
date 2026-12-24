@@ -9,10 +9,11 @@ import { t } from "~/i18n";
 import { GlancePending } from "~/kaeso/overview/glance-pending";
 import { useHome } from "~/kaeso/overview/home";
 import type { HomeSearch } from "~/kaeso/overview/home-search";
-import { HomeChart, HomeFigures, PeriodSwitch, type FiguresLayout } from "~/kaeso/overview/home-parts";
+import type { FiguresLayout } from "~/kaeso/overview/home-figures";
+import { HomeChart, PeriodSwitch } from "~/kaeso/overview/home-parts";
 import { ProjectHeader } from "~/shell/project-header";
 import { projectPath } from "~/shell/pages";
-import { Limit, ProjectGlance, ProjectStep, ShareCard } from "./overview-parts";
+import { HomeFigures, Limit, ProjectGlance, ProjectStep, ShareCard } from "./overview-parts";
 
 export function OverviewPage({ org, project, search }: { org: string; project: string; search: HomeSearch }) {
   const rights = useProjectRights(org, project);
@@ -51,17 +52,19 @@ export function OverviewPage({ org, project, search }: { org: string; project: s
               </ProjectStep>
             )}
           />
-          <HomeFigures
-            home={home}
-            layout={layout}
-            monthExtra={
-              spend && (
-                <Suspense fallback={null}>
-                  <Limit limit={spend} />
-                </Suspense>
-              )
-            }
-          />
+          <Suspense fallback={null}>
+            <HomeFigures
+              home={home}
+              layout={layout}
+              monthExtra={
+                spend && (
+                  <Suspense fallback={null}>
+                    <Limit limit={spend} />
+                  </Suspense>
+                )
+              }
+            />
+          </Suspense>
           <Suspense fallback={<GlancePending className="@dashboard-3:col-span-2" />}>
             <ProjectGlance org={org} project={project} home={home} narrow={layout.side === "row"} latest={spend && home.showCost ? 7 : 5} />
           </Suspense>
