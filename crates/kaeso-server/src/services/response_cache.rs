@@ -545,12 +545,7 @@ pub fn has_room(m: Memory, share: u8) -> bool {
 }
 
 pub async fn check_memory(state: &AppState) {
-    let mut conn = state.valkey.conn();
-    let info: Result<String, _> = redis::cmd("INFO")
-        .arg("memory")
-        .query_async(&mut conn)
-        .await;
-    match info {
+    match state.valkey.memory_info().await {
         Ok(info) => {
             let room = has_room(memory(&info), state.config.response_cache.memory_share);
             if room != state.response_cache.has_room() {

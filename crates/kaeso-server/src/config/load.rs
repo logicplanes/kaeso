@@ -141,12 +141,24 @@ pub fn load(source: &dyn Source) -> Result<Config, ConfigError> {
             });
         }
     }
+    let given = table.clone();
     let mut config: Config = serde_path_to_error::deserialize(Value::Table(table)).map_err(
         |e: serde_path_to_error::Error<toml::de::Error>| {
             let path = e.path().to_string();
             let message = e.inner().message();
             match setting(&path) {
-                Some(s) => ConfigError::invalid(&s.key, format!("is invalid: {message}")),
+                // Serde quotes the value it could not take, such as a password of digits without quotes.
+                Some(s) if s.secret => ConfigError::invalid(
+                    &s.key,
+                    "is invalid: the configuration file must hold it as text in quotes".into(),
+                ),
+                Some(s) => {
+                    let reason = match get(&given, &path) {
+                        Some(Value::String(value)) => without_address(message, value),
+                        _ => message.to_owned(),
+                    };
+                    ConfigError::invalid(&s.key, format!("is invalid: {reason}"))
+                }
                 None => ConfigError::invalid(
                     "configuration",
                     format!("is invalid at `{path}`: {message}"),
@@ -163,6 +175,17 @@ pub fn load(source: &dyn Source) -> Result<Config, ConfigError> {
     }
     config.validate()?;
     Ok(config)
+}
+
+// `url` ends its errors with the address it could not read, which may hold a mirror's password.
+fn without_address(message: &str, value: &str) -> String {
+    if value.contains("://") {
+        message
+            .replace(&format!(": {value:?}"), "")
+            .replace(value, "the address")
+    } else {
+        message.to_owned()
+    }
 }
 
 struct ConfigFile {
@@ -617,6 +640,56 @@ mod tests {
             load(&m).unwrap_err().to_string(),
             "unknown setting `providers.openai.url` in /k.toml; see https://docs.kaeso.app/self-hosting/configuration for every setting"
         );
+    }
+
+    #[test]
+    fn a_secret_of_the_wrong_type_is_refused_without_quoting_it() {
+        for (toml, setting) in [
+            (
+                "[smtp]\nuser = \"kaeso\"\npassword = 90210777\n",
+                "KAESO_SMTP_PASSWORD (smtp.password)",
+            ),
+            (
+                "[updater]\ntoken = 90210777\n",
+                "KAESO_UPDATER_TOKEN (updater.token)",
+            ),
+            (
+                "[otel]\nheaders = [\"authorization=Bearer 90210777\"]\n",
+                "KAESO_OTEL_HEADERS (otel.headers)",
+            ),
+        ] {
+            let m = Map::minimal()
+                .set("KAESO_CONFIG", "/k.toml")
+                .file("/k.toml", toml);
+            assert_eq!(
+                load(&m).unwrap_err().to_string(),
+                format!(
+                    "{setting} is invalid: the configuration file must hold it as text in quotes"
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn an_address_that_cannot_be_read_is_refused_without_quoting_its_password() {
+        for name in [
+            "KAESO_KPMR_URL",
+            "KAESO_EXCHANGE_RATES_URL",
+            "KAESO_UPDATES_RELEASES_URL",
+            "KAESO_UPDATER_URL",
+            "KAESO_OTEL_ENDPOINT",
+            "KAESO_PUBLIC_URL",
+            "KAESO_API_URL",
+            "KAESO_PROVIDERS_OPENAI_BASE_URL",
+        ] {
+            let address = "https://mirror:pa/ss10777@mirror.example.com/";
+            let err = load(&Map::minimal().set(name, address))
+                .unwrap_err()
+                .to_string();
+            assert!(err.starts_with(name), "{err}");
+            assert!(err.contains("invalid port number"), "{err}");
+            assert!(!err.contains("10777"), "{err}");
+        }
     }
 
     #[test]

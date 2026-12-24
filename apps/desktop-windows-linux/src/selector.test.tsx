@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Toaster } from "@logicplanes/kaeso-ui";
 import { describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ function show(snapshot: Partial<Snapshot> = {}, overrides: Partial<Shell> = {}) 
 }
 
 const three = { instances: [work, lab, home], current: "a" };
-const search = () => screen.getByRole("searchbox", { name: "Search instances or enter an address" });
+const search = () => screen.getByRole("searchbox", { name: "Search or enter an address" });
 const saveFailed = async () => (await screen.findAllByText("The change couldn’t be saved. Check that your disk has free space, then try again."))[0];
 const add = () => screen.getByRole("button", { name: "Add" });
 
@@ -33,10 +33,10 @@ async function menuOf(name: string) {
 describe("the first start", () => {
   it("asks for an address with the field focused, and adds the install that answers", async () => {
     const shell = show();
-    const field = screen.getByRole("textbox", { name: "Enter the address of your Kaeso install" });
+    const field = screen.getByRole("textbox", { name: "Address of your Kaeso install" });
     expect(field).toHaveFocus();
     expect(field).toHaveAttribute("placeholder", "kaeso.example.com");
-    expect(screen.getByText("Type an address such as kaeso.example.com and press Enter, or try the demo.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Welcome to Kaeso" })).toBeInTheDocument();
     expect(add()).toBeDisabled();
     await userEvent.type(field, "kaeso.example.com{Enter}");
     await waitFor(() => expect(shell.addInstance).toHaveBeenCalledExactlyOnceWith("https://kaeso.example.com"));
@@ -111,7 +111,7 @@ describe("the list of instances", () => {
       expect(screen.getByText(instance.name)).toBeInTheDocument();
       expect(screen.getByText(instance.address)).toBeInTheDocument();
     }
-    expect(screen.getAllByText("Open")).toHaveLength(1);
+    expect(screen.getAllByText("Current")).toHaveLength(1);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open the demo" })).not.toBeInTheDocument();
   });
@@ -186,6 +186,15 @@ describe("the list of instances", () => {
     await userEvent.click(search());
     await userEvent.keyboard("{Escape}");
     expect(shell.closeSelector).toHaveBeenCalledOnce();
+  });
+
+  it("goes back to the current instance with Back, which is there only when there is one", async () => {
+    const shell = show(three);
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(shell.closeSelector).toHaveBeenCalledOnce();
+    cleanup();
+    show({ instances: [work], current: null });
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
   });
 
   it("stays open on Escape when the current instance was removed", async () => {

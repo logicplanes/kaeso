@@ -18,6 +18,7 @@ use crate::services::catalogue as service;
 use crate::services::cooldowns;
 use crate::services::guardrails::rules::LogMasks;
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 // Bump when `Answer` changes shape: older entries are then never read and run out by themselves.
 const CACHE_VERSION: &str = "v1";
@@ -205,7 +206,7 @@ async fn ask(
     let mut ctx = EgressCtx::new(&request);
     let encoded = dispatch::encode_request(DialectId::OpenAiDecisions, &request, &mut ctx)
         .map_err(|e| {
-            tracing::warn!(error = %e.message, "cannot write a classify step's decision request");
+            tracing::warn!(error = %Said(&e.message), "cannot write a classify step's decision request");
             Unclassified::Failed
         })?;
     let mut headers = HeaderMap::new();
@@ -282,7 +283,7 @@ async fn ask(
         &ctx,
     )
     .map_err(|e| {
-        tracing::warn!(error = %e.message, "cannot read a classify step's decision");
+        tracing::warn!(error = %Said(&e.message), "cannot read a classify step's decision");
         Unclassified::Failed
     })?;
     match reply {

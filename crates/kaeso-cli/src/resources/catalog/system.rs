@@ -517,11 +517,15 @@ fn audit() -> Cmd {
         only(
             "actor",
             "actor",
-            "ID".to_owned(),
-            "Only what this user or key did, by id",
-            "Nur was dieser Benutzer oder Schlüssel tat, nach ID",
-            "仅此用户或密钥的操作（ID）",
-        ),
+            t("ACTOR", "AKTEUR", "操作者"),
+            "Only what this user did, by email or id, or this key, by id",
+            "Nur was dieser Benutzer tat, nach E-Mail oder ID, oder dieser Schlüssel, nach ID",
+            "仅此用户（邮箱或 ID）或此密钥（ID）的操作",
+        )
+        .lookup(Lookup {
+            prefix: super::observe::ACTOR_IDS,
+            ..USER_LOOKUP
+        }),
         only(
             "action",
             "action",
@@ -532,7 +536,8 @@ fn audit() -> Cmd {
         ),
         super::words::from(),
         super::words::to(),
-    ]);
+    ])
+    .names("/actor", "id", USER_LOOKUP);
     cmd.name = "audit";
     cmd.aliases.clear();
     cmd

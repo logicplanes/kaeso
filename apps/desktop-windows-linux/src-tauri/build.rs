@@ -4,6 +4,7 @@ fn main() {
         "check_address",
         "add_instance",
         "open_instance",
+        "retry_instance",
         "rename_instance",
         "remove_instance",
         "move_instance",

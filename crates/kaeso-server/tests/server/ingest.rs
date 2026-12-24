@@ -993,6 +993,41 @@ async fn a_gateway_requests_copy_counts_once_from_any_project_of_its_organizatio
 }
 
 #[tokio::test]
+async fn whether_an_organization_has_sources_is_known_after_a_pause_and_on_every_gateway() {
+    let env = env().await;
+    let other = env.second_gateway().await;
+    let body = || Some(common::v1::messages("claude-haiku-4-5", "Hi"));
+    let org = common::uuid(&env.owner.org_id).to_string();
+    for app in [&env.app, &other] {
+        let r = common::v1::call_app(app, "/v1/messages", Some(&env.key), true, body()).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        app.state.in_flight.settled().await;
+        assert!(
+            app.state.caches.with_sources.keeps_warm(&org, "").await,
+            "the end of a reply after a pause would wait for PostgreSQL"
+        );
+    }
+
+    let (_, key) = source(&env, "http").await;
+    common::eventually("the other gateway forgets there was no source", || async {
+        !other.state.caches.with_sources.keeps_warm(&org, "").await
+    })
+    .await;
+    let at = now_text(&env);
+    let r = common::v1::call_app(&other, "/v1/messages", Some(&env.key), true, body()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    other.state.in_flight.settled().await;
+    let copy = json!([{ "id": "copy-1", "started_at": at, "duration_ms": 40, "provider": "anthropic",
+        "model": "claude-haiku-4-5", "usage": usage_of(&r.json()["usage"]) }]);
+    let answer = events(&env, &key, copy).await;
+    assert_eq!(
+        (&answer["requests"], &answer["duplicates"]),
+        (&json!(0), &json!(1)),
+        "{answer}"
+    );
+}
+
+#[tokio::test]
 async fn another_organizations_source_never_takes_a_gateway_request_for_its_copy() {
     let env = env().await;
     let r = env

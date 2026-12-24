@@ -18,6 +18,8 @@ export interface RankItem {
   secondary?: ReactNode | undefined;
   /** The row's change against the previous period, in a column of its own; a word such as "New" where there is nothing to compare with. */
   change?: Change | string | undefined;
+  /** `false` keeps this row plain text in a list whose rows open something. */
+  opens?: boolean | undefined;
 }
 
 const SKELETON_WIDTHS = ["w-160", "w-120", "w-140", "w-96", "w-112"];
@@ -188,7 +190,7 @@ export const RankList = forwardRef<
         const row = cn("relative isolate flex h-36 w-full min-w-0 items-center gap-12 rounded-cell px-12 max-sm:gap-8", onOpen && "coarse:h-44");
         return (
           <li key={item.id} data-id={item.id} className={cn(arrived.current.has(item.id) && "value-swap-in")}>
-            {onOpen ? (
+            {onOpen && item.opens !== false ? (
               <button
                 type="button"
                 onClick={() => onOpen(item.id)}

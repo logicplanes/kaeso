@@ -42,6 +42,7 @@ use super::pipeline;
 use crate::http::client_ip::ClientIp;
 use crate::http::decompress::{self, Encoding};
 use crate::state::AppState;
+use crate::telemetry::Said;
 
 const D: DialectId = DialectId::AnthropicMessages;
 const ID_PREFIX: &str = "msgbatch_";
@@ -134,7 +135,7 @@ async fn call(
 
 fn provider_batch(sent: &Sent) -> Result<MessageBatch, KppError> {
     wire::decode_batch(checked(sent)?).map_err(|e| {
-        tracing::warn!(error = %e.message, "cannot read a provider's Message Batch");
+        tracing::warn!(error = %Said(&e.message), "cannot read a provider's Message Batch");
         unreadable()
     })
 }
@@ -634,7 +635,7 @@ fn settle_later(state: &AppState, row: &BatchRow, provider: ProviderRef, credent
     state.in_flight.finish(async move {
         if let Err(e) = settle(&task, &row, &provider, &credential).await {
             let e = pipeline::without_key_fragments(e);
-            tracing::warn!(error = %e.message, "cannot record a Message Batch's results");
+            tracing::warn!(error = %Said(&e.message), "cannot record a Message Batch's results");
         }
     });
 }
@@ -752,7 +753,7 @@ struct Ran {
 
 fn ran(line: &[u8], provider: &ProviderRef) -> Result<Option<Ran>, KppError> {
     let result = wire::decode_result(line, &result_ctx(provider)).map_err(|e| {
-        tracing::warn!(error = %e.message, "cannot read a line of a batch's results");
+        tracing::warn!(error = %Said(&e.message), "cannot read a line of a batch's results");
         unreadable()
     })?;
     let (status, usage, model) = match &result.outcome {
@@ -885,7 +886,7 @@ async fn cancel(state: &AppState, caller: &Caller, id: &str) -> Result<BatchRow,
 
 fn shown_result(line: &[u8], provider: &ProviderRef) -> Result<Vec<u8>, KppError> {
     let mut result = wire::decode_result(line, &result_ctx(provider)).map_err(|e| {
-        tracing::warn!(error = %e.message, "cannot read a line of a batch's results");
+        tracing::warn!(error = %Said(&e.message), "cannot read a line of a batch's results");
         unreadable()
     })?;
     if let BatchOutcome::Errored(e) = &mut result.outcome {
@@ -973,7 +974,7 @@ async fn delete(state: &AppState, caller: &Caller, id: &str) -> Result<Vec<u8>, 
     // A batch the provider no longer has is deleted there already.
     if sent.status != 404 {
         wire::decode_deleted(checked(&sent)?).map_err(|e| {
-            tracing::warn!(error = %e.message, "cannot read a provider's deleted Message Batch");
+            tracing::warn!(error = %Said(&e.message), "cannot read a provider's deleted Message Batch");
             unreadable()
         })?;
     }

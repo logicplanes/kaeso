@@ -1099,7 +1099,12 @@ fn subject(item: &Value) -> String {
     match (field("/subject/type"), field("/subject/id")) {
         ("", _) => {}
         ("project", _) => return "project".to_owned(),
-        (kind, id) => return format!("{kind} {id}"),
+        (kind, id) => {
+            return match field("/subject/id_name") {
+                "" => format!("{kind} {id}"),
+                name => format!("{kind} {name}"),
+            };
+        }
     }
     let group = match field("/group_name") {
         "" => field("/group"),
@@ -1249,7 +1254,8 @@ pub fn limit() -> Group {
     .cmd(
         list(LIMIT, ORG_ALL, "limits", limit_columns())
             .alt("project", ALL)
-            .names("group", GROUP_LOOKUP)
+            .names("", "group", GROUP_LOOKUP)
+            .names("/subject", "id", USER)
             .param(filter(
                 "provider",
                 "provider",
@@ -1288,13 +1294,15 @@ pub fn limit() -> Group {
     .cmd(
         show(LIMIT, ORG_ONE, limit_fields())
             .alt("project", ONE)
-            .names("group", GROUP_LOOKUP)
+            .names("", "group", GROUP_LOOKUP)
+            .names("/subject", "id", USER)
             .param(one()),
     )
     .cmd(
         create(LIMIT, ORG_ALL, limit_fields())
             .alt("project", ALL)
-            .names("group", GROUP_LOOKUP)
+            .names("", "group", GROUP_LOOKUP)
+            .names("/subject", "id", USER)
             .param(
                 text(
                     "kind",
@@ -1449,7 +1457,8 @@ pub fn limit() -> Group {
     .cmd(
         update(LIMIT, ORG_ONE, limit_fields())
             .alt("project", ONE)
-            .names("group", GROUP_LOOKUP)
+            .names("", "group", GROUP_LOOKUP)
+            .names("/subject", "id", USER)
             .param(one())
             .param(amount(false))
             .params(limit_scope()),
