@@ -94,6 +94,8 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
           ) : view === "breakdown" ? (
             <Suspense fallback={null}>
               <Breakdown
+                o={o}
+                {...(search.metric ? { initial: search.metric } : {})}
                 rows={table.data ?? []}
                 by={by}
                 granularity={o.g}
