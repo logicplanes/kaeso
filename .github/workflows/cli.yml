@@ -9,10 +9,12 @@ on:
         description: The release whose tag is built, as X.Y.Z; the caller's commit when empty
         type: string
         default: ""
-      every-target:
-        description: Build for every processor; otherwise for one of each system, and write no checksums or manifests
-        type: boolean
-        default: true
+      # GitHub has few Macs with an Apple processor: about one job in three never gets one. So pull requests and CI on dev
+      # wait for none, and the Arm Macs workflow and every release build and run that archive on one.
+      archives:
+        description: all, all-but-arm-mac, one-per-system or arm-mac; the checksums and manifests need all
+        type: string
+        default: all
       # A Release run also runs the Checks, which build the archives too; each build's artifacts keep their own names.
       artifact-prefix:
         description: Put before the names of the artifacts this workflow uploads
@@ -26,34 +28,57 @@ on:
 permissions: {}
 
 jobs:
-  # One archive for each system.
   archive:
     name: kaeso for ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
+    # The oldest supported Ubuntu, so the gnu builds start on every distribution with its glibc or a newer one;
+    # crates/kaeso-cli/packaging/install.sh names that glibc and installs the musl build on anything older.
+    runs-on: >-
+      ${{ fromJSON('{
+        "x86_64-apple-darwin": "macos-15-intel",
+        "x86_64-unknown-linux-gnu": "ubuntu-22.04",
+        "x86_64-unknown-linux-musl": "ubuntu-22.04",
+        "x86_64-pc-windows-msvc": "windows-2025",
+        "aarch64-unknown-linux-gnu": "ubuntu-22.04-arm",
+        "aarch64-unknown-linux-musl": "ubuntu-22.04-arm",
+        "aarch64-pc-windows-msvc": "windows-11-arm",
+        "aarch64-apple-darwin": "macos-15"
+      }')[matrix.target] }}
     timeout-minutes: 45
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: aarch64-apple-darwin
-            runner: macos-15
-          # The oldest supported Ubuntu, so the gnu builds start on every distribution with its glibc or a newer one;
-          # crates/kaeso-cli/packaging/install.sh names that glibc and installs the musl build on anything older.
-          - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-22.04
-          - target: x86_64-unknown-linux-musl
-            runner: ubuntu-22.04
-          - target: x86_64-pc-windows-msvc
-            runner: windows-2025
-    defaults: &defaults
+        archives: ["${{ inputs.archives }}"]
+        target:
+          - x86_64-apple-darwin
+          - x86_64-unknown-linux-gnu
+          - x86_64-unknown-linux-musl
+          - x86_64-pc-windows-msvc
+          - aarch64-unknown-linux-gnu
+          - aarch64-unknown-linux-musl
+          - aarch64-pc-windows-msvc
+          - aarch64-apple-darwin
+        exclude:
+          - { archives: all-but-arm-mac, target: aarch64-apple-darwin }
+          - { archives: one-per-system, target: aarch64-apple-darwin }
+          - { archives: one-per-system, target: aarch64-unknown-linux-gnu }
+          - { archives: one-per-system, target: aarch64-unknown-linux-musl }
+          - { archives: one-per-system, target: aarch64-pc-windows-msvc }
+          - { archives: arm-mac, target: x86_64-apple-darwin }
+          - { archives: arm-mac, target: x86_64-unknown-linux-gnu }
+          - { archives: arm-mac, target: x86_64-unknown-linux-musl }
+          - { archives: arm-mac, target: x86_64-pc-windows-msvc }
+          - { archives: arm-mac, target: aarch64-unknown-linux-gnu }
+          - { archives: arm-mac, target: aarch64-unknown-linux-musl }
+          - { archives: arm-mac, target: aarch64-pc-windows-msvc }
+    defaults:
       run:
         shell: bash
-    env: &env
+    env:
       TARGET: ${{ matrix.target }}
       CARGO_PROFILE_DIST_STRIP: symbols
-    steps: &steps
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: inputs.version == ''
         with:
@@ -88,6 +113,13 @@ jobs:
         run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
       - name: Build
         run: cargo build --locked --profile dist -p kaeso-cli --target "$TARGET"
+      - name: The Mac build for Apple processors compiles and links, without a Mac that can run it
+        if: matrix.target == 'x86_64-apple-darwin' && inputs.archives == 'all-but-arm-mac'
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-apple-darwin
+          cargo build --locked --profile dist -p kaeso-cli --target aarch64-apple-darwin
+          [[ "$(lipo -archs target/aarch64-apple-darwin/dist/kaeso)" == arm64 ]]
       # Takes seconds; a run that hangs here ends early enough to be started again.
       - name: Pack the archive
         timeout-minutes: 10
@@ -128,33 +160,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The same systems on their other processor.
-  archive-other-processors:
-    name: kaeso for ${{ matrix.target }}
-    if: inputs.every-target
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: x86_64-apple-darwin
-            runner: macos-15-intel
-          - target: aarch64-unknown-linux-gnu
-            runner: ubuntu-22.04-arm
-          - target: aarch64-unknown-linux-musl
-            runner: ubuntu-22.04-arm
-          - target: aarch64-pc-windows-msvc
-            runner: windows-11-arm
-    defaults: *defaults
-    env: *env
-    steps: *steps
-
   downloads:
     name: kaeso downloads
-    needs: [archive, archive-other-processors]
+    needs: archive
+    if: inputs.archives == 'all'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -166,10 +166,10 @@ test("an image is taken from the cache only when nothing it is built from change
 
 test("a workflow that CI is made of runs CI's jobs", () => {
   const called = Object.values(jobs).flatMap((job) => (job.uses ? [job.uses.replace(/^\.\//, "")] : []));
-  assert.deepEqual(called.sort(), [".github/workflows/cli.yml", ".github/workflows/fuzz.yml"]);
+  assert.deepEqual(called.sort(), [".github/workflows/app-for-mac.yml", ".github/workflows/cli.yml", ".github/workflows/fuzz.yml"]);
   for (const file of [".github/workflows/ci.yml", ".github/actions/node/action.yml", ".github/scripts/image-files.mjs"])
     assert.ok(covers("pipeline", file), file);
-  assert.ok(covers("cli", called[0]) && covers("fuzz", called[1]));
+  for (const [i, area] of ["desktop", "cli", "fuzz"].entries()) assert.ok(covers(area, called[i]), area);
   for (const file of [...called, ".github/workflows/release.yml"]) assert.ok(covers("workflows", file) && covers("node", file), file);
 });
 
@@ -178,15 +178,60 @@ test("a run on dev goes to its end, and a push to a pull request replaces the ru
   assert.equal(concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
 });
 
+const MAC = /^(xcode|macos)/;
+const runners = (job) => [
+  job["runs-on"],
+  ...[job.strategy?.matrix.os ?? []].flat(),
+  ...[...job["runs-on"].matchAll(/": "([\w.-]+)"/g)].map(([, runner]) => runner),
+];
+
 test("a job that takes a Mac runs when a workflow it is defined in changes", () => {
-  const macs = (file) => /runs-on: (xcode|macos)|^\s+(runner|os): .*macos/m.test(read(file));
-  assert.ok(macs(".github/workflows/ci.yml") && macs(".github/workflows/cli.yml"));
   for (const file of ["ci.yml", "cli.yml"]) assert.ok(covers("cli-targets", `.github/workflows/${file}`), file);
-  for (const id of ["test-cli", "cli-downloads", "desktop"]) {
-    const [area] = areasOf(id);
-    assert.ok(covers(area, ".github/workflows/ci.yml"), id);
-  }
-  assert.ok(covers("cli", ".github/workflows/cli.yml"));
+  const taken = Object.entries(jobs).filter(([, job]) => {
+    const own = job.uses ? Object.values(parse(read(job.uses)).jobs) : [job];
+    return own.some((each) => runners(each).some((runner) => MAC.test(runner)));
+  });
+  assert.deepEqual(
+    taken.map(([id]) => id),
+    ["test-cli", "cli-downloads", "desktop"],
+  );
+  for (const [id, job] of taken)
+    for (const file of [".github/workflows/ci.yml", ...(job.uses ? [job.uses.replace(/^\.\//, "")] : [])])
+      assert.ok(covers(areasOf(id)[0], file), `${id}: ${file}`);
+});
+
+test("only the app's own changes and a release make CI wait for a Mac with an Apple processor, which Arm Macs takes on dev", () => {
+  const { jobs: archives, on } = parse(read(".github/workflows/cli.yml"));
+  const runner = JSON.parse(/fromJSON\('(\{.*\})'\)\[matrix\.target\]/s.exec(archives.archive["runs-on"])[1]);
+  const { target: targets, exclude } = archives.archive.strategy.matrix;
+  assert.deepEqual([...targets].sort(), Object.keys(runner).sort());
+  const built = (given) => targets.filter((target) => !exclude.some((entry) => entry.archives === given && entry.target === target));
+  const arm = targets.filter((target) => MAC.test(runner[target]) && !runner[target].endsWith("-intel"));
+  assert.deepEqual(arm, ["aarch64-apple-darwin"]);
+  assert.deepEqual(built("all"), targets);
+  assert.deepEqual(built("arm-mac"), arm);
+  assert.deepEqual(
+    built("all-but-arm-mac"),
+    targets.filter((target) => !arm.includes(target)),
+  );
+  assert.deepEqual(built("one-per-system"), ["x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "x86_64-pc-windows-msvc"]);
+  assert.equal(archives.downloads.if, "inputs.archives == 'all'");
+  const cross = archives.archive.steps.find((step) => step.run?.includes("lipo"));
+  assert.equal(cross.if, "matrix.target == 'x86_64-apple-darwin' && inputs.archives == 'all-but-arm-mac'");
+  assert.equal(on.workflow_call.inputs.archives.default, "all", "a release builds every archive");
+  assert.equal(
+    jobs["cli-downloads"].with.archives,
+    "${{ inputs.all && 'all' || needs.changes.outputs.cli-targets == 'true' && 'all-but-arm-mac' || 'one-per-system' }}",
+  );
+  const macs = parse(read(".github/workflows/arm-macs.yml"));
+  assert.deepEqual(
+    Object.values(macs.jobs).map((job) => [job.uses, job.with]),
+    [
+      ["./.github/workflows/app-for-mac.yml", undefined],
+      ["./.github/workflows/cli.yml", { archives: "arm-mac" }],
+    ],
+  );
+  assert.equal(macs.concurrency["cancel-in-progress"], false);
 });
 
 // GitHub skips a job when one it needs was skipped, and CI passes with skipped jobs.
@@ -247,7 +292,6 @@ const AREAS = {
   "e2e-console": ["gateway", "console"],
   "e2e-docs": ["docs"],
   "e2e-showcase": ["showcase"],
-  desktop: ["desktop"],
   "desktop-linux": ["desktop-windows-linux"],
   "desktop-windows": ["desktop-windows-linux"],
 };
@@ -257,6 +301,7 @@ const CONDITIONS = {
   repository: undefined,
   "fuzz-runs": `needs.changes.outputs.fuzz == 'true' && !(${ON_DEV})`,
   "image-pull-request-cache": ON_DEV,
+  desktop: "needs.changes.outputs.desktop == 'true' && github.event_name != 'push'",
   "e2e-console-report": "always() && needs.e2e-console.result == 'failure'",
   "e2e-showcase-report": "always() && needs.e2e-showcase.result == 'failure'",
   ci: "always()",
