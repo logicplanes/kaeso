@@ -1,27 +1,24 @@
-# Docker Compose v5.6.1, Apache-2.0, run by the updater's compose runner; checksums from the release's checksums.txt.
-FROM scratch AS compose-download
-ADD --checksum=sha256:47737f4236e6d3ccea7291995203f8f018058783b4c3a9469119811a0b5db8c0 \
-    https://github.com/docker/compose/releases/download/v5.6.1/docker-compose-linux-x86_64 /amd64/docker-compose
-ADD --checksum=sha256:42cfa75f51ad0ccf290bad37899e0038a8c10a0069e85233ecc1d53e3ff1347d \
-    https://github.com/docker/compose/releases/download/v5.6.1/docker-compose-linux-aarch64 /arm64/docker-compose
-ADD --checksum=sha256:58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd \
-    https://raw.githubusercontent.com/docker/compose/v5.6.1/LICENSE /licenses/docker-compose/LICENSE
-ADD --checksum=sha256:b7dca0a6b01fa7365e4892877a6321179ee343d72ee87a96cfc222141b99a1e6 \
-    https://raw.githubusercontent.com/docker/compose/v5.6.1/NOTICE /licenses/docker-compose/NOTICE
+# Docker Compose, Apache-2.0, run by the updater's compose runner; checksums from the release's checksums.txt. Its licence and
+# notice are in deploy/licenses, in a folder named after the version. A step downloads it because ADD never tries again.
+FROM --platform=$BUILDPLATFORM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS compose
+ARG TARGETARCH
+ARG COMPOSE_VERSION=5.6.1
+RUN case "$TARGETARCH" in \
+      amd64) arch=x86_64 sum=47737f4236e6d3ccea7291995203f8f018058783b4c3a9469119811a0b5db8c0 ;; \
+      arm64) arch=aarch64 sum=42cfa75f51ad0ccf290bad37899e0038a8c10a0069e85233ecc1d53e3ff1347d ;; \
+      *) echo "No Docker Compose for $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+ && url="https://github.com/docker/compose/releases/download/v${COMPOSE_VERSION}/docker-compose-linux-$arch" \
+ && set -- 5 15 30 60 \
+ && until wget -q -T 30 -O /docker-compose "$url"; do [ $# -gt 0 ] || exit 1; sleep "$1"; shift; done \
+ && echo "$sum  /docker-compose" | sha256sum -c -
+COPY deploy/licenses/docker-compose-${COMPOSE_VERSION}/ /licenses/docker-compose/
 
 FROM rust:1.100.1-slim-trixie@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819 AS chef
 RUN cargo install cargo-chef --version 0.1.78 --locked \
  && rm -rf /usr/local/cargo/registry
 WORKDIR /src
 ENV SQLX_OFFLINE=true
-
-# Picks the binary for the target architecture here rather than with a stage named by a variable,
-# so every FROM names a pinned image or a stage.
-FROM chef AS compose
-ARG TARGETARCH
-COPY --from=compose-download / /download/
-RUN install -D -m 0555 "/download/${TARGETARCH}/docker-compose" /out/docker-compose \
- && cp -R /download/licenses /out/licenses
 
 FROM chef AS plan
 COPY . .
@@ -51,8 +48,8 @@ LABEL org.opencontainers.image.title="Kaeso updater" \
       org.opencontainers.image.documentation="https://docs.kaeso.app" \
       org.opencontainers.image.licenses="MIT AND Apache-2.0"
 COPY --from=build --chmod=0555 /kaeso-updater /usr/local/bin/kaeso-updater
-COPY --from=compose /out/docker-compose /usr/local/bin/docker-compose
-COPY --from=compose /out/licenses/ /usr/share/doc/
+COPY --from=compose --chmod=0555 /docker-compose /usr/local/bin/docker-compose
+COPY --from=compose /licenses/ /usr/share/doc/
 COPY --from=build --chmod=0444 /doc/ /usr/share/doc/kaeso-updater/
 COPY --from=build --chown=65532:65532 --chmod=0755 /dirs/ /
 USER nonroot:nonroot

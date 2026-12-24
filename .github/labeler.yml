@@ -64,6 +64,7 @@
           - deploy/gateway-profile.sh
           - deploy/*.Dockerfile
           - deploy/*.dockerignore
+          - deploy/licenses/**
           - deploy/console/**
           - deploy/aws/**
           - deploy/azure/**
