@@ -167,6 +167,18 @@ describe("the organization overview", () => {
     expect(activity.querySelectorAll("[aria-hidden].h-48")).toHaveLength(1);
   });
 
+  it("shows a dash, not zero, for figures that couldn't load", async () => {
+    signedIn();
+    on("GET", "orgs/:org/usage", () => apiError(500, "api_error", "ClickHouse is down."));
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByText("Couldn't load this chart")).toBeInTheDocument();
+    expect(document.querySelector("[data-metric-headline]")).toHaveTextContent(/^—$/);
+    await waitFor(() => expect(screen.getByRole("heading", { name: /spend$/ }).closest("section")).toHaveTextContent(/spend—$/));
+    expect(within(await screen.findByRole("list", { name: "Projects" })).getAllByRole("button")[0]).toHaveTextContent(/—$/);
+  });
+
   it("keeps the projects cell, with a link to all of them, while the list loads", async () => {
     signedIn();
     usage();

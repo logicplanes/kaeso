@@ -30,7 +30,7 @@ describe("Settings", () => {
     expect(screen.getByRole("group", { name: "Sign-in" })).toBeInTheDocument();
   });
 
-  it("moves every row's control under its text on a narrow row, and marks the control so a ghost button keeps to the row's edge", () => {
+  it("keeps a button at a narrow row's end and gives a field its own line, and marks the control so a ghost button keeps to the row's edge", () => {
     render(
       <SettingsGroup aria-label="Password">
         <SettingsRow title="Password" description="Changing it signs out your other sessions." control={<Button size="sm">Change password</Button>} />
@@ -50,23 +50,21 @@ describe("Settings", () => {
     for (const row of rows) expect(row).toHaveClass("@container");
     const change = screen.getByRole("button", { name: "Change password" }).parentElement!;
     expect(change).toHaveAttribute("data-row-control");
-    expect(change).toHaveClass("@max-settings-row:basis-full");
-    expect(change).not.toHaveClass("@max-settings-row:pl-36");
+    expect(change).toHaveClass("row-field");
     const end = screen.getByRole("button", { name: "End session" });
-    expect(end.parentElement).toHaveClass("@max-settings-row:basis-full", "@max-settings-row:pl-36");
+    expect(end.parentElement).toHaveClass("row-field");
     expect(end).toHaveClass("ghost-end:-mr-12");
     expect(screen.getByText("3 active").parentElement).not.toHaveAttribute("data-row-control");
   });
 
-  it("keeps a switch at the row's end on a phone, where a wider control moves under the text", () => {
+  it("keeps a switch at the row's end on a phone, where a field takes a line of its own", () => {
     render(
       <SettingsGroup aria-label="Time">
         <SettingsRow title="Show times in UTC" icon={icons.key} control={<Switch aria-label="Show times in UTC" />} />
       </SettingsGroup>,
     );
     const slot = screen.getByRole("switch", { name: "Show times in UTC" }).closest("[data-row-control]");
-    expect(slot).not.toHaveClass("@max-settings-row:basis-full");
-    expect(slot).not.toHaveClass("@max-settings-row:pl-36");
+    expect(slot).not.toHaveClass("row-field");
   });
 
   it("knows a switch without its displayName, which production builds leave out", () => {

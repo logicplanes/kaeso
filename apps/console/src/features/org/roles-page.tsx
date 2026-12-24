@@ -47,8 +47,10 @@ export function RolesPanel({
             title={t("org.roles.orgRoles", "Organization roles")}
             description={t("org.roles.orgRolesHint", "One per member: their rights in the organization, and in every project.")}
             spacing="none"
+            rule={false}
           >
             <List
+              density="comfortable"
               aria-label={t("org.roles.orgRoles", "Organization roles")}
               items={rows(rolesOfScope(roles, "org"))}
               wrapSubtitle
@@ -59,8 +61,10 @@ export function RolesPanel({
             title={t("org.roles.projectRoles", "Project roles")}
             description={t("org.roles.projectRolesHint", "One per member or service account in each project they're in.")}
             spacing="none"
+            rule={false}
           >
             <List
+              density="comfortable"
               aria-label={t("org.roles.projectRoles", "Project roles")}
               items={rows(rolesOfScope(roles, "project"))}
               wrapSubtitle

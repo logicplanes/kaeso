@@ -152,7 +152,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
             description={t("account.agentNameHint", "Shown in your agent list and the audit log.")}
             control={
               <div className="flex min-w-0 items-start gap-8">
-                <div className="w-240 min-w-0">
+                <div className="w-full min-w-0 sm:w-240">
                   <Input
                     aria-label={t("common.name", "Name")}
                     size="sm"

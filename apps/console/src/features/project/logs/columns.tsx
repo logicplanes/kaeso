@@ -79,6 +79,13 @@ const NARROW_MODEL_WIDTH = 160;
 const NARROW_BELOW = 800;
 const PHONE_FIGURES_WIDTH = 120;
 
+/** The shorter way to write a count: "2,12 Tsd." is longer than "2.124", and the cell would cut what comes after it. */
+const briefTokens = (n: number) => {
+  const short = formatTokens(n);
+  const whole = formatNumber(n);
+  return whole.length < short.length ? whole : short;
+};
+
 /** What a phone's two-line rows hold in two columns: the request on the left, its cost over its tokens on the right. */
 const PHONE_REQUEST: readonly ColumnId[] = ["model", "time", "status", "provider", "duration"];
 const PHONE_FIGURES: readonly ColumnId[] = ["cost", "tokens"];
@@ -432,7 +439,7 @@ function PhoneFigures({ row, shown, output }: { row: LiveRow; shown: readonly Co
           ) : row.media && totalTokens(u) === 0 ? (
             mediaShort(row.media)
           ) : (
-            `${u.estimated ? "≈ " : ""}${formatTokens(inputTokens(u))} / ${formatTokens(u.output_tokens)}`
+            `${u.estimated ? "≈ " : ""}${briefTokens(inputTokens(u))} / ${briefTokens(u.output_tokens)}`
           )}
         </Text>
       )}

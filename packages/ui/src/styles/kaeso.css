@@ -1230,13 +1230,13 @@
 @utility rule-b {
   box-shadow: inset 0 -1px 0 var(--k-line-strong);
   /* A framed group right under a section's heading is its own line; a rule above it would draw the edge twice. */
-  &:has(+ [data-framed]) {
+  &:has(+ [data-framed], + div > [data-framed]:first-child) {
     margin-block-end: var(--spacing-4);
     box-shadow: none;
   }
   @media (forced-colors: active) {
     border-block-end: 1px solid CanvasText;
-    &:has(+ [data-framed]) {
+    &:has(+ [data-framed], + div > [data-framed]:first-child) {
       border-block-end: 0;
     }
   }
@@ -1394,8 +1394,56 @@
 @utility grid-cols-label {
   grid-template-columns: var(--k-width-field-label) minmax(0, 1fr);
 }
+/* A settings page's column, wider where a section's heading fits beside its rows. */
+@utility settings-column {
+  margin-inline: auto;
+  @variant lg {
+    max-width: var(--container-settings);
+  }
+  @variant @settings-split {
+    max-width: var(--container-settings-wide);
+  }
+}
+/* A settings section's heading beside its rows. Its rule goes: the two columns already part them. */
+@utility section-beside {
+  @variant @settings-split {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    column-gap: var(--spacing-40);
+    align-items: start;
+    & > header {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: flex-start;
+      justify-content: flex-start;
+      margin-block-end: 0;
+      padding-block: var(--spacing-12) 0;
+      box-shadow: none;
+      border-block-end: 0;
+    }
+    & > header > * {
+      flex: none;
+      max-width: 100%;
+    }
+    & > header > :nth-child(2):has(> .material-ghost:first-child) {
+      margin-inline-start: calc(-1 * var(--spacing-12));
+    }
+  }
+}
 @utility grid-cols-aside {
   grid-template-columns: minmax(0, 1fr) var(--k-width-aside);
+}
+/* A settings row's control on a phone: a button or a select stays at the row's end while the text keeps 160px beside it,
+   and a field takes a line of its own, edge to edge. */
+@utility row-field {
+  @variant @max-settings-row {
+    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [aria-hidden="true"]), textarea) {
+      flex: 1 0 100%;
+    }
+    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [aria-hidden="true"]), textarea) > * {
+      flex-grow: 1;
+    }
+  }
 }
 /* A phone list row: the title beside its actions, the lines under them across the whole row. */
 @utility grid-cols-row-actions {

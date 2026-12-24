@@ -11,7 +11,7 @@ class FakeObserver {
   static made = 0;
   static all: FakeObserver[] = [];
   targets = new Set<Element>();
-  constructor(private readonly callback: ResizeObserverCallback) {
+  constructor(readonly callback: ResizeObserverCallback) {
     FakeObserver.made++;
     FakeObserver.all.push(this);
   }
@@ -35,7 +35,7 @@ function layout() {
   act(() => {
     for (const o of FakeObserver.all)
       if (o.targets.size)
-        o["callback"](
+        o.callback(
           [...o.targets].map((target) => ({ target }) as ResizeObserverEntry),
           o as unknown as ResizeObserver,
         );

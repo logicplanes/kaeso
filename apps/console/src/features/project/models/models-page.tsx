@@ -156,6 +156,8 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
     "model",
     grouped.flatMap((g) => g.items.map(usageKey)),
   );
+  // A narrow window has room for what a model cost or when it came out, not both.
+  const dated = !phone && (!usage.narrow || sort === "release");
   const groups: ListGroup[] = grouped.map(({ provider: p, items }) => {
     return {
       id: p,
@@ -190,7 +192,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
             usage={usage.cells(usageKey(m), m.effective.display_name ?? m.model_id, !!m.line_target)}
           />
         ),
-        date: !phone && m.effective.release_date ? monthLabel(m.effective.release_date) : undefined,
+        date: dated && m.effective.release_date ? monthLabel(m.effective.release_date) : undefined,
       })),
     };
   });
@@ -365,7 +367,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                       </span>
                     </span>
                   ),
-                  date: t("models.field.released", "Released"),
+                  date: dated ? t("models.field.released", "Released") : undefined,
                 }}
                 onOpen={(item) => setSearch({ model: item.id })}
                 ghost={{ leading: true, meta: 2 }}

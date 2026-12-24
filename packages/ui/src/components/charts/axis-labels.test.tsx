@@ -135,6 +135,16 @@ describe("axisLabelIndexes", () => {
     expect(shown).toEqual([5, 11, 17, 23]);
     expect(shown.map((i) => labels[i])).toEqual(["2025", "Jul", "2026", "Jul"]);
   });
+  it("chooses only among bars that have a label, at even gaps and inside the edges", () => {
+    const week = Array.from({ length: 48 }, (_, i) => (i % 6 ? "" : `${17 + i / 6} Dec`));
+    const all = axisLabelIndexes(week, 27, { start: 13, end: 40 });
+    expect(all.map((i) => week[i])).toEqual(["18 Dec", "19 Dec", "20 Dec", "21 Dec", "22 Dec", "23 Dec", "24 Dec"]);
+    const phone = axisLabelIndexes(week, 6, { start: 3, end: 40 });
+    expect(phone.length).toBeGreaterThan(1);
+    expect(phone.every((i) => week[i])).toBe(true);
+    expect(new Set(phone.slice(1).map((i, k) => i - phone[k]!)).size).toBe(1);
+    expect(axisLabelIndexes(["", "", ""], 40)).toEqual([]);
+  });
   it("never reads a year from the labels: without days, it counts back from the newest bar", () => {
     const shown = axisLabelIndexes(fifteen, 652 / 15);
     expect(shown.at(-1)).toBe(14);
