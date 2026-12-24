@@ -38,7 +38,7 @@ function shape(o: Overview, metric: MetricId): string | undefined {
   );
 }
 
-function ChartCell({ o, metric }: { o: Overview; metric: MetricId }) {
+export function ChartCell({ o, metric }: { o: Overview; metric: MetricId }) {
   const m = METRICS[metric];
   const what = metric === "errors" ? t("kaeso.overview.errorRate", "Error rate") : m.label();
   const context = o.context && !o.step ? o.context : undefined;
@@ -117,6 +117,34 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
   );
 }
 
+/** The period's figure in one metric, with the others as tabs above it. */
+export function UsageTabs({ o, ids, metric, onMetric }: { o: Overview; ids: MetricId[]; metric: MetricId; onMetric: (metric: MetricId) => void }) {
+  return (
+    <MetricTabs
+      aria-label={t("kaeso.overview.metric", "Metric to chart")}
+      controls="overview-chart"
+      loading={o.loading}
+      value={metric}
+      onValueChange={(v) => onMetric(v as MetricId)}
+      items={ids.map((id) => {
+        const m = METRICS[id];
+        if (o.daily.isError) return { id, label: m.label(), value: "—", detail: t("kaeso.usage.tileFailed", "Couldn't load") };
+        return {
+          id,
+          label: m.label(),
+          value: m.format(metricTotal(id, o.rows), o.money),
+          detail:
+            id === "cost" && o.now.unpriced
+              ? t("kaeso.usage.unpriced", "{count, plural, one {# request} other {# requests}} unknown", { count: o.now.unpriced })
+              : o.single && o.live
+                ? t("kaeso.overview.soFarToday", "So far today")
+                : undefined,
+        };
+      })}
+    />
+  );
+}
+
 export function ControlRoom({ o, initial = "requests" }: { o: Overview; initial?: MetricId | undefined }) {
   const [metric, setMetric] = useState<MetricId>(initial);
   const ids: MetricId[] = ["requests", "tokens", ...(o.showCost ? (["cost"] as const) : []), "errors", ...(o.toolsTab ? (["tools"] as const) : [])];
@@ -124,28 +152,7 @@ export function ControlRoom({ o, initial = "requests" }: { o: Overview; initial?
   return (
     <>
       <Dashboard aria-label={t("kaeso.overview.usage", "Usage in the period")} busy={o.refreshing} columns={2} headingLevel={2}>
-        <MetricTabs
-          aria-label={t("kaeso.overview.metric", "Metric to chart")}
-          controls="overview-chart"
-          loading={o.loading}
-          value={metric}
-          onValueChange={(v) => setMetric(v as MetricId)}
-          items={ids.map((id) => {
-            const m = METRICS[id];
-            if (o.daily.isError) return { id, label: m.label(), value: "—", detail: t("kaeso.usage.tileFailed", "Couldn't load") };
-            return {
-              id,
-              label: m.label(),
-              value: m.format(metricTotal(id, o.rows), o.money),
-              detail:
-                id === "cost" && o.now.unpriced
-                  ? t("kaeso.usage.unpriced", "{count, plural, one {# request} other {# requests}} unknown", { count: o.now.unpriced })
-                  : o.single && o.live
-                    ? t("kaeso.overview.soFarToday", "So far today")
-                    : undefined,
-            };
-          })}
-        />
+        <UsageTabs o={o} ids={ids} metric={metric} onMetric={setMetric} />
         <ChartCell o={o} metric={metric} />
       </Dashboard>
       {o.showCost && (
