@@ -6,6 +6,7 @@ import { aliasQuery } from "~/api/queries/models";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { CodeText } from "~/kaeso/code-text";
 
 export function DeleteAliasDialog({
   org,
@@ -44,9 +45,11 @@ export function DeleteAliasDialog({
       tone="danger"
       title={t("models.alias.deleteTitle", "Delete the alias {name}?", { name: alias.name })}
       description={
-        other !== undefined && !more && !alias.shadows_model
-          ? t("models.alias.deleteReaches", "Requests for this name then reach `{other}`, which differs only in case, `_` or `-`.", { other })
-          : t("models.alias.deleteHint", "Requests that send this name are refused, unless a model has the same name.")
+        other !== undefined && !more && !alias.shadows_model ? (
+          <CodeText text={t("models.alias.deleteReaches", "Requests for this name then reach `{other}`, which differs only in case, `_` or `-`.", { other })} />
+        ) : (
+          t("models.alias.deleteHint", "Requests that send this name are refused, unless a model has the same name.")
+        )
       }
       confirmLabel={t("models.alias.delete", "Delete alias")}
       loading={remove.isPending}

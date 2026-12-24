@@ -44,6 +44,22 @@ describe("project audit log", () => {
     expect(within(row("198.51.100.2")).queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("names the project itself and its prompts, instead of showing their ids", async () => {
+    signedIn();
+    projectData({ members: [projectMember()] });
+    on("GET", "orgs/:org/projects/:project/prompts", paged([{ id: "prompt_reply", name: "support-reply", labels: [], latest_version: 2 }]));
+    projectAudit([
+      auditEvent({ id: "evt_tools", action: "project.tools_update", target_kind: "project", target_id: PROJECT, ip: "198.51.100.1" }),
+      auditEvent({ id: "evt_version", action: "prompt.version_create", target_kind: "prompt", target_id: "prompt_reply", ip: "198.51.100.2" }),
+    ]);
+    await renderApp(PATH);
+    await within(table()).findAllByText("Ada Okafor (you)");
+    await waitFor(() =>
+      expect(within(row("198.51.100.2")).getByRole("link", { name: "support-reply" })).toHaveAttribute("href", `${projectPath("prompts")}?prompt=prompt_reply`),
+    );
+    expect(within(row("198.51.100.1")).getByRole("link", { name: "Checkout assistant" })).toHaveAttribute("href", projectPath("settings"));
+  });
+
   it("puts the filters where every other page's toolbar sits, with no padding above them", async () => {
     signedIn();
     projectData({ members: [projectMember()] });
