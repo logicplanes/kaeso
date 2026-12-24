@@ -732,7 +732,7 @@ Größter Antwortkörper, den das Gateway ohne Streaming von einem Anbieter lies
 
 `logs.buffer_size` · Text · Standard `256MiB`
 
-Speicher für Zeilen der Anfrageprotokolle, die auf ClickHouse warten. Darüber hinaus fallen die ältesten Zeilen weg.
+Speicher für Zeilen der Anfrageprotokolle, die auf ClickHouse warten, etwa 50.000 Anfragen mit je 2 KB Prompt. Darüber hinaus fallen die ältesten Zeilen weg: Das Protokoll des Gateways sagt es, höchstens einmal pro Minute, und `kaeso_log_rows_dropped_total` zählt sie.
 
 #### `KAESO_LOGS_FLUSH_INTERVAL`
 
