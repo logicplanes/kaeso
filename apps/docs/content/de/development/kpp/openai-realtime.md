@@ -56,7 +56,7 @@ Schlagen Sie nach, wie Kaeso die Ereignisse der Realtime-API von OpenAI liest, w
 | `output_tokens` | `output_tokens` |
 | `output_token_details.audio_tokens` | `output_audio_tokens` |
 
-Text-Tokens sind, was von jeder Zahl übrig bleibt. Gecachte Audio-Tokens kosten den Preis `cache_read_audio` von KPMR oder den Preis für Cache-Lesen, wo ein Modell einen für beide hat.
+Text-Tokens sind, was von jeder Zahl übrig bleibt. Gecachte Audio-Tokens kosten den Preis `cache_read_audio` von KPMR oder den Preis für Cache-Lesen, wo ein Modell keinen hat. Kostet Audio in der Eingabe des Modells anders als Text, gelten die Kosten dann als unbekannt.
 
 Eine Antwort ohne `response.done` wird aus ihren Deltas gezählt: 20 Tokens für eine Sekunde Audio des Modells, 10 für eine Sekunde der App, wie es der [Kostenleitfaden](https://developers.openai.com/api/docs/guides/realtime-costs) von OpenAI nennt, und etwa 4 Zeichen pro Text-Token.
 

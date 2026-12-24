@@ -56,7 +56,7 @@ order: 8
 | `output_tokens` | `output_tokens` |
 | `output_token_details.audio_tokens` | `output_audio_tokens` |
 
-文本令牌是每个数量中剩余的部分。缓存的音频令牌按 KPMR 的 `cache_read_audio` 价格计费；模型对两者只有一个价格时，按缓存读取价格计费。
+文本令牌是每个数量中剩余的部分。缓存的音频令牌按 KPMR 的 `cache_read_audio` 价格计费；模型没有该价格时，按缓存读取价格计费；如果该模型的音频输入价格与文本不同，此时费用标记为未知。
 
 没有 `response.done` 的响应根据其增量计数：模型的音频每秒 20 个令牌，应用的音频每秒 10 个，与 OpenAI 的[费用指南](https://developers.openai.com/api/docs/guides/realtime-costs)一致；文本约每 4 个字符一个令牌。
 

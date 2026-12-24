@@ -53,6 +53,7 @@ fn unlisted(model: &str) -> Value {
             "cache_read_price": "0.4",
             "input_audio_price": "32",
             "output_audio_price": "64",
+            "cache_read_audio_price": "0.4",
             "egress_dialect": "openai_responses",
         },
     })
@@ -996,6 +997,7 @@ async fn a_response_the_session_cuts_short_costs_what_openai_counts() {
         (136, 64, 53)
     );
     assert!(!o.usage_estimated);
+    assert!(kaeso_server::services::usage::cost_known(&o));
     env.app.state.in_flight.settled().await;
     crate::limits::used(&env, &budget, "0.0048416").await;
 }

@@ -41,7 +41,7 @@ with client.realtime.connect(model="gpt-realtime-2.1") as connection:
 
 ### Eine Antwort, die mit der Sitzung abbricht
 
-OpenAI berechnet, was es von einer Antwort erzeugt hat, auch wenn die App die Sitzung mittendrin schließt. Endet eine Sitzung, während OpenAI antwortet, egal wer sie beendet, bricht Kaeso die Antwort ab und wartet bis zu 3 Sekunden auf die Zahlen von OpenAI, nachdem der Socket der App geschlossen ist. Kommen keine, zählt Kaeso die Antwort selbst: das Audio und den Text, die OpenAI gesendet hat, was die App seit der Antwort davor hinzugefügt hat, und die Tokens dieser Antwort davor als aus dem Cache gelesen. Das Protokoll kennzeichnet die Nutzung dann als geschätzt.
+OpenAI berechnet, was es von einer Antwort erzeugt hat, auch wenn die App die Sitzung mittendrin schließt. Endet eine Sitzung, während OpenAI antwortet, egal wer sie beendet, bricht Kaeso die Antwort ab und wartet bis zu 3 Sekunden auf die Zahlen von OpenAI, nachdem der Socket der App geschlossen ist. Kommen keine, zählt Kaeso die Antwort selbst: das Audio und den Text, die es an die App weitergegeben hat, was die App seit der Antwort davor hinzugefügt hat, und die Tokens dieser Antwort davor als aus dem Cache gelesen. Das Protokoll kennzeichnet die Nutzung dann als geschätzt.
 
 ### Transkription der Eingabe
 

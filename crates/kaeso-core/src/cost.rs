@@ -1066,7 +1066,14 @@ fn tokens_priced(usage: &Usage, prices: &Fields) -> bool {
             .output_audio_tokens
             .is_some_and(|t| t >= usage.output_tokens)
             && p.output_audio_price.is_some());
-    (usage.input_tokens == 0 || input)
+    // A provider that prices audio apart mostly prices it apart in the cache too, so without that
+    // price the cache-read price is only a guess.
+    let cached_audio = usage.cache_read_audio_tokens.unwrap_or(0) == 0
+        || p.cache_read_audio_price.is_some()
+        || p.input_audio_price.is_none()
+        || p.input_audio_price == p.input_price;
+    cached_audio
+        && (usage.input_tokens == 0 || input)
         && (usage.output_tokens == 0 || output)
         && (usage.cache_read_tokens == 0 || p.cache_read_price.is_some() || p.input_price.is_some())
         && (usage.cache_write_tokens == 0
@@ -2143,11 +2150,22 @@ mod tests {
             ..Fields::default()
         };
         assert_eq!(cost(&usage, &mini), dec!(0.156));
+        assert!(is_priced(&usage, Some(&mini), None));
         let unnamed = Fields {
             cache_read_audio_price: None,
             ..mini
         };
         assert_eq!(cost(&usage, &unnamed), dec!(0.06));
+        assert!(!is_priced(&usage, Some(&unnamed), None));
+        for audio in [None, unnamed.input_price] {
+            let one_price = Fields {
+                input_audio_price: audio,
+                ..unnamed.clone()
+            };
+            assert!(is_priced(&usage, Some(&one_price), None), "{audio:?}");
+        }
+        usage.cache_read_audio_tokens = Some(0);
+        assert!(is_priced(&usage, Some(&unnamed), None));
     }
 
     #[test]

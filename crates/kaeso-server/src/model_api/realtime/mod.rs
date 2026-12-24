@@ -71,6 +71,8 @@ trait Relay: Send + 'static {
     fn cancels(&self) -> Vec<String> {
         Vec::new()
     }
+    /// The app is gone: what still comes from the provider reaches nobody.
+    fn app_left(&mut self) {}
     /// Counts what the provider was still making when the session ended and didn't say itself.
     fn count_unfinished(&mut self) {}
     /// Adds what the session said and measured to its log entry.
@@ -586,6 +588,7 @@ async fn run<R: Relay>(
         wrote(CLOSING, client.send(ws::Message::Close(None))).await;
     }
     drop(client);
+    relay.app_left();
     if !gone {
         last_count(&mut relay, &mut session.opened.upstream).await;
     }

@@ -407,6 +407,7 @@ impl Opening {
                 model: None,
             },
             estimated: false,
+            app_left: false,
         };
         let opened = Opened {
             state: self.state,
@@ -771,6 +772,7 @@ struct Talking {
     transcriber: Transcriber,
     /// Whether some of the session's tokens are Kaeso's count.
     estimated: bool,
+    app_left: bool,
 }
 
 /// What becomes of an app's event.
@@ -929,6 +931,8 @@ impl Relay for Talking {
                 self.conversation.refused();
                 cleaned = scrubbed(text.as_str());
             }
+            // Only what Kaeso passed on is measured.
+            Ok(ServerEvent::Delta(_)) if self.app_left => {}
             Ok(ServerEvent::Delta(delta)) => {
                 let format = self.measured.output_format;
                 self.conversation.made(&delta, format);
@@ -992,6 +996,10 @@ impl Relay for Talking {
             .into_iter()
             .map(rt::cancel_event)
             .collect()
+    }
+
+    fn app_left(&mut self) {
+        self.app_left = true;
     }
 
     fn count_unfinished(&mut self) {

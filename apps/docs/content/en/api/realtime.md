@@ -41,7 +41,7 @@ with client.realtime.connect(model="gpt-realtime-2.1") as connection:
 
 ### A response the session cuts short
 
-OpenAI bills what it made of a response, also when the app closes the session in the middle of it. When a session ends while OpenAI is answering, whoever ends it, Kaeso cancels the response and waits up to 3 seconds for OpenAI's count, after the app's socket is closed. If none comes, Kaeso counts the response itself: the audio and text OpenAI sent, what the app added since the response before, and that response's tokens as read from the cache. The log then marks the usage as estimated.
+OpenAI bills what it made of a response, also when the app closes the session in the middle of it. When a session ends while OpenAI is answering, whoever ends it, Kaeso cancels the response and waits up to 3 seconds for OpenAI's count, after the app's socket is closed. If none comes, Kaeso counts the response itself: the audio and text it passed on to the app, what the app added since the response before, and that response's tokens as read from the cache. The log then marks the usage as estimated.
 
 ### Input transcription
 
