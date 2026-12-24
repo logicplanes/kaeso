@@ -766,8 +766,9 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - run: cargo test --locked -p xtask -p kpp-conformance
-      # Test gateway runs them, on the same system, when the gateway changed; on dev they run here too, for the cache. They also read the documentation, the console
-      # and the README: the command's help names their paths and pages, and the emails and the providers page their words.
+      # Test gateway runs them, on the same system, when the gateway changed; on dev they run here too, for the cache. They
+      # also read the documentation, the console and the README: the command's help names their paths and pages, and the
+      # emails and the providers page their words.
       - name: The kaeso command, the providers page and the emails' names of rights
         if: ${{ !cancelled() && (needs.changes.outputs.gateway != 'true' || github.event_name == 'push') }}
         run: |
