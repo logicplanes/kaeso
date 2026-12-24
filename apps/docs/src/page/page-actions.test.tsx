@@ -59,10 +59,12 @@ describe("Your address", () => {
     expect(screen.getByText("Examples on every page use it in place of kaeso.example.com. It stays in this browser.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use this address" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Use the example" })).toBeDisabled();
-    await user.type(field, "not an address");
+    await user.click(field);
+    await user.paste("not an address");
     expect(screen.getByRole("button", { name: "Use this address" })).toBeDisabled();
     await user.clear(field);
-    await user.type(field, "ai.acme.example{Enter}");
+    await user.paste("ai.acme.example");
+    await user.keyboard("{Enter}");
     expect(screen.getByRole("status")).toHaveTextContent("https://ai.acme.example");
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument());
 

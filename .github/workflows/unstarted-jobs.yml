@@ -5,7 +5,7 @@ name: Unstarted jobs
 on:
   # Runs dev's version of this file and of the script, and reads nothing of the run but its number and what GitHub says about it.
   workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: [CI, Release]
+    workflows: [CI, Release, Arm Macs]
     types: [completed]
 
 permissions: {}
