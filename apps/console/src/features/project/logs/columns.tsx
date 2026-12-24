@@ -77,7 +77,7 @@ const PROVIDER_WIDTH = 144;
 const MODEL_WIDTH = 280;
 const NARROW_MODEL_WIDTH = 160;
 const NARROW_BELOW = 800;
-const PHONE_FIGURES_WIDTH = 96;
+const PHONE_FIGURES_WIDTH = 120;
 
 /** What a phone's two-line rows hold in two columns: the request on the left, its cost over its tokens on the right. */
 const PHONE_REQUEST: readonly ColumnId[] = ["model", "time", "status", "provider", "duration"];
@@ -410,7 +410,7 @@ function PhoneRequest({
           </Text>
         ) : (
           shown.includes("duration") && (
-            <Text variant="small" tone="tertiary" tabular truncate>
+            <Text variant="small" tone="tertiary" tabular className="shrink-0 max-[374px]:hidden">
               {row.running ? <RunningDuration running={row.running} bare /> : took === null ? "—" : formatDuration(took)}
             </Text>
           )

@@ -144,7 +144,7 @@ describe("LimitsPage", () => {
         .find(Boolean);
       expect(figure).toHaveClass("md:text-right", "md:whitespace-nowrap");
       expect(figure?.className).not.toMatch(/(^|\s)(md:)?w-\d/);
-      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-120", "xl:w-200");
+      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-64", "xl:w-200");
       expect(
         within(row)
           .getByText(/^(Last minute|Never resets|Resets )/)
