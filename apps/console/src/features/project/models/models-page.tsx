@@ -348,7 +348,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
             </Toolbar>
           )}
           <AppFrame.Body padding="list">
-            <RetiringBanner count={retiring.data?.soon ?? 0} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
+            <RetiringBanner org={org} project={project} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
             {catalogue.isError ? (
               <LoadFailed query={catalogue} title={t("models.catalogueFailed", "The catalogue couldn't load")} />
             ) : (
