@@ -70,7 +70,7 @@ Ein Entwurf, der nach einer Korrektur noch scheitert, fällt auf die Titel zurü
 
 ### Prüfung vor dem Tag
 
-Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos` und für die [App für Windows und Linux](#die-app-für-windows-und-linux) in `release-desktop`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
+Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos` und für die [App für Windows und Linux](#die-app-für-windows-und-linux) in `release-desktop`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog, [datiert die Seiten](architecture/docs-site.md#änderungsdaten) der Dokumentation und des Showcase, die sich seit dem letzten Release geändert haben, und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
 
 **Tag** wartet danach auf Ihre Freigabe, lesen Sie also zuerst die Zusammenfassung. Stimmt darin etwas nicht, lehnen Sie **Tag** ab, beheben Sie die Ursache auf `dev` und starten Sie Release erneut.
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### Commits und Attestierungen
 
-Der Lauf beginnt auf dem Commit von `prod`. Ändert sich die Version, committet der Job Tag darauf `Release X.Y.Z` und taggt diesen Commit als `vX.Y.Z`. Der Release-Commit ändert nur `CHANGELOG.md` und die Dateien, die `node scripts/version.mjs files` auflistet. Vor dem Commit prüft der Job Tag, dass diese Änderungen außer `CHANGELOG.md` dem entsprechen, was `node scripts/version.mjs set` in einem eigenen Job schreibt.
+Der Lauf beginnt auf dem Commit von `prod`. Ändert sich die Version, committet der Job Tag darauf `Release X.Y.Z` und taggt diesen Commit als `vX.Y.Z`. Der Release-Commit ändert nur `CHANGELOG.md`, die Daten der Seiten in `apps/docs/lastmod.json` und `apps/showcase/lastmod.json` und die Dateien, die `node scripts/version.mjs files` auflistet. Vor dem Commit prüft der Job Tag, dass diese Änderungen außer `CHANGELOG.md` und den Daten der Seiten dem entsprechen, was `node scripts/version.mjs set` in einem eigenen Job schreibt.
 
 Der Job Tag pusht den Tag und bringt `prod` danach per Fast-Forward auf den Release-Commit, oder er überlässt Ihnen diesen Push in Schritt 5. Außerdem bringt er `claude-plugin` per Fast-Forward auf den Release-Commit oder zeigt in seiner Zusammenfassung den Befehl dafür. Jedes Image, jedes Paket und jedes Asset wird aus dem Tag gebaut.
 

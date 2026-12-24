@@ -207,6 +207,15 @@ jobs:
             echo "The changelog comes from the lines under [Unreleased] and the pull requests' titles and labels." >> "$GITHUB_STEP_SUMMARY"
           fi
           node scripts/changelog.mjs release "$VERSION" "$(date -u +%F)" "$RUNNER_TEMP/pulls/pulls.json" "${notes[@]}"
+      # The sites go live with a release, never with a prerelease. The showcase's text is only known once it is built.
+      - name: Date the sites' pages that changed since the last release
+        if: needs.validate.outputs.prerelease != 'true'
+        run: |
+          set -euo pipefail
+          released="$(date -u +%F)"
+          pnpm build:packages
+          pnpm --filter kaeso-docs lastmod "$released"
+          pnpm --filter kaeso-showcase lastmod "$released"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         continue-on-error: true
         with:
@@ -336,6 +345,7 @@ jobs:
         run: |
           set -euo pipefail
           patch="$RUNNER_TEMP/release/release.patch"
+          dates=(apps/docs/lastmod.json apps/showcase/lastmod.json)
           if [[ -s "$patch" ]]; then
             if [[ -n "$(git apply --summary "$patch")" ]]; then
               echo "::error::The release changes create, delete, rename or change the mode of files, which a release never does."
@@ -343,7 +353,7 @@ jobs:
               exit 1
             fi
             allowed="$RUNNER_TEMP/release/allowed"
-            { node scripts/version.mjs files; echo CHANGELOG.md; } > "$allowed"
+            { node scripts/version.mjs files; printf '%s\n' CHANGELOG.md "${dates[@]}"; } > "$allowed"
             unexpected="$(git apply --numstat "$patch" | cut -f3- | grep -vxFf "$allowed" || true)"
             if [[ -n "$unexpected" ]]; then
               echo "::error::The release changes touch files a release never changes: ${unexpected//$'\n'/, }"
@@ -351,9 +361,9 @@ jobs:
             fi
             git apply --index "$patch"
           fi
-          git diff --cached --full-index -- . ':(exclude)CHANGELOG.md' > "$RUNNER_TEMP/release/versions.patch"
+          git diff --cached --full-index -- . ':(exclude)CHANGELOG.md' "${dates[@]/#/:(exclude)}" > "$RUNNER_TEMP/release/versions.patch"
           if ! cmp -s "$RUNNER_TEMP/versions/versions.patch" "$RUNNER_TEMP/release/versions.patch"; then
-            echo "::error::Beyond CHANGELOG.md, the release changes differ from what node scripts/version.mjs set $VERSION writes on its own, so nothing was committed."
+            echo "::error::Beyond CHANGELOG.md and the dates of the sites' pages, the release changes differ from what node scripts/version.mjs set $VERSION writes on its own, so nothing was committed."
             diff "$RUNNER_TEMP/versions/versions.patch" "$RUNNER_TEMP/release/versions.patch" || true
             exit 1
           fi

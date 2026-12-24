@@ -748,13 +748,13 @@ test("the draft command prints the section that the pull requests in a file make
   }
 });
 
-test("the Release workflow writes the changelog from the merged pull requests, and its Tag job accepts changes to CHANGELOG.md and the version's files only", () => {
+test("the Release workflow writes the changelog from the merged pull requests, and its Tag job accepts changes to CHANGELOG.md, the version's files and the pages' dates only", () => {
   const workflow = readFileSync(join(root, ".github", "workflows", "release.yml"), "utf8");
   const allowed = workflow
     .split("\n")
     .filter((line) => line.includes('> "$allowed"'))
     .map((line) => line.trim());
-  assert.deepEqual(allowed, ['{ node scripts/version.mjs files; echo CHANGELOG.md; } > "$allowed"']);
+  assert.deepEqual(allowed, [`{ node scripts/version.mjs files; printf '%s\\n' CHANGELOG.md "\${dates[@]}"; } > "$allowed"`]);
   assert.match(workflow, /git apply --summary "\$patch"/);
   assert.match(workflow, /node scripts\/changelog\.mjs check "\$version" "\$pulls"/);
   assert.match(workflow, /node scripts\/changelog\.mjs release "\$VERSION" "\$\(date -u \+%F\)" "\$RUNNER_TEMP\/pulls\/pulls\.json" "\$\{notes\[@\]\}"/);
