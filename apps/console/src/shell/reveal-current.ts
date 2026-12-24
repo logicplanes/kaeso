@@ -7,8 +7,7 @@ import { useEffect, useRef, type RefObject } from "react";
 export function useRevealCurrent(): RefObject<HTMLDivElement | null> {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = list.current;
-    if (!el) return;
+    const el = list.current as HTMLDivElement;
     let shown: Element | null = null;
     const reveal = () => {
       const row = el.querySelector("[aria-current=page]");

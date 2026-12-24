@@ -17,7 +17,7 @@ import { useShellParams } from "./params";
 
 // This file loads right after the shell, so the loading page is in before a page is slow enough to need it, and costs the
 // first load nothing.
-void import("./route-pending").then((m) => m.PagePending.preload()).catch(() => undefined);
+void Promise.allSettled([import("./route-pending").then((m) => m.PagePending.preload())]);
 
 // The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
 const openFeedback = () => void import("./listeners").then((m) => m.openFeedback());
