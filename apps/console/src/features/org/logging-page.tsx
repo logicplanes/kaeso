@@ -1,3 +1,4 @@
+import { SummaryFacts } from "~/kaeso/summary-facts";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -16,8 +17,6 @@ import {
   SettingsGroup,
   SettingsRow,
   Skeleton,
-  Stat,
-  StatGroup,
   StepDialog,
   Switch,
   Table,
@@ -348,38 +347,36 @@ function Storage({ org }: { org: string }) {
   const projects = useQuery(orgProjectsQuery(org, true));
   const s = storage.data;
   const name = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? id;
-  const loadingValue = <Skeleton shape="line" className="w-64" />;
   return (
     <div className="mt-40 flex flex-col gap-24">
       {storage.isError ? (
         <LoadFailed query={storage} title={t("org.logging.storageFailed", "The log storage couldn't load")} />
       ) : (
-        <StatGroup aria-label={t("org.logging.totals", "Log storage in total")}>
-          <Stat
-            variant="tile"
-            label={t("org.logging.entries", "Entries")}
-            value={s ? formatNumber(s.entries) : loadingValue}
-            detail={
-              s
+        <SummaryFacts
+          aria-label={t("org.logging.totals", "Log storage in total")}
+          loading={!s}
+          items={[
+            {
+              label: t("org.logging.entries", "Entries"),
+              value: s ? formatNumber(s.entries) : "",
+              detail: s
                 ? t("org.logging.withContentCount", "{count} with content", {
                     count: formatNumber(s.projects.reduce((sum, p) => sum + p.entries_with_content, 0)),
                   })
-                : undefined
-            }
-          />
-          <Stat
-            variant="tile"
-            label={t("org.logging.logicalSize", "Logical size")}
-            value={s ? formatBytes(s.logical_bytes) : loadingValue}
-            detail={s ? t("org.logging.asReceived", "As received") : undefined}
-          />
-          <Stat
-            variant="tile"
-            label={t("org.logging.onDisk", "On disk")}
-            value={s ? formatBytes(s.estimated_disk_bytes) : loadingValue}
-            detail={s ? t("org.logging.estimated", "Estimated") : undefined}
-          />
-        </StatGroup>
+                : undefined,
+            },
+            {
+              label: t("org.logging.logicalSize", "Logical size"),
+              value: s ? formatBytes(s.logical_bytes) : "",
+              detail: s ? t("org.logging.asReceived", "As received") : undefined,
+            },
+            {
+              label: t("org.logging.onDisk", "On disk"),
+              value: s ? formatBytes(s.estimated_disk_bytes) : "",
+              detail: s ? t("org.logging.estimated", "Estimated") : undefined,
+            },
+          ]}
+        />
       )}
       {s && (
         <>

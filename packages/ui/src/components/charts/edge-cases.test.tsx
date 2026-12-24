@@ -23,8 +23,8 @@ const live = () => document.querySelector("[aria-live=polite]")?.textContent ?? 
 
 describe("the shared rule for edge cases", () => {
   it("spans zero and every finite value, and is [0, 1] with nothing to show", () => {
-    expect(valueExtent([3, -2, Number.NaN])).toEqual([-2 * 1.08, 3 * 1.08]);
-    expect(valueExtent([5], [10])).toEqual([0, 10 * 1.08]);
+    expect(valueExtent([3, -2, Number.NaN])).toEqual([-2 * 1.04, 3 * 1.04]);
+    expect(valueExtent([5], [10])).toEqual([0, 10 * 1.04]);
     expect(valueExtent([])).toEqual([0, 1]);
     expect(valueExtent([0, 0])).toEqual([0, 1]);
   });
@@ -37,9 +37,9 @@ describe("the shared rule for edge cases", () => {
 describe("BarChart edge cases", () => {
   const week = ["Mon", "Tue", "Wed"];
 
-  it("grows a negative bar down from the zero line, which is the strong rule", () => {
+  it("grows a negative bar down from the zero line, a step stronger than the grid", () => {
     const { container } = render(<BarChart aria-label="Change" categories={week} series={[{ id: "c", label: "Change", values: [4, -3, 2] }]} />);
-    const baseline = [...container.querySelectorAll("line")].find((l) => l.getAttribute("stroke") === "var(--k-line-strong)")!;
+    const baseline = [...container.querySelectorAll("line")].find((l) => l.getAttribute("stroke") === "var(--k-line)")!;
     const zero = Number(baseline.getAttribute("y1")) - 0.5;
     const bars = [...container.querySelectorAll("path")].map((p) => p.getAttribute("d")!);
     const ends = bars.map((d) => [...d.matchAll(/V([\d.]+)/g)].map((m) => Number(m[1])));

@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   SettingsGroup: {
     description:
-      "A group of settings rows on one cut plate: raised, 6px corners and a hairline ring, no shadow. Rows are divided by hairlines across the whole plate, as the checkbox and radio cards it holds are.",
+      "A group of settings rows on one cut plate: raised, 12px corners and a hairline ring, no shadow. Rows are divided by hairlines across the whole plate, as the checkbox and radio cards it holds are.",
     props: {
       "aria-label": "The group's accessible name.",
       children: 'The rows of the group: `SettingsRow`s, a `RadioGroup` with `variant="cards"`, or `Checkbox`es with `variant="card"`, which share its surface.',

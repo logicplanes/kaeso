@@ -28,8 +28,7 @@ import { dialectLabel, limitKindLabel, windowLabel } from "~/format/labels";
 import { limitAmount, limitUse } from "~/format/limit-use";
 import { locale, t } from "~/i18n";
 import { LimitFigure } from "~/kaeso/limit-figure";
-import { change, METRICS, metricTotal, type MetricId } from "~/kaeso/overview/metrics";
-import { PREVIOUS } from "~/kaeso/overview/parts";
+import { METRICS, metricTotal, type MetricId, PREVIOUS } from "~/kaeso/overview/metrics";
 import { useMinute } from "~/kaeso/overview/timeline";
 import { PublicPage } from "~/shell/public-page";
 import { usePageTitle } from "~/shell/title";
@@ -202,12 +201,10 @@ function Usage({ v }: { v: SharedView }) {
           value={metric}
           onValueChange={(id) => setMetric(id as MetricId)}
           items={ids.map((id) => {
-            const c = change(metricTotal(id, rows), metricTotal(id, before));
             return {
               id,
               label: METRICS[id].label(),
               value: METRICS[id].format(metricTotal(id, rows), money),
-              ...(c === undefined ? {} : { change: { value: c, better: METRICS[id].better }, detail: t("kaeso.share.vsBefore", "vs. the days before") }),
             };
           })}
         />

@@ -453,6 +453,7 @@ extension InstancePage: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if stoppedAtPort() { return }
         if !revealed { status.phase = .ready }
         revealAfterLoad()
         changed()

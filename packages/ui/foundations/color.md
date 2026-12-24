@@ -15,7 +15,7 @@ Two tint-free ramps. Components use the role names, never a step, so both themes
 | `raised-pressed` | A raised control while it is pressed.                                                 |
 | `fill-1`         | Quiet fills: inputs at rest, code wells, group headers.                               |
 | `fill-2`         | Hover on ghost controls and rows.                                                     |
-| `fill-3`         | Pressed and current: the active sidebar pill.                                         |
+| `fill-3`         | Pressed, and a selected row or tab.                                                   |
 | `line-subtle`    | Separators inside groups.                                                             |
 | `line`           | Rings around controls and groups.                                                     |
 | `line-strong`    | Hovered rings, table header rules.                                                    |
