@@ -12,13 +12,12 @@ const PX = { xs: 14, sm: 16, md: 18, lg: 20, xl: 24 };
 
 // The vocabulary's names (packages/ui/ai/icons.md) at the library's sizes, since each size has a line weight of its own.
 const used = {
-  xs: ["externalLink", "search", "close"],
+  xs: ["externalLink", "search", "close", "security"],
   sm: ["close", "chevronUp", "chevronDown", "warning", "help"],
   md: ["sidebar", "time", "chevronLeft", "chevronRight", "add"],
   lg: ["search", "language"],
   xl: ["offline", "help", "unreachable", "instance", "insecure", "blocked", "warning", "error"],
 };
-const filled = { xs: ["security"] };
 
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 const info = { author: "xcode", version: 1 };
@@ -27,21 +26,20 @@ const info = { author: "xcode", version: 1 };
 export async function catalogFiles() {
   const { Icon, icons } = await import("../packages/ui/dist/components/icon.js");
   const files = { "Contents.json": json({ info }) };
-  const write = (sizes, isFilled) => {
-    for (const [size, names] of Object.entries(sizes))
-      for (const name of names) {
-        if (!Object.hasOwn(icons, name)) throw new Error(`the icon vocabulary has no "${name}"`);
-        const image = `${name}-${PX[size]}${isFilled ? "-filled" : ""}`;
-        files[join(`${image}.imageset`, `${image}.svg`)] = `${iconSvg(Icon, icons[name], { size, filled: isFilled })}\n`;
-        files[join(`${image}.imageset`, "Contents.json")] = json({
-          images: [{ filename: `${image}.svg`, idiom: "universal" }],
-          info,
-          properties: { "preserves-vector-representation": true, "template-rendering-intent": "template" },
-        });
-      }
-  };
-  write(used, false);
-  write(filled, true);
+  for (const [size, names] of Object.entries(used))
+    for (const name of names) {
+      if (!Object.hasOwn(icons, name)) throw new Error(`the icon vocabulary has no "${name}"`);
+      const svg = iconSvg(Icon, icons[name], { size });
+      // An asset catalog leaves out whatever an SVG masks, without a warning.
+      if (svg.includes("<mask")) throw new Error(`"${name}" is drawn with a mask, which macOS doesn't draw`);
+      const image = `${name}-${PX[size]}`;
+      files[join(`${image}.imageset`, `${image}.svg`)] = `${svg}\n`;
+      files[join(`${image}.imageset`, "Contents.json")] = json({
+        images: [{ filename: `${image}.svg`, idiom: "universal" }],
+        info,
+        properties: { "preserves-vector-representation": true, "template-rendering-intent": "template" },
+      });
+    }
   return files;
 }
 

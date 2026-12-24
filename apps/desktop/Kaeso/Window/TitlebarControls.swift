@@ -196,7 +196,7 @@ final class AddressLabel: NSStackView {
         orientation = .horizontal
         alignment = .centerY
         spacing = 5
-        lock.image = NSImage(resource: .security14Filled)
+        lock.image = NSImage(resource: .security14)
         lock.setAccessibilityLabel(String(localized: "Secure connection"))
         lock.contentTintColor = .secondaryLabelColor
         text.font = .systemFont(ofSize: 13, weight: .medium)
