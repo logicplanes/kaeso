@@ -506,36 +506,37 @@ fn unix_ms(t: OffsetDateTime) -> i64 {
     i64::try_from(t.unix_timestamp_nanos() / 1_000_000).unwrap_or(0)
 }
 
-// Whether an organization has an active source, kept for a short while: most have none, and
-// their requests then cost no Valkey write.
-static WITH_SOURCES: std::sync::LazyLock<moka::future::Cache<Uuid, bool>> =
-    std::sync::LazyLock::new(|| {
-        moka::future::Cache::builder()
-            .max_capacity(100_000)
-            .time_to_live(Duration::from_secs(30))
-            .build()
-    });
-
+// Whether an organization has an active source: most have none, and their requests then cost no
+// Valkey write. A reply's end waits for this, so it stays known while the organization sends
+// requests.
 async fn has_sources(state: &AppState, org: Uuid) -> bool {
-    if let Some(known) = WITH_SOURCES.get(&org).await {
-        return known;
-    }
-    // While PostgreSQL is away, the answer is kept too, so the requests don't all ask again.
-    let active = match kaeso_store::pg::sources::any_active(&state.pg, org).await {
-        Ok(active) => active,
+    let (pg, group) = (state.pg.clone(), org.to_string());
+    let sources = &state.caches.with_sources;
+    let active = sources
+        .get_or_refresh(&group, "", move || async move {
+            kaeso_store::pg::sources::any_active(&pg, org)
+                .await
+                .map(Some)
+        })
+        .await;
+    match active {
+        Ok(active) => active.is_some_and(|a| *a),
         Err(e) => {
             tracing::debug!(error = %e, "cannot tell whether an organization has sources");
+            sources.assume(&group, "", false).await;
             false
         }
-    };
-    WITH_SOURCES.insert(org, active).await;
-    active
+    }
 }
 
-/// Forgets this instance's answer for the organization once a source is added or changed, so
+/// Forgets every gateway's answer for the organization once a source is added or changed, so
 /// its gateway requests are noted from then on.
-pub async fn sources_changed(org: Uuid) {
-    WITH_SOURCES.invalidate(&org).await;
+pub async fn sources_changed(state: &AppState, org: Uuid) {
+    state
+        .caches
+        .with_sources
+        .invalidate_group(&org.to_string())
+        .await;
 }
 
 /// What a source's copy of a gateway request is matched on.
