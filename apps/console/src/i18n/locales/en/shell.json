@@ -114,6 +114,7 @@
   "shell.palette.goTo": "Go to",
   "shell.palette.help": "Help",
   "shell.palette.inProject": "In {project}",
+  "shell.palette.incomplete": "Not every key could be searched. Try again in a moment.",
   "shell.palette.lightTheme": "Use the light theme",
   "shell.palette.openRequest": "Open request {id}",
   "shell.palette.orgPlaceholder": "Search pages, projects and members",

@@ -68,6 +68,7 @@
   "shell.palette.empty": "没有匹配项，换个词试试。",
   "shell.palette.find": "查找",
   "shell.palette.foundSome": "查找（显示 {total} 项中的 {shown} 项，继续输入可缩小范围）",
+  "shell.palette.incomplete": "未能搜索所有密钥，请稍后重试。",
   "shell.palette.goTo": "前往",
   "shell.palette.help": "帮助",
   "shell.palette.lightTheme": "使用浅色主题",

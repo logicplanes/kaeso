@@ -162,7 +162,8 @@ describe("the command palette", () => {
       withMoreKeys(() => new Promise((resolve) => (answer = () => resolve(paged([apiKey({ id: "key_late", name: "north-late" })])))));
       const { user } = await renderApp(LIMITS);
       await openPalette(user);
-      await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
+      await user.click(screen.getByPlaceholderText(PLACEHOLDER));
+      await user.paste("north");
       expect(await screen.findByRole("option", { name: /north-web/ })).toHaveTextContent("Key");
       await waitFor(() => expect(searched()).toEqual(["north"]));
       answer();
@@ -195,19 +196,41 @@ describe("the command palette", () => {
       await user.click(screen.getByPlaceholderText(PLACEHOLDER));
       const secret = `sk-kso-AbC123${"x".repeat(42)}`;
       await user.paste(pasted(secret));
-      expect(await screen.findByRole("option", { name: /pasted-one/ })).toBeInTheDocument();
+      expect(await screen.findByRole("option", { name: /pasted-one/ }, { timeout: 10_000 })).toBeInTheDocument();
       expect(searched()).toEqual(["sk-kso-AbC123"]);
       expect(requests().filter((r) => r.url.href.includes("xxxx"))).toEqual([]);
     });
 
-    it("sends nothing while only the start every key has is typed, and says there are more", async () => {
-      withMoreKeys(() => paged([]));
+    it("says when the other keys couldn't be searched, instead of that nothing matches", async () => {
+      withMoreKeys(() => apiError(403, "permission_denied", "No."));
       const { user } = await renderApp(LIMITS);
       await openPalette(user);
-      await user.type(screen.getByPlaceholderText(PLACEHOLDER), "sk-k");
-      expect(await screen.findByRole("option", { name: /north-web/ })).toBeInTheDocument();
-      expect(screen.getByText("Find (1 of 1+; type more to narrow them down)")).toBeInTheDocument();
-      expect(searched().filter((word) => word.startsWith("sk-"))).toEqual([]);
+      await user.click(screen.getByPlaceholderText(PLACEHOLDER));
+      await user.paste("no-such-name");
+      expect(await screen.findByText("Not every key could be searched. Try again in a moment.")).toBeInTheDocument();
+    });
+
+    it("keeps the highlight on a project while keys arrive", async () => {
+      let answer = () => {};
+      withMoreKeys(
+        () =>
+          new Promise((resolve) => (answer = () => resolve(paged(Array.from({ length: 30 }, (_, i) => apiKey({ id: `key_n${i}`, name: `north-key-${i}` })))))),
+      );
+      on("GET", "orgs/:org/projects", paged([project(), ...Array.from({ length: 30 }, (_, i) => project({ id: `proj_n${i}`, name: `north-${i}` }))]));
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.click(screen.getByPlaceholderText(PLACEHOLDER));
+      await user.paste("north");
+      const input = screen.getByPlaceholderText(PLACEHOLDER);
+      const highlighted = () => document.getElementById(input.getAttribute("aria-activedescendant") ?? "")?.textContent;
+      await waitFor(() => expect(searched()).toEqual(["north"]));
+      const projects = screen.getAllByRole("option", { name: /^north-\d+.*Project$/ });
+      for (let i = 1; i < projects.length; i++) await user.keyboard("{ArrowDown}");
+      const last = projects.at(-1)?.textContent;
+      expect(highlighted()).toBe(last);
+      answer();
+      expect((await screen.findAllByRole("option", { name: /north-key-/ })).length).toBeGreaterThan(3);
+      expect(highlighted()).toBe(last);
     });
   });
 

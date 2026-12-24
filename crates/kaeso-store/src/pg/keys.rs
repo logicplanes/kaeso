@@ -262,7 +262,7 @@ pub async fn list(
          FROM api_keys WHERE project_id = $1 AND oidc_audience IS NULL AND ($2::uuid IS NULL OR user_id = $2) \
          AND ($3::uuid IS NULL OR service_account_id = $3) AND ($4 OR archived_at IS NULL) \
          AND ($5::uuid IS NULL OR id > $5) AND ($7::uuid[] IS NULL OR id = ANY($7)) \
-         AND ($8::text IS NULL OR name ILIKE $8 OR secret_prefix || '…' || secret_last4 ILIKE $9) ORDER BY id LIMIT $6",
+         AND ($8::text IS NULL OR name ILIKE $8 OR $9 || secret_prefix || '…' || secret_last4 ILIKE $8) ORDER BY id LIMIT $6",
         project_id,
         f.user_id,
         f.service_account_id,
@@ -271,8 +271,7 @@ pub async fn list(
         limit,
         f.ids,
         f.search.map(super::contains),
-        f.search
-            .map(|s| super::contains(s.strip_prefix(kaeso_core::keys::PROJECT_PREFIX).unwrap_or(s)))
+        kaeso_core::keys::PROJECT_PREFIX
     )
     .fetch_all(db)
     .await?)

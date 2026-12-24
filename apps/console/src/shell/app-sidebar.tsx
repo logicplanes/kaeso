@@ -7,6 +7,7 @@ import { isApiError } from "~/api/errors";
 import type { ProjectView } from "~/api/generated/types";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { useMemberships, useOrgRights } from "~/auth/session";
+import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
 import { readStored, writeStored } from "~/storage";
 import { PROJECT_ROWS_KEY, readLast, readRecentProjects } from "./last";
@@ -93,7 +94,7 @@ function OrgArea({ org }: { org: string }) {
           );
         })}
       </Sidebar.Group>
-      <Projects org={org} />
+      <Projects key={org} org={org} />
       <OrgAdministration org={org} />
       <Recent org={org} />
     </>
@@ -158,10 +159,9 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
 const PROJECTS_AT_MOST = 20;
 const PROJECTS_SHOWN = 5;
 
-function recentFirst(projects: ProjectView[]): ProjectView[] {
-  const recent = readRecentProjects();
+function recentFirst(projects: ProjectView[], recent: string[]): ProjectView[] {
   const place = (p: ProjectView) => (recent.includes(p.id) ? recent.indexOf(p.id) : recent.length);
-  return [...projects].sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name));
+  return [...projects].sort((a, b) => place(a) - place(b) || compareNames(a.name, b.name));
 }
 
 function lastProjectRows(): number {
@@ -173,7 +173,7 @@ function Projects({ org }: { org: string }) {
   const projects = useQuery(orgProjectsQuery(org));
   const viewAs = useViewAs();
   const all = projects.data ?? [];
-  const list = all.length > PROJECTS_AT_MOST ? recentFirst(all).slice(0, PROJECTS_SHOWN) : all;
+  const list = all.length > PROJECTS_AT_MOST ? recentFirst(all, viewAs ? [] : readRecentProjects()).slice(0, PROJECTS_SHOWN) : all;
   const rows = list.length + (list.length < all.length ? 1 : 0);
   // The rows there were last time are held while the projects load, or what stands under them jumps.
   const [known] = useState(lastProjectRows);

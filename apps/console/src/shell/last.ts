@@ -1,3 +1,4 @@
+import { viewingAs } from "~/auth/view-as";
 import { readStoredJson, writeStored } from "~/storage";
 
 export const LAST_PLACE_KEY = "kaeso:last";
@@ -18,7 +19,7 @@ export function readLast(): LastPlace | null {
 
 export function writeLast(place: LastPlace): void {
   writeStored(LAST_PLACE_KEY, JSON.stringify(place));
-  if (place.project)
+  if (place.project && !viewingAs())
     writeStored(RECENT_PROJECTS_KEY, JSON.stringify([place.project, ...readRecentProjects().filter((id) => id !== place.project)].slice(0, RECENT_PROJECTS)));
 }
 

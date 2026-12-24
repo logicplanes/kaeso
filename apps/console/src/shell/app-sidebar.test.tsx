@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   ALL_PROJECT_RIGHTS,
   ORG,
@@ -217,6 +217,44 @@ describe("the sidebar in an organization", () => {
     const shown = within(group).getAllByRole("link", { name: /^Team/ });
     expect(shown.map((p) => p.textContent)).toEqual(["TTeam 8900", "TTeam 9500", "TTeam 8800", "TTeam 8801", "TTeam 8802"]);
     expect(window.localStorage.getItem("kaeso:sidebar-projects")).toBe("6");
+  });
+
+  it.each([
+    [20, 20, false],
+    [21, 5, true],
+  ])("of %i projects lists %i", async (all, shown, link) => {
+    signedIn({ projects: Array.from({ length: all }, (_, i) => project({ id: `proj_${i}`, name: `Team ${i}` })) });
+    await renderApp(`/orgs/${ORG}`);
+    const group = await projectsGroup();
+    await within(group).findByRole("link", { name: "Team 0" });
+    expect(within(group).getAllByRole("link", { name: /^Team/ })).toHaveLength(shown);
+    expect(within(group).queryByRole("link", { name: /^All/ }) !== null).toBe(link);
+  });
+
+  it("lists projects by name in a preview, and remembers none it opens", async () => {
+    signedIn({ projects: Array.from({ length: 30 }, (_, i) => project({ id: `proj_${i}`, name: `Team ${i}` })) });
+    writeLast({ org: ORG, project: "proj_17" });
+    setViewAs({
+      org: ORG,
+      kind: "role",
+      id: "role_1",
+      name: "Reader",
+      role: { id: "role_1", kind: "custom", name: "Reader" },
+      rights: ["org.view", "projects.view.all"],
+      everyProject: ["project.view"],
+      projects: new Map(),
+    });
+    onTestFinished(() => setViewAs(null));
+    writeLast({ org: ORG, project: "proj_9" });
+    await renderApp(`/orgs/${ORG}`);
+    const group = await projectsGroup();
+    await within(group).findByRole("link", { name: "Team 0" });
+    expect(
+      within(group)
+        .getAllByRole("link", { name: /^Team/ })
+        .map((a) => a.textContent),
+    ).toEqual(["TTeam 0", "TTeam 1", "TTeam 2", "TTeam 3", "TTeam 4"]);
+    expect(window.localStorage.getItem("kaeso:recent-projects")).toBe('["proj_17"]');
   });
 
   it("holds the rows the projects took last time while they load, so nothing below them moves", async () => {

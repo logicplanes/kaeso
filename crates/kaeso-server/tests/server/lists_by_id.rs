@@ -447,6 +447,24 @@ async fn keys_are_found_by_a_part_of_their_name_or_of_what_they_show() {
     assert_eq!(ids(&search("%_").await), sorted([id(1)]));
     assert_eq!(ids(&search("no such key").await), sorted([]));
     let (start, end) = keys[2].1.split_once('…').unwrap();
+    // Every key starts with these, typed in part or whole.
+    for start in ["sk-k", "sk-kso", "SK-KSO-"] {
+        assert_eq!(
+            ids(&search(start).await),
+            sorted([id(0), id(1), id(2)]),
+            "{start}"
+        );
+    }
+    let elsewhere = common::create_project(&app, &owner.org_id, &owner.cookie, "Next door").await;
+    let path = format!("/orgs/{}/projects/{elsewhere}/keys", owner.org_id);
+    made(
+        &app,
+        &path,
+        json!({ "name": "checkout next door" }),
+        &owner.cookie,
+    )
+    .await;
+    assert_eq!(ids(&search("checkout").await), sorted([id(0)]));
     for shown in [start, end, keys[2].1.as_str()] {
         assert!(ids(&search(shown).await).contains(id(2)), "{shown}");
     }
