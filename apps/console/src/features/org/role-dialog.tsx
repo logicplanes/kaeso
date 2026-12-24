@@ -6,6 +6,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgGiver } from "~/auth/givers";
 import { everyProjectRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { rightsGroups, useCatalogue, type Scope } from "~/kaeso/catalogue";
 import { rolesOfScope, useRoles } from "~/kaeso/roles";
@@ -45,6 +46,7 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
   const session = useSession();
   const [role, setRole] = useState(draft);
   const [start, setStart] = useState("none");
+  const unsaved = useEdited(role);
   const name = role.name.trim();
   const taken = (roles ?? []).some((r) => r.scope === role.scope && r.name.toLowerCase() === name.toLowerCase());
   const held = giver.isOwner ? undefined : giver.held;
@@ -180,6 +182,7 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
   return (
     <StepDialog
       open
+      unsaved={unsaved}
       onOpenChange={(o) => !o && onClose()}
       size="lg"
       title={t("org.roles.create", "Create role")}

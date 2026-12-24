@@ -44,8 +44,6 @@ const shortTime = (v: string) =>
   dateFormatter({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...inZone() }, locale())(v);
 const FILTER_FIELD = "min-w-0 flex-1 basis-140 sm:w-160 sm:flex-none sm:basis-auto";
 const TIME_MAX = 176;
-const PHONE_TIME_MIN = 88;
-const PHONE_TIME_MAX = 128;
 // The first column keeps the 20px gutter on its start instead of a cell's 12px.
 const FIRST_COLUMN_GUTTER = 8;
 const ACTION_MIN = 152;
@@ -60,24 +58,20 @@ function compactTime(v: string): string {
 }
 // Sized by every label and time the columns can show, not by the rows loaded so far: the columns keep their widths while the
 // first page arrives and when Load more brings longer ones.
-const widths = new Map<Locale, { action: number; time: number; phoneTime: number }>();
-function columnWidths(lang: Locale): { action: number; time: number; phoneTime: number } {
+const widths = new Map<Locale, { action: number; time: number }>();
+function columnWidths(lang: Locale): { action: number; time: number } {
   let known = widths.get(lang);
   if (!known) {
     known = {
       action: cellWidth(new Set(auditActionLabels()), { min: ACTION_MIN, max: ACTION_MAX }),
       time: cellWidth(new Set(widestTimes().map(eventTime)), { min: 0, max: TIME_MAX - FIRST_COLUMN_GUTTER, tabular: true }) + FIRST_COLUMN_GUTTER,
-      phoneTime: Math.max(
-        PHONE_TIME_MIN,
-        cellWidth(new Set(widestTimes().map(compactTime)), { min: 0, max: PHONE_TIME_MAX - FIRST_COLUMN_GUTTER, tabular: true }) + FIRST_COLUMN_GUTTER,
-      ),
     };
     widths.set(lang, known);
   }
   return known;
 }
 
-// An hour today, and a day in every month of this year and the last: the widest compact times a row can show.
+// An hour today, and a day in every month of this year and the last: the widest times a row can show.
 function widestTimes(): string[] {
   const now = new Date();
   const today = new Date(now);
@@ -144,36 +138,58 @@ export function AuditLog({
   const lang = locale();
   const phone = usePhone();
   const columns = useMemo(() => {
-    const { action: actionWidth, time: timeWidth, phoneTime: phoneTimeWidth } = columnWidths(lang);
+    const timeHeader = t("kaeso.audit.timeIn", "Time ({zone})", { zone: zoneName(new Date()) });
+    // No room for columns on a phone: who acted, what they did, and under it when and to what.
+    if (phone)
+      return [
+        col.custom(
+          { id: "action", header: `${t("kaeso.audit.action", "Action")} · ${timeHeader}`, size: ACTION_MIN, priority: 1, grow: true },
+          (r: AuditEventView) => r.action,
+          (v: string, r) => (
+            <span className="flex min-w-0 items-center gap-8">
+              <ActorPicture actor={r.actor} partyLabel={partyLabel} />
+              <span className="flex min-w-0 flex-col">
+                <Text truncate>{auditActionLabel(v)}</Text>
+                <span className="flex min-w-0 gap-6">
+                  <Text variant="small" tone="secondary" tabular className="shrink-0">
+                    <time dateTime={r.at}>{compactTime(r.at)}</time>
+                  </Text>
+                  {!about && r.target_id && (
+                    <>
+                      <Text variant="small" tone="secondary" aria-hidden>
+                        ·
+                      </Text>
+                      <TargetCell kind={r.target_kind} id={r.target_id} name={nameOf} bare small />
+                    </>
+                  )}
+                </span>
+              </span>
+            </span>
+          ),
+        ),
+      ].map((c) => ({ ...c, enableSorting: false }));
+    const { action: actionWidth, time: timeWidth } = columnWidths(lang);
     return [
       col.custom(
         {
           id: "time",
-          header: phone ? zoneName(new Date()) : t("kaeso.audit.timeIn", "Time ({zone})", { zone: zoneName(new Date()) }),
-          size: phone ? phoneTimeWidth : timeWidth,
+          header: timeHeader,
+          size: timeWidth,
           priority: 1,
         },
         (r: AuditEventView) => r.at,
         (v: string) => (
           <Text tabular>
-            <time dateTime={v}>{phone ? compactTime(v) : eventTime(v)}</time>
+            <time dateTime={v}>{eventTime(v)}</time>
           </Text>
         ),
       ),
       col.custom(
-        { id: "actor", header: t("kaeso.audit.actor", "Actor"), size: phone ? 64 : 168, priority: 1 },
+        { id: "actor", header: t("kaeso.audit.actor", "Actor"), size: 168, priority: 1 },
         (r: AuditEventView) => r.actor,
         (v: ActorView) => {
-          if (v.agent) return <AgentActor agent={v.agent} label={partyLabel({ kind: "user", id: v.id })} phone={phone} />;
+          if (v.agent) return <AgentActor agent={v.agent} label={partyLabel({ kind: "user", id: v.id })} />;
           const label = partyLabel(v);
-          if (phone)
-            return (
-              <Tooltip content={partyText(label)}>
-                <span className="flex">
-                  <Avatar name={partyText(label)} src={label.avatarUrl} size={20} />
-                </span>
-              </Tooltip>
-            );
           return (
             <span className="flex min-w-0 items-center gap-8">
               {v.kind === "user" && <Avatar name={label.name} src={label.avatarUrl} size={20} decorative />}
@@ -183,7 +199,7 @@ export function AuditLog({
         },
       ),
       col.custom(
-        { id: "action", header: t("kaeso.audit.action", "Action"), size: phone ? ACTION_MIN : actionWidth, priority: 1, grow: phone },
+        { id: "action", header: t("kaeso.audit.action", "Action"), size: actionWidth, priority: 1 },
         (r: AuditEventView) => r.action,
         (v: string) => <Text truncate>{auditActionLabel(v)}</Text>,
       ),
@@ -191,7 +207,7 @@ export function AuditLog({
         ? []
         : [
             col.custom(
-              { id: "target", header: t("kaeso.audit.target", "Target"), size: 152, minWidth: 104, priority: phone ? 2 : 1, grow: !phone },
+              { id: "target", header: t("kaeso.audit.target", "Target"), size: 152, minWidth: 104, priority: 1, grow: true },
               (r: AuditEventView) => r.target_id ?? "",
               (_v, r) => <TargetCell kind={r.target_kind} id={r.target_id} href={targetHref} name={nameOf} bare />,
             ),
@@ -278,6 +294,7 @@ export function AuditLog({
         aria-label={t("kaeso.audit.title", "Audit log")}
         data={rows}
         columns={columns}
+        density={phone ? "comfortable" : "default"}
         getRowId={(r) => r.id}
         loading={log.isPending}
         error={log.isError && rows.length === 0 ? t("kaeso.audit.loadFailed", "The audit log couldn't load") : undefined}
@@ -347,14 +364,27 @@ function actorText(actor: ActorView, partyLabel: (p: PartyRef) => PartyLabel): s
   return viaAgent(partyText(partyLabel({ kind: "user", id: actor.id })), agentName(actor.agent));
 }
 
-function AgentActor({ agent, label, phone }: { agent: NonNullable<ActorView["agent"]>; label: PartyLabel; phone: boolean }) {
+function AgentActor({ agent, label }: { agent: NonNullable<ActorView["agent"]>; label: PartyLabel }) {
   const shown = agentName(agent);
-  const text = viaAgent(partyText(label), shown);
   return (
-    <Tooltip content={text}>
+    <Tooltip content={viaAgent(partyText(label), shown)}>
       <span className="flex min-w-0 items-center gap-8">
         <Avatar name={label.name} src={label.avatarUrl} agent={shown} size={20} />
-        {!phone && <span className="truncate">{partyText(label)}</span>}
+        <span className="truncate">{partyText(label)}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+// A picture that names who acted, for a row without a column for them.
+function ActorPicture({ actor, partyLabel }: { actor: ActorView; partyLabel: (p: PartyRef) => PartyLabel }) {
+  const agent = actor.agent && agentName(actor.agent);
+  const label = partyLabel(agent ? { kind: "user", id: actor.id } : actor);
+  const text = partyText(label);
+  return (
+    <Tooltip content={agent ? viaAgent(text, agent) : text}>
+      <span className="flex shrink-0">
+        <Avatar name={agent ? label.name : text} src={label.avatarUrl} {...(agent ? { agent } : {})} size={20} />
       </span>
     </Tooltip>
   );
@@ -366,18 +396,22 @@ function TargetCell({
   href,
   name,
   bare,
+  small,
 }: {
   kind?: string | null | undefined;
   id?: string | null | undefined;
   href?: ((kind: string, id: string) => string | undefined) | undefined;
   name?: ((kind: string, id: string) => string | undefined) | undefined;
   bare?: boolean | undefined;
+  small?: boolean | undefined;
 }) {
   if (!kind || !id) return <Text tone="tertiary">{t("common.none", "None")}</Text>;
   const to = href?.(kind, id);
   const named = name?.(kind, id);
   const label = named ? (
-    <Text truncate>{named}</Text>
+    <Text truncate {...(small ? { variant: "small", tone: "secondary" } : {})}>
+      {named}
+    </Text>
   ) : (
     <Text mono variant="small" tone="secondary" truncate>
       {id}

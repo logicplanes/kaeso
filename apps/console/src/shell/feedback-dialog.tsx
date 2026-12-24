@@ -63,10 +63,12 @@ export function feedbackBody(
   };
 }
 
+// Closed by a slip or on purpose, the dialog keeps what was written until it is sent.
 export default function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [message, setMessage] = useState("");
   return (
     <DialogScope open={open}>
-      <FeedbackForm open={open} onClose={onClose} />
+      <FeedbackForm open={open} onClose={onClose} message={message} setMessage={setMessage} />
     </DialogScope>
   );
 }
@@ -91,16 +93,16 @@ function unavailable(info: FeedbackInfo, host: string): string | null {
   return null;
 }
 
-function FeedbackForm({ open, onClose }: { open: boolean; onClose: () => void }) {
+function FeedbackForm({ open, onClose, message, setMessage }: { open: boolean; onClose: () => void; message: string; setMessage: (message: string) => void }) {
   const info = useQuery({ ...feedbackInfoQuery, refetchOnMount: "always", staleTime: 0 });
   const page = useRouterState({ select: (s) => routePattern(s.matches.at(-1)?.fullPath) });
   const [kind, setKind] = useState<Kind>("problem");
-  const [message, setMessage] = useState("");
   const [reply, setReply] = useState(false);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
   const send = useMutation<components["schemas"]["FeedbackSent"], ApiError, Feedback>({
     mutationFn: async (body) => data(await api.POST("/platform/v1/me/feedback", { body })),
+    onSuccess: () => setMessage(""),
   });
   // A busy dialog ignores Escape, Cancel and the close button, so a send underway can't be closed away.
   const dismiss = (open: boolean) => !open && onClose();

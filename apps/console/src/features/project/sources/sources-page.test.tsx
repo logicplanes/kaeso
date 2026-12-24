@@ -163,6 +163,13 @@ describe("SourcesPage", () => {
     await waitFor(() => expect(within(result).getByRole("status")).toHaveTextContent("Connected"));
     expect(within(result).getByRole("status")).toHaveTextContent("2 requests and 1 tool call so far");
     await waitFor(() => expect(requests("GET", SOURCES).length).toBeGreaterThan(listed));
+    await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Did you copy the key?" });
+    expect(result).toHaveTextContent(KEY);
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    // The setup holds the key, so copying it is enough.
+    await user.click(within(result).getByRole("button", { name: "Copy code" }));
     await user.click(within(result).getByRole("button", { name: "Finish" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });

@@ -3,7 +3,6 @@ import { flushSync } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ModelPicker } from "@logicplanes/kaeso-ui/playground";
 import {
-  AlertDialog,
   Button,
   Checkbox,
   DialogScope,
@@ -32,6 +31,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useProjectMember, useSession } from "~/auth/session";
 import { catalogueModelOption, keepChosen } from "./model-options";
 import { useModelPickerProviders } from "./providers";
+import { useEdited, useShownOnce } from "./unsaved";
 import { t } from "~/i18n";
 import { ExpiryPicker, defaultExpiry, expiryRequest, type Expiry } from "./expiry-picker";
 import { useOrgCurrency } from "./org-money";
@@ -94,6 +94,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
   const access: Access | null = inference && platform ? "both" : inference ? "inference" : platform ? "platform" : null;
   const [models, setModels] = useState<string[]>([]);
   const [limits, setLimits] = useState<LimitDraft[]>([]);
+  const unsaved = useEdited([name, picked, date, inference, platform, tools, models, limits]);
   const lastLimit = useRef<HTMLElement>(null);
   const [created, setCreated] = useState<{ key: CreatedKey_KeyView; models: string[] } | null>(null);
   const reveal = useKeyReveal(org, project, created, onClose);
@@ -208,6 +209,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
       <StepDialog
         open={open}
         onOpenChange={(o) => !o && (created ? reveal.done() : onClose())}
+        unsaved={unsaved}
         result={reveal.result}
         title={t("kaeso.createKey.title", "Create key")}
         submitLabel={t("kaeso.createKey.title", "Create key")}
@@ -393,19 +395,20 @@ export function useKeyReveal(
   onDone: () => void,
   heading?: { title: string; description: string },
 ) {
-  const [copied, setCopied] = useState(false);
+  const once = useShownOnce(!!created, onDone, {
+    title: t("kaeso.createKey.copied", "Did you copy the key?"),
+    description: t("kaeso.createKey.copiedHint", "It can't be shown again; without it, you'll need a new key."),
+  });
   const modelApi = useModelApiOrigin();
   const catalogue = useQuery(catalogueQuery(org, project));
   const models = created?.models ?? [];
   const model = catalogue.data?.find((m) => !models.length || models.includes(m.id))?.model_id;
-  const [confirm, setConfirm] = useState(false);
-  const done = () => (copied ? onDone() : setConfirm(true));
   const result: StepDialogResult | undefined = created
     ? {
         size: "lg",
         title: heading?.title ?? t("kaeso.createKey.created", "Key created"),
         description: heading?.description ?? t("kaeso.createKey.createdHint", "Copy the key now: it's shown once, and Kaeso keeps only a hash of it."),
-        footer: <Button onClick={done}>{t("common.finish", "Finish")}</Button>,
+        footer: <Button onClick={once.done}>{t("common.finish", "Finish")}</Button>,
         content: (
           <SecretReveal
             secret={created.key.secret}
@@ -413,25 +416,14 @@ export function useKeyReveal(
             baseUrl={modelApi}
             {...(model ? { model } : {})}
             {...(created.key.access === "platform" ? { snippets: platformSnippets(org, project, created.key.secret) } : {})}
-            onCopied={() => setCopied(true)}
+            onCopied={once.onCopied}
           />
         ),
       }
     : undefined;
   return {
     result,
-    done,
-    confirm: (
-      <AlertDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        tone="warning"
-        title={t("kaeso.createKey.copied", "Did you copy the key?")}
-        description={t("kaeso.createKey.copiedHint", "It can't be shown again; without it, you'll need a new key.")}
-        confirmLabel={t("kaeso.createKey.closeWithoutCopying", "Close without copying")}
-        cancelLabel={t("kaeso.createKey.goBack", "Go back")}
-        onConfirm={onDone}
-      />
-    ),
+    done: once.done,
+    confirm: once.confirm,
   };
 }

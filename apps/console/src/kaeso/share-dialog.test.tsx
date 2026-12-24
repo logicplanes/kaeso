@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ALL_ORG_RIGHTS, ORG, USER, signedIn, withRights } from "~/test/fixtures";
 import { hoverReason } from "~/test/fixtures/org";
@@ -121,6 +121,17 @@ describe("sharing a page as a read-only link", () => {
         audience: "anyone",
       },
     ]);
+    // Copying nothing, as after a refused clipboard, doesn't count.
+    window.getSelection()?.removeAllRanges();
+    fireEvent.copy(screen.getByText(URL));
+    await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Did you copy the link?" });
+    expect(screen.getByText(URL)).toBeInTheDocument();
+    await user.click(within(question).getByRole("button", { name: "Go back" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("offers members only and the organization's longest expiry when that's all it allows", async () => {

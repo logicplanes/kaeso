@@ -30,6 +30,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { everyProjectRights, useOrgRights, useSession } from "~/auth/session";
 import { useViewAs, viewAsRole } from "~/auth/view-as";
 import { t } from "~/i18n";
+import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { rightNames, rightsGroups, useCatalogue, type Catalogue } from "~/kaeso/catalogue";
 import { roleSize, useRoles, type Giver } from "~/kaeso/roles";
@@ -159,10 +160,12 @@ function RoleBody({
         )
       : undefined);
   const owner = role.scope === "org" && role.id === "owner";
+  const unsaved = useUnsaved(changed, "role");
   const saveReason = !editing.name.trim() ? t("org.role.nameIt", "Name the role") : undefined;
 
   return (
     <div className="flex flex-col gap-32">
+      {unsaved.confirm}
       <KeyValue
         items={[
           { label: t("org.role.type", "Type"), value: custom ? t("org.roles.custom", "Custom") : t("org.role.builtInType", "Built-in") },
@@ -277,9 +280,18 @@ function RoleBody({
         createPortal(
           <>
             {role.scope === "org" && !previewing && (
-              <Button onClick={() => void startViewAs(viewAsRole(org, role))}>{t("org.role.viewAs", "View as role")}</Button>
+              <Button
+                onClick={() =>
+                  unsaved.ask(() => {
+                    setDraft(null);
+                    void startViewAs(viewAsRole(org, role));
+                  })
+                }
+              >
+                {t("org.role.viewAs", "View as role")}
+              </Button>
             )}
-            {rights.has("roles.manage") && <Button onClick={() => onDuplicate(role)}>{t("org.role.duplicate", "Duplicate")}</Button>}
+            {rights.has("roles.manage") && <Button onClick={() => unsaved.ask(() => onDuplicate(role))}>{t("org.role.duplicate", "Duplicate")}</Button>}
             {custom && !reason && (
               <>
                 <Button disabled={!changed} onClick={() => setDraft(null)}>
@@ -306,7 +318,7 @@ function RoleBody({
         <SaveRoleDialog org={org} role={role} draft={editing} onSaved={() => setDraft(null)} open={confirming} onOpenChange={setConfirming} />
       </DialogScope>
       <DialogScope open={deleting}>
-        <DeleteRoleDialog org={org} role={role} onDeleted={onClose} open={deleting} onOpenChange={setDeleting} />
+        <DeleteRoleDialog org={org} role={role} onDeleted={() => leaveUnsaved(onClose)} open={deleting} onOpenChange={setDeleting} />
       </DialogScope>
     </div>
   );
