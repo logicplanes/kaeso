@@ -27,6 +27,7 @@ use crate::services::log_parts;
 use crate::state::AppState;
 
 const WRITE_RETRY_WAIT: Duration = Duration::from_secs(2);
+const FULL_WARNED_EVERY: Duration = Duration::from_secs(60);
 // ClickHouse's client sets no timeouts of its own, so a stalled server would hold the writer, and
 // the batch it took, until the gateway restarts.
 const WRITE_DEADLINE: Duration = Duration::from_secs(60);
@@ -842,7 +843,18 @@ pub fn spawn_writer(state: AppState, draining: CancellationToken, stop: Cancella
         return;
     }
     tokio::spawn(async move {
+        let (mut dropped, mut warned) = (0, None::<tokio::time::Instant>);
         loop {
+            let lost = state.logs.dropped() - dropped;
+            if lost > 0 && warned.is_none_or(|at| at.elapsed() >= FULL_WARNED_EVERY) {
+                warned = Some(tokio::time::Instant::now());
+                tracing::warn!(
+                    rows = lost,
+                    buffer_bytes = state.config.logs.buffer_size.0,
+                    "the request log buffer is full; its oldest rows were dropped"
+                );
+                dropped += lost;
+            }
             let every = if draining.is_cancelled() {
                 crate::serve::SHUTDOWN_FLUSH_INTERVAL.min(state.config.logs.flush_interval)
             } else {
