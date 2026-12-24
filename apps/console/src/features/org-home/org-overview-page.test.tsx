@@ -440,7 +440,7 @@ describe("the organization overview", () => {
   it("names the two projects that cost most and adds up the rest", async () => {
     signedIn({ projects: fourProjects });
     on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => ({
-      data: query.get("group_by") === "project" ? [990, 5, 3, 2].map((cost, i) => usageRow(fourProjects[i]!.id, { cost: String(cost) })) : [],
+      data: query.get("group_by") === "project" ? fourProjects.map((p, i) => usageRow(p.id, { cost: String([990, 5, 3, 2][i]) })) : [],
     }));
     on("GET", "orgs/:org/usage/timeline", { data: [] });
     on("GET", "orgs/:org/projects/:project/usage", { data: [] });
