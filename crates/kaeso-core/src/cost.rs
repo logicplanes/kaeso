@@ -201,7 +201,23 @@ pub fn prices_for_prompt(prices: &Fields, prompt_tokens: u64) -> Cow<'_, Fields>
     let Some(tier) = tier else {
         return Cow::Borrowed(prices);
     };
+    // Tiers name no audio price. Audio that costs what text does follows it into the tier: OpenAI
+    // bills the entire request at its long-context rates
+    // (https://developers.openai.com/api/docs/models/gpt-6.3-astra).
+    let along = |audio: Option<Decimal>, text: Option<Decimal>, tier: Option<Decimal>| {
+        if audio == text { tier.or(audio) } else { audio }
+    };
     Cow::Owned(Fields {
+        input_audio_price: along(
+            prices.input_audio_price,
+            prices.input_price,
+            tier.input_price,
+        ),
+        cache_read_audio_price: along(
+            prices.cache_read_audio_price,
+            prices.cache_read_price,
+            tier.cache_read_price,
+        ),
         input_price: tier.input_price.or(prices.input_price),
         output_price: tier.output_price.or(prices.output_price),
         cache_read_price: tier.cache_read_price.or(prices.cache_read_price),
@@ -2178,6 +2194,38 @@ mod tests {
         }
         usage.cache_read_audio_tokens = Some(0);
         assert!(is_priced(&usage, Some(&unnamed), None));
+    }
+
+    #[test]
+    fn audio_that_costs_what_text_does_pays_the_long_prompts_price_too() {
+        let astra = Fields {
+            input_price: Some(dec!(8)),
+            cache_read_price: Some(dec!(0.4)),
+            input_audio_price: Some(dec!(8)),
+            cache_read_audio_price: Some(dec!(0.4)),
+            price_tiers: Some(vec![crate::catalogue::PriceTier {
+                context_above: 272_000,
+                input_price: Some(dec!(16)),
+                cache_read_price: Some(dec!(0.8)),
+                ..crate::catalogue::PriceTier::default()
+            }]),
+            ..Fields::default()
+        };
+        let mut usage = Usage::new(500_000, 0);
+        usage.input_audio_tokens = Some(500_000);
+        usage.cache_read_tokens = 500_000;
+        usage.cache_read_audio_tokens = Some(500_000);
+        assert_eq!(cost(&usage, &astra), dec!(8.4));
+        let apart = Fields {
+            input_audio_price: Some(dec!(10)),
+            cache_read_audio_price: Some(dec!(1)),
+            ..astra
+        };
+        assert_eq!(
+            cost(&usage, &apart),
+            dec!(5.5),
+            "an audio price of its own stays"
+        );
     }
 
     #[test]
