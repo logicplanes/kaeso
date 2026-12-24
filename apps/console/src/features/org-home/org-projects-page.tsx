@@ -76,8 +76,8 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
   const trends = useQueries({
     queries: list.slice(0, TRENDS).map((p) => ({ ...orgUsageQuery(org, trendFrom, today, "day", p.id), enabled: seesUsage && !phone, retry: false })),
   });
+  const showsFigures = seesUsage && (!phone || seesCost);
   const figures = (id: string, name: string, i: number) => {
-    if (!seesUsage || (phone && !seesCost)) return undefined;
     const days = trends[i]?.data;
     const row = usage.data?.find((r) => r.key === id);
     return (
@@ -210,10 +210,10 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
               subtitle: requests(p.id),
               leading: <ProjectPicture org={org} project={p} />,
               meta:
-                p.archived_at || (seesUsage && (!phone || seesCost)) ? (
+                p.archived_at || showsFigures ? (
                   <>
                     {p.archived_at && <Badge>{t("common.archived", "Archived")}</Badge>}
-                    {figures(p.id, p.name, i)}
+                    {showsFigures && figures(p.id, p.name, i)}
                   </>
                 ) : undefined,
               date: (

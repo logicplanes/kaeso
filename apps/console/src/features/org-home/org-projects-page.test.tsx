@@ -73,6 +73,22 @@ describe("organization projects", () => {
     expect(within(await list()).getByText("+3 unknown")).toBeInTheDocument();
   });
 
+  it("shows no figures on a phone to someone who can't see costs", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn({ projects: [project()] });
+    withRights(ALL_ORG_RIGHTS.filter((r) => r !== "costs.org.view"));
+    on("GET", "orgs/:org/usage", { data: [usageRow(PROJECT, { requests: 40, cost: "12.5" })] });
+    await renderApp(PATH);
+    expect(await within(await list()).findByText("Checkout assistant")).toBeInTheDocument();
+    expect(within(await list()).queryByText("$12.50")).not.toBeInTheDocument();
+  });
+
   it("keeps the cost on a phone, where the trend has no room", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",

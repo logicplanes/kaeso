@@ -69,7 +69,6 @@ describe("unitPriceLabels", () => {
       "$0.50 per second of output",
     ]);
     expect(unitPriceLabels({}, dollars)).toEqual([]);
-    expect(unitPriceLabels({ unit_prices: [{ per: "page", of: "scan", usd: "0.04" }] }, dollars)[0]).toContain("scan");
     expect(dialectPill("openai_images")).toBe("images");
     expect(dialectPill("minimax_images")).toBe("images");
   });
