@@ -19,3 +19,6 @@ Once the gateway is ready, print the one-time setup link and open it:
   kubectl --namespace {{ .Release.Namespace }} exec deployment/{{ include "kaeso.fullname" . }}-gateway -- kaeso-instance setup-link
 
 Kaeso answers at {{ .Values.publicUrl }}.
+{{- if include "kaeso.apiHost" . }}
+Apps reach the model API at {{ .Values.apiUrl }}{{ if ne (toString .Values.publicUrlServesApi) "false" }}, and still at the address above{{ end }}.
+{{- end }}

@@ -43,4 +43,36 @@ spec:
       backendRefs:
         - name: {{ $fullname }}-console
           port: 3000
+{{- with include "kaeso.apiHost" . }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $fullname }}-api
+  labels:
+    {{- include "kaeso.labels" $ | nindent 4 }}
+  {{- with $.Values.httpRoute.api.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    {{- toYaml (default $.Values.httpRoute.parentRefs $.Values.httpRoute.api.parentRefs) | nindent 4 }}
+  hostnames:
+    - {{ . | quote }}
+  rules:
+    - matches:
+        {{- range include "kaeso.modelApiPaths" $ | fromJsonArray }}
+        - path:
+            type: PathPrefix
+            value: {{ . }}
+        {{- end }}
+      backendRefs:
+        - name: {{ $fullname }}-gateway
+          port: 8080
+      {{- with $.Values.httpRoute.timeouts }}
+      timeouts:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
 {{- end }}

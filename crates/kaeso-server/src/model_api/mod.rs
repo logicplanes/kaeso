@@ -27,7 +27,7 @@ pub mod videos;
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Extension, OriginalUri, Request, State};
-use axum::http::{HeaderMap, Method, StatusCode};
+use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::Response;
 use axum::routing::{get, post};
 use kaeso_codecs::dispatch;
@@ -292,7 +292,7 @@ fn header_dialect(headers: &HeaderMap) -> DialectId {
 }
 
 // The headers as the app's format is chosen from them, with a `?key=` counted as `x-goog-api-key`.
-fn lifted(headers: &HeaderMap, uri: &axum::http::Uri) -> HeaderMap {
+fn lifted(headers: &HeaderMap, uri: &Uri) -> HeaderMap {
     let mut headers = headers.clone();
     gemini::lift_query(uri, &mut headers);
     headers
@@ -309,6 +309,46 @@ async fn not_found(headers: HeaderMap, OriginalUri(uri): OriginalUri, _body: Bod
             ErrorKind::NotFound,
             404,
             format!("Kaeso does not serve `{}`.", uri.path()),
+        ),
+        &Served::default(),
+    )
+}
+
+// The format an app that calls `uri` reads errors in: its endpoint's, and on the paths several
+// APIs share the one its headers name.
+fn called_dialect(uri: &Uri, headers: &HeaderMap) -> DialectId {
+    let path = uri.path();
+    if gemini::is_gemini_path(path) {
+        return DialectId::Gemini;
+    }
+    let Some(rest) = path.strip_prefix("/v1/") else {
+        return match path {
+            "/v1" => header_dialect(&lifted(headers, uri)),
+            "/v2/rerank" => DialectId::CohereRerank,
+            _ => DialectId::ElevenLabs,
+        };
+    };
+    match rest.split('/').next().unwrap_or_default() {
+        "messages" => DialectId::AnthropicMessages,
+        "systemone" => DialectId::SystemOne,
+        "rerank" => DialectId::CohereRerank,
+        "text-to-speech" | "text-to-dialogue" | "sound-generation" | "music" | "voice-changer"
+        | "speech-to-text" | "voices" | "flows" => DialectId::ElevenLabs,
+        "decisions" if gemini::speaks_gemini(&lifted(headers, uri)) => DialectId::Gemini,
+        "chat" | "responses" | "embeddings" | "files" | "batches" | "decisions" | "images"
+        | "realtime" | "audio" | "videos" | "feedback" => DialectId::OpenAiChat,
+        _ => header_dialect(&lifted(headers, uri)),
+    }
+}
+
+/// The refusal of a model API call at an address that no longer serves it.
+pub(crate) fn not_at_this_address(uri: &Uri, headers: &HeaderMap, api_origin: &str) -> Response {
+    respond(
+        called_dialect(uri, headers),
+        &error(
+            ErrorKind::InvalidRequest,
+            421,
+            format!("This address doesn't serve the model API; send requests to {api_origin}."),
         ),
         &Served::default(),
     )
