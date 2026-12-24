@@ -1,4 +1,4 @@
-import { Banner, Code } from "@logicplanes/kaeso-ui";
+import { Section, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { SettingToCheck } from "~/api/generated/types";
 import { t } from "~/i18n";
@@ -56,18 +56,21 @@ function advice({ problem, found, limit }: SettingToCheck): string {
 export function SettingsToCheck({ settings }: { settings: SettingToCheck[] }) {
   if (settings.length === 0) return null;
   return (
-    <Banner
-      tone="warning"
-      title={t("instance.check.title", "{count, plural, one {# setting to check} other {# settings to check}}", { count: settings.length })}
+    <Section
+      spacing="settings"
+      title={t("instance.check.title", "Settings to check")}
+      description={t("instance.check.hint", "Valid, but likely a mistake. They are set in the gateway's configuration.")}
     >
-      <ul className="flex flex-col gap-8">
+      <SettingsGroup>
         {settings.map((s) => (
-          <li key={`${s.setting} ${s.problem}`} className="flex flex-col items-start gap-2">
-            <Code>{s.setting}</Code>
-            <span>{advice(s)}</span>
-          </li>
+          <SettingsRow
+            key={`${s.setting} ${s.problem}`}
+            title={s.setting}
+            description={advice(s)}
+            control={<Status tone="warning">{t("instance.check.mark", "Check")}</Status>}
+          />
         ))}
-      </ul>
-    </Banner>
+      </SettingsGroup>
+    </Section>
   );
 }

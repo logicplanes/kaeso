@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { signedIn, whoAmI, user as account } from "~/test/fixtures";
 import { instanceSettings, system } from "~/test/fixtures/instance-account";
 import type { SettingProblem } from "~/api/generated/types";
@@ -66,8 +66,9 @@ describe("instance system page", () => {
       }),
     );
     await renderApp(PATH);
-    expect(await screen.findByText("8 settings to check")).toBeInTheDocument();
-    const said = screen.getAllByRole("listitem").map((item) => item.textContent);
+    const heading = await screen.findByRole("heading", { name: "Settings to check", level: 2 });
+    const section = within(heading.closest("section") ?? document.body);
+    expect(section.getAllByText("Check")).toHaveLength(8);
     for (const [setting, words] of [
       ["KAESO_TRUSTED_PROXIES", "Requests come through a proxy at 172.18.0.5 that this setting doesn't list"],
       ["KAESO_TRUSTED_PROXIES", "0.0.0.0/0 covers every address, so a caller can choose the address Kaeso sees"],
@@ -78,7 +79,8 @@ describe("instance system page", () => {
       ["KAESO_SMTP_TLS", "The SMTP password goes to smtp.example.com without encryption."],
       ["KAESO_MAIL_TRANSPORT", "Passwords are off, and sign-in links only go to the gateway's log"],
     ] as const) {
-      expect(said.filter((text) => text.startsWith(`${setting}${words}`))).toHaveLength(1);
+      const said = section.getByText((text) => text.startsWith(words));
+      expect(said.parentElement).toHaveTextContent(setting);
     }
   });
 
@@ -88,7 +90,7 @@ describe("instance system page", () => {
     on("GET", "instance/system", before);
     await renderApp(PATH);
     expect(await screen.findByText("Ready")).toBeInTheDocument();
-    expect(screen.queryByText(/to check$/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Settings to check")).not.toBeInTheDocument();
   });
 
   it("shows the model data from KPMR and how it stays current", async () => {
