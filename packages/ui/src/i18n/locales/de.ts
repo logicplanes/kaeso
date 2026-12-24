@@ -495,7 +495,7 @@ const de: Readonly<Record<string, string>> = {
   "slider.rangeStart": "Bereichsanfang: {value}",
   "statTile.better": "besser",
   "statTile.percent": "{value} %",
-  "statTile.points": "{value} %-Pkt.",
+  "statTile.points": "{value} Pkt.",
   "statTile.trend": "Verlauf",
   "statTile.trendPerDay": "{label} pro Tag",
   "statTile.worse": "schlechter",

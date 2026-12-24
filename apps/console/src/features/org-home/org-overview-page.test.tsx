@@ -1,5 +1,6 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { queryClient } from "~/query";
 import { atFixtureTime } from "~/test/clock";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, whoAmI, withRights } from "~/test/fixtures";
 import { credential, invite, member, OTHER_USER, usageRow } from "~/test/fixtures/org";
@@ -234,6 +235,10 @@ describe("the organization overview", () => {
     expect(await within(projects).findByRole("img", { name: "Checkout assistant: Requests per day" })).toBeInTheDocument();
     unmount();
 
+    const trends = () => requests("GET", "orgs/:org/projects/:project/usage").length;
+    const drawn = trends();
+    expect(drawn).toBeGreaterThan(0);
+    queryClient.clear();
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
@@ -246,6 +251,7 @@ describe("the organization overview", () => {
     const onPhone = await screen.findByRole("list", { name: "Projects" });
     await waitFor(() => expect(within(onPhone).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
     expect(within(onPhone).queryByRole("img", { name: /per day$/ })).not.toBeInTheDocument();
+    expect(trends()).toBe(drawn);
   });
 
   it("ranks the projects by the chosen metric over the chosen period, the one the figures count", async () => {
