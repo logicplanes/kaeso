@@ -1607,11 +1607,13 @@ expression: outcomes
   },
   "unknown-parts": {
     "background": false,
-    "completed_at": 1760000000,
+    "completed_at": null,
     "created_at": 1760000000,
     "error": null,
     "id": "dW5rbm93bi1wYXJ0cy1maXh0dXJl",
-    "incomplete_details": null,
+    "incomplete_details": {
+      "reason": "max_output_tokens"
+    },
     "instructions": null,
     "max_output_tokens": null,
     "max_tool_calls": null,
@@ -1630,7 +1632,7 @@ expression: outcomes
         ],
         "id": "msg_kaeso_dW5rbm93bi1wYXJ0cy1maXh0dXJl_0",
         "role": "assistant",
-        "status": "completed",
+        "status": "incomplete",
         "type": "message"
       }
     ],
@@ -1643,7 +1645,7 @@ expression: outcomes
     },
     "safety_identifier": null,
     "service_tier": "default",
-    "status": "completed",
+    "status": "incomplete",
     "store": false,
     "temperature": 1.0,
     "text": {

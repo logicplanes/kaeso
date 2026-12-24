@@ -62,6 +62,7 @@
   "selector.checking": "Checking…",
   "selector.demo": "Kaeso demo",
   "selector.openDemo": "Open the demo",
+  "selector.demoUnreachable": "Can’t reach the demo right now. Check your connection, then try again.",
   "selector.open": "Open",
   "selector.current": "Current",
   "selector.back": "Back",

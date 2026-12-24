@@ -2666,7 +2666,7 @@ expression: outcomes
     "model": "zai-org/GLM-5.3-Flash",
     "role": "assistant",
     "stop_details": null,
-    "stop_reason": "end_turn",
+    "stop_reason": "tool_use",
     "stop_sequence": null,
     "type": "message",
     "usage": {
@@ -4628,7 +4628,7 @@ expression: outcomes
     "model": "gemma-4-31B-it",
     "role": "assistant",
     "stop_details": null,
-    "stop_reason": "end_turn",
+    "stop_reason": "tool_use",
     "stop_sequence": null,
     "type": "message",
     "usage": {
@@ -5053,7 +5053,7 @@ expression: outcomes
     "model": "step-5-preview",
     "role": "assistant",
     "stop_details": null,
-    "stop_reason": "end_turn",
+    "stop_reason": "tool_use",
     "stop_sequence": null,
     "type": "message",
     "usage": {
@@ -6559,7 +6559,7 @@ expression: outcomes
     "model": "gpt-5.4-mini-2026-03-17",
     "role": "assistant",
     "stop_details": null,
-    "stop_reason": "end_turn",
+    "stop_reason": "refusal",
     "stop_sequence": null,
     "type": "message",
     "usage": {
@@ -6584,7 +6584,7 @@ expression: outcomes
     "model": "gpt-4o-2024-08-06",
     "role": "assistant",
     "stop_details": null,
-    "stop_reason": "end_turn",
+    "stop_reason": "refusal",
     "stop_sequence": null,
     "type": "message",
     "usage": {

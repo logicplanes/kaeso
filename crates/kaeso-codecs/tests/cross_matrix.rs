@@ -413,11 +413,12 @@ fn stream_meaning(events: &[StreamEvent]) -> Value {
     json!({"text": text, "refusal": refusal, "calls": calls, "error": error})
 }
 
-fn arguments_meaning(text: &str) -> Option<Value> {
+// Arguments cut off by the end of the reply reach a Gemini app as `{"input": <the text>}`.
+fn arguments_meaning(text: &str) -> Value {
     if text.trim().is_empty() {
-        return Some(json!({}));
+        return json!({});
     }
-    serde_json::from_str(text).ok()
+    serde_json::from_str(text).unwrap_or_else(|_| json!({"input": text}))
 }
 
 fn visible(meaning: &Value) -> String {

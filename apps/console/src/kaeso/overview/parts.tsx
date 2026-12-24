@@ -16,7 +16,7 @@ export const hourLabel = utcTimeFormat({ weekday: "short", day: "numeric", month
 
 /** The period as the request logs and the breakdown tabs read it from their address. */
 // Analytics counts by UTC day, and the request log reads days in the install's time zone unless told otherwise.
-export const logsRange = (o: Overview) => `from=${o.from}&to=${o.to}&utc=true`;
+export const logsRange = (days: { from: string; to: string }) => `from=${days.from}&to=${days.to}&utc=true`;
 export const tabRange = (o: Overview) => (o.period ? `period=${o.period}` : `from=${o.from}&to=${o.to}`);
 
 function series(o: Overview, id: MetricId): TimeSeries[] {

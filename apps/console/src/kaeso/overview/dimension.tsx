@@ -4,7 +4,7 @@ import { CellInset, DataTable, Dashboard, DashboardCell, Delta, Empty, ModelLabe
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
-import { previousPeriod } from "~/format/period";
+import { previousPeriod, shiftDay, utcDay } from "~/format/period";
 import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { ProjectPicture } from "~/kaeso/project-picture";
@@ -12,12 +12,15 @@ import { totalTokens } from "~/kaeso/tokens";
 import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
-import type { Overview } from "./data";
+import { useServiceAccounts, type Overview } from "./data";
 import { cacheHit, change, type Dimension, formatShare } from "./metrics";
 import { logsRange } from "./parts";
+import { serviceAccountName } from "~/features/project/keys/party";
 import { keyLogFilter } from "~/features/project/sources/names";
 
 const VALUE_MAX = 168;
+// How long the request log keeps a request unless told otherwise: older days have nothing to open.
+const LOG_DAYS = 90;
 const fit = (header: string, values: string[], min: number) => columnWidth(header, values, { min, max: VALUE_MAX });
 
 interface Entity {
@@ -141,7 +144,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       )
     : undefined;
 
-  const label = (e: Entity) => {
+  const label = (e: Pick<Entity, "key" | "name">) => {
     if (dim === "model") {
       const [provider = "", ...rest] = e.key.split("/");
       const model = rest.join("/");
@@ -171,7 +174,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   // The request log names a service account `sa:<id>` where usage says `service_account:<id>`,
   // and counts the same UTC days as the period.
-  const filter = (key: string) => {
+  const filter = (key: string, days: { from: string; to: string } = o) => {
     const [provider = "", ...model] = key.split("/");
     const params: Record<string, string> =
       dim === "model"
@@ -181,7 +184,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           : dim === "key"
             ? keyLogFilter(key)
             : { [dim]: key };
-    return `${new URLSearchParams(params).toString()}&${logsRange(o)}`;
+    return `${new URLSearchParams(params).toString()}&${logsRange(days)}`;
   };
   const open =
     dim === "project"
@@ -191,18 +194,35 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
         : undefined;
   const openFailed = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key)}&failed=true` }) : open;
 
-  const moved = entities.filter((e) => e.before !== undefined && e.delta !== 0);
-  const mover = (e: Entity): RankItem => ({
-    id: e.key,
-    label: label(e),
+  // What had requests before and has none now has no row in this period, though nothing changed more. Until this period's
+  // rows are in, or when they can't load, nobody knows what stopped.
+  const listed = new Set(rows.map((r) => r.key));
+  const stopped = now.data && !now.isPlaceholderData ? (prev.data ?? []).filter((r) => r.requests > 0 && !listed.has(r.key)) : [];
+  const active = new Set(rows.filter((r) => r.requests > 0).map((r) => r.key));
+  const beforeLogged = before.to > shiftDay(utcDay(new Date()), -LOG_DAYS);
+  const openMover = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key, active.has(key) ? o : before)}` }) : open;
+  // Named after the cut to the few that show: a name can cost a request of its own.
+  const moved = [
+    ...entities.filter((e) => e.before !== undefined && e.delta !== 0).map((e) => ({ row: e.row, before: e.before, delta: e.delta })),
+    ...stopped.map((row) => ({ row, before: row.requests, delta: -row.requests })),
+  ]
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+    .slice(0, TOP);
+  const accountOf = (key: string) => (dim === "member" && !o.project && !listed.has(key) && key.startsWith("service_account:") ? key.slice(16) : undefined);
+  const accounts = useServiceAccounts(o.org, moved.flatMap((e) => accountOf(e.row.key) ?? []).sort(), dim === "member" && !o.project);
+  const movedName = (row: UsageRow) => {
+    const found = accounts.data?.find((a) => a.account.id === accountOf(row.key));
+    return found ? serviceAccountName(found.account.name) : nameOf(row);
+  };
+  const mover = (e: (typeof moved)[number]): RankItem => ({
+    id: e.row.key,
+    label: label({ key: e.row.key, name: movedName(e.row) }),
     value: `${e.delta > 0 ? "+" : "−"}${formatNumber(Math.abs(e.delta))}`,
     secondary: e.before ? `${e.delta > 0 ? "↑" : "↓"}${formatPercent(Math.abs(e.delta) / e.before, 0)}` : t("kaeso.analytics.newInPeriod", "New"),
     share: Math.abs(e.delta),
+    opens: dim === "project" || active.has(e.row.key) || beforeLogged,
   });
-  const movers = [...moved]
-    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-    .slice(0, TOP)
-    .map(mover);
+  const movers = moved.map(mover);
   const ranked = (value: (e: Entity) => number, all: number, format: (e: Entity) => string): RankItem[] =>
     entities
       .filter((e) => value(e) > 0)
@@ -220,7 +240,10 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       secondary: t("kaeso.analytics.failedCount", "{errors} of {requests}", { errors: formatNumber(e.errors), requests: formatNumber(e.requests) }),
       share: e.errors / e.requests,
     }));
-  const loading = now.isPending || o.namesLoading;
+  // A project's member it doesn't list is looked up by id. Only the cards that show one wait for its name.
+  const unnamed = (row: UsageRow) => dim !== "member" || !o.project || nameOf(row).includes(row.key.split(":")[1] ?? "");
+  const loading = now.isPending || (o.namesLoading && rows.some(unnamed));
+  const moversLoading = prev.isPending || accounts.isLoading || (o.namesLoading && moved.some((e) => unnamed(e.row)));
 
   const cellProps = { busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
 
@@ -390,7 +413,8 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
             {...cellProps}
             title={t("kaeso.analytics.movers", "Changed the most, {compare}", { compare: o.compare })}
             items={movers}
-            loading={prev.isPending}
+            onOpen={openMover}
+            loading={moversLoading}
             failed={now.isError || prev.isError}
             onRetry={() => void (now.isError ? now : prev).refetch()}
             empty={t("kaeso.analytics.noneMoved", "Nothing changed")}
