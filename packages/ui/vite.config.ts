@@ -21,7 +21,6 @@ const entries: Record<string, string> = {
   "i18n-provider": resolve(src, "i18n/provider.tsx"),
   "i18n-locales": resolve(src, "i18n/locale-tags.ts"),
   drawings: resolve(src, "icons/drawings.ts"),
-  octicons: resolve(src, "icons/octicons.ts"),
 };
 // Each icon is an entry of its own, so a component's file brings only the icons it draws.
 for (const file of readdirSync(resolve(src, "icons/drawings"))) entries[`icons/${file.replace(/\.ts$/, "")}`] = resolve(src, "icons/drawings", file);

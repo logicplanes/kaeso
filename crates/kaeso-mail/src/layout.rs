@@ -1,4 +1,4 @@
-use maud::{DOCTYPE, Markup, PreEscaped, html};
+use maud::{DOCTYPE, Html, html};
 
 use std::borrow::Cow;
 
@@ -677,9 +677,9 @@ pub(crate) fn text(content: &Content, instance: &Instance) -> String {
 }
 
 pub(crate) fn html(subject: &str, content: &Content, instance: &Instance) -> String {
-    let page: Markup = html! {
+    let page: Html = html! {
         (DOCTYPE)
-        (PreEscaped(format!(r#"<html lang="{}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">"#, content.lang.tag())))
+        (as_is(format!(r#"<html lang="{}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">"#, content.lang.tag())))
         head {
             meta charset="utf-8";
             meta name="viewport" content="width=device-width, initial-scale=1";
@@ -688,18 +688,18 @@ pub(crate) fn html(subject: &str, content: &Content, instance: &Instance) -> Str
             meta name="color-scheme" content="light dark";
             meta name="supported-color-schemes" content="light dark";
             title { (subject) }
-            (PreEscaped(style::OUTLOOK_HEAD))
-            style { (PreEscaped(style::STYLESHEET)) }
+            (as_is(style::OUTLOOK_HEAD))
+            style { (as_is(style::STYLESHEET)) }
         }
         body.(class::BG) style=(style::CANVAS_STYLE) {
             div style=(style::PREHEADER) aria-hidden="true" {
                 (content.preview())
-                (PreEscaped(PREVIEW_FILL))
+                (as_is(PREVIEW_FILL))
             }
             div.(class::BG) role="article" aria-roledescription="email" aria-label=(subject) lang=(content.lang.tag()) style=(style::CANVAS_STYLE) {
                 table.(class::BG) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor=(style::CANVAS) style=(style::CANVAS_STYLE) {
                     tr { td.k-gutter align="center" style="padding:16px 16px 32px 16px;" {
-                        (PreEscaped(OUTLOOK_COLUMN_OPEN))
+                        (as_is(OUTLOOK_COLUMN_OPEN))
                         div style=(style::COLUMN) {
                             @match content.cover {
                                 Some(c) => (cover(c, content.lang)),
@@ -727,17 +727,22 @@ pub(crate) fn html(subject: &str, content: &Content, instance: &Instance) -> Str
                                 } }
                             }
                         }
-                        (PreEscaped(OUTLOOK_COLUMN_CLOSE))
+                        (as_is(OUTLOOK_COLUMN_CLOSE))
                     } }
                 }
             }
         }
-        (PreEscaped("</html>"))
+        (as_is("</html>"))
     };
     page.into_string()
 }
 
-fn body(content: &Content) -> Markup {
+// Markup of our own, not to be escaped again: whatever it holds from elsewhere must be escaped already.
+fn as_is(markup: impl Into<String>) -> Html {
+    Html::from_already_escaped(markup.into())
+}
+
+fn body(content: &Content) -> Html {
     let list = &content.list;
     html! {
         @let kind = content.reason.kind(content.lang).filter(|_| content.cover.is_none());
@@ -746,7 +751,7 @@ fn body(content: &Content) -> Markup {
                 p style="margin:0;" {
                     @if let Some(k) = kind {
                         span.(class::CHIP) style=(style::KIND) { (k) }
-                        @if content.eyebrow.is_some() { (PreEscaped("&nbsp;&nbsp;")) }
+                        @if content.eyebrow.is_some() { (as_is("&nbsp;&nbsp;")) }
                     }
                     @if let Some(e) = &content.eyebrow {
                         span.(class::PANEL).(class::TERTIARY) style=(style::EYEBROW) { (e) }
@@ -781,11 +786,11 @@ fn body(content: &Content) -> Markup {
             tr { td style="padding:32px 0 0 0;" {
                 @if let Some(a) = &content.action { (button(a)) }
                 @if let Some(l) = &content.link {
-                    @if content.action.is_some() { (PreEscaped(BUTTON_GAP)) }
-                    (PreEscaped(vml(&l.url, l.label, false)))
-                    (PreEscaped("<!--[if !mso]><!-->"))
+                    @if content.action.is_some() { (as_is(BUTTON_GAP)) }
+                    (as_is(vml(&l.url, l.label, false)))
+                    (as_is("<!--[if !mso]><!-->"))
                     a.(class::TEXT).(class::RULE).(class::PANEL).k-second.k-next[content.action.is_some()] href=(l.url) target="_blank" style={ (style::SECOND) (if content.action.is_some() { "margin:8px 0 0 0;" } else { "" }) } { (l.label) }
-                    (PreEscaped("<!--<![endif]-->"))
+                    (as_is("<!--<![endif]-->"))
                 }
             } }
         }
@@ -794,7 +799,7 @@ fn body(content: &Content) -> Markup {
 
 // Browsers may break a line after any hyphen, which splits names such as ci-deploy or two-factor.
 // A compound that fits a 320px screen at the text's size stays on one line; longer ones may break.
-fn unbroken_compounds(text: &str, size: Size) -> Markup {
+fn unbroken_compounds(text: &str, size: Size) -> Html {
     html! {
         @for (i, word) in text.split(' ').enumerate() {
             @if i > 0 { " " }
@@ -839,14 +844,14 @@ fn is_compound(word: &str) -> bool {
         .any(|w| matches!(w, [a, '-', b] if a.is_alphanumeric() && b.is_alphanumeric()))
 }
 
-fn band(reason: Reason) -> Markup {
+fn band(reason: Reason) -> Html {
     let image = reason.band();
     html! {
         img src={ "cid:" (image.cid) } width=(image.width) height=(image.height) alt="Kaeso" class="k-cover" style=(style::COVER);
     }
 }
 
-fn sender(content: &Content, instance: &Instance) -> Markup {
+fn sender(content: &Content, instance: &Instance) -> Html {
     html! {
         p.(class::TERTIARY) style=(style::FOOTER) {
             (footer(content.lang).0)
@@ -866,19 +871,19 @@ fn sender(content: &Content, instance: &Instance) -> Markup {
     }
 }
 
-fn cover(cover: Cover, lang: Locale) -> Markup {
+fn cover(cover: Cover, lang: Locale) -> Html {
     let image = cover.image();
     html! {
         img src={ "cid:" (image.cid) } width=(image.width) height=(image.height) alt=(cover.alt(lang)) class="k-cover" style=(style::COVER);
     }
 }
 
-fn stats(stats: &[Stat]) -> Markup {
+fn stats(stats: &[Stat]) -> Html {
     html! {
         table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;border-collapse:separate;" {
             tr {
                 @for (i, s) in stats.iter().enumerate() {
-                    @if i > 0 { td.k-gap width="8" height="8" style="display:block;height:8px;font-size:0;line-height:0;" { (PreEscaped("&nbsp;")) } }
+                    @if i > 0 { td.k-gap width="8" height="8" style="display:block;height:8px;font-size:0;line-height:0;" { (as_is("&nbsp;")) } }
                     td.(class::RULE).k-tile valign="top" style=(style::TILE) {
                         p.(class::TERTIARY) style=(style::STAT_LABEL) { (s.label) }
                         p.(class::TEXT).k-stat-value style=(style::STAT_VALUE) { (s.value) }
@@ -889,7 +894,7 @@ fn stats(stats: &[Stat]) -> Markup {
     }
 }
 
-fn meter(m: &Meter) -> Markup {
+fn meter(m: &Meter) -> Html {
     let used = m.percent.min(100);
     html! {
         table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;" {
@@ -908,24 +913,24 @@ fn meter(m: &Meter) -> Markup {
     }
 }
 
-fn bar_of(percent: u32, height: &str) -> Markup {
+fn bar_of(percent: u32, height: &str) -> Html {
     let used = percent.min(100);
     let size = format!("height:{height}px;line-height:{height}px;");
     html! {
         table.(class::TRACK) role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor=(style::TRACK) style=(style::METER_TRACK) {
             tr {
                 @if used > 0 {
-                    td.(class::FILL) width={ (used) "%" } bgcolor=(style::INK) style={ (style::METER_FILL) (size) } { (PreEscaped("&nbsp;")) }
+                    td.(class::FILL) width={ (used) "%" } bgcolor=(style::INK) style={ (style::METER_FILL) (size) } { (as_is("&nbsp;")) }
                 }
                 @if used < 100 {
-                    td width={ (100 - used) "%" } style={ (style::METER_REST) (size) } { (PreEscaped("&nbsp;")) }
+                    td width={ (100 - used) "%" } style={ (style::METER_REST) (size) } { (as_is("&nbsp;")) }
                 }
             }
         }
     }
 }
 
-fn details(details: &[Detail]) -> Markup {
+fn details(details: &[Detail]) -> Html {
     html! {
         table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;" {
             tr { td.(class::RULE) style=(style::DETAILS) {
@@ -951,7 +956,7 @@ fn details(details: &[Detail]) -> Markup {
     }
 }
 
-fn table(t: &Table) -> Markup {
+fn table(t: &Table) -> Html {
     let bars = t.rows.iter().any(|r| r.share.is_some());
     let columns = t.head.len() + usize::from(bars);
     let last = t.head.len();
@@ -962,7 +967,7 @@ fn table(t: &Table) -> Markup {
                     @for (i, h) in t.head.iter().enumerate() {
                         @if i == 0 {
                             td.(class::PANEL).(class::TERTIARY) align="left" bgcolor=(style::PANEL) style={ (style::TABLE_HEAD) "padding-left:20px;border-radius:" (if last == 1 { "11px 11px 0 0;padding-right:20px;" } else { "11px 0 0 0;" }) } { (h) }
-                            @if bars { td.(class::PANEL).k-bar width="120" bgcolor=(style::PANEL) style={ "display:none;" (style::TABLE_HEAD) } { (PreEscaped("&nbsp;")) } }
+                            @if bars { td.(class::PANEL).k-bar width="120" bgcolor=(style::PANEL) style={ "display:none;" (style::TABLE_HEAD) } { (as_is("&nbsp;")) } }
                         } @else {
                             td.(class::PANEL).(class::TERTIARY) align="right" bgcolor=(style::PANEL) style={ (style::TABLE_HEAD) "text-align:right;padding-right:" (if i + 1 == last { "20px;border-radius:0 11px 0 0;" } else { "0;" }) } { (h) }
                         }
@@ -994,7 +999,7 @@ fn table(t: &Table) -> Markup {
     }
 }
 
-fn frame(inner: Markup) -> Markup {
+fn frame(inner: Html) -> Html {
     html! {
         table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;" {
             tr { td.(class::RULE) style=(style::FRAME) { (inner) } }
@@ -1002,7 +1007,7 @@ fn frame(inner: Markup) -> Markup {
     }
 }
 
-fn items(list: &List) -> Markup {
+fn items(list: &List) -> Html {
     let mut first = list.label.is_none();
     let mut top = || {
         let rule = if first { "" } else { style::RULE_TOP };
@@ -1034,12 +1039,12 @@ fn items(list: &List) -> Markup {
     }
 }
 
-fn button(action: &Action) -> Markup {
+fn button(action: &Action) -> Html {
     html! {
-        (PreEscaped(vml(&action.url, action.label, true)))
-        (PreEscaped("<!--[if !mso]><!-->"))
+        (as_is(vml(&action.url, action.label, true)))
+        (as_is("<!--[if !mso]><!-->"))
         a.(class::BUTTON) href=(action.url) target="_blank" style=(style::BUTTON) { (action.label) }
-        (PreEscaped("<!--<![endif]-->"))
+        (as_is("<!--<![endif]-->"))
     }
 }
 

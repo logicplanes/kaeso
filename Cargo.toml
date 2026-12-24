@@ -4,7 +4,7 @@ members = ["crates/*"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.10.7"
+version = "0.11.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -13,8 +13,8 @@ homepage = "https://kaeso.app"
 publish = false
 
 [workspace.dependencies]
-kaeso-kpp = { path = "crates/kaeso-kpp", version = "0.10.7" }
-kaeso-codecs = { path = "crates/kaeso-codecs", version = "0.10.7" }
+kaeso-kpp = { path = "crates/kaeso-kpp", version = "0.11.0" }
+kaeso-codecs = { path = "crates/kaeso-codecs", version = "0.11.0" }
 kaeso-core = { path = "crates/kaeso-core" }
 kaeso-crypto = { path = "crates/kaeso-crypto" }
 kaeso-instances = { path = "crates/kaeso-instances" }
@@ -78,11 +78,11 @@ totp-rs = { version = "6", default-features = false, features = ["std", "otpauth
 openidconnect = { version = "4.1", default-features = false, features = ["timing-resistant-secret-traits"] }
 rsa = "0.10"
 x509-cert = { version = "0.3", default-features = false, features = ["std", "hazmat"] }
-xml-sec = { version = "0.9", default-features = false, features = ["std", "xmldsig", "c14n", "rustcrypto", "xml-backend-roxmltree"] }
+xml-sec = { version = "0.10", default-features = false, features = ["std", "xmldsig", "c14n", "rustcrypto", "xml-backend-roxmltree"] }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "getrandom", "std"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
-maud = "0.27"
+maud = "0.28"
 resvg = { version = "0.50", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "hostname", "rustls-platform-verifier", "aws-lc-rs"] }
@@ -121,7 +121,7 @@ anyhow = "1"
 aho-corasick = "1.1"
 regex = { version = "1.12", default-features = false, features = ["std", "perf", "unicode"] }
 # Without its default features it never fetches a schema's references from the network.
-jsonschema = { version = "0.65.0", default-features = false }
+jsonschema = { version = "0.66.1", default-features = false }
 insta = { version = "1.49", features = ["json"] }
 proptest = "1.12"
 peak_alloc = "0.3"
