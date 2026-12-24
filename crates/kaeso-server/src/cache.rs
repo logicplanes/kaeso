@@ -1039,6 +1039,8 @@ pub struct Caches {
     pub prompt_versions: TieredCache<kaeso_core::prompts::Template>,
     pub mcp_credentials: MemoryCache<crate::services::mcp_connections::Held>,
     pub guardrails: MemoryCache<crate::services::guardrails::Armed>,
+    /// Whether an organization has an active source.
+    pub with_sources: MemoryCache<bool>,
     pub mcp_handshakes: Cache<String, Arc<kaeso_upstream::mcp::Handshake>>,
     pub client_documents: Cache<String, Arc<kaeso_store::pg::agents::Client>>,
     pub portal_tokens: TieredCache<crate::portal::auth::TokenAuth>,
@@ -1138,6 +1140,7 @@ impl Caches {
             ),
             mcp_credentials: MemoryCache::new("mcred", valkey.clone(), subscription.clone()),
             guardrails: MemoryCache::new("grd", valkey.clone(), subscription.clone()),
+            with_sources: MemoryCache::new("srcs", valkey.clone(), subscription.clone()),
             mcp_handshakes: Cache::builder()
                 .max_capacity(10_000)
                 .time_to_live(HANDSHAKE_TTL)
@@ -1208,7 +1211,7 @@ impl Caches {
 
     // Every cache of entries, which are dropped together when invalidations may have been missed
     // and loaded ahead of time. Named field by field, so a new field must be placed in or out.
-    fn tiers(&self) -> [&dyn Tier; 17] {
+    fn tiers(&self) -> [&dyn Tier; 18] {
         let Caches {
             sessions,
             api_keys,
@@ -1229,6 +1232,7 @@ impl Caches {
             prompt_versions,
             mcp_credentials,
             guardrails,
+            with_sources,
             mcp_handshakes: _,
             client_documents: _,
             portal_tokens,
@@ -1260,6 +1264,7 @@ impl Caches {
             prompt_versions,
             mcp_credentials,
             guardrails,
+            with_sources,
             portal_tokens,
         ]
     }
@@ -1333,6 +1338,7 @@ impl Caches {
                 Some(("ptok", key)) => self.portal_tokens.drop_local(key).await,
                 Some(("mcred", group)) => self.mcp_credentials.drop_group(group),
                 Some(("grd", group)) => self.guardrails.drop_group(group),
+                Some(("srcs", group)) => self.with_sources.drop_group(group),
                 Some(("kpmr", _)) => self.kpmr_changed.notify_one(),
                 Some(("agtl", agent)) => {
                     if let Ok(id) = agent.parse() {
