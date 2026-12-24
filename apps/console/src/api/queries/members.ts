@@ -46,35 +46,3 @@ export const modelAccessQuery = (org: string, project: string, subject: Principa
       return data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/keys/{key}/models", { params: { path: { ...path, key: subject.id } } }));
     },
   });
-
-const LOOKUP_BATCH = 4;
-
-export interface FoundServiceAccount {
-  account: ServiceAccountView;
-  project: string;
-}
-
-export interface LookupProject {
-  id: string;
-  name: string;
-}
-
-export const serviceAccountLookupQuery = (org: string, projects: readonly LookupProject[], ids: readonly string[]) =>
-  queryOptions({
-    queryKey: ["orgs", org, "service-account-lookup", { projects, ids }],
-    queryFn: async ({ client }): Promise<FoundServiceAccount[]> => {
-      const wanted = new Set(ids);
-      const found: FoundServiceAccount[] = [];
-      for (let i = 0; i < projects.length && found.length < wanted.size; i += LOOKUP_BATCH) {
-        const batch = projects.slice(i, i + LOOKUP_BATCH);
-        const lists = await Promise.allSettled(
-          batch.map(async (project) => ({ project: project.name, accounts: await client.fetchQuery(serviceAccountsQuery(org, project.id, true)) })),
-        );
-        for (const list of lists) {
-          if (list.status === "rejected") continue;
-          for (const account of list.value.accounts) if (wanted.has(account.id)) found.push({ account, project: list.value.project });
-        }
-      }
-      return found;
-    },
-  });

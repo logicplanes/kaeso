@@ -666,9 +666,7 @@ describe("the analytics views", () => {
   it("names each of the organization's service accounts, so two don't read alike", async () => {
     signedIn();
     on("GET", "orgs/:org/members", listed([member()]));
-    on("GET", "orgs/:org/projects/:project/service-accounts", ({ params }: { params: Record<string, string> }) =>
-      page(params.project === PROJECT ? [serviceAccount(), serviceAccount({ id: "sa_ci", name: "ci-runner" })] : []),
-    );
+    on("GET", "orgs/:org/service-accounts", page([serviceAccount(), serviceAccount({ id: "sa_ci", name: "ci-runner" })]));
     usage(ORG_USAGE, {
       member: [
         orgRow("service_account:sa_deploy", { requests: 9 }),
@@ -695,9 +693,7 @@ describe("the analytics views", () => {
   it("names a service account that stopped among what changed the most", async () => {
     signedIn();
     on("GET", "orgs/:org/members", listed([member()]));
-    on("GET", "orgs/:org/projects/:project/service-accounts", ({ params }: { params: Record<string, string> }) =>
-      page(params.project === PROJECT ? [serviceAccount({ id: "sa_ci", name: "ci-runner" })] : []),
-    );
+    on("GET", "orgs/:org/service-accounts", page([serviceAccount({ id: "sa_ci", name: "ci-runner" })]));
     usage(ORG_USAGE, { member: [orgRow("user:usr_ada", { requests: 9 })] }, { member: [orgRow("service_account:sa_ci", { requests: 40 })] });
     await renderApp(`/orgs/${ORG}/analytics/members?${PERIOD}`);
     await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent(/ci-runner \(service account\).*↓100%.*−40/));
@@ -708,21 +704,22 @@ describe("the analytics views", () => {
     projectData();
     let answer = () => {};
     const answered = new Promise<void>((resolve) => (answer = resolve));
-    const asked: string[] = [];
-    on("GET", "orgs/:org/members/:user", async ({ params }: { params: Record<string, string> }) => {
-      asked.push(params.user ?? "");
+    const asked: string[][] = [];
+    on("GET", "orgs/:org/members", async ({ query }: { query: URLSearchParams }) => {
+      const ids = (query.get("ids") ?? "").split(",");
+      asked.push(ids);
       await answered;
-      return member({ user: { id: params.user ?? "", name: `Name of ${params.user}` } });
+      return page(ids.map((id) => member({ user: { id, name: `Name of ${id}` } })));
     });
     const strangers = Array.from({ length: 9 }, (_, i) => usageRow({ key: `user:usr_away${i}`, requests: 100 - i }));
     usage(USAGE, { member: [usageRow({ key: "user:usr_ada", requests: 9 })] }, { member: strangers });
     await renderApp(projectPath(`analytics/members?${PERIOD}`));
-    await waitFor(() => expect(asked).toHaveLength(5));
+    await waitFor(() => expect(asked).toEqual([["usr_away0", "usr_away1", "usr_away2", "usr_away3", "usr_away4"]]));
     expect(cell("Share of requests")).toHaveTextContent(/Ada Okafor \(you\)100%9/);
     expect(cell(/^Changed the most/)).not.toHaveTextContent("usr_away0");
     answer();
     await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent(/Name of usr_away0.*−100/));
-    expect(asked).toHaveLength(5);
+    expect(asked).toHaveLength(1);
   });
 
   it("says when an organization's view doesn't exist", async () => {

@@ -135,6 +135,8 @@ A list takes `limit`, from 1 to 100 with a default of 20, and `after`, the `next
 
 `next_cursor` is `null` on the last page.
 
+To name what usage, logs and audit events give by id, ask for just those: a project's `keys`, `members` and `service-accounts` and an organization's `members` take `ids`, 1 to 100 ids separated by commas, and answer them on one page. `GET orgs/{org}/service-accounts?ids=…` finds service accounts in any project of the organization. Ids you may not see, or that aren't in the list, are left out without an error.
+
 ### Revisions
 
 Catalogue models, limits and custom providers carry a `revision` that goes up with every change. Reading, creating or changing one answers with `ETag: "<revision>"`. Send that tag back in `If-Match` with `PATCH` or `DELETE` to change only the revision you read. If the entry changed since, Kaeso answers `412 conflict`; without `If-Match`, the change applies to the current revision.

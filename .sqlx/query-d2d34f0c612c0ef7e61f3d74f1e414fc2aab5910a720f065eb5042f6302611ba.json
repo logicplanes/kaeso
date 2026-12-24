@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks FROM api_keys WHERE project_id = $1 AND oidc_audience IS NULL AND ($2::uuid IS NULL OR user_id = $2) AND ($3::uuid IS NULL OR service_account_id = $3) AND ($4 OR archived_at IS NULL) AND ($5::uuid IS NULL OR id > $5) ORDER BY id LIMIT $6",
+  "query": "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks FROM api_keys WHERE project_id = $1 AND oidc_audience IS NULL AND ($2::uuid IS NULL OR user_id = $2) AND ($3::uuid IS NULL OR service_account_id = $3) AND ($4 OR archived_at IS NULL) AND ($5::uuid IS NULL OR id > $5) AND ($7::uuid[] IS NULL OR id = ANY($7)) ORDER BY id LIMIT $6",
   "describe": {
     "columns": [
       {
@@ -242,7 +242,8 @@
         "Uuid",
         "Bool",
         "Uuid",
-        "Int8"
+        "Int8",
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -269,5 +270,5 @@
       false
     ]
   },
-  "hash": "6de628b58f459c043fe1409d0daf1600a3d7b1d83da501508ee4f6d0f648d6be"
+  "hash": "d2d34f0c612c0ef7e61f3d74f1e414fc2aab5910a720f065eb5042f6302611ba"
 }

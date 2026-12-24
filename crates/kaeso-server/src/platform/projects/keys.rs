@@ -669,6 +669,15 @@ pub struct KeyFilterParams {
     pub service_account: Option<ServiceAccountId>,
     #[doc = "Include archived keys (default false)."]
     pub include_archived: Option<bool>,
+    #[doc = "Only these keys: 1 to 100 ids separated by commas. Ids that aren't in\n\
+        this list are left out; `limit` is then 100 by default, and every other filter\n\
+        still applies."]
+    #[serde(
+        default,
+        deserialize_with = "crate::platform::params::ids::<ApiKeyId, _>"
+    )]
+    #[param(value_type = Option<String>, example = "key_01k7a3f8m2xq4v9c5r6t8w0yz1,key_01k7a3f8m2xq4v9c5r6t8w0yz2")]
+    pub ids: Option<Vec<uuid::Uuid>>,
 }
 
 #[utoipa::path(
@@ -686,8 +695,9 @@ pub async fn list(
     Query(page): Query<PageParams>,
     Query(f): Query<KeyFilterParams>,
 ) -> ApiResult<Json<List<KeyView>>> {
-    let page = page.page()?;
+    let page = page.page_of(f.ids.as_deref())?;
     let filter = KeyFilter {
+        ids: f.ids.as_deref(),
         user_id: f.user.map(|u| u.uuid()),
         service_account_id: f.service_account.map(|s| s.uuid()),
         include_archived: f.include_archived.unwrap_or(false),

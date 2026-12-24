@@ -26,7 +26,7 @@ const DIM: Partial<Record<OrgView, Dimension>> = { projects: "project", models: 
 export function OrgAnalyticsPage({ org, search, view }: { org: string; search: OrgAnalyticsSearch; view?: OrgView | undefined }) {
   const navigate = useNavigate();
   const by = search.by ?? "project";
-  const o = useOverview({ org }, search, { members: view === "members" });
+  const o = useOverview({ org }, search);
   const needs = useNeedsRight(org);
   const span = useQuery({ ...usageSpanQuery(org), enabled: o.canUsage });
   const projects = useQuery(orgProjectsQuery(org, true));

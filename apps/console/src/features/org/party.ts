@@ -1,14 +1,20 @@
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { orgMemberByIdQuery } from "~/api/queries/by-id";
 import { orgMembersQuery, platformKeysQuery } from "~/api/queries/orgs";
+import type { MemberView } from "~/api/generated/types";
 import { useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
+import { useById, useLoadedList } from "~/kaeso/by-id";
 import { partyText, userLabel, type PartyLabel, type PartyRef } from "~/kaeso/party";
+
+const userId = (m: MemberView) => m.user.id;
 
 export function useOrgPartyLabel(org: string): (p: PartyRef) => PartyLabel {
   const session = useSession();
   const rights = useOrgRights(org);
-  const members = useQuery({ ...orgMembersQuery(org), enabled: rights.has("members.view") });
+  const { find } = useById((id) => orgMemberByIdQuery(org, id), rights.has("members.view"));
+  const listed = useLoadedList<MemberView>(orgMembersQuery(org), userId);
   const keys = useQuery({ ...platformKeysQuery(org, true), enabled: rights.has("platform_keys.view") });
   return useCallback(
     (p: PartyRef) => {
@@ -16,8 +22,9 @@ export function useOrgPartyLabel(org: string): (p: PartyRef) => PartyLabel {
       if (p.kind === "system") return named(t("org.party.system", "System"));
       if (p.kind === "user") {
         if (p.id === session.user.id) return userLabel(session.user, true);
-        const member = members.data?.find((m) => m.user.id === p.id)?.user;
-        return member ? userLabel(member) : named(p.id ?? t("org.party.member", "A member"));
+        if (!p.id) return named(t("org.party.member", "A member"));
+        const member = listed(p.id) ?? find(p.id);
+        return member ? userLabel(member.user) : { ...named(p.id), waits: member === undefined };
       }
       if (p.kind === "org_platform_key") {
         const name = keys.data?.find((k) => k.id === p.id)?.name ?? p.id;
@@ -28,11 +35,11 @@ export function useOrgPartyLabel(org: string): (p: PartyRef) => PartyLabel {
         return named(p.id ? t("org.party.serviceAccount", "Service account {id}", { id: p.id }) : t("org.party.serviceAccountUnnamed", "Service account"));
       return named(p.id ?? p.kind);
     },
-    [keys.data, members.data, session.user],
+    [keys.data, listed, find, session.user],
   );
 }
 
 export function useOrgPartyName(org: string): (p: PartyRef) => string {
   const label = useOrgPartyLabel(org);
-  return useCallback((p: PartyRef) => partyText(label(p)), [label]);
+  return useCallback((p: PartyRef) => (label(p).waits ? "…" : partyText(label(p))), [label]);
 }
