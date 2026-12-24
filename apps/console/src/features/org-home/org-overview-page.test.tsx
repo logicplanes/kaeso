@@ -346,6 +346,19 @@ describe("the organization overview", () => {
     expect(within(chart).queryByRole("heading", { name: "No requests yet" })).not.toBeInTheDocument();
   });
 
+  it("asks nothing of an organization that only rests", async () => {
+    signedIn();
+    on("GET", "orgs/:org/usage", { data: [] });
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    on("GET", "orgs/:org/credentials", page([credential({ last_used_at: "2026-08-01T00:00:00Z" })]));
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    const chart = (await screen.findByRole("link", { name: "Per day, UTC" })).closest("section") as HTMLElement;
+    expect(await within(chart).findByText("No requests in this period")).toBeInTheDocument();
+    expect(within(chart).queryByRole("heading", { name: "No requests yet" })).not.toBeInTheDocument();
+  });
+
   it("lists the newest models with their prices, and every new one in a dialog", async () => {
     signedIn();
     usage();

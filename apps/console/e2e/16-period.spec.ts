@@ -12,7 +12,7 @@ const thisMonth = () => new Date(`${new Date().toISOString().slice(0, 10)}T12:00
 
 async function openAnalytics(page: Page) {
   await signInToProject(page);
-  await page.getByRole("link", { name: "Open analytics" }).click();
+  await page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "Analytics", exact: true }).click();
   await expect(trigger(page)).toBeVisible();
 }
 

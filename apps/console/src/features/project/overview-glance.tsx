@@ -5,7 +5,7 @@ import { formatDuration, formatNumber, formatRelative } from "@logicplanes/kaeso
 import type { LogView } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
-import { newestLogsQuery } from "~/api/queries/logs";
+import { latestLogsQuery } from "~/api/queries/logs";
 import { projectMembersQuery } from "~/api/queries/members";
 import { catalogueQuery } from "~/api/queries/models";
 import { projectUsageQuery } from "~/api/queries/usage";
@@ -265,8 +265,7 @@ function LimitsCell({ org, project, className }: CellProps) {
 function LiveCell({ org, project, latest, className }: CellProps) {
   const navigate = useNavigate();
   const base = projectPath(org, project);
-  // It asks again every few seconds, so only for the rows it shows.
-  const logs = useQuery({ ...newestLogsQuery(org, project, {}, undefined, latest), refetchInterval: LIVE_EVERY });
+  const logs = useQuery({ ...latestLogsQuery(org, project), refetchInterval: LIVE_EVERY });
   const keys = useQuery(allKeysQuery(org, project, { include_archived: true }));
   const rights = useProjectRights(org, project);
   const providers = useProviders(org);

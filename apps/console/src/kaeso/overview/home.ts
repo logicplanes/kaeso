@@ -39,7 +39,10 @@ export function useHome({ org, project, canUsage, showCost, analytics }: HomeSco
   const month = useQuery({ ...usage(monthFrom, today, "day"), enabled: canUsage && showCost, refetchInterval: 60_000 });
   const days = byBucket(now.data ?? [], from, today);
   const earlier = byBucket(prev.data ?? [], before.from, before.to);
-  const compared = (prev.data ?? []).some((r) => r.requests > 0);
+  // The days before are in for the same period as the days shown, not for the one shown last.
+  const settled = !prev.isPending && prev.isPlaceholderData === now.isPlaceholderData;
+  const compared = settled && (prev.data ?? []).some((r) => r.requests > 0);
+  const none = !!now.data && now.data.length === 0 && !compared;
   // Analytics has no preset of 14 days, so it gets the days themselves.
   const period = window === "14d" ? `from=${from}&to=${today}` : `period=${window}`;
   return {
@@ -66,8 +69,12 @@ export function useHome({ org, project, canUsage, showCost, analytics }: HomeSco
     earlier,
     compared,
     /** No requests in the period nor in the one before: a new scope, or one that rests. */
-    idle: !!now.data && !!prev.data && now.data.length === 0 && !compared,
+    idle: none && settled && !!prev.data,
+    /** Neither the days nor, where they are empty, the days before are in. */
+    loading: now.isPending || (none && !settled),
     changeOf: (id: MetricId) => (now.isPlaceholderData || prev.isPlaceholderData ? undefined : changeSoFar(id, days, earlier)),
+    /** The scope's Analytics with the costs of the month so far. */
+    monthLink: `${analytics}?from=${today.slice(0, 8)}01&to=${today}&metric=cost`,
     /** The scope's Analytics, or one of its views, over the same days. */
     link: ({ view, metric: by }: { view?: string; metric?: MetricId } = {}) => `${analytics}${view ? `/${view}` : ""}?${period}${by ? `&metric=${by}` : ""}`,
   };

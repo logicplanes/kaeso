@@ -56,6 +56,11 @@ describe("the project overview", () => {
     await renderApp(projectPath());
 
     await waitFor(() => expect(cell("November spend")).toHaveTextContent("$3.50"));
+    // The figure counts the month, so Analytics opens on the month, whatever period the page shows.
+    expect(screen.getByRole("link", { name: "November spend" })).toHaveAttribute(
+      "href",
+      `${projectPath("analytics")}?from=2026-11-01&to=2026-11-03&metric=cost`,
+    );
     expect(cell("November spend")).toHaveTextContent("On pace for $43.00");
   });
 
@@ -220,7 +225,7 @@ describe("the project overview", () => {
     expect(router.state.location.pathname).toBe(projectPath("logs"));
     // It polls every few seconds, so it asks only for the rows it shows.
     const asked = requests("GET", "orgs/:org/projects/:project/logs").map((r) => r.query.get("limit"));
-    expect(asked[0]).toBe("5");
+    expect(asked[0]).toBe("7");
   });
 
   it("on a phone, gives the latest requests' models the room their keys and durations took", async () => {

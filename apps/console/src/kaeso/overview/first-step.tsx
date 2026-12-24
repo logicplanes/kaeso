@@ -41,6 +41,8 @@ export function ProjectStep({ org, project, children }: { org: string; project: 
         href={`${base}/models?add=true`}
       />
     );
+  // Said only once nothing better is to come, so a step never takes the sentence's place a moment later.
+  if ((rights.has("models.view") && models.isPending) || (seesKeys && keys.isPending)) return null;
   if (!models.data?.length || !keys.data) return children;
   if (keys.data.length === 0 && (rights.has("keys.own.create") || rights.has("keys.all.create")))
     return (
@@ -78,7 +80,9 @@ export function OrgStep({ org, children }: { org: string; children: ReactNode })
         href={`${orgPath(org)}/providers`}
       />
     );
-  if (keys.data?.length && first)
+  if ((rights.has("provider_credentials.view") && keys.isPending) || projects.isPending) return null;
+  // An organization whose keys were used only rests.
+  if (keys.data?.length && keys.data.every((k) => !k.last_used_at) && first)
     return (
       <Step
         title={t("orgHome.noRequestsYet", "No requests yet")}

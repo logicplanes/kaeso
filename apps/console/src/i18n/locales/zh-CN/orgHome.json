@@ -36,7 +36,7 @@
   "orgHome.foldedLabel": "{label}：",
   "orgHome.formerMember": "前成员",
   "orgHome.groupBy": "分组方式",
-  "orgHome.home.providerKeys": "{count, plural, other {# 个提供商密钥}}",
+  "orgHome.home.providerKeys": "{count, plural, other {# 个服务商密钥}}",
   "orgHome.home.providerKeysTitle": "服务商密钥",
   "orgHome.home.noProviderKeys": "还没有服务商密钥；Kaeso 需要它来调用模型",
   "orgHome.home.noMcp": "还没有 MCP 服务器；它为您的应用提供可调用的工具",

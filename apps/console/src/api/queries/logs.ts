@@ -262,6 +262,10 @@ export const newestLogsQuery = (org: string, project: string, filters: LogFilter
     ...(since ? { gcTime: 0 } : {}),
   });
 
+/** The most of the newest requests a project's overview shows. */
+const LATEST = 7;
+export const latestLogsQuery = (org: string, project: string) => newestLogsQuery(org, project, {}, undefined, LATEST);
+
 export const logEntryQuery = (org: string, project: string, log: string) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "logs", "one", log],

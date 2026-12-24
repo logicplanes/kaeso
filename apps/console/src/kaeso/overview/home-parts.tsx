@@ -90,7 +90,7 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
     },
     ...(compared ? [{ ...previous, points: home.days.map((d, i) => ({ t: at(d.day), v: m.of(home.earlier[i]?.row) })) }] : []),
   ];
-  const empty = !now.isPending && home.rows.length === 0 && !compared;
+  const empty = !home.loading && !now.isLoadingError && home.rows.length === 0 && !compared;
   const nothing = t("kaeso.usage.noRequests", "No requests in this period");
   const other = view === "chart" ? t("kaeso.home.viewTable", "View as table") : t("kaeso.home.viewChart", "View as chart");
   return (
@@ -107,7 +107,7 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
             variant="quiet"
             icon={view === "chart" ? icons.list : icons.chart}
             aria-label={other}
-            disabled={empty || now.isPending || now.isError}
+            disabled={empty || home.loading || now.isLoadingError}
             onClick={() => setView(view === "chart" ? "table" : "chart")}
           />
         </>
@@ -127,8 +127,8 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
               shares={false}
               formatValue={formatWith(metric, money)}
               {...(metric === "requests" ? { formatAxis: short } : {})}
-              loading={now.isPending}
-              error={now.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
+              loading={home.loading}
+              error={now.isLoadingError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
               onRetry={() => void now.refetch()}
               empty={empty}
               emptyText={home.idle ? <Suspense fallback={null}>{unused(nothing)}</Suspense> : nothing}
@@ -241,7 +241,7 @@ export function HomeFigures({ home, layout, monthExtra }: { home: Home; layout: 
       {home.showCost && (
         <FigureCell
           title={t("kaeso.home.monthSpend", "{month} spend", { month: name })}
-          href={home.link({ metric: "cost" })}
+          href={home.monthLink}
           value={money.period(spent)}
           // A month whose last days were quiet would seem to end below what it already cost.
           detail={

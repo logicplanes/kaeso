@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 import { AppFrame, Dashboard } from "@logicplanes/kaeso-ui";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
+import { latestLogsQuery } from "~/api/queries/logs";
 import { useProjectRights } from "~/auth/rights";
+import { useRequestLogs } from "~/auth/session";
 import { t } from "~/i18n";
 import { GlancePending } from "~/kaeso/overview/glance-pending";
 import { useHome } from "~/kaeso/overview/home";
@@ -16,8 +18,10 @@ export function OverviewPage({ org, project }: { org: string; project: string })
   const home = useHome({ org, project, canUsage: true, showCost: rights.has("costs.view"), analytics: `${projectPath(org, project)}/analytics` });
   const limits = useQuery({ ...limitsQuery(org, project, { level: "project" }), enabled: rights.has("limits.view") });
   const spend = monthSpendBudget(limits.data);
+  const logsOn = useRequestLogs() && rights.has("logs.metadata.view");
   // Without requests the newest ones are one sentence, as tall as a figure.
-  const layout: FiguresLayout = home.showCost && home.idle ? { side: "row" } : { side: "stack", below: home.showCost || home.idle ? undefined : 120 };
+  const none = useQuery({ ...latestLogsQuery(org, project), enabled: logsOn }).data?.rows.length === 0;
+  const layout: FiguresLayout = home.showCost && none ? { side: "row" } : { side: "stack", below: home.showCost || none ? undefined : 120 };
   return (
     <>
       <ProjectHeader

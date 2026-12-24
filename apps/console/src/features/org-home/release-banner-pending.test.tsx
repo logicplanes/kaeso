@@ -34,7 +34,7 @@ const preRelease = {
 };
 
 describe("the release banner's place while its code loads", () => {
-  it("is a slim row for a release, so the figures below doesn't drop when the banner arrives", async () => {
+  it("is a slim row for a release, so the figures below don't drop when the banner arrives", async () => {
     overview();
     await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
