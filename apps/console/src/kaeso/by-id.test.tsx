@@ -87,13 +87,14 @@ it("keeps the other names when one part can't be loaded, or one id is refused", 
   on("GET", KEYS, (r: { query: URLSearchParams }) =>
     r.query.get("ids") === "key_100"
       ? apiError(403, "permission_denied", "No.")
-      : r.query.get("ids")?.includes("key_7,")
+      : /key_7(,|$)/.test(r.query.get("ids") ?? "")
         ? apiError(400, "invalid_request", "Not an id.")
         : answers(r),
   );
   show(<Names ids={ids} />);
   await waitFor(() => expect(text()).toContain("key_99: name of key_99"));
   await waitFor(() => expect(text()).toContain("key_6: name of key_6"));
+  expect(text()).toContain("key_7: nobody");
   expect(text()).toContain("key_100: nobody");
 });
 
@@ -126,4 +127,34 @@ it("knows the names an earlier page found from its first frame", async () => {
   first.unmount();
   show(<Names ids={["key_1"]} />);
   expect(screen.getByText("key_1: name of key_1")).toBeInTheDocument();
+});
+
+it("waits a moment for a whole list the page is loading, and asks by itself when that list fails", async () => {
+  const list = allKeysQuery(ORG, PROJECT);
+  const ids = () => requests("GET", KEYS).flatMap((r) => r.query.get("ids") ?? []);
+  let settle: (answer: unknown) => void = () => undefined;
+  on("GET", KEYS, (r: { query: URLSearchParams }) => (r.query.has("ids") ? answers(r) : new Promise((resolve) => (settle = resolve))));
+  const loading = queryClient.prefetchQuery(list);
+  const first = show(<Names ids={["key_1"]} />);
+  await act(async () => {});
+  settle(page([apiKey({ id: "key_1", name: "from the list" })]));
+  await loading;
+  expect(await screen.findByText("key_1: from the list")).toBeInTheDocument();
+  expect(ids()).toEqual([]);
+  first.unmount();
+  queryClient.clear();
+  const failing = queryClient.prefetchQuery(list);
+  show(<Names ids={["key_1"]} />);
+  await act(async () => {});
+  settle(apiError(403, "permission_denied", "No."));
+  await failing;
+  expect(await screen.findByText("key_1: name of key_1")).toBeInTheDocument();
+  expect(ids()).toEqual(["key_1"]);
+});
+
+it("loads no names for a download without the right", async () => {
+  let load: ReturnType<typeof useById>["load"] | undefined;
+  show(<Names ids={[]} enabled={false} tell={(l) => (load = l)} />);
+  expect((await load?.(["key_1"]))?.("key_1")).toBeNull();
+  expect(requests("GET", KEYS)).toEqual([]);
 });
