@@ -65,7 +65,7 @@ export function CommonErrors({
           const kind = errorKindLabel(g.error_kind);
           return {
             id: String(i),
-            label: <span className="truncate">{g.example || kind}</span>,
+            label: <span className={phone ? "line-clamp-2 text-small leading-tight" : "truncate"}>{g.example || kind}</span>,
             secondary: [...(g.example && !phone ? [kind] : []), String(g.status), ...(g.provider ? [providerName(g.provider)] : [])].join(" · "),
             value: phone ? formatNumber(g.count) : t("logs.commonErrorsCount", "{count, plural, one {# request} other {# requests}}", { count: g.count }),
             share: g.count,

@@ -12,7 +12,7 @@ import { useProviders } from "~/kaeso/providers";
 import { totalTokens } from "~/kaeso/tokens";
 import { costWidth, PHONE_NAME_MIN_WIDTH, hasMedia, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { bucketLabel, lastDay, type Granularity } from "~/format/buckets";
-import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv } from "~/kaeso/usage-table";
+import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv, usagePriority } from "~/kaeso/usage-table";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { GroupBy } from "~/kaeso/group-by";
 import { useRequestLogs } from "~/auth/session";
@@ -288,7 +288,7 @@ export function Breakdown({
         id: "requests",
         header: common.requests(),
         size: fit(common.requests(), [widest.count(), ...sorted.map((r) => formatNumber(r.requests))], NUMBER_WIDTH),
-        priority: 1,
+        priority: usagePriority("requests", metric, phone),
       },
       (r: UsageRow) => r.requests,
       (v: number) => formatNumber(v),
@@ -301,7 +301,7 @@ export function Breakdown({
         id: "errors",
         header: errorsHeader,
         size: fit(errorsHeader, [widest.count(), ...sorted.map((r) => formatNumber(r.errors))], NUMBER_WIDTH),
-        priority: 2,
+        priority: usagePriority("errors", metric, phone),
         tone: (r: UsageRow) => (r.errors > 0 && r.errors / r.requests >= NOTABLE_ERROR_RATE ? "danger" : undefined),
       },
       (r: UsageRow) => r.errors,
@@ -322,7 +322,7 @@ export function Breakdown({
         id: "tokens",
         header: common.tokens(),
         size: fit(common.tokens(), [widest.tokens(), ...sorted.map((r) => formatTokens(totalTokens(r)))], NUMBER_WIDTH),
-        priority: 2,
+        priority: usagePriority("tokens", metric, phone),
       },
       (r: UsageRow) => totalTokens(r),
       (v: number) => formatTokens(v),

@@ -17,6 +17,12 @@ const SORT_VALUE: Record<string, (r: UsageRow) => number | null> = {
 /** Whether a usage table's column sorts: the numeric ones. */
 export const sortsUsage = (id: string): boolean => id in SORT_VALUE;
 
+/** A phone's usage table has room for the name, one count and the cost: the count is the one the page is ranked by. */
+export function usagePriority(column: "requests" | "errors" | "tokens", metric: string, phone: boolean): number {
+  const counted = phone && (metric === "errors" || metric === "tokens") ? metric : "requests";
+  return column === counted ? 1 : 2;
+}
+
 /** The rows in the table's order: as given, or by the sorted column with unknown values last. */
 export function sortUsage(rows: UsageRow[], sorting: SortingState): UsageRow[] {
   const by = sorting[0];

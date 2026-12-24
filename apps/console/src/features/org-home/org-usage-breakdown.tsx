@@ -14,7 +14,7 @@ import { totalTokens } from "~/kaeso/tokens";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import { costWidth, PHONE_NAME_MIN_WIDTH, UsageCost, widest } from "~/kaeso/media-usage";
-import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv } from "~/kaeso/usage-table";
+import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv, usagePriority } from "~/kaeso/usage-table";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { columnWidth } from "~/format/text-width";
 import { GroupBy } from "~/kaeso/group-by";
@@ -218,7 +218,7 @@ export function OrgUsageBreakdown({
         id: "requests",
         header: t("common.requests", "Requests"),
         size: fit(t("common.requests", "Requests"), [widest.count(), ...rows.map((r) => formatNumber(r.requests))], phone ? NUMBER_WIDTH : REQUESTS_WIDTH),
-        priority: 1,
+        priority: usagePriority("requests", metric, phone),
       },
       (r: UsageRow) => r.requests,
       (v: number) => <Text tabular>{formatNumber(v)}</Text>,
@@ -229,7 +229,7 @@ export function OrgUsageBreakdown({
         id: "errors",
         header: t("orgHome.errors", "Errors"),
         size: fit(t("orgHome.errors", "Errors"), [errorsText(WIDEST_ERRORS), ...rows.map(errorsText)], ERRORS_WIDTH),
-        priority: 2,
+        priority: usagePriority("errors", metric, phone),
         tone: (r: UsageRow) => (notable(r) ? "danger" : undefined),
       },
       (r: UsageRow) => r.errors,
@@ -241,7 +241,7 @@ export function OrgUsageBreakdown({
         id: "tokens",
         header: t("common.tokens", "Tokens"),
         size: fit(t("common.tokens", "Tokens"), [widest.tokens(), ...rows.map((r) => formatTokens(totalTokens(r)))], NUMBER_WIDTH),
-        priority: 2,
+        priority: usagePriority("tokens", metric, phone),
       },
       (r: UsageRow) => totalTokens(r),
       (v: number) => <Text tabular>{formatTokens(v)}</Text>,

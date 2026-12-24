@@ -926,6 +926,14 @@ describe("the analytics views", () => {
     expect(within(screen.getByRole("grid", { name: "Models in the period" })).getAllByRole("row")[2]).toHaveTextContent("<1%");
   });
 
+  it.each(["reliability", "efficiency"])("puts the %s cards' titles right under the page's title, for who moves by heading", async (view) => {
+    signedIn({ projects: [project()] });
+    usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 30, errors: 3 })] });
+    await renderApp(`/orgs/${ORG}/analytics/${view}?${PERIOD}`);
+    await waitFor(() => expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(1));
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+  });
+
   it("splits an organization's cost by project on its own view, naming a project that's gone by its id", async () => {
     signedIn();
     usage(ORG_USAGE, {

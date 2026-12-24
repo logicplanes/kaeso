@@ -69,6 +69,25 @@ describe("AnalyticsPage", () => {
     expect(bodyRows(table)[0]).toHaveTextContent("$2.50");
   });
 
+  it.each([
+    ["tokens", ["Model", "Tokens", "Cost"]],
+    ["errors", ["Model", "Errors", "Cost"]],
+  ])("shows on a phone the %s its rows are ranked by", async (metric, headers) => {
+    onPhone();
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({ model: [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 120, errors: 4, cost: "2.5" })] });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model&metric=${metric}`));
+
+    const table = await breakdown();
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(headers);
+  });
+
   it("gives the model the room the number columns leave, each wide enough for its header and its widest usual value", async () => {
     signedIn();
     projectData({ models: [catalogueModel()] });
