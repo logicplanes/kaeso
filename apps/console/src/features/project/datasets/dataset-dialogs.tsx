@@ -6,6 +6,7 @@ import type { DatasetItemView, DatasetView } from "~/api/generated/types";
 import { datasetsKey } from "~/api/queries/datasets";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { expectedText, uploadLine } from "./text";
@@ -44,6 +45,7 @@ const notAnObject = () => t("project.datasets.notAnObject", "Write a JSON object
 export function NewDatasetDialog({ org, project, open, onClose }: { org: string; project: string; open: boolean; onClose: (created?: string) => void }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const unsaved = useEdited([name, description]);
   const create = useApiMutation({
     mutationFn: async () =>
       data(
@@ -63,6 +65,7 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
     <Dialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       busy={create.isPending}
       title={t("project.datasets.add", "New dataset")}
       description={t("project.datasets.addHint", "Add items by hand, from a JSON Lines file or from the request log.")}
@@ -121,6 +124,7 @@ export function EditDatasetDialog({
 }) {
   const [name, setName] = useState(dataset.name);
   const [description, setDescription] = useState(dataset.description);
+  const unsaved = useEdited([name, description]);
   const save = useApiMutation({
     mutationFn: async () =>
       data(
@@ -140,6 +144,7 @@ export function EditDatasetDialog({
     <Dialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       busy={save.isPending}
       title={t("project.datasets.edit", "Edit {name}", { name: dataset.name })}
       onSubmit={() => !reason && save.mutate()}
@@ -221,6 +226,7 @@ export function AddItemDialog({
   const [message, setMessage] = useState("");
   const [expected, setExpected] = useState("");
   const [variables, setVariables] = useState("");
+  const unsaved = useEdited([system, message, expected, variables]);
   const vars = objectValue(variables);
   const add = useApiMutation({
     mutationFn: async () =>
@@ -249,6 +255,7 @@ export function AddItemDialog({
     <Dialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       busy={add.isPending}
       size="lg"
       anchor="top"
@@ -316,6 +323,7 @@ export function ItemDialog({
 }) {
   const [expected, setExpected] = useState(expectedText(item.expected));
   const [variables, setVariables] = useState(Object.keys(item.variables).length ? JSON.stringify(item.variables, null, 2) : "");
+  const unsaved = useEdited([expected, variables]);
   const [removing, setRemoving] = useState(false);
   const vars = objectValue(variables);
   const path = { org, project, dataset: dataset.id, item: item.id };
@@ -350,6 +358,7 @@ export function ItemDialog({
       <Dialog
         open={open && !removing}
         onOpenChange={(o) => !o && onClose()}
+        unsaved={unsaved}
         busy={save.isPending}
         size="lg"
         anchor="top"

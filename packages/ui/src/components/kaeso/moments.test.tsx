@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SecretReveal, sdkSnippets } from "./moments.js";
 
 const SECRET = "sk-kso-test-0123456789abcdef";
@@ -33,6 +34,21 @@ describe("SecretReveal", () => {
       expect(tab.code).toContain(key);
       for (const line of tab.code.split("\n")) expect(line.length, `${tab.label}: ${line}`).toBeLessThanOrEqual(80);
     }
+  });
+
+  it("counts the secret as copied by hand and inside a snippet that holds it, and not by one without it", async () => {
+    const user = userEvent.setup();
+    const onCopied = vi.fn();
+    render(<SecretReveal secret={SECRET} baseUrl="https://kaeso.example.com" onCopied={onCopied} />);
+    await user.click(screen.getByRole("tab", { name: "Python" }));
+    await user.click(screen.getByRole("button", { name: "Copy code" }));
+    expect(onCopied).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("tab", { name: ".env" }));
+    await user.click(screen.getByRole("button", { name: /Copy code|Copied/ }));
+    expect(onCopied).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("textbox", { name: "Key" }));
+    await user.copy();
+    expect(onCopied).toHaveBeenCalledTimes(2);
   });
 
   it("shows other snippets, or none", () => {

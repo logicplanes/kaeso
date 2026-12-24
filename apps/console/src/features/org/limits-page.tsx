@@ -10,6 +10,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
 import { locale, t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { LimitEditor, draftOf, limitBody, limitProblem, newLimit, sameWindow, type LimitDraft } from "~/kaeso/limit-editor";
 import { LimitPreviewLine, useLimitPreview } from "~/kaeso/limit-preview";
@@ -244,6 +245,7 @@ function OrgLimitDialog({
   const whom = group ? { group, each_member: each } : {};
   const firstGroup = groups?.[0];
   const [more, setMore] = useState<ExtraLimit[]>([]);
+  const unsaved = useEdited([draft, chosen, group, each, more]);
   const queryClient = useQueryClient();
   const extras = limit || draft.kind === "tool_call_rate" ? [] : more;
   const twin = taken.some(
@@ -308,6 +310,7 @@ function OrgLimitDialog({
       busy={save.isPending}
       open={open}
       onOpenChange={onOpenChange}
+      unsaved={unsaved}
       size="sm"
       title={limit ? t("org.limits.edit", "Edit limit") : t("org.limits.add", "Add limit")}
       {...(limit

@@ -19,7 +19,11 @@ use uuid::Uuid;
 const HOUR: time::Duration = time::Duration::HOUR;
 
 async fn env() -> Env {
-    let e = common::v1::env(None, None).await;
+    env_with(None).await
+}
+
+async fn env_with(settings: Option<&[(&str, &str)]>) -> Env {
+    let e = common::v1::env(None, settings).await;
     e.app
         .state
         .clickhouse
@@ -279,6 +283,30 @@ async fn reads_back(env: &Env, id: &str, body: &str) {
         "the entry holds the body byte for byte: {:.300}",
         text
     );
+}
+
+// Counted at the size it was sent, a long conversation filled the buffer with rows that hold little
+// of it, and the oldest were dropped while ClickHouse took every write.
+#[tokio::test]
+async fn a_row_counts_toward_the_buffer_what_it_holds_not_the_history_written_before() {
+    let env = env_with(Some(&[("KAESO_LOGS_BUFFER_SIZE", "256KiB")])).await;
+    let body = Format::Anthropic.body(40, 7);
+    send(&env, Format::Anthropic, &body).await;
+    flush(&env).await;
+    let turns = 30;
+    assert!(
+        body.len() * turns > 3 * 256 * 1024,
+        "the bodies as sent are several times what the buffer takes"
+    );
+    let mut last = String::new();
+    for _ in 0..turns {
+        last = send(&env, Format::Anthropic, &body).await;
+    }
+    env.app.state.in_flight.settled().await;
+    assert_eq!(env.app.state.logs.dropped(), 0);
+    assert_eq!(env.app.state.logs.len(), turns);
+    flush(&env).await;
+    reads_back(&env, &last, &body).await;
 }
 
 #[tokio::test]

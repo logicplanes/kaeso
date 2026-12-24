@@ -287,6 +287,7 @@
   "project.sources.rotateTitle": "为 {name} 换一个新密钥？",
   "project.sources.rotated": "{name} 的新密钥",
   "project.sources.rotatedHint": "请立即复制，它只显示一次；旧密钥已失效，请更新客户端。",
+  "project.sources.copiedHint": "它无法再次显示；如未保存，请为此来源换一个新密钥。",
   "project.sources.saved": "来源已保存",
   "project.sources.settings": "设置",
   "project.sources.setup": "设置方法",

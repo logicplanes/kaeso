@@ -69,6 +69,7 @@ describe("provisioning", () => {
     const dialog = await screen.findByRole("dialog", { name: "SCIM token created" });
     expect(within(dialog).getByRole("textbox", { name: "Key" })).toHaveTextContent("sk-kso-scim-secret");
     expect(within(dialog).getByText("Shown once. Store it now.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Copy key" }));
     await user.click(within(dialog).getByRole("button", { name: "Finish" }));
     expect(await screen.findByText("Ends in WxYz")).toBeInTheDocument();
     expect(screen.getByText(/12 members provisioned/)).toBeInTheDocument();
@@ -82,7 +83,7 @@ describe("provisioning", () => {
     expect(await screen.findByRole("button", { name: "Create token" })).toBeInTheDocument();
   });
 
-  it("shows a token the provider hasn't used yet, and closes the token with Escape", async () => {
+  it("shows a token the provider hasn't used yet, and keeps a token on the screen until it was copied", async () => {
     signedIn();
     on("GET", "orgs/:org/security", security({ sso: sso() }));
     on("GET", "orgs/:org/scim", { enabled: true, base_url: BASE, provisioned: 0, last_error: "Refused." });
@@ -94,6 +95,9 @@ describe("provisioning", () => {
     await user.click(screen.getByRole("button", { name: "Replace token" }));
     await screen.findByRole("dialog", { name: "SCIM token created" });
     await user.keyboard("{Escape}");
+    const question = await screen.findByRole("alertdialog", { name: "Did you copy the token?" });
+    expect(screen.getByText("sk-kso-scim-again")).toBeInTheDocument();
+    await user.click(within(question).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "SCIM token created" })).not.toBeInTheDocument());
   });
 

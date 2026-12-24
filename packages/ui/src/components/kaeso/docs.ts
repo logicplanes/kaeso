@@ -192,7 +192,7 @@ export const docs = {
       baseUrl: "The gateway's address, for the `.env` tab and the code snippets.",
       model: "A model id for the code snippet.",
       name: "The key's name, for the heading.",
-      onCopied: "Called when the secret was copied.",
+      onCopied: "Called when the secret was copied: with the button, by hand, or inside a snippet that holds it.",
       secret: "The full secret, shown once.",
       snippets: "What follows the secret: the SDK snippets for calling models (default), other snippets (a key for the Platform API), or none (`false`).",
     },

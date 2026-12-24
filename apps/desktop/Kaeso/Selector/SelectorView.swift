@@ -18,7 +18,7 @@ enum SelectorLayout {
     static let rowGap: CGFloat = 12
     static let textLeading = listInset + rowLeading + rowIcon + rowGap
 
-    // The search symbol and the problem's symbol sit on the rows' icon column, so every line of text starts at the same edge.
+    // The search icon and the problem's icon sit on the rows' icon column, so every line of text starts at the same edge.
     static let iconColumn: CGFloat = 22
     static let iconLeading = listInset + rowLeading + rowIcon / 2 - iconColumn / 2
     static let iconGap = textLeading - iconLeading - iconColumn
@@ -120,15 +120,14 @@ struct SelectorView: View {
             }
             if let title = model.problemTitle {
                 Hairline()
-                ProblemBar(title: title, detail: model.problemDetail, symbol: model.problemSymbol, addAnyway: model.addAnyway)
+                ProblemBar(title: title, detail: model.problemDetail, icon: model.problemIcon, addAnyway: model.addAnyway)
             }
         }
     }
 
     private var field: some View {
         HStack(spacing: SelectorLayout.iconGap) {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .medium))
+            Image(icon)
                 .foregroundStyle(.secondary)
                 .frame(width: SelectorLayout.iconColumn)
                 .accessibilityHidden(true)
@@ -149,7 +148,7 @@ struct SelectorView: View {
         .frame(height: SelectorLayout.fieldHeight)
     }
 
-    private var symbol: String { store.instances.isEmpty ? "globe" : "magnifyingglass" }
+    private var icon: ImageResource { store.instances.isEmpty ? .language20 : .search20 }
 
     // Liquid Glass draws its own edge; the older popover material needs one to stand off a background of the same tone.
     private static var onGlass: Bool {
@@ -417,8 +416,7 @@ private struct RowIcon: View {
                     .frame(width: SelectorLayout.rowIcon, height: SelectorLayout.rowIcon)
                     .background(Tile())
             case .add:
-                Image(systemName: "plus")
-                    .font(.system(size: 14, weight: .semibold))
+                Image(.add18)
                     .foregroundStyle(.secondary)
                     .frame(width: SelectorLayout.rowIcon, height: SelectorLayout.rowIcon)
                     .background(Tile())
@@ -451,15 +449,15 @@ private struct Tile: View {
 private struct ProblemBar: View {
     let title: String
     let detail: String?
-    let symbol: String
+    let icon: ImageResource
     let addAnyway: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: SelectorLayout.iconGap) {
-                Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .medium))
+                Image(icon)
                     .foregroundStyle(.secondary)
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + NSFont.systemFont(ofSize: 13).capHeight / 2 }
                     .frame(width: SelectorLayout.iconColumn)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
@@ -505,8 +503,7 @@ private struct FooterLink: View {
             HStack(spacing: 3) {
                 Text(title)
                 if external {
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 9, weight: .semibold))
+                    Image(.externalLink14)
                         .accessibilityHidden(true)
                 }
             }
