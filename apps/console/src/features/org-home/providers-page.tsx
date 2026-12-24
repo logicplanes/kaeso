@@ -300,6 +300,12 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         : t("orgHome.costIn30Days", "{cost} in 30 days", { cost: money.period(row?.converted_cost ?? "0") });
     };
 
+    // The phone's heading names the 30 days.
+    const spentPhone = (k: CredentialView) => {
+      const row = usage.data?.find((r) => r.key === k.id);
+      return row && costUnknown(row) ? t("orgHome.costUnknown", "Cost unknown") : money.period(row?.converted_cost ?? "0");
+    };
+
     const unpriced = (k: CredentialView) => {
       const row = usage.data?.find((r) => r.key === k.id);
       return row && row.unpriced > 0 && !costUnknown(row)
@@ -321,13 +327,23 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         ),
       ),
       col.custom(
-        { id: "key", header: t("orgHome.key", "Key"), size: accounts ? ACCOUNT_KEY_WIDTH : KEY_WIDTH, minWidth: 128, priority: 1, grow: true },
+        {
+          id: "key",
+          header:
+            phone && costs
+              ? `${t("orgHome.key", "Key")}${t("orgHome.partSeparator", " · ")}${t("kaeso.rowUsage.cost", "Cost, 30 d")}`
+              : t("orgHome.key", "Key"),
+          size: accounts ? ACCOUNT_KEY_WIDTH : KEY_WIDTH,
+          minWidth: 128,
+          priority: 1,
+          grow: true,
+        },
         (r: Row) => r,
         (r: Row) => {
           const defaultBelow = r.key.is_default && hidden.includes("projects");
           const under = [
-            // On a phone the projects beside it already say it: every unassigned one.
-            defaultBelow && !phone ? { id: "default", label: null, value: t("orgHome.default", "Default") } : null,
+            // Without projects of its own, a phone's "Every unassigned project" already says it.
+            defaultBelow && (!phone || r.key.projects.length > 0) ? { id: "default", label: null, value: t("orgHome.default", "Default") } : null,
             signsIn(r.key) && providers.get(r.provider)?.account?.experimental
               ? { id: "stage", label: t("orgHome.stage", "Stage"), value: t("orgHome.experimental", "Experimental") }
               : null,
@@ -347,8 +363,8 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
               ? { id: "gateway", label: t("orgHome.gateway", "Gateway"), value: r.key.gateway_id ?? t("orgHome.defaultGateway", "default") }
               : null,
             hidden.includes("projects") ? { id: "projects", label: t("common.projects", "Projects"), value: assignment(r.key) } : null,
-            costs && (phone || hidden.includes("cost")) && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
-            costs && (phone || hidden.includes("cost")) ? unpriced(r.key) : null,
+            costs && !phone && hidden.includes("cost") && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
+            costs && !phone && hidden.includes("cost") ? unpriced(r.key) : null,
             hidden.includes("used") ? { id: "used", label: t("common.lastUsed", "Last used"), value: lastUsed(r.key) } : null,
             hidden.includes("added") ? { id: "added", label: t("orgHome.added", "Added"), value: addedBy(r.key) } : null,
           ].filter((part) => part !== null);
@@ -380,26 +396,35 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                   )}
                   {r.key.is_default && !defaultBelow && <Badge>{t("orgHome.default", "Default")}</Badge>}
                 </span>
-                {under.length > 0 &&
-                  withProjectNames(
-                    r.key,
-                    // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
-                    <Text variant="small" tone="secondary" truncate className="relative">
-                      {under.map((part, i) => (
-                        <span key={part.id}>
-                          {i > 0 && t("orgHome.partSeparator", " · ")}
-                          {part.label && <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: part.label })} </VisuallyHidden>}
-                          {part.id === "account-id" ? (
-                            <Tooltip content={r.key.account_id ?? ""}>
-                              <span>{part.value}</span>
-                            </Tooltip>
-                          ) : (
-                            part.value
-                          )}
-                        </span>
-                      ))}
-                    </Text>,
+                <span className="flex min-w-0 items-baseline">
+                  {under.length > 0 &&
+                    withProjectNames(
+                      r.key,
+                      // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
+                      <Text variant="small" tone="secondary" truncate className="relative">
+                        {under.map((part, i) => (
+                          <span key={part.id}>
+                            {i > 0 && t("orgHome.partSeparator", " · ")}
+                            {part.label && <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: part.label })} </VisuallyHidden>}
+                            {part.id === "account-id" ? (
+                              <Tooltip content={r.key.account_id ?? ""}>
+                                <span>{part.value}</span>
+                              </Tooltip>
+                            ) : (
+                              part.value
+                            )}
+                          </span>
+                        ))}
+                      </Text>,
+                    )}
+                  {phone && costs && usage.data && (
+                    <Text variant="small" tone="secondary" tabular className="relative shrink-0 whitespace-pre">
+                      {under.length > 0 && t("orgHome.partSeparator", " · ")}
+                      <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: t("kaeso.rowUsage.cost", "Cost, 30 d") })} </VisuallyHidden>
+                      {[spentPhone(r.key), unpriced(r.key)?.value].filter(Boolean).join(t("orgHome.partSeparator", " · "))}
+                    </Text>
                   )}
+                </span>
               </span>
             </span>
           );

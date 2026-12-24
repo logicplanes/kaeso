@@ -131,8 +131,12 @@ describe("organization providers", () => {
       ]),
     );
     await renderApp(PATH);
-    await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50 in 30 days · +2 unknown"));
-    expect(await row("Staging")).toHaveTextContent("$0.00 in 30 days");
+    await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50 · +2 unknown"));
+    // Long project names give way to the cost, never the other way round.
+    expect(within(await row(production.name)).getByText(/\$12\.50/)).toHaveClass("shrink-0");
+    expect(within(await row(production.name)).getByText("Default")).toBeInTheDocument();
+    expect(within(await table()).getByRole("columnheader", { name: /^Key · Cost, 30 d/ })).toBeInTheDocument();
+    expect(await row("Staging")).toHaveTextContent("$0.00");
     expect(await row("Mistral main")).toHaveTextContent("Cost unknown");
     expect(within(await row("Staging")).getByText("OpenAI")).toBeInTheDocument();
     expect(within(await table()).queryByRole("columnheader", { name: "Provider" })).not.toBeInTheDocument();
