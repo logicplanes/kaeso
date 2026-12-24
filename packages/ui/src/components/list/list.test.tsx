@@ -198,6 +198,7 @@ describe("List", () => {
     const bars = (c: HTMLElement) => c.querySelector("[role=gridcell] > [aria-hidden]")!.firstElementChild!;
     const { container, rerender } = render(<List aria-label="Keys" items={[]} empty="No keys yet" />);
     expect(bars(container).querySelectorAll(".rounded-bar")).toHaveLength(3);
+    for (const bar of bars(container).querySelectorAll(".rounded-bar")) expect(bar, "gives way in a short row").not.toHaveClass("shrink-0");
     rerender(<List aria-label="Keys" items={[]} empty="No keys yet" ghost={{ subtitle: false, date: false, meta: 2, leading: true }} />);
     expect(bars(container).querySelectorAll(".rounded-bar")).toHaveLength(1);
     expect(bars(container).querySelectorAll(".rounded-code")).toHaveLength(2);

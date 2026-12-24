@@ -595,10 +595,11 @@ const GHOST_TITLE = [136, 176, 112, 160, 128, 184, 104, 152, 120, 168];
 const GHOST_LINE = [184, 128, 216, 152, 200, 120, 168, 232, 144, 192];
 
 function Bar({ w, faint }: { w: number; faint?: boolean | undefined }) {
-  return <span className={cn("h-8 shrink-0 rounded-bar", faint ? "bg-fill-1" : "bg-fill-2")} style={{ width: w }} />;
+  return <span className={cn("h-8 rounded-bar", faint ? "bg-fill-1" : "bg-fill-2")} style={{ width: w }} />;
 }
 
-// Still bars in the places of a row's text, as many rows as fill a page (three in a card), each with its rule.
+// Still bars in the places of a row's text, as many rows as fill a page (three in a card), each with its rule. They give way
+// where the row is too short for them, so the page never scrolls sideways.
 function ghostRows(shape: ListGhost, density: keyof typeof KAESO_LIST_VARIANTS.density, narrow: boolean, card: boolean, padded: boolean) {
   const count = card ? 3 : 10;
   return GHOST_TITLE.slice(0, count).map((w, i) => (
