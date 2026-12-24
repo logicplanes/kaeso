@@ -345,7 +345,7 @@ pub struct Outcome {
     /// The guardrails that checked the request and its reply, in the order they ran.
     pub guardrails: Vec<crate::services::guardrails::Run>,
     /// Values built-in rules found that the log keeps only as their placeholders.
-    pub log_masks: Vec<(String, String)>,
+    pub log_masks: crate::services::guardrails::rules::LogMasks,
     /// The reasoning effort the request asked its model for, as sent to the provider or as a
     /// source reported it, such as `high`.
     pub reasoning_effort: Option<String>,
