@@ -209,6 +209,8 @@ describe("LogsPage", () => {
     await user.type(search, "fell");
     await user.click(within(sheet).getByText("Fell back"));
     expect(await screen.findByRole("button", { name: "Remove the Fell back filter" })).toBeInTheDocument();
+    // The button says how many are set, as in every other list.
+    expect(screen.getByRole("button", { name: "Add filter, 1 set" })).toHaveTextContent("1");
   });
 
   it("on a phone, keeps the seconds when the range is a single hour", async () => {

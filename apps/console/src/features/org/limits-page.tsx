@@ -180,6 +180,7 @@ export function OrgLimitsPage({ org }: { org: string }) {
       }
     >
       <List
+        stackOnPhone
         aria-label={t("org.limits.title", "Limits")}
         items={items}
         loading={limits.isPending}

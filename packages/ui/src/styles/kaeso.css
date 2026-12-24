@@ -258,9 +258,9 @@
 }
 
 /* The one filled button beside a phone's title shows its icon alone: a long label would push the title aside. The label
-   stays its name. */
+   stays its name. A switch such as Live, filled while it is on, keeps its word: its icon alone wouldn't say what is on. */
 @utility phone-primary-round {
-  & .material-primary:has(> svg:first-child) {
+  & .material-primary:has(> svg:first-child):not([aria-pressed]) {
     gap: 0;
     width: 32px;
     padding-inline: 8px;
@@ -1474,6 +1474,19 @@
       top: calc(50% - 22px);
       height: 44px;
     }
+  }
+}
+/* What ends a row on a phone, over its date: in half the row's width at most, so pieces that don't fit go under each other
+   and one too long for that ends in an ellipsis, instead of standing on the row's name. */
+@utility row-end-pieces {
+  & > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  & > :has(> *) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 4px;
   }
 }
 /* A flat plate that holds a figure, as kaeso.app sets its key figures: no ring, so forced colours draw its edge. */

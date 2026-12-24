@@ -8,7 +8,7 @@ import { useField, useFieldControl, withField, type FieldWrapProps } from "../fi
 import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { MENU_ICON, MENU_ITEM, MENU_LABEL, MENU_POPUP, MENU_SEPARATOR } from "../menu/styles.js";
-import { PhoneLayerHead, usePhoneLayer } from "../../utils/phone-layer.js";
+import { PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
 import { anchorWidthStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useUiText } from "../../i18n/context.js";
 import { OptionCheckbox } from "./option-checkbox.js";
@@ -132,7 +132,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   const fc = useFieldControl(props);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const triggerWidth = useLayoutWidth(trigger);
-  const { ref: layer, phone } = usePhoneLayer<HTMLDivElement>();
+  const { ref: layer, phone, sheet } = usePopupLayer<HTMLDivElement>();
   const layerTitle =
     ariaLabel ?? (typeof label === "string" ? label : field?.labelId && phone ? document.getElementById(field.labelId)?.textContent : undefined);
   const setTrigger = useCallback(
@@ -225,13 +225,13 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
             align="start"
             sideOffset={6}
             collisionPadding={8}
-            className="max-sm:phone-sheet z-50 outline-none"
+            className={cn("z-50 outline-none", sheet && "max-sm:phone-sheet")}
           >
             <BaseSelect.Popup
               ref={layer}
               data-phone-layer=""
               data-select-popup=""
-              className={cn(MENU_POPUP, "max-sm:phone-sheet-popup relative min-w-anchor overflow-hidden")}
+              className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "max-sm:phone-sheet-popup max-sm:pt-0")}
               style={anchorWidthStyle(triggerWidth)}
             >
               {phone && <PhoneLayerHead>{layerTitle}</PhoneLayerHead>}

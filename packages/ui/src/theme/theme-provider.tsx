@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PhoneSheetsContext } from "../utils/phone-sheets.js";
 
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -55,6 +56,8 @@ export interface ThemeProviderProps {
   children: ReactNode;
   defaultTheme?: ThemePreference | undefined;
   target?: (() => HTMLElement) | undefined;
+  /** `false` keeps menus, selects and popovers beside their button on a phone; by default they come from the foot of its screen. */
+  sheetsOnPhone?: boolean | undefined;
 }
 
 // Every color changes at once; without this, each control's color transition replays the switch on its own,
@@ -69,7 +72,7 @@ function holdTransitions(el: HTMLElement): () => void {
   };
 }
 
-export function ThemeProvider({ children, defaultTheme = "system", target }: ThemeProviderProps) {
+export function ThemeProvider({ children, defaultTheme = "system", target, sheetsOnPhone = true }: ThemeProviderProps) {
   const [chosen, setThemeState] = useState<ThemePreference | null>(null);
   const [system, setSystem] = useState<ResolvedTheme>("light");
   const theme = chosen ?? defaultTheme;
@@ -117,7 +120,11 @@ export function ThemeProvider({ children, defaultTheme = "system", target }: The
   }, []);
 
   const value = useMemo<ThemeContextValue>(() => ({ theme, resolvedTheme: theme === "system" ? system : theme, setTheme }), [theme, system, setTheme]);
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <PhoneSheetsContext.Provider value={sheetsOnPhone}>{children}</PhoneSheetsContext.Provider>
+    </ThemeContext.Provider>
+  );
 }
 ThemeProvider.displayName = "ThemeProvider";
 

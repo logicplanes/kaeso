@@ -167,7 +167,7 @@ export function FilterBar({
       {/* A phone's bar keeps its one line: the filters set stand on lines of their own under it. */}
       {compact ? chips.length > 0 && <div className="order-last flex min-w-0 basis-full flex-wrap gap-8">{chips}</div> : chips}
       {compact ? (
-        <PhoneAddFilter filters={rest} onAdd={add} />
+        <PhoneAddFilter filters={rest} set={active.length} onAdd={add} />
       ) : (
         <Menu>
           <Menu.Trigger>
@@ -189,7 +189,7 @@ export function FilterBar({
 }
 
 /** The log can be narrowed in more ways than a phone shows at once, so its list has a search on top. */
-function PhoneAddFilter({ filters, onAdd }: { filters: FilterDef[]; onAdd: (f: FilterDef) => void }) {
+function PhoneAddFilter({ filters, set, onAdd }: { filters: FilterDef[]; set: number; onAdd: (f: FilterDef) => void }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const label = t("logs.addFilter", "Add filter");
@@ -204,7 +204,13 @@ function PhoneAddFilter({ filters, onAdd }: { filters: FilterDef[]; onAdd: (f: F
       }}
     >
       <Popover.Trigger>
-        <Button variant="ghost" icon={icons.filter} size="sm" aria-label={label} />
+        {set ? (
+          <Button variant="ghost" leadingIcon={icons.filter} size="sm" aria-label={t("logs.addFilterSet", "Add filter, {count} set", { count: set })}>
+            {String(set)}
+          </Button>
+        ) : (
+          <Button variant="ghost" icon={icons.filter} size="sm" aria-label={label} />
+        )}
       </Popover.Trigger>
       <Popover.Content title={label}>
         <div className="flex flex-col gap-8">

@@ -6,7 +6,7 @@ export const docs = {
       "Bars for comparing values across categories: grouped, stacked, or horizontal for rankings. The category under the pointer, or reached with the arrow keys, shows its tooltip; the legend pills show and hide series.",
     props: {
       "aria-label": 'The chart\'s accessible name ("Requests by model").',
-      axis: "Where the values stand: `beside` the plot on its right, or `inside` it, where the bars leave room for the highest line's value alone. By default `inside` on a phone and `beside` elsewhere; horizontal bars always name their values beside them.",
+      axis: "Where the values stand: `beside` the plot on its right, or `inside` it, where the bars leave room only for the values of the highest and the lowest line. By default `inside` on a phone and `beside` elsewhere; horizontal bars always name their values beside them.",
       axisLabels:
         'Shorter names under the bars, one per category ("3 Aug" for "Week of 3 Aug"); the tooltip, the table and screen readers keep the categories. Name the year where one begins ("Aug", "Dec", "2026", "Feb"), and pass `dates`: where the labels don\'t all fit, the axis keeps every nth, and keeps that one before the newest (`axisLabelIndexes`).',
       categories: "The names along the category axis, one per bar group, in order. They also head the tooltip and the data table.",

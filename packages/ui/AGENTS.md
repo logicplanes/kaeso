@@ -71,6 +71,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
 }
 ```
 
+On a phone menus, selects and popovers come from the foot of the screen; `<ThemeProvider sheetsOnPhone={false}>` keeps them beside their button.
+
 ## The rules
 
 1. **Compose, never design.** The console is built only from `@logicplanes/kaeso-ui`. If something is missing, it is added to the library, not drawn in the app.

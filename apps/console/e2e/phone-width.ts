@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { devices, type Browser, type Cookie, type Page } from "@playwright/test";
+import { LONGEST, LONGEST_PAGES } from "./longest-rows";
+import { OVERLAPS } from "./overlaps";
 import { expect, test, firstProjectOf, NEW_PASSWORD, OWNER } from "./support";
 
 // Without its WebKit default: a device's browser can't change inside a file, and CI runs Chromium.
@@ -184,6 +186,18 @@ const SIGNED_OUT = /^\/platform\/v1\/(auth\/session|me\/memberships)$/;
 // The SSO popup's last page closes itself; opened as a page of its own, the browser says it may not.
 const EXPECTED_WARNING = /^Scripts may close only the windows that were opened by them\.$/;
 
+async function atOtherWidths(page: Page): Promise<string[]> {
+  const problems: string[] = [];
+  for (const [width, height] of WIDTHS) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(TWO_FRAMES);
+    for (const look of [SIDEWAYS_SCROLLERS_AND_WHAT_STICKS_OUT, OVERLAPS])
+      for (const problem of await page.evaluate<string[]>(look)) problems.push(`${width}px: ${problem}`);
+  }
+  await page.setViewportSize(PHONE.viewport);
+  return problems;
+}
+
 async function check(page: Page, url: string, signedIn: boolean): Promise<void> {
   const problems: string[] = [];
   const onConsole = (m: { type(): string; text(): string }) => {
@@ -211,6 +225,7 @@ async function check(page: Page, url: string, signedIn: boolean): Promise<void> 
     await settled(page);
     // Soft, so one run names every kind of problem a page has, not only the first.
     expect.soft(await page.evaluate<string[]>(SIDEWAYS_SCROLLERS_AND_WHAT_STICKS_OUT), url).toEqual([]);
+    expect.soft(await page.evaluate<string[]>(OVERLAPS), `${url}: text that stands on its neighbour`).toEqual([]);
     expect.soft(await page.evaluate<string[]>(SMALL_TOUCH_TARGETS), `${url}: controls smaller than a finger`).toEqual([]);
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect
@@ -221,14 +236,7 @@ async function check(page: Page, url: string, signedIn: boolean): Promise<void> 
         `${url}: serious accessibility problems`,
       )
       .toEqual([]);
-    const wide: string[] = [];
-    for (const [width, height] of WIDTHS) {
-      await page.setViewportSize({ width, height });
-      await page.evaluate(TWO_FRAMES);
-      for (const problem of await page.evaluate<string[]>(SIDEWAYS_SCROLLERS_AND_WHAT_STICKS_OUT)) wide.push(`${width}px: ${problem}`);
-    }
-    await page.setViewportSize(PHONE.viewport);
-    expect.soft(wide, `${url} at other widths`).toEqual([]);
+    expect.soft(await atOtherWidths(page), `${url} at other widths`).toEqual([]);
     expect.soft(problems, `${url}: warnings and failed requests`).toEqual([]);
     if (signedIn) expect.soft(new URL(page.url()).pathname, `${url}: the session held`).not.toBe("/sign-in");
   } finally {
@@ -273,4 +281,33 @@ export function fitsAPhone(area: Area): void {
       }
     });
   }
+}
+
+/** The lists whose rows end in badges, counts and dates, with the longest of each at once, in the three languages. */
+export function longestRowsFit(): void {
+  for (const locale of ["en-US", "de-DE", "zh-CN"])
+    test(`in ${locale}, the longest rows of a phone's lists keep to their half: nothing stands on a name, nothing scrolls sideways`, async ({ browser }) => {
+      const owner = await signIn(browser);
+      const context = await browser.newContext({ ...PHONE, locale });
+      try {
+        await context.addCookies(owner.cookies);
+        const page = await context.newPage();
+        for (const [list, answer] of Object.entries(LONGEST))
+          await page.route(new RegExp(`/platform/v1/orgs/[^/]+/${list}(\\?.*)?$`), (route) =>
+            route.request().method() === "GET" ? route.fulfill({ json: answer }) : route.fallback(),
+          );
+        const { org, project } = owner.ids;
+        for (const url of [
+          ...LONGEST_PAGES.project.map((path) => `/orgs/${org}/projects/${project}${path}`),
+          ...LONGEST_PAGES.org.map((path) => `/settings/orgs/${org}${path}`),
+        ]) {
+          await page.goto(url);
+          await expect(page.getByRole("grid").getByRole("row").first(), url).toBeVisible();
+          await settled(page);
+          expect.soft([...(await page.evaluate<string[]>(OVERLAPS)), ...(await atOtherWidths(page))], url).toEqual([]);
+        }
+      } finally {
+        await context.close();
+      }
+    });
 }

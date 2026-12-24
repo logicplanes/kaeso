@@ -457,6 +457,10 @@ describe("the analytics control room", () => {
       const { user } = await renderApp(projectPath("analytics?period=today"));
 
       expect(await screen.findByRole("heading", { name: "Per day, the last 14 days, UTC" })).toBeInTheDocument();
+      // Two colours stand in this chart, so it names them.
+      await waitFor(() =>
+        expect(within(cell("Per day, the last 14 days, UTC")).getByRole("list", { name: "Legend" })).toHaveTextContent(/Earlier days.*15 Oct/),
+      );
       expect(requests("GET", `${USAGE}/timeline`)).toHaveLength(0);
       await view("Reliability");
       await waitFor(() => expect(cell("Failed requests by model")).toHaveTextContent(/gpt-5\.4-mini.*25%.*2/));

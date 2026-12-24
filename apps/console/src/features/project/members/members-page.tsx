@@ -67,7 +67,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
     subtitle: m.user.email ?? undefined,
     leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={32} decorative />,
     meta: (
-      <span className="flex items-center gap-8">
+      <span className="flex min-w-0 items-center gap-8">
         {m.user.state !== "active" && <Badge tone={m.user.state === "deleted" ? "neutral" : "warning"}>{userStateLabel(m.user.state)}</Badge>}
         <Badge shrink>{grantLabel(m.grant)}</Badge>
       </span>

@@ -46,6 +46,7 @@ import { SOURCE_KINDS, eventsByDay, kindHint, kindName, statusLabel, statusTone,
 import { setupSnippets, sourceKeyQuestion } from "./setup";
 import { SourceSheet } from "./source-sheet";
 import { Connection } from "./connection";
+import { usePhone } from "~/shell/use-phone";
 
 export type SourcesSearch = { source?: string; scope?: "archived" | "all"; add?: boolean };
 
@@ -69,6 +70,7 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
     });
   };
 
+  const phone = usePhone();
   const list = useMemo(
     () =>
       [...(sources.data ?? [])]
@@ -80,6 +82,23 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
   const items = list.map((s) => {
     const sum = totals(s);
     const days = eventsByDay(s, day);
+    const refused =
+      sum.refused > 0 ? (
+        <Badge tone="warning">{t("project.sources.refusedCount", "{count, plural, one {# refused} other {# refused}}", { count: sum.refused })}</Badge>
+      ) : null;
+    const events = (
+      <Sparkline
+        aria-label={t("project.sources.eventsChart", "Events a day over the last 14 days")}
+        values={days.map((d) => d.events)}
+        labels={days.map((d) => d.day)}
+        seriesLabel={t("project.sources.events", "Events")}
+      />
+    );
+    const state = (
+      <Status tone={statusTone(s.status)} size="sm">
+        {statusLabel(s.status)}
+      </Status>
+    );
     return {
       id: s.id,
       textValue: s.name,
@@ -88,22 +107,17 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
       subtitle: s.last_event_at
         ? t("project.sources.lastEvent", "{kind} · last event {when}", { kind: kindName(s.kind), when: formatRelative(s.last_event_at) })
         : kindName(s.kind),
-      meta: (
+      // A phone's row has room for one of them over the state: what was refused, else the course of its events.
+      meta: phone ? (
+        (refused ?? events)
+      ) : (
         <span className="flex items-center gap-12">
-          {sum.refused > 0 && (
-            <Badge tone="warning">{t("project.sources.refusedCount", "{count, plural, one {# refused} other {# refused}}", { count: sum.refused })}</Badge>
-          )}
-          <Sparkline
-            aria-label={t("project.sources.eventsChart", "Events a day over the last 14 days")}
-            values={days.map((d) => d.events)}
-            labels={days.map((d) => d.day)}
-            seriesLabel={t("project.sources.events", "Events")}
-          />
-          <Status tone={statusTone(s.status)} size="sm">
-            {statusLabel(s.status)}
-          </Status>
+          {refused}
+          {events}
+          {state}
         </span>
       ),
+      ...(phone ? { date: state } : {}),
     };
   });
 

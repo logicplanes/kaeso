@@ -829,7 +829,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
         </span>
         {paired && (item.meta || item.date) && (
           <span className={cn("flex max-w-1/2 shrink-0 flex-col items-end gap-4", off && "opacity-50")}>
-            {item.meta && <span className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-4">{item.meta}</span>}
+            {item.meta && <span className="row-end-pieces flex max-w-full min-w-0 flex-wrap items-center justify-end gap-4">{item.meta}</span>}
             {item.date && <span className={cn("max-w-full truncate text-small text-fg-secondary", figures(item.date))}>{item.date}</span>}
           </span>
         )}

@@ -624,10 +624,9 @@ function StatusBadges({ m, shutdown, urgent = false }: { m: CatalogueModelView; 
     ),
   ].filter(Boolean);
   return (
-    <span className="flex items-center gap-8">
-      {badges[0]}
-      {/* Two in German take half a small tablet's row. */}
-      {!urgent && badges.length > 1 && <span className="hidden md:contents">{badges.slice(1)}</span>}
+    // In a small tablet's row two of them stand over each other: side by side they push it past the edge in German.
+    <span className="flex items-center gap-8 sm:max-md:max-w-160 sm:max-md:flex-wrap sm:max-md:justify-end sm:max-md:gap-y-2">
+      {urgent ? badges[0] : badges}
     </span>
   );
 }

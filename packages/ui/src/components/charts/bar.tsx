@@ -188,8 +188,8 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
     : onlyZero(flat)
       ? [0]
       : inside
-        ? // Written among the bars, a value would stand on them: only the line over the highest one keeps its value.
-          [0, niceHi]
+        ? // Written among the bars, a value would stand on them: only the outer lines, over the highest and under the lowest, keep theirs.
+          [...new Set([niceLo, 0, niceHi])]
         : wholeTicks(
             readableTicks(axis, axisLabel, horizontal || extent[0] < 0 ? 4 : 3, horizontal ? Infinity : height - top - PLOT.bottom),
             finite(flat),

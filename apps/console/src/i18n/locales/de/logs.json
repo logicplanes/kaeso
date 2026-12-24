@@ -512,5 +512,6 @@
   "logs.range.shortWeek": "7 Tage",
   "logs.range.shortMonth": "30 Tage",
   "logs.findFilter": "Filter suchen",
-  "logs.noSuchFilter": "Kein Filter mit diesem Namen"
+  "logs.noSuchFilter": "Kein Filter mit diesem Namen",
+  "logs.addFilterSet": "Filter hinzufügen, {count} gesetzt"
 }

@@ -44,7 +44,7 @@ Below 640px a page has one vertical line, the 16px gutter, and everything starts
 - **A chart takes the whole width,** its values on their lines inside the plot.
 - **Everything that opens comes from the foot of the screen:** a menu, a select, a picker, a popover, a dialog. Its head says what it is and drags it away; Escape, a press outside and, with `closeTopLayer`, the back gesture close it too, and it stands on the keyboard, never under it.
 
-The components do this by themselves; a page chooses what goes into a row and which action stays.
+The components do this by themselves; a page chooses what goes into a row and which action stays. An app that wants its menus, selects and popovers beside their button on a phone too says so once: `<ThemeProvider sheetsOnPhone={false}>`.
 
 ## Exceptions
 

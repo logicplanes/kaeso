@@ -8,6 +8,7 @@ import { ContextMenu, Menu } from "../components/menu/index.js";
 import { Popover } from "../components/popover/index.js";
 import { Select } from "../components/select/index.js";
 import { Field } from "../components/field/index.js";
+import { ThemeProvider } from "../theme/index.js";
 import { FilterChip } from "../components/filter-chip/index.js";
 import { Combobox } from "../components/combobox/index.js";
 import { closeTopLayer, hasTopLayer } from "./phone-layer.js";
@@ -185,6 +186,84 @@ describe("a layer on a phone", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "checkout-web" }));
     await screen.findByRole("menu");
     expect(handle()).toHaveTextContent("");
+  });
+});
+
+describe("a popover on a phone", () => {
+  beforeEach(phone);
+  afterEach(() => vi.restoreAllMocks());
+
+  const filters = (
+    <>
+      <a href="#behind">Behind it</a>
+      <Popover>
+        <Popover.Trigger>
+          <Button>Filters</Button>
+        </Popover.Trigger>
+        <Popover.Content title="Filters">
+          <input aria-label="Find a filter" />
+        </Popover.Content>
+      </Popover>
+    </>
+  );
+
+  it("keeps the focus and the reader inside, with a close button both can find", async () => {
+    render(filters);
+    const trigger = screen.getByRole("button", { name: "Filters" });
+    await userEvent.click(trigger);
+    const sheet = await screen.findByRole("dialog", { name: "Filters" });
+    // By role, so what is hidden from a screen reader isn't found: the page is, the button isn't.
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Behind it" })).toBeNull());
+    const close = within(sheet).getByRole("button", { name: "Close" });
+    expect(close.closest("[aria-hidden=true]")).toBeNull();
+    for (let i = 0; i < 6; i++) {
+      await userEvent.tab();
+      expect(sheet).toContainElement(document.activeElement as HTMLElement);
+    }
+    await userEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(screen.getByRole("link", { name: "Behind it" })).toBeInTheDocument();
+  });
+});
+
+describe("an app that keeps its popups beside their buttons", () => {
+  beforeEach(phone);
+  afterEach(() => vi.restoreAllMocks());
+
+  it("gets menus, selects and popovers without the sheet, its head or its hold on the page", async () => {
+    render(
+      <ThemeProvider sheetsOnPhone={false}>
+        <a href="#behind">Behind it</a>
+        {actions}
+        <Select aria-label="Time range" options={[{ value: "1h", label: "1 hour" }]} />
+        <Popover>
+          <Popover.Trigger>
+            <Button>Filters</Button>
+          </Popover.Trigger>
+          <Popover.Content title="Filters">Any</Popover.Content>
+        </Popover>
+      </ThemeProvider>,
+    );
+    const plain = (popup: HTMLElement) => {
+      expect(document.querySelector("[data-layer-handle]")).toBeNull();
+      expect(popup.className).not.toContain("phone-sheet");
+      expect(popup.parentElement?.className).not.toContain("phone-sheet");
+      expect(screen.getByRole("link", { name: "Behind it" })).toBeInTheDocument();
+    };
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    plain(await screen.findByRole("menu"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await userEvent.click(screen.getByRole("combobox", { name: "Time range" }));
+    await screen.findByRole("option", { name: "1 hour" });
+    plain(document.querySelector<HTMLElement>("[data-select-popup]")!);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Filters" }));
+    plain(await screen.findByRole("dialog", { name: "Filters" }));
+    // Its title stays to be seen, as there is no head to say it.
+    expect(screen.getByRole("heading", { name: "Filters" })).not.toHaveClass("max-sm:sr-only");
   });
 });
 

@@ -61,7 +61,7 @@ describe("KeysPage", () => {
       members: [projectMember()],
       keys: [
         apiKey({ last_used_at: "2026-10-15T11:00:00Z", expires_at: inDays(15) }),
-        apiKey({ id: "key_soon", name: "expiring-soon", expires_at: inDays(5) }),
+        apiKey({ id: "key_soon", name: "expiring-soon", expires_at: inDays(5), access: "both" }),
         apiKey({ id: "key_new", name: "replaced", expires_at: inDays(20), replaced_by: "key_web" }),
         apiKey({ id: "key_old", name: "old-key", state: "expired", expires_at: "2026-09-01T12:00:00Z" }),
         apiKey({ id: "key_off", name: "switched-off", state: "disabled", expires_at: "2026-09-01T12:00:00Z" }),
@@ -71,6 +71,8 @@ describe("KeysPage", () => {
 
     const row = async (name: RegExp) => within(await screen.findByRole("gridcell", { name }));
     expect((await row(/expiring-soon/)).getByText("Expires in 5 days")).toHaveClass("text-warning-text");
+    // The id and the owner need the line under the name; what the key may do is in its sheet.
+    expect((await row(/expiring-soon/)).queryByText(/Inference \+ platform/)).toBeNull();
     expect((await row(/replaced/)).getByText(/^Replaced; stops/)).toHaveClass("text-warning-text");
     expect((await row(/old-key/)).getByText("Expired")).toHaveClass("text-danger-text");
     expect((await row(/checkout-web/)).queryByText(/Expires/)).toBeNull();

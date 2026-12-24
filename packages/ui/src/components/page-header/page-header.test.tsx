@@ -2,8 +2,34 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { PageHeader } from "./page-header.js";
 import { Tabs } from "../tabs/tabs.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Button } from "../button/button.js";
+import { icons } from "../../icons/vocabulary.js";
 
 describe("PageHeader", () => {
+  it("on a phone, makes only a page's own action round: a switch that is on keeps its word", () => {
+    const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
+    const rule = /@utility phone-primary-round \{\s+& ([^{]+) \{/.exec(css)?.[1] ?? "";
+    render(
+      <PageHeader
+        title="Request logs"
+        actions={
+          <>
+            <Button variant="primary" leadingIcon={icons.refresh} aria-pressed>
+              Live
+            </Button>
+            <Button variant="primary" leadingIcon={icons.add}>
+              Create key
+            </Button>
+          </>
+        }
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Live" }).matches(rule)).toBe(false);
+    expect(screen.getByRole("button", { name: "Create key" }).matches(rule)).toBe(true);
+  });
+
   it("starts its tabs on the gutter, so a selected pill lines up with the toolbar under it on a phone", () => {
     render(
       <PageHeader

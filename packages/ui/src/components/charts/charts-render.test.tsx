@@ -61,6 +61,23 @@ describe("TimeseriesChart", () => {
     expect(line.querySelector("svg text[paint-order=stroke]")).not.toBeNull();
   });
 
+  it("on a phone, names the lowest line of values under zero too, each line once", () => {
+    phone();
+    const labels = (values: number[]) => {
+      const { container, unmount } = render(
+        <BarChart aria-label="Change" height={200} categories={["Mon", "Tue", "Wed"]} series={[{ id: "a", label: "Change", values }]} />,
+      );
+      const written = [...container.querySelectorAll("svg text")].map((x) => x.textContent ?? "").filter((x) => /\d/.test(x));
+      unmount();
+      return written;
+    };
+    const warned = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(labels([-8, 4, 10])).toEqual(["-10", "15"]);
+    expect(labels([-8, -4, -10])).toEqual(["-12"]);
+    expect(labels([8, 4, 10])).toEqual(["10"]);
+    expect(warned).not.toHaveBeenCalled();
+  });
+
   it("shows a bar chart or its table as the page says, without a legend or a toggle of its own", () => {
     const chart = (view: "chart" | "table") => (
       <BarChart

@@ -352,6 +352,7 @@ const zhCN: Readonly<Record<string, string>> = {
   "parameterPopover.close": "关闭参数",
   "parameterPopover.parameters": "参数",
   "pickerPopover.close": "关闭",
+  "popover.close": "关闭",
   "probabilityBar.above": ">{percent}",
   "probabilityBar.below": "<{percent}",
   "probabilityBar.chosen": "{percent}，已选",

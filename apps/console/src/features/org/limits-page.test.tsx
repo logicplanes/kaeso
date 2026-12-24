@@ -5,6 +5,7 @@ import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import type { OrgLimitModel, OrgLimitView } from "~/api/generated/types";
+import { asPhone } from "~/test/phone";
 
 const PATH = `/settings/orgs/${ORG}/limits`;
 const LIST = "orgs/:org/limits";
@@ -88,6 +89,18 @@ describe("the organization's limits", () => {
     const opus = await cell(/^Token budget/);
     expect(opus).toHaveTextContent(/^Token budgetSoftClaude Opus 5.5/);
     expect(opus).toHaveTextContent("Per month · Support triage");
+  });
+
+  it("on a phone, gives a limit's meter the whole row under its name, as on a project's page", async () => {
+    asPhone();
+    signedIn();
+    stub([orgLimit()]);
+    await renderApp(PATH);
+    const row = await cell(/Spend budget/);
+    const amount = within(row).getByText(/^\$50\.00 of \$200\.00$/);
+    // In the row's end the meter would have half the width at most.
+    expect(amount.closest(".items-end")).toBeNull();
+    expect(amount.closest(".flex-wrap")).not.toBeNull();
   });
 
   it("lists a session's limit by its amount per session, without a meter of use", async () => {

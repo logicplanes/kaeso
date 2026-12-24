@@ -234,6 +234,15 @@ describe("DataTable on the gutter", () => {
     );
     expect(container.firstElementChild).not.toHaveClass("px-gutter");
   });
+  it("is as wide as its place everywhere, and on a phone gives that up only inside content that pads itself", () => {
+    const table = <DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} />;
+    const { container, rerender } = render(table);
+    expect(container.firstElementChild).toHaveClass("w-full");
+    expect(container.firstElementChild).not.toHaveClass("max-sm:w-auto");
+    rerender(<GutterContent padded>{table}</GutterContent>);
+    expect(container.firstElementChild).toHaveClass("w-full", "max-sm:w-auto", "max-sm:-mx-16");
+  });
+
   it("leaves the headings of a list on a phone to screen readers", () => {
     render(
       <DataTable

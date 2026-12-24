@@ -1,5 +1,6 @@
 {
   "logs.addFilter": "Add filter",
+  "logs.addFilterSet": "Add filter, {count} set",
   "logs.addToDataset": "Add to dataset",
   "logs.cache.bypass": "Bypass",
   "logs.cache.hit": "Hit",

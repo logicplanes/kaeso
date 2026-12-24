@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePhone } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
@@ -118,8 +119,9 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
   const locale = useLocale();
   const choices = givenGroups ? givenGroups.reduce((n, g) => n + g.items.length, 0) : (values?.length ?? 0);
   const usable = choices > 0 || !!freeText;
-  // With nothing to choose, all a chip can do is go: the whole of it is the button that takes it away.
-  const plain = !usable && !operators?.length && !!onRemove;
+  // Without values of its own, all a chip can do is go: under a finger the whole of it is the button that takes it away.
+  const phone = usePhone();
+  const plain = phone && !values && !givenGroups && !freeText && !operators?.length && !!onRemove;
   const [open, setOwnOpen] = useState(!!defaultValuesOpen && usable);
   const setOpen = (o: boolean) => {
     setOwnOpen(o);

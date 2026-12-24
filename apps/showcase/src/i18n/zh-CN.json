@@ -1273,7 +1273,6 @@
   "Shows the name beside the tile.": "在图块旁显示名称。",
   "Hides the tile from assistive technology, where the text beside it already names the client.": "在旁边的文字已说明客户端时，对辅助技术隐藏该图块。",
   "The 1px rule under the heading. Turn it off above content that draws its own frame, such as a Dashboard.": "标题下方的 1px 分隔线。在自带边框的内容（例如 Dashboard）上方将其关闭。",
-  "A quiet row of column headings above the rows, for a list whose metadata is bare figures (a context window, a price, a month): one for the title, one laid out like a row's `meta`, one for the date. Left out on a phone, where the metadata moves under the title.": "行上方一行低调的列标题，用于元数据只是数字（上下文窗口、价格、月份）的列表：一个对应标题，一个按行的 `meta` 排布，一个对应日期。在手机上省略，因为元数据会移到标题下方。",
   "What happens to controls that don't fit: wrap to a second line, or on a phone scroll sideways on one line; use scroll for a bar of many filters.": "放不下的控件如何处理：换到第二行，或在手机上保持一行并横向滚动；筛选条件较多的工具栏使用 scroll。",
   "Controls that don't fit move to a second line (default)": "放不下的控件移到第二行（默认）",
   "On a phone the bar stays one line and scrolls sideways, fading at the cut edge; for a bar of many filters": "在手机上工具栏保持一行并横向滚动，在截断的边缘渐隐；用于筛选条件较多的工具栏",
@@ -1391,5 +1390,11 @@
   "What stands above the title, across the cell: `MetricTabs` with `figures` over the chart they pick.": "标题上方、横跨整个单元格的内容：带 `figures` 的 `MetricTabs`，位于其所选图表之上。",
   "Every total under its name with its change, in one row of equal columns, two by two on a phone. Put it in a `DashboardCell`'s `lead`.": "每个总计及其变化都位于其名称下方，排成一行等宽的列，在手机上两两排列。放在 `DashboardCell` 的 `lead` 中。",
   "Shares the cell's height among the rows, up to 56px each, so a short list ends with the cells beside it; `rows` then only shapes loading and empty.": "将单元格的高度分配给各行，每行最多 56px，使短列表与旁边的单元格一同结束；此时 `rows` 只决定加载和空状态。",
-  "`percent` (the default), or `points` for a share such as an error rate: a value of -0.0003 then reads \"↓0.03 pt\", since a percentage of a percentage is misread.": "`percent`（默认），或用于错误率等占比的 `points`：值 -0.0003 显示为“↓0.03 个百分点”，因为百分比的百分比容易被误读。"
+  "`percent` (the default), or `points` for a share such as an error rate: a value of -0.0003 then reads \"↓0.03 pt\", since a percentage of a percentage is misread.": "`percent`（默认），或用于错误率等占比的 `points`：值 -0.0003 显示为“↓0.03 个百分点”，因为百分比的百分比容易被误读。",
+  "A quiet row of column headings above the rows, for a list whose metadata is bare figures (a context window, a price, a month): one for the title, one laid out like a row's `meta`, one for the date. A phone shows them only with `phone`, one line that names the title and what the figure at the end of its rows is, such as \"Cost, 30 days\".": "行上方一行低调的列标题，用于元数据只有数字的列表（上下文窗口、价格、月份）：一个对应标题，一个按行的 `meta` 排列，一个对应日期。手机上仅在设置 `phone` 时显示：一行文字，说明标题以及行末数字的含义，例如“30 天费用”。",
+  "Leaves the legend out, for a page that names the series in its own words.": "不显示图例，用于以自己的文字说明各系列的页面。",
+  "On a phone the column headings are read only by screen readers, for a table whose cells there hold two lines that need no heading, such as a request over its time. Its columns can't be sorted there, so offer the order elsewhere.": "在手机上，列标题仅供屏幕阅读器朗读，用于单元格以两行显示且无需标题的表格，例如请求及其下方的时间。此时无法按列排序，请在别处提供排序。",
+  "On a phone the metadata takes a line of its own under the text, for a meter or several badges that need the row's width.": "在手机上，元数据在文本下方单独占一行，用于需要整行宽度的计量条或多个徽章。",
+  "Where the values stand: `beside` the plot on its right, or `inside` it on their lines, so the plot takes the whole width and names three or four dates. By default `inside` on a phone and `beside` elsewhere.": "数值的位置：`beside` 在绘图区右侧，`inside` 在绘图区内的刻度线上，这样绘图区占满整个宽度，并标出三到四个日期。默认在手机上为 `inside`，其他情况为 `beside`。",
+  "Where the values stand: `beside` the plot on its right, or `inside` it, where the bars leave room only for the values of the highest and the lowest line. By default `inside` on a phone and `beside` elsewhere; horizontal bars always name their values beside them.": "数值的位置：`beside` 在绘图区右侧，`inside` 在绘图区内，此时柱形只为最高和最低刻度线的数值留出空间。默认在手机上为 `inside`，其他情况为 `beside`；横向柱形始终在旁边标出数值。"
 }

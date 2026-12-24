@@ -171,7 +171,6 @@ export function DayContext({
       ]}
       layout="stacked"
       {...look}
-      hideLegend={look.view !== undefined}
       shares={false}
       height={height}
       formatValue={(v) => m.format(v, o.money)}

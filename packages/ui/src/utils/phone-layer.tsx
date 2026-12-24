@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useState, type ReactNode } from "react";
 import { cn } from "./cn.js";
 import { usePhone } from "../hooks/use-phone.js";
+import { usePhoneSheets } from "./phone-sheets.js";
 import { useSwipeDismiss } from "./swipe-dismiss.js";
 
 const HANDLE = "[data-layer-handle]";
@@ -54,8 +55,8 @@ export function closeTopLayer(): boolean {
 }
 
 /** What a layer at the foot of a phone's screen shares: it is dragged away by its head and stands on the keyboard. */
-export function usePhoneLayer<T extends HTMLElement>(): { ref: (el: T | null) => void; phone: boolean } {
-  const phone = usePhone();
+export function usePhoneLayer<T extends HTMLElement>(enabled = true): { ref: (el: T | null) => void; phone: boolean } {
+  const phone = usePhone() && enabled;
   const [el, setEl] = useState<T | null>(null);
   const close = useCallback(() => {
     if (el) escape(el);
@@ -65,23 +66,42 @@ export function usePhoneLayer<T extends HTMLElement>(): { ref: (el: T | null) =>
   return { ref: setEl, phone };
 }
 
+/** For a menu, a select or a popover: `sheet` whether they come from the foot of a phone's screen, `phone` whether this is one now. */
+export function usePopupLayer<T extends HTMLElement>(): { ref: (el: T | null) => void; phone: boolean; sheet: boolean } {
+  const sheet = usePhoneSheets();
+  const layer = usePhoneLayer<T>(sheet);
+  return { ...layer, sheet };
+}
+
+interface PhoneLayerHeadProps {
+  children?: ReactNode | undefined;
+  /** The button that closes it, for a layer whose content has none a screen reader could find. */
+  close?: ReactNode | undefined;
+  className?: string | undefined;
+}
+
 /** The head of a phone's layer: the grip it is dragged by, and what it is, since the button that opened it is dimmed. */
-export const PhoneLayerHead = forwardRef<HTMLDivElement, { children?: ReactNode | undefined; className?: string | undefined }>(function PhoneLayerHead(
-  { children, className = "px-10" },
-  ref,
-) {
+export const PhoneLayerHead = forwardRef<HTMLDivElement, PhoneLayerHeadProps>(function PhoneLayerHead({ children, close, className = "px-10" }, ref) {
   return (
     <div
       ref={ref}
       data-layer-handle=""
-      aria-hidden
+      role="presentation"
       className={cn(
         "sticky top-0 z-20 flex shrink-0 touch-none flex-col gap-8 bg-raised pt-8 pb-8 text-body font-semibold text-fg select-none sm:hidden",
         className,
       )}
     >
-      <span className="h-4 w-36 self-center rounded-pill bg-fill-3 forced-line" />
-      {children && <span className="truncate">{children}</span>}
+      <span aria-hidden className="h-4 w-36 self-center rounded-pill bg-fill-3 forced-line" />
+      {(children || close) && (
+        <span className="flex min-w-0 items-center justify-between gap-12">
+          {/* The layer carries this name itself. */}
+          <span aria-hidden className="min-w-0 truncate">
+            {children}
+          </span>
+          {close}
+        </span>
+      )}
     </div>
   );
 });

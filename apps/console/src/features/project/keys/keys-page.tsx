@@ -115,7 +115,6 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                   state={asKeyState(k.state)}
                   stateBadge={false}
                   copy={false}
-                  {...(k.access !== "inference" ? { access: k.access } : {})}
                 />
                 <Text variant="small" tone="tertiary" truncate>
                   {who.name}
