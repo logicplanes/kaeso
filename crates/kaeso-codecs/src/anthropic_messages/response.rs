@@ -275,7 +275,8 @@ fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRe
 }
 
 // A reply that stops early can break off in its last call, whose arguments KPP then keeps as a
-// JSON string. Its `input` is empty, as an Anthropic SDK reads it from a stream.
+// JSON string. Its `input` is empty, so that no app takes the arguments that did arrive for all of
+// them. (From a stream, an Anthropic SDK keeps those that were complete.)
 fn without_cut_arguments(blocks: &[Block]) -> Option<Vec<Block>> {
     let mut blocks = match blocks.last() {
         Some(Block::ToolCall(c)) if c.arguments.get().starts_with('"') => blocks.to_vec(),

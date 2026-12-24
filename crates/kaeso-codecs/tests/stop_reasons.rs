@@ -287,6 +287,52 @@ fn a_strict_call_claude_leaves_open_ends_the_stream_with_its_stop_reason() {
     }
 }
 
+// The whole reply doesn't say whether its last call is complete, so an app that goes by an item's
+// status must not run that one.
+#[test]
+fn a_whole_reply_that_stopped_in_a_call_does_not_call_it_completed() {
+    let reply = |stop: &str| {
+        let used = |id: &str, city: &str| {
+            let input = json!({"city": city});
+            json!({"type": "tool_use", "id": id, "name": "get_weather", "input": input})
+        };
+        json!({"id": "msg_1", "type": "message", "role": "assistant", "model": "m",
+            "content": [{"type": "text", "text": "I'll look."}, used("a", "Bern"), used("b", "Os")],
+            "stop_reason": stop, "stop_sequence": null,
+            "usage": {"input_tokens": 1, "output_tokens": 1}})
+        .to_string()
+    };
+    let statuses = |provider, body: &[u8]| -> Vec<String> {
+        whole(provider, body, R)["output"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["status"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    for stop in ["max_tokens", "schema_enforcement_failed"] {
+        let body = reply(stop);
+        assert_eq!(
+            statuses(A, body.as_bytes()),
+            ["incomplete", "completed", "incomplete"],
+            "{stop}"
+        );
+    }
+    assert_eq!(
+        statuses(A, reply("tool_use").as_bytes()),
+        ["completed", "completed", "completed"]
+    );
+    let (body, _) = chat(call(r#"{"city":"Os"#), "length");
+    assert_eq!(statuses(C, &body), ["incomplete"]);
+    // OpenAI's own word on its items stays.
+    let own = json!({"id": "resp_1", "object": "response", "created_at": 1, "model": "m",
+        "status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"},
+        "output": [{"type": "function_call", "id": "fc_1", "call_id": "a", "name": "f",
+            "arguments": "{}", "status": "completed"}]})
+    .to_string();
+    assert_eq!(statuses(R, own.as_bytes()), ["completed"]);
+}
+
 // A block left open under a stop reason that says the reply is whole is still a broken stream.
 #[test]
 fn a_block_left_open_by_a_reply_that_says_it_is_done_is_an_error() {
