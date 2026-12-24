@@ -606,7 +606,7 @@ describe("the analytics control room", () => {
     });
     on("GET", `${ORG_USAGE}/timeline`, { data: [] });
     await renderApp(`/orgs/${ORG}/analytics/projects?${PERIOD}&metric=${metric}`);
-    const table = await screen.findByRole("table", { name: "Projects in the period" });
+    const table = await screen.findByRole("grid", { name: "Projects in the period" });
     await waitFor(() => expect(within(table).getAllByRole("row")[1]).toHaveTextContent(first));
     expect(
       screen
