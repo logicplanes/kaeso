@@ -3,8 +3,21 @@ import Foundation
 struct ShellGeometry: Equatable, Sendable {
     var titlebar: CGFloat
     var leading: CGFloat
+    var rail: CGFloat = 0
+    var inset: CGFloat = 0
+    var corner: CGFloat = 0
+    var history: CGFloat = 0
+    var controls: CGFloat = 0
 
-    var json: String { "{\"titlebar\":\(Int(titlebar)),\"leading\":\(Int(leading))}" }
+    var json: String {
+        let values = [("titlebar", titlebar), ("leading", leading), ("rail", rail), ("inset", inset), ("corner", corner), ("history", history), ("controls", controls)]
+        return "{" + values.map { "\"\($0)\":\(Self.number($1))" }.joined(separator: ",") + "}"
+    }
+
+    // Whole as whole, and the parts a page zoom leaves with a point whatever the Mac's language writes.
+    private static func number(_ value: CGFloat) -> String {
+        value == value.rounded() ? "\(Int(value))" : String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), value)
+    }
 }
 
 struct ShellAppearance: Equatable, Sendable {
@@ -29,6 +42,9 @@ struct ShellUpdates: Equatable, Sendable {
 struct ShellFrame: Equatable, Sendable {
     var present = false
     var collapsed = false
+    var rail = false
+    // A dialog or the command palette dims the page, and with it what stands on its line.
+    var covered = false
     var sidebarWidth: Double = 0
     var panel: String?
 }
@@ -55,6 +71,8 @@ enum ShellMessage: Equatable, Sendable {
             self = .frame(ShellFrame(
                 present: body["present"] as? Bool ?? false,
                 collapsed: body["collapsed"] as? Bool ?? false,
+                rail: body["rail"] as? Bool ?? false,
+                covered: body["covered"] as? Bool ?? false,
                 sidebarWidth: width.isFinite ? max(0, width) : 0,
                 panel: body["panel"] as? String
             ))
@@ -117,11 +135,17 @@ enum ShellScript {
           \(updates.map { "if (own) choose(\($0.json));" } ?? "")
           const place = (g) => {
             band = g.titlebar;
-            root.style.setProperty("--k-shell-titlebar", g.titlebar + "px");
-            root.style.setProperty("--k-shell-leading", g.leading + "px");
+            for (const name of ["titlebar", "leading", "rail", "inset", "corner", "history", "controls"]) root.style.setProperty("--k-shell-" + name, g[name] + "px");
           };
           const front = (active) => root.toggleAttribute("data-shell-inactive", !active);
           root.setAttribute("data-shell", "macos");
+          // The console's corrections for older versions of this app leave one alone that lays the rail out itself.
+          root.setAttribute("data-shell-rail", "");
+          if (own) {
+            root.setAttribute("data-shell-own", "");
+            // The library's own mark for a pointer's press: what a page focuses by itself draws no keyboard ring before a key is used.
+            root.setAttribute("data-k-pointer", "");
+          }
           place(\(geometry.json));
           // A popup runs its opener's script and never hears which window is in front.
           front(\(active) || !!window.opener);
@@ -154,15 +178,20 @@ enum ShellScript {
             if (e.detail.type === "appearance") style(e.detail);
             if (e.detail.type === "active") front(e.detail.active === true);
             if (e.detail.type === "updates" && updates) choose(e.detail);
-            if (e.detail.type === "toggle-sidebar") toggleSidebar();
+            if (e.detail.type === "toggle-sidebar") {
+              if (e.detail.pointer) root.setAttribute("data-k-pointer", "");
+              toggleSidebar();
+            }
             if (e.detail.type === "measure") sendFrame();
           });
           const INTERACTIVE = 'a[href],button,input,textarea,select,label,summary,video,audio,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="separator"],[role="combobox"],[role="textbox"],[role="option"],[role^="menuitem"],[tabindex]:not([tabindex="-1"]),[draggable="true"],[data-no-window-drag]';
           const LAYER = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"],[aria-modal="true"]';
+          // The title bar's line, and the window's ground wherever it shows: around the card and in the rail.
+          const GROUND = 'html,[data-app-frame="screen"],.sidebar-motion [data-sidebar-rail],.sidebar-motion [data-sidebar-rail] *';
           document.addEventListener("mousedown", (e) => {
-            if (e.button !== 0 || e.clientY >= band || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const target = e.target instanceof Element ? e.target : e.target && e.target.parentElement;
-            if (!target || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
+            if (!target || (e.clientY >= band && !(root.hasAttribute("data-shell-own") && target.matches(GROUND))) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
             post({ type: "drag" });
           }, true);
           // A page without a header of its own, such as a settings page, gets the title bar's line while it is scrolled under it,
@@ -206,12 +235,14 @@ enum ShellScript {
             const present = !!screen;
             // Beside a rail, which always stays, the sidebar's panel hides; the sidebar of an older console collapses as a whole.
             const collapsed = !!column && (column.hasAttribute("data-collapsed") || !!column.querySelector("[data-sidebar-panel][data-panel-hidden]"));
+            const rail = !!column && !!column.querySelector("[data-sidebar-rail]");
+            const covered = wide() && !!document.querySelector(".fixed.bg-overlay");
             const width = column && wide() ? Math.round(column.getBoundingClientRect().width) : 0;
             const panel = main ? getComputedStyle(main).getPropertyValue("--shell-page") || getComputedStyle(main).backgroundColor : "";
-            const next = [present, collapsed, width, panel].join("|");
+            const next = [present, collapsed, rail, covered, width, panel].join("|");
             if (next === frame) return;
             frame = next;
-            post({ type: "frame", present, collapsed, width, panel });
+            post({ type: "frame", present, collapsed, rail, covered, width, panel });
           };
           // WebKit holds animation frames back while the window moves between spaces; the timer reports the frame anyway, so
           // a change then isn't lost and the queue never stays shut.
@@ -258,14 +289,16 @@ enum ShellScript {
     }
 
     static func geometryEvent(_ geometry: ShellGeometry) -> String {
-        dispatch("{\"type\":\"geometry\",\"titlebar\":\(Int(geometry.titlebar)),\"leading\":\(Int(geometry.leading))}")
+        dispatch(geometry.json.replacingOccurrences(of: "{", with: "{\"type\":\"geometry\",", range: geometry.json.range(of: "{")))
     }
 
     static func activeEvent(_ active: Bool) -> String {
         dispatch("{\"type\":\"active\",\"active\":\(active)}")
     }
 
-    static let toggleSidebarEvent = dispatch("{\"type\":\"toggle-sidebar\"}")
+    static func toggleSidebarEvent(byPointer pointer: Bool) -> String {
+        dispatch("{\"type\":\"toggle-sidebar\",\"pointer\":\(pointer)}")
+    }
 
     // Measured at once, without waiting for the page's next frame, which WebKit holds back while the window moves between spaces.
     static let measureEvent = dispatch("{\"type\":\"measure\"}")

@@ -159,8 +159,10 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
         return NSPoint(x: x.rounded(), y: (top - size.height).rounded())
     }
 
-    func present(over frame: NSRect?) {
+    // Over the window it takes the window's look, which follows the console's theme; on its own it follows macOS.
+    func present(over frame: NSRect?, look: NSAppearance? = nil) {
         guard let window else { return }
+        window.appearance = look
         if !window.isVisible {
             settleContent()
             hostingView.layoutSubtreeIfNeeded()

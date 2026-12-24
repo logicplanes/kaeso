@@ -6,6 +6,7 @@ struct PageSnapshot: Codable, Equatable, Sendable {
     var console: Bool
     var sidebarWidth: Double
     var collapsed: Bool
+    var rail: Bool?
     var panel: String?
     var theme: String?
 

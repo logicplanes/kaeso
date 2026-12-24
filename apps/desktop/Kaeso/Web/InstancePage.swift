@@ -215,8 +215,8 @@ final class InstancePage: NSView {
         webView.evaluateJavaScript(ShellScript.activeEvent(!dimmed))
     }
 
-    func toggleSidebar() {
-        webView.evaluateJavaScript(ShellScript.toggleSidebarEvent)
+    func toggleSidebar(byPointer pointer: Bool) {
+        webView.evaluateJavaScript(ShellScript.toggleSidebarEvent(byPointer: pointer))
     }
 
     func measure() {

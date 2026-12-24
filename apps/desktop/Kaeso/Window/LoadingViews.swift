@@ -1,7 +1,7 @@
 import AppKit
 
-// Stands in for the console while it loads: its page in the console's own color where the console last had it, parted from
-// the sidebar by the line shell.css draws, and a spinner only when loading takes long enough to notice.
+// Stands in for the console while it loads: its page in the console's own color where the console last had it, as a card or
+// parted from the sidebar by the line shell.css draws, and a spinner only when loading takes long enough to notice.
 @MainActor
 final class PagePlaceholder: NSView {
     private let page = CALayer()
@@ -12,7 +12,9 @@ final class PagePlaceholder: NSView {
 
     var pageFrame: NSRect? { didSet { needsLayout = true } }
     var pageColor: NSColor? { didSet { needsDisplay = true } }
-    var parted = true { didSet { needsLayout = true } }
+    var look = Look.parted { didSet { needsLayout = true } }
+
+    enum Look { case plain, parted, card }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -54,7 +56,9 @@ final class PagePlaceholder: NSView {
         page.frame = pageFrame ?? .zero
         page.isHidden = pageFrame == nil || pageColor == nil
         edge.frame = NSRect(x: page.frame.minX - 0.5, y: page.frame.minY, width: 0.5, height: page.frame.height)
-        edge.isHidden = page.isHidden || !parted || page.frame.minX == 0
+        edge.isHidden = page.isHidden || look != .parted || page.frame.minX == 0
+        page.cornerRadius = look == .card ? Card.radius : 0
+        page.cornerCurve = .continuous
         CATransaction.commit()
         let area = pageFrame ?? bounds
         let size = spinner.fittingSize

@@ -90,38 +90,20 @@ final class WindowTitleLineTests: XCTestCase {
         XCTAssertEqual(box(of: "[data-frame-body]").minX, 0)
     }
 
-    // The command, its name and the title's place follow the sidebar of a console from before the rail, which collapses to
-    // nothing, and of one with it, whose panel hides while the rail stays; the window's buttons are wider than the rail.
+    // The command and its name follow the sidebar of a console from before the rail, which collapses to nothing, and of one with
+    // it, whose panel hides while the rail stays.
     func testTheSidebarCommandHidesAndShowsTheSidebarOfConsolesWithAndWithoutARail() {
-        for (rail, shown, hidden) in [(false, CGFloat(248), CGFloat(0)), (true, 304, 52)] {
+        for rail in [false, true] {
             harness = WindowHarness(style: .translucent)
             others.append(harness)
             harness.html = { FakeConsole.html(title: $0.name, rail: rail) }
             let page = harness.show()
             let command = NSMenuItem(title: "", action: #selector(MainWindowController.toggleSidebar(_:)), keyEquivalent: "")
-            let button = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:)))
-            let back = { self.harness.fromTop(self.harness.titlebarButton(#selector(MainWindowController.goBack(_:)))) }
-            let forward = { self.harness.fromTop(self.harness.titlebarButton(#selector(MainWindowController.goForward(_:)))) }
-            let settled = { (width: CGFloat) in
-                self.harness.settle { page.sidebarWidth == width && !self.harness.controller.placementQueued }
-                self.harness.window.contentView?.layoutSubtreeIfNeeded()
-                XCTAssertTrue(self.harness.controller.validateMenuItem(command))
-            }
-            for _ in 1...2 {
-                settled(shown)
-                XCTAssertEqual(command.title, "Hide Sidebar", "rail: \(rail)")
-                XCTAssertEqual(button.accessibilityLabel(), "Hide Sidebar", "rail: \(rail)")
-                XCTAssertEqual(box(of: "h1").minX, shown + 24, "rail: \(rail)")
-                XCTAssertEqual(forward().midX, shown - Titlebar.rowEnd, accuracy: 0.5, "rail: \(rail)")
-
-                harness.controller.toggleSidebar(nil)
-                settled(hidden)
-                XCTAssertEqual(command.title, "Show Sidebar", "rail: \(rail)")
-                XCTAssertEqual(button.accessibilityLabel(), "Show Sidebar", "rail: \(rail)")
-                XCTAssertEqual(edges(of: "[data-sidebar-follows]"), "\(Int(hidden)) 0 0 0", "rail: \(rail)")
-                XCTAssertEqual(box(of: "h1").minX, leading, "rail: \(rail)")
-                XCTAssertGreaterThan(leading, forward().maxX, "rail: \(rail)")
-                XCTAssertEqual(back().minX, harness.fromTop(button).maxX + Titlebar.sidebarGap, accuracy: 0.5, "rail: \(rail)")
+            for (name, collapsed) in [("Hide Sidebar", false), ("Show Sidebar", true), ("Hide Sidebar", false)] {
+                settle { page.sidebarCollapsed == collapsed }
+                XCTAssertTrue(harness.controller.validateMenuItem(command))
+                XCTAssertEqual(command.title, name, "rail: \(rail)")
+                XCTAssertEqual(harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:))).accessibilityLabel(), name, "rail: \(rail)")
                 harness.controller.toggleSidebar(nil)
             }
             harness.window.orderOut(nil)
@@ -129,17 +111,98 @@ final class WindowTitleLineTests: XCTestCase {
         harness = nil
     }
 
-    // The window's button takes the place of the sidebar's own; in the rail the same mark is on the area the panel shows.
-    func testTheRailKeepsTheAreaThatHidesThePanel() {
-        harness = WindowHarness(style: .translucent)
-        harness.show()
-        XCTAssertEqual(style("display", of: "[data-sidebar-collapse]"), "none")
+    // Kaeso's buttons, from the window's top left corner: the sidebar's, back and forward.
+    private var buttons: [CGRect] {
+        [#selector(MainWindowController.toggleSidebar(_:)), #selector(MainWindowController.goBack(_:)), #selector(MainWindowController.goForward(_:))]
+            .map { harness.fromTop(harness.titlebarButton($0)) }
+    }
 
+    private func settle(_ condition: () -> Bool) {
+        harness.settle { condition() && !harness.controller.placementQueued }
+        harness.window.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    private func showRail(style: SidebarStyle = .translucent, size: NSSize = NSSize(width: 1320, height: 860)) -> InstancePage {
+        harness = WindowHarness(style: style, size: size)
         harness.html = { FakeConsole.html(title: $0.name, rail: true) }
-        harness.show(1)
-        XCTAssertNotEqual(style("display", of: "[data-sidebar-collapse]"), "none")
-        XCTAssertEqual(style("padding-right", of: "[data-sidebar-rail]"), "0px")
-        XCTAssertEqual(box(of: "[data-sidebar-rail]").width, 52)
+        let page = harness.show()
+        settle { page.sidebarWidth == harness.titlebar.axis * 2 + 248 }
+        return page
+    }
+
+    func testBesideARailTheCardHasTheSameRoomOnEverySideAndTheRailStandsUnderTheWindowButtons() {
+        for style in SidebarStyle.allCases {
+            let page = showRail(style: style)
+            others.append(harness)
+            let rail = harness.titlebar.axis * 2
+            XCTAssertEqual(page.sidebarWidth, rail + 248, "\(style)")
+            XCTAssertEqual(box(of: "[data-sidebar-rail]").width, rail, "\(style)")
+            XCTAssertEqual(box(of: "[data-place]").midX, harness.titlebar.axis, "\(style)")
+            XCTAssertGreaterThan(box(of: "[data-place]").minY, harness.titlebar.center + 7, "\(style)")
+            XCTAssertNotEqual(self.style("display", of: "[data-sidebar-collapse]"), "none", "the area in the rail stays")
+            let panel = box(of: "[data-sidebar-panel]")
+            XCTAssertEqual([panel.minX, panel.minY, panel.maxX], [rail, 8, rail + 248], "\(style)")
+            XCTAssertEqual(edges(of: "[data-sidebar-follows]"), "\(Int(rail) + 248) 8 8 8", "\(style)")
+            let corner = "\(Int(Card.radius))px"
+            XCTAssertEqual(self.style("border-radius", of: "[data-sidebar-follows]"), "0px \(corner) \(corner) 0px", "\(style)")
+            XCTAssertEqual(self.style("border-radius", of: "[data-sidebar-panel] > div"), "\(corner) 0px 0px \(corner)", "\(style)")
+            harness.window.orderOut(nil)
+        }
+        harness = nil
+    }
+
+    // Shown, the panel's head ends with the sidebar button and back and forward lead the page; hidden, all three lead it.
+    func testBesideARailTheWindowButtonsThePanelsNameAndThePagesTitleShareOneLine() {
+        let page = showRail()
+        let rail = harness.titlebar.axis * 2
+        let line = harness.titlebar.center
+        for _ in 1...2 {
+            settle { !page.sidebarCollapsed && page.sidebarWidth == rail + 248 }
+            XCTAssertEqual(buttons.map(\.midY), [line, line, line])
+            XCTAssertEqual(box(of: "[data-panel-title] b").midY, line, accuracy: 0.5)
+            XCTAssertEqual(box(of: "h1").midY, line, accuracy: 0.5)
+            XCTAssertEqual(buttons[0].maxX, rail + 248 - Titlebar.lineEdge)
+            XCTAssertEqual(buttons[1].minX, rail + 248 + Titlebar.lineEdge)
+            XCTAssertEqual(box(of: "h1").minX, buttons[2].maxX + Titlebar.pageGap)
+
+            harness.controller.toggleSidebar(nil)
+            settle { page.sidebarCollapsed && page.sidebarWidth == rail }
+            XCTAssertEqual(edges(of: "[data-sidebar-follows]"), "\(Int(rail)) 8 8 8")
+            XCTAssertEqual(style("border-radius", of: "[data-sidebar-follows]"), "\(Int(Card.radius))px")
+            XCTAssertEqual(buttons[0].minX, rail + Titlebar.lineEdge)
+            XCTAssertEqual(buttons[1].minX, buttons[0].maxX + Titlebar.sidebarGap)
+            XCTAssertEqual(buttons.map(\.midY), [line, line, line])
+            XCTAssertEqual(box(of: "h1").minX, buttons[2].maxX + Titlebar.pageGap)
+            harness.controller.toggleSidebar(nil)
+        }
+    }
+
+    func testBesideARailTheLineAndTheAxisHoldAtEveryPageZoom() {
+        let page = showRail(size: NSSize(width: 1700, height: 860))
+        let rail = harness.titlebar.axis * 2
+        for level in Zoom.levels where level <= 1.5 {
+            while page.webView.pageZoom != level { page.zoom(by: level < page.webView.pageZoom ? -1 : 1) }
+            settle { abs(page.sidebarWidth - rail - 248 * level) < 2 && abs(box(of: "[data-sidebar-follows]").minY * level - Card.inset) < 0.5 }
+            XCTAssertEqual(box(of: "[data-place]").midX * level, harness.titlebar.axis, accuracy: 1, "\(level)")
+            XCTAssertEqual(box(of: "h1").midY * level, harness.titlebar.center, accuracy: 1, "\(level)")
+            XCTAssertEqual(box(of: "h1").minX * level, buttons[2].maxX + Titlebar.pageGap, accuracy: 2, "\(level)")
+        }
+        page.zoom(by: nil)
+    }
+
+    // Under a dialog the page dims, and what the window puts on its line with it; the open navigation of a narrow window isn't one.
+    func testTheButtonsOnThePagesLineStepBackUnderADialog() {
+        let page = showRail()
+        let button = harness.titlebarButton(#selector(MainWindowController.goBack(_:)))
+        XCTAssertEqual(button.alphaValue, 1)
+        harness.evaluate("document.body.insertAdjacentHTML('beforeend', '<div class=\"fixed bg-overlay\"></div>')")
+        settle { page.shellFrame.covered }
+        harness.settle { button.alphaValue < 1 }
+        XCTAssertEqual(button.alphaValue, 0.4, accuracy: 0.01)
+        harness.evaluate("document.querySelector('.bg-overlay').remove()")
+        settle { !page.shellFrame.covered }
+        harness.settle { button.alphaValue == 1 }
+        XCTAssertEqual(button.alphaValue, 1)
     }
 
     // Zoomed out, the sidebar is narrower than the window's buttons, which keep their size; above 150% the page's own buttons
@@ -297,14 +360,42 @@ final class WindowTitleLineTests: XCTestCase {
         XCTAssertNotEqual(harness.window.frame, before)
     }
 
-    // A window without a sidebar, such as one that can't reach its instance, stands on the page's own ground.
-    func testOnlyAConsolesSidebarLetsTheDesktopThrough() {
+    // Before and without a console the window looks as it does with one: the same ground, the card in the same place, and Kaeso's
+    // buttons leading its line.
+    func testASignInPageAnotherSiteAndAProblemStandOnTheConsolesCard() {
         harness = WindowHarness(style: .translucent)
         let material = harness.window.contentView!.subviews.first { $0 is NSVisualEffectView }!
-        let page = harness.show()
-        XCTAssertFalse(material.isHidden)
+        harness.html = { FakeConsole.html(title: $0.name, console: false) }
+        let page = harness.show(0, until: .publicPage)
+        settle { true }
+        let rail = harness.titlebar.axis * 2
+        let assertPlaces = { (what: String) in
+            XCTAssertFalse(material.isHidden, what)
+            XCTAssertEqual(self.buttons[0].minX, rail + Titlebar.lineEdge, what)
+            XCTAssertEqual(self.buttons.map(\.midY), Array(repeating: self.harness.titlebar.center, count: 3), what)
+        }
+        assertPlaces("signed out")
+        XCTAssertEqual(edges(of: "body"), "\(Int(rail)) 8 8 8")
+        XCTAssertEqual(style("border-radius", of: "body"), "\(Int(Card.radius))px")
+        XCTAssertEqual(style("background-color", of: "html"), "rgba(0, 0, 0, 0)")
+
+        let size = harness.window.frame.size
+        page.webView.loadHTMLString("<p>Sign in with the identity provider</p>", baseURL: URL(string: "https://idp.example.org/authorize"))
+        settle { page.mode == .foreign && !page.webView.isLoading }
+        assertPlaces("another site")
+        XCTAssertEqual(harness.fromTop(page), NSRect(x: rail, y: 8, width: size.width - rail - 8, height: size.height - 16))
+        XCTAssertEqual(style("position", of: "body"), "static", "another site's page is left as it is")
+
         page.recordFailure(URLError(.cannotFindHost), provisional: true)
-        harness.window.contentView?.layoutSubtreeIfNeeded()
-        XCTAssertTrue(material.isHidden)
+        settle { page.problem != nil }
+        assertPlaces("a problem")
+        XCTAssertEqual(harness.fromTop(page).minX, rail)
+        XCTAssertEqual(page.superview?.layer?.cornerRadius, Card.radius)
+
+        harness.resize(to: NSSize(width: 800, height: 600))
+        settle { true }
+        XCTAssertTrue(material.isHidden, "a narrow window is its page alone")
+        XCTAssertEqual(harness.fromTop(page).minX, 0)
+        XCTAssertEqual(page.superview?.layer?.cornerRadius, 0)
     }
 }

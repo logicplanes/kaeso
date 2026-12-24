@@ -25,11 +25,12 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertFalse(json.contains("0,1"))
     }
 
-    func testGeometryJSONIsWholePoints() throws {
-        XCTAssertEqual(geometry.json, #"{"titlebar":52,"leading":146}"#)
-        let parsed = try object(ShellGeometry(titlebar: 60.9, leading: 146.2).json)
-        XCTAssertEqual(parsed["titlebar"] as? Int, 60)
-        XCTAssertEqual(parsed["leading"] as? Int, 146)
+    func testGeometryJSONWritesAPointWhateverTheLocale() throws {
+        let whole = ShellGeometry(titlebar: 52, leading: 146, rail: 98, inset: 8, corner: 18, history: 78, controls: 114)
+        XCTAssertEqual(whole.json, #"{"titlebar":52,"leading":146,"rail":98,"inset":8,"corner":18,"history":78,"controls":114}"#)
+        let parsed = try object(ShellGeometry(titlebar: 42, leading: 157, rail: 78.4, inset: 6.4).json)
+        XCTAssertEqual(parsed["rail"] as? Double, 78.4)
+        XCTAssertEqual(parsed["inset"] as? Double, 6.4)
     }
 
     func testLiteralIsAJavaScriptStringOfTheText() throws {
@@ -51,14 +52,14 @@ final class ShellScriptTests: XCTestCase {
 
     func testEventsReachThePageAsCustomEvents() throws {
         let page = try ShellPage()
-        try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 152.4)))
+        try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 152, rail: 98, inset: 8, corner: 8, history: 78, controls: 114)))
         try page.run(ShellScript.appearanceEvent(ShellAppearance(sidebar: "solid", transparency: 0.456, styles: ["translucent", "solid"])))
-        try page.run(ShellScript.toggleSidebarEvent)
+        try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
         try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2"), at: instance))
         XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell","kaeso:shell"]"#)
-        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152}"#)
+        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"rail":98,"inset":8,"corner":8,"history":78,"controls":114}"#)
         XCTAssertEqual(page.json("dispatched[1].detail"), #"{"type":"appearance","sidebar":"solid","transparency":0.46,"styles":["translucent","solid"]}"#)
-        XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar"}"#)
+        XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar","pointer":false}"#)
         XCTAssertEqual(page.json("dispatched[3].detail"), #"{"type":"updates","automatic":false,"version":"1.4.2"}"#)
     }
 
@@ -179,6 +180,34 @@ final class ShellScriptTests: XCTestCase {
         }
     }
 
+    // The ground around the card and in the rail moves the window at any height, but only on the instance's own pages.
+    func testAPressOnTheWindowsGroundAsksForADragOnTheInstancesPagesAlone() throws {
+        let drags = "String(posted.filter(function (m) { return m.type === 'drag'; }).length)"
+        for (origin, wanted) in [("https://kaeso.example.com", "1"), ("https://login.example.org", "0")] {
+            let page = try ShellPage(origin: origin)
+            try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+            try page.run("press({ clientY: 400, ground: true }); press({ clientY: 400 }); press({ clientY: 400, ground: true, interactive: true });")
+            XCTAssertEqual(page.string(drags), wanted, origin)
+        }
+    }
+
+    // What a page focuses by itself, or a sidebar opened with the pointer, draws no keyboard ring until a key is used.
+    func testTheInstancesPagesStartWithoutAKeyboardRing() throws {
+        let marked = "String('data-k-pointer' in attributes)"
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+        XCTAssertEqual(page.string(marked), "true")
+        try page.run("delete attributes['data-k-pointer'];")
+        try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
+        XCTAssertEqual(page.string(marked), "false")
+        try page.run(ShellScript.toggleSidebarEvent(byPointer: true))
+        XCTAssertEqual(page.string(marked), "true")
+
+        let other = try ShellPage(origin: "https://login.example.org")
+        try other.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+        XCTAssertEqual(other.string(marked), "false")
+    }
+
     func testAppearanceValuesReachThePageAsText() throws {
         let odd = #"solid"});alert(1);({"x":""#
         let page = try ShellPage()
@@ -233,7 +262,7 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(page.string("properties['--k-shell-leading']"), "160px")
 
         try page.run("selectors['[data-sidebar-root] [data-sidebar-collapse]'] = { click: function () { clicks += 1; } };")
-        try page.run(ShellScript.toggleSidebarEvent)
+        try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
         XCTAssertEqual(page.string("String(clicks)"), "1")
     }
 
@@ -261,7 +290,7 @@ final class ShellScriptTests: XCTestCase {
         let frames = "posted.filter(function (m) { return m.type === 'frame'; })"
         XCTAssertEqual(page.json(frames), "[]")
         try page.run(ShellScript.measureEvent)
-        XCTAssertEqual(page.json(frames), #"[{"type":"frame","present":false,"collapsed":false,"width":0,"panel":""}]"#)
+        XCTAssertEqual(page.json(frames), #"[{"type":"frame","present":false,"collapsed":false,"rail":false,"covered":false,"width":0,"panel":""}]"#)
     }
 
     // WebKit holds animation frames back while the window moves between spaces, as on the way out of full screen.
@@ -330,6 +359,7 @@ private final class ShellPage {
         setAttribute: function (k, v) { attributes[k] = String(v); },
         toggleAttribute: function (k, on) { if (on) attributes[k] = ""; else delete attributes[k]; },
         getAttribute: function (k) { return k in attributes ? attributes[k] : null; },
+        hasAttribute: function (k) { return k in attributes; },
         style: { setProperty: function (k, v) { properties[k] = v; } }
       },
       adoptedStyleSheets: [],
@@ -339,6 +369,7 @@ private final class ShellPage {
     function press(options) {
       var target = Object.create(Element.prototype);
       target.closest = function () { return options.interactive ? target : null; };
+      target.matches = function () { return !!options.ground; };
       var event = { button: options.button || 0, clientY: options.clientY, metaKey: !!options.metaKey, ctrlKey: false, shiftKey: false, altKey: false, target: target };
       (documentListeners.mousedown || []).forEach(function (fn) { fn(event); });
     }

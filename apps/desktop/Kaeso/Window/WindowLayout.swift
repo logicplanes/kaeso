@@ -17,20 +17,42 @@ struct ChromeLayout: Equatable, Sendable {
         width / (zoom > 0 ? zoom : 1) >= wideWidth
     }
 
-    func geometry(leading: CGFloat) -> ShellGeometry {
-        ShellGeometry(titlebar: (titlebar / zoom).rounded(), leading: (leading / zoom).rounded())
+    // What the page needs, in its own pixels: the rail is as wide as the window buttons with the same room on both sides of them,
+    // and the page's line leaves room for back and forward, or for all three buttons while the panel is hidden.
+    func geometry(leading: CGFloat, rail: CGFloat) -> ShellGeometry {
+        let history = Titlebar.lineEdge + 2 * Titlebar.buttonSize + Titlebar.buttonGap + Titlebar.pageGap
+        return ShellGeometry(
+            titlebar: (titlebar / zoom).rounded(),
+            leading: (leading / zoom).rounded(),
+            rail: rail / zoom,
+            inset: Card.inset / zoom,
+            corner: Card.radius / zoom,
+            history: history / zoom,
+            controls: (history + Titlebar.buttonSize + Titlebar.sidebarGap) / zoom
+        )
     }
 
-    static func page(in bounds: NSRect, sidebar: CGFloat) -> NSRect {
+    static func page(in bounds: NSRect, sidebar: CGFloat, inset: CGFloat = 0) -> NSRect {
         let x = min(sidebar, bounds.width)
-        return NSRect(x: x, y: 0, width: bounds.width - x, height: bounds.height)
+        return NSRect(x: x, y: inset, width: max(0, bounds.width - x - inset), height: max(0, bounds.height - 2 * inset))
     }
 }
 
-// The glass sidebar floats inside the window, its corners on the same centre as the window's, whose radius under a toolbar is 26 points.
+// The radius macOS gives a window under a unified toolbar.
+enum WindowCorner {
+    static let radius: CGFloat = if #available(macOS 27.0, *) { 16 } else if #available(macOS 26.0, *) { 26 } else { 10 }
+}
+
+// Beside a rail the sidebar's panel and the page are one card on the window's ground, its corners on the window's centres.
+enum Card {
+    static let inset: CGFloat = 8
+    static let radius = max(6, WindowCorner.radius - inset)
+}
+
+// The glass pane of a sidebar without a rail floats inside the window, its corners on the window's centres.
 enum GlassPane {
     static let inset: CGFloat = 8
-    static let radius: CGFloat = 26 - inset
+    static let radius = max(6, WindowCorner.radius - inset)
     // How far shell.css moves the sidebar's rows in from the pane's edges.
     static let padding: CGFloat = 6
 }

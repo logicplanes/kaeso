@@ -68,7 +68,7 @@ The app and the console talk only through the bridge. Its two halves are `Kaeso/
 
 ### What the app gives the page
 
-Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar` and `--k-shell-leading` (the height of the title bar, which AppKit's unified toolbar sets and full screen keeps, with the window buttons, the app's own and the page's header on its centre line, and the room the window's controls take on it from the left edge) and `--k-shell-through` (how much of the desktop shows through the sidebar beyond the material's own, which strengthens its quieter text), `data-shell-inactive` while another window is in front, adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
+Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar` and `--k-shell-leading` (the height of the title bar, which AppKit's unified toolbar sets and full screen keeps, with the window buttons, the app's own and the page's header on its centre line, and the room the window's controls take on it from the left edge), `--k-shell-rail`, `--k-shell-inset` and `--k-shell-corner` (the width of the console's rail under the window buttons, twice their axis, and, for the card that the panel and the page share, its distance from the window's edge and its corner radius, concentric with the window's), `--k-shell-history` and `--k-shell-controls` (the room the page's line leaves for back and forward, and for all three of the app's buttons while the panel is hidden) and `--k-shell-through` (how much of the desktop shows through the sidebar beyond the material's own, which strengthens its quieter text), `data-shell-rail`, by which the console knows an app that lays its rail out itself, `data-shell-own` on the instance's own pages, `data-shell-inactive` while another window is in front, adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
 
 | Member       | Value                                                                                                                                                             |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,11 +79,11 @@ Before the page's own code runs, the app injects a script into the main frame of
 
 The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `window`, its `detail.type` one of:
 
-- `geometry`, with `titlebar` and `leading`, when the window's chrome changes;
+- `geometry`, with `titlebar`, `leading`, `rail`, `inset`, `corner`, `history` and `controls`, when the window's chrome changes;
 - `appearance`, with `sidebar`, `transparency` and `styles`, when the choice changes in any instance;
 - `active`, with `active`, when the window comes to the front or another takes its place; the page's part of the title bar dims with the window's buttons;
 - `updates`, with `automatic` and `version`, when the update choice changes in any instance or in Sparkle's update window; only the instance's own pages hear it;
-- `toggle-sidebar`, from **View › Show Sidebar**; the script clicks the library's own sidebar button;
+- `toggle-sidebar`, from **View › Show Sidebar** and the window's sidebar button, with `pointer` `true` after a click; the script clicks the library's own sidebar button;
 - `measure`, when the window is back from full screen; the script reports `frame` again at once;
 - `sign-in-code`, with `code` and `verifier`, when a recent sign-in confirmed in the browser comes back (below); only the instance's own page hears it, which the page itself checks again against the origin the app writes into the script (`ShellScript.atInstance`), since a navigation can commit between the app's check and the script.
 
@@ -91,16 +91,16 @@ The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `wind
 
 The page posts `{ type, … }` through `window.kaesoShell.post`; `ShellMessage` parses it and ignores anything else.
 
-| `type`              | Fields                                   | Accepted from            |
-| ------------------- | ---------------------------------------- | ------------------------ |
-| `drag`              |                                          | Any page                 |
-| `theme`             | `value`: `light`, `dark` or none         | Any page                 |
-| `frame`             | `present`, `collapsed`, `width`, `panel` | The instance, main frame |
-| `switch-instance`   |                                          | The instance, main frame |
-| `appearance`        | `sidebar`, `transparency`                | The instance, main frame |
-| `updates`           | `automatic`: `true` or `false`           | The instance, main frame |
-| `check-for-updates` |                                          | The instance, main frame |
-| `browser-sign-in`   | `recent`: `true` for a recent sign-in    | The instance, main frame |
+| `type`              | Fields                                                      | Accepted from            |
+| ------------------- | ----------------------------------------------------------- | ------------------------ |
+| `drag`              |                                                             | Any page                 |
+| `theme`             | `value`: `light`, `dark` or none                            | Any page                 |
+| `frame`             | `present`, `collapsed`, `rail`, `covered`, `width`, `panel` | The instance, main frame |
+| `switch-instance`   |                                                             | The instance, main frame |
+| `appearance`        | `sidebar`, `transparency`                                   | The instance, main frame |
+| `updates`           | `automatic`: `true` or `false`                              | The instance, main frame |
+| `check-for-updates` |                                                             | The instance, main frame |
+| `browser-sign-in`   | `recent`: `true` for a recent sign-in                       | The instance, main frame |
 
 The `updates` member, event and message, and the `check-for-updates` message, are the same in every app that updates itself, the app for Windows and Linux included; an app whose updates come from a package manager leaves `updates` out, and the console's Desktop page then shows no version, button or choice. `drag` and `theme` only move the window and color its chrome, so an identity provider's page may send them too. Everything that steers the app needs the instance's own origin (scheme, host and port) in the main frame (`ShellMessage.needsInstanceOrigin`, checked in `InstancePage.handle`). Never widen that rule for a new message: a page of another site, or a frame inside the console, must not switch instances, change settings or start a sign-in. The same holds the other way: what the app tells a page about itself (its version, the update choice, a sign-in code) goes only to the instance's own origin: the script at the start of a document compares `window.location.origin` with the instance's (`ShellScript.isOrigin`, before any page code runs), and an event sent later compares it with the origin the app writes into the event (`ShellScript.atInstance`), since the page may have replaced `URL` by then. The user agent names Safari and Kaeso without the app's version, since every site the window shows reads it. Every value in an injected script goes through `ShellScript.literal`.
 
@@ -115,7 +115,9 @@ Before a sensitive action the console asks for a recent sign-in. In the app its 
 `shell.css` and the injected script find the console's parts by markup that `@logicplanes/kaeso-ui` renders, not by anything the console promises. When the library renames or restructures one of these, change `shell.css` and `ShellScript.swift` in the same pull request and look at the app in every material, in light and dark:
 
 - `[data-app-frame="screen"]`, `[data-sidebar-follows]` and `.sidebar-motion` with `[data-collapsed]`: the frame, the page, which fills the window beside the sidebar, and the sidebar's column, whose width and state the script reports as `frame`;
-- `[data-sidebar-rail]` and `[data-sidebar-panel]` with `[data-panel-hidden]`: the rail, which always stays, and the panel beside it, which hides; the script reports a hidden panel as `collapsed`, as it does the whole column's `[data-collapsed]` of an older console;
+- `[data-sidebar-rail]`, 52px wide in the column's width, and `[data-sidebar-panel]` with `[data-panel-hidden]` and, over the page, `[data-panel-over]`: the rail, which always stays and which `shell.css` widens to stand under the window buttons, and the panel beside it, one card with the page; its first element is its name, on the title bar's line. The script reports a hidden panel as `collapsed`, as it does the whole column's `[data-collapsed]` of an older console;
+- `.fixed.bg-overlay`: the backdrop of a dialog or the command palette, under which the app's buttons on the page's line dim, reported as `covered`;
+- `[data-k-pointer]` on `<html>`: the library's mark for input by pointer, under which nothing draws a keyboard ring;
 - `[data-sidebar-follows] > header`: the page's header, which is the title bar's row and starts after the window's controls where the sidebar leaves them over the page;
 - `[data-sidebar-follows] > [data-frame-body]` with its `h1`, and `.settings-column`: a page without a header, such as a settings page, which starts below the title bar; the script marks it while it is scrolled and puts its name on the line once its own title has scrolled away;
 - `--k-bg-panel`, `--k-text`, `--k-line` and the sidebar's other tokens: the page's ground, which the script reports as `panel`, and the text, lines and fills that `shell.css` sets again for a sidebar on a material;

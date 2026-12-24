@@ -152,7 +152,6 @@ final class WindowHarness {
         window.contentView?.superview?.hitTest(point)
     }
 
-    // Kaeso's buttons are the toolbar's, so they are found from the window's frame view, above the content.
     func titlebarButton(_ action: Selector) -> TitlebarButton {
         window.contentView!.superview!.firstDescendant { ($0 as? TitlebarButton)?.action == action } as! TitlebarButton
     }
@@ -295,14 +294,16 @@ enum FakeConsole {
         [data-app-frame="screen"] { display: flex; height: 100vh; }
         .sidebar-motion { width: 248px; flex: none; }
         .sidebar-motion[data-collapsed] { width: 0; overflow: hidden; }
-        .sidebar-motion:has([data-sidebar-rail]) { width: 304px; }
+        .sidebar-motion:has([data-sidebar-rail]) { width: 300px; height: 100%; }
         .sidebar-motion:has([data-panel-hidden]) { width: 52px; }
-        .sidebar-motion:has([data-sidebar-rail]) nav { display: flex; }
-        [data-sidebar-rail] { width: 52px; flex: none; }
+        .sidebar-motion:has([data-sidebar-rail]) nav { display: flex; width: 100%; height: 100%; }
+        [data-sidebar-rail] { box-sizing: border-box; width: 52px; padding: 16px 0; flex: none; display: flex; flex-direction: column; align-items: center; }
         [data-sidebar-rail] button { width: 36px; height: 36px; padding: 0; }
-        [data-sidebar-panel] { overflow: hidden; }
+        [data-sidebar-panel] { display: flex; flex: 1; min-width: 0; margin: 8px 0; overflow: hidden; }
+        [data-sidebar-panel] > div { width: 100%; }
+        [data-panel-title] { display: flex; align-items: center; height: 52px; padding: 0 8px; box-sizing: border-box; }
         [data-sidebar-follows] { flex: 1; background: rgb(255, 255, 255); }
-        [data-sidebar-root] > div:first-child { margin-top: 8px; height: 52px; }
+        [data-sidebar-root] > div:first-child:not([data-sidebar-rail]) { margin-top: 8px; height: 52px; }
         [data-sidebar-root] > div:has([data-row-end]) { display: flex; align-items: center; justify-content: flex-end; }
         [data-row-end] { width: 14px; height: 14px; margin-right: 8px; }
         [data-sidebar-follows] { position: relative; display: flex; flex-direction: column; margin: 8px 8px 8px 0; border-radius: 14px; }
@@ -334,9 +335,10 @@ enum FakeConsole {
         """
     }
 
-    // One column that collapses to nothing, its first row a switcher with its chevron at the end, and since then a rail of the console's areas that stays beside a panel that hides.
+    // One column that collapses to nothing, its first row a switcher with its chevron at the end, and since then a rail of the
+    // console's areas that stays beside a panel that hides.
     private static let sidebar = "<div><button data-sidebar-collapse>Collapse</button><i data-row-end></i></div><p>Overview</p>"
-    private static let railed = "<div data-sidebar-rail><button data-sidebar-collapse>Project</button></div><div data-sidebar-panel><p>Overview</p></div>"
+    private static let railed = "<div data-sidebar-rail><button data-place>N</button><button data-sidebar-collapse>Project</button></div><section data-sidebar-panel><div><div><div data-panel-title><b>Northwind</b></div><p>Overview</p></div></div></section>"
 
     private static func frame(_ sidebar: String, _ header: String, _ content: String) -> String {
         """

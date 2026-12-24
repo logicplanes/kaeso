@@ -27,10 +27,18 @@ final class WindowLayoutTests: XCTestCase {
     }
 
     func testTheGeometryThePageGetsIsInCSSPixels() {
-        XCTAssertEqual(ChromeLayout.make(zoom: 1, titlebar: 38).geometry(leading: 160), ShellGeometry(titlebar: 38, leading: 160))
-        XCTAssertEqual(ChromeLayout.make(zoom: 1.25, titlebar: titlebar).geometry(leading: 200), ShellGeometry(titlebar: 42, leading: 160))
+        let whole = ChromeLayout.make(zoom: 1, titlebar: 38).geometry(leading: 160, rail: 98)
+        XCTAssertEqual(whole, ShellGeometry(titlebar: 38, leading: 160, rail: 98, inset: 8, corner: Card.radius, history: 78, controls: 114))
+        let zoomed = ChromeLayout.make(zoom: 1.25, titlebar: titlebar).geometry(leading: 200, rail: 100)
+        XCTAssertEqual(zoomed, ShellGeometry(titlebar: 42, leading: 160, rail: 80, inset: 6.4, corner: Card.radius / 1.25, history: 62.4, controls: 91.2))
     }
 
+    func testTheCardKeepsTheSameRoomToTheWindowsEdgeOnEverySide() {
+        let window = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        XCTAssertEqual(ChromeLayout.page(in: window, sidebar: 98, inset: 8), NSRect(x: 98, y: 8, width: 1334, height: 884))
+        XCTAssertEqual(ChromeLayout.page(in: window, sidebar: 248), NSRect(x: 248, y: 0, width: 1192, height: 900))
+        XCTAssertEqual(ChromeLayout.page(in: NSRect(x: 0, y: 0, width: 40, height: 10), sidebar: 98, inset: 8).size, .zero)
+    }
 }
 
 final class WindowTitleTests: XCTestCase {

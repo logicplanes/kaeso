@@ -56,11 +56,6 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertEqual(lights(of: harness.window), expected, what, file: file, line: line)
     }
 
-    // The toolbar item: a view as wide as all of Kaeso's buttons, which hold its start.
-    private var controlsItem: NSView {
-        harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:))).superview!.superview!
-    }
-
     private var kaesosButtons: [TitlebarButton] {
         [
             #selector(MainWindowController.toggleSidebar(_:)), #selector(MainWindowController.goBack(_:)), #selector(MainWindowController.goForward(_:)),
@@ -199,7 +194,6 @@ final class WindowTitlebarTests: XCTestCase {
         setSidebar()
         assertBackAndForwardEndWithTheSidebarsRows("248 wide")
         assertButtonsOnTheLightsLine("248 wide")
-        XCTAssertEqual(square(of: sidebar).minX, harness.fromTop(controlsItem).minX)
 
         for width in [232, 280] {
             setSidebar(width: width)
@@ -220,7 +214,6 @@ final class WindowTitlebarTests: XCTestCase {
         setSidebar(collapsed: true)
         XCTAssertEqual(page.sidebarWidth, 0)
         assertBackAndForwardFollowTheSidebarButton("sidebar hidden")
-        XCTAssertEqual(harness.fromTop(controlsItem).width, Titlebar.controlsWidth)
 
         setSidebar(collapsed: false)
         assertBackAndForwardEndWithTheSidebarsRows("sidebar shown again")
@@ -320,7 +313,7 @@ final class WindowTitlebarTests: XCTestCase {
         let item = reference.toolbar!.items[0].view!
         let frame = item.convert(item.bounds, to: nil)
         let theirs = NSRect(x: frame.minX, y: reference.frame.height - frame.maxY, width: frame.width, height: frame.height)
-        let ours = harness.fromTop(controlsItem)
+        let ours = square(of: sidebar)
         XCTAssertEqual(ours.minX, theirs.minX)
         XCTAssertEqual(ours.midY, theirs.midY, accuracy: 0.01)
     }
@@ -359,24 +352,22 @@ final class WindowTitlebarTests: XCTestCase {
         harness.window.layoutIfNeeded()
         XCTAssertEqual(kaesosButtons.count, 3)
         XCTAssertEqual([sidebar, back, forward].map(\.isEnabled), [false, false, false])
-        let item = harness.fromTop(controlsItem)
-        XCTAssertEqual(item.width, Titlebar.controlsWidth)
-        XCTAssertGreaterThan(item.minX, lights(of: harness.window)[2].maxX)
-        let wanted = "\(Int((item.minX + Titlebar.controlsWidth + Titlebar.pageGap).rounded()))px"
+        let places = [sidebar, back, forward].map { square(of: $0) }
+        XCTAssertGreaterThan(places[0].minX, lights(of: harness.window)[2].maxX)
+        let wanted = "\(Int((places[0].minX + Titlebar.controlsWidth + Titlebar.pageGap).rounded()))px"
         XCTAssertEqual(harness.string(leading), wanted)
 
         let page = harness.show(1)
         XCTAssertEqual(kaesosButtons.count, 3)
         XCTAssertTrue(sidebar.isEnabled)
-        XCTAssertEqual(harness.fromTop(controlsItem), item)
+        XCTAssertEqual([sidebar, back, forward].map { square(of: $0) }, places)
         XCTAssertEqual(harness.string(leading), wanted)
         XCTAssertEqual(harness.string("getComputedStyle(document.querySelector('[data-phone-bar] > div')).paddingLeft"), wanted)
 
         showForeignPage(page)
         XCTAssertEqual(kaesosButtons.count, 3)
         XCTAssertFalse(sidebar.isEnabled)
-        XCTAssertEqual(square(of: sidebar).minX, item.minX)
-        XCTAssertEqual(harness.fromTop(controlsItem), item)
+        XCTAssertEqual([sidebar, back, forward].map { square(of: $0) }, places)
     }
 
     func testANarrowWindowsBarLeavesAnOlderConsolesWordmarkOutAndKeepsItsActionsAtItsEndOnTheBandsCentreLine() {
@@ -414,19 +405,16 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertNotEqual(harness.string("getComputedStyle(document.querySelector('[data-sidebar-root] button')).display"), "none")
     }
 
-    func testTheToolbarShowsKaesosButtonsAsIconsOnly() throws {
+    func testTheToolbarIsEmptyAndNobodyCanChangeIt() throws {
         harness = WindowHarness(style: .solid)
         harness.show()
         let toolbar = try XCTUnwrap(harness.window.toolbar)
         XCTAssertEqual(harness.window.toolbarStyle, .unified)
         XCTAssertFalse(toolbar.allowsUserCustomization)
-        XCTAssertEqual(toolbar.items.map(\.itemIdentifier), [.windowControls])
-        XCTAssertFalse(toolbar.items[0].isBordered)
-        toolbar.displayMode = .labelOnly
-        XCTAssertEqual(toolbar.displayMode, .iconOnly)
+        XCTAssertTrue(toolbar.items.isEmpty)
         toolbar.displayMode = .iconAndLabel
-        XCTAssertEqual(toolbar.displayMode, .iconOnly)
         assertLightsAreAppKits("after a display mode change")
+        assertButtonsOnTheLightsLine("after a display mode change")
     }
 }
 

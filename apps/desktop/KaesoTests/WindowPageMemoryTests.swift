@@ -10,6 +10,13 @@ final class WindowPageMemoryTests: XCTestCase {
         super.tearDown()
     }
 
+    // A look an earlier version remembered says nothing about a rail.
+    func testALookFromBeforeTheRailStillReads() throws {
+        let saved = Data(#"{"console":true,"sidebarWidth":248,"collapsed":false,"panel":"rgb(0, 0, 0)","theme":"dark"}"#.utf8)
+        let snapshot = try JSONDecoder().decode(PageSnapshot.self, from: saved)
+        XCTAssertEqual(snapshot, PageSnapshot(console: true, sidebarWidth: 248, collapsed: false, rail: nil, panel: "rgb(0, 0, 0)", theme: "dark"))
+    }
+
     func testTheLastLookOfAnInstanceComesBack() {
         let id = UUID()
         let snapshot = PageSnapshot(console: true, sidebarWidth: 248, collapsed: false, panel: "rgb(255, 255, 255)", theme: "dark")

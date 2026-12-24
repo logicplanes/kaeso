@@ -9,8 +9,10 @@ enum Titlebar {
     // button's icon stands over it.
     static let rowEnd: CGFloat = 27
     static let controlsWidth = 3 * buttonSize + sidebarGap + buttonGap
-    // The height of a unified toolbar, for as long as the window's buttons can't be measured.
-    static let usualHeight: CGFloat = 52
+    // AppKit's own distance from the window's last button to a toolbar's first item.
+    static let windowButtonsGap: CGFloat = 13
+    // From the card's edge to a button beside it on its first line.
+    static let lineEdge: CGFloat = 8
     // Room the page leaves between the window's controls and its own content on the title bar.
     static let pageGap: CGFloat = 12
 }
@@ -20,6 +22,12 @@ enum Titlebar {
 struct TitlebarMetrics: Equatable, Sendable {
     // From the window's top edge to the window buttons' centre line, in points.
     var center: CGFloat
+    // From its left edge to the centre of the three, and to the end of the last.
+    var axis: CGFloat
+    var end: CGFloat
+
+    // A unified toolbar's, for as long as the window's buttons can't be measured.
+    static let usual = TitlebarMetrics(center: 26, axis: 49, end: 79)
 
     var height: CGFloat { center * 2 }
 
@@ -27,14 +35,13 @@ struct TitlebarMetrics: Equatable, Sendable {
     // nothing about this window.
     @MainActor
     static func read(from window: NSWindow) -> TitlebarMetrics? {
-        guard let close = window.standardWindowButton(.closeButton), close.window === window, !window.styleMask.contains(.fullScreen) else { return nil }
-        let frame = close.convert(close.bounds, to: nil)
-        return frame.height > 0 ? TitlebarMetrics(center: window.frame.height - frame.midY) : nil
+        guard let close = window.standardWindowButton(.closeButton), let zoom = window.standardWindowButton(.zoomButton),
+              close.window === window, !window.styleMask.contains(.fullScreen) else { return nil }
+        let first = close.convert(close.bounds, to: nil)
+        let last = zoom.convert(zoom.bounds, to: nil)
+        guard first.height > 0 else { return nil }
+        return TitlebarMetrics(center: window.frame.height - first.midY, axis: (first.minX + last.maxX) / 2, end: last.maxX)
     }
-}
-
-extension NSToolbarItem.Identifier {
-    static let windowControls = NSToolbarItem.Identifier("app.kaeso.window-controls")
 }
 
 @MainActor
