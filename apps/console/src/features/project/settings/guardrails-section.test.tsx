@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ADMIN_ORG_RIGHTS, PROJECT, asAdmin, project, signedIn } from "~/test/fixtures";
 import { notifications, paged } from "~/test/fixtures/org";
