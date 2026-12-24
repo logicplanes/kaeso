@@ -461,6 +461,17 @@ describe("the analytics control room", () => {
       expect(within(chart.closest("section") as HTMLElement).getAllByRole("listitem")).toHaveLength(2);
     });
 
+    it("says there were no requests when those of the period before came only later than now", async () => {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      usage(USAGE, {}, { day: [usageRow({ key: "2026-10-13", requests: 5 })] }, "2026-10-14");
+      on("GET", `${USAGE}/timeline`, { data: [] });
+      await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-15"));
+      await waitFor(() => expect(cell("Requests per hour, UTC")).toHaveTextContent("No requests in this period"));
+      expect(within(cell("Requests per hour, UTC")).queryAllByRole("listitem")).toHaveLength(0);
+    });
+
     it("says there were no requests when those of the period before fall in a week the chart has no place for", async () => {
       signedIn();
       projectData();

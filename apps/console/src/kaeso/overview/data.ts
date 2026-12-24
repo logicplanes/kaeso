@@ -180,8 +180,9 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     : byBucket(prevDaily ?? [], before.from, before.to, g).map((d) => ({ t: new Date(`${d.day}T00:00:00Z`), row: d.row }));
   const prevRowsByIndex = byBucket(previous.data ?? [], before.from, before.to, g);
   const prevRows = prevRowsByIndex.flatMap((x) => (x.row ? [x.row] : []));
-  // As many days can touch one week or month more; the chart has no place for that one.
-  const prevDrawn = prevRowsByIndex.slice(0, points.length).some((x) => x.row && x.row.requests > 0);
+  // What the chart has a place for: as many days can touch one week or month more, and hours stop at the time it is now.
+  const prevCharted = fineStep && !finePrev.isPending ? prevPoints : prevRowsByIndex;
+  const prevDrawn = prevCharted.slice(0, points.length).some((x) => x.row && x.row.requests > 0);
 
   return {
     org,
