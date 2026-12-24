@@ -54,9 +54,9 @@ describe("syncDiagrams", () => {
       );
     const result = await syncDiagrams(dir, [job("bad", "content/en/a.md", 12), job("bad", "content/de/a.md", 14), job("odd", "content/en/b.md", 4)], render);
     expect(result.problems).toEqual([
-      "content/en/a.md:15: the diagram doesn't parse: Parse error on line 3: expecting a node",
-      "content/de/a.md:17: the diagram doesn't parse: Parse error on line 3: expecting a node",
-      "content/en/b.md:5: the diagram doesn't parse: No diagram type detected",
+      "content/en/a.md:15: the diagram can't be drawn: Parse error on line 3: expecting a node",
+      "content/de/a.md:17: the diagram can't be drawn: Parse error on line 3: expecting a node",
+      "content/en/b.md:5: the diagram can't be drawn: No diagram type detected",
     ]);
     expect(result.drawn).toBe(0);
     expect(existsSync(dir)).toBe(false);
@@ -107,9 +107,9 @@ describe("drawDiagrams", () => {
     expect(result.ok).toBe(false);
     expect(result.lines).toEqual([
       "diagrams: 3 to fix",
-      "  content/en/index.md:10: the diagram doesn't parse: Lexical error",
-      "  content/de/index.md:10: the diagram doesn't parse: Lexical error",
-      "  content/zh-CN/index.md:10: the diagram doesn't parse: Lexical error",
+      "  content/en/index.md:10: the diagram can't be drawn: Lexical error",
+      "  content/de/index.md:10: the diagram can't be drawn: Lexical error",
+      "  content/zh-CN/index.md:10: the diagram can't be drawn: Lexical error",
     ]);
   });
 });

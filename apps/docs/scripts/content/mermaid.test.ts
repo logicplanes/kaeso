@@ -59,8 +59,7 @@ describe("renderMermaid", () => {
       expect(svg).toContain(`fill="${rgb(neutral["on-ink"][theme])}"`);
       expect(svg).toMatch(/stroke-dasharray="4(px)?,? 3(px)?"/);
       expect(svg).toMatch(/<path [^>]*stroke-dasharray="[1-9]/);
-      expect(svg).not.toContain('stroke-dasharray="1px, 0px"');
-      const title = svg.search(/>\s?server<\/tspan>/);
+      const title = svg.indexOf(">Your server</text>");
       expect(svgLabels(svg)).toContain("Your server");
       expect(svg.slice(title - 600, title)).toContain(`fill="${rgb(neutral["fill-1"][theme])}"`);
       expect(title).toBeGreaterThan(svg.lastIndexOf("<path"));
@@ -85,15 +84,16 @@ describe("renderMermaid", () => {
         const frame = [...svg.querySelectorAll("rect[stroke-dasharray]")]
           .map((r) => r.getBoundingClientRect())
           .find((r) => r.left <= mask.left && r.right >= mask.right && r.top <= mask.top && r.bottom >= mask.bottom);
-        const under = [...svg.querySelectorAll("path[marker-end]")].flatMap((p) => {
-          const path = p as SVGPathElement;
+        const lines = [...svg.querySelectorAll("path")].filter((p) => getComputedStyle(p).fill === "none" && !p.closest("g[transform]"));
+        const under = lines.flatMap((path) => {
           const m = path.getScreenCTM() ?? new DOMMatrix();
           return Array.from({ length: 50 }, (_, i) => path.getPointAtLength((path.getTotalLength() * i) / 49).matrixTransform(m)).filter(
             (q) => q.x > mask.left && q.x < mask.right && q.y > mask.top && q.y < mask.bottom,
           );
         });
-        return { under: under.length, fromTop: frame ? mask.top - frame.top : null, fromLeft: frame ? mask.left - frame.left : null };
+        return { lines: lines.length, under: under.length, fromTop: frame ? mask.top - frame.top : null, fromLeft: frame ? mask.left - frame.left : null };
       });
+      expect(placed?.lines).toBe(3);
       expect(placed?.under).toBe(0);
       expect(placed?.fromTop).toBeLessThan(12);
       expect(placed?.fromLeft).toBeGreaterThan(8);
@@ -110,11 +110,15 @@ describe("renderMermaid", () => {
           mermaid: {
             initialize: () => undefined,
             parse: async () => true,
-            render: async () => ({ svg: '<svg viewBox="0 0 40 20"><!-- a --><g><!--<!-- b --><text>Label</text><!-- c --></g><!----></svg>' }),
+            render: async () => ({ svg: '<svg viewBox="0 0 40 20"><!-- a --><g><!--<!-- b --><text>Label</text><!-- c --></g><!----></svg>', warnings: [] }),
           },
         });
       });
-      const [result] = await page.evaluate(renderInPage, { jobs: [{ key: "c1", code: "flowchart LR" }], configs: { light: {}, dark: {} }, radius: 10 });
+      const [result] = await page.evaluate(renderInPage, {
+        jobs: [{ key: "c1", code: "flowchart LR", styled: { light: "", dark: "" } }],
+        looks: { light: { config: {}, css: "" }, dark: { config: {}, css: "" } },
+        radius: 10,
+      });
       if (!result?.ok) throw new Error(JSON.stringify(result));
       for (const svg of Object.values(result.svg)) {
         expect(svg).not.toContain("<!--");
@@ -141,10 +145,16 @@ describe("renderMermaid", () => {
   it("says on which line of the diagram it stopped parsing", async () => {
     const [result] = await render("flowchart LR\n  accTitle: Broken\n  a --> b\n  b -->> \n  c");
     expect(result).toMatchObject({ key: "k1", ok: false, line: 4 });
-    expect(result?.ok === false && result.message).toMatch(/^Parse error on line 4/);
+    expect(result?.ok === false && result.message).toMatch(/^Error at line 4, column \d+: Expected a node id[^|]*$/);
     const [unknown] = await render("flowchat LR\n  a --> b");
     expect(unknown).toMatchObject({ ok: false });
     expect(unknown?.ok === false && unknown.message).toMatch(/No diagram type detected/);
+  }, 60_000);
+
+  it("draws nothing when Mermaid ignores something in the diagram, and says what", async () => {
+    const [result] = await render("flowchart LR\n  accTitle: Style\n  a --> b\n  style a glow:4px");
+    expect(result).toMatchObject({ key: "k1", ok: false });
+    expect(result?.ok === false && result.message).toMatch(/glow/);
   }, 60_000);
 
   it("starts and closes a browser of its own when it isn't given one, and asks for none without diagrams", async () => {
