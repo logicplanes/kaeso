@@ -89,7 +89,11 @@ fn a_model_price_replaces_the_prices_it_names_and_turns_the_lists_long_prompt_pr
         "twice the negotiated input price"
     );
     assert_eq!(fields.input_image_price, None);
-    assert_eq!(fields.unit_prices, None);
+    assert_eq!(
+        fields.unit_prices,
+        listed().unit_prices,
+        "a web search is billed on top of the tokens"
+    );
     assert_eq!(fields.display_name.as_deref(), Some("Listed"));
     assert_eq!(fields.context_limit, Some(400_000));
     assert_eq!(
@@ -405,7 +409,9 @@ fn a_project_price_takes_only_prices_and_a_percentage_in_range() {
 #[test]
 fn a_batch_share_scales_as_before() {
     let half = crate::cost::at_share(&listed(), 50);
-    assert_eq!(half, listed().scaled(dec!(0.5)));
+    let mut scaled = listed().scaled(dec!(0.5));
+    scaled.unit_prices = listed().unit_prices;
+    assert_eq!(half, scaled, "all but the price of a web search");
     assert_eq!(half.input_price, Some(dec!(1.250)));
 }
 

@@ -1935,9 +1935,15 @@ mod tests {
         o.response_cache = None;
         o.status = 502;
         assert_eq!(
+            costed(&o).1,
+            rust_decimal::Decimal::new(5, 2),
+            "a stream that broke off may have run them all"
+        );
+        o.usage_estimated = false;
+        assert_eq!(
             costed(&o),
             (Cow::Owned(Usage::new(0, 0)), Decimal::ZERO),
-            "a failed request costs nothing"
+            "a request the provider answered with an error costs nothing"
         );
     }
 
