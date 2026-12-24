@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Icon, type IconData } from "../components/icon/icon.js";
 import * as drawings from "./drawings.js";
 
-// Written out, not read from the module: what 0.10.7 published, which every 0.10 release keeps.
+// Written out, not read from the module: every name the entry was published with, which patch releases keep.
 const PUBLISHED = [
   "Agent",
   "Alert",
@@ -111,7 +111,7 @@ const PUBLISHED = [
 const octicons = async (): Promise<Record<string, IconData>> => import("./octicons.js");
 
 describe("the entry `octicons`", () => {
-  it("exports every name 0.10.7 did, and no other", async () => {
+  it("exports every name it was published with, and no other", async () => {
     expect(Object.keys(await octicons()).sort()).toEqual([...PUBLISHED].sort());
   });
 

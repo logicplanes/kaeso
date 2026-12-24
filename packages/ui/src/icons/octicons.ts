@@ -1,7 +1,7 @@
 /**
  * The icons' names before Kaeso drew its own, each with the drawing that took its place.
  *
- * @deprecated Import from `@logicplanes/kaeso-ui/drawings`. This entry stays in every 0.10 release; 0.11.0 may remove it.
+ * @deprecated Import from `@logicplanes/kaeso-ui/drawings`. Patch releases keep this entry; the next minor release may remove it.
  */
 export {
   Agent,
