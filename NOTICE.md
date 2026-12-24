@@ -119,13 +119,13 @@ Some marks were held back earlier for a reason of their own, which has to clear 
 
 ## The README's deploy buttons
 
-The deploy buttons in `.github/assets/badges` are Kaeso's own drawings: the platform's name in words and an Octicon (`server`, `terminal` or `stack`), in black on light and white on dark. They show no platform logo. Render, DigitalOcean, Amazon Web Services, Microsoft Azure, Google Cloud and Kubernetes are named only to say where a button deploys Kaeso. Earlier versions of the buttons showed platform logos; the Launch on AWS button showed the AWS logo, whose source wasn't recorded (#757), and the AWS Trademark Guidelines allow AWS marks in plain text only. The README's demo recording was made after provider logos were held back and shows no provider logo.
+The deploy buttons in `.github/assets/badges` are Kaeso's own drawings: the platform's name in words and one of Kaeso's own icons (`instance`, `playground` or `stack`), in black on light and white on dark. They show no platform logo. Render, DigitalOcean, Amazon Web Services, Microsoft Azure, Google Cloud and Kubernetes are named only to say where a button deploys Kaeso. Earlier versions of the buttons showed platform logos; the Launch on AWS button showed the AWS logo, whose source wasn't recorded (#757), and the AWS Trademark Guidelines allow AWS marks in plain text only. The README's demo recording was made after provider logos were held back and shows no provider logo.
 
 ## Third-party drawings and their licences
 
 The drawings from other projects that Kaeso ships are under these terms. They cover the drawings; the owners' trademark rights are unaffected, and Kaeso relies on the bases above for them.
 
-- Under the MIT License (text below): the `mark-github` Octicon and Kaeso's icon set, Octicons 19.43.0, Copyright (c) 2026 GitHub Inc.
+- Under the MIT License (text below): the `mark-github` icon of Octicons 19.43.0, Copyright (c) 2026 GitHub Inc.
 - OpenTelemetry's logo is shown in its official orange and blue under The Linux Foundation's trademark usage guidelines, which the CNCF artwork repository names as the terms for its logos; Simple Icons records the drawing as CC BY 4.0. Kaeso divides its path between the two colours.
 
 Held-back marks that were drawn from projects under open licences, such as Simple Icons, LobeHub Icons and the repositories of Ollama, llama.cpp, Xinference and LMDeploy, come back with the notices their licences require; `brand-assets.json` keeps each licence and notice.
@@ -133,7 +133,7 @@ Held-back marks that were drawn from projects under open licences, such as Simpl
 ## Fonts and icons
 
 - [Inter](https://rsms.me/inter/), Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), and [Geist Mono](https://vercel.com/font), Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git), both under the SIL Open Font License 1.1: the Latin and Latin Extended subsets that Fontsource builds, self-hosted by `@logicplanes/kaeso-ui` with their licence files (`packages/ui/src/styles/fonts/`). Neither font has a Reserved Font Name.
-- [Octicons](https://primer.style/octicons) 19.43.0, MIT, Copyright (c) 2026 GitHub Inc.: the icon set of every Kaeso interface, its 16px drawings unchanged in `packages/ui/src/icons/octicons/`. The microphone, keyboard and sidebar icons there are Kaeso's own, drawn to match. The `mark-github` icon is GitHub's Invertocat; the library offers it unmodified, in the text colour, for links to GitHub, as GitHub's logo policy allows.
+- The icons of every Kaeso interface are Kaeso's own drawings, in `packages/ui/src/icons/drawings/`, under Kaeso's licence. One is not: `mark-github` is GitHub's Invertocat from [Octicons](https://primer.style/octicons) 19.43.0, MIT, Copyright (c) 2026 GitHub Inc.; the library offers it unmodified, in the text colour, for links to GitHub, as GitHub's logo policy allows.
 
 ## Data
 

@@ -1,4 +1,5 @@
 ---
+import { Icon, icons } from "@logicplanes/kaeso-ui";
 import Base from "./Base.astro";
 import { docsText } from "~/lib/locale";
 import { docsLangOf, localizedPath } from "~/lib/languages";
@@ -18,8 +19,9 @@ const lang = docsLangOf(Astro.params.lang);
 >
   <main class="min-h-dvh bg-panel" data-states-page={page.slug}>
     <header class="flex h-52 items-center gap-12 px-24 hairline-b">
-      <a href={localizedPath(lang, `/components/${page.slug}`)} class="text-body font-medium text-fg-secondary hover:text-fg">
-        ‹ {page.title}
+      <a href={localizedPath(lang, `/components/${page.slug}`)} class="flex items-center gap-4 text-body font-medium text-fg-secondary hover:text-fg">
+        <Icon icon={icons.chevronLeft} size="xs" />
+        {page.title}
       </a>
       <span class="text-small text-fg-tertiary">{docsText(lang, "All states · light and dark")}</span>
     </header>

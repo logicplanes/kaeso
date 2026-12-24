@@ -520,6 +520,9 @@ Resources:
             - { Name: KAESO_SMTP_USER, Value: !If [HasSmtpUser, !Ref SmtpUser, ""] }
             - { Name: KAESO_SMTP_FROM, Value: !Ref SmtpFrom }
             - { Name: KAESO_LOG_FORMAT, Value: json }
+            # Longer than the load balancer's idle timeout: a target that closes an idle connection first
+            # makes the load balancer answer the request it just sent there with 502.
+            - { Name: KAESO_SERVER_HEADER_READ_TIMEOUT, Value: 310s }
             # Fargate keeps no disk past a task, so usage has no spool to wait in.
             - { Name: KAESO_USAGE_SPOOL_DIR, Value: "off" }
             - { Name: KAESO_AWS_AMBIENT_CREDENTIALS, Value: !Ref BedrockAccess }

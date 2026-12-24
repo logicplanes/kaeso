@@ -191,6 +191,14 @@ key: {{ $store.key }}
 {{- end }}
 - name: KAESO_SEARCH_ENGINES
   value: {{ .Values.searchEngines | quote }}
+{{- $idle := "KAESO_SERVER_HEADER_READ_TIMEOUT" }}
+{{- $idleSet := or (hasKey .Values.gateway.env $idle) (has $idle $extra) .Values.gateway.extraEnvFrom (dig "server" "header_read_timeout" "" .Values.gateway.config) }}
+{{- if and .Values.ingress.enabled (contains "nginx" .Values.ingress.className) (not $idleSet) }}
+# Longer than the 60 seconds ingress-nginx keeps an idle connection to the gateway: it answers a POST with
+# 502 when the gateway closes the connection it was just sent on.
+- name: {{ $idle }}
+  value: 75s
+{{- end }}
 {{- if .Values.gateway.metrics.enabled }}
 - name: KAESO_METRICS_LISTEN
   value: {{ printf "0.0.0.0:%v" .Values.gateway.metrics.port | quote }}

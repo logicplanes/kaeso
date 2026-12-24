@@ -140,6 +140,8 @@ A project can use several keys of one provider, such as accounts whose rate limi
 
 The list shows each key's name, its last four characters, the projects that use it, who added it and when it was last used. An account shows its email address and its product, such as **ChatGPT** or **Grok**, instead of the last four characters; a Grok account is also marked **Experimental**. A key's menu has these actions:
 
+With the rights to see the organization's usage and costs, the list also shows what each key cost in the last 30 days.
+
 - **Test key.** Asks the provider whether it takes the key, by reading its model list with it: it says the provider takes the key, and how many models it lists for it, or shows the provider's refusal. Nothing is billed. A provider that lists no models where the key calls it, such as Amazon Bedrock, can't tell; only a model request confirms the key.
 - **Replace.** Takes a new secret for the same key, for example after you rotated it at the provider; for a service account key, a new JSON key file.
 - **Sign in again.** For an account: signs the same account in again, for example after it shows **Signed out** or **No API access**, and ends its previous session at OpenAI or xAI.

@@ -404,5 +404,7 @@
   "orgHome.mcp.change.keptOffBy": "由 {name} 保持关闭",
   "orgHome.mcp.change.superseded": "再次变更",
   "orgHome.mcp.change.restored": "已改回",
-  "orgHome.mcp.change.waiting": "等待审核"
+  "orgHome.mcp.change.waiting": "等待审核",
+  "orgHome.costUnknown": "费用未知",
+  "orgHome.costIn30Days": "30 天内 {cost}"
 }

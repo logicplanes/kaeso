@@ -64,7 +64,7 @@ Memorystore is reached without a password and without TLS, over the private netw
 
 ## Update and roll back
 
-A release changes the image tags in `main.tf`. Apply the new configuration; Cloud Run creates new revisions and shifts traffic once they are healthy, and the gateway migrates the databases at start, forward only ([upgrades](../upgrades.md)). To roll back on purpose, apply the previous release's configuration or shift traffic to the previous revision in Cloud Run; a release whose migrations the earlier version can't run stays.
+A release changes the image tags in `main.tf`. Apply the new configuration; Cloud Run creates new revisions and shifts traffic once they are healthy, and the gateway migrates the databases at start, forward only ([upgrades](../upgrades.md)). To roll back on purpose, apply the previous release's configuration or shift traffic to the previous revision in Cloud Run; a release whose migrations the earlier version can't run stays. A gateway that Cloud Run stops ends open requests after 5 seconds instead of 30: Cloud Run kills it after 10, and it needs the rest to record them.
 
 ## What this is based on
 

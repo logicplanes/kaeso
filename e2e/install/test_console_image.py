@@ -28,6 +28,9 @@ CONTEXT = [
     "deploy/console/serve.sh",
     "deploy/console/edge.sh",
     "deploy/console/caddy-notices.sh",
+    "deploy/console/caddy/go.mod",
+    "deploy/console/caddy/go.sum",
+    "deploy/console/caddy/main.go",
 ]
 ROBOTS_META = '<!--{{with .RespHeader.Get "X-Robots-Tag"}}--><meta name="robots" content="{{html .}}" /><!--{{end}}-->'
 NOINDEX = "noindex, nofollow"
@@ -183,6 +186,19 @@ def test_with_search_engines_on_only_the_sign_in_page_and_what_draws_it_may_be_i
             assert robots_tag(f"{url}{path}") == NOINDEX, path
         assert httpx.get(f"{url}/keys", timeout=5).text == page(NOINDEX)
         assert httpx.get(f"{url}{SHARE}", timeout=5).text == page(NOINDEX, "share.html"), "a shared link is never indexed"
+
+
+def test_a_missing_file_carries_the_security_headers_and_stays_out_of_caches(image):
+    names = ["content-security-policy", "x-content-type-options", "x-frame-options", "referrer-policy", "permissions-policy"]
+    names += ["cross-origin-opener-policy", "cross-origin-resource-policy"]
+    with console(image) as url:
+        there = httpx.get(f"{url}/assets/index-a1b2c3d4.js", timeout=5)
+        missing = httpx.get(f"{url}/assets/index-00000000.js", timeout=5)
+        assert (there.status_code, missing.status_code) == (200, 404)
+        assert all(name in there.headers for name in names), there.headers
+        assert {name: missing.headers.get(name) for name in names} == {name: there.headers[name] for name in names}
+        assert there.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert missing.headers["cache-control"] == "no-store", "it may exist a moment later, while the console is being updated"
 
 
 def test_the_console_stops_with_a_message_when_kaeso_search_engines_isnt_true_or_false(image):
@@ -356,21 +372,19 @@ def test_the_front_door_settles_on_a_post_quantum_key_exchange_and_still_takes_c
         subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
 
 
-def version(text: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in text.removeprefix("go").removeprefix("v").split("."))
+def modules() -> dict[str, str]:
+    lines = (ROOT / "deploy" / "console" / "caddy" / "go.mod").read_text().splitlines()
+    fields = [line.removeprefix("require ").split() for line in lines]
+    return {f[0]: f[1] for f in fields if len(f) >= 2 and f[1].startswith("v")}
 
 
-def test_caddy_is_built_with_the_go_and_x_net_releases_that_fix_the_http2_advisories(image):
+def test_caddy_is_built_from_the_committed_module_versions(image):
     info = subprocess.run(
         ["docker", "run", "--rm", "--entrypoint", "caddy", image, "build-info"], check=True, capture_output=True, text=True
     ).stdout.splitlines()
-    fields = [line.split("\t") for line in info]
-    go = next(f[1] for f in fields if f[0] == "go")
-    net = [f[2] for f in fields if len(f) > 2 and f[0] in ("dep", "=>") and f[1] == "golang.org/x/net"][-1]
-    caddy = next(f[2] for f in fields if len(f) > 2 and f[0] == "dep" and f[1] == "github.com/caddyserver/caddy/v2")
-    assert version(go) >= (1, 26, 9), go
-    assert version(net) >= (0, 60, 0), net
-    assert version(caddy) >= (2, 11, 7), caddy
+    built = {f[1]: f[2] for f in (line.split("\t") for line in info) if len(f) > 2 and f[0] == "dep"}
+    assert "github.com/caddyserver/caddy/v2" in built and "golang.org/x/net" in built
+    assert {name: committed for name, committed in modules().items() if name in built} == built
 
 
 def test_the_image_carries_the_licences_of_the_npm_packages_and_go_modules_it_is_built_from(image):
@@ -381,7 +395,7 @@ def test_the_image_carries_the_licences_of_the_npm_packages_and_go_modules_it_is
     caddy = read("/usr/share/doc/kaeso-console/THIRD-PARTY-NOTICES-caddy.txt")
     assert caddy.startswith("Caddy and the Go modules it is built from: third-party notices")
     assert "\n=== github.com/caddyserver/caddy/v2@v" in caddy
-    assert "\n=== golang.org/x/net@v0.60.0\n--- LICENSE\n" in caddy
+    assert f"\n=== golang.org/x/net@{modules()['golang.org/x/net']}\n--- LICENSE\n" in caddy
     assert "Copyright 2009 The Go Authors" in caddy
 
 

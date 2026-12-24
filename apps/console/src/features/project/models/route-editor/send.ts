@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isApiError } from "~/api/errors";
 import type { RouteStep, RouteUnclassified } from "~/api/generated/types";
-import { translateMessage } from "~/api/gateway-errors";
 import { streamPlayground, type PlaygroundRequest } from "~/api/playground";
 import { t } from "~/i18n";
 import { applyEvent, endResponse, isLive, newResponse, type ResponseState } from "../../playground/responses";
@@ -227,9 +226,7 @@ export function useRouteSend(org: string, project: string) {
               state,
               "failed",
               now,
-              isApiError(failure)
-                ? translateMessage(failure.message)
-                : t("playground.connectionClosed", "The connection closed before the reply finished. Try again."),
+              isApiError(failure) ? failure.message : t("playground.connectionClosed", "The connection closed before the reply finished. Try again."),
             );
       publish((s) => ({ ...s, response: ended }), true);
     },

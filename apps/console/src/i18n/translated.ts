@@ -1,5 +1,5 @@
 import type { AnyRoute, AnyRouter } from "@tanstack/react-router";
-import { locale, type Loaded, type Locale } from "./index";
+import { locale, t, type Loaded, type Locale } from "./index";
 import { LocaleProvider, loadUiMessages } from "./library";
 
 export type Catalog = typeof import("virtual:kaeso-catalog/de");
@@ -8,9 +8,12 @@ interface Language {
   catalog: Catalog;
   messages: Record<string, string>;
   routes: Map<string, Promise<void>>;
+  errors: Promise<boolean> | undefined;
 }
 
 const languages = new Map<Locale, Language>();
+// Once an error needed its texts, a change of language brings them along.
+let errorsUsed = false;
 const following = new WeakSet<AnyRoute>();
 
 // A route's texts merge into its language's messages, which `t` reads once that language is applied. A catalog that
@@ -28,6 +31,40 @@ function routeTexts(of: Locale, id: string): Promise<void> | undefined {
     language.routes.set(id, loading);
   }
   return loading;
+}
+
+// Merged into its language's messages as a route's texts are; whether they are in.
+function errorsOf(language: Language): Promise<boolean> {
+  language.errors ??= language.catalog.errors().then(
+    (texts) => {
+      Object.assign(language.messages, texts.default);
+      return true;
+    },
+    () => {
+      language.errors = undefined;
+      return false;
+    },
+  );
+  return language.errors;
+}
+
+/** Loads the texts of the gateway's errors, which only an error needs, in the console's language; whether they are in. */
+export async function errorTexts(): Promise<boolean> {
+  errorsUsed = true;
+  const language = languages.get(locale());
+  return language ? errorsOf(language) : false;
+}
+
+/** A gateway message in the console's language, or as the gateway wrote it when the translations can't load. */
+export async function gatewayMessage(message: string): Promise<string> {
+  // Everyone who opens the console signed out gets this one, which is no reason to load the others.
+  if (message === "Sign in first.") return t("errors.signInFirst", "Sign in first.");
+  try {
+    const { loadGatewayErrors } = await import("~/api/gateway-rules");
+    return (await loadGatewayErrors()).rules.translateMessage(message);
+  } catch {
+    return message;
+  }
 }
 
 type BeforeLoad = (context: { matches: readonly { routeId: string }[] }) => unknown;
@@ -52,11 +89,12 @@ function follow(router: AnyRouter): void {
 async function withRoutes(next: Locale, catalog: Catalog, routers: readonly AnyRouter[]): Promise<Record<string, string>> {
   let language = languages.get(next);
   if (!language) {
-    language = { catalog, messages: { ...catalog.shell }, routes: new Map() };
+    language = { catalog, messages: { ...catalog.shell }, routes: new Map(), errors: undefined };
     languages.set(next, language);
   }
   for (const router of routers) follow(router);
-  await Promise.all(routers.flatMap((router) => router.getMatchedRoutes(router.latestLocation.pathname)[0].map((route) => routeTexts(next, route.id))));
+  const routes = routers.flatMap((router) => router.getMatchedRoutes(router.latestLocation.pathname)[0].map((route) => routeTexts(next, route.id)));
+  await Promise.all(errorsUsed ? [...routes, errorsOf(language)] : routes);
   return language.messages;
 }
 
