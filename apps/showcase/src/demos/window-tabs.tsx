@@ -4,7 +4,7 @@ import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 
 export const meta = {
   title: "WindowTabs",
-  description: "The tabs of a desktop app window on its title band, every one as wide as the others.",
+  description: "Deprecated: the next minor release removes it. The tabs of a desktop app window on its title band, every one as wide as the others.",
   group: "Components",
   entry: "window-tabs",
   import: "WindowTabs",

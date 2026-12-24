@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   WindowTabs: {
     description:
-      "The tabs of a desktop app window's pages on its title band, each as wide as the others, with + right after them and a menu of every tab when they don't all fit.",
+      "Deprecated: the next minor release removes it. The tabs of a desktop app window's pages on its title band, each as wide as the others, with + right after them and a menu of every tab when they don't all fit.",
     props: {
       "aria-label": "The tab row's accessible name; Tabs by default.",
       current: "The id of the tab in front.",
