@@ -4,6 +4,12 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+- Built-in guardrail rules mask a request with many different values in time that grows with their number: 100,000 took almost two minutes, in which other requests had to wait, and take a quarter of a second. Where such a rule masks, a request with more than 250,000 different values is refused. ([#2124](https://github.com/logicplanes/kaeso/pull/2124), [GHSA-qrf2-9qmq-26f5](https://github.com/logicplanes/kaeso/security/advisories/GHSA-qrf2-9qmq-26f5))
+- Built-in guardrail rules that mask, or that have **Mask in the request log** on, now mask every part of a log entry, also where the model repeats a value in its reasoning, a refusal or a citation, where a provider quotes it in an error, and where values overlap. Entries already in the log, and exports and datasets made from them, stay as they were stored; the guardrails page says how to delete them. ([#2124](https://github.com/logicplanes/kaeso/pull/2124), [GHSA-9qh2-4h4w-qq76](https://github.com/logicplanes/kaeso/security/advisories/GHSA-9qh2-4h4w-qq76))
+- The user name, password or token in the address of a mirror stays out of the gateway's log, the console and the API, a secret of the wrong type in the TOML file is no longer quoted at start, and of a provider's error message, which can quote part of a prompt, the gateway's log keeps at most 300 bytes, without anything that looks like a key. Lines already in the log stay. ([#2143](https://github.com/logicplanes/kaeso/pull/2143), [GHSA-r654-296x-pcfx](https://github.com/logicplanes/kaeso/security/advisories/GHSA-r654-296x-pcfx))
+
 ## [0.10.7] - 2026-12-23
 
 0\.10.7 makes the released gateway images use less CPU in the release's benchmark, through a recorded profile built into each release and two smaller gateway changes. Updates and starts are more dependable: an update survives Docker Compose run by hand, a gateway told to stop while it starts now stops, and `kaeso up` and the installer say what is true. The Helm chart gains settings for the migration Job in a service mesh. No change is labelled breaking.
@@ -16,7 +22,7 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 - Each release now builds the `kaeso-gateway` images with a recorded profile (profile-guided optimization). In the release's benchmark against a mock provider, a small non-streamed request takes 30 to 43% less CPU, and the images shrink from 149 to 138 MB on amd64 and from 148 to 140 MB on arm64. The gain depends on the machine and is smaller in real use, where most of a request's time is the model's. A build from a checkout and development builds need no profile and are unchanged. ([#2103](https://github.com/logicplanes/kaeso/pull/2103))
 - A small model request takes the gateway 1 to 3% less CPU, because the released build no longer copies 64 KB of its own state for each request. What the gateway does with a request doesn't change, and peak memory shows no difference. In the benchmark against a mock provider this is a little more room on the same machine; the pull request says nobody will notice it in real use. ([#2111](https://github.com/logicplanes/kaeso/pull/2111))
-- Long requests, such as a coding agent's turn with its whole conversation, take the gateway less CPU, because the conversation is read once less for the log and, when the body has no whitespace to count, only skipped over for the limits. Measured on arm64: with request logs on, about 4% less for a 57 KB agent turn and for a 300 KB session; with logs off, 2.4% less for the agent turn and no difference shown for the session. Replies, logs and peak memory are unchanged. The same limits refuse the same requests, but two kinds of unreadable body can get the other of two messages that both answer 400. ([#2112](https://github.com/logicplanes/kaeso/pull/2112))
+- Long requests, such as a coding agent's turn with its whole conversation, take the gateway less CPU, because the conversation is read once less for the log and, when the body has no whitespace to count, only skipped over for the limits. Measured on arm64 with request logs on: about 4% less for a 57 KB agent turn. With logs off, and for a 300 KB session, repeated measurements show no certain difference. Replies, logs and peak memory are unchanged. The same limits refuse the same requests, but two kinds of unreadable body can get the other of two messages that both answer 400. ([#2112](https://github.com/logicplanes/kaeso/pull/2112))
 
 #### Documentation
 
@@ -29,18 +35,18 @@ All notable changes to Kaeso are documented in this file. The format is based on
 - An update survives Docker Compose being run by hand in the install's folder while the updater installs a release: the updater reads the containers right before it stops them and puts back a new container Compose removed. After the update has ended it keeps watching for 60 seconds longer than the stop timeout and puts back a service whose new container Docker killed or removed. `kaeso up` now says what it waits for, when that changes and once a minute with the time so far. It and the installer also go on with the release the data belongs to when an update was cut short at an early step after its gateway had migrated the database, instead of starting the older one. ([#2109](https://github.com/logicplanes/kaeso/pull/2109))
 - A gateway told to stop while it starts now stops instead of running on until Docker or Kubernetes kills it, because it listens for SIGTERM and Ctrl-C before it reads its settings. It stops at once while it waits for PostgreSQL or for another gateway's migrations; while it runs PostgreSQL migrations itself, it finishes them and then stops. It exits with 0. Outside a container, the signal now also lets a starting gateway finish its migrations, and a second Ctrl-C doesn't end it sooner. ClickHouse migrations, which run beside the serving gateway, still end on a stop as before. ([#2115](https://github.com/logicplanes/kaeso/pull/2115))
 
-#### KPP
-
-- Decision requests are answered when an asset has a short or common name, such as `image`, while the state holds an image part; Kaeso finds the name it gives that image in a single look at the text. Where even the second form of names can't be told apart from the app's own, for example assets called `a` and `A`, the request is refused with a 400 on `assets` that asks for longer names. ([#2106](https://github.com/logicplanes/kaeso/pull/2106))
-- Requests and answers with thousands of fields in one object are read in time that grows with their size. The check that no field appears twice now uses a set past a small number of fields. Small objects are read as before, and the result is the same for every request. ([#2107](https://github.com/logicplanes/kaeso/pull/2107))
-
-#### CLI
-
-- The command line shows control characters in names and messages, such as a key's name or the model an app asked for, as `�`, and the terminal no longer acts on them. Line breaks, tabs, letters of every language, emoji and the command line's own colours stay as they are. A raw answer written to a file or another program stays byte for byte, and `--json` holds the same values with control characters written as JSON escapes. ([#2108](https://github.com/logicplanes/kaeso/pull/2108))
-
 ### Security
 
 - The showcase's SVG optimizer now goes through `domutils` 4.1.2, which closes five advisories in the earlier `domutils`, among them quadratic time on deeply nested documents. The package runs only while the showcase is built, on the repository's own SVGs, and the advisories weren't reachable with untrusted input. Nothing changes for people who use Kaeso. ([#2100](https://github.com/logicplanes/kaeso/pull/2100))
+
+#### KPP
+
+- Requests and answers with thousands of fields in one object are read in time that grows with their size. The check that no field appears twice now uses a set past a small number of fields. Small objects are read as before, and the result is the same for every request. ([#2107](https://github.com/logicplanes/kaeso/pull/2107), [GHSA-wc6x-627m-wjr8](https://github.com/logicplanes/kaeso/security/advisories/GHSA-wc6x-627m-wjr8))
+- Decision requests are answered when an asset has a short or common name, such as `image`, while the state holds an image part; Kaeso finds the name it gives that image in a single look at the text. Where even the second form of names can't be told apart from the app's own, for example assets called `a` and `A`, the request is refused with a 400 on `assets` that asks for longer names. ([#2106](https://github.com/logicplanes/kaeso/pull/2106), [GHSA-4p5g-rpgm-5fvj](https://github.com/logicplanes/kaeso/security/advisories/GHSA-4p5g-rpgm-5fvj))
+
+#### CLI
+
+- The command line shows control characters in names and messages, such as a key's name or the model an app asked for, as `�`, and the terminal no longer acts on them. Line breaks, tabs, letters of every language, emoji and the command line's own colours stay as they are. A raw answer written to a file or another program stays byte for byte, and `--json` holds the same values with control characters written as JSON escapes. ([#2108](https://github.com/logicplanes/kaeso/pull/2108), [GHSA-p82c-v5jr-9232](https://github.com/logicplanes/kaeso/security/advisories/GHSA-p82c-v5jr-9232))
 
 ## [0.10.6] - 2026-12-22
 
