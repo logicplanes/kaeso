@@ -36,7 +36,7 @@ import { ProjectHeader } from "~/shell/project-header";
 import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { useSourceNames } from "../sources/names";
-import { COLUMNS, columnLabel, logColumns, logsLayout, providerInModel, storeColumns, storedColumns, type ColumnId } from "./columns";
+import { COLUMNS, columnLabel, drawnColumns, logColumns, logsLayout, providerInModel, storeColumns, storedColumns, type ColumnId } from "./columns";
 import { ExportDialog } from "./export-dialog";
 import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { cacheLabel, outcomeLabel } from "./export";
@@ -44,6 +44,7 @@ import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
 import { RunningAnnouncer } from "./running-cells";
 import { LogInspector } from "./log-inspector";
+import { LogVolume } from "./volume";
 import { useGroupNames } from "./groups";
 import { KindSwitch } from "./tool-calls";
 import {
@@ -389,8 +390,9 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         errors,
         timeZone,
         output,
+        shown: columns,
       });
-      return COLUMNS.filter((c) => columns.includes(c) && !(withProvider && c === "provider")).map((c) => all[c]);
+      return drawnColumns(columns, layout).map((c) => all[c]);
     },
     [spansDays, layout, withProvider, keyName, partyName, catalog.name, sources.source, errors, columns, timeZone],
   );
@@ -617,7 +619,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         />
         <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />
         <DisplayOptions
-          rows={[densityRow(density, setDensity)]}
+          rows={phone ? [] : [densityRow(density, setDensity)]}
           properties={{
             value: columns,
             onChange: (v) => {
@@ -646,6 +648,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         setSearch={setSearch}
         above={
           <>
+            <LogVolume org={org} project={project} filters={filters} live={!!live} onFailed={() => setSearch({ failed: true, log: undefined })} />
             {filters.client_session && (
               <div className="mx-16 my-12">
                 <SessionSummary
@@ -671,7 +674,8 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           </>
         }
         table={{
-          density,
+          // A phone's rows hold two lines.
+          density: phone ? "comfortable" : density,
           loading: logs.isPending,
           error: logs.isError && !unavailable ? t("logs.loadFailed", "Requests couldn't load") : undefined,
           onRetry: () => void logs.refetch(),

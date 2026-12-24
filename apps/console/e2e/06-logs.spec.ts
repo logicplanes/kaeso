@@ -69,7 +69,7 @@ test("requests through the gateway appear in the log, filter, and open in the in
   await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(page.getByRole("columnheader", { name: "Status" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /^Request / })).toBeVisible();
   await expect(rows(page).first().getByText(String(failed), { exact: true })).toBeVisible();
 });
 

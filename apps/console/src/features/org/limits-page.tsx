@@ -1,22 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertDialog,
-  Badge,
-  Button,
-  Combobox,
-  Dialog,
-  DialogScope,
-  Empty,
-  List,
-  Menu,
-  Meter,
-  Select,
-  Switch,
-  Text,
-  Tooltip,
-  icons,
-} from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, Combobox, Dialog, DialogScope, Empty, List, Menu, Select, Switch, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
 import { api, data, ifMatch } from "~/api/client";
 import type { GroupView, OrgLimitView, ProjectView } from "~/api/generated/types";
 import { groupsQuery } from "~/api/queries/groups";
@@ -24,7 +8,6 @@ import { orgLimitModelsQuery, orgLimitsQuery } from "~/api/queries/org-limits";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
-import { alertMarks } from "~/format/alert-marks";
 import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
 import { locale, t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
@@ -32,7 +15,7 @@ import { common } from "~/i18n/common";
 import { LimitEditor, draftOf, limitBody, limitProblem, newLimit, sameWindow, type LimitDraft } from "~/kaeso/limit-editor";
 import { LimitPreviewLine, useLimitPreview } from "~/kaeso/limit-preview";
 import { MoreLimits, addEach, extrasProblem, type ExtraLimit } from "~/kaeso/more-limits";
-import { LimitFigure } from "~/kaeso/limit-figure";
+import { LimitUseCell } from "~/kaeso/limit-use-cell";
 import { ScopeChips, namedModels, sameScope, type ScopeModel } from "~/kaeso/limit-scope";
 import { LimitKindGlyph, limitText } from "~/kaeso/limits-section";
 import { useOrgCurrency } from "~/kaeso/org-money";
@@ -61,10 +44,15 @@ export function groupWords(l: Pick<OrgLimitView, "group" | "each_member">, group
 /** How a row shows one of the organization's limits: what it limits and counts, its use and when it resets. */
 export function orgLimitCells(
   l: OrgLimitView,
-  { org, models, providerName, where }: { org: string; models: readonly ScopeModel[]; providerName: (id: string) => string; where?: string | undefined },
+  {
+    org,
+    models,
+    providerName,
+    where,
+    wide,
+  }: { org: string; models: readonly ScopeModel[]; providerName: (id: string) => string; where?: string | undefined; wide?: boolean },
 ) {
   const text = limitText(l, models, providerName);
-  const amount = Number(l.amount);
   return {
     glyph: <LimitKindGlyph kind={text.kind} />,
     title: (
@@ -99,21 +87,7 @@ export function orgLimitCells(
         </span>
       </span>
     ),
-    meta: (
-      <span className="flex items-center gap-12">
-        <Text variant="small" tone="secondary" tabular className="md:text-right md:whitespace-nowrap">
-          <LimitFigure figure={text.value} />
-        </Text>
-        {l.period !== "session" && (
-          <Meter
-            className="w-64 xl:w-120"
-            value={amount > 0 ? Number(l.used ?? 0) / amount : 0}
-            thresholds={alertMarks(l)}
-            aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(l.kind, l.measure) })}
-          />
-        )}
-      </span>
-    ),
+    meta: <LimitUseCell limit={l} figure={text.value} {...(wide ? { wide } : {})} />,
     date: (
       <Text variant="small" tone="secondary">
         {l.period === "minute" ? t("limits.lastMinute", "Last minute") : text.resets}

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ORG, PROJECT, USER, membership, org, providers, signedIn, whoAmI, without } from "~/test/fixtures";
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, limit, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
@@ -69,12 +69,12 @@ describe("LimitsPage", () => {
     expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
     expect(cells()).toEqual([
       "Project1",
-      expect.stringMatching(/^Spend budgetHardPer month · All models\$12\.50 of \$50\.00Resets /),
+      expect.stringMatching(/^Spend budgetHardPer month · All models\$12\.50 of \$50\.0025%Resets /),
       "Members and service accounts2",
-      "Grace HopperHardRequest rate · Per minute · All models3 of 60Last minute",
-      "ci-deploy (service account)SoftToken budget · In total · All models0 of 100K0 of 100,000Never resets",
+      "Grace HopperHardRequest rate · Per minute · All models3 of 605%Last minute",
+      "ci-deploy (service account)SoftToken budget · In total · All models0 of 100K0 of 100,0000%Never resets",
       "Keys2",
-      "checkout-webHardClaude Sonnet 4.5Token rate · Per minuteClaude Sonnet 4.50 of 1K0 of 1,000Last minute",
+      "checkout-webHardClaude Sonnet 4.5Token rate · Per minuteClaude Sonnet 4.50 of 1K0 of 1,0000%Last minute",
       expect.stringMatching(/^key_goneHardSpend budget · Per month · All models\$12\.50 of \$0\.00Resets /),
     ]);
   });
@@ -89,6 +89,24 @@ describe("LimitsPage", () => {
     expect(words).toHaveClass("min-w-0", "truncate");
     expect(words.parentElement).toHaveClass("flex", "min-w-0");
     expect(words.parentElement).not.toHaveClass("inline-flex");
+  });
+
+  it("on a phone, puts the meter under its figure and names Agent protection by an icon", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn();
+    stubProject();
+    await renderApp(projectPath("limits"));
+    const [meter] = await screen.findAllByRole("meter", { name: "Spend budget use" });
+    expect(meter?.parentElement?.previousElementSibling).toHaveTextContent("$12.50 of $50.0025%");
+    expect(screen.getByRole("button", { name: "Agent protection" })).not.toHaveTextContent("Agent protection");
   });
 
   it("notes the part of a budget's use that sources reported", async () => {
@@ -126,7 +144,7 @@ describe("LimitsPage", () => {
         .find(Boolean);
       expect(figure).toHaveClass("md:text-right", "md:whitespace-nowrap");
       expect(figure?.className).not.toMatch(/(^|\s)(md:)?w-\d/);
-      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-64", "xl:w-120");
+      expect(within(row).getByRole("meter").parentElement).toHaveClass("w-64", "xl:w-200");
       expect(
         within(row)
           .getByText(/^(Last minute|Never resets|Resets )/)
