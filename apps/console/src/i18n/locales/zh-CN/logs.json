@@ -196,6 +196,11 @@
   "logs.streamPill": "流式",
   "logs.timeRange": "时间范围",
   "logs.utcDays": "UTC 日期",
+  "logs.volume.failed": "失败",
+  "logs.volume.failedShare": "{count} 个失败 · {share}",
+  "logs.volume.requests": "{count, plural, other {{formatted} 个请求}}",
+  "logs.volume.succeeded": "成功",
+  "logs.volume.title": "请求随时间的变化",
   "logs.title": "请求日志",
   "logs.tokens.cacheRead": "{count} 缓存读取",
   "logs.tokens.cacheWrite": "{count} 缓存写入",
@@ -500,7 +505,6 @@
   "logs.stop.resume": "恢复",
   "logs.stop.bySomeone": "有人停止了它",
   "logs.inspector.onlyGroup": "仅显示来自此组的请求",
-  "logs.source.route": "路由",
   "logs.inspector.searchCap": "网页搜索",
   "logs.inspector.searchCapSet": "因支出预算，Kaeso 将其限制为 {count, plural, other {# 次搜索}}"
 }

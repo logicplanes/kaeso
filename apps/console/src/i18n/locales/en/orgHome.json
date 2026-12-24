@@ -30,6 +30,8 @@
   "orgHome.changeRegionFirst": "Change the name or the region first",
   "orgHome.changeScopeFirst": "Change the name, the account or the gateway first",
   "orgHome.clearSearch": "Clear search",
+  "orgHome.costIn30Days": "{cost} in 30 days",
+  "orgHome.costUnknown": "Cost unknown",
   "orgHome.createProject": "Create project",
   "orgHome.createProjectHint": "You become its admin and can add members, models and keys inside it.",
   "orgHome.createdOn": "Created {date}",

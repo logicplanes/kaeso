@@ -7,14 +7,14 @@ export type GroupBy = "day" | "week" | "month" | "model" | "key" | "member" | "r
 
 const CHARTED = { refetchOnWindowFocus: false, staleTime: fresh.moving } as const;
 
-export const projectUsageQuery = (org: string, project: string, from: string, to: string, groupBy: GroupBy) =>
+export const projectUsageQuery = (org: string, project: string, from: string, to: string, groupBy: GroupBy, only: { key?: string; model?: string } = {}) =>
   queryOptions({
     ...CHARTED,
-    queryKey: ["orgs", org, "projects", project, "usage", { from, to, groupBy }],
+    queryKey: ["orgs", org, "projects", project, "usage", { from, to, groupBy, ...only }],
     queryFn: async (): Promise<UsageRow[]> =>
       data(
         await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage", {
-          params: { path: { org, project }, query: { from, to, group_by: groupBy } },
+          params: { path: { org, project }, query: { from, to, group_by: groupBy, ...only } },
         }),
       ).data,
   });
