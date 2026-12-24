@@ -345,9 +345,9 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             r.key.account_id
               ? { id: "gateway", label: t("orgHome.gateway", "Gateway"), value: r.key.gateway_id ?? t("orgHome.defaultGateway", "default") }
               : null,
-            costs && (phone || hidden.includes("cost")) && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
-            costs && (phone || hidden.includes("cost")) ? unpriced(r.key) : null,
             hidden.includes("projects") ? { id: "projects", label: t("common.projects", "Projects"), value: assignment(r.key) } : null,
+            costs && !phone && hidden.includes("cost") && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
+            costs && !phone && hidden.includes("cost") ? unpriced(r.key) : null,
             hidden.includes("used") ? { id: "used", label: t("common.lastUsed", "Last used"), value: lastUsed(r.key) } : null,
             hidden.includes("added") ? { id: "added", label: t("orgHome.added", "Added"), value: addedBy(r.key) } : null,
           ].filter((part) => part !== null);
@@ -399,6 +399,15 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                       ))}
                     </Text>,
                   )}
+                {phone && costs && (
+                  <Text variant="small" tone="secondary" tabular truncate>
+                    {usage.isPending ? (
+                      <Skeleton shape="word" className="w-96" />
+                    ) : (
+                      [spentShort(r.key), unpriced(r.key)?.value].filter(Boolean).join(t("orgHome.partSeparator", " · "))
+                    )}
+                  </Text>
+                )}
               </span>
             </span>
           );
