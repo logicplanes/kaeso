@@ -409,6 +409,7 @@ describe("AuditLog", () => {
       );
       const { user } = await renderApp(PATH);
       expect(await within(await table()).findByRole("img", { name: "Grace Hopper via Kaeso CLI" })).toBeInTheDocument();
+      expect(screen.getByText("Grace Hopper · via Kaeso CLI")).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Load more" }));
       expect(await screen.findByText("project.created")).toBeInTheDocument();
     } finally {

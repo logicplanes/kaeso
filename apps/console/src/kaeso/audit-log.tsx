@@ -360,7 +360,7 @@ function phoneRow(r: AuditEventView, partyLabel: (p: PartyRef) => PartyLabel, na
     id: r.id,
     textValue: title,
     title,
-    subtitle: [partyText(label), target].filter(Boolean).join(" · "),
+    subtitle: [actorText(r.actor, partyLabel), target].filter(Boolean).join(" · "),
     leading: <Avatar name={partyText(label)} src={label.avatarUrl} size={32} {...(agent ? { agent: agentName(agent) } : { decorative: true })} />,
     date: <time dateTime={r.at}>{clockTime(r.at)}</time>,
   };
