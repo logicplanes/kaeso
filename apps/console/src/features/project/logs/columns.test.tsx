@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { loadUiMessages } from "@logicplanes/kaeso-ui/i18n";
-import { DataTable } from "@logicplanes/kaeso-ui";
+import { DataTable, PROVIDER_MARKS, ProviderMarksProvider } from "@logicplanes/kaeso-ui";
 import { logRow } from "~/test/fixtures/project-logs";
 import { externalSource } from "~/test/fixtures/project";
 import { applyLanguage } from "~/test/language";
@@ -33,7 +33,7 @@ describe("logsLayout", () => {
   });
 });
 
-function table(layout: LogsLayout, spansDays = true, row = logRow()) {
+function LogTable({ layout, spansDays = true, row = logRow() }: { layout: LogsLayout; spansDays?: boolean; row?: LiveRow }) {
   const all = logColumns({
     sourceOf: () => undefined,
     spansDays,
@@ -42,7 +42,11 @@ function table(layout: LogsLayout, spansDays = true, row = logRow()) {
     partyName: (p) => p.id ?? "",
     providerName: (id) => ({ openai: "OpenAI" })[id] ?? id,
   });
-  render(<DataTable aria-label="Requests" data={[row]} columns={COLUMNS.map((c) => all[c])} getRowId={(r) => r.id} />);
+  return <DataTable aria-label="Requests" data={[row]} columns={COLUMNS.map((c) => all[c])} getRowId={(r) => r.id} />;
+}
+
+function table(layout: LogsLayout, spansDays = true, row: LiveRow = logRow()) {
+  render(<LogTable layout={layout} spansDays={spansDays} row={row} />);
   return screen.getAllByRole("cell");
 }
 
@@ -55,6 +59,19 @@ describe("logColumns", () => {
     expect(cells[0]?.textContent).toMatch(/\d{2}:\d{2}:\d{2}$/);
     expect(screen.getByRole("columnheader", { name: /^Provider/ })).toBeInTheDocument();
     expect(screen.getByText("OpenAI")).toBeInTheDocument();
+  });
+
+  it("shows the provider icon for a server that runs Docker Model Runner, never Docker's symbol, at every width", () => {
+    const symbol = PROVIDER_MARKS["docker-model-runner"]!.d!;
+    for (const layout of ["wide", "medium", "narrow", "phone"] as const) {
+      const { container } = render(
+        <ProviderMarksProvider markOf={(id) => (id === "build-02" ? "docker-model-runner" : undefined)}>
+          <LogTable layout={layout} row={logRow({ provider: "build-02", model: "ai/gemma4" })} />
+        </ProviderMarksProvider>,
+      );
+      expect(container.querySelector(`path[d="${symbol}"]`), layout).toBeNull();
+      cleanup();
+    }
   });
 
   it("puts the provider's mark before the model id, named by a tooltip, when the table is narrower", () => {

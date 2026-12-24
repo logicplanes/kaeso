@@ -18,21 +18,21 @@ Kaeso 知道下列推理服务器与其所用格式之间的差异。指定了**
 
 | 服务器 | 识别依据 | 监听端口 | 说明 |
 | --- | --- | --- | --- |
-| Docker Model Runner | 所有者 `docker` | `12434`，位于 `/engines` 下 | 基础 URL 需带 `/engines`，例如 `http://host.docker.internal:12434/engines`。 |
-| Jan | 所有者 `llama.cpp`、`mlx` 或 `remote` | `1337` | 在 Jan 的设置中开启本地 API 服务器；除 `127.0.0.1` 外的任何地址都需要密钥。 |
-| KoboldCpp | 所有者 `koboldcpp` | `5001` | `--password` 设置密钥。 |
-| llama.cpp | `server: llama.cpp` 响应头，所有者 `llamacpp` | 自 v0.7.0 起为 `9931`，llamafile 中为 `8080` | `--host 0.0.0.0` 供其他机器访问，`--api-key` 设置密钥。思考默认开启。 |
-| LM Studio | 所有者 `organization_owner` | `1234` | 开启 **Serve on Local Network** 供其他机器访问，开启 **Require Authentication** 以使用密钥。 |
-| LMDeploy | 所有者 `lmdeploy` | `23333` | `--api-keys` 设置密钥，`--reasoning-parser` 和 `--tool-call-parser` 开启思考和工具。 |
-| LocalAI | `/version` | `8080` | `LOCALAI_API_KEY` 设置密钥。 |
-| MLX LM | 无法识别 | `8080` | `mlx_lm.server` 只提供 Chat Completions。 |
-| NVIDIA NIM | 无法识别 | `8000` | 请手动选择。NVIDIA 托管的 API 是内置的 [NVIDIA](../concepts/supported-providers.md) 服务商。 |
-| Ollama | `/api/version` | `11434` | `OLLAMA_HOST=0.0.0.0` 供其他机器访问。Ollama 不使用密钥，请选择**不使用密钥**。Kaeso 会拒绝 Ollama 忽略的 `logit_bias`。 |
-| SGLang | 所有者 `sglang` | `30000` | `--api-key` 设置密钥，`--reasoning-parser` 和 `--tool-call-parser` 开启思考和工具。 |
-| TabbyAPI | 所有者 `tabbyAPI` | `5000` | 除非设置了 `disable_auth`，否则需要 `api_tokens.yml` 中的密钥。 |
-| Text Generation Inference | `/info` | `3000`，其镜像中为 `80` | 只提供 Chat Completions，不含思考内容。Kaeso 会拒绝它忽略的 `logit_bias`。Hugging Face 已不再开发它。 |
-| vLLM | 所有者 `vllm` | `8000` | `--api-key` 设置密钥，`--reasoning-parser` 开启思考，`--enable-auto-tool-choice --tool-call-parser <parser>` 开启工具。接受以 `video_url` 发送的视频。 |
-| Xinference | 所有者 `xinference` | `9997` | 除非设置 `XINFERENCE_AUTH_ADVANCED=false`，否则需要密钥。 |
+| [Docker Model Runner](https://docs.docker.com/ai/model-runner/) | 所有者 `docker` | `12434`，位于 `/engines` 下 | 基础 URL 需带 `/engines`，例如 `http://host.docker.internal:12434/engines`。 |
+| [Jan](https://jan.ai) | 所有者 `llama.cpp`、`mlx` 或 `remote` | `1337` | 在 Jan 的设置中开启本地 API 服务器；除 `127.0.0.1` 外的任何地址都需要密钥。 |
+| [KoboldCpp](https://github.com/LostRuins/koboldcpp) | 所有者 `koboldcpp` | `5001` | `--password` 设置密钥。 |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | `server: llama.cpp` 响应头，所有者 `llamacpp` | 自 v0.7.0 起为 `9931`，llamafile 中为 `8080` | `--host 0.0.0.0` 供其他机器访问，`--api-key` 设置密钥。思考默认开启。 |
+| [LM Studio](https://lmstudio.ai) | 所有者 `organization_owner` | `1234` | 开启 **Serve on Local Network** 供其他机器访问，开启 **Require Authentication** 以使用密钥。 |
+| [LMDeploy](https://github.com/InternLM/lmdeploy) | 所有者 `lmdeploy` | `23333` | `--api-keys` 设置密钥，`--reasoning-parser` 和 `--tool-call-parser` 开启思考和工具。 |
+| [LocalAI](https://localai.io) | `/version` | `8080` | `LOCALAI_API_KEY` 设置密钥。 |
+| [MLX LM](https://github.com/ml-explore/mlx-lm) | 无法识别 | `8080` | `mlx_lm.server` 只提供 Chat Completions。 |
+| [NVIDIA NIM](https://developer.nvidia.com/nim) | 无法识别 | `8000` | 请手动选择。NVIDIA 托管的 API 是内置的 [NVIDIA](../concepts/supported-providers.md) 服务商。 |
+| [Ollama](https://ollama.com) | `/api/version` | `11434` | `OLLAMA_HOST=0.0.0.0` 供其他机器访问。Ollama 不使用密钥，请选择**不使用密钥**。Kaeso 会拒绝 Ollama 忽略的 `logit_bias`。 |
+| [SGLang](https://www.sglang.io) | 所有者 `sglang` | `30000` | `--api-key` 设置密钥，`--reasoning-parser` 和 `--tool-call-parser` 开启思考和工具。 |
+| [TabbyAPI](https://github.com/theroyallab/tabbyAPI) | 所有者 `tabbyAPI` | `5000` | 除非设置了 `disable_auth`，否则需要 `api_tokens.yml` 中的密钥。 |
+| [Text Generation Inference](https://huggingface.co/docs/text-generation-inference) | `/info` | `3000`，其镜像中为 `80` | 只提供 Chat Completions，不含思考内容。Kaeso 会拒绝它忽略的 `logit_bias`。Hugging Face 已不再开发它。 |
+| [vLLM](https://vllm.ai) | 所有者 `vllm` | `8000` | `--api-key` 设置密钥，`--reasoning-parser` 开启思考，`--enable-auto-tool-choice --tool-call-parser <parser>` 开启工具。接受以 `video_url` 发送的视频。 |
+| [Xinference](https://xinference.co) | 所有者 `xinference` | `9997` | 除非设置 `XINFERENCE_AUTH_ADVANCED=false`，否则需要密钥。 |
 
 无法识别的服务器，或位于代理之后的服务器，可以在第一步或在**编辑**中选择其软件。选择其他软件只会改变 Kaeso 与服务器通信的方式，不会改变请求发往何处。
 

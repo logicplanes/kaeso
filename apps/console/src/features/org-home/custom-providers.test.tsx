@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { MODEL_SERVER_SITES, PROVIDER_MARKS } from "@logicplanes/kaeso-ui";
 import { describe, expect, it, vi } from "vitest";
 import type { CustomProviderDetection, CustomProviderView, ProviderView, ServerView } from "~/api/generated/types";
 import { ADMIN_ORG_RIGHTS, ORG, providers, signedIn, withRights } from "~/test/fixtures";
@@ -160,6 +161,38 @@ describe("custom providers", () => {
     expect(await notifications().findByText("Ollama added")).toBeInTheDocument();
     expect(requests("POST", DETECT)[0]?.body).toEqual({ base_url: "http://host.docker.internal:11434", key: null, server: "ollama" });
     expect(requests("POST", LIST)[0]?.body).toMatchObject({ id: "ollama", auth: "none", server: "ollama" });
+  });
+
+  it("names the chosen software beside its mark, with a link to its own site, and Docker's symbol only there", async () => {
+    signedIn();
+    const runner = customProvider({ id: "build-02", name: "Model Runner on build-02", server: "docker_model_runner" });
+    withCustom([runner, customProvider({ id: "gpu-01", name: "Xinference on gpu-01", server: "xinference" })]);
+    on(
+      "GET",
+      "orgs/:org/custom-provider-servers",
+      page<ServerView>([
+        ...SERVERS,
+        { server: "docker_model_runner", name: "Docker Model Runner", port: 12434, path: "/engines", detected: true, media: [] },
+        { server: "xinference", name: "Xinference", port: 9997, path: "", detected: true, media: [] },
+      ]),
+    );
+    const symbols = () => document.querySelectorAll(`path[d="${PROVIDER_MARKS["docker-model-runner"]!.d}"]`);
+    const { user } = await renderApp(PATH);
+    const row = (await within(await table()).findByText("Model Runner on build-02")).closest('[role="row"]') as HTMLElement;
+    await waitFor(() => expect(row).toHaveTextContent("Docker Model Runner"));
+    expect(symbols()).toHaveLength(0);
+
+    await user.click(await screen.findByRole("button", { name: "Add custom provider" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add custom provider" });
+    await within(dialog).findByRole("radio", { name: "Docker Model Runner" });
+    expect(symbols()).toHaveLength(0);
+    await pickSoftware(user, dialog, "Docker Model Runner");
+    expect(await within(dialog).findByRole("link", { name: /^docs\.docker\.com/ })).toHaveAttribute("href", MODEL_SERVER_SITES["docker-model-runner"]);
+    expect(symbols()).toHaveLength(1);
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+    await pickSoftware(user, dialog, "Xinference");
+    expect(await within(dialog).findByRole("link", { name: /^xinference\.co/ })).toHaveAttribute("href", "https://xinference.co");
+    expect(symbols()).toHaveLength(0);
   });
 
   it("starts a provider for known software with the media APIs its docs list, and every switch explains its path", async () => {

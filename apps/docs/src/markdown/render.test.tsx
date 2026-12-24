@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MODEL_SERVER_SITES, PROVIDER_MARKS } from "@logicplanes/kaeso-ui";
 import type { Block, Inline } from "./ast";
 import { TextProvider } from "~/i18n/text";
 import { Markdown, diagramMinWidth, tableAsEntries } from "./render";
@@ -19,6 +20,31 @@ describe("Markdown", () => {
     expect(step.firstElementChild).toHaveClass("text-fg-tertiary", "tabular");
     expect(within(step).getByRole("link")).toHaveAttribute("href", "#set-the-key");
     expect(screen.getByRole("heading", { level: 2, name: /Before you begin/ }).querySelector(".tabular")).toBeNull();
+  });
+
+  it("shows a provider's or model server's tile before its name in a table's first column, and only there", async () => {
+    const link = (v: string, href: string): Inline[] => [{ t: "link", href, kind: "external", c: [{ t: "text", v }] }];
+    const text = (v: string): Inline[] => [{ t: "text", v }];
+    const c = draw([
+      {
+        t: "table",
+        align: ["start", "start"],
+        head: [text("Provider"), text("Key")],
+        rows: [
+          [link("Cartesia", "https://kpmr.kaeso.app/de/providers/cartesia"), link("Groq", "https://kpmr.kaeso.app/providers/groq")],
+          [link("Docker Model Runner", MODEL_SERVER_SITES["docker-model-runner"]!), text("none")],
+          [link("Example", "https://example.com"), text("none")],
+        ],
+      },
+    ]);
+    const cells = [...c.querySelectorAll("tbody td:first-child")];
+    expect(cells[0]!.querySelector("[aria-hidden] path")).toHaveAttribute("d", PROVIDER_MARKS.cartesia!.d);
+    // Docker's guidelines leave no room for its symbol in a table, so its row keeps the provider icon.
+    expect(cells[1]!.querySelectorAll("[aria-hidden] [role=img] svg")).toHaveLength(1);
+    expect(cells[1]!.querySelector(`path[d="${PROVIDER_MARKS["docker-model-runner"]!.d}"]`)).toBeNull();
+    expect(cells[2]!.querySelector("[role=img]")).toBeNull();
+    expect(c.querySelectorAll("[role=img]")).toHaveLength(2);
+    expect(screen.queryByRole("img")).toBeNull();
   });
 
   it("folds a collapsed fence after eight lines, with a way to show the rest", () => {

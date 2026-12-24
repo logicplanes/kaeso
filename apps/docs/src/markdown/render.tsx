@@ -1,6 +1,21 @@
 import { Fragment, useId, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Banner, Checkbox, Code, CodeBlock, Figure, Link, ScrollArea, Separator, Table, Text, ThemeImage, VisuallyHidden } from "@logicplanes/kaeso-ui";
+import {
+  Banner,
+  Checkbox,
+  Code,
+  CodeBlock,
+  Figure,
+  Link,
+  MODEL_SERVER_SITES,
+  ProviderBadge,
+  ScrollArea,
+  Separator,
+  Table,
+  Text,
+  ThemeImage,
+  VisuallyHidden,
+} from "@logicplanes/kaeso-ui";
 import type { Locale } from "~/i18n/locales";
 import { useSiteLocale, useText, type Translate } from "~/i18n/text";
 import type { MessageKey } from "~/i18n/messages";
@@ -139,6 +154,20 @@ export function diagramMinWidth(width: number): string | undefined {
   return DIAGRAM_MIN_WIDTHS.find(([min]) => min >= least)?.[1] ?? "min-w-560";
 }
 
+const PROVIDER_PAGE = /^https:\/\/kpmr\.kaeso\.app\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?providers\/([a-z0-9-]+)$/;
+const SERVER_AT = new Map(Object.entries(MODEL_SERVER_SITES).map(([id, site]) => [site, id]));
+
+// A row that opens with the link to a provider or a model server shows its tile before the name, as the console does.
+function leadTile([first]: Inline[]): ReactNode {
+  if (first?.t !== "link") return null;
+  const id = PROVIDER_PAGE.exec(first.href)?.[1] ?? SERVER_AT.get(first.href);
+  return id ? (
+    <span aria-hidden className="me-8 inline-flex align-middle">
+      <ProviderBadge provider={id} />
+    </span>
+  ) : null;
+}
+
 const hasLink = (xs: Inline[]): boolean => xs.some((x) => x.t === "link" || ("c" in x && hasLink(x.c)));
 
 function scrollParent(el: HTMLElement): Element | null {
@@ -254,7 +283,7 @@ function EntryName({ c, ctx, as = "div", id }: { c: Inline[]; ctx: Ctx; as?: "di
   const mono = namesOnly(c);
   const name = mono
     ? c.map((x, i) => <Fragment key={i}>{x.t === "code" ? codeText(x.v) : x.t === "br" ? <br /> : x.t === "text" ? x.v : null}</Fragment>)
-    : inline(c, { ...ctx, size: "body" });
+    : [<Fragment key="tile">{leadTile(c)}</Fragment>, ...inline(c, { ...ctx, size: "body" })];
   return (
     <Text as={as} id={id} variant="body" weight="semibold" mono={mono} className="scroll-mt-24 wrap-break-word">
       {id && !hasLink(c) ? (
@@ -520,6 +549,7 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
                         align={b.align[j] ?? "start"}
                         className={`align-top ${short[j] ? "whitespace-nowrap" : b.head.length >= NARROW_CELLS ? "min-w-120" : "min-w-140"}`}
                       >
+                        {j === 0 && leadTile(c)}
                         {inline(c, c.some((x) => x.t === "br") ? { ...cell, whole: true } : cell)}
                       </Table.Cell>
                     ))}

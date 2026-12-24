@@ -9,7 +9,7 @@ export const meta = {
   entry: "kaeso",
   import: "KeyDisplay, ModelLabel, ProviderBadge, StatusCode, RequestTimeline",
   a11y: [
-    "A provider's tile shows the provider icon, or one of Kaeso's own drawings for Amazon Bedrock, fal and Baidu Qianfan; a row about a model names the model's maker. The name is always next to the tile or in its accessible label.",
+    "A provider's tile shows the provider icon, one of Kaeso's own drawings, or the mark of a provider who allowed it; a row about a model names the model's maker. The name is always next to the tile or in its accessible label.",
     "Capability icons have tooltips and are summarized in an accessible label.",
     "Status codes carry their phrase for screen readers.",
   ],
@@ -54,15 +54,21 @@ export function Status() {
     </div>
   );
 }
-const BADGE_SIZES = ["sm", "md", "lg", "xl"] as const;
-const OTHER_NAMES: Record<string, string> = { fal: "fal", ollama: "Ollama" };
+const BADGE_SIZES = ["sm", "md", "lg", "xl", "page"] as const;
+const OTHER_NAMES: Record<string, string> = {
+  "docker-model-runner": "Docker Model Runner",
+  fal: "fal",
+  koboldcpp: "KoboldCpp",
+  ollama: "Ollama",
+  xinference: "Xinference",
+};
 const name = (id: string) => providerNames[id] ?? OTHER_NAMES[id] ?? id;
-const DRAWN = Object.keys(PROVIDER_MARKS).map((id) => ({ id, name: name(id) }));
+const DRAWN = [...Object.keys(PROVIDER_MARKS), "koboldcpp"].sort().map((id) => ({ id, name: name(id) }));
 const ICONED = ["openai", "anthropic", "ollama"].map((id) => ({ id, name: name(id) }));
 
 function MarkMatrix({ title, marks }: { title: string; marks: { id: string; name: string }[] }) {
   return (
-    <StateMatrix title={title} columns={["sm · 16", "md · 20", "lg · 28", "xl · 40"]}>
+    <StateMatrix title={title} columns={["sm · 16", "md · 20", "lg · 28", "xl · 40", "page"]}>
       {marks.map((p) => (
         <StateRow key={p.id} label={p.name}>
           {BADGE_SIZES.map((size) => (
@@ -79,7 +85,10 @@ function MarkMatrix({ title, marks }: { title: string; marks: { id: string; name
 export function States() {
   return (
     <>
-      <MarkMatrix title="ProviderBadge with Kaeso's own drawings for Amazon Bedrock, fal and Baidu Qianfan, at every size" marks={DRAWN} />
+      <MarkMatrix
+        title="ProviderBadge with Kaeso's own drawings and the marks whose owners allowed them, at every size; Docker's needs the page size"
+        marks={DRAWN}
+      />
       <MarkMatrix title="ProviderBadge with the provider icon every other provider shows, at every size" marks={ICONED} />
       <StateSection title="Keys: every state, access in one outline style">
         <div className="flex flex-col gap-12">
