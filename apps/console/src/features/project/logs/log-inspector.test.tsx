@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { logEntryQuery } from "~/api/queries/logs";
 import { Route as LogsRoute } from "~/routes/_app/orgs/$org/projects/$project/logs";
-import { ORG, PROJECT, USER, signedIn, without } from "~/test/fixtures";
+import { ORG, PROJECT, USER, signedIn, whoAmI, without } from "~/test/fixtures";
 import { alias, apiKey, catalogueModel, externalSource, me, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { logContent, logEntry, logRow, logsData, playgroundModel } from "~/test/fixtures/project-logs";
 import { notifications } from "~/test/fixtures/org";
@@ -1181,6 +1181,18 @@ describe("LogInspector", () => {
     await user.click(within(panel).getByRole("switch", { name: "Show raw" }));
     await waitFor(() => expect(within(panel).queryByRole("region", { name: "System" })).not.toBeInTheDocument());
     expect(panel).toHaveTextContent("messages");
+  });
+
+  it("copies the curl command with the model API's own address when it has one", async () => {
+    signedIn({ session: whoAmI({ api_url: "https://llm.example.com" }) });
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry({ endpoint: "chat/completions", content: logContent(chatRequest, kppReply) })] });
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    const { user } = await renderApp(projectPath("logs?log=req_0001"));
+    const panel = await openTab(user, "Request");
+    await user.click(within(panel).getByRole("button", { name: "Copy as curl" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]?.[0]).toMatch(/^curl 'https:\/\/llm\.example\.com\/v1\/chat\/completions'/);
   });
 
   it("copies a request it can send again as a curl command, and offers none for an upload", async () => {

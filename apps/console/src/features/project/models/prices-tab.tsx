@@ -48,6 +48,7 @@ import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { CSV_PRICES, parsePricesCsv, pricesCsv, type ParsedPrices } from "./price-csv";
 import { t } from "~/i18n";
+import { CodeText } from "~/kaeso/code-text";
 import { common } from "~/i18n/common";
 
 type PriceKey = (typeof CSV_PRICES)[number];
@@ -105,7 +106,7 @@ export function versionSummary(v: PriceVersionView, prices: Prices): string {
   if (p?.price_tiers?.length) parts.push(t("models.prices.longPrompts", "long prompts"));
   if (p?.unit_prices?.length)
     parts.push(t("models.prices.unitCount", "{count, plural, one {# unit price} other {# unit prices}}", { count: p.unit_prices.length }));
-  if (v.percent) parts.push(t("models.prices.percentOfKpmr", "{percent} % of KPMR", { percent: v.percent }));
+  if (v.percent) parts.push(t("models.prices.percentOfKpmr", "{percent}% of KPMR", { percent: v.percent }));
   return parts.join(" · ");
 }
 
@@ -670,8 +671,8 @@ function PriceDialog({
           label={t("models.prices.percent", "Percentage of KPMR's price")}
           description={
             everyModel
-              ? t("models.prices.percentEvery", "For the prices of the provider's models that have no percentage of their own, such as 80 for 20 % off.")
-              : t("models.prices.percentModel", "For the prices you leave empty, such as 80 for 20 % off.")
+              ? t("models.prices.percentEvery", "For the prices of the provider's models that have no percentage of their own, such as 80 for 20% off.")
+              : t("models.prices.percentModel", "For the prices you leave empty, such as 80 for 20% off.")
           }
           value={draft.percent}
           onValueChange={(percent) => set({ percent })}
@@ -881,7 +882,9 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
           {file && <Text tone="secondary">{file.name}</Text>}
         </div>
         {parsed?.problem && (
-          <Text tone="danger">{t("models.prices.lineProblem", "Line {line}: {message}", { line: parsed.problem.line, message: parsed.problem.message })}</Text>
+          <Text tone="danger">
+            <CodeText text={t("models.prices.lineProblem", "Line {line}: {message}", { line: parsed.problem.line, message: parsed.problem.message })} />
+          </Text>
         )}
         {parsed && !parsed.problem && (
           <Text tone="secondary">

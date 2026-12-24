@@ -6,6 +6,7 @@ import type { PromptRole, PromptVersionCreate, PromptVersionView, PromptView } f
 import { promptsKey } from "~/api/queries/prompts";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
+import { CodeText } from "~/kaeso/code-text";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { placeholders, versionName } from "./text";
@@ -226,7 +227,9 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
       size="lg"
       anchor="top"
       title={t("project.prompts.add", "New prompt")}
-      description={t("project.prompts.addHint", "Apps name it in a header or in the Responses `prompt` field; its first version starts here.")}
+      description={
+        <CodeText text={t("project.prompts.addHint", "Apps name it in a header or in the Responses `prompt` field; its first version starts here.")} />
+      }
       onSubmit={() => !reason && create.mutate()}
       footer={
         <>

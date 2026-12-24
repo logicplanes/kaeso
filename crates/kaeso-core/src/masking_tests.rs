@@ -275,7 +275,7 @@ fn a_stricter_rule_still_acts_on_a_value_inside_a_longer_find() {
             pair("sk-ant-api03-abcdefghijklmnopqrstuvwxyz", "[API_KEY_1]")
         ]
     );
-    assert_eq!(mask_text(text, &logged), "[EMAIL_1]");
+    assert_eq!(log_text(&logged, text), "[EMAIL_1]");
 
     let (out, blocked, _) = scan(
         &[
@@ -377,7 +377,7 @@ fn logged_text_is_masked_also_where_json_escapes_the_value() {
         ("line\none".to_owned(), "[SECRET_1]".to_owned()),
     ];
     assert_eq!(
-        mask_text(r#"{"a":"ada@example.com","b":"line\none"}"#, &pairs),
+        log_text(&pairs, r#"{"a":"ada@example.com","b":"line\none"}"#),
         r#"{"a":"[EMAIL_1]","b":"[SECRET_1]"}"#
     );
 }
@@ -459,13 +459,13 @@ fn a_value_masked_as_a_json_number_goes_back_into_json_as_a_number() {
 fn logged_json_keeps_a_value_outside_a_string_as_a_string_placeholder() {
     let pairs = vec![("4111111111111111".to_owned(), "[CARD_1]".to_owned())];
     assert_eq!(
-        mask_json_text(
-            r#"{"card":4111111111111111,"note":"4111111111111111","list":[4111111111111111]}"#,
-            &pairs
+        log_json(
+            &pairs,
+            r#"{"card":4111111111111111,"note":"4111111111111111","list":[4111111111111111]}"#
         ),
         r#"{"card":"[CARD_1]","note":"[CARD_1]","list":["[CARD_1]"]}"#
     );
-    assert_eq!(mask_json_text(r#"{"a":1}"#, &pairs), r#"{"a":1}"#);
+    assert_eq!(log_json(&pairs, r#"{"a":1}"#), r#"{"a":1}"#);
 }
 
 #[test]
@@ -492,7 +492,7 @@ fn a_match_inside_a_json_number_or_literal_quotes_the_whole_token() {
     assert_eq!(parsed["currency"], "USD");
     let pairs = vec![("42".to_owned(), "[PRICE_1]".to_owned())];
     assert_eq!(
-        mask_json_text(r#"{"price":42.50,"currency":"USD"}"#, &pairs),
+        log_json(&pairs, r#"{"price":42.50,"currency":"USD"}"#),
         r#"{"price":"[PRICE_1].50","currency":"USD"}"#
     );
 }
@@ -555,6 +555,155 @@ fn of_two_scans_with_one_placeholder_the_first_restores() {
         r#"{"price":99}"#
     );
     assert_eq!(merged.restore("[PRICE_1]"), "99");
+}
+
+fn addresses(n: usize) -> String {
+    (0..n).fold(String::new(), |text, i| {
+        text + &format!("10.{}.{}.{} ", i >> 16, (i >> 8) & 255, i & 255)
+    })
+}
+
+#[test]
+fn tens_of_thousands_of_values_are_masked_restored_and_logged() {
+    let scanner = Rules {
+        restore: true,
+        ..rules(&[(Detector::Ip, RuleAction::Mask)])
+    }
+    .compile()
+    .unwrap();
+    let text = addresses(50_000);
+    let mut m = scanner.masker();
+    let masked = m.text(&text).unwrap();
+    assert!(masked.starts_with("[IP_1] [IP_2] "), "{masked:.40}");
+    assert!(masked.ends_with(" [IP_50000] "));
+    let mut restorer = Restorer::default();
+    restorer.extend(&m.restorer().unwrap());
+    restorer.extend(&m.restorer().unwrap());
+    assert_eq!(restorer.restore(&masked), text);
+    let mut stream = restorer.stream();
+    let mut out: String = masked
+        .as_bytes()
+        .chunks(7)
+        .map(|piece| stream.push(std::str::from_utf8(piece).unwrap()))
+        .collect();
+    out.push_str(&stream.finish());
+    assert_eq!(out, text);
+    assert_eq!(log_text(m.logged(), &text), masked);
+}
+
+#[test]
+fn a_request_with_more_values_than_the_rules_keep_says_so() {
+    let ip = |action| rules(&[(Detector::Ip, action)]).compile().unwrap();
+    let masks = ip(RuleAction::Mask);
+    let mut m = masks.masker();
+    m.text(&addresses(MAX_VALUES)).unwrap();
+    m.text("again 10.0.0.7").unwrap();
+    assert!(!m.too_many, "a value seen before is no other one");
+    m.text("and 192.0.2.1");
+    assert!(m.too_many);
+    assert_eq!(m.logged().len(), MAX_VALUES);
+
+    let counts = ip(RuleAction::Flag);
+    let mut m = counts.masker();
+    m.text(&addresses(MAX_VALUES + 1));
+    assert!(!m.too_many, "values that are only counted aren't kept");
+    assert_eq!(m.found["ip"].count as usize, MAX_VALUES + 1);
+}
+
+fn log_text(pairs: &[(String, String)], text: &str) -> String {
+    LogMask::new(pairs).one(text, false)
+}
+
+fn log_json(pairs: &[(String, String)], text: &str) -> String {
+    LogMask::new(pairs).one(text, true)
+}
+
+fn pairs(values: &[(&str, &str)]) -> Vec<(String, String)> {
+    values
+        .iter()
+        .map(|(v, p)| ((*v).to_owned(), (*p).to_owned()))
+        .collect()
+}
+
+// Enough values that nothing holds for an automaton to look for them all.
+fn many(mut values: Vec<(String, String)>) -> Vec<(String, String)> {
+    values.extend((0..=FEW).map(|i| (format!("~{i:04}"), format!("[NONE_{i}]"))));
+    values
+}
+
+#[test]
+fn the_log_keeps_no_part_of_a_value() {
+    let long = "x".repeat(SET_BYTES + 1);
+    let few = pairs(&[
+        ("4111", "[A_1]"),
+        ("4111 1111 1111 1111", "[CARD_1]"),
+        ("order id 4111", "[ORDER_1]"),
+        ("abab", "[B_1]"),
+        (&long, "[TOKEN_1]"),
+        ("1", "[QTY_1]"),
+        ("", "[EMPTY_1]"),
+    ]);
+    for values in [few.clone(), many(few)] {
+        for (text, masked) in [
+            ("4111 1111 1111 1111 and 4111", "[CARD_1] and [A_1]"),
+            ("order id 4111 1111 1111 1111", "[ORDER_1][CARD_1]"),
+            ("ababab", "[B_1][B_1]"),
+            // What was put in isn't searched again.
+            ("1 for order id 4111", "[QTY_1] for [ORDER_1]"),
+        ] {
+            assert_eq!(log_text(&values, text), masked);
+        }
+        assert_eq!(
+            log_text(&values, &format!("4111 {long}")),
+            "[A_1] [TOKEN_1]"
+        );
+    }
+}
+
+#[test]
+fn logged_json_is_masked_however_it_writes_a_value() {
+    let few = pairs(&[("M\u{fc}ller\n\u{1f600}", "[NAME_1]"), ("42", "[PRICE_1]")]);
+    for values in [few.clone(), many(few)] {
+        for name in ["M\u{fc}ller\\n\u{1f600}", "M\\u00fcller\\n\\ud83d\\ude00"] {
+            assert_eq!(
+                log_json(&values, &format!(r#"{{"to":"{name}","cost":42.50}}"#)),
+                r#"{"to":"[NAME_1]","cost":"[PRICE_1].50"}"#
+            );
+        }
+    }
+}
+
+#[test]
+fn a_text_made_of_values_nested_in_each_other_is_given_up() {
+    let nested: Vec<(String, String)> = (1..200)
+        .map(|n| ("a".repeat(n), format!("[A_{n}]")))
+        .collect();
+    let mut text = "a".repeat(10_000);
+    assert!(!LogMask::new(&nested).apply(&mut text, |t, mask| {
+        if let Some(masked) = mask(t, false) {
+            *t = masked;
+        }
+    }));
+    assert_eq!(log_text(&nested, "b aaa b"), "b [A_3] b");
+}
+
+proptest::proptest! {
+    #[test]
+    fn many_values_are_masked_as_a_few_are(
+        values in proptest::collection::vec("[ab1\"\\\\é]{1,4}", 1..8),
+        text in "[ab1 \"\\\\é{}:,]{0,40}",
+        json in proptest::bool::ANY,
+    ) {
+        let few: Vec<(String, String)> = values
+            .into_iter()
+            .enumerate()
+            .map(|(i, v)| (v, format!("[V_{i}]")))
+            .collect();
+        proptest::prop_assert_eq!(
+            LogMask::new(&few).one(&text, json),
+            LogMask::new(&many(few.clone())).one(&text, json)
+        );
+    }
 }
 
 // Without `perf` the regex crate runs every pattern on its slowest engine: the built-in rules

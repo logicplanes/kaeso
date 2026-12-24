@@ -1,4 +1,5 @@
 import type { McpProbeProblem, McpServerProbeView, McpServerStatus, McpServerView, McpToolState, ProjectMcpServerView } from "~/api/generated/types";
+import { instanceOrigin } from "~/auth/addresses";
 import { t } from "~/i18n";
 
 type Tone = "success" | "warning" | "danger" | "info" | "neutral";
@@ -10,7 +11,7 @@ export const MAX_HANDLE = 24;
 // Clients take only `[a-zA-Z0-9_-]`, and Kaeso writes a handle's hyphens as underscores in tool names.
 export const toolPrefix = (handle: string): string => `${(handle || "x").replace(/-/g, "_")}__`;
 
-export const portalUrl = (project: string): string => `${window.location.origin}/mcp/${project}`;
+export const portalUrl = (project: string): string => `${instanceOrigin()}/mcp/${project}`;
 
 export function hostOf(url: string): string {
   try {

@@ -319,11 +319,12 @@ pub fn respond_for(
     let encoded = dispatch::encode_error_for_reader(dialect, &clean, id.as_deref(), reader);
     let mut resp = Response::new(Body::from(encoded.body));
     // The codecs choose a status by the error's kind, and no kind means 415: the gateway's own
-    // refusal of a content encoding keeps it, as a refused method keeps 405, and its refusal of
-    // a retired model keeps 410.
+    // refusal of a content encoding keeps it, as a refused method keeps 405, and its refusals of
+    // a retired model and of an address that doesn't serve the model API keep 410 and 421.
     *resp.status_mut() = match clean.status {
         Some(415) if clean.origin.is_none() => StatusCode::UNSUPPORTED_MEDIA_TYPE,
         Some(410) if clean.origin.is_none() => StatusCode::GONE,
+        Some(421) if clean.origin.is_none() => StatusCode::MISDIRECTED_REQUEST,
         _ => StatusCode::from_u16(encoded.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
     };
     for (name, value) in encoded.headers.iter() {

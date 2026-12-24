@@ -58,7 +58,7 @@ test("every current model of a provider is added at once, and models already the
   await page.getByRole("button", { name: "Add models" }).first().click();
   const dialog = page.getByRole("dialog");
   await searchFor(page, "gpt-5.6");
-  await expect(hit(page, "gpt-5.6").getByText("In catalogue")).toBeVisible();
+  await expect(hit(page, "gpt-5.6").getByRole("img", { name: "In catalogue" })).toBeVisible();
   await expect(hit(page, "gpt-5.6").getByRole("checkbox", { name: "Select gpt-5.6" })).toHaveAttribute("aria-disabled", "true");
   await dialog.getByRole("button", { description: "Provider" }).click();
   await page.getByRole("option", { name: /^Anthropic/ }).click();
@@ -249,7 +249,7 @@ test("aliases: build a route with a fallback, warn about a shadowed model, renam
   await expect(row(page, "fast", "Aliases")).toContainText("GPT-5.4 mini → GPT-5.6");
   await page.getByRole("button", { name: "Create alias" }).first().click();
   await page.getByLabel("Name").fill("gpt-6-sol");
-  await expect(page.getByText("Apps that send `gpt-6-sol` get this alias, not the model with the same name.")).toBeVisible();
+  await expect(page.getByText("Apps that send gpt-6-sol get this alias, not the model with the same name.")).toBeVisible();
   await page.getByRole("treeitem", { name: /^Model.*No model yet/ }).click();
   await page
     .getByRole("complementary", { name: "Step settings" })

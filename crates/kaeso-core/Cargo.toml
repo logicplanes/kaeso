@@ -29,6 +29,7 @@ unicode-normalization.workspace = true
 url.workspace = true
 utoipa = { workspace = true, optional = true }
 regex.workspace = true
+aho-corasick.workspace = true
 
 [features]
 openapi = ["dep:utoipa"]
