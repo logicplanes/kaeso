@@ -50,7 +50,7 @@ describe("retiring models", () => {
     expect(screen.getAllByText("12 requests in 30 days")).toHaveLength(3);
   });
 
-  it("are counted in the tabs and warned about from the page's first frame, however late their list arrives", async () => {
+  it("are counted in the tabs and warned about from the page's first frame, when their list arrives shortly after", async () => {
     setUp([]);
     let answer: (value: unknown) => void = () => undefined;
     const late = new Promise((resolve) => (answer = resolve));
@@ -65,6 +65,34 @@ describe("retiring models", () => {
     expect(screen.getByRole("tab", { name: /Aliases/ })).toHaveTextContent(/0$/);
     expect(screen.getByRole("tab", { name: /Retiring/ })).toHaveTextContent(/1$/);
     expect(screen.getByText("1 model shuts down soon")).toBeInTheDocument();
+  });
+
+  it("are there from the first frame when they come just after a slow catalogue", async () => {
+    setUp([]);
+    const after = (ms: number, value: unknown) => () => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+    on("GET", "orgs/:org/projects/:project/aliases", after(600, { data: [], has_more: false, next_cursor: null }));
+    on("GET", RETIRING, after(700, { data: [retiringModel()], soon: 1 }));
+    await renderApp(projectPath("models"));
+    await screen.findByRole("tab", { name: /Catalogue/ });
+    expect(screen.getByText("1 model shuts down soon")).toBeInTheDocument();
+  });
+
+  it("have their tab, chosen, while a link to it still waits for the list", async () => {
+    setUp([]);
+    on("GET", RETIRING, () => new Promise(() => {}));
+    await renderApp(projectPath("models?tab=retiring"));
+    expect(await screen.findByRole("tab", { name: "Retiring" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("don't hold the catalogue back where counting their callers takes long", async () => {
+    setUp([]);
+    let answer: (value: unknown) => void = () => undefined;
+    on("GET", RETIRING, () => new Promise((resolve) => (answer = resolve)));
+    await renderApp(projectPath("models"));
+    expect(await screen.findByRole("tab", { name: /Catalogue/ })).toHaveTextContent(/3$/);
+    expect(screen.queryByText("1 model shuts down soon")).not.toBeInTheDocument();
+    answer({ data: [retiringModel()], soon: 1 });
+    expect(await screen.findByText("1 model shuts down soon")).toBeInTheDocument();
   });
 
   it("show who still calls a model and move its aliases to the replacement", async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
@@ -6,6 +6,7 @@ import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, myMembership, project, sig
 import { credential, member, notifications, serviceAccount, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { queryClient } from "~/query";
 
 const PERIOD = "from=2026-10-01&to=2026-10-07";
 const USAGE = "orgs/:org/usage";
@@ -456,6 +457,37 @@ describe("organization analytics", () => {
         .map((r) => r.params.project)
         .sort(),
     ).toEqual(["proj_1", "proj_2", "proj_3", "proj_4"]);
+  });
+
+  it("looks for no service accounts where the page doesn't show members", async () => {
+    signedIn();
+    usage({
+      project: wrap([usageRow(PROJECT, { requests: 7 })]),
+      member: wrap([usageRow("service_account:sa_bot", { requests: 7 })]),
+    });
+    await renderApp(`/orgs/${ORG}/analytics?${PERIOD}`);
+    await waitFor(() => expect(usageQueries().some((q) => q.group_by === "project")).toBe(true));
+    expect((await screen.findAllByText("Checkout assistant")).length).toBeGreaterThan(0);
+    expect(usageQueries().some((q) => q.group_by === "member")).toBe(false);
+    expect(requests("GET", "orgs/:org/projects/:project/service-accounts")).toHaveLength(0);
+  });
+
+  it("settles after the members were shown, also for another period, and looks for no service accounts again", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", page([member()]));
+    on("GET", "orgs/:org/projects/:project/service-accounts", page([serviceAccount()]));
+    usage({ project: wrap([usageRow(PROJECT, { requests: 7 })]), member: wrap([usageRow("service_account:sa_bot", { requests: 7 })]) });
+    const { router } = await renderApp(`/orgs/${ORG}/analytics/members?${PERIOD}`);
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/service-accounts").length).toBeGreaterThan(0));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    const asked = requests("GET", "orgs/:org/projects/:project/service-accounts").length;
+    await queryClient.invalidateQueries({ refetchType: "none" });
+    await act(() => router.navigate({ href: `/orgs/${ORG}/analytics?${PERIOD}` }));
+    await act(() => router.navigate({ href: `/orgs/${ORG}/analytics?from=2026-10-02&to=2026-10-08` }));
+    await waitFor(() => expect(usageQueries().some((q) => q.from === "2026-10-02")).toBe(true));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(document.querySelector("main [aria-busy=true]")).toBeNull();
+    expect(requests("GET", "orgs/:org/projects/:project/service-accounts")).toHaveLength(asked);
   });
 
   it("asks for no service accounts when only people made requests", async () => {

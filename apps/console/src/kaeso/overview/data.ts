@@ -58,7 +58,8 @@ export interface Scope {
   project?: string | undefined;
 }
 
-export function useOverview(scope: Scope, search: PeriodSearch) {
+/** `members`: whether an organization's page shows its members, whose service accounts are named by asking project after project. */
+export function useOverview(scope: Scope, search: PeriodSearch, { members = true }: { members?: boolean } = {}) {
   const { org, project } = scope;
   const session = useSession();
   const orgRights = useOrgRights(org);
@@ -122,7 +123,9 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const [first, second, third]: [Dimension, Dimension, Dimension] = project ? ["model", "key", "member"] : ["model", "project", "member"];
   const byFirst = useQuery({ ...usage(from, to, first), enabled: ready });
   const bySecond = useQuery({ ...usage(from, to, second), enabled: ready });
-  const byThird = useQuery({ ...usage(from, to, third), enabled: ready });
+  const thirdShown = !!project || members;
+  // Without the placeholder: a period never asked for would keep the last one's rows, and the page dimmed, for good.
+  const byThird = useQuery({ ...usage(from, to, third), enabled: ready && thirdShown, ...(thirdShown ? {} : { placeholderData: () => undefined }) });
   const grouped: Partial<Record<Dimension, typeof byFirst>> = { [first]: byFirst, [second]: bySecond, [third]: byThird };
   const wasFirst = useQuery({ ...usage(before.from, before.to, first), enabled: ready && !!compare });
   const wasSecond = useQuery({ ...usage(before.from, before.to, second), enabled: ready && !!compare });
@@ -134,7 +137,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !project });
   const orgMembers = useQuery({ ...orgMembersQuery(org), enabled: !project && orgRights.has("members.view") });
   const limits = useQuery({ ...limitsQuery(org, project ?? "", { level: "project" }), enabled: !!project && can("limits.view") });
-  const accountIds = project ? [] : [...new Set((byThird.data ?? []).flatMap((r) => (r.key.startsWith("service_account:") ? [r.key.slice(16)] : [])))].sort();
+  const accountIds =
+    project || !members ? [] : [...new Set((byThird.data ?? []).flatMap((r) => (r.key.startsWith("service_account:") ? [r.key.slice(16)] : [])))].sort();
   const accounts = useServiceAccounts(org, accountIds, !project);
   const showErrors = !!project && logsOn && can("logs.metadata.view");
   const providers = useProviders(org);
