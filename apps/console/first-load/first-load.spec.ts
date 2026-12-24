@@ -109,10 +109,10 @@ async function load(browser: Browser, answers: Answers, page: Page, { frame, las
 
 for (const [index, page] of PAGES.entries()) {
   for (const frame of frames)
-    test(`${page.name}: the file of ${frame.name} arrives at any step`, async ({ browser, answers }) => {
-      for (const step of STEPS)
-        expect((await load(browser, answers, page, { frame: { file: frame.file, step } })).problems, `${step} steps after it was asked for`).toEqual([]);
-    });
+    for (const step of STEPS)
+      test(`${page.name}: the file of ${frame.name} arrives ${step} steps after it was asked for`, async ({ browser, answers }) => {
+        expect((await load(browser, answers, page, { frame: { file: frame.file, step } })).problems).toEqual([]);
+      });
 
   test(`${page.name}: each lazy file arrives last`, async ({ browser, answers, browserName }) => {
     test.skip(browserName !== "chromium", "The order of files means the same to every browser.");
@@ -122,6 +122,8 @@ for (const [index, page] of PAGES.entries()) {
     expect(lazy.size).toBeGreaterThan(3);
     // A file that several pages share comes last on the first of them.
     for (const before of PAGES.slice(0, index)) for (const path of (await load(browser, answers, before)).files) lazy.delete(path);
+    // As long for each load as a test of a single one has.
+    test.setTimeout(test.info().timeout * (lazy.size + index + 1));
     for (const last of lazy) expect((await load(browser, answers, page, { last })).problems, `${last} after all others`).toEqual([]);
   });
 }
