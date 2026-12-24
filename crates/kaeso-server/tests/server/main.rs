@@ -46,6 +46,7 @@ mod guardrail_endpoints;
 mod guardrails;
 mod images;
 mod ingest;
+mod install_in_trouble;
 mod instance_users;
 mod ip_allowlists;
 mod jobs;
