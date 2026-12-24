@@ -81,31 +81,6 @@ final class WindowPointerTests: XCTestCase {
         }
     }
 
-    // As in the two-tier layout of the system's apps: one title bar row, and below it the sidebar's first row and the page's
-    // header on one line.
-    func testThePagesCardStartsBelowTheTitleBarWithItsHeaderOnTheSidebarsFirstRowInEveryMaterial() {
-        for style in SidebarStyle.allCases {
-            let harness = WindowHarness(style: style)
-            others.append(harness)
-            harness.show()
-            let size = harness.window.contentView!.bounds.size
-            guard ChromeLayout.isWide(width: size.width, zoom: 1) else { continue }
-            let bar = Int(harness.titlebar.height)
-            let rect = "(() => { const r = document.querySelector('[data-sidebar-follows]').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].join(' '); })()"
-            XCTAssertEqual(harness.string(rect), "248 \(bar) 8 8", "\(style)")
-            let middle = "(s) => { const r = document.querySelector(s).getBoundingClientRect(); return String((r.top + r.bottom) / 2); }"
-            let header = Double(harness.string("(\(middle))('header')")) ?? 0
-            let head = Double(harness.string("(\(middle))('[data-sidebar-root] > div:first-child')")) ?? 0
-            XCTAssertEqual(header, head, "\(style)")
-            XCTAssertEqual(header, Double(bar) + 26, "\(style)")
-
-            harness.evaluate("document.querySelector('.sidebar-motion').setAttribute('data-collapsed', '')")
-            XCTAssertEqual(harness.string(rect), "8 \(bar) 8 8", "\(style), collapsed")
-            XCTAssertEqual(harness.string("getComputedStyle(document.querySelector('[data-sidebar-expand]')).display"), "none", "\(style), collapsed")
-            harness.window.orderOut(nil)
-        }
-    }
-
     func testTheTitlebarButtonsTakeTheirOwnClicks() {
         harness = WindowHarness(style: .solid)
         harness.show()

@@ -3,17 +3,8 @@ import Foundation
 struct ShellGeometry: Equatable, Sendable {
     var titlebar: CGFloat
     var leading: CGFloat
-    // How tall every control on the title band is, the window's buttons and the console's tabs alike.
-    var control: CGFloat = Titlebar.buttonSize
 
-    var json: String { "{\"titlebar\":\(Int(titlebar)),\"leading\":\(Int(leading)),\"control\":\(Int(control))}" }
-}
-
-// The tabs a window kept for the console and the instance's origin, the only one that gets them: the script runs in every
-// page the window shows, an identity provider's sign-in page too, and the tabs name the console's pages.
-struct ShellTabs: Equatable, Sendable {
-    var saved: String
-    var origin: String
+    var json: String { "{\"titlebar\":\(Int(titlebar)),\"leading\":\(Int(leading))}" }
 }
 
 struct ShellAppearance: Equatable, Sendable {
@@ -40,10 +31,6 @@ struct ShellFrame: Equatable, Sendable {
     var collapsed = false
     var sidebarWidth: Double = 0
     var panel: String?
-    // Where the content of the sidebar's first row starts and ends, the organization's picture and the row's last symbol, in
-    // CSS pixels from the page's left edge; nil while the sidebar is hidden.
-    var contentLeft: Double?
-    var contentRight: Double?
 }
 
 enum ShellMessage: Equatable, Sendable {
@@ -55,8 +42,6 @@ enum ShellMessage: Equatable, Sendable {
     case updates(automatic: Bool)
     case checkForUpdates
     case browserSignIn(recent: Bool)
-    case tabs(WindowTabs)
-    case closeWindow
 
     init?(_ body: Any) {
         guard let body = body as? [String: Any], let type = body["type"] as? String else { return nil }
@@ -67,15 +52,11 @@ enum ShellMessage: Equatable, Sendable {
             self = .theme(value == "light" || value == "dark" ? value : nil)
         case "frame":
             let width = (body["width"] as? NSNumber)?.doubleValue ?? 0
-            let content = (body["content"] as? [NSNumber])?.map(\.doubleValue) ?? []
-            let edges = content.count == 2 && content.allSatisfy(\.isFinite) && content[0] >= 0 && content[0] < content[1] ? content : nil
             self = .frame(ShellFrame(
                 present: body["present"] as? Bool ?? false,
                 collapsed: body["collapsed"] as? Bool ?? false,
                 sidebarWidth: width.isFinite ? max(0, width) : 0,
-                panel: body["panel"] as? String,
-                contentLeft: edges?[0],
-                contentRight: edges?[1]
+                panel: body["panel"] as? String
             ))
         case "switch-instance": self = .switchInstance
         case "appearance":
@@ -89,10 +70,6 @@ enum ShellMessage: Equatable, Sendable {
             self = .updates(automatic: value.boolValue)
         case "check-for-updates": self = .checkForUpdates
         case "browser-sign-in": self = .browserSignIn(recent: body["recent"] as? Bool ?? false)
-        case "tabs":
-            guard let tabs = WindowTabs(body) else { return nil }
-            self = .tabs(tabs)
-        case "close-window": self = .closeWindow
         default: return nil
         }
     }
@@ -101,7 +78,7 @@ enum ShellMessage: Equatable, Sendable {
     var needsInstanceOrigin: Bool {
         switch self {
         case .drag, .theme: false
-        case .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .browserSignIn, .tabs, .closeWindow: true
+        case .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .browserSignIn: true
         }
     }
 }
@@ -119,7 +96,7 @@ enum ShellScript {
     // The console's policy allows styles only from its own origin; a constructed sheet is outside that rule.
     // The script runs in every page the window shows, a single sign-on's included; only the instance's own pages learn the
     // app's version and update choice. Without an instance no page is its own.
-    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, tabs: ShellTabs? = nil, instance: URL? = nil, stylesheet: String = stylesheet) -> String {
+    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, instance: URL? = nil, active: Bool = true, stylesheet: String = stylesheet) -> String {
         """
         (() => {
           if (window.kaesoShell) return;
@@ -132,6 +109,7 @@ enum ShellScript {
           const style = (a) => {
             appearance = Object.freeze({ sidebar: a.sidebar, transparency: a.transparency, styles: Object.freeze([...a.styles]) });
             root.setAttribute("data-shell-sidebar", a.sidebar);
+            root.style.setProperty("--k-shell-through", Math.round(Math.max(0, a.transparency * 2 - 1) * 100) + "%");
           };
           style(appearance);
           let updates;
@@ -141,10 +119,12 @@ enum ShellScript {
             band = g.titlebar;
             root.style.setProperty("--k-shell-titlebar", g.titlebar + "px");
             root.style.setProperty("--k-shell-leading", g.leading + "px");
-            if (g.control) root.style.setProperty("--k-shell-control", g.control + "px");
           };
+          const front = (active) => root.toggleAttribute("data-shell-inactive", !active);
           root.setAttribute("data-shell", "macos");
           place(\(geometry.json));
+          // A popup runs its opener's script and never hears which window is in front.
+          front(\(active) || !!window.opener);
           try {
             const sheet = new CSSStyleSheet();
             sheet.replaceSync(\(literal(stylesheet)));
@@ -156,7 +136,6 @@ enum ShellScript {
               post: (message) => post(message),
               get appearance() { return appearance; },
               get updates() { return updates; },
-              \(tabs.map { "...(location.origin === \(literal($0.origin)) ? { tabs: Object.freeze({ saved: JSON.parse(\(literal($0.saved))) }) } : {})," } ?? "")
             }),
             enumerable: false,
             configurable: false,
@@ -173,6 +152,7 @@ enum ShellScript {
             if (!e.detail) return;
             if (e.detail.type === "geometry") place(e.detail);
             if (e.detail.type === "appearance") style(e.detail);
+            if (e.detail.type === "active") front(e.detail.active === true);
             if (e.detail.type === "updates" && updates) choose(e.detail);
             if (e.detail.type === "toggle-sidebar") toggleSidebar();
             if (e.detail.type === "measure") sendFrame();
@@ -185,6 +165,19 @@ enum ShellScript {
             if (!target || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
             post({ type: "drag" });
           }, true);
+          // A page without a header of its own, such as a settings page, gets the title bar's line while it is scrolled under it,
+          // and its name there once its title has scrolled away. The name stays while it fades out.
+          const nameLine = (main) => {
+            const body = main.querySelector(":scope > header") ? null : main.querySelector(":scope > [data-frame-body]");
+            const title = body && body.querySelector("h1");
+            const away = !!title && title.getBoundingClientRect().bottom <= body.getBoundingClientRect().top;
+            if (body) body.toggleAttribute("data-shell-scrolled", body.scrollTop > 0);
+            if (away) main.setAttribute("data-shell-title", title.textContent.trim());
+            main.toggleAttribute("data-shell-titled", away);
+          };
+          document.addEventListener("scroll", (e) => {
+            if (e.target instanceof Element && e.target.matches('[data-app-frame="screen"] > [data-sidebar-follows] > [data-frame-body]')) nameLine(e.target.parentElement);
+          }, { capture: true, passive: true });
           let theme;
           const sendTheme = () => {
             const chosen = root.getAttribute("data-theme");
@@ -199,20 +192,6 @@ enum ShellScript {
           let queued = false;
           let watched = null;
           const sizes = new ResizeObserver(() => queueFrame());
-          // The visible parts of the sidebar's first row, its picture, name and symbols, from the leftmost to the rightmost.
-          const edges = (row) => {
-            if (!row) return null;
-            let left = Infinity;
-            let right = -Infinity;
-            for (const part of row.querySelectorAll("*")) {
-              if (part.firstElementChild) continue;
-              const box = part.getBoundingClientRect();
-              if (box.width < 4 || box.height < 4) continue;
-              left = Math.min(left, box.left);
-              right = Math.max(right, box.right);
-            }
-            return left < right ? [Math.round(left), Math.round(right)] : null;
-          };
           const sendFrame = () => {
             queued = false;
             const screen = document.querySelector('[data-app-frame="screen"]');
@@ -223,15 +202,16 @@ enum ShellScript {
               watched = column;
             }
             const main = screen && screen.querySelector("[data-sidebar-follows]");
+            if (main) nameLine(main);
             const present = !!screen;
-            const collapsed = !!column && column.hasAttribute("data-collapsed");
+            // Beside a rail, which always stays, the sidebar's panel hides; the sidebar of an older console collapses as a whole.
+            const collapsed = !!column && (column.hasAttribute("data-collapsed") || !!column.querySelector("[data-sidebar-panel][data-panel-hidden]"));
             const width = column && wide() ? Math.round(column.getBoundingClientRect().width) : 0;
-            const panel = main ? getComputedStyle(main).backgroundColor : "";
-            const content = width && !collapsed ? edges(column.querySelector("[data-sidebar-root] > :first-child")) : null;
-            const next = [present, collapsed, width, panel, content].join("|");
+            const panel = main ? getComputedStyle(main).getPropertyValue("--shell-page") || getComputedStyle(main).backgroundColor : "";
+            const next = [present, collapsed, width, panel].join("|");
             if (next === frame) return;
             frame = next;
-            post({ type: "frame", present, collapsed, width, panel, content });
+            post({ type: "frame", present, collapsed, width, panel });
           };
           // WebKit holds animation frames back while the window moves between spaces; the timer reports the frame anyway, so
           // a change then isn't lost and the queue never stays shut.
@@ -241,7 +221,7 @@ enum ShellScript {
             requestAnimationFrame(() => queued && sendFrame());
             setTimeout(() => queued && sendFrame(), 200);
           };
-          new MutationObserver(queueFrame).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-theme", "data-shell-sidebar"] });
+          new MutationObserver(queueFrame).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-panel-hidden", "data-theme", "data-shell-sidebar", "lang"] });
           window.addEventListener("resize", queueFrame);
           window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", queueFrame);
           window.matchMedia("(min-width: 1024px)").addEventListener("change", queueFrame);
@@ -278,24 +258,14 @@ enum ShellScript {
     }
 
     static func geometryEvent(_ geometry: ShellGeometry) -> String {
-        dispatch(geometry.json.replacingOccurrences(of: "{", with: "{\"type\":\"geometry\",", options: [], range: geometry.json.range(of: "{")))
+        dispatch("{\"type\":\"geometry\",\"titlebar\":\(Int(geometry.titlebar)),\"leading\":\(Int(geometry.leading))}")
+    }
+
+    static func activeEvent(_ active: Bool) -> String {
+        dispatch("{\"type\":\"active\",\"active\":\(active)}")
     }
 
     static let toggleSidebarEvent = dispatch("{\"type\":\"toggle-sidebar\"}")
-
-    // The window's menus and buttons steer the console's tabs and each tab's own history.
-    static func tabEvent(_ action: String, _ fields: [String: any Sendable] = [:]) -> String {
-        command(fields.merging(["type": "tab", "action": action]) { $1 })
-    }
-
-    static func historyEvent(_ action: String, _ fields: [String: any Sendable] = [:]) -> String {
-        command(fields.merging(["type": "history", "action": action]) { $1 })
-    }
-
-    private static func command(_ detail: [String: any Sendable]) -> String {
-        let data = (try? JSONSerialization.data(withJSONObject: detail, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
-        return dispatch(String(decoding: data, as: UTF8.self))
-    }
 
     // Measured at once, without waiting for the page's next frame, which WebKit holds back while the window moves between spaces.
     static let measureEvent = dispatch("{\"type\":\"measure\"}")

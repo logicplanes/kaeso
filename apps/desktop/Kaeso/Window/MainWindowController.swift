@@ -8,21 +8,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     let appearance: AppearanceSettings
     let updates: UpdateChoice?
     private let checkForUpdates: @MainActor () -> Void
-    typealias PageMaker = @MainActor (Instance, ShellGeometry, ShellAppearance, ShellUpdates?, UserDefaults, URL?, String?) -> InstancePage
+    typealias PageMaker = @MainActor (Instance, ShellGeometry, ShellAppearance, ShellUpdates?, UserDefaults, URL?) -> InstancePage
 
     var onSwitchInstance: () -> Void = {}
     var onOpenInstance: (UUID) -> Void = { _ in }
-    var keyWindow: () -> NSWindow? = { NSApp.keyWindow }
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     var pasteboard = NSPasteboard.general
     var findPasteboard = NSPasteboard(name: .find)
     var runPrint: (NSPrintOperation, NSWindow) -> Void = { $0.runModal(for: $1, delegate: nil, didRun: nil, contextInfo: nil) }
     // Commands act on the page only while its window is in front: with the selector or a sign-in popup on top they would
     // reach a page the person isn't looking at.
-    var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow || $0.attachedSheet != nil }
+    var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow }
     var bringForward: (NSWindow) -> Void = { $0.makeKeyAndOrderFront(nil) }
     private let memory: PageMemory
-    private let tabMemory: TabMemory
     private let defaults: UserDefaults
     private let makeInstancePage: PageMaker
     private let root = RootView()
@@ -43,7 +41,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private weak var findWatched: InstancePage?
     private weak var findHighlighted: InstancePage?
     private lazy var sidebarButton = TitlebarButton(icon: .sidebar18, label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
-    private lazy var historyButton = TitlebarButton(icon: .time18, label: String(localized: "Recent Pages"), shortcut: "", target: self, action: #selector(showRecentPages(_:)))
     private lazy var backButton = TitlebarButton(icon: .chevronLeft18, label: String(localized: "Back"), shortcut: "⌘[", target: self, action: #selector(goBack(_:)))
     private lazy var forwardButton = TitlebarButton(icon: .chevronRight18, label: String(localized: "Forward"), shortcut: "⌘]", target: self, action: #selector(goForward(_:)))
     private var addressCenter: NSLayoutConstraint!
@@ -57,7 +54,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private var currentSnapshot: PageSnapshot?
     private var loadObservations: [NSKeyValueObservation] = []
     private var titlebar = TitlebarMetrics(center: 0)
-    private var layout = ChromeLayout.make(zoom: 1, width: 0, showsConsole: false, titlebar: 0)
+    private var layout = ChromeLayout.make(zoom: 1, titlebar: 0)
     private var changingFullScreen = false
     private var closesAfterFullScreen = false
     private var fullScreen = false
@@ -65,7 +62,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private lazy var controlsItemWidth = controlsItem.widthAnchor.constraint(equalToConstant: Titlebar.controlsWidth)
     private lazy var inItem = [
         controls.leadingAnchor.constraint(equalTo: controlsItem.leadingAnchor),
-        controls.trailingAnchor.constraint(equalTo: controlsItem.trailingAnchor),
         controls.topAnchor.constraint(equalTo: controlsItem.topAnchor),
         controls.bottomAnchor.constraint(equalTo: controlsItem.bottomAnchor),
     ]
@@ -83,6 +79,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         var geometry: ShellGeometry
         var appearance: ShellAppearance
         var updates: ShellUpdates?
+        var active: Bool
     }
 
     init(
@@ -91,7 +88,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         updates: UpdateChoice? = nil,
         checkForUpdates: @escaping @MainActor () -> Void = {},
         defaults: UserDefaults = .standard,
-        makePage: @escaping PageMaker = { InstancePage(instance: $0, geometry: $1, appearance: $2, updates: $3, defaults: $4, start: $5, tabs: $6) }
+        makePage: @escaping PageMaker = { InstancePage(instance: $0, geometry: $1, appearance: $2, updates: $3, defaults: $4, start: $5) }
     ) {
         self.store = store
         self.appearance = appearance
@@ -99,7 +96,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         self.checkForUpdates = checkForUpdates
         self.defaults = defaults
         memory = PageMemory(defaults: defaults)
-        tabMemory = TabMemory(defaults: defaults)
+        memory.forgetTabs()
         makeInstancePage = makePage
         frameKeeper = WindowFrameKeeper(defaults: defaults)
         known = Set(store.instances.map(\.id))
@@ -170,7 +167,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         controls.orientation = .horizontal
         controls.spacing = Titlebar.buttonGap
         controls.alignment = .centerY
-        controls.setViews([sidebarButton, historyButton, backButton, forwardButton], in: .leading)
+        controls.setViews([sidebarButton, backButton, forwardButton], in: .leading)
         controls.setCustomSpacing(Titlebar.sidebarGap, after: sidebarButton)
         controls.translatesAutoresizingMaskIntoConstraints = false
         controlsItem.addSubview(controls)
@@ -265,7 +262,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private static func makeGlass() -> NSView? {
         guard #available(macOS 26.0, *) else { return nil }
         let glass = NSGlassEffectView()
-        glass.cornerRadius = Titlebar.cardRadius
+        glass.cornerRadius = GlassPane.radius
         glass.isHidden = true
         return glass
     }
@@ -279,7 +276,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         let ids = Set(list.map(\.id))
         for id in known.subtracting(ids) {
             memory.forget(id)
-            tabMemory.forget(id)
             Zoom.forget(id, in: defaults)
         }
         known = ids
@@ -326,21 +322,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private var sidebarWidth: CGFloat {
         guard let page = currentPage else { return 0 }
         if page.mode == .console { return page.sidebarWidth }
-        guard waitsForPage, let snapshot = currentSnapshot, snapshot.console, !snapshot.collapsed else { return 0 }
+        guard waitsForPage, let snapshot = currentSnapshot, snapshot.console else { return 0 }
         return CGFloat(snapshot.sidebarWidth) * page.webView.pageZoom
     }
 
-    private var cardFrame: NSRect {
+    private var pageFrame: NSRect {
         let input = chromeInput
-        guard input.console else { return root.bounds }
-        let wide = ChromeLayout.isWide(width: root.bounds.width, zoom: input.zoom)
-        return PageCard.frame(in: root.bounds, layout: layout, sidebar: wide ? sidebarWidth : 0, wide: wide)
+        let beside = input.console && ChromeLayout.isWide(width: root.bounds.width, zoom: input.zoom)
+        return ChromeLayout.page(in: root.bounds, sidebar: beside ? sidebarWidth : 0)
     }
 
     private func placeAll() {
         readTitlebar()
         let input = chromeInput
-        let next = ChromeLayout.make(zoom: input.zoom, width: root.bounds.width, showsConsole: input.console, titlebar: band)
+        let next = ChromeLayout.make(zoom: input.zoom, titlebar: band)
         if next != layout { layout = next }
         placeControls()
         if addressCenter.constant != band / 2 { addressCenter.constant = band / 2 }
@@ -372,32 +367,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     }
 
     // The band keeps its height in full screen, where AppKit shows no window buttons to read it from.
-    private var band: CGFloat { titlebar.center > 0 ? titlebar.height : Titlebar.pageHeader }
+    private var band: CGFloat { titlebar.center > 0 ? titlebar.height : Titlebar.usualHeight }
 
     // The room the page leaves on the title bar for the window's controls, all of them, as the console shows them.
     private var leading: CGFloat { controlsStart + Titlebar.controlsWidth + Titlebar.pageGap }
 
-    // The console's sidebar while it stands beside the page: where its first row's content starts and ends, in points.
-    private var sidebarRow: (left: CGFloat, right: CGFloat)? {
-        guard let page = currentPage, page.mode == .console, isWide, page.sidebarWidth > 0,
-              let left = page.shellFrame.contentLeft, let right = page.shellFrame.contentRight else { return nil }
-        let zoom = page.webView.pageZoom
-        return (CGFloat(left) * zoom, CGFloat(right) * zoom)
-    }
-
-    // Recent pages, back and forward end where the sidebar's first row ends, the last icon over its last one; with the sidebar
-    // hidden, or a narrow window, they follow the sidebar button. Full screen hides the toolbar with the menu bar, so the buttons
-    // stand on the band itself there, where they stand in the window: the window buttons slide back in with the menu bar at
-    // their place in the window, over the band's left end, and would cover a sidebar button moved into their room.
+    // Back and forward end where the sidebar's rows end; with the sidebar hidden, or a narrow window, they follow the sidebar
+    // button. Full screen hides the toolbar with the menu bar, so the buttons stand on the band itself there, where they stand
+    // in the window: the window buttons slide back in with the menu bar at their place in the window, over the band's left end,
+    // and would cover a sidebar button moved into their room.
     private func placeControls() {
-        let row = sidebarRow
         if fullScreen {
             if onBand.x.constant != controlsStart { onBand.x.constant = controlsStart }
             if onBand.y.constant != band / 2 { onBand.y.constant = band / 2 }
         }
         var gap = Titlebar.sidebarGap
-        if let row {
-            let history = row.right + Titlebar.forwardInset - 3 * Titlebar.buttonSize - 2 * Titlebar.buttonGap
+        if isWide, chromeInput.console, sidebarWidth > 0 {
+            let rowEnd = sidebarWidth - (Titlebar.rowEnd + (style == .glass ? GlassPane.padding : 0)) * layout.zoom
+            let history = rowEnd - 1.5 * Titlebar.buttonSize - Titlebar.buttonGap
             gap = max(gap, (history - controlsStart - Titlebar.buttonSize).rounded())
         }
         if controls.customSpacing(after: sidebarButton) != gap { controls.setCustomSpacing(gap, after: sidebarButton) }
@@ -414,18 +401,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         NSLayoutConstraint.activate(onBand ? [self.onBand.x, self.onBand.y] : inItem)
     }
 
-    // The glass floats over the window's own color, inset like the sidebars of the system's apps, and follows the console's sidebar as it resizes or collapses.
+    // The glass is inset like the sidebars of the system's apps, and follows the console's sidebar as it resizes or collapses.
     private func placeGlass() {
         guard let glass else { return }
         let wide = ChromeLayout.isWide(width: root.bounds.width, zoom: layout.zoom)
         let width = style == .glass && wide && chromeInput.console ? sidebarWidth : 0
         glass.isHidden = width < 40
         guard !glass.isHidden else { return }
-        let frame = NSRect(x: layout.inset, y: layout.inset, width: (width - layout.inset * 2).rounded(), height: root.bounds.height - layout.inset * 2)
+        let inset = GlassPane.inset
+        let frame = NSRect(x: inset, y: inset, width: (width - inset * 2).rounded(), height: root.bounds.height - inset * 2)
         if glass.frame != frame { glass.frame = frame }
-        if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView, glass.cornerRadius != layout.radius {
-            glass.cornerRadius = layout.radius
-        }
     }
 
     private func placePlaceholder() {
@@ -434,14 +419,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             return
         }
         if let snapshot = currentSnapshot, snapshot.console, let color = snapshot.panelColor {
-            let card = ChromeLayout.isWide(width: root.bounds.width, zoom: layout.zoom)
-            placeholder.cardFrame = cardFrame
-            placeholder.cardColor = color
-            placeholder.cardRadius = card ? layout.radius : 0
-            placeholder.cardEdge = card
+            placeholder.pageFrame = pageFrame
+            placeholder.pageColor = color
+            placeholder.parted = style != .glass
         } else {
-            placeholder.cardFrame = nil
-            placeholder.cardColor = nil
+            placeholder.pageFrame = nil
+            placeholder.pageColor = nil
         }
         if !placeholderShown {
             placeholderShown = true
@@ -467,35 +450,36 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         }
     }
 
-    // The loading bar and the find bar sit under the first row of the page: the card's header, or the title bar.
+    // The loading bar and the find bar sit under the title bar's row.
     private func placeOverlays() {
-        let card = cardFrame
-        let top = card == root.bounds ? root.bounds.height - layout.titlebar : card.maxY - Titlebar.pageHeader * layout.zoom
-        let bar = NSRect(x: card.minX, y: top - 2, width: card.width, height: 2).integral
+        let page = pageFrame
+        let top = root.bounds.height - layout.titlebar
+        let bar = NSRect(x: page.minX, y: top - 2, width: page.width, height: 2).integral
         if progress.frame != bar { progress.frame = bar }
         let size = FindBar.size
-        let find = NSRect(x: card.maxX - size.width - 12, y: top - 10 - size.height, width: size.width, height: size.height).integral
+        let find = NSRect(x: page.maxX - size.width - 12, y: top - 10 - size.height, width: size.width, height: size.height).integral
         if findBar.frame != find { findBar.frame = find }
     }
 
     private func geometry(for page: InstancePage) -> ShellGeometry {
-        ChromeLayout.make(zoom: page.webView.pageZoom, width: root.bounds.width, showsConsole: true, titlebar: band)
-            .geometry(leading: leading)
+        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading)
     }
 
     private func placePages() {
+        address.inFront = window.map(isInFront) ?? true
         for page in pages.values { sync(page) }
     }
 
     private func sync(_ page: InstancePage) {
         let id = page.instance.id
-        let next = ShellState(geometry: geometry(for: page), appearance: appearance.shellState, updates: updates?.shellState)
+        let next = ShellState(geometry: geometry(for: page), appearance: appearance.shellState, updates: updates?.shellState, active: window.map(isInFront) ?? true)
         let last = sent[id]
         guard last != next else { return }
         if last?.geometry != next.geometry { page.place(next.geometry) }
         if last?.appearance != next.appearance { page.apply(next.appearance) }
         if last?.updates != next.updates, let choice = next.updates { page.apply(choice) }
-        page.refreshShellScript(geometry: next.geometry, appearance: next.appearance, updates: next.updates)
+        if last?.active != next.active { page.dim(!next.active) }
+        page.refreshShellScript(geometry: next.geometry, appearance: next.appearance, updates: next.updates, active: next.active)
         sent[id] = next
     }
 
@@ -503,10 +487,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         let style = style
         let amount = appearance.transparency
         let panel = currentPage?.panelColor ?? currentSnapshot?.panelColor ?? .windowBackgroundColor
-        background.isHidden = style == .solid
+        // Only a translucent sidebar lets the desktop through: a glass one floats on the page's own ground, as the sidebars of
+        // macOS 26 do, and a window without a sidebar, such as one that can't reach its instance, is that ground alone.
+        let through = style == .translucent && chromeInput.console
+        background.isHidden = !through
         background.alphaValue = Translucency.materialAlpha(amount)
         veil.color = panel
-        veil.amount = style == .solid ? 1 : Translucency.veil(amount)
+        veil.amount = through ? Translucency.veil(amount) : 1
         if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView {
             let look: NSGlassEffectView.Style = amount > 0.65 ? .clear : .regular
             if glass.style != look { glass.style = look }
@@ -522,7 +509,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         sidebarButton.isEnabled = mode == .console && !failed
         let state = MenuState(page: page, wide: isWide, findText: false)
         sidebarButton.relabel(state.sidebarTitle)
-        historyButton.isEnabled = !(page?.tabs?.visited.isEmpty ?? true)
         backButton.isEnabled = state.canGoBack
         forwardButton.isEnabled = state.canGoForward
         address.isHidden = mode != .foreign && mode != .publicPage
@@ -547,6 +533,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
 
     func windowDidResize(_ notification: Notification) { placeAll() }
     func windowDidChangeBackingProperties(_ notification: Notification) { placeAll() }
+
+    // What the page and the window's own text put on the title bar dims behind another window, as the buttons there do.
+    func windowDidBecomeKey(_ notification: Notification) { placePages() }
+    func windowDidResignKey(_ notification: Notification) { placePages() }
+    func windowDidBecomeMain(_ notification: Notification) { placePages() }
+    func windowDidResignMain(_ notification: Notification) { placePages() }
 
     // The toolbar stays shown and only hides with the menu bar: AppKit keeps a hidden toolbar hidden after full screen, and
     // the window buttons would then leave the title bar's centre line. In full screen the buttons stand on the band instead.
@@ -635,18 +627,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
 
     private func makePage(_ instance: Instance) -> InstancePage {
         let zoom = Zoom.level(for: instance.id, in: defaults)
-        let geometry = ChromeLayout.make(zoom: zoom, width: root.bounds.width, showsConsole: true, titlebar: band)
-            .geometry(leading: leading)
+        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading)
         let state = appearance.shellState
         let choice = updates?.shellState
-        let saved = tabMemory[instance.id]
-        let start = memory.takeRelaunch(for: instance.id) ?? saved?.front.flatMap { URL(string: $0.url, relativeTo: instance.url)?.absoluteURL }
-        let page = makeInstancePage(instance, geometry, state, choice, defaults, start, saved?.saved ?? "null")
+        let page = makeInstancePage(instance, geometry, state, choice, defaults, memory.takeRelaunch(for: instance.id))
         page.titlebarHeight = band
         page.recovery.expectsConsole = memory[instance.id]?.console ?? false
         page.delegate = self
         pages[instance.id] = page
-        sent[instance.id] = ShellState(geometry: geometry, appearance: state, updates: choice)
+        sent[instance.id] = ShellState(geometry: geometry, appearance: state, updates: choice, active: true)
         return page
     }
 
@@ -768,17 +757,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         if page === currentPage { onSwitchInstance() }
     }
 
-    func pageDidChangeTabs(_ page: InstancePage) {
-        if let tabs = page.tabs { tabMemory.remember(tabs, for: page.instance.id) }
-        guard page === currentPage else { return }
-        refreshChrome()
-    }
-
-    func pageRequestsCloseWindow(_ page: InstancePage) {
-        guard page === currentPage else { return }
-        window?.performClose(nil)
-    }
-
     func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool) {
         browserSignIn.start(for: page.instance, anchor: page.window ?? window, recent: recent)
     }
@@ -790,19 +768,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         pages[id]?.finishBrowserSignIn(result)
     }
 
-    // The console keeps each tab's history; another site's page, or a console without tabs, keeps the web view's.
     private func historyMenu(back: Bool) -> NSMenu? {
         guard let page = currentPage else { return nil }
-        if page.drawsTabs, let tabs = page.tabs {
-            let menu = NSMenu()
-            for (step, entry) in (back ? tabs.back : tabs.forward).prefix(20).enumerated() {
-                let item = NSMenuItem(title: entry.title.isEmpty ? InstanceAddress.label(for: page.instance.url) : entry.title, action: #selector(goToTabHistoryItem(_:)), keyEquivalent: "")
-                item.tag = back ? -(step + 1) : step + 1
-                item.target = self
-                menu.addItem(item)
-            }
-            return menu
-        }
         let list = page.webView.backForwardList
         let entries = back ? Array(list.backList.reversed()) : list.forwardList
         let menu = NSMenu()
@@ -880,15 +847,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     }
 
     @objc func toggleSidebar(_ sender: Any?) { currentPage?.toggleSidebar() }
-    @objc func goBack(_ sender: Any?) {
-        guard let page = currentPage, !page.historyCommand("back") else { return }
-        page.webView.goBack()
-    }
-
-    @objc func goForward(_ sender: Any?) {
-        guard let page = currentPage, !page.historyCommand("forward") else { return }
-        page.webView.goForward()
-    }
+    @objc func goBack(_ sender: Any?) { currentPage?.webView.goBack() }
+    @objc func goForward(_ sender: Any?) { currentPage?.webView.goForward() }
     @objc func zoomIn(_ sender: Any?) { currentPage?.zoom(by: 1) }
     @objc func zoomOut(_ sender: Any?) { currentPage?.zoom(by: -1) }
     @objc func actualSize(_ sender: Any?) { currentPage?.zoom(by: nil) }
@@ -907,54 +867,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         guard let entry = sender.representedObject as? WKBackForwardListItem else { return }
         currentPage?.webView.go(to: entry)
     }
-
-    @objc func goToTabHistoryItem(_ sender: NSMenuItem) {
-        currentPage?.historyCommand("go", ["delta": sender.tag])
-    }
-
-    // The clock lists the pages last shown in any of the instance's tabs; one a tab still shows brings that tab forward.
-    @objc func showRecentPages(_ sender: Any?) {
-        guard let menu = recentPagesMenu() else { return }
-        let plate = historyButton.plate
-        menu.popUp(positioning: nil, at: NSPoint(x: plate.minX, y: historyButton.isFlipped ? plate.maxY + 4 : plate.minY - 4), in: historyButton)
-    }
-
-    func recentPagesMenu() -> NSMenu? {
-        guard let page = currentPage, let visited = page.tabs?.visited, !visited.isEmpty else { return nil }
-        let menu = NSMenu()
-        for entry in visited.prefix(20) {
-            let item = NSMenuItem(title: entry.title.isEmpty ? entry.url : entry.title, action: #selector(openRecentPage(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = entry.url
-            item.toolTip = entry.url
-            menu.addItem(item)
-        }
-        return menu
-    }
-
-    @objc func openRecentPage(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String, let page = currentPage, !page.historyCommand("open", ["url": path]),
-              let url = URL(string: path, relativeTo: page.instance.url)?.absoluteURL, page.instance.owns(url) else { return }
-        page.webView.load(URLRequest(url: url))
-    }
-
-    @objc func newTab(_ sender: Any?) { currentPage?.tabCommand("new") }
-
-    // ⌘W closes the tab in front, and the window with its last tab or a page that draws no tabs; while another window of the
-    // app has the keyboard, such as the selector, it closes that one, as it did before the window had tabs.
-    @objc func closeTab(_ sender: Any?) {
-        if let key = keyWindow(), key !== window, key.sheetParent !== window { return key.performClose(sender) }
-        guard let page = currentPage, page.drawsTabs, (page.tabs?.count ?? 0) > 1 else {
-            window?.performClose(sender)
-            return
-        }
-        page.tabCommand("close")
-    }
-
-    @objc func reopenClosedTab(_ sender: Any?) { currentPage?.tabCommand("reopen") }
-    @objc func showNextTab(_ sender: Any?) { currentPage?.tabCommand("next") }
-    @objc func showPreviousTab(_ sender: Any?) { currentPage?.tabCommand("previous") }
-    @objc func showTab(_ sender: NSMenuItem) { currentPage?.tabCommand("select", ["number": sender.tag]) }
 
     // The app keeps no settings window: the console's Appearance page holds the sidebar's look, its Desktop page the updates.
     @objc func openSettings(_ sender: Any?) {
@@ -1014,7 +926,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
 
     private var isFrontmost: Bool {
         guard isShowingInstance, let window else { return false }
-        return isInFront(window)
+        return isInFront(window) || window.attachedSheet != nil
     }
 
     // A narrow window shows the console's phone bar, whose menu opens over the page instead of a sidebar beside it.
@@ -1045,9 +957,6 @@ struct MenuState: Equatable {
     var failed = false
     var canGoBack = false
     var canGoForward = false
-    // The console's tabs, none for a page that draws none, and how many it can bring back.
-    var tabs = 0
-    var closedTabs = 0
     var sidebarShown = false
     var zoom: CGFloat = 1
     var findText = false
@@ -1065,12 +974,8 @@ struct MenuState: Equatable {
         case #selector(MainWindowController.toggleSidebar(_:)): instance && !failed && mode == .console
         case #selector(MainWindowController.reloadPage(_:)), #selector(MainWindowController.reloadPageFromOrigin(_:)),
              #selector(MainWindowController.openInBrowser(_:)), #selector(MainWindowController.copyAddress(_:)),
-             #selector(MainWindowController.openSettings(_:)), #selector(MainWindowController.goToHistoryItem(_:)),
-             #selector(MainWindowController.goToTabHistoryItem(_:)), #selector(MainWindowController.openRecentPage(_:)):
+             #selector(MainWindowController.openSettings(_:)), #selector(MainWindowController.goToHistoryItem(_:)):
             instance
-        case #selector(MainWindowController.newTab(_:)), #selector(MainWindowController.showTab(_:)): tabs > 0
-        case #selector(MainWindowController.showNextTab(_:)), #selector(MainWindowController.showPreviousTab(_:)): tabs > 1
-        case #selector(MainWindowController.reopenClosedTab(_:)): tabs > 0 && closedTabs > 0
         case #selector(MainWindowController.zoomIn(_:)): showsPage && Zoom.step(zoom, by: 1) != zoom
         case #selector(MainWindowController.zoomOut(_:)): showsPage && Zoom.step(zoom, by: -1) != zoom
         case #selector(MainWindowController.actualSize(_:)): showsPage && zoom != 1
@@ -1090,15 +995,8 @@ extension MenuState {
         instance = true
         mode = page.mode
         failed = page.problem != nil
-        if page.drawsTabs, let tabs = page.tabs {
-            canGoBack = !tabs.back.isEmpty
-            canGoForward = !tabs.forward.isEmpty
-            self.tabs = tabs.count
-            closedTabs = tabs.closed
-        } else {
-            canGoBack = page.webView.canGoBack
-            canGoForward = page.webView.canGoForward
-        }
+        canGoBack = page.webView.canGoBack
+        canGoForward = page.webView.canGoForward
         sidebarShown = wide && page.hasFrame && !page.sidebarCollapsed
         zoom = page.webView.pageZoom
         self.findText = findText

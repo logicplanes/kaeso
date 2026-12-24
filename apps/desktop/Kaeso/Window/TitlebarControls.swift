@@ -5,13 +5,12 @@ enum Titlebar {
     static let buttonSize: CGFloat = 28
     static let buttonGap: CGFloat = 2
     static let sidebarGap: CGFloat = 8
-    // From the end of the forward icon's line to its button's edge: an icon's drawing leaves room inside its image.
-    static let forwardInset: CGFloat = 11
-    static let controlsWidth = 4 * buttonSize + sidebarGap + 2 * buttonGap
-    static let cardInset: CGFloat = 8
-    static let cardRadius: CGFloat = 14
-    // The console's page header, in CSS pixels: the loading bar and the find bar sit under it.
-    static let pageHeader: CGFloat = 52
+    // From the sidebar's right edge to the centre of the icon that ends its first row, at a page zoom of 100%; the forward
+    // button's icon stands over it.
+    static let rowEnd: CGFloat = 27
+    static let controlsWidth = 3 * buttonSize + sidebarGap + buttonGap
+    // The height of a unified toolbar, for as long as the window's buttons can't be measured.
+    static let usualHeight: CGFloat = 52
     // Room the page leaves between the window's controls and its own content on the title bar.
     static let pageGap: CGFloat = 12
 }
@@ -212,6 +211,14 @@ final class AddressLabel: NSStackView {
     var host: String {
         get { text.stringValue }
         set { text.stringValue = newValue }
+    }
+
+    var inFront = true {
+        didSet {
+            let color = inFront ? NSColor.secondaryLabelColor : .tertiaryLabelColor
+            text.textColor = color
+            lock.contentTintColor = color
+        }
     }
 
     var secure: Bool {

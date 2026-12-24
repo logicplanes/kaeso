@@ -1,21 +1,16 @@
 import AppKit
 
-// Where the page's parts sit around the window's title bar. The title bar is AppKit's (TitlebarMetrics) and never scales
-// with the page. Below it the console draws its card, on a wide window 8 CSS pixels in from the window's other edges
-// (shell.css); page zoom scales those pixels, so the card's inset and radius follow it.
+// The console's page fills the window beside the sidebar, up to its top edge: its header is the title bar's row, and its corners
+// are the window's own (shell.css). The title bar is AppKit's (TitlebarMetrics) and never scales with the page.
 struct ChromeLayout: Equatable, Sendable {
     var zoom: CGFloat
     var titlebar: CGFloat
-    var inset: CGFloat
-    var radius: CGFloat
 
-    // The console's lg breakpoint, 64rem: below it the console shows its phone bar and no card.
+    // The console's lg breakpoint, 64rem: below it the console shows its phone bar and no sidebar.
     static let wideWidth: CGFloat = 1024
 
-    static func make(zoom: CGFloat, width: CGFloat, showsConsole: Bool, titlebar: CGFloat) -> ChromeLayout {
-        let zoom = zoom > 0 ? zoom : 1
-        let inset = showsConsole && isWide(width: width, zoom: zoom) ? Titlebar.cardInset * zoom : 0
-        return ChromeLayout(zoom: zoom, titlebar: titlebar, inset: inset, radius: Titlebar.cardRadius * zoom)
+    static func make(zoom: CGFloat, titlebar: CGFloat) -> ChromeLayout {
+        ChromeLayout(zoom: zoom > 0 ? zoom : 1, titlebar: titlebar)
     }
 
     static func isWide(width: CGFloat, zoom: CGFloat) -> Bool {
@@ -23,23 +18,21 @@ struct ChromeLayout: Equatable, Sendable {
     }
 
     func geometry(leading: CGFloat) -> ShellGeometry {
-        ShellGeometry(titlebar: (titlebar / zoom).rounded(), leading: (leading / zoom).rounded(), control: (Titlebar.buttonSize / zoom).rounded())
+        ShellGeometry(titlebar: (titlebar / zoom).rounded(), leading: (leading / zoom).rounded())
     }
 
-    // The page starts its content at the title bar's height in whole CSS pixels, so a zoomed page may start a fraction of a
-    // point off the title bar; the window's own views follow the page.
-    var contentTop: CGFloat { geometry(leading: 0).titlebar * zoom }
+    static func page(in bounds: NSRect, sidebar: CGFloat) -> NSRect {
+        let x = min(sidebar, bounds.width)
+        return NSRect(x: x, y: 0, width: bounds.width - x, height: bounds.height)
+    }
 }
 
-enum PageCard {
-    static func frame(in bounds: NSRect, layout: ChromeLayout, sidebar: CGFloat, wide: Bool) -> NSRect {
-        guard wide else { return bounds }
-        let x = sidebar > 0 ? sidebar : layout.inset
-        return NSRect(
-            x: x, y: layout.inset,
-            width: max(0, bounds.width - x - layout.inset), height: max(0, bounds.height - layout.contentTop - layout.inset)
-        )
-    }
+// The glass sidebar floats inside the window, its corners on the same centre as the window's, whose radius under a toolbar is 26 points.
+enum GlassPane {
+    static let inset: CGFloat = 8
+    static let radius: CGFloat = 26 - inset
+    // How far shell.css moves the sidebar's rows in from the pane's edges.
+    static let padding: CGFloat = 6
 }
 
 enum WindowTitle {

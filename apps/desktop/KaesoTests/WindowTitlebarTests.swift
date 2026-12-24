@@ -63,8 +63,7 @@ final class WindowTitlebarTests: XCTestCase {
 
     private var kaesosButtons: [TitlebarButton] {
         [
-            #selector(MainWindowController.toggleSidebar(_:)), #selector(MainWindowController.showRecentPages(_:)),
-            #selector(MainWindowController.goBack(_:)), #selector(MainWindowController.goForward(_:)),
+            #selector(MainWindowController.toggleSidebar(_:)), #selector(MainWindowController.goBack(_:)), #selector(MainWindowController.goForward(_:)),
         ]
             .map { harness.titlebarButton($0) }
             .filter { !$0.isHiddenOrHasHiddenAncestor }
@@ -75,61 +74,36 @@ final class WindowTitlebarTests: XCTestCase {
         harness.fromTop(button.superview!, button.alignmentRect(forFrame: button.frame))
     }
 
-    // Where a button's icon is drawn, the edges the sidebar's rows line up with.
-    private func icon(of button: TitlebarButton) -> NSRect {
-        let image = button.image!
-        let scale = 8
-        let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(image.size.width) * scale, pixelsHigh: Int(image.size.height) * scale, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-        )!
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-        image.draw(in: NSRect(x: 0, y: 0, width: bitmap.pixelsWide, height: bitmap.pixelsHigh))
-        NSGraphicsContext.restoreGraphicsState()
-        let drawn = (0 ..< bitmap.pixelsWide).filter { x in (0 ..< bitmap.pixelsHigh).contains { bitmap.colorAt(x: x, y: $0)!.alphaComponent > 0.5 } }
-        let start = (Titlebar.buttonSize - image.size.width) / 2
-        var rect = square(of: button)
-        rect.origin.x += start + CGFloat(drawn.first!) / CGFloat(scale)
-        rect.size.width = CGFloat(drawn.last! + 1 - drawn.first!) / CGFloat(scale)
-        return rect
-    }
-
     private var sidebar: TitlebarButton { harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:))) }
-    private var history: TitlebarButton { harness.titlebarButton(#selector(MainWindowController.showRecentPages(_:))) }
     private var back: TitlebarButton { harness.titlebarButton(#selector(MainWindowController.goBack(_:))) }
     private var forward: TitlebarButton { harness.titlebarButton(#selector(MainWindowController.goForward(_:))) }
 
-    // The sidebar's first row as the window shows it: its picture's left edge and its last symbol's right edge, in points.
-    private func firstRow() -> (left: CGFloat, right: CGFloat) {
-        let zoom = harness.controller.currentPage!.webView.pageZoom
-        let left = Double(harness.string("String(document.querySelector('[data-picture]').getBoundingClientRect().left)")) ?? .nan
-        let right = Double(harness.string("String(document.querySelector('[data-chevron]').getBoundingClientRect().right)")) ?? .nan
-        return (CGFloat(left) * zoom, CGFloat(right) * zoom)
+    // The centre of the icon that ends the sidebar's first row, which moves with the page's zoom and further in on glass.
+    private var rowEnd: CGFloat {
+        let center = harness.string("(() => { const r = document.querySelector('[data-row-end]').getBoundingClientRect(); return String((r.left + r.right) / 2); })()")
+        return CGFloat(Double(center) ?? .nan) * harness.controller.currentPage!.webView.pageZoom
     }
 
     private func setSidebar(width: Int? = nil, collapsed: Bool? = nil) {
+        let page = harness.controller.currentPage!
         if let width { harness.evaluate("document.querySelector('.sidebar-motion').style.width = '\(width)px'") }
         if let collapsed { harness.evaluate("document.querySelector('.sidebar-motion').toggleAttribute('data-collapsed', \(collapsed))") }
-        let page = harness.controller.currentPage!
         harness.settle {
             harness.window.contentView?.layoutSubtreeIfNeeded()
-            guard !harness.controller.placementQueued else { return false }
-            return collapsed == true ? page.sidebarWidth == 0 : abs(icon(of: forward).maxX - firstRow().right) < 0.5
+            let wide = harness.string("String(Math.round(document.querySelector('.sidebar-motion').getBoundingClientRect().width))")
+            return !harness.controller.placementQueued && page.sidebarWidth == CGFloat(Double(wide) ?? .nan) * page.webView.pageZoom
         }
         harness.window.contentView?.layoutSubtreeIfNeeded()
     }
 
-    private func assertBackAndForwardEndWithTheFirstRow(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(icon(of: forward).maxX, firstRow().right, accuracy: 0.5, what, file: file, line: line)
+    private func assertBackAndForwardEndWithTheSidebarsRows(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(square(of: forward).midX, rowEnd, accuracy: 0.75, what, file: file, line: line)
         XCTAssertEqual(square(of: back).maxX + Titlebar.buttonGap, square(of: forward).minX, accuracy: 0.01, what, file: file, line: line)
-        XCTAssertEqual(square(of: history).maxX + Titlebar.buttonGap, square(of: back).minX, accuracy: 0.01, what, file: file, line: line)
         XCTAssertEqual(square(of: back).midY, square(of: sidebar).midY, accuracy: 0.01, what, file: file, line: line)
     }
 
     private func assertBackAndForwardFollowTheSidebarButton(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(square(of: history).minX, square(of: sidebar).maxX + Titlebar.sidebarGap, accuracy: 0.01, what, file: file, line: line)
-        XCTAssertEqual(square(of: back).minX, square(of: history).maxX + Titlebar.buttonGap, accuracy: 0.01, what, file: file, line: line)
+        XCTAssertEqual(square(of: back).minX, square(of: sidebar).maxX + Titlebar.sidebarGap, accuracy: 0.01, what, file: file, line: line)
         XCTAssertEqual(square(of: forward).minX, square(of: back).maxX + Titlebar.buttonGap, accuracy: 0.01, what, file: file, line: line)
     }
 
@@ -215,38 +189,41 @@ final class WindowTitlebarTests: XCTestCase {
         assertButtonsOnTheLightsLine("page zoom")
 
         showForeignPage(page)
-        XCTAssertEqual(kaesosButtons.count, 4)
+        XCTAssertEqual(kaesosButtons.count, 3)
         assertButtonsOnTheLightsLine("another site's page")
     }
 
-    func testBackAndForwardEndWhereTheSidebarsFirstRowEndsWhateverItsWidth() {
+    func testBackAndForwardEndWhereTheSidebarsRowsEndWhateverItsWidth() {
         harness = WindowHarness(style: .translucent, size: NSSize(width: 1320, height: 820))
         let page = harness.show()
         setSidebar()
-        assertBackAndForwardEndWithTheFirstRow("248 wide")
+        assertBackAndForwardEndWithTheSidebarsRows("248 wide")
         assertButtonsOnTheLightsLine("248 wide")
         XCTAssertEqual(square(of: sidebar).minX, harness.fromTop(controlsItem).minX)
 
         for width in [232, 280] {
             setSidebar(width: width)
-            assertBackAndForwardEndWithTheFirstRow("\(width) wide")
+            assertBackAndForwardEndWithTheSidebarsRows("\(width) wide")
         }
 
-        harness.evaluate("document.documentElement.setAttribute('data-shell-sidebar', 'glass')")
+        harness.appearance.sidebar = .glass
+        harness.settle { harness.string("document.documentElement.dataset.shellSidebar") == harness.appearance.effective.rawValue }
         setSidebar()
-        assertBackAndForwardEndWithTheFirstRow("glass")
+        assertBackAndForwardEndWithTheSidebarsRows("glass")
 
         page.zoom(by: 1)
         setSidebar()
-        assertBackAndForwardEndWithTheFirstRow("page zoom")
+        assertBackAndForwardEndWithTheSidebarsRows("page zoom")
         assertButtonsOnTheLightsLine("page zoom")
 
+        harness.evaluate("document.querySelector('.sidebar-motion').style.width = ''")
         setSidebar(collapsed: true)
+        XCTAssertEqual(page.sidebarWidth, 0)
         assertBackAndForwardFollowTheSidebarButton("sidebar hidden")
         XCTAssertEqual(harness.fromTop(controlsItem).width, Titlebar.controlsWidth)
 
         setSidebar(collapsed: false)
-        assertBackAndForwardEndWithTheFirstRow("sidebar shown again")
+        assertBackAndForwardEndWithTheSidebarsRows("sidebar shown again")
 
         harness.resize(to: NSSize(width: 800, height: 600))
         harness.settle { page.sidebarWidth == 0 && !harness.controller.placementQueued }
@@ -258,14 +235,14 @@ final class WindowTitlebarTests: XCTestCase {
     // The window's side of the move, step by step; AppKit's toolbar would stand apart from the window there, a strip of its
     // own across the screen, so it hides with the menu bar and the buttons stand on the band. The window buttons slide back in
     // with the menu bar where they are in the window, so Kaeso's keep their places from the window, spacing included.
-    func testInFullScreenTheButtonsStandOnTheBandWhereTheyStandInTheWindow() throws {
+    func testInFullScreenTheButtonsStandOnTheBandWhereTheyStandInTheWindow() {
         harness = WindowHarness(style: .translucent, size: NSSize(width: 1320, height: 820))
         let page = harness.show()
         setSidebar()
         let band = harness.titlebar.height
         let titlebarVariable = "getComputedStyle(document.documentElement).getPropertyValue('--k-shell-titlebar')"
         let bar = harness.string(titlebarVariable)
-        let pageTop = "String(document.querySelector('[data-sidebar-follows]').getBoundingClientRect().top)"
+        let header = "(() => { const r = document.querySelector('header').getBoundingClientRect(); return [r.top, r.height].join(' '); })()"
         let leadingVariable = "getComputedStyle(document.documentElement).getPropertyValue('--k-shell-leading')"
         let leading = harness.string(leadingVariable)
         let inWindow = kaesosButtons.map { square(of: $0).minX }
@@ -277,7 +254,7 @@ final class WindowTitlebarTests: XCTestCase {
 
         XCTAssertEqual(window.toolbar?.isVisible, true)
         XCTAssertTrue(controller.window(window, willUseFullScreenPresentationOptions: [.fullScreen, .autoHideMenuBar, .autoHideDock]).contains(.autoHideToolbar))
-        XCTAssertEqual(kaesosButtons.count, 4)
+        XCTAssertEqual(kaesosButtons.count, 3)
         for button in kaesosButtons {
             XCTAssertEqual(square(of: button).midY, band / 2, accuracy: 0.01, button.accessibilityLabel() ?? "")
         }
@@ -285,24 +262,24 @@ final class WindowTitlebarTests: XCTestCase {
             XCTAssertEqual(square(of: button).minX, x, accuracy: 0.5, button.accessibilityLabel() ?? "")
         }
         XCTAssertGreaterThanOrEqual(square(of: sidebar).minX, lights(of: window).map(\.maxX).max() ?? 0)
-        assertBackAndForwardEndWithTheFirstRow("full screen")
+        assertBackAndForwardEndWithTheSidebarsRows("full screen")
         XCTAssertEqual(harness.string(leadingVariable), leading)
         XCTAssertEqual(harness.string(titlebarVariable), bar)
-        XCTAssertEqual(try XCTUnwrap(Double(harness.string(pageTop))), Double(band))
+        XCTAssertEqual(harness.string(header), "0 \(Int(band))")
 
-        let start = icon(of: sidebar).minX
+        let start = square(of: sidebar).minX
         setSidebar(collapsed: true)
-        XCTAssertEqual(icon(of: sidebar).minX, start)
+        XCTAssertEqual(square(of: sidebar).minX, start)
         assertBackAndForwardFollowTheSidebarButton("full screen, sidebar hidden")
         setSidebar(collapsed: false)
-        assertBackAndForwardEndWithTheFirstRow("full screen, sidebar shown again")
+        assertBackAndForwardEndWithTheSidebarsRows("full screen, sidebar shown again")
 
         controller.windowWillExitFullScreen(Notification(name: NSWindow.willExitFullScreenNotification, object: window))
         controller.windowDidExitFullScreen(Notification(name: NSWindow.didExitFullScreenNotification, object: window))
         XCTAssertEqual(window.toolbar?.isVisible, true)
         assertButtonsOnTheLightsLine("after full screen")
         assertLightsAreAppKits("after full screen")
-        assertBackAndForwardEndWithTheFirstRow("after full screen")
+        assertBackAndForwardEndWithTheSidebarsRows("after full screen")
         XCTAssertEqual(harness.string(titlebarVariable), bar)
         XCTAssertEqual(page.mode, .console)
     }
@@ -329,10 +306,10 @@ final class WindowTitlebarTests: XCTestCase {
         harness.evaluate("document.querySelector('.sidebar-motion').style.display = ''")
         harness.settle(seconds: 3) {
             window.contentView?.layoutSubtreeIfNeeded()
-            return abs(icon(of: forward).maxX - firstRow().right) < 0.5
+            return page.sidebarWidth > 0 && abs(square(of: forward).midX - rowEnd) < 0.75
         }
         window.contentView?.layoutSubtreeIfNeeded()
-        assertBackAndForwardEndWithTheFirstRow("after full screen")
+        assertBackAndForwardEndWithTheSidebarsRows("after full screen")
     }
 
     func testKaesosButtonsStartWhereAppKitPutsAToolbarsFirstItem() {
@@ -348,9 +325,9 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertEqual(ours.midY, theirs.midY, accuracy: 0.01)
     }
 
-    // Zoom scales the sidebar, so back and forward move with its first row; the bar itself, its buttons and the band keep
-    // their size and line.
-    func testThePageStartsBelowTheTitleBarAndPageZoomNeverScalesIt() throws {
+    // Zoom scales the sidebar, so back and forward move with its rows; the page's header stays the title bar's row, and the
+    // bar itself, its buttons and the band keep their size and line.
+    func testPageZoomNeverScalesTheTitleBarOrThePagesHeaderOnIt() throws {
         harness = WindowHarness(style: .translucent, size: NSSize(width: 1600, height: 900))
         let page = harness.show()
         harness.window.layoutIfNeeded()
@@ -360,16 +337,15 @@ final class WindowTitlebarTests: XCTestCase {
             while page.webView.pageZoom < level { page.zoom(by: 1) }
             harness.window.layoutIfNeeded()
             let wanted = (harness.titlebar.height / level).rounded()
-            let script = "String(document.querySelector('[data-sidebar-follows]').getBoundingClientRect().top)"
-            harness.settle { Double(harness.string(script)) == Double(wanted) }
-            let top = try XCTUnwrap(Double(harness.string(script)))
-            XCTAssertEqual(top, Double(wanted), "\(level)")
-            XCTAssertEqual(CGFloat(top) * level, harness.titlebar.height, accuracy: level / 2, "\(level)")
+            let script = "String(document.querySelector('header').getBoundingClientRect().height)"
+            harness.settle { wanted == Double(harness.string(script)).map { CGFloat($0) } }
+            let height = try XCTUnwrap(Double(harness.string(script)))
+            XCTAssertEqual(CGFloat(height), wanted, "\(level)")
             XCTAssertEqual(lights(of: harness.window), lightsBefore, "\(level)")
             XCTAssertEqual(square(of: sidebar), sidebarBefore, "\(level)")
             setSidebar()
-            assertBackAndForwardEndWithTheFirstRow("\(level)")
-            XCTAssertEqual(kaesosButtons.map { square(of: $0).size }, Array(repeating: sidebarBefore.size, count: 4), "\(level)")
+            assertBackAndForwardEndWithTheSidebarsRows("\(level)")
+            XCTAssertEqual(kaesosButtons.map { square(of: $0).size }, Array(repeating: sidebarBefore.size, count: 3), "\(level)")
         }
     }
 
@@ -381,8 +357,8 @@ final class WindowTitlebarTests: XCTestCase {
         let leading = "getComputedStyle(document.documentElement).getPropertyValue('--k-shell-leading')"
         harness.show(0, until: .publicPage)
         harness.window.layoutIfNeeded()
-        XCTAssertEqual(kaesosButtons.count, 4)
-        XCTAssertEqual([sidebar, history, back, forward].map(\.isEnabled), [false, false, false, false])
+        XCTAssertEqual(kaesosButtons.count, 3)
+        XCTAssertEqual([sidebar, back, forward].map(\.isEnabled), [false, false, false])
         let item = harness.fromTop(controlsItem)
         XCTAssertEqual(item.width, Titlebar.controlsWidth)
         XCTAssertGreaterThan(item.minX, lights(of: harness.window)[2].maxX)
@@ -390,14 +366,14 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertEqual(harness.string(leading), wanted)
 
         let page = harness.show(1)
-        XCTAssertEqual(kaesosButtons.count, 4)
+        XCTAssertEqual(kaesosButtons.count, 3)
         XCTAssertTrue(sidebar.isEnabled)
         XCTAssertEqual(harness.fromTop(controlsItem), item)
         XCTAssertEqual(harness.string(leading), wanted)
         XCTAssertEqual(harness.string("getComputedStyle(document.querySelector('[data-phone-bar] > div')).paddingLeft"), wanted)
 
         showForeignPage(page)
-        XCTAssertEqual(kaesosButtons.count, 4)
+        XCTAssertEqual(kaesosButtons.count, 3)
         XCTAssertFalse(sidebar.isEnabled)
         XCTAssertEqual(square(of: sidebar).minX, item.minX)
         XCTAssertEqual(harness.fromTop(controlsItem), item)

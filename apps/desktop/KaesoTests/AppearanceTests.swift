@@ -60,8 +60,8 @@ final class TranslucencyTests: XCTestCase {
     func testMoreTransparencyThinsTheMaterial() {
         XCTAssertEqual(Translucency.veil(0.75), 0)
         XCTAssertEqual(Translucency.veil(1), 0)
-        XCTAssertEqual(Translucency.materialAlpha(0.75), 0.725, accuracy: 1e-9)
-        XCTAssertEqual(Translucency.materialAlpha(1), 0.45, accuracy: 1e-9)
+        XCTAssertEqual(Translucency.materialAlpha(0.75), 0.85, accuracy: 1e-9)
+        XCTAssertEqual(Translucency.materialAlpha(1), 0.7, accuracy: 1e-9)
     }
 
     func testBothChangeSteadilyAcrossTheSlider() {

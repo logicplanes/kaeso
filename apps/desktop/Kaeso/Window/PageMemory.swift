@@ -1,6 +1,6 @@
 import AppKit
 
-// How an instance's page looked when the app last showed it, so the next launch draws the same sidebar, card and colors
+// How an instance's page looked when the app last showed it, so the next launch draws the same sidebar and colors
 // before the console has loaded instead of an empty window.
 struct PageSnapshot: Codable, Equatable, Sendable {
     var console: Bool
@@ -41,6 +41,13 @@ final class PageMemory {
     func forget(_ id: UUID) {
         defaults.removeObject(forKey: Self.key(id))
         if relaunchPage?[id.uuidString] != nil { forgetRelaunch() }
+    }
+
+    // Earlier versions kept each instance's tabs here, with the addresses and titles of the pages in them.
+    func forgetTabs() {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("tabs.") && UUID(uuidString: String(key.dropFirst(5))) != nil {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     private static let relaunchKey = "page.relaunch"

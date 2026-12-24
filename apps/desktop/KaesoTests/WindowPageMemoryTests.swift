@@ -54,4 +54,21 @@ final class WindowPageMemoryTests: XCTestCase {
         suite.defaults.set(Data("not json".utf8), forKey: "page.\(id.uuidString)")
         XCTAssertNil(PageMemory(defaults: suite.defaults)[id])
     }
+
+    func testTheTabsAnEarlierVersionKeptAreForgottenWhenTheWindowIsMade() {
+        let kept = UUID()
+        let defaults = suite.defaults
+        let snapshot = PageSnapshot(console: true, sidebarWidth: 248, collapsed: false, panel: nil, theme: nil)
+        PageMemory(defaults: defaults).remember(snapshot, for: kept)
+        for id in [kept, UUID()] {
+            defaults.set(Data(#"{"tabs":[{"url":"/requests?user=ada","title":"Requests"}]}"#.utf8), forKey: "tabs.\(id.uuidString)")
+        }
+        defaults.set("kept", forKey: "tabs.choice")
+
+        let harness = WindowHarness(suite: suite)
+        harness.window.orderOut(nil)
+
+        XCTAssertEqual(defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("tabs.") }, ["tabs.choice"])
+        XCTAssertEqual(PageMemory(defaults: defaults)[kept], snapshot)
+    }
 }

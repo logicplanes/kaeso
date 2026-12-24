@@ -4,12 +4,21 @@
   background-color: transparent !important;
 }
 
+/* Registered, so a script reads the page's ground as rgb() even where the page itself is see-through. */
+@property --shell-page {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
 :root[data-shell] {
   --shell-fill-1: rgb(0 0 0 / 0.045);
   --shell-fill-2: rgb(0 0 0 / 0.08);
   --shell-edge: rgb(0 0 0 / 0.09);
   --shell-edge-strong: rgb(0 0 0 / 0.12);
   --shell-raised: #ffffff;
+  --shell-text-secondary: #474747;
+  --shell-text-tertiary: #575757;
 }
 :root[data-shell][data-theme="dark"] {
   --shell-fill-1: rgb(255 255 255 / 0.06);
@@ -17,6 +26,8 @@
   --shell-edge: rgb(255 255 255 / 0.09);
   --shell-edge-strong: rgb(255 255 255 / 0.13);
   --shell-raised: rgb(255 255 255 / 0.12);
+  --shell-text-secondary: #c4c4c4;
+  --shell-text-tertiary: #b0b0b0;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-shell]:not([data-theme="light"]) {
@@ -25,26 +36,31 @@
     --shell-edge: rgb(255 255 255 / 0.09);
     --shell-edge-strong: rgb(255 255 255 / 0.13);
     --shell-raised: rgb(255 255 255 / 0.12);
+    --shell-text-secondary: #c4c4c4;
+    --shell-text-tertiary: #b0b0b0;
   }
 }
 
 /* The window's title bar is --k-shell-titlebar tall, its buttons on its centre line and the window's own controls up to
    --k-shell-leading; the page's content starts below it. The sidebar's first row, docked or opened over the page in a narrow
-   window, starts there; the console's own collapse button gives way to the window's. */
+   window, starts there; the console's own collapse button gives way to the window's. In the rail that button is the area the
+   panel shows, and stays. */
 :root[data-shell] .sidebar-motion [data-sidebar-root],
 :root[data-shell] [data-nav-sheet] [data-sidebar-root] {
   padding-top: calc(var(--k-shell-titlebar, 52px) - 8px);
 }
-:root[data-shell] [data-sidebar-collapse] {
+:root[data-shell] [data-sidebar-collapse]:not([data-sidebar-rail] *) {
   display: none !important;
 }
-:root[data-shell] [data-sidebar-root] > div:has([data-sidebar-collapse]) {
+:root[data-shell] [data-sidebar-root] > div:not([data-sidebar-rail]):has([data-sidebar-collapse]) {
   padding-right: 12px !important;
   gap: 0 !important;
 }
 
 /* Translucent and glass: the sidebar lies on the window's material. Its fills and lines are translucent too, or the line
-   over the account would vanish into the material's grey. */
+   over the account would vanish into the material's grey; the rings read the line where they are declared, so they are
+   declared again here. Its quieter text is stronger than on the console's own ground, and stronger still the more of the
+   desktop shows through, so it reads over any picture behind the window. */
 :root[data-shell]:not([data-shell-sidebar="solid"]) .sidebar-motion [data-sidebar-root] {
   background-color: transparent !important;
   box-shadow: none !important;
@@ -54,49 +70,113 @@
   --k-line: var(--shell-edge);
   --k-line-strong: var(--shell-edge-strong);
   --k-bg-raised: var(--shell-raised);
+  --k-shadow-ring: inset 0 0 0 1px var(--k-line);
+  --k-shadow-xs: 0 0 0 1px var(--k-line);
+  --k-text-secondary: color-mix(in srgb, var(--k-text) var(--k-shell-through, 0%), var(--shell-text-secondary));
+  --k-text-tertiary: color-mix(in srgb, var(--k-text) var(--k-shell-through, 0%), var(--shell-text-tertiary));
 }
 
-/* The console's tabs stand on the title band, on the window's material like the sidebar, with fills and lines as translucent. */
-/* On the window's material the tab in front stands out as the raised control does on a solid fill: lighter than the band,
-   in dark too, where the solid control's own grey would read as a hole in it. */
-:root[data-shell]:not([data-shell-sidebar="solid"]) [data-frame-band] {
-  --k-fill-1: var(--shell-fill-1);
-  --k-fill-2: var(--shell-fill-1);
-  --k-fill-3: var(--shell-fill-2);
-  --k-line: var(--shell-edge);
-  --k-line-strong: var(--shell-edge-strong);
-  --k-control-on-fill: var(--shell-raised);
-}
-
-/* Every control on the title band is as tall as the window's own buttons whatever the page's zoom: the tabs, + and the menu. */
-:root[data-shell] [data-frame-band] [data-window-control] {
-  height: var(--k-shell-control, 28px) !important;
-}
-:root[data-shell] [data-frame-band] button[data-window-control]:not([role="tab"]) {
-  width: var(--k-shell-control, 28px) !important;
-}
-
-/* The page is a card below the title bar and 8px inside the window's other edges, beside the sidebar, so its header shares the
-   line of the sidebar's first row (ChromeLayout). The app sets the card itself, so an install whose console pads the page
-   instead looks the same. */
+/* The page fills the window beside the sidebar, up to its top edge, so its corners are the window's own on every macOS and one
+   line parts it from the sidebar. Its header is the title bar's row, on the window buttons' centre line. The app places the page
+   itself, so an install whose console draws a card around it looks the same. */
 :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows] {
-  padding-top: 0 !important;
+  --shell-page: var(--k-bg-panel);
+  padding: 0 !important;
+}
+
+/* In the window the sidebar opens and closes at once, by its edge as by the window's button. The console lays the page out for
+   the new width first and then slides it there, so a title that keeps clear of the window's buttons would jump and slide back. */
+:root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows],
+:root[data-shell] .sidebar-motion[data-sliding] > * {
+  transform: none !important;
+}
+:root[data-shell] .sidebar-motion[data-sliding] {
+  overflow: clip !important;
 }
 @media (min-width: 64rem) {
   :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows] {
-    margin: var(--k-shell-titlebar, 52px) 8px 8px 0;
-    border-radius: 14px;
-    box-shadow:
-      0 0 0 0.5px var(--shell-edge),
-      0 1px 2px rgb(0 0 0 / 0.04),
-      0 6px 20px rgb(0 0 0 / 0.05);
+    margin: 0 !important;
+    border-radius: 0;
+    box-shadow: -0.5px 0 0 var(--shell-edge);
   }
-  :root[data-shell] [data-app-frame="screen"]:not(:has(.sidebar-motion:not([data-collapsed]))) > [data-sidebar-follows] {
-    margin-left: 8px;
+  :root[data-shell][data-shell-sidebar="glass"] [data-app-frame="screen"] > [data-sidebar-follows] {
+    background-color: transparent;
+    box-shadow: none;
+  }
+  /* The header starts at the console's gutter, or after the window's controls where the sidebar leaves them over the page:
+     100vw - 100% is how far the page starts from the window's left edge. */
+  :root[data-shell] [data-sidebar-follows] > header {
+    order: -1;
+    height: max(var(--k-shell-titlebar, 52px), 34px);
+    min-height: 0;
+    padding-left: max(24px, calc(var(--k-shell-leading, 194px) - 100vw + 100%));
+    cursor: default;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* A page without a header, such as a settings page, starts below the title bar and scrolls under its line. Its name comes to
+     the line, where a header has its title, once the page's own has scrolled away. */
+  :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows]:not(:has(> header)) {
+    padding-top: var(--k-shell-titlebar, 52px) !important;
+  }
+  :root[data-shell] [data-sidebar-follows]:not(:has(> header)) > [data-frame-body][data-shell-scrolled] {
+    box-shadow: 0 -1px 0 var(--k-line);
+  }
+  :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows]:not(:has(> header))::before {
+    content: attr(data-shell-title);
+    content: attr(data-shell-title) / "";
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
+    height: var(--k-shell-titlebar, 52px);
+    padding: 0 24px 0 max(24px, calc(var(--k-shell-leading, 194px) - 100vw + 100%));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-title-sm, 17px);
+    font-weight: 600;
+    line-height: var(--k-shell-titlebar, 52px);
+    letter-spacing: var(--text-title-sm--letter-spacing, -0.014em);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(4px);
+    transition:
+      opacity 150ms ease-out,
+      transform 150ms ease-out;
+  }
+  :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows][data-shell-titled]:not(:has(> header))::before {
+    opacity: 1;
+    transform: none;
+  }
+  :root[data-shell] [data-sidebar-follows] > [data-frame-body] > .settings-column {
+    padding-top: 12px;
   }
 }
 
-/* Glass: the sidebar is a pane floating 8px inside the window, over the window's material like the card. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows]:not(:has(> header))::before {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Behind another window what the page puts on the title bar dims, as the window's own buttons do. In a narrow window that is
+   the phone bar, and the page's header stands below it. */
+:root[data-shell][data-shell-inactive] [data-phone-bar] > div {
+  opacity: 0.5;
+}
+@media (min-width: 64rem) {
+  :root[data-shell][data-shell-inactive] [data-sidebar-follows] > header,
+  :root[data-shell][data-shell-inactive] [data-app-frame="screen"] > [data-sidebar-follows][data-shell-titled]:not(:has(> header))::before {
+    opacity: 0.5;
+  }
+}
+
+/* Glass: the sidebar is a pane floating 8 points inside the window. The window draws the page's own ground under both, so no
+   line parts them and the pane's shadow falls on the page. */
 :root[data-shell][data-shell-sidebar="glass"] .sidebar-motion [data-sidebar-root] {
   padding-left: 6px;
   padding-right: 6px;
@@ -114,7 +194,9 @@
   margin-top: 0 !important;
   height: var(--k-shell-titlebar, 52px) !important;
   padding-left: var(--k-shell-leading, 194px) !important;
-  justify-content: flex-end !important;
+}
+:root[data-shell] [data-phone-bar] > div > :last-child {
+  margin-left: auto;
 }
 :root[data-shell] [data-phone-bar] button[aria-haspopup="dialog"] {
   display: none !important;
