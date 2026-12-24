@@ -715,7 +715,7 @@ expression: outcomes
   "unknown-parts": {
     "choices": [
       {
-        "finish_reason": "stop",
+        "finish_reason": "length",
         "index": 0,
         "logprobs": null,
         "message": {

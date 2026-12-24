@@ -148,6 +148,9 @@ pub(super) fn status_for(stop: &StopReason) -> (&'static str, Node) {
     match stop {
         StopReason::MaxTokens => incomplete("max_output_tokens"),
         StopReason::ContentFilter | StopReason::Refusal => incomplete("content_filter"),
+        StopReason::Other(other) if crate::cross::stopped_broken(other) => {
+            incomplete("max_output_tokens")
+        }
         _ => ("completed", Node::null()),
     }
 }

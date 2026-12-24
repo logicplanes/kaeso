@@ -63,7 +63,7 @@ OpenAI Chat 已弃用的函数调用在 Chat 内部可以往返，但不会转�
 
 网关会记录完整的 KPP 回复，因此 Kaeso 的记录中不会丢失任何内容。请求一侧会拒绝外来的服务器工具、引用和类似功能。因此，未知块、引用和 extras 只有在服务商发送了请求没有要求的内容时才会到达另一方言。
 
-应用的格式中没有的停止原因，会映射为该格式中最接近的一个；各方言的映射页面都列出了这些映射。
+应用的格式中没有的停止原因，会映射为该格式中最接近的一个；各方言的映射页面都列出了这些映射。中断或不符合架构的输出绝不会报告为已完成，因为应用既不能使用其文本，也不能运行其工具调用（`cross::stopped_broken`）：Claude 的 `schema_enforcement_failed`，Gemini 的 `MALFORMED_FUNCTION_CALL`、`MALFORMED_RESPONSE` 和 `UNEXPECTED_TOOL_CALL`，以及 Converse 的 `malformed_tool_use` 和 `malformed_model_output`。OpenAI 应用会把它读作在输出上限处截断的回答，与 [Anthropic 自己的 OpenAI 兼容接口](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting)相同。
 
 ## Extras
 

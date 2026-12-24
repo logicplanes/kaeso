@@ -642,3 +642,114 @@ fn another_formats_tool_arguments_reach_a_gemini_app_as_an_object_in_both_paths(
         );
     }
 }
+
+fn frames(chunks: &[Value]) -> Vec<u8> {
+    chunks
+        .iter()
+        .map(|c| format!("data: {c}\n\n"))
+        .collect::<String>()
+        .into_bytes()
+}
+
+fn chunk(parts: Value, finish: Option<&str>, output: u64) -> Value {
+    let mut candidate = json!({"content": {"parts": parts, "role": "model"}, "index": 0});
+    if let Some(finish) = finish {
+        candidate["finishReason"] = finish.into();
+    }
+    json!({
+        "candidates": [candidate],
+        "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": output, "totalTokenCount": 100 + output},
+        "modelVersion": "gemini-4-neon",
+        "responseId": "g1"
+    })
+}
+
+fn replayed(events: &[StreamEvent]) -> Vec<u8> {
+    let mut enc =
+        Gemini::stream_encoder(&EncodeCtx::new(RequestKind::Generate, StreamMode::on(true)));
+    let mut out: Vec<u8> = events.iter().flat_map(|e| enc.encode(e).unwrap()).collect();
+    out.extend(enc.finish().unwrap());
+    out
+}
+
+#[test]
+fn a_stream_with_nothing_in_it_is_no_finished_reply() {
+    for bytes in [&b""[..], b"\n\n", b": waiting\n\n"] {
+        let events = stream(bytes);
+        let Some(StreamEvent::Error(e)) = events.last() else {
+            panic!("{events:?}")
+        };
+        assert_eq!(e.kind, ErrorKind::ProviderError);
+    }
+}
+
+#[test]
+fn a_stream_that_breaks_off_keeps_geminis_newest_count() {
+    let sent = frames(&[
+        chunk(json!([{"text": "Hello"}]), None, 40),
+        chunk(json!([{"text": " world"}]), None, 90),
+    ]);
+    let counted = |events: &[StreamEvent]| {
+        events
+            .iter()
+            .filter_map(|e| match e {
+                StreamEvent::ResponseDelta(d) => {
+                    assert!(d.stop.is_none());
+                    d.usage.as_ref().map(|u| (u.input_tokens, u.output_tokens))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut dec = Gemini::stream_decoder(&EgressCtx::for_kind(
+        RequestKind::Generate,
+        StreamMode::on(true),
+    ));
+    let read = dec.feed(&sent);
+    assert!(counted(&read).is_empty());
+    assert_eq!(counted(&dec.flush()), [(100, 90)]);
+    assert!(dec.flush().is_empty());
+
+    let ended = stream(&sent);
+    assert_eq!(counted(&ended), [(100, 90)]);
+    assert!(matches!(ended.last(), Some(StreamEvent::Error(_))));
+
+    let error = json!({"error": {"code": 503, "message": "Overloaded.", "status": "UNAVAILABLE"}});
+    let failed = [sent.clone(), frames(std::slice::from_ref(&error))].concat();
+    let events = stream(&failed);
+    assert_eq!(counted(&events), [(100, 90)]);
+    assert_sse_eq(
+        "a Gemini app gets no chunk more",
+        &failed,
+        &replayed(&events),
+    );
+}
+
+// Gemini ends most streams with a part of empty text, with a signature or without.
+#[test]
+fn empty_text_at_the_end_of_a_stream_is_no_text_of_its_own() {
+    let call = json!([{"functionCall": {"name": "f", "args": {}}, "thoughtSignature": "c2ln"}]);
+    let signed = json!([{"text": "", "thoughtSignature": "c2ln"}]);
+    for (parts, texts) in [
+        ([call, json!([{"text": ""}])], 0),
+        ([json!([{"text": "Hi"}]), signed.clone()], 1),
+        ([json!([{"text": "Hi"}]), json!([{"text": ""}])], 1),
+        ([signed.clone(), json!([{"text": "Hi"}])], 1),
+        ([signed.clone(), signed], 0),
+    ] {
+        let [first, last] = parts;
+        let sent = frames(&[
+            chunk(first.clone(), None, 40),
+            chunk(last.clone(), Some("STOP"), 41),
+        ]);
+        let events = stream(&sent);
+        let opened = events
+            .iter()
+            .filter(|e| {
+                matches!(e, StreamEvent::BlockStart(s) if matches!(s.block, kaeso_kpp::BlockHeader::Text))
+            })
+            .count();
+        assert_eq!(opened, texts, "{first} {last}");
+        assert_sse_eq("a Gemini app gets it as sent", &sent, &replayed(&events));
+    }
+}

@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 const SECRET: &str = "AIzaSyTestGoogleCredential000000000000";
 const FLASH: &str = "gemini-3.5-flash";
 const OLD_FLASH: &str = "gemini-2.5-flash-lite";
+const GEMINI_4: &str = "gemini-4-hydrogen";
 const EMBEDDING: &str = "gemini-embedding-2";
 const IMAGE_MODEL: &str = "gemini-3.1-flash-image";
 const TTS: &str = "gemini-3.8-flash-lite-tts";
@@ -33,7 +34,7 @@ async fn env() -> Env {
         )
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
-    for model in [FLASH, OLD_FLASH, EMBEDDING, IMAGE_MODEL, TTS] {
+    for model in [FLASH, OLD_FLASH, GEMINI_4, EMBEDDING, IMAGE_MODEL, TTS] {
         let r = env
             .app
             .post(
@@ -351,6 +352,33 @@ async fn an_effort_reaches_a_gemini_3_model_as_a_level_and_is_left_out_for_a_gem
         sent["generationConfig"]["thinkingConfig"]["thinkingBudget"],
         2048
     );
+}
+
+#[tokio::test]
+async fn xhigh_reaches_a_gemini_4_model_and_is_told_as_high_for_one_without_it() {
+    let env = env().await;
+    for (model, level, adapted) in [
+        (GEMINI_4, "XHIGH", None),
+        (FLASH, "HIGH", Some("reasoning_effort")),
+    ] {
+        let mut ask = chat(model, &format!("Hi {}", fixture("recorded-text-simple")));
+        ask["reasoning_effort"] = json!("xhigh");
+        let r = call(
+            &env,
+            "/v1/chat/completions",
+            Some(&env.key),
+            false,
+            Some(ask),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        let sent = sent_to_google(&env, &format!("/v1beta/models/{model}:generateContent"));
+        assert_eq!(
+            sent["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+            level
+        );
+        assert_eq!(r.header("kaeso-adapted"), adapted, "{model}");
+    }
 }
 
 #[tokio::test]

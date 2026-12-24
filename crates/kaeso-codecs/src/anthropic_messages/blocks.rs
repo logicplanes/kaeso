@@ -526,6 +526,8 @@ pub(crate) struct BlockEncoder {
     pub(crate) rewrites: Rewrites,
     pub(crate) breakpoints: usize,
     pub(crate) media: Media,
+    /// The call a reply that stopped early broke off in.
+    pub(crate) cut_call: Option<String>,
 }
 
 impl BlockEncoder {
@@ -539,6 +541,7 @@ impl BlockEncoder {
                 Side::Request => Media::deferred(),
                 Side::Reply => Media::inline(),
             },
+            cut_call: None,
         }
     }
 
@@ -679,7 +682,8 @@ impl BlockEncoder {
                 to_raw(&own_ext(w, &b.extras))?
             }
             Block::ToolCall(c) => {
-                if self.side == Side::Reply && !own && !c.arguments.is_object() {
+                let cut = self.cut_call.as_ref() == Some(&c.id);
+                if self.side == Side::Reply && !own && !cut && !c.arguments.is_object() {
                     return Err(KppError::provider(format!(
                         "The provider returned arguments for the tool call `{}` that are not a JSON object, which an Anthropic Messages reply cannot carry; send the request again, or raise `max_tokens` if the reply was cut off.",
                         c.name
@@ -689,7 +693,11 @@ impl BlockEncoder {
                     ty: "tool_use".into(),
                     id: self.id(&c.id),
                     name: self.name(&c.name),
-                    input: c.arguments.clone().into_inner(),
+                    input: if cut {
+                        empty_object()
+                    } else {
+                        c.arguments.clone().into_inner()
+                    },
                     cache_control: self.cache(c.cache.as_ref()),
                 };
                 to_raw(&own_ext(w, &c.extras))?

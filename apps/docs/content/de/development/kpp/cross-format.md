@@ -63,7 +63,7 @@ Antworten fließen von einem Anbieter zu einer App, und eine fertige, bereits be
 
 Das Gateway protokolliert die KPP-Antwort vollständig, daher geht in Kaesos Aufzeichnungen nichts verloren. Die Anfrageseite lehnt fremde Server-Tools, Zitate und ähnliche Features ab. Unbekannte Blöcke, Zitate und Extras erreichen einen anderen Dialekt daher nur, wenn der Anbieter etwas sendet, worum die Anfrage nicht gebeten hat.
 
-Stoppgründe, die das Format der App nicht kennt, werden auf den nächstliegenden abgebildet, den es kennt; die Mapping-Seite jedes Dialekts listet sie auf.
+Stoppgründe, die das Format der App nicht kennt, werden auf den nächstliegenden abgebildet, den es kennt; die Mapping-Seite jedes Dialekts listet sie auf. Eine Ausgabe, die abbrach oder nicht zu ihrem Schema passt, gilt nie als fertig, weil die App weder ihren Text verwenden noch ihre Tool-Aufrufe ausführen darf (`cross::stopped_broken`): Claudes `schema_enforcement_failed`, Geminis `MALFORMED_FUNCTION_CALL`, `MALFORMED_RESPONSE` und `UNEXPECTED_TOOL_CALL` sowie `malformed_tool_use` und `malformed_model_output` von Converse. OpenAI-Apps lesen sie als am Ausgabelimit abgeschnittene Antwort, wie in [Anthropics eigener OpenAI-Kompatibilität](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting).
 
 ## Extras
 

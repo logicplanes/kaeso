@@ -1,6 +1,6 @@
 use kaeso_kpp::{
-    CacheWriteBreakdown, CountTokensResponse, KppError, Origin, RawJson, RawUsage, Reply, Response,
-    StopReason, Usage,
+    Block, CacheWriteBreakdown, CountTokensResponse, KppError, Origin, RawJson, RawUsage, Reply,
+    Response, StopReason, Usage,
 };
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
@@ -227,9 +227,30 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
 fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRespW>, KppError> {
     let own = r.extras.is_from(D);
     let mut enc = BlockEncoder::new(Origin::new(D), Side::Reply);
+    let stop = if own {
+        r.stop.clone()
+    } else {
+        let has = |f: fn(&Block) -> bool| r.blocks.iter().any(f);
+        crate::cross::stop_told_by_blocks(
+            &r.stop,
+            has(|b| matches!(b, Block::ToolCall(_))),
+            has(|b| matches!(b, Block::Refusal(r) if !r.text.is_empty())),
+        )
+    };
+    // KPP keeps arguments that aren't JSON, as an output limit leaves them, as a JSON string.
+    enc.cut_call = match r.blocks.last() {
+        Some(Block::ToolCall(c))
+            if !own
+                && !matches!(stop, StopReason::EndTurn | StopReason::ToolUse)
+                && c.arguments.get().starts_with('"') =>
+        {
+            Some(c.id.clone())
+        }
+        _ => None,
+    };
     let searches = crate::web_search::for_anthropic_reply(&r.blocks);
     let content = enc.blocks(searches.as_deref().unwrap_or(&r.blocks))?;
-    let (stop_reason, stop_sequence) = encode_stop(Some(&r.stop), &r.extras, "");
+    let (stop_reason, stop_sequence) = encode_stop(Some(&stop), &r.extras, "");
     let searches = crate::web_search::completed_searches(&r.blocks);
     let usage = to_raw(&crate::cost::priced(
         with_web_searches(encode_usage(&r.usage, UsageShape::Full), &r.usage, searches),

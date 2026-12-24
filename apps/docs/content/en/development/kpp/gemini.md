@@ -154,7 +154,7 @@ Gemini's `Schema`, in `functionDeclarations[].parameters` and `generationConfig.
 | `thinkingBudget` above 0 | `mode = Enabled`, `budget_tokens` | Other negative values → reasoning field `thinkingBudget`. |
 | `includeThoughts: true` | `reasoning.summary = Auto` | `false` → form `include_thoughts`. |
 
-From other dialects: the efforts `minimal`, `low`, `medium` and `high` become `thinkingLevel`, and `xhigh` and `max` become `HIGH`. A budget becomes `thinkingBudget`, which Gemini 3 maps to the nearest level. The effort `none` and disabled thinking become `thinkingBudget: 0`, and adaptive or enabled thinking without either becomes `-1`. `includeThoughts: true` is sent when the app asked for a reasoning summary, for Anthropic thinking that isn't `omitted`, or with OpenRouter's `reasoning` object on Chat Completions without `exclude: true`. [Reasoning](reasoning.md#effort-and-budget) has the rules.
+From other dialects: the efforts `minimal`, `low`, `medium` and `high` become `thinkingLevel`, and `xhigh` and `max` become `XHIGH` for a model that takes it, such as Gemini 4 Neon (`EgressCtx::xhigh_effort`), and `HIGH` for the others. A budget becomes `thinkingBudget`, which Gemini 3 maps to the nearest level. The effort `none` and disabled thinking become `thinkingBudget: 0`, and adaptive or enabled thinking without either becomes `-1`. `includeThoughts: true` is sent when the app asked for a reasoning summary, for Anthropic thinking that isn't `omitted`, or with OpenRouter's `reasoning` object on Chat Completions without `exclude: true`. [Reasoning](reasoning.md#effort-and-budget) has the rules.
 
 ### Thought signatures
 
@@ -189,9 +189,9 @@ Replies to Gemini apps from other dialects get `role: "model"`, `index: 0`, and 
 | `finishReason` | KPP | Back to Gemini |
 |---|---|---|
 | `STOP` | `EndTurn`, or `ToolUse` when the reply calls functions | `STOP`, also for `StopSequence` |
-| `MAX_TOKENS` | `MaxTokens` | `MAX_TOKENS` |
-| `SAFETY`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `RECITATION`, `IMAGE_SAFETY`, `IMAGE_PROHIBITED_CONTENT`, `IMAGE_RECITATION` | `ContentFilter`, the value in form `finish` | `SAFETY` for `ContentFilter` and `Refusal` |
-| Any other value, such as `MALFORMED_FUNCTION_CALL` | `Other(value)` | the value when the discovery document lists it, else `OTHER` |
+| `MAX_TOKENS`, `CONTINUATION` | `MaxTokens`, `CONTINUATION` in form `finish` | `MAX_TOKENS` |
+| `SAFETY`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `RECITATION`, `IMAGE_SAFETY`, `IMAGE_PROHIBITED_CONTENT`, `IMAGE_RECITATION`, `ESCALATION`, `MODEL_ARMOR`, `PUP_LIMITED_DISABLED` | `ContentFilter`, the value in form `finish` | `SAFETY` for `ContentFilter` and `Refusal`, and for a reply that ends its turn with a `Refusal` block |
+| Any other value, such as `MALFORMED_FUNCTION_CALL` | `Other(value)` | the value when the discovery document lists it, `MALFORMED_FUNCTION_CALL` or `MALFORMED_RESPONSE` for another format's [broken output](cross-format.md#replies), else `OTHER` |
 
 ### Usage
 
@@ -217,8 +217,8 @@ A count from another dialect with a system prompt or tools goes as `generateCont
 `streamGenerateContent?alt=sse` sends every chunk as a whole `GenerateContentResponse` in a `data:` line. Function calls arrive whole: the documentation has no streamed function call arguments.
 
 - **Audio.** A part that holds only `inlineData` audio, as speech models stream 16-bit PCM pieces (`streams/recorded-stream-speech.sse`), opens an audio block, and the next such parts of the same media type continue it as `Audio` deltas; other dialects get the pieces in order.
-- **Blocks.** Text parts continue the open text block and thought parts the open reasoning block. A function call is a whole tool call block: start, one argument delta, stop. A signature on a thought part is an `Opaque` delta in its block; on another part it is a signature-only reasoning block before it. Other parts are unknown blocks.
-- **Usage and the end.** Every chunk carries `usageMetadata`; the one with `finishReason` becomes a `ResponseDelta` after the last block stops. A blocked prompt comes as one chunk with `promptFeedback.blockReason` and no `candidates`, which ends the reply with `stop = ContentFilter` and its usage, as the unstreamed reply does. A stream that ends without either ends with an error.
+- **Blocks.** Text parts continue the open text block and thought parts the open reasoning block. A function call is a whole tool call block: start, one argument delta, stop. A signature on a thought part is an `Opaque` delta in its block; on another part it is a signature-only reasoning block before it. Other parts are unknown blocks. A part of empty text, with which Gemini ends most streams, opens no text block, so other formats get no empty message; with a signature it is only the signature's block.
+- **Usage and the end.** Every chunk carries `usageMetadata`; the one with `finishReason` becomes a `ResponseDelta` after the last block stops. A blocked prompt comes as one chunk with `promptFeedback.blockReason` and no `candidates`, which ends the reply with `stop = ContentFilter` and its usage, as the unstreamed reply does. A stream that ends without either, an empty one too, ends with an error. A stream that breaks off reports the newest count right before its error, as a `ResponseDelta` without a stop reason (form `so_far`), so the request log has Gemini's count.
 - **Same-dialect replay.** The first event of each chunk carries the form marker `chunk`: the chunk without its parts, its finish reason and its final usage. The encoder puts them back, so every chunk comes out as received.
 - **Other dialects** get one chunk per text delta, one per function call, and a last chunk with an empty text part, the `finishReason` and `usageMetadata`.
 - **Errors.** A `data:` line with an `error` object is an error event; the encoder writes errors the same way.

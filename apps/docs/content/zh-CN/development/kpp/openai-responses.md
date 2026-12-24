@@ -165,7 +165,7 @@ order: 7
 
 - `object: "response"`、`created_at`（`EncodeCtx::created_at`）、`background: false`、`completed_at`（完成时为同一时间，否则为 `null`）以及 `error: null`。
 - 回显的请求参数取自应用的请求（`EncodeCtx::request`，按本编解码器发送时的方式编码），未设置的使用 OpenAI 的默认值：`instructions`、`max_output_tokens`、`max_tool_calls`、`prompt_cache_key`、`safety_identifier` 和 `user` 为 `null`，`parallel_tool_calls: true`，`reasoning: {effort, summary}`（未设置的为 `null`），`temperature: 1.0`，`top_p: 1.0`，`top_logprobs: 0`，`text: {format: {type: text}}`，`tool_choice: "auto"`，`tools: []`，`truncation: "disabled"`，`metadata: {}`。`previous_response_id: null`、`service_tier: "default"` 和 `store: false`（Kaeso 不存储任何内容）总会写出。
-- 拒绝（`Refusal`，即 Anthropic 的 `stop_reason: refusal`）报告为 `incomplete`，原因是 `content_filter`，与 Chat Completions 用 `finish_reason: content_filter` 报告的方式一致。没有对应项的停止原因（`StopSequence`、`PauseTurn`、`Other`）报告为 `completed`。这会丢失信息：Anthropic 的 `pause_turn` 要求应用继续，而 Responses 应用无从得知。回复为 `incomplete` 时，消息 item 也是 `incomplete`。
+- 拒绝（`Refusal`，即 Anthropic 的 `stop_reason: refusal`）报告为 `incomplete`，原因是 `content_filter`，与 Chat Completions 用 `finish_reason: content_filter` 报告的方式一致。[损坏的输出](cross-format.md#回复)报告为 `incomplete`，原因是 `max_output_tokens`。其他没有对应项的停止原因（`StopSequence`、`PauseTurn`、`Other`）报告为 `completed`。这会丢失信息：Anthropic 的 `pause_turn` 要求应用继续，而 Responses 应用无从得知。回复为 `incomplete` 时，消息 item 也是 `incomplete`。
 - 其他方言的推理变为一个 ID 为 `rs_kaeso_…` 的推理 item（参见[推理数据块](reasoning.md#推理数据块)）。其推理文本作为一个 `summary_text`，后接其摘要，`encrypted_content` 则是原始块的推理数据块。无论应用是否在 `include` 中请求，推理数据块都会发送。Kaeso 不存储任何内容，而各 SDK 的 agent 循环会把输出 item 原样发回。
 - 来自 OpenAI 以外服务商（例如 xAI）的推理保留其 item，`encrypted_content` 换成推理数据块（[封存的推理](reasoning.md#封存的推理)）。
 - 本方言无法呈现的回复数据会被省略（参见[回复](cross-format.md#回复)）：外来的 `Unknown` 块、外来的引用和 extras、图像、文档和工具结果。

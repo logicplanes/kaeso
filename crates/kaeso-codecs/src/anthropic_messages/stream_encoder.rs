@@ -11,7 +11,8 @@ use super::common::{D, internal, nested_ext, to_raw};
 use super::error::stream_error_data;
 use super::response::{UsageShape, add_default, encode_stop, encode_usage, with_web_searches};
 use super::stream::{
-    CONTENT_BLOCK_FORM, EVENT_FORM, IN_START_FORM, INDEX_FORM, SSE_FORM, default_start_block,
+    CONTENT_BLOCK_FORM, EVENT_FORM, IN_START_FORM, INDEX_FORM, LEFT_OPEN_FORM, SSE_FORM,
+    default_start_block,
 };
 use super::wire::{
     BlockDeltaW, BlockStartW, BlockStopW, CitationsDeltaW, InputJsonDeltaW, MessageDeltaDeltaW,
@@ -84,6 +85,8 @@ pub(crate) struct Encoder {
     active: Option<u32>,
     pending: VecDeque<u32>,
     merged: Option<ResponseDelta>,
+    calls: bool,
+    refused: bool,
     delta_sent: bool,
     last_usage: Option<Usage>,
     pricer: Option<crate::cost::Pricer>,
@@ -106,6 +109,8 @@ impl Encoder {
             active: None,
             pending: VecDeque::new(),
             merged: None,
+            calls: false,
+            refused: false,
             delta_sent: false,
             last_usage: None,
             pricer: ctx.pricer.clone(),
@@ -167,6 +172,7 @@ impl Encoder {
         if self.slots.contains_key(&s.index) {
             return Err(stream_error(format!("block {} started twice", s.index)));
         }
+        self.calls |= matches!(s.block, BlockHeader::ToolCall(_));
         let header = |h: &kaeso_kpp::ReasoningHeader| {
             let mut block = ReasoningBlock::default();
             block.origin.clone_from(&h.origin);
@@ -222,6 +228,7 @@ impl Encoder {
     }
 
     fn block_delta(&mut self, d: &BlockDelta, out: &mut Vec<u8>) -> Result<(), KppError> {
+        self.refused |= matches!(&d.delta, Delta::Refusal(text) if !text.is_empty());
         let Some(slot) = self.slots.get_mut(&d.index) else {
             return Err(stream_error(format!(
                 "delta for block {} before it started",
@@ -261,7 +268,9 @@ impl Encoder {
             }
             State::Active => {
                 slot.state = State::Closed;
-                write_block_stop(slot, extras, out)?;
+                if !extras.form_flag(D, LEFT_OPEN_FORM) {
+                    write_block_stop(slot, extras, out)?;
+                }
                 self.active = None;
                 self.activate_pending(false, out)
             }
@@ -437,8 +446,12 @@ impl Encoder {
                     self.message_delta(d, &mut out)?;
                 } else {
                     let merged = self.merged.get_or_insert_with(ResponseDelta::default);
-                    if d.stop.is_some() {
-                        merged.stop.clone_from(&d.stop);
+                    if let Some(stop) = &d.stop {
+                        merged.stop = Some(crate::cross::stop_told_by_blocks(
+                            stop,
+                            self.calls,
+                            self.refused,
+                        ));
                     }
                     if d.usage.is_some() {
                         merged.usage.clone_from(&d.usage);

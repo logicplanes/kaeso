@@ -154,7 +154,7 @@ Geminis `Schema` in `functionDeclarations[].parameters` und `generationConfig.re
 | `thinkingBudget` über 0 | `mode = Enabled`, `budget_tokens` | Andere negative Werte → Reasoning-Feld `thinkingBudget`. |
 | `includeThoughts: true` | `reasoning.summary = Auto` | `false` → Form `include_thoughts`. |
 
-Aus anderen Dialekten werden die Aufwände `minimal`, `low`, `medium` und `high` zu `thinkingLevel`, `xhigh` und `max` zu `HIGH`. Ein Budget wird zu `thinkingBudget`, das Gemini 3 auf die nächstliegende Stufe abbildet. Der Aufwand `none` und ausgeschaltetes Thinking werden zu `thinkingBudget: 0`, adaptives oder eingeschaltetes Thinking ohne beides zu `-1`. `includeThoughts: true` geht mit, wenn die App eine Reasoning-Zusammenfassung verlangt hat, Anthropic-Thinking, das nicht `omitted` ist, oder OpenRouters `reasoning`-Objekt auf Chat Completions ohne `exclude: true`. [Reasoning](reasoning.md#aufwand-und-budget) hat die Regeln.
+Aus anderen Dialekten werden die Aufwände `minimal`, `low`, `medium` und `high` zu `thinkingLevel`, `xhigh` und `max` zu `XHIGH` für ein Modell, das es annimmt, etwa Gemini 4 Neon (`EgressCtx::xhigh_effort`), und zu `HIGH` für die übrigen. Ein Budget wird zu `thinkingBudget`, das Gemini 3 auf die nächstliegende Stufe abbildet. Der Aufwand `none` und ausgeschaltetes Thinking werden zu `thinkingBudget: 0`, adaptives oder eingeschaltetes Thinking ohne beides zu `-1`. `includeThoughts: true` geht mit, wenn die App eine Reasoning-Zusammenfassung verlangt hat, Anthropic-Thinking, das nicht `omitted` ist, oder OpenRouters `reasoning`-Objekt auf Chat Completions ohne `exclude: true`. [Reasoning](reasoning.md#aufwand-und-budget) hat die Regeln.
 
 ### Thought Signatures
 
@@ -189,9 +189,9 @@ Antworten an Gemini-Apps aus anderen Dialekten bekommen `role: "model"`, `index:
 | `finishReason` | KPP | Zurück zu Gemini |
 |---|---|---|
 | `STOP` | `EndTurn`, oder `ToolUse`, wenn die Antwort Funktionen aufruft | `STOP`, auch für `StopSequence` |
-| `MAX_TOKENS` | `MaxTokens` | `MAX_TOKENS` |
-| `SAFETY`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `RECITATION`, `IMAGE_SAFETY`, `IMAGE_PROHIBITED_CONTENT`, `IMAGE_RECITATION` | `ContentFilter`, der Wert in Form `finish` | `SAFETY` für `ContentFilter` und `Refusal` |
-| Jeder andere Wert, etwa `MALFORMED_FUNCTION_CALL` | `Other(value)` | der Wert, wenn das Discovery-Dokument ihn führt, sonst `OTHER` |
+| `MAX_TOKENS`, `CONTINUATION` | `MaxTokens`, `CONTINUATION` in Form `finish` | `MAX_TOKENS` |
+| `SAFETY`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `RECITATION`, `IMAGE_SAFETY`, `IMAGE_PROHIBITED_CONTENT`, `IMAGE_RECITATION`, `ESCALATION`, `MODEL_ARMOR`, `PUP_LIMITED_DISABLED` | `ContentFilter`, der Wert in Form `finish` | `SAFETY` für `ContentFilter` und `Refusal` und für eine Antwort, die ihre Runde mit einem `Refusal`-Block beendet |
+| Jeder andere Wert, etwa `MALFORMED_FUNCTION_CALL` | `Other(value)` | der Wert, wenn das Discovery-Dokument ihn führt, `MALFORMED_FUNCTION_CALL` oder `MALFORMED_RESPONSE` für die [unbrauchbare Ausgabe](cross-format.md#antworten) eines anderen Formats, sonst `OTHER` |
 
 ### Nutzung
 
@@ -217,8 +217,8 @@ Eine Zählung aus einem anderen Dialekt mit Systemprompt oder Tools geht als `ge
 `streamGenerateContent?alt=sse` sendet jeden Chunk als ganze `GenerateContentResponse` in einer `data:`-Zeile. Funktionsaufrufe kommen ganz an: Die Dokumentation kennt keine gestreamten Argumente.
 
 - **Audio.** Ein Part, der nur `inlineData`-Audio enthält, wie Sprachmodelle 16-Bit-PCM-Stücke streamen (`streams/recorded-stream-speech.sse`), öffnet einen Audioblock, und die nächsten solchen Parts desselben Medientyps setzen ihn als `Audio`-Deltas fort; andere Dialekte bekommen die Stücke der Reihe nach.
-- **Blöcke.** Text-Parts setzen den offenen Textblock fort und Thought-Parts den offenen Reasoning-Block. Ein Funktionsaufruf ist ein ganzer Tool-Call-Block: Start, ein Argument-Delta, Stopp. Eine Signatur an einem Thought-Part ist ein `Opaque`-Delta in seinem Block; an einem anderen Part ist sie ein Reasoning-Block nur mit Signatur davor. Andere Parts sind unbekannte Blöcke.
-- **Nutzung und Ende.** Jeder Chunk trägt `usageMetadata`; der mit `finishReason` wird zu einem `ResponseDelta` nach dem Stopp des letzten Blocks. Ein blockierter Prompt kommt als ein Chunk mit `promptFeedback.blockReason` und ohne `candidates`, der die Antwort mit `stop = ContentFilter` und seiner Nutzung beendet, wie die nicht gestreamte Antwort. Ein Stream, der ohne beides endet, endet mit einem Fehler.
+- **Blöcke.** Text-Parts setzen den offenen Textblock fort und Thought-Parts den offenen Reasoning-Block. Ein Funktionsaufruf ist ein ganzer Tool-Call-Block: Start, ein Argument-Delta, Stopp. Eine Signatur an einem Thought-Part ist ein `Opaque`-Delta in seinem Block; an einem anderen Part ist sie ein Reasoning-Block nur mit Signatur davor. Andere Parts sind unbekannte Blöcke. Ein Part mit leerem Text, mit dem Gemini die meisten Streams beendet, öffnet keinen Textblock, sodass andere Formate keine leere Nachricht bekommen; mit einer Signatur ist er nur der Block der Signatur.
+- **Nutzung und Ende.** Jeder Chunk trägt `usageMetadata`; der mit `finishReason` wird zu einem `ResponseDelta` nach dem Stopp des letzten Blocks. Ein blockierter Prompt kommt als ein Chunk mit `promptFeedback.blockReason` und ohne `candidates`, der die Antwort mit `stop = ContentFilter` und seiner Nutzung beendet, wie die nicht gestreamte Antwort. Ein Stream, der ohne beides endet, auch ein leerer, endet mit einem Fehler. Ein Stream, der abbricht, meldet direkt vor seinem Fehler die neueste Zählung als `ResponseDelta` ohne Stoppgrund (Form `so_far`), damit das Anfrageprotokoll Geminis Zählung hat.
 - **Zurückspielen im selben Dialekt.** Das erste Event jedes Chunks trägt die Form-Markierung `chunk`: den Chunk ohne seine Parts, seinen Finish-Grund und seine letzte Nutzung. Der Encoder setzt sie wieder ein, sodass jeder Chunk wie empfangen herauskommt.
 - **Andere Dialekte** bekommen einen Chunk pro Text-Delta, einen pro Funktionsaufruf und einen letzten Chunk mit leerem Text-Part, `finishReason` und `usageMetadata`.
 - **Fehler.** Eine `data:`-Zeile mit einem `error`-Objekt ist ein Fehler-Event; der Encoder schreibt Fehler genauso.
