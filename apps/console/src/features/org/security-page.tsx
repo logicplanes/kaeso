@@ -27,6 +27,7 @@ import { takeFragment } from "~/auth/fragment";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
+import { useEdited } from "~/kaeso/unsaved";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
@@ -81,7 +82,8 @@ export function OrgSecurityPage({ org }: { org: string }) {
       right="org.view"
       description={t("org.security.description", "How members and their agents get in, how long keys live and who links reach.")}
     >
-      {security.isError ? (
+      {/* A failed reload keeps what is here: a new SCIM token may be on the screen, and it is shown only once. */}
+      {security.isError && !s ? (
         <LoadFailed query={security} title={t("org.security.loadFailed", "The security settings couldn't load")} />
       ) : !s || awaitingFirst(scim) ? (
         <SettingsLoading rows={4} />
@@ -387,6 +389,7 @@ function SsoDialog({
   const [buttonName, setButtonName] = useState(current?.name ?? "");
   const [autoRedirect, setAutoRedirect] = useState(current?.auto_redirect ?? false);
   const [requireVerified, setRequireVerified] = useState(current?.require_email_verified ?? true);
+  const unsaved = useEdited([protocol, saml, issuer, clientId, secret, domains, role, buttonName, autoRedirect, requireVerified]);
   const cat = useCatalogue(org);
   const giver = useOrgGiver(org);
   const roles = rolesOfScope(useRoles(org), "org").filter((r) => r.id !== "owner");
@@ -546,6 +549,7 @@ function SsoDialog({
     <StepDialog
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       title={current ? t("org.sso.edit", "Edit single sign-on") : t("org.sso.connect", "Connect an identity provider")}
       submitLabel={current ? common.save() : t("org.sso.connectShort", "Connect")}
       submitting={save.isPending}

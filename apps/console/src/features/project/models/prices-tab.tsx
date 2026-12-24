@@ -49,6 +49,7 @@ import { usePartyName } from "../keys/party";
 import { CSV_PRICES, parsePricesCsv, pricesCsv, type ParsedPrices } from "./price-csv";
 import { t } from "~/i18n";
 import { CodeText } from "~/kaeso/code-text";
+import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 
 type PriceKey = (typeof CSV_PRICES)[number];
@@ -552,6 +553,7 @@ function PriceDialog({
   const [draft, setDraft] = useState<Draft>(() => fresh(existing));
   const [starts, setStarts] = useState<Starts>("now");
   const [day, setDay] = useState<Date | null>(null);
+  const unsaved = useEdited([provider, model, draft, starts, day]);
   const [more, setMore] = useState(() => MORE_PRICES.some((k) => draft[k]));
   const choose = (p: string, m: string) => {
     setProvider(p);
@@ -619,6 +621,7 @@ function PriceDialog({
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
+      unsaved={unsaved}
       busy={save.isPending}
       size="lg"
       title={existing?.current ? t("models.prices.changeTitle", "Change the project's price") : t("models.prices.setTitle", "Set the project's price")}

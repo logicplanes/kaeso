@@ -75,3 +75,21 @@ describe("Section", () => {
     expect(screen.getByText(/^Die gesamte Installation/)).not.toHaveClass("max-w-prose");
   });
 });
+
+describe("Section on a settings page", () => {
+  it("sets its heading beside its rows, and a section without a heading keeps the whole width", () => {
+    render(
+      <>
+        <Section spacing="settings" title="Organization">
+          <p>rows</p>
+        </Section>
+        <Section spacing="settings">
+          <p>alone</p>
+        </Section>
+      </>,
+    );
+    expect(screen.getByRole("heading", { name: "Organization" }).closest("section")).toHaveClass("section-beside");
+    expect(screen.getByText("alone").parentElement?.tagName).toBe("SECTION");
+    expect(screen.getByText("alone").parentElement).not.toHaveClass("section-beside");
+  });
+});

@@ -99,6 +99,7 @@ export function InstanceInvitesPanel() {
         }
       />
       <List
+        density="comfortable"
         aria-label={t("org.invites.title", "Invitations")}
         items={items}
         wrapSubtitle

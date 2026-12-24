@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ALL_PROJECT_RIGHTS, ORG, PROJECT, USER, asAdmin, signedIn, without } from "~/test/fixtures";
 import { hoverReason, member as orgMember, notifications, paged } from "~/test/fixtures/org";
 import { grant, keyProvision, me, memberRights, projectData, projectMember, projectPath } from "~/test/fixtures/project";
+import { queryClient } from "~/query";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -337,6 +338,35 @@ describe("MemberSheet", () => {
     expect(await notifications().findByText("You left the project")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe("/orgs/org_northwind"));
     expect(requests("GET", "orgs/:org/projects/:project/my-rights").length).toBeGreaterThan(rightsChecks);
+  });
+
+  it("leaves the project without a question about the role that was being changed", async () => {
+    signedIn();
+    projectData({ members: [me()] });
+    oneMember(me());
+    on("DELETE", MEMBER, undefined);
+    const { user, router } = await renderApp(projectPath(`members?member=${USER}`));
+    const sheet = await screen.findByRole("dialog", { name: "Ada Okafor" });
+    await user.click(await within(sheet).findByRole("combobox", { name: "Role" }));
+    await user.click(await screen.findByRole("option", { name: /Viewer/ }));
+    await user.click(within(sheet).getByRole("button", { name: "Leave project" }));
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Leave this project?" })).getByRole("button", { name: "Leave project" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/orgs/org_northwind"));
+    expect(screen.queryByRole("alertdialog", { name: "Close without saving?" })).not.toBeInTheDocument();
+  });
+
+  it("holds nobody back once the member being changed is gone", async () => {
+    signedIn();
+    projectData({ members: [projectMember()] });
+    oneMember();
+    const { user, router } = await renderApp(projectPath("members?member=usr_grace"));
+    const sheet = await screen.findByRole("dialog", { name: "Grace Hopper" });
+    await user.click(await within(sheet).findByRole("combobox", { name: "Role" }));
+    await user.click(await screen.findByRole("option", { name: /Viewer/ }));
+    on("GET", MEMBER, apiError(404, "not_found", "No such member."));
+    await act(() => queryClient.invalidateQueries());
+    await user.click(await screen.findByRole("button", { name: "Back to members" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
   it("says when the member doesn't exist and goes back to the list", async () => {

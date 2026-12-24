@@ -13,6 +13,7 @@ import { catalogueModelOption, keepChosen } from "./model-options";
 import { useOrgPrices } from "./org-prices";
 import { useModelPickerProviders } from "./providers";
 import { t } from "~/i18n";
+import { SHEET_PARAMS, useUnsaved } from "./unsaved";
 import { useApiMutation } from "~/auth/mutation";
 import { useProjectMember, useSession } from "~/auth/session";
 import { isApiError } from "~/api/errors";
@@ -35,6 +36,8 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
   const ownerNotMember = ownerUnlisted || (isApiError(owner.error) && owner.error.type === "not_found");
   const catalogue = useQuery(catalogueQuery(org, project));
   const [editing, setEditing] = useState<string[] | null>(null);
+  const had = access.data?.all ? [] : (access.data?.models ?? []);
+  const unsaved = useUnsaved(editing !== null && JSON.stringify([...editing].sort()) !== JSON.stringify([...had].sort()), SHEET_PARAMS);
   const byId = (id: string) => catalogue.data?.find((m) => m.id === id);
   const name = (id: string) => {
     const m = byId(id);
@@ -91,12 +94,13 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
       spacing="none"
       actions={
         canEdit && editing === null ? (
-          <Button size="sm" variant="ghost" onClick={() => setEditing(access.data?.all ? [] : (access.data?.models ?? []))}>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(had)}>
             {t("common.edit", "Edit")}
           </Button>
         ) : undefined
       }
     >
+      {unsaved.confirm}
       {editing !== null ? (
         <div className="flex flex-col gap-12">
           <ModelPicker

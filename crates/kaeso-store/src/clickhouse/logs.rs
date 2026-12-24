@@ -220,32 +220,14 @@ pub async fn insert_logs<'a>(
     ch: &ClickHouse,
     rows: impl IntoIterator<Item = &'a LogRow>,
 ) -> Result<(), StoreError> {
-    let mut rows = rows.into_iter().peekable();
-    if rows.peek().is_none() {
-        return Ok(());
-    }
-    let mut insert = ch.client().insert::<LogRow>("request_log").await?;
-    for r in rows {
-        insert.write(r).await?;
-    }
-    insert.end().await?;
-    Ok(())
+    ch.insert_batch("request_log", rows).await
 }
 
 pub async fn insert_contents<'a>(
     ch: &ClickHouse,
     rows: impl IntoIterator<Item = &'a ContentRow>,
 ) -> Result<(), StoreError> {
-    let mut rows = rows.into_iter().peekable();
-    if rows.peek().is_none() {
-        return Ok(());
-    }
-    let mut insert = ch.client().insert::<ContentRow>("request_content").await?;
-    for r in rows {
-        insert.write(r).await?;
-    }
-    insert.end().await?;
-    Ok(())
+    ch.insert_batch("request_content", rows).await
 }
 
 #[derive(Clone, Debug, Default)]
