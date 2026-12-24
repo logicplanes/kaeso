@@ -173,6 +173,43 @@ async fn request_content_compresses_runs_of_bodies_in_large_blocks() {
 }
 
 #[tokio::test]
+async fn a_part_whose_hash_ends_in_zeros_is_found_like_any_other() {
+    use kaeso_store::clickhouse::parts::{self, PartRow};
+    let s = TestServices::start().await;
+    let ch = &s.clickhouse;
+    ch.migrate(&s.pg).await.unwrap();
+    let (org, project) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    let now = time::OffsetDateTime::now_utc()
+        .replace_nanosecond(0)
+        .unwrap();
+    let ends = |zeros: usize| std::array::from_fn(|i| if i < 16 - zeros { 7 } else { 0 });
+    let hashes: Vec<parts::Hash> = (0..=2).map(ends).collect();
+    let rows: Vec<PartRow> = hashes
+        .iter()
+        .enumerate()
+        .map(|(i, hash)| PartRow {
+            org_id: org,
+            project_id: project,
+            hash: *hash,
+            body: i.to_string().into(),
+            first_at: now,
+            last_at: now,
+            expires_at: now + time::Duration::days(1),
+        })
+        .collect();
+    parts::insert(ch, &rows).await.unwrap();
+    let found = parts::bodies(ch, org, project, &hashes).await.unwrap();
+    for (i, hash) in hashes.iter().enumerate() {
+        assert_eq!(
+            found.get(hash),
+            Some(&i.to_string()),
+            "{i} zeros at its end"
+        );
+    }
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn timings_logged_in_whole_milliseconds_read_as_microseconds_without_rewriting_them() {
     let s = TestServices::start().await;
     let ch = &s.clickhouse;

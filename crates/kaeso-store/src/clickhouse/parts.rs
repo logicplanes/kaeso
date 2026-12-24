@@ -132,11 +132,14 @@ pub async fn bodies(
     let mut hex: Vec<String> = wanted.iter().map(hex_of).collect();
     hex.sort_unstable();
     hex.dedup();
+    // Compared as text, ClickHouse drops a hash's last bytes when they are zero, as one part's in
+    // 256 is, and never finds it.
     let found = ch
         .client()
         .query(
             "SELECT hash, any(body) AS body FROM request_content_part \
-             WHERE org_id = ? AND project_id = ? AND hash IN (SELECT unhex(arrayJoin(?))) \
+             WHERE org_id = ? AND project_id = ? \
+             AND hash IN (SELECT toFixedString(unhex(arrayJoin(?)), 16)) \
              GROUP BY hash",
         )
         .bind(org)
