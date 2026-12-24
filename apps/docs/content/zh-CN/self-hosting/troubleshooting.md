@@ -136,7 +136,7 @@ docker compose exec gateway kaeso-instance setup-link
 1. 运行 `docker compose ps postgres` 和 `docker compose logs postgres`。
 2. 解决问题的根源。最常见的是磁盘已满或密码被修改。
 
-数据库一恢复，请求就会重新正常工作，无需重启。当请求需要 Valkey 或 ClickHouse 却无法连接时，Platform API 也会返回同样的 503。
+数据库一恢复，请求就会重新正常工作，无需重启。在 Kubernetes 上，长时间故障期间启动的网关可能要等待最多五分钟才会再次尝试；运行 `kubectl --namespace kaeso rollout restart deployment/kaeso-gateway` 可省去等待。当请求需要 Valkey 或 ClickHouse 却无法连接时，Platform API 也会返回同样的 503。
 
 如果网关日志显示服务器 `takes no writes`，说明 `KAESO_POSTGRES_URL` 连到了备库，故障切换后的一段时间内会出现这种情况。一旦该地址指向主库，请求就会恢复正常（见[多个网关](scaling.md#postgresql-故障切换时)）。
 

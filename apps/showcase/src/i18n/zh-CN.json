@@ -1055,6 +1055,7 @@
   "When the request was sent (Date.now()): while live, Total counts up quietly, in tenths of a second and in whole seconds past ten, until `duration` arrives.": "请求发送的时间（Date.now()）：在实时状态下，总计会安静地递增，十秒内以十分之一秒计，之后以整秒计，直到 `duration` 到达。",
   "The options to choose from: a label, and optionally a description under it, a short meta value on the row's end (such as a time zone's offset), and a leading icon or element.": "可供选择的选项：一个标签，以及可选的下方说明、行尾的简短数值（例如时区的偏移）和前置图标或元素。",
   "With a name, puts the model id on its own line under it, so neither is cut short; for rows tall enough for two lines.": "有名称时，将模型 ID 放在其下方单独一行，两者都不会被截断；适用于足够容纳两行的行。",
+  "Gives the name, or the id without one, a second line before it is cut and leaves the id beside it out; for a phone's narrow columns.": "名称（没有名称时为 ID）在被截断前可占第二行，并省略旁边的 ID；用于手机上的窄列。",
   "Edit a route": "编辑路由",
   "Select a step, add a fallback in the open slot under a model, or insert a condition, a split or a model with the + between steps.": "选中一个步骤，在模型下方的空位添加备用模型，或用步骤之间的 + 插入条件、分流或模型。",
   "A fallback chain": "备用模型链",

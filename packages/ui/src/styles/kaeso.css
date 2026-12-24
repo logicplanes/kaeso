@@ -627,6 +627,14 @@
   }
 }
 
+/* One line of small text in pieces: a piece that doesn't fit whole wraps out of sight instead of being cut. */
+@utility whole-pieces {
+  height: var(--text-small--line-height);
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: clip;
+}
+
 /* A list row's subtitle beside its title: a container, so what it shows can follow the room it gets. */
 @utility subtitle-room {
   container: subtitle / inline-size;

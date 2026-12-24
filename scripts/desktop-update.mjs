@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isVersion } from "./version.mjs";
+import { isVersion } from "./semver.mjs";
 
 export const FEED = "desktop-update.json";
 export const ARCHITECTURES = ["x86_64", "aarch64"];

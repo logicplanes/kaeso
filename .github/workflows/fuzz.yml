@@ -18,7 +18,7 @@ on:
       shards:
         description: Jobs that share the targets, each running its targets one after another
         type: number
-        default: 4
+        default: 2
 
 permissions: {}
 
@@ -128,13 +128,13 @@ jobs:
     name: Fuzz (${{ matrix.shard }}/${{ inputs.shards }})
     if: ${{ inputs.shards }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     env:
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ inputs.shards }}
@@ -145,8 +145,8 @@ jobs:
           persist-credentials: false
       - name: The matrix has a job for every shard, and the nightly matrix lists every target
         run: |
-          if [[ "$SHARDS" != 4 ]]; then
-            echo "::error::The matrix of fuzz-shards lists 4 shards; make it list $SHARDS."
+          if [[ "$SHARDS" != 2 ]]; then
+            echo "::error::The matrix of fuzz-shards lists 2 shards; make it list $SHARDS."
             exit 1
           fi
           sed -n 's/^name = "\(.*\)"$/\1/p' fuzz/Cargo.toml | grep -vx kpp-fuzz | while read -r target; do
