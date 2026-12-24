@@ -800,8 +800,7 @@ fn encode_generate(
     w.contents = encode_contents(r, ctx, target)?;
     w.tools = encode_tools(r)?;
     w.tool_config = encode_tool_config(r, own)?;
-    w.generation_config =
-        encode_generation(r, own, ctx.gemini_profile.response_format_list, &present)?;
+    w.generation_config = encode_generation(r, own, ctx, &present)?;
     let (extra, verbatim) = if with_extras {
         (top_extras(r), verbatim_from_form(&r.extras, D, ""))
     } else {
@@ -1069,8 +1068,9 @@ fn encode_tool_config(
     )))
 }
 
-fn thinking_level(effort: &ReasoningEffort) -> Option<&'static str> {
+fn thinking_level(effort: &ReasoningEffort, xhigh: bool) -> Option<&'static str> {
     match effort {
+        ReasoningEffort::XHigh | ReasoningEffort::Max if xhigh => Some("XHIGH"),
         ReasoningEffort::Minimal => Some("MINIMAL"),
         ReasoningEffort::Low => Some("LOW"),
         ReasoningEffort::Medium => Some("MEDIUM"),
@@ -1099,7 +1099,11 @@ fn wants_thoughts(r: &GenerateRequest, c: &ReasoningConfig) -> bool {
     anthropic && on && !omitted && r.extras.is_from(kaeso_kpp::DialectId::AnthropicMessages)
 }
 
-fn encode_thinking(r: &GenerateRequest, c: &ReasoningConfig) -> Option<Ext<ThinkingConfigW>> {
+fn encode_thinking(
+    r: &GenerateRequest,
+    c: &ReasoningConfig,
+    xhigh: bool,
+) -> Option<Ext<ThinkingConfigW>> {
     if c.extras.is_from(D) {
         let level = c.effort.as_ref().map(|e| {
             c.extras
@@ -1134,7 +1138,7 @@ fn encode_thinking(r: &GenerateRequest, c: &ReasoningConfig) -> Option<Ext<Think
         (Some(ReasoningEffort::None), _, _) | (_, Some(ReasoningMode::Disabled), _) => {
             t.thinking_budget = Some(0);
         }
-        (Some(e), _, _) => t.thinking_level = thinking_level(e).map(str::to_owned),
+        (Some(e), _, _) => t.thinking_level = thinking_level(e, xhigh).map(str::to_owned),
         (None, _, Some(n)) => t.thinking_budget = Some(i64::from(n)),
         (None, Some(ReasoningMode::Adaptive | ReasoningMode::Enabled), None) => {
             t.thinking_budget = Some(-1);
@@ -1154,9 +1158,10 @@ fn encode_thinking(r: &GenerateRequest, c: &ReasoningConfig) -> Option<Ext<Think
 fn encode_generation(
     r: &GenerateRequest,
     own: bool,
-    format_list: bool,
+    ctx: &EgressCtx,
     present: &dyn Fn(&str) -> bool,
 ) -> Result<Option<Ext<GenerationConfigW>>, KppError> {
+    let format_list = ctx.gemini_profile.response_format_list;
     let s = &r.sampling;
     let number = |v: Option<f64>, key: &str| spelled_number(v, key, &r.extras, D);
     let mut g = GenerationConfigW {
@@ -1201,7 +1206,10 @@ fn encode_generation(
     if own && r.extras.form_str(D, FORM_MIME) == Some(JSON_MIME) && g.response_mime_type.is_none() {
         g.response_mime_type = Some(JSON_MIME.into());
     }
-    g.thinking_config = r.reasoning.as_ref().and_then(|c| encode_thinking(r, c));
+    g.thinking_config = r
+        .reasoning
+        .as_ref()
+        .and_then(|c| encode_thinking(r, c, ctx.xhigh_effort));
     let speech = super::speech::encode(r, own)?;
     g.response_modalities = speech.modalities;
     g.speech_config = speech.speech;

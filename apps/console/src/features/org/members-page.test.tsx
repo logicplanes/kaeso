@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { ORG, membership, roles, signedIn, whoAmI, withRights } from "~/test/fixtures";
 import { OTHER_USER, THIRD_USER, member, notifications, paged, roleGrant } from "~/test/fixtures/org";
@@ -45,6 +45,28 @@ describe("organization members", () => {
     expect(linus).toHaveTextContent("Suspended");
     expect(linus).toHaveTextContent("Member");
     expect(linus).toHaveTextContent("Joined 15 Oct 2026");
+  });
+
+  it("on a phone, shows the join date alone, so names keep the room", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }));
+    try {
+      signedIn();
+      on("GET", "orgs/:org/members", paged(people));
+      await renderApp(PATH);
+      const grid = await screen.findByRole("grid", { name: "Members" });
+      expect((await within(grid).findAllByText("15 Oct 2026")).length).toBeGreaterThan(0);
+      expect(within(grid).queryByText(/Joined/)).toBeNull();
+      expect(within(grid).getByText("Ada Okafor (you)")).toHaveClass("line-clamp-2");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("marks the members the organization doesn't manage as guests once it has single sign-on", async () => {

@@ -17,6 +17,8 @@ import { InvitesPanel } from "./invites-panel";
 import { emptyDraft, type RoleDraft } from "./role-dialog";
 import { RolesPanel } from "./roles-page";
 import { OrgMemberSheet } from "./member-sheet";
+import { usePhone } from "~/shell/use-phone";
+import { phoneLines } from "~/kaeso/two-lines";
 import { usePageCreateAction } from "~/shell/create-action";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
@@ -151,12 +153,13 @@ function MembersPanel({
         .sort((a, b) => compareNames(a.user.name, b.user.name)),
     [members.data, role, words],
   );
+  const phone = usePhone();
   const items = list.map((m) => ({
     id: m.user.id,
     textValue: m.user.name,
-    title: m.user.id === session.user.id ? t("org.nameYou", "{name} (you)", { name: m.user.name }) : m.user.name,
+    title: phoneLines(phone, m.user.id === session.user.id ? t("org.nameYou", "{name} (you)", { name: m.user.name }) : m.user.name),
     subtitle: m.user.email ?? undefined,
-    leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={20} decorative />,
+    leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={32} decorative />,
     meta: (
       <>
         {m.user.state !== "active" && <Badge tone={m.user.state === "deleted" ? "neutral" : "warning"}>{userStateLabel(m.user.state)}</Badge>}
@@ -164,7 +167,7 @@ function MembersPanel({
         <Badge shrink>{grantLabel(m.grant)}</Badge>
       </>
     ),
-    date: t("org.members.joined", "Joined {date}", { date: formatDate(m.joined_at) }),
+    date: phone ? formatDate(m.joined_at) : t("org.members.joined", "Joined {date}", { date: formatDate(m.joined_at) }),
   }));
 
   return (
@@ -201,6 +204,7 @@ function MembersPanel({
         </div>
       </FilterRow>
       <List
+        density="comfortable"
         aria-label={common.members()}
         items={items}
         loading={members.isPending}

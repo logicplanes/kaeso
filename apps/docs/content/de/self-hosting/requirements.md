@@ -75,3 +75,16 @@ Die Inhalte wachsen mit der Länge Ihrer Prompts und Antworten. Die Aufbewahrung
 Ein Coding-Agent sendet mit jeder Runde sein ganzes Gespräch erneut, sodass die Anfragen einer Sitzung fast gleich sind. Kaeso speichert jede lange Nachricht, jeden System-Prompt und jedes Tool einer Anfrage im Format Anthropic Messages, OpenAI Chat Completions, OpenAI Responses oder Gemini einmal je Projekt, und ein Body nennt sie, statt sie zu wiederholen. So wächst der Inhalt einer Sitzung mit der Zahl ihrer Runden statt mit deren Quadrat. In einer Testsitzung mit 80 Runden belegten 2,5 MB Anfragen 42 KB auf dem Datenträger, ihre ersten 40 Runden die Hälfte davon.
 
 Jede Organisation wählt ihre Aufbewahrung auf ihrer Seite **Protokollierung**, innerhalb der Höchstwerte der Instanz ([Anfrageprotokolle](../console/request-logs.md)). Die Seite **System** der Instanz zeigt, wie viel Platz die Protokolle belegen.
+
+## Speicherplatz für PostgreSQL
+
+PostgreSQL behält Nutzung und Audit-Logs dauerhaft, und sie belegen den größten Teil seines Speicherplatzes. Die Tabellen wachsen mit der Zahl der verwendeten Schlüssel und Modelle, nicht mit der Zahl der Anfragen:
+
+| Aufbewahrt | Kommt hinzu | Speicherplatz mit Indizes |
+| --- | --- | --- |
+| Nutzung nach Tagen, dauerhaft | Eine Zeile je Schlüssel, Modell und Tag | Etwa 0,6 GB je Million Zeilen |
+| Nutzung nach Viertelstunden, 95 Tage lang | Eine Zeile je Schlüssel, Modell und Viertelstunde mit Anfragen | Etwa 0,4 GB je Million Zeilen |
+| Audit-Log, dauerhaft | Eine Zeile je Änderung | Etwa 0,4 GB je Million Zeilen |
+
+Eine Installation, in der 200 Schlüssel je 2 Modelle 8 Stunden am Tag nutzen, erhält im Jahr etwa 150.000 Zeilen Nutzung nach Tagen, 0,1 GB, und hält 1,2 Millionen Zeilen nach Viertelstunden, 0,4 GB. Mit 3 Millionen Zeilen Nutzung nach Tagen und 2 Millionen Audit-Ereignissen brauchte die Nutzung eines ganzen Jahres in der Konsole 1 bis 2 Sekunden und eine Seite des Audit-Logs wenige Millisekunden.
+

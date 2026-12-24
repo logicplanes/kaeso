@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Collapsible, RankList } from "@logicplanes/kaeso-ui";
+import { Button, Collapsible, RankList, Text } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { ErrorGroupView } from "~/api/generated/types";
 import { logErrorsQuery, type LogFilters } from "~/api/queries/logs";
@@ -65,7 +65,13 @@ export function CommonErrors({
           const kind = errorKindLabel(g.error_kind);
           return {
             id: String(i),
-            label: <span className="truncate">{g.example || kind}</span>,
+            label: phone ? (
+              <Text variant="small" className="line-clamp-2">
+                {g.example || kind}
+              </Text>
+            ) : (
+              <span className="truncate">{g.example || kind}</span>
+            ),
             secondary: [...(g.example && !phone ? [kind] : []), String(g.status), ...(g.provider ? [providerName(g.provider)] : [])].join(" · "),
             value: phone ? formatNumber(g.count) : t("logs.commonErrorsCount", "{count, plural, one {# request} other {# requests}}", { count: g.count }),
             share: g.count,

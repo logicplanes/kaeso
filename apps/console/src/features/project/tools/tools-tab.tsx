@@ -257,6 +257,8 @@ export function ToolsTab({
           <LoadFailed query={tools.isError ? tools : servers} title={t("project.tools.loadFailed", "The tools couldn't load")} />
         ) : (
           <List
+            density="comfortable"
+            wrapSubtitle
             aria-label={t("project.tools.title", "Tools")}
             groups={groups}
             loading={tools.isPending || servers.isPending}
