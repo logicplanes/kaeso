@@ -385,6 +385,7 @@ async fn the_cleanup_keeps_apps_that_are_signed_in_and_drops_the_rest_after_a_da
     let cookie = &e.owner.cookie;
     let mut portal = common::clients::portal(&e.app, cookie, &e.project).await;
     let mut agent = common::clients::agent(&e.app, cookie, &e.owner.org_id).await;
+    e.app.clock.advance(time::Duration::seconds(1));
     let ended = common::clients::portal(&e.app, cookie, &e.project).await;
     let grants = format!(
         "/orgs/{}/projects/{}/portal-grants",
