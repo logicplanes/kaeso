@@ -74,6 +74,8 @@ export const ALLOWED = [
   { path: ".github/assets/benchmark-*.svg", version: "0.10.5", why: "the release the README's benchmark chart measured" },
   { path: ".github/assets/versions-*.svg", version: "0.10.7", why: "the release the README's version chart measured" },
   { path: "README.md", version: "0.10.7", why: "the release the README's version chart measured" },
+  { path: "crates/kaeso-core/src/servers.rs", version: "0.11.1", why: "a vLLM release, which only shares the number" },
+  { path: ".github/workflows/claude-security.yml", version: "0.13.0", why: "the review plugin's version, which only shares the number" },
   { path: "deny.toml", version: "0.9.0", why: "sqlx-sqlite's version in an advisory's reason, which only shares the number" },
   { path: "osv-scanner.toml", version: "0.9.0", why: "as above" },
 ];
