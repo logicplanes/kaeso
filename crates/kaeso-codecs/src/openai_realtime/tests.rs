@@ -65,6 +65,8 @@ fn session_update_names_its_type_model_and_formats() {
             input_format: Some(AudioFormat::Pcm { rate: 24_000 }),
             output_format: Some(AudioFormat::Pcm { rate: 24_000 }),
             instructions: Some("You are a concise assistant.".into()),
+            tools: None,
+            transcription_model: Some("gpt-4o-mini-transcribe".into()),
         }
     );
     let renamed = u.with_model("gpt-realtime-2.1-2026-01-01");
@@ -124,6 +126,10 @@ fn response_create_and_the_measured_client_events_are_read() {
             instructions: Some("Answer in one short sentence.".into()),
             max_output_tokens: Some(1024),
             output_modalities: vec!["audio".into()],
+            input: Added {
+                texts: vec!["Answer in one short sentence.".into()],
+                ..Added::default()
+            },
         })
     );
     assert_eq!(
