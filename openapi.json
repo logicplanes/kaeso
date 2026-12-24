@@ -31919,7 +31919,7 @@
             "schema": {
               "type": "string"
             },
-            "example": "sa_01k7a3f8m2xq4v9c5r6t8w0yz1,sa_01k7a3f8m2xq4v9c5r6t8w0yz2"
+            "example": "svc_01k7a3f8m2xq4v9c5r6t8w0yz1,svc_01k7a3f8m2xq4v9c5r6t8w0yz2"
           }
         ],
         "responses": {
@@ -36776,12 +36776,12 @@
           {
             "name": "ids",
             "in": "query",
-            "description": "The service accounts: 1 to 100 ids separated by commas. One that doesn't exist,\nor whose project the caller has no `service_accounts.view` in, is left out; `limit`\nis 100 by default.",
+            "description": "The service accounts: 1 to 100 ids separated by commas. One that doesn't exist,\nor whose project the caller has no `service_accounts.view` in, is left out. They\ncome on one page: `limit` is 100 by default here.",
             "required": true,
             "schema": {
               "type": "string"
             },
-            "example": "sa_01k7a3f8m2xq4v9c5r6t8w0yz1,sa_01k7a3f8m2xq4v9c5r6t8w0yz2"
+            "example": "svc_01k7a3f8m2xq4v9c5r6t8w0yz1,svc_01k7a3f8m2xq4v9c5r6t8w0yz2"
           },
           {
             "name": "include_archived",
