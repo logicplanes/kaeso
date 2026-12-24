@@ -42,6 +42,7 @@ import { patchSearch, type SearchPatch } from "~/search";
 import { dayKey, inZone, yearOf } from "~/format/zone";
 import { cellWidth } from "~/format/text-width";
 import { usePhone } from "~/shell/use-phone";
+import { phoneLines } from "./two-lines";
 
 const dateTag = () => (locale() === "en" ? "en-GB" : locale());
 const shortTime = (v: string) =>
@@ -364,7 +365,7 @@ function phoneRow(
     id: r.id,
     textValue: title,
     // Many actions are too long for one line on a phone, above all in German.
-    title: <span className="whitespace-normal">{title}</span>,
+    title: phoneLines(true, title),
     subtitle: [actorText(r.actor, partyLabel), target].filter(Boolean).join(" · "),
     leading: <Avatar name={label.name} src={label.avatarUrl} size={32} {...(agent ? { agent: agentName(agent) } : { decorative: true })} />,
     date: <time dateTime={r.at}>{clockTime(r.at)}</time>,

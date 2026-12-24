@@ -131,7 +131,15 @@ Wie lange laufende Anfragen und Streams nach dem Signal zum Beenden noch laufen 
 
 `server.header_read_timeout` · Text · Standard `30s`
 
-Wie lange ein Client für die Header einer Anfrage brauchen oder eine Verbindung zwischen Anfragen ruhen lassen darf; 1s bis 10m. Eine laufende Antwort bricht es nie ab. Ein vorgeschalteter Proxy oder Load Balancer muss seine ruhenden Verbindungen zuerst aufgeben, sonst beantwortet er eine Anfrage, die er gerade auf einer davon gesendet hat, mit 502: Halten Sie sein Idle-Timeout zum Gateway kürzer, oder setzen Sie diesen Wert höher als dieses Timeout. Das mitgelieferte Caddy, `kaeso-edge`, die AWS-Vorlage und, mit ingress-nginx, das Helm-Chart sind so eingerichtet.
+Wie lange ein Client für die Header seiner ersten Anfrage auf einer Verbindung brauchen darf; 1s bis 10m. So lange darf eine Verbindung auch zwischen Anfragen ruhen, sobald mehr als die Hälfte von [`KAESO_SERVER_MAX_CONNECTIONS`](#kaeso_server_max_connections) belegt ist. Eine laufende Antwort bricht es nie ab. Die AWS-Vorlage und, mit ingress-nginx, das Helm-Chart setzen den Wert höher als das Idle-Timeout ihres Load Balancers.
+
+#### `KAESO_SERVER_IDLE_TIMEOUT`
+
+`server.idle_timeout` · Text · Standard `620s`
+
+Wie lange eine Verbindung zwischen zwei Anfragen ruhen darf, solange mindestens die Hälfte der Verbindungen des Gateways frei ist; 1s bis 24h. Ein Wert unter `KAESO_SERVER_HEADER_READ_TIMEOUT` zählt wie dieser. Ist nur `KAESO_SERVER_HEADER_READ_TIMEOUT` gesetzt, enden ruhende Verbindungen nach dessen Wert statt nach dem Standard; wer ihn aus einem anderen Grund gesetzt hat und hinter einem Load Balancer läuft, sollte daher auch diesen setzen.
+
+Ein vorgeschalteter Proxy oder Load Balancer muss seine ruhenden Verbindungen zuerst aufgeben, sonst beantwortet er eine Anfrage, die er gerade auf einer davon gesendet hat, mit 502. Der Standard ist länger, als nginx (60 Sekunden), Traefik (90 Sekunden) und die Load Balancer von Google Cloud (600 Sekunden) ihre behalten. Envoy behält sie ohne andere Angabe eine Stunde lang, ein darauf gebautes Ingress womöglich auch: Setzen Sie dort `3620s`, oder verkürzen Sie dessen Idle-Timeout.
 
 #### `KAESO_SERVER_BODY_READ_TIMEOUT`
 
@@ -732,7 +740,7 @@ Größter Antwortkörper, den das Gateway ohne Streaming von einem Anbieter lies
 
 `logs.buffer_size` · Text · Standard `256MiB`
 
-Speicher für Zeilen der Anfrageprotokolle, die auf ClickHouse warten. Darüber hinaus fallen die ältesten Zeilen weg.
+Speicher für Zeilen der Anfrageprotokolle, die auf ClickHouse warten, etwa 50.000 Anfragen mit je 2 KB Prompt. Darüber hinaus fallen die ältesten Zeilen weg: Das Protokoll des Gateways sagt es, höchstens einmal pro Minute, und `kaeso_log_rows_dropped_total` zählt sie.
 
 #### `KAESO_LOGS_FLUSH_INTERVAL`
 

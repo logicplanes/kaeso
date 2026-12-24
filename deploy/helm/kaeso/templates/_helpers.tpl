@@ -96,18 +96,6 @@ nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
 {{- end -}}
 
 {{/*
-A value of the generated Secret: the one it already holds, so upgrades keep it, or a new one.
-*/}}
-{{- define "kaeso.generated" -}}
-{{- $existing := lookup "v1" "Secret" .root.Release.Namespace (include "kaeso.generatedSecret" .root) -}}
-{{- if and $existing $existing.data (hasKey $existing.data .key) -}}
-{{- index $existing.data .key | b64dec -}}
-{{- else -}}
-{{- .new -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
 "true" when the chart runs this store itself: its own bundled.<store>.enabled when set, otherwise
 bundled.enabled. Empty when the store comes from the operator.
 */}}
@@ -198,6 +186,14 @@ key: {{ $store.key }}
 # 502 when the gateway closes the connection it was just sent on.
 - name: {{ $idle }}
   value: 75s
+{{- end }}
+{{- /* The pod's time to stop, less the pause before the signal and what the gateway needs after its last stream. */}}
+{{- $streams := sub (int .Values.gateway.terminationGracePeriodSeconds) (add 35 (int .Values.gateway.preStopSeconds)) }}
+{{- $grace := "KAESO_SHUTDOWN_GRACE" }}
+{{- $graceSet := or (hasKey .Values.gateway.env $grace) (has $grace $extra) .Values.gateway.extraEnvFrom (hasKey .Values.gateway.config "shutdown_grace") }}
+{{- if and (gt $streams 30) (not $graceSet) }}
+- name: {{ $grace }}
+  value: {{ printf "%ds" $streams | quote }}
 {{- end }}
 {{- if .Values.gateway.metrics.enabled }}
 - name: KAESO_METRICS_LISTEN

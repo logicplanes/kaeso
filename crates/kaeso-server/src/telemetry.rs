@@ -73,18 +73,39 @@ impl std::fmt::Display for Said<'_> {
 }
 
 /// An address from the settings, for the log and the console: without the user name and password or
-/// the query a mirror may ask for.
+/// the query a mirror may ask for, and only up to a part of its path that looks like a key.
 pub fn shown(url: &url::Url) -> String {
     let mut plain = url.clone();
     let _ = plain.set_username("");
     let _ = plain.set_password(None);
     plain.set_fragment(None);
     plain.set_query(None);
-    if url.query().is_some() {
+    let segments: Vec<&str> = url.path().split('/').collect();
+    if let Some(key) = segments.iter().position(|s| looks_like_a_key(s)) {
+        plain.set_path(&segments.get(..key).unwrap_or_default().join("/"));
+        format!("{}/…", plain.as_str().trim_end_matches('/'))
+    } else if url.query().is_some() {
         format!("{plain}?…")
     } else {
         plain.into()
     }
+}
+
+// A name such as `kaeso-releases-2026` or `x86_64` is made of words and numbers; a key has a part
+// that is longer than a word or mixes letters and digits, or several short ones that do.
+fn looks_like_a_key(segment: &str) -> bool {
+    // Decoded first: the digits of `%20` would read as part of the word after them.
+    let text = percent_encoding::percent_decode_str(segment).decode_utf8_lossy();
+    let mixed = |part: &&str| {
+        let digits = part.bytes().filter(u8::is_ascii_digit).count();
+        digits > 0 && digits < part.len()
+    };
+    let parts: Vec<&str> = text.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+    kaeso_core::secret::redact_tokens(&text) != text
+        || parts
+            .iter()
+            .any(|p| p.len() >= 16 || (p.len() >= 8 && mixed(p)))
+        || parts.iter().filter(|p| p.len() >= 4 && mixed(p)).count() >= 3
 }
 
 /// A failed request in words, with its causes and without the address it was sent to.
@@ -175,6 +196,53 @@ mod tests {
             shown("https://mirror:s3cret@mirror.example.com:8443/kpmr?token=abc#x"),
             "https://mirror.example.com:8443/kpmr?…"
         );
+    }
+
+    #[test]
+    fn an_address_is_shown_up_to_what_looks_like_a_key_in_its_path() {
+        let shown = |path: &str| shown(&format!("https://m.example.com{path}").parse().unwrap());
+        for key in [
+            "sk-abcd1234",
+            "glpat-AbCdEfGhIjKlMnOpQrSt",
+            "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+            "9f86d081884c7d659a2feaa0c55ad015",
+            "Zm9vYmFy-YmF6_cXV4MTIz",
+            "abcdefghijklmnopqrstuvwxyz",
+            "AbCdEfGhIjKlMnOp",
+            "123456789012345678",
+            "a1b2c3d4",
+            "k3J9-x7Qa-2Lp0-Zz81",
+            "abc123.def456.ghi789",
+            "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhIn0.c2ln",
+            "Zm9vYmFyYmF6cXV4%3D%3D",
+        ] {
+            assert_eq!(
+                shown(&format!("/{key}/v1/catalogue")),
+                "https://m.example.com/…"
+            );
+            assert_eq!(
+                shown(&format!("/kpmr/{key}/v1/catalogue?token=abc")),
+                "https://m.example.com/kpmr/…"
+            );
+            assert_eq!(
+                shown(&format!("/kpmr/{key}")),
+                "https://m.example.com/kpmr/…"
+            );
+        }
+        for path in [
+            "/",
+            "/v1/catalogue",
+            "/v1/releases.json",
+            "/stats/eurofxref/",
+            "/repos/logicplanes/kaeso/releases",
+            "/artifactory/kaeso-generic-local/kpmr/v1/catalogue",
+            "/kaeso-releases-2026/x86_64/",
+            "/mirror2/kaeso%20mirror/",
+            "/api/v4/projects/tools%2Fmirrors/packages/generic/kpmr/2026-12-24/",
+            "/kpmr/v0.11.1-rc1/linux-arm64/",
+        ] {
+            assert_eq!(shown(path), format!("https://m.example.com{path}"));
+        }
     }
 
     #[test]

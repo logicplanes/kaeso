@@ -7,7 +7,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { crateNotices } from "./notices.mjs";
-import { isVersion } from "./version.mjs";
+import { isVersion } from "./semver.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const PACKAGING = join(ROOT, "crates/kaeso-cli/packaging");
