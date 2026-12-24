@@ -53,6 +53,28 @@ describe("Markdown", () => {
     expect(screen.queryByRole("img")).toBeNull();
   });
 
+  it("finds the tile of every model server by its site as the build writes links, with a slash after a bare host", async () => {
+    const sites = Object.entries(MODEL_SERVER_SITES);
+    const c = draw([
+      {
+        t: "table",
+        align: ["start", "start"],
+        head: [[{ t: "text", v: "Server" }], [{ t: "text", v: "Port" }]],
+        rows: sites.map(([id, site]): Inline[][] => [
+          [{ t: "link", href: new URL(site).href, kind: "external", c: [{ t: "text", v: id }] }],
+          [{ t: "text", v: "8000" }],
+        ]),
+      },
+    ]);
+    expect(c.querySelectorAll("tbody td:first-child [role=img]")).toHaveLength(sites.length);
+    expect(
+      screen
+        .getByRole("link", { name: /^xinference/ })
+        .closest("td")
+        ?.querySelectorAll("[role=img] linearGradient"),
+    ).toHaveLength(3);
+  });
+
   it("folds a collapsed fence after eight lines, with a way to show the rest", () => {
     const code = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join("\n");
     draw([

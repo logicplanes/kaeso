@@ -155,17 +155,23 @@ export function diagramMinWidth(width: number): string | undefined {
 }
 
 const PROVIDER_PAGE = /^https:\/\/kpmr\.kaeso\.app\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?providers\/([a-z0-9-]+)$/;
-const SERVER_AT = new Map(Object.entries(MODEL_SERVER_SITES).map(([id, site]) => [site, id]));
+// Links to a bare host carry a trailing slash by the time they get here.
+const withoutSlash = (href: string) => href.replace(/\/$/, "");
+const SERVER_AT = new Map(Object.entries(MODEL_SERVER_SITES).map(([id, site]) => [withoutSlash(site), id]));
 
-// A row that opens with the link to a provider or a model server shows its tile before the name, as the console does.
-function leadTile([first]: Inline[]): ReactNode {
-  if (first?.t !== "link") return null;
-  const id = PROVIDER_PAGE.exec(first.href)?.[1] ?? SERVER_AT.get(first.href);
-  return id ? (
-    <span aria-hidden className="me-8 inline-flex align-middle">
-      <ProviderBadge provider={id} />
+// A row that opens with the link to a provider or a model server shows its tile before the name, as the console does. A long
+// name wraps beside the tile, never under it.
+function withTile([first]: Inline[], name: ReactNode): ReactNode {
+  const id = first?.t === "link" ? (PROVIDER_PAGE.exec(first.href)?.[1] ?? SERVER_AT.get(withoutSlash(first.href))) : undefined;
+  if (!id) return name;
+  return (
+    <span className="flex items-start gap-8">
+      <span aria-hidden className="flex shrink-0">
+        <ProviderBadge provider={id} />
+      </span>
+      <span className="min-w-0">{name}</span>
     </span>
-  ) : null;
+  );
 }
 
 const hasLink = (xs: Inline[]): boolean => xs.some((x) => x.t === "link" || ("c" in x && hasLink(x.c)));
@@ -283,7 +289,7 @@ function EntryName({ c, ctx, as = "div", id }: { c: Inline[]; ctx: Ctx; as?: "di
   const mono = namesOnly(c);
   const name = mono
     ? c.map((x, i) => <Fragment key={i}>{x.t === "code" ? codeText(x.v) : x.t === "br" ? <br /> : x.t === "text" ? x.v : null}</Fragment>)
-    : [<Fragment key="tile">{leadTile(c)}</Fragment>, ...inline(c, { ...ctx, size: "body" })];
+    : withTile(c, inline(c, { ...ctx, size: "body" }));
   return (
     <Text as={as} id={id} variant="body" weight="semibold" mono={mono} className="scroll-mt-24 wrap-break-word">
       {id && !hasLink(c) ? (
@@ -526,6 +532,7 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
       const entryCtx: Ctx = { ...ctx, size: "body", tone: "default" };
       if (tableAsEntries(b)) return <RowEntries key={i} b={b} label={label} ctx={entryCtx} />;
       const short = shortColumns(b.rows, b.head.length);
+      const ctxOf = (c: Inline[]) => (c.some((x) => x.t === "br") ? { ...cell, whole: true } : cell);
       const stacked = b.head.length >= STACK_COLUMNS;
       return (
         <Fragment key={i}>
@@ -549,8 +556,7 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
                         align={b.align[j] ?? "start"}
                         className={`align-top ${short[j] ? "whitespace-nowrap" : b.head.length >= NARROW_CELLS ? "min-w-120" : "min-w-140"}`}
                       >
-                        {j === 0 && leadTile(c)}
-                        {inline(c, c.some((x) => x.t === "br") ? { ...cell, whole: true } : cell)}
+                        {j === 0 ? withTile(c, inline(c, ctxOf(c))) : inline(c, ctxOf(c))}
                       </Table.Cell>
                     ))}
                   </Table.Row>
