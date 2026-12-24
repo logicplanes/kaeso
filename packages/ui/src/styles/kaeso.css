@@ -672,6 +672,31 @@
   forced-color-adjust: none;
 }
 
+/* A page's header: one 52px line from 640px; on a phone lower, with a larger title, the tabs in a row of their own. */
+@utility page-head {
+  @apply min-h-44 flex-wrap gap-x-12 gap-y-6 py-6 sm:h-52 sm:min-h-52 sm:flex-nowrap sm:gap-y-8 sm:py-0;
+  @media (width < 40rem) {
+    & :is(h1, h2) > * {
+      @apply text-title;
+    }
+  }
+}
+@utility page-head-actions {
+  @apply max-sm:phone-ends-flush max-sm:phone-primary-round phone-controls-soft;
+}
+
+/* The phone bar's one line: its picture and its button's drawing stand on the gutter, where the page's text starts and
+   ends, not the boxes around them. */
+@utility phone-bar-line {
+  @apply flex h-48 items-center justify-between gap-8 px-gutter;
+  & > span:first-child:not(:last-child) {
+    @apply -ml-12 flex min-w-0 flex-1;
+  }
+  & > :last-child {
+    @apply -mr-8 ml-auto flex shrink-0 items-center;
+  }
+}
+
 /* The least a page header leaves its tabs before the title gives way. A page whose title people choose, of any length, gives
    the header `wide-tabs`, so its tabs stay readable beside it. */
 @utility tabs-room {

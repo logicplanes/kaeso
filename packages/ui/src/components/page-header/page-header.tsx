@@ -7,7 +7,7 @@ import { Text } from "../text/text.js";
 export const KAESO_PAGE_HEADER_VARIANTS = {
   size: {
     md: {
-      classes: "min-h-44 flex-wrap gap-x-12 gap-y-6 px-gutter py-6 sm:h-52 sm:min-h-52 sm:flex-nowrap sm:gap-y-8 sm:py-0",
+      classes: "page-head px-gutter",
       description:
         "52px, the title alone at 17/600; a hairline at its foot only while the page scrolls under it (default); on a phone the actions sit beside a title that fits and under one that doesn't, wrap rather than run off the edge, and the tabs take a row of their own",
     },
@@ -36,7 +36,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
           {title && (
             <Heading className="flex min-w-0 flex-auto items-center gap-8 text-title-sm font-semibold text-fg sm:flex-initial">
               {icon && <Icon icon={icon} size="sm" className="shrink-0 text-fg-secondary" />}
-              <Text truncate variant="title-sm" tone="inherit" className="max-sm:text-title">
+              <Text truncate variant="title-sm" tone="inherit">
                 {title}
               </Text>
             </Heading>
@@ -46,9 +46,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
       {/* From sm up the tabs start at no width and take only the room the title and actions leave, so a page's name is never cut
           short to make room for a tab; they scroll from there, and only a title that would leave them under 160px (260px in a header with `wide-tabs`) gives way. */}
       {tabs && <div className="order-last tabs-room basis-full sm:order-none sm:ml-8 sm:flex-1">{tabs}</div>}
-      <div className="max-sm:phone-ends-flush max-sm:phone-primary-round phone-controls-soft ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-8">
-        {actions}
-      </div>
+      <div className="page-head-actions ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-8">{actions}</div>
     </header>
   );
 });

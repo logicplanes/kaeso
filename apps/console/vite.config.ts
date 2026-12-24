@@ -323,6 +323,12 @@ export default defineConfig({
               name: "dashboard",
               test: /[\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+|icons[\\/](trend|list))\.js$/,
             },
+            // Small helpers of Base UI that every signed-in page loads: a file of its own costs each about 0.1 kB, more than some hold.
+            {
+              name: "controls",
+              test: /[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled)|react[\\/](internals[\\/](serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
+              includeDependenciesRecursively: false,
+            },
             // What every sheet on a phone shares, without what it imports. Split, each lazy part names three small files in place of
             // one, and those lists load with every page.
             {

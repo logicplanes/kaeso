@@ -83,7 +83,8 @@ describe("PageHeader on a phone", () => {
     // flex-auto starts the title at its whole width, so a wrapping header breaks before the actions rather than shrinking it.
     expect(heading.parentElement).toHaveClass("min-w-0", "flex-auto", "shrink-4", "sm:contents", "max-sm:min-w-96");
     expect(heading.parentElement).not.toHaveClass("flex-1");
-    expect(screen.getByRole("banner")).toHaveClass("flex-wrap", "sm:flex-nowrap");
+    expect(screen.getByRole("banner")).toHaveClass("page-head");
+    expect(readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8")).toMatch(/@utility page-head \{\s+@apply [^;]*flex-wrap [^;]*sm:flex-nowrap/);
     expect(screen.getByText(/^Anfrageprotokolle/)).toHaveClass("truncate");
     expect(screen.getByRole("button", { name: "Exportieren" }).parentElement).toHaveClass("ml-auto", "shrink-0");
   });

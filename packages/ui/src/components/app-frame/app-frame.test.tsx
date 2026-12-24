@@ -182,7 +182,7 @@ describe("AppFrame's phone bar", () => {
     expect(within(bar).queryByRole("link")).not.toBeInTheDocument();
     expect(within(bar).queryByRole("img")).not.toBeInTheDocument();
     const row = bar.firstElementChild!;
-    expect(row).toHaveClass("justify-end");
+    expect(row).toHaveClass("phone-bar-line");
     expect(row.children).toHaveLength(1);
     expect(
       within(bar)
@@ -207,10 +207,10 @@ describe("AppFrame's phone bar", () => {
         .map((b) => b.textContent || b.getAttribute("aria-label")),
     ).toEqual(["Northwind Labs", "Search", "Open navigation"]);
     const row = bar.firstElementChild!;
-    expect(row).toHaveClass("justify-between", "gap-8");
+    expect(row).toHaveClass("phone-bar-line");
     const [lead, end] = [...row.children];
-    expect(lead).toHaveClass("flex", "min-w-0", "flex-1");
-    expect(end).toHaveClass("shrink-0");
+    expect(lead).toHaveTextContent("Northwind Labs");
+    expect(end).toContainElement(within(bar).getByRole("button", { name: "Open navigation" }));
   });
   it("gives the lead the wordmark's place even where the wordmark stays on", () => {
     render(<Shell brandHref="/" phoneLead={<OrgSwitcher name="Northwind Labs" />} />);
@@ -231,7 +231,7 @@ describe("AppFrame's phone bar", () => {
     const name = within(button).getByText(long);
     expect(name).toHaveClass("min-w-0", "truncate");
     expect(name).not.toHaveClass("flex-1");
-    expect(bar.firstElementChild).toHaveClass("px-gutter");
+    expect(bar.firstElementChild).toHaveClass("phone-bar-line");
   });
   it("keeps the sidebar's own switcher full width, opening its menu to its own side", async () => {
     render(

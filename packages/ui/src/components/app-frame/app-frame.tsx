@@ -245,16 +245,15 @@ function PhoneBar({
           <span className="flex items-center">{controls}</span>
         </div>
       ) : (
-        <div className={cn("flex h-48 items-center gap-8 px-gutter", lead || wordmark ? "justify-between" : "justify-end")}>
-          {/* The picture and the button's drawing stand on the gutter, where the page's text starts and ends, not the boxes around them. */}
+        <div className="phone-bar-line">
           {lead ? (
-            <span className="-ml-12 flex min-w-0 flex-1">
+            <span>
               <PhoneBarLead>{lead}</PhoneBarLead>
             </span>
           ) : (
             wordmark && <BrandWordmark href={href} label={label} />
           )}
-          <span className="-mr-8 flex shrink-0 items-center">{controls}</span>
+          <span>{controls}</span>
         </div>
       )}
     </Bar>
