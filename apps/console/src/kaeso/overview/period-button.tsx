@@ -1,13 +1,14 @@
-import { forwardRef } from "react";
-import { Button, icons, type ButtonProps } from "@logicplanes/kaeso-ui";
+import { Button, icons } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 import type { Home } from "./home";
 import { WINDOWS } from "./home-search";
 
-export const PeriodButton = forwardRef<HTMLButtonElement, { home: Home } & Omit<ButtonProps, "children">>(function PeriodButton({ home, ...props }, ref) {
+/** The button that says the period; it stands in its place before its menu's code is in. */
+export const periodButton = (home: Home) => {
+  const days = t("kaeso.home.days", "{count}d", { count: WINDOWS[home.window] });
   return (
-    <Button ref={ref} size="sm" variant="ghost" trailingIcon={icons.chevronDown} {...props} aria-description={t("kaeso.home.window", "Days shown")}>
-      {t("kaeso.home.days", "{count}d", { count: WINDOWS[home.window] })}
+    <Button size="sm" variant="ghost" trailingIcon={icons.chevronDown} aria-label={`${days}, ${t("kaeso.home.window", "Days shown")}`}>
+      {days}
     </Button>
   );
-});
+};

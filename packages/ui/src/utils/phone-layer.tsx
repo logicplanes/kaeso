@@ -2,35 +2,10 @@ import { forwardRef, useCallback, useEffect, useState, type ReactNode } from "re
 import { cn } from "./cn.js";
 import { usePhone } from "../hooks/use-phone.js";
 import { usePhoneSheets } from "../theme/theme-provider.js";
+import { watchKeyboard } from "./keyboard.js";
 import { useSwipeDismiss } from "./swipe-dismiss.js";
 
 const HANDLE = "[data-layer-handle]";
-
-let watching = 0;
-let unwatch: (() => void) | undefined;
-
-// iOS lays its keyboard over the page instead of shrinking it, so whatever stands at the foot of the screen has to be told.
-function watchKeyboard(): () => void {
-  const view = window.visualViewport;
-  if (!view) return () => {};
-  if (watching++ === 0) {
-    const root = document.documentElement;
-    // Zoomed in, the view is smaller without any keyboard, so its height counts at the page's own scale.
-    const measure = () =>
-      root.style.setProperty("--k-keyboard", `${Math.max(0, Math.round(window.innerHeight - view.height * view.scale - view.offsetTop))}px`);
-    measure();
-    view.addEventListener("resize", measure);
-    view.addEventListener("scroll", measure);
-    unwatch = () => {
-      view.removeEventListener("resize", measure);
-      view.removeEventListener("scroll", measure);
-      root.style.removeProperty("--k-keyboard");
-    };
-  }
-  return () => {
-    if (--watching === 0) unwatch?.();
-  };
-}
 
 // Escape goes through the layer's own rules: a dialog with unsaved changes asks, a busy one stays.
 function escape(el: Element) {

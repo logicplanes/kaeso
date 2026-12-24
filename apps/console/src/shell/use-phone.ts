@@ -32,6 +32,9 @@ export function usePhone(): boolean {
   return useMediaQuery(PHONE);
 }
 
+/** How long after a page is drawn what other parts need loads: on a phone everything still loads and draws by then. */
+export const later = () => (list(BAR)?.matches ? 5000 : 1500);
+
 /** Under the width the sidebar docks at, a page has one bar, which holds two controls at most. */
 export function useBar(): boolean {
   return useMediaQuery(BAR);

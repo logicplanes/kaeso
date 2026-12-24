@@ -21,6 +21,7 @@ import { PortalContainer } from "../../utils/portal-context.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { whenIdle } from "../../utils/when-idle.js";
 import { useUiText } from "../../i18n/context.js";
+import { watchKeyboard } from "../../utils/keyboard.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { PageHeader } from "../page-header/page-header.js";
 import { createTops, FrameCtx, useAppFrame, useWide } from "./frame-context.js";
@@ -59,6 +60,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   const sheetReady = useRef(false);
   const mainId = `k-main-${useId().replace(/[^\w-]/g, "")}`;
   const Main = fill === "screen" ? "main" : "div";
+  useEffect(() => (wide || fill === "parent" ? undefined : watchKeyboard()), [wide, fill]);
   const [tops] = useState(createTops);
   const frame = useMemo(
     () => ({
@@ -74,7 +76,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
     [fill, navOpen, tops],
   );
   const sheet = (
-    <FrameSheet navOpen={navOpen} setNavOpen={setNavOpen} toggle={toggle} ready={sheetReady}>
+    <FrameSheet wide={wide} navOpen={navOpen} setNavOpen={setNavOpen} toggle={toggle} ready={sheetReady}>
       {sidebar}
     </FrameSheet>
   );
@@ -260,12 +262,14 @@ const PEEK_LEAVE = 160;
 const navSheet = lazyModule(() => import("./nav-sheet.js"), { base: () => import.meta.url });
 
 function FrameSheet({
+  wide,
   navOpen,
   setNavOpen,
   toggle,
   ready,
   children,
 }: {
+  wide: boolean;
   navOpen: boolean;
   setNavOpen: (o: boolean) => void;
   toggle: RefObject<HTMLElement | null>;
@@ -274,7 +278,8 @@ function FrameSheet({
 }) {
   const { peeking, setPeeking } = useSidebar();
   const [idle, setIdle] = useState(false);
-  useEffect(() => whenIdle(() => setIdle(true)), []);
+  // In a small window the sheet is the way to every other page, and a phone that still draws isn't idle for seconds.
+  useEffect(() => (wide ? whenIdle(() => setIdle(true)) : setIdle(true)), [wide]);
   const dismiss = useCallback(() => {
     setNavOpen(false);
     setPeeking(false);
@@ -468,7 +473,7 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
         ) : (
           about
         )}
-        <div className={cn(wide ? "mt-24" : "mt-0", !wide && !about && "-mt-16")}>
+        <div className={wide ? "mt-24" : about ? "mt-8" : "-mt-16"}>
           {/* On a phone a list runs from edge to edge here too; a settings' rows keep their card. */}
           <InsetContent inset={!phone}>
             <GutterContent>{children}</GutterContent>

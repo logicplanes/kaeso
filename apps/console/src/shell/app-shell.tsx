@@ -10,6 +10,7 @@ import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
 import "./early-keys";
 import { ViewAsHost } from "./view-as-host";
+import { later } from "./use-phone";
 import { WhatsNewHost } from "./whats-new-host";
 import { useTab } from "./tabs/context";
 import { loadSettingsSidebar, loadedSettingsSidebar } from "./settings-sidebar-load";
@@ -40,7 +41,7 @@ export function AppShell() {
 export function ShellFrame({ children, band, bandStart }: { children: ReactNode; band?: ReactNode; bandStart?: number | undefined }) {
   const settings = useLocation({ select: (l) => l.pathname.startsWith("/settings") });
   useEffect(() => {
-    const timer = setTimeout(() => void loadSettingsSidebar(), 1500);
+    const timer = setTimeout(() => void loadSettingsSidebar(), later());
     return () => clearTimeout(timer);
   }, []);
   return (

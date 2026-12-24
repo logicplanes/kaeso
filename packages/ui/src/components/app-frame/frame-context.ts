@@ -69,6 +69,7 @@ export const FrameCtx = createContext<FrameContext>({
   navOpen: false,
   embedded: false,
   sheetReady: { current: false },
-  tops: createTops(),
+  // Outside a frame the tabs stay in their header.
+  tops: { head: (host, home) => (home.append(host), () => host.remove()), body: () => () => undefined },
 });
 export const useAppFrame = () => useContext(FrameCtx);

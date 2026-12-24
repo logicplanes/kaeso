@@ -8,7 +8,7 @@ import { totals } from "~/kaeso/usage-panels";
 import { useBar, usePhone } from "~/shell/use-phone";
 import type { Home } from "./home";
 import { WINDOWS, type HomeMetric, type Window } from "./home-search";
-import { PeriodButton } from "./period-button";
+import { periodButton } from "./period-button";
 import { cacheHit, forecast, formatWith, METRICS, metricTotal, PREVIOUS, runningTotal } from "./metrics";
 
 // The trends draw only once their numbers arrive, so their chart code loads beside the data instead of with the page.
@@ -27,7 +27,7 @@ const PeriodMenu = lazy(() => import("./period-menu").then((m) => ({ default: m.
 export function PeriodSwitch({ home }: { home: Home }) {
   if (useBar())
     return (
-      <Suspense fallback={<PeriodButton home={home} />}>
+      <Suspense fallback={periodButton(home)}>
         <PeriodMenu home={home} />
       </Suspense>
     );

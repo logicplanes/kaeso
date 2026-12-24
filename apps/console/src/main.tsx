@@ -20,6 +20,9 @@ async function app(): Promise<{ router: AppRouter; routers: () => readonly AppRo
   const shell = window.kaesoShell;
   if (shell?.tabs && typeof shell.post === "function") return (await import("./shell/tabs/start")).startWindowTabs(shell.tabs, shell.post);
   const router = createAppRouter();
+  // The shape index.html shows gives way to the first page that is drawn, whatever became of it.
+  const drawn = () => (document.documentElement.removeAttribute("data-boot"), document.getElementById("boot")?.remove());
+  router.subscribe("onRendered", drawn);
   return { router, routers: () => [router], view: <RouterProvider router={router} /> };
 }
 

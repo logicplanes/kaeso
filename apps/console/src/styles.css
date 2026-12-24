@@ -1,2 +1,47 @@
 @import "tailwindcss";
 @import "@logicplanes/kaeso-ui/tailwind.css";
+
+/* The shape of the page that is on its way, in a small window (index.html); the first page drawn takes it away. */
+#boot {
+  display: none;
+}
+@media (width < 64rem) {
+  :root[data-boot] #boot {
+    @apply fixed inset-0 z-50 block overflow-hidden bg-panel px-16 sm:px-24;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  #boot > * {
+    @apply animate-skeleton;
+  }
+  #boot span,
+  #boot .boot-chart {
+    @apply block rounded-bar bg-fill-2;
+  }
+  #boot .boot-bar {
+    @apply flex h-48 flex-col justify-center gap-8 pl-32;
+    & > :first-child {
+      @apply h-10 w-96;
+    }
+    & > :last-child {
+      @apply h-6 w-120 bg-fill-1;
+    }
+  }
+  #boot .boot-figures {
+    @apply grid grid-cols-2 gap-8 pt-8;
+    & > span {
+      @apply h-56 rounded-group bg-fill-1;
+    }
+  }
+  #boot .boot-chart {
+    @apply mt-56 h-160 rounded-group bg-fill-1;
+  }
+  #boot .boot-rows {
+    @apply flex flex-col pt-16;
+    & > span {
+      @apply my-20 h-16 bg-fill-1;
+    }
+  }
+  :root[data-boot="list"] #boot :is(.boot-figures, .boot-chart) {
+    display: none;
+  }
+}

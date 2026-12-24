@@ -678,6 +678,17 @@
   }
 }
 
+/* While the keyboard is open over the frame, the frame stands in what is left of the screen (utils/keyboard.ts). */
+@media (width < 64rem) {
+  :root[data-k-keyboard] [data-app-frame="screen"] {
+    height: var(--k-view-height);
+    translate: 0 var(--k-view-top);
+    & > [data-sidebar-follows] {
+      padding-bottom: 0;
+    }
+  }
+}
+
 /* The bar of a page takes the place of the frame's own, except in a desktop app's window, whose title bar that is. */
 :root:not([data-shell]) [data-app-frame]:has([data-page-bar]) > [data-phone-bar]:not(:has([data-frame-band])) {
   display: none;

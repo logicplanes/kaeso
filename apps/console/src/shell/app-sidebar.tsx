@@ -14,7 +14,6 @@ import { useProjectPages } from "./project-pages";
 import { readRecent, type RecentIcons } from "./recent";
 import { useViewAs } from "~/auth/view-as";
 import { useShellParams } from "./params";
-import { useSidebarMenus } from "./sidebar-menus-load";
 
 const RECENT_ICON: RecentIcons = {
   key: icons.key,

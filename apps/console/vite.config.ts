@@ -39,6 +39,9 @@ function libraryEntries(): string[] {
   });
 }
 
+// What runs before the page is drawn: the theme, and the shape of the page that is on its way.
+const earlyScript = themeScript + readFileSync(new URL("./src/boot.js", import.meta.url), "utf8").replace(/^\/\/.*\n/gm, "\n");
+
 function themeInit(): Plugin {
   const file = "theme-init.js";
   return {
@@ -46,11 +49,11 @@ function themeInit(): Plugin {
     configureServer(server) {
       server.middlewares.use(`/${file}`, (_req, res) => {
         res.setHeader("content-type", "text/javascript");
-        res.end(themeScript);
+        res.end(earlyScript);
       });
     },
     generateBundle() {
-      this.emitFile({ type: "asset", fileName: file, source: themeScript });
+      this.emitFile({ type: "asset", fileName: file, source: earlyScript });
     },
     transformIndexHtml: () => [{ tag: "script", attrs: { src: `/${file}` }, injectTo: "head-prepend" }],
   };
@@ -326,14 +329,14 @@ export default defineConfig({
             // Small helpers of Base UI that every signed-in page loads: a file of its own costs each about 0.1 kB, more than some hold.
             {
               name: "controls",
-              test: /[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled)|react[\\/](internals[\\/](serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
+              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](use-phone|keyboard)-[\w-]+|icons[\\/](menu|chevron-down))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled)|react[\\/](internals[\\/](serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
               includeDependenciesRecursively: false,
             },
-            // What every sheet on a phone shares, without what it imports. Split, each lazy part names three small files in place of
+            // What every sheet on a phone shares, without what it imports. Split, each lazy part names two small files in place of
             // one, and those lists load with every page.
             {
               name: "sheets",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](phone-layer|use-phone|swipe-dismiss)-[\w-]+\.js$/,
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](phone-layer|swipe-dismiss)-[\w-]+\.js$/,
               includeDependenciesRecursively: false,
             },
           ],

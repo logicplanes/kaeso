@@ -540,5 +540,6 @@
   "instance.timeZoneNow": "适用于此实例的所有人；当地时间为 {clock}。",
   "instance.searchEnginesHint": "KAESO_SEARCH_ENGINES，用于网关和控制台。",
   "instance.sendTestEmailHint": "发送给您，或您输入的地址。",
-  "instance.sendTestEmailShort": "发送"
+  "instance.sendTestEmailShort": "发送",
+  "instance.memberCount": "{count, plural, other {# 个成员}}"
 }

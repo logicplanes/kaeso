@@ -13,6 +13,8 @@ export function createAppRouter({ history }: { history?: RouterHistory } = {}) {
     defaultPreload: "intent",
     // Without one the router shows nothing on a first load, and the last page on a later one, for as long as a loader waits.
     defaultPendingComponent: RoutePending,
+    // In a small window a page's own shape answers a press almost at once; beside the sidebar the last page stays for a second.
+    ...(window.matchMedia("(max-width: 1023px)").matches ? { defaultPendingMs: 150, defaultPendingMinMs: 0 } : {}),
     defaultPreloadStaleTime: 0,
     scrollRestoration: () => false,
     defaultRemountDeps: ({ params }) => params,
