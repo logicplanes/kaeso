@@ -65,13 +65,15 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
       .renameInstance(instance.id, name)
       .catch((reason: unknown) => toast.error(reason === "taken" ? t("selector.nameTaken", { name }) : t("selector.saveFailed")));
 
-  const add = async (address: string, anyway = false) => {
+  const add = async (address: string, { anyway = false, demo = false } = {}) => {
     setBusy(true);
     setNotice(undefined);
     try {
       const check: AddressCheck = anyway ? { status: "kaeso", url: address } : await shell.checkAddress(address);
       if (check.status === "invalid") setNotice({ text: t(check.reason === "insecure" ? "address.insecure" : "address.empty") });
       else if (check.status === "known") await shell.openInstance(check.id);
+      // The field and its notice are about the address typed there, not about the demo.
+      else if (check.status === "problem" && demo) toast.error(t("selector.demoUnreachable"));
       else if (check.status === "problem") setNotice({ text: t(problemText(check.problem)), anyway: check.url });
       else {
         await shell.addInstance(check.url);
@@ -213,7 +215,7 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
               <Button
                 disabled={busy}
                 onClick={() => {
-                  if (notice.anyway !== undefined) void add(notice.anyway, true);
+                  if (notice.anyway !== undefined) void add(notice.anyway, { anyway: true });
                 }}
               >
                 {t("selector.addAnyway")}
@@ -242,7 +244,7 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
         )}
         {first && (
           <div className="mt-16 flex justify-center">
-            <Button variant="ghost" disabled={busy} onClick={() => void add(DEMO)}>
+            <Button variant="ghost" disabled={busy} onClick={() => void add(DEMO, { demo: true })}>
               {t("selector.openDemo")}
             </Button>
           </div>

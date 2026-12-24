@@ -314,7 +314,9 @@ gh attestation verify Kaeso-0.2.0-linux-x86_64.deb --repo logicplanes/kaeso
 
 Release 工作流的 **CLI** 作业从标签为八个目标构建 [`kaeso` 命令](../cli/install.md)，每个目标都在对应系统和处理器的运行器上构建：macOS 和 Windows 的 `aarch64` 与 `x86_64`，以及 Linux 的这两种架构，分别是在 Ubuntu 22.04 上使用 glibc 的构建和静态 musl 构建。每个作业打包 `kaeso-X.Y.Z-<目标>.tar.gz`（Windows 为 `.zip`），其中有命令、补全脚本、手册页和许可证（`scripts/cli-release.mjs`）。静态构建还会生成 `kaeso-cli-X.Y.Z-linux-<架构>.deb` 和 `.rpm`。
 
-作业在上传压缩包之前，会用安装程序安装它，并用 `kaeso upgrade` 升级它，两者都使用运行器上的一份发布版本副本。对于每个改动该命令的拉取请求，CI 都运行同样的作业，因此发布从来不是某个目标的首次构建。
+作业在上传压缩包之前，会用安装程序安装它，并用 `kaeso upgrade` 升级它，两者都使用运行器上的一份发布版本副本。对于改动该命令的拉取请求，CI 运行同样的作业，因此发布从来不是某个目标的首次构建。CI 为每个系统构建一个压缩包；当改动涉及依赖、构建或打包时，以及在 `dev` 上的每次运行中，还会构建其他处理器的压缩包，因为只有这些部分会因处理器而异。面向搭载 Apple 处理器的 Mac 的压缩包在那里只进行编译，由 `dev` 上的 **Arm Macs** 工作流在这样的 Mac 上构建并运行。
+
+一次发布会两次等待搭载 Apple 处理器的 Mac：在 **Checks** 中，为这个压缩包和 [Mac 版应用](#mac-版应用)的测试；在 **Tag** 之后，为要发布的压缩包和应用。在 **Tag** 之前，尚未发布任何内容。在那之后，镜像、npm 包和 crate 已经发布，但 GitHub 发布页仍在等待，因此不会向任何安装提供新版本。[Unstarted jobs](testing.md#持续集成) 会重新启动没有得到机器的作业。
 
 随后 **kaeso downloads** 写入 `kaeso-checksums.txt`，即每个压缩包和软件包的 SHA-256，并将安装程序添加为 `install-cli.sh` 和 `install-cli.ps1`。**Attest the CLI** 记录它们的构建来源。**GitHub release** 像对待 `release.json` 一样为 `kaeso-checksums.txt` 签名（[为版本签名](#为版本签名)），并把所有文件放到发布版本上。安装程序和 `kaeso upgrade` 从最新版本读取 `kaeso-checksums.txt`，而预发布版本永远不是最新版本。
 

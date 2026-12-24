@@ -6539,7 +6539,7 @@ expression: outcomes
           ],
           "role": "model"
         },
-        "finishReason": "STOP",
+        "finishReason": "SAFETY",
         "index": 0
       }
     ],
@@ -6563,7 +6563,7 @@ expression: outcomes
           ],
           "role": "model"
         },
-        "finishReason": "STOP",
+        "finishReason": "SAFETY",
         "index": 0
       }
     ],

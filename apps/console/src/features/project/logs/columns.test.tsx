@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { loadUiMessages } from "@logicplanes/kaeso-ui/i18n";
 import { DataTable } from "@logicplanes/kaeso-ui";
@@ -117,6 +117,33 @@ describe("logColumns", () => {
       expect(figures(logRow({ usage: { ...usage, input_tokens: 1_234_567 } }))).toHaveTextContent(/1,23 Mio\. \/ 96$/);
     } finally {
       setFormatLocale("en");
+    }
+  });
+
+  it.each([
+    ["en", "13:58", "14 Oct"],
+    ["de", "13:58", "14. Okt."],
+    ["zh-CN", "13:58", "10月14日"],
+  ] as const)("says on a phone why a request failed, then today's clock or another day's date, never a cut one, in %s", async (language, clock, day) => {
+    vi.setSystemTime(new Date("2026-10-15T23:30:00Z"));
+    await applyLanguage(language);
+    try {
+      const failed = (started_at: string, spansDays = true) => {
+        const cell = table("phone", spansDays, logRow({ status: 400, error_kind: "unsupported", started_at }))[COLUMNS.indexOf("model")];
+        // Whole or wrapped out of sight: the line never shrinks the time.
+        expect(cell?.querySelector("time")?.parentElement).toHaveClass("shrink-0");
+        expect(cell?.querySelector("time")?.closest(".whole-pieces")).not.toBeNull();
+        const text = [cell?.querySelector("time")?.textContent, cell?.textContent?.endsWith(cell.querySelector("time")?.textContent ?? "-")];
+        cleanup();
+        return text;
+      };
+      expect(failed("2026-10-15T13:58:07Z")).toEqual([clock, true]);
+      expect(failed("2026-10-14T13:58:07Z")).toEqual([day, true]);
+      expect(failed("2025-10-15T13:58:07Z")).not.toContain(clock);
+      expect(failed("2026-10-14T13:58:07Z", false)).toEqual([clock, true]);
+    } finally {
+      await applyLanguage("en");
+      vi.useRealTimers();
     }
   });
 

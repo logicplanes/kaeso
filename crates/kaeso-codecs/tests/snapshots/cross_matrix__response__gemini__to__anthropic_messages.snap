@@ -670,7 +670,7 @@ expression: outcomes
     "model": "gemini-3.6-flash",
     "role": "assistant",
     "stop_details": null,
-    "stop_reason": "end_turn",
+    "stop_reason": "schema_enforcement_failed",
     "stop_sequence": null,
     "type": "message",
     "usage": {

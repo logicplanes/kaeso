@@ -136,9 +136,46 @@ The console and the Platform API answer 503 with "Kaeso cannot reach its databas
 1. Run `docker compose ps postgres` and `docker compose logs postgres`.
 2. Fix the cause. A full disk and a changed password are the usual ones.
 
-Requests work again as soon as the database is back, without a restart. The Platform API answers the same 503 when a request needs Valkey or ClickHouse and can't reach them.
+Requests work again as soon as the database is back, without a restart. On Kubernetes, a gateway that started during a long outage can wait up to five minutes for its next try; `kubectl --namespace kaeso rollout restart deployment/kaeso-gateway` saves that wait. The Platform API answers the same 503 when a request needs Valkey or ClickHouse and can't reach them.
 
 If the gateway's log says the server `takes no writes`, `KAESO_POSTGRES_URL` reaches a standby, as for a while after a failover. Requests work again once that address reaches the primary ([several gateways](scaling.md#when-postgresql-fails-over)).
+
+## The disk is full
+
+The console says "Kaeso's database has no room left on its disk", or **Instance** › **System** names a full disk under [**What to check**](../console/instance-administration.md#check-the-system). The gateway's log holds the store's own words, `No space left on device` from PostgreSQL or `NOT_ENOUGH_SPACE` from ClickHouse.
+
+- **PostgreSQL:** Model requests go on, but what needs more room can't be saved. Without room for its write-ahead log, PostgreSQL stops, and Kaeso [cannot reach its database](#kaeso-cannot-reach-its-database).
+- **ClickHouse:** Requests go on, and their logs wait in the gateway's memory. A gateway that stops meanwhile loses them.
+
+1. Find what takes the room with `df -h` and `docker system df`.
+2. Make room: `docker image prune -a` deletes images no container uses, such as those of older releases. Or enlarge the disk. Never delete files in PostgreSQL's or ClickHouse's volume by hand.
+3. If PostgreSQL stopped, run `docker compose up -d --wait`.
+
+Kaeso goes on by itself once there is room. To keep request logs from filling the disk again, shorten their retention ([retention](../console/log-retention.md#retention)).
+
+## The server's clock is wrong
+
+Every code from an authenticator app is refused, single sign-on fails, or the times in the request logs are off. Kaeso compares its clock with the servers it asks for model data and releases. When the clock is more than a minute off, **Instance** › **System** shows by how much under [**What to check**](../console/instance-administration.md#check-the-system), and the gateway's log has `a setting to check` with `clock` and the seconds.
+
+1. Run `timedatectl` on the server and look for `System clock synchronized: yes`.
+2. If it says `no`, run `sudo timedatectl set-ntp true`. If the clock stays wrong, allow outgoing UDP on port 123 or name a time server of your network.
+
+Containers use the server's clock, so nothing needs a restart. An install that reaches neither KPMR nor the releases can't notice a wrong clock.
+
+## The updater is gone
+
+**Instance** › **Updates** says that the updater is off or doesn't answer, and new releases no longer install by themselves. Usually `.env` lost a line, such as when it was written anew or restored from an old copy. Without `COMPOSE_PROFILES=updater`, Docker Compose leaves the updater out and says nothing about it.
+
+1. In the install's folder, run `docker compose config --services`. The updater is part of the install when the list has `updater`, `updater-init`, `docker-proxy` and `docker-filter`.
+2. If they are missing, turn the updater on again. The installer adds what `.env` lacks:
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --updater
+```
+
+3. If they are there, run `docker compose ps -a updater docker-proxy docker-filter` and read the log of the one that doesn't run. An updater that stops over a missing `KAESO_UPDATER_TOKEN` or `KAESO_DIR` names it.
+
+By hand instead, put the lines back as [turn on the updater](upgrades.md#turn-on-the-updater) shows.
 
 ## Someone lost their second factor
 

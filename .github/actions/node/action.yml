@@ -55,11 +55,21 @@ runs:
       env:
         PACKAGE: ${{ inputs.playwright }}
       run: echo "version=$(pnpm --filter "$PACKAGE" exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-    - if: inputs.playwright != '' && inputs.cache == 'true'
+    # One cache for each browser, so a job that needs both finds what the others saved.
+    - if: inputs.playwright != '' && inputs.cache == 'true' && contains(inputs.browser, 'chromium')
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ inputs.browser }}
+        path: |
+          ~/.cache/ms-playwright/chromium*
+          ~/.cache/ms-playwright/ffmpeg*
+        key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+    - if: inputs.playwright != '' && inputs.cache == 'true' && contains(inputs.browser, 'webkit')
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: |
+          ~/.cache/ms-playwright/webkit*
+          ~/.cache/ms-playwright/ffmpeg*
+        key: playwright-webkit-${{ runner.os }}-${{ steps.playwright.outputs.version }}
     # The runner image has Chromium's system packages; apt runs only when the browser can't start without it.
     - if: inputs.playwright != ''
       shell: bash

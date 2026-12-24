@@ -1,0 +1,6 @@
+data: {"candidates": [{"content": {"role": "model", "parts": [{"text": "One, two, three, "}]}}], "usageMetadata": {"trafficType": "ON_DEMAND"}, "modelVersion": "gemini-4-neon", "createTime": "2026-12-24T03:00:00.000000Z", "responseId": "AgentPlatformStream1"}
+
+data: {"candidates": [{"content": {"role": "model", "parts": [{"text": "four, five, six, "}]}}], "usageMetadata": {"trafficType": "ON_DEMAND", "cachedContentTokenCount": 900}, "modelVersion": "gemini-4-neon", "createTime": "2026-12-24T03:00:00.000000Z", "responseId": "AgentPlatformStream1"}
+
+data: {"candidates": [{"content": {"role": "model", "parts": [{"text": "seven."}]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 21, "totalTokenCount": 1021, "cachedContentTokenCount": 900, "trafficType": "ON_DEMAND", "promptTokensDetails": [{"modality": "TEXT", "tokenCount": 1000}], "candidatesTokensDetails": [{"modality": "TEXT", "tokenCount": 21}]}, "modelVersion": "gemini-4-neon", "createTime": "2026-12-24T03:00:00.000000Z", "responseId": "AgentPlatformStream1"}
+
