@@ -372,6 +372,7 @@ export const KAESO_APP_FRAME_BODY_VARIANTS = {
       classes: "px-gutter pt-16 pb-48",
       description: "A content page (overviews, charts, sections): the gutter at its sides, 16px under the header, 48px at the end",
     },
+    cards: { classes: "px-gutter pt-4 pb-48", description: "Cards under the header, such as an overview's: as `page`, but the first card starts 4px under it" },
   },
 } as const;
 export const KAESO_APP_FRAME_BODY_DEFAULT_VARIANTS = { padding: "none" } as const;
@@ -408,7 +409,7 @@ const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody
       className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet", KAESO_APP_FRAME_BODY_VARIANTS.padding[padding].classes, className)}
       {...props}
     >
-      <GutterContent padded={padding === "page"}>{children}</GutterContent>
+      <GutterContent padded={padding === "page" || padding === "cards"}>{children}</GutterContent>
     </div>
   );
 });

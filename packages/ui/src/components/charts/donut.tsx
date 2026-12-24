@@ -44,14 +44,20 @@ export function groupSmall(slices: Slice[], min = 0.02, t: UiText = englishText)
   ];
 }
 
-export function shareLabel(value: number, sum: number, t: UiText = englishText, { formatPercent }: Formatters = plainFormatters()): string {
+const whole = (percent: number, share: number, t: UiText, { formatPercent }: Formatters): string => {
+  if (percent === 0 && share > 0) return t("donut.underOnePercent", "<1%");
+  if (percent === 100 && share < 1) return t("donut.overNinetyNinePercent", ">99%");
+  return formatPercent(percent / 100, 0);
+};
+
+export function shareLabel(value: number, sum: number, t: UiText = englishText, f: Formatters = plainFormatters()): string {
   const share = sum ? value / sum : 0;
-  return share > 0 && share < 0.005 ? t("donut.underOnePercent", "<1%") : formatPercent(share, 0);
+  return share > 1 ? f.formatPercent(share, 0) : whole(Math.round(share * 100), share, t, f);
 }
 
-export function wholeShares(values: number[], t: UiText = englishText, { formatPercent }: Formatters = plainFormatters()): string[] {
+export function wholeShares(values: number[], t: UiText = englishText, f: Formatters = plainFormatters()): string[] {
   const sum = values.reduce((a, v) => a + v, 0);
-  if (!sum) return values.map(() => formatPercent(0, 0));
+  if (!sum) return values.map(() => f.formatPercent(0, 0));
   const exact = values.map((v) => (v / sum) * 100);
   const floors = exact.map(Math.floor);
   let left = 100 - floors.reduce((a, v) => a + v, 0);
@@ -61,7 +67,7 @@ export function wholeShares(values: number[], t: UiText = englishText, { formatP
     floors[i] = (floors[i] ?? 0) + 1;
     left--;
   }
-  return floors.map((f, i) => (f === 0 && (values[i] ?? 0) > 0 ? t("donut.underOnePercent", "<1%") : formatPercent(f / 100, 0)));
+  return floors.map((percent, i) => whole(percent, (values[i] ?? 0) / sum, t, f));
 }
 
 function useOtherData(identity: string): boolean {

@@ -113,6 +113,9 @@ export const docs = {
     description:
       "A line or area chart of values over time, such as usage, with a crosshair and tooltip. The point under the pointer, or reached with the arrow keys, shows its values.",
     props: {
+      formatAxis: "Writes the values along the axis, such as 2.5M where `formatValue` writes 2,500,000 in the tooltip and the table.",
+      axis: "Where the values stand: `beside` the plot on its right (the default), or `inside` it on their lines, for a chart as wide as a phone: the plot then takes the whole width, with a date at its end and two or three before it.",
+      view: "Shows the chart or its table as the page says, in place of the chart's own View as table, for a page whose header holds that button.",
       "aria-label": 'The chart\'s accessible name ("Requests by model").',
       empty:
         "Shows the empty state (`emptyText`) in place of the data, over the baseline and the time axis. By default it shows when there are no points; zeros are data and draw a flat line on the baseline.",

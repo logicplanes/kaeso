@@ -4,6 +4,7 @@ import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Delta } from "../stat/delta.js";
+import { Tooltip } from "../tooltip/tooltip.js";
 import type { Change } from "./dashboard.js";
 import { SwapValue, textOf } from "./swap-value.js";
 
@@ -31,9 +32,13 @@ export const MetricTabs = forwardRef<
     "aria-label": string;
     controls?: string | undefined;
     orientation?: "horizontal" | "vertical" | undefined;
+    figures?: boolean | undefined;
     className?: string | undefined;
   }
->(function MetricTabs({ items, value, onValueChange, loading, "aria-label": ariaLabel, controls, orientation = "horizontal", className }, ref) {
+>(function MetricTabs(
+  { items, value, onValueChange, loading, "aria-label": ariaLabel, controls, orientation = "horizontal", figures: withFigures, className },
+  ref,
+) {
   const vertical = orientation === "vertical";
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent, i: number) => {
@@ -48,15 +53,78 @@ export const MetricTabs = forwardRef<
   };
   const root = useRef<HTMLDivElement | null>(null);
   const ind = useIndicator(root, '[aria-selected="true"]', `${value}|${items.length}`);
+  const odd = items.length % 2 === 1;
+  if (withFigures)
+    return (
+      <div
+        ref={ref}
+        role="tablist"
+        aria-label={ariaLabel}
+        aria-orientation="horizontal"
+        className={cn("grid min-w-0 grid-cols-2 gap-4 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none", className)}
+      >
+        {items.map((item, i) => {
+          const selected = item.id === value;
+          const about = loading ? undefined : item.change?.about;
+          return (
+            <Tooltip key={item.id} content={about} shape="multiline" side="bottom" disabled={!about}>
+              <button
+                ref={(el) => {
+                  tabs.current[i] = el;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={controls}
+                tabIndex={selected ? 0 : -1}
+                aria-busy={loading || undefined}
+                onClick={() => onValueChange(item.id)}
+                onKeyDown={(e) => onKey(e, i)}
+                className={cn(
+                  "flex min-w-0 cursor-pointer flex-col items-start rounded-cell-lg px-12 py-8 text-left transition-control focus-ring-inset",
+                  // The last of an odd number has a phone's row to itself: its name at the left, its figure at the right.
+                  odd && i === items.length - 1 && "max-sm:col-span-2 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-12",
+                  selected ? "bg-fill-2" : "hover:bg-fill-1 active:bg-fill-2",
+                )}
+              >
+                <span className="flex h-18 max-w-full min-w-0 items-baseline gap-8 text-small">
+                  <span className={cn("shrink-0 font-medium transition-control", selected ? "text-fg" : "text-fg-secondary")}>{item.label}</span>
+                  {!loading && item.detail && <span className="truncate text-fg-tertiary">{item.detail}</span>}
+                </span>
+                <span className={cn("mt-2 flex h-32 max-w-full min-w-0 items-center overflow-hidden", odd && i === items.length - 1 && "max-sm:mt-0")}>
+                  {loading ? (
+                    <Skeleton shape="line" className="h-20 w-96" />
+                  ) : (
+                    // A change without room beside its figure wraps out of sight; the figure itself is never cut short for it.
+                    <span className="flex h-32 min-w-0 flex-wrap items-baseline gap-8">
+                      <SwapValue text={textOf(item.value)} className={cn("truncate text-title font-medium text-fg sm:text-metric", figures(item.value))}>
+                        {item.value}
+                      </SwapValue>
+                      {item.change && <Delta value={item.change.value} unit={item.change.unit} better={item.change.better ?? "up"} />}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </Tooltip>
+          );
+        })}
+      </div>
+    );
   if (!vertical) {
     const chosen = items.find((item) => item.id === value);
     return (
-      <div ref={ref} className={cn("@container relative col-span-full -mb-1 flex min-w-0 flex-col bg-raised px-20 pt-16 pb-4", className)}>
+      <div
+        ref={ref}
+        className={cn(
+          "@container relative col-span-full -mb-1 flex min-w-0 flex-col bg-raised px-20 pt-16 pb-4 max-sm:-mb-20 max-sm:bg-transparent max-sm:p-0",
+          className,
+        )}
+      >
         <div
           role="tablist"
           aria-label={ariaLabel}
           aria-orientation="horizontal"
-          className="-mx-12 flex min-w-0 gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain tap-room scrollbar-none"
+          className="-mx-12 flex min-w-0 gap-2 max-sm:mx-0 overflow-x-auto overflow-y-hidden overscroll-x-contain tap-room scrollbar-none"
         >
           {items.map((item, i) => {
             const selected = item.id === value;
