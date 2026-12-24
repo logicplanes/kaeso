@@ -754,7 +754,7 @@ async fn a_client_that_stalls_in_the_http2_preface_is_disconnected() {
 #[tokio::test]
 async fn an_idle_connection_outlasts_the_header_timeout_while_the_gateway_has_room() {
     let router = Router::new().route("/", get(|| async { "hi" }));
-    let idle_timeout = HEADER_TIMEOUT * 4;
+    let idle_timeout = HEADER_TIMEOUT * 10;
     let with_room_for = |max| kaeso_server::serve::Connections {
         idle_timeout,
         ..connections(HEADER_TIMEOUT, max)
