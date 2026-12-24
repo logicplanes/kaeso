@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Empty } from "../empty/empty.js";
@@ -136,6 +136,8 @@ export const RankList = forwardRef<
     );
   const max = Math.max(...items.map((i) => i.share ?? 0), 0);
   const changes = items.some((i) => i.change !== undefined);
+  // A column as wide as its longest text, up to the width it has on a larger screen: on a phone the rest is the names' room.
+  const snug = (most: number, column: "secondary" | "value") => `min(${most}px, ${Math.max(...items.map((i) => textOf(i[column]).length)) || most}ch)`;
   const shown = (
     <ol
       ref={(el) => {
@@ -145,18 +147,27 @@ export const RankList = forwardRef<
       }}
       aria-label={ariaLabel}
       className={cn("flex flex-col gap-2", className)}
+      style={{ "--k-rank-note": snug(56, "secondary"), "--k-rank-value": snug(64, "value") } as CSSProperties}
     >
       {items.map((item) => {
         const body = (
           <>
             {item.share !== undefined && max > 0 && (
-              <span aria-hidden className="absolute inset-0 overflow-hidden rounded-cell">
-                <span className="width-motion block h-full rounded-cell bg-fill-2" style={{ width: `${Math.max(1, (item.share / max) * 100)}%` }} />
+              <span aria-hidden className="absolute inset-0 -z-1 overflow-hidden rounded-cell">
+                <span
+                  className="width-motion block h-full rounded-cell bg-fill-2"
+                  style={{ width: `${item.share > 0 ? Math.max(1, (item.share / max) * 100) : 0}%` }}
+                />
               </span>
             )}
             <span className="relative flex min-w-0 flex-1 items-center gap-8 text-body text-fg">{item.label}</span>
             {item.secondary !== undefined && (
-              <span className={cn("relative min-w-56 shrink-0 text-right text-small text-fg-tertiary tabular", changes && "max-sm:hidden")}>
+              <span
+                className={cn(
+                  "relative min-w-56 shrink-0 text-right text-small text-fg-tertiary tabular max-sm:min-w-(--k-rank-note)",
+                  changes && "max-sm:hidden",
+                )}
+              >
                 {item.secondary}
               </span>
             )}
@@ -166,13 +177,17 @@ export const RankList = forwardRef<
               </span>
             )}
             {item.value !== undefined && (
-              <SwapValue text={textOf(item.value)} className="relative min-w-64 shrink-0 justify-end text-right text-body font-medium text-fg tabular">
+              <SwapValue
+                text={textOf(item.value)}
+                className="relative min-w-64 shrink-0 justify-end text-right text-body font-medium text-fg tabular max-sm:min-w-(--k-rank-value)"
+              >
                 {item.value}
               </SwapValue>
             )}
           </>
         );
-        const row = cn("relative flex h-36 w-full min-w-0 items-center gap-12 rounded-cell px-12", onOpen && "coarse:h-44");
+        // The plate lies under the row's own outline, or a full one hides the ring of the row the keyboard is on.
+        const row = cn("relative isolate flex h-36 w-full min-w-0 items-center gap-12 rounded-cell px-12 max-sm:gap-8", onOpen && "coarse:h-44");
         return (
           <li key={item.id} data-id={item.id} className={cn(arrived.current.has(item.id) && "value-swap-in")}>
             {onOpen && item.opens !== false ? (

@@ -7,7 +7,7 @@ import { errorKindLabel } from "~/format/labels";
 import { dayFormat, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
-import { DayContext, hourLabel, logsRange, MetricChart, rank, useOpenRow } from "./parts";
+import { DayContext, formatShare, hourLabel, logsRange, MetricChart, rank, useOpenRow } from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
 import { cacheHit, METRICS, metricTotal, PREVIOUS } from "./metrics";
@@ -30,8 +30,12 @@ function FailedCell({ o }: { o: Overview }) {
       {...(o.project && o.showErrors ? { href: `${projectPath(o.org, o.project)}/logs?failed=true&${logsRange(o)}` } : {})}
     >
       <Readout
-        value={formatNumber(o.now.errors)}
-        detail={t("kaeso.overview.ofRequests", "{rate} of requests", { rate: formatPercent(o.now.requests ? o.now.errors / o.now.requests : 0) })}
+        {...(o.lost
+          ? { value: "—" }
+          : {
+              value: formatNumber(o.now.errors),
+              detail: t("kaeso.overview.ofRequests", "{rate} of requests", { rate: formatPercent(o.now.requests ? o.now.errors / o.now.requests : 0) }),
+            })}
         loading={o.loading}
       />
       <CellInset grow>
@@ -70,7 +74,7 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
     .map(([kind, n]) => ({
       id: kind,
       label: <span className="min-w-0 truncate">{kind ? errorKindLabel(kind) : t("kaeso.overview.otherFailures", "Other failures")}</span>,
-      secondary: formatPercent(n / total, 0),
+      secondary: formatShare(n / total),
       value: formatNumber(n),
       share: n / total,
     }));
@@ -172,7 +176,7 @@ function CostCell({ o }: { o: Overview }) {
   const cost = metricTotal("cost", o.rows);
   return (
     <DashboardCell className="col-span-full" title={METRICS.cost.label()}>
-      <Readout value={METRICS.cost.format(cost, o.money)} loading={o.loading} />
+      <Readout value={o.lost ? "—" : METRICS.cost.format(cost, o.money)} loading={o.loading} />
       <CellInset grow>
         {o.prevRows && (!o.context || o.step) && (
           <div className="mt-8">
@@ -203,7 +207,7 @@ function CacheCell({ o }: { o: Overview }) {
     <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.overview.cacheHit", "Cache hit")}>
       <Readout
         value={hit === null ? "—" : formatPercent(hit, 0)}
-        detail={t("kaeso.overview.cacheRead", "{tokens} input tokens from cache", { tokens: formatTokens(read) })}
+        {...(o.lost ? {} : { detail: t("kaeso.overview.cacheRead", "{tokens} input tokens from cache", { tokens: formatTokens(read) }) })}
         loading={o.loading}
       />
       <CellInset grow>
@@ -228,28 +232,34 @@ function TokenCell({ o }: { o: Overview }) {
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.overview.tokenMix", "Tokens per request")}>
       <Readout
-        value={formatTokens(Math.round(o.now.tokens / n))}
-        detail={t("kaeso.overview.inOut", "{input} in, {output} out", {
-          input: formatTokens(Math.round(input / n)),
-          output: formatTokens(Math.round(sum((r) => r.output_tokens) / n)),
-        })}
+        {...(o.lost
+          ? { value: "—" }
+          : {
+              value: formatTokens(Math.round(o.now.tokens / n)),
+              detail: t("kaeso.overview.inOut", "{input} in, {output} out", {
+                input: formatTokens(Math.round(input / n)),
+                output: formatTokens(Math.round(sum((r) => r.output_tokens) / n)),
+              }),
+            })}
         loading={o.loading}
       />
-      <CellInset>
-        <div className="flex flex-col">
-          <div className="mt-20">
-            <UsageBreakdown
-              tokens={{
-                input: sum((r) => r.input_tokens),
-                cacheRead: sum((r) => r.cache_read_tokens),
-                cacheWrite: sum((r) => r.cache_write_tokens),
-                output: sum((r) => r.output_tokens - r.reasoning_tokens),
-                reasoning: sum((r) => r.reasoning_tokens),
-              }}
-            />
+      {!o.lost && (
+        <CellInset>
+          <div className="flex flex-col">
+            <div className="mt-20">
+              <UsageBreakdown
+                tokens={{
+                  input: sum((r) => r.input_tokens),
+                  cacheRead: sum((r) => r.cache_read_tokens),
+                  cacheWrite: sum((r) => r.cache_write_tokens),
+                  output: sum((r) => r.output_tokens - r.reasoning_tokens),
+                  reasoning: sum((r) => r.reasoning_tokens),
+                }}
+              />
+            </div>
           </div>
-        </div>
-      </CellInset>
+        </CellInset>
+      )}
     </DashboardCell>
   );
 }

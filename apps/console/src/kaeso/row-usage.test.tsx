@@ -174,4 +174,15 @@ describe("what a key or a model did", () => {
     expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
     expect(screen.queryByText(/in 30 days/)).not.toBeInTheDocument();
   });
+
+  it("keeps the other columns under their headings with dashes when usage can't load in a wide window", async () => {
+    windowOf(1440);
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", USAGE, apiError(400, "invalid_request", "No usage."));
+    await renderApp(projectPath("keys"));
+    const row = await screen.findByRole("gridcell", { name: /checkout-web/ });
+    await waitFor(() => expect(row).toHaveTextContent("Ada Okafor——"));
+    expect(row).not.toHaveTextContent("$0.00");
+  });
 });
