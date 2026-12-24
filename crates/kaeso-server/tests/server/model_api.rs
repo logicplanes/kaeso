@@ -1144,15 +1144,15 @@ async fn a_provider_response_beyond_the_limit_fails_in_the_apps_format() {
 }
 
 // What Kaeso counts for a Messages request no usage came for: its words, not its bytes.
+#[allow(clippy::unwrap_used)]
 fn sent_tokens(body: &[u8]) -> u64 {
-    let Ok(request) = kaeso_codecs::dispatch::decode_request(
+    let request = kaeso_codecs::dispatch::decode_request(
         kaeso_kpp::DialectId::AnthropicMessages,
         kaeso_kpp::RequestKind::Generate,
         body,
         &kaeso_codecs::HeaderList::new(),
-    ) else {
-        panic!("the provider got a Messages request");
-    };
+    )
+    .unwrap();
     let tokens = kaeso_core::estimate::sent_tokens(&request, body.len() as u64);
     assert!(tokens < kaeso_core::estimate::tokens_of_bytes(body.len() as u64));
     tokens
