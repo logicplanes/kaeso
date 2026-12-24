@@ -23,7 +23,7 @@ fn error(name: &str) -> String {
 }
 
 async fn env() -> Env {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(Some(std::sync::Arc::default()), None).await;
     let org = &env.owner.org_id;
     let r = env
         .app
