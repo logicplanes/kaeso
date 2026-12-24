@@ -4,6 +4,7 @@ import { AlertDialog, Button, Code, CopyButton, Dialog, DialogScope, SecretRevea
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { ScimStatus } from "~/api/generated/types";
+import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { useShownOnce } from "~/kaeso/shown-once";
@@ -127,7 +128,7 @@ function TokenDialog({ token, onClose }: { token: string | null; onClose: () => 
         description={t("org.scim.createdHint", "Copy it into your identity provider; a replaced token works 24 more hours.")}
         footer={<Button onClick={once.done}>{common.finish()}</Button>}
       >
-        {token && <SecretReveal secret={token} snippets={false} baseUrl={window.location.origin} onCopied={once.onCopied} />}
+        {token && <SecretReveal secret={token} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />}
       </Dialog>
       {once.confirm}
     </>

@@ -28,6 +28,7 @@ services:
 | `KAESO_CLICKHOUSE_URL` | nein | Die URL Ihres eigenen ClickHouse, oder leer, um Anfrageprotokolle auszuschalten ([festlegen, wie Anfrageprotokolle gespeichert werden](installation.md#festlegen-wie-anfrageprotokolle-gespeichert-werden)). |
 | `VALKEY_PASSWORD` | ja | Das Passwort, das Valkey von jeder Verbindung verlangt. |
 | `KAESO_PUBLIC_URL` | nein | Die öffentliche URL, wenn sie nicht `https://` und die Domain ist, etwa hinter Ihrem eigenen Proxy. |
+| `KAESO_API_URL`, `KAESO_PUBLIC_URL_SERVES_API` | nein | Die Adresse der Modell-API, wenn sie einen eigenen Hostnamen hat, und `false`, um sie nur dort bereitzustellen ([eigener Hostname](domains-and-tls.md#eigener-hostname-für-die-modell-api)). |
 | `KAESO_SMTP_HOST`, `KAESO_SMTP_PORT`, `KAESO_SMTP_TLS`, `KAESO_SMTP_USER`, `KAESO_SMTP_PASSWORD`, `KAESO_SMTP_FROM` | `KAESO_SMTP_HOST`, sofern E-Mails nicht nur protokolliert werden | Wie das Gateway E-Mails sendet ([E-Mail](#e-mail)). |
 | `KAESO_MAIL_TRANSPORT` | nein | `log`, um E-Mails nur zu protokollieren statt sie zu senden. |
 | `KAESO_UPDATER_TOKEN`, `COMPOSE_PROFILES` | nein | Das Token, das Gateway und Updater teilen, und `updater`, um den Updater zu starten ([Der Updater](upgrades.md#der-updater)). |
@@ -101,6 +102,18 @@ Adresse der Prometheus-Metriken. Nie öffentlich weiterleiten. Das Gateway-Image
 `public_url` · Text · erforderlich
 
 Die Adresse, die Personen und Apps verwenden, etwa `https://kaeso.example.com`, ohne Pfad. Sie muss `https` sein, außer `http` auf einer Loopback-Adresse für die Entwicklung.
+
+#### `KAESO_API_URL`
+
+`api_url` · Text
+
+Die Adresse, die Apps für die Modell-API verwenden, wenn sie einen eigenen Hostnamen hat, etwa `https://llm.example.com`; dieser Hostname beantwortet dann nur `/v1`, `/v1beta` und `/v2`. Es gelten die Regeln von `KAESO_PUBLIC_URL`, und der Hostname muss ein anderer sein: Ein anderer Port genügt nicht. Die öffentliche URL selbst gilt als nicht gesetzt ([eigener Hostname](domains-and-tls.md#eigener-hostname-für-die-modell-api)).
+
+#### `KAESO_PUBLIC_URL_SERVES_API`
+
+`public_url_serves_api` · Bool · Standard `true`
+
+Ob die öffentliche URL die Modell-API neben `KAESO_API_URL` weiter beantwortet. Ausgeschaltet bekommen Anfragen dort den Status 421 mit der richtigen Adresse, im Format der API, die sie aufrufen. Ohne `KAESO_API_URL` startet das Gateway damit nicht.
 
 #### `KAESO_TRUSTED_PROXIES`
 
@@ -539,6 +552,7 @@ Die API-Adresse jedes Anbieters, als Text. Ändern Sie eine, um die Anfragen die
 | Baidu Qianfan | `KAESO_PROVIDERS_QIANFAN_BASE_URL` | `https://qianfan.baidubce.com/v2` |
 | AssemblyAI | `KAESO_PROVIDERS_ASSEMBLYAI_BASE_URL` | `https://sync.assemblyai.com` |
 | DigitalOcean | `KAESO_PROVIDERS_DIGITALOCEAN_BASE_URL` | `https://inference.do-ai.run` |
+| Hetzner | `KAESO_PROVIDERS_HETZNER_BASE_URL` | `https://inference.hetzner.com` |
 
 Die Basis-URL von Azure wirkt anders: `KAESO_PROVIDERS_AZURE_BASE_URL` legt fest, wohin Kaeso jede Azure-Anfrage statt an den Ressourcen-Endpunkt des Schlüssels schickt, etwa an ein API-Gateway vor Azure. Solange der Standard gilt, ignoriert Kaeso sie.
 

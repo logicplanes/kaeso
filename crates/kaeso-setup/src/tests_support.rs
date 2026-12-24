@@ -8,9 +8,19 @@ pub(crate) fn temp_home() -> PathBuf {
     dir
 }
 
+// The instance's model API has a hostname of its own.
+pub(crate) fn moved_target() -> Target {
+    Target {
+        origin: "https://llm.example.com".into(),
+        other_origins: vec!["https://kaeso.example.com".into()],
+        ..target()
+    }
+}
+
 pub(crate) fn target() -> Target {
     Target {
         origin: "https://kaeso.example.com".into(),
+        other_origins: Vec::new(),
         key_command: [
             "kaeso",
             "setup",

@@ -15,6 +15,7 @@ import {
   Select,
   StepDialog,
   icons,
+  type CodeTab,
   type StepDialogResult,
 } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
@@ -25,6 +26,7 @@ import { projectKeyProvisionsKey } from "~/api/queries/key-provisions";
 import { modelAccessQuery, projectMembersQuery, serviceAccountsQuery, type Principal } from "~/api/queries/members";
 import { orgQuery } from "~/api/queries/orgs";
 import { projectQuery } from "~/api/queries/projects";
+import { instanceOrigin, useModelApiOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useProjectMember, useSession } from "~/auth/session";
 import { catalogueModelOption, keepChosen } from "./model-options";
@@ -378,6 +380,12 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
   );
 }
 
+// A key without inference can't call the model API, only the Platform API, which stays at the install's own address.
+function platformSnippets(org: string, project: string, secret: string): CodeTab[] {
+  const url = `${instanceOrigin()}/platform/v1/orgs/${org}/projects/${project}`;
+  return [{ label: "curl", lang: "bash", code: `curl ${url} \\\n  -H "Authorization: Bearer ${secret}"` }];
+}
+
 export function useKeyReveal(
   org: string,
   project: string,
@@ -389,6 +397,7 @@ export function useKeyReveal(
     title: t("kaeso.createKey.copied", "Did you copy the key?"),
     description: t("kaeso.createKey.copiedHint", "It can't be shown again; without it, you'll need a new key."),
   });
+  const modelApi = useModelApiOrigin();
   const catalogue = useQuery(catalogueQuery(org, project));
   const models = created?.models ?? [];
   const model = catalogue.data?.find((m) => !models.length || models.includes(m.id))?.model_id;
@@ -402,8 +411,9 @@ export function useKeyReveal(
           <SecretReveal
             secret={created.key.secret}
             name={created.key.name}
-            baseUrl={window.location.origin}
+            baseUrl={modelApi}
             {...(model ? { model } : {})}
+            {...(created.key.access === "platform" ? { snippets: platformSnippets(org, project, created.key.secret) } : {})}
             onCopied={once.onCopied}
           />
         ),

@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 import subprocess
@@ -214,19 +215,21 @@ def test_robots_txt_allows_exactly_what_the_console_serves_without_noindex():
     assert ROBOTS_META in vite, "the console's build writes the template these tests serve"
 
 
-def front_door(domain: str, image: str, site: Path) -> None:
+def front_door(domain: str, image: str, site: Path, public_url: str = "", api_url: str = "") -> subprocess.CompletedProcess:
     compose = yaml.safe_load((ROOT / "deploy" / "compose.yaml").read_text())
     site.mkdir()
     site.chmod(0o755)
     (site / "Caddyfile").write_text(compose["configs"]["caddyfile"]["content"].replace("$$", "$"))
     (site / "Caddyfile").chmod(0o644)
     script = compose["services"]["caddy-init"]["command"][2].replace("$$", "$")
-    script = script.replace("exec chown -R 65532:65532 /data /config", "chmod 644 /site/tls.caddy")
-    subprocess.run(
+    script = script.replace("exec chown -R 65532:65532 /data /config", "chmod 644 /site/tls.caddy /site/api.caddy")
+    return subprocess.run(
         ["docker", "run", "--rm", "--user", "0:0", "--network", "none", "-e", f"KAESO_DOMAIN={domain}"]
+        + ["-e", f"KAESO_PUBLIC_URL={public_url}", "-e", f"KAESO_API_URL={api_url}"]
         + ["-v", f"{site}:/site", "--entrypoint", "sh", image, "-c", script],
-        check=True,
+        check=not api_url,
         capture_output=True,
+        text=True,
     )
 
 
@@ -244,6 +247,80 @@ def test_caddy_takes_the_front_doors_tls_settings_for_every_kind_of_domain(image
         timeout=120,
     )
     assert checked.returncode == 0, checked.stderr[-2000:]
+
+
+def adapted(site: Path, image: str, domain: str) -> dict:
+    out = subprocess.run(
+        ["docker", "run", "--rm", "-e", f"KAESO_DOMAIN={domain}", "-v", f"{site}:/etc/caddy:ro"]
+        + ["--entrypoint", "caddy", image, "adapt", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return json.loads(out)
+
+
+def sites(caddy: dict) -> dict[str, str]:
+    """Each hostname Caddy has a site for, with the port that serves it."""
+    servers = caddy["apps"]["http"]["servers"].values()
+    routes = [(host, s["listen"][0], r) for s in servers for r in s["routes"] for m in r.get("match", [{}]) for host in m.get("host", ["any"])]
+    return {host: listen for host, listen, _ in routes if "127.0.0.1" not in listen}
+
+
+@pytest.mark.parametrize(
+    ("domain", "public_url", "api_url", "added"),
+    [
+        ("kaeso.example.com", "", "https://LLM.example.com/", {"llm.example.com": ":443"}),
+        (":80", "https://kaeso.example.com", "https://llm.example.com", {"llm.example.com": ":80", "llm.example.com.": ":80"}),
+        ("localhost", "https://localhost:8443", "https://api.localhost:8443", {"api.localhost": ":443"}),
+        ("kaeso.example.com", "", "https://Kaeso.example.com", {}),
+        (":80", "https://kaeso.example.com", "https://kaeso.example.com", {}),
+        ("kaeso.example.com", "", "", {}),
+    ],
+)
+def test_the_model_apis_own_hostname_is_a_site_beside_the_domains(image, tmp_path, domain, public_url, api_url, added):
+    made = front_door(domain, image, tmp_path / "site", public_url, api_url)
+    assert made.returncode == 0, made.stderr
+    served = sites(adapted(tmp_path / "site", image, domain))
+    own = "any" if domain == ":80" else domain
+    assert served == {own: ":80" if domain == ":80" else ":443", **added}
+
+
+@pytest.mark.parametrize(
+    ("domain", "api_url", "said"),
+    [
+        ("kaeso.example.com, llm.example.com", "https://llm.example.com", "Take llm.example.com out of KAESO_DOMAIN"),
+        ("kaeso.example.com", "https://llm.example.com/v1", "KAESO_API_URL must be an address such as https://llm.example.com"),
+    ],
+)
+def test_the_front_door_never_shares_the_model_apis_hostname_with_the_console(image, tmp_path, domain, api_url, said):
+    made = front_door(domain, image, tmp_path / "site", "https://kaeso.example.com", api_url)
+    assert made.returncode == 1
+    assert said in made.stderr
+    assert (tmp_path / "site" / "api.caddy").read_text() == ""
+
+
+@pytest.mark.parametrize(
+    ("public_url", "api_url", "added"),
+    [
+        ("https://kaeso.example.com", "https://LLM.example.com/", {"llm.example.com", "llm.example.com."}),
+        ("https://kaeso.example.com", "https://Kaeso.example.com", set()),
+        ("", "", set()),
+    ],
+)
+def test_the_platform_edge_gives_the_model_apis_own_hostname_a_site_without_the_console(image, public_url, api_url, added):
+    script = (ROOT / "deploy" / "console" / "edge.sh").read_text().replace("exec caddy run", "exec caddy adapt")
+    out = subprocess.run(
+        ["docker", "run", "--rm", "-e", "KAESO_GATEWAY_UPSTREAM=gateway:8080", "-e", "KAESO_CONSOLE_UPSTREAM=console:3000"]
+        + ["-e", f"KAESO_PUBLIC_URL={public_url}", "-e", f"KAESO_API_URL={api_url}", "--entrypoint", "sh", image, "-c", script],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    [server] = json.loads(out)["apps"]["http"]["servers"].values()
+    own = {host: json.dumps(r) for r in server["routes"] for m in r.get("match", []) for host in m.get("host", [])}
+    assert own.keys() == added
+    assert all("gateway:8080" in route and "console:3000" not in route for route in own.values())
 
 
 def test_the_front_door_settles_on_a_post_quantum_key_exchange_and_still_takes_classical_clients(image, tmp_path):

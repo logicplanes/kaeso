@@ -122,6 +122,7 @@ impl Isolated {
                         mail: Some(kaeso_mail::Transport::Memory(mail.clone())),
                         dns: Some(Arc::new(dns.clone())),
                         accounts: accounts.clone(),
+                        kpmr: Some(crate::common::kpmr::snapshot()),
                         ..kaeso_server::serve::Overrides::default()
                     },
                 )

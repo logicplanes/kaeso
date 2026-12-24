@@ -28,6 +28,7 @@ Apply a change with `docker compose up -d --wait`. A gateway setting written onl
 | `KAESO_CLICKHOUSE_URL` | no | Your own ClickHouse's URL, or empty to turn request logs off ([choose how to keep request logs](installation.md#choose-how-to-keep-request-logs)). |
 | `VALKEY_PASSWORD` | yes | The password Valkey requires on every connection. |
 | `KAESO_PUBLIC_URL` | no | The public URL, when it isn't `https://` and the domain, such as behind your own proxy. |
+| `KAESO_API_URL`, `KAESO_PUBLIC_URL_SERVES_API` | no | The model API's address when it has a hostname of its own, and `false` to serve it only there ([separate hostname](domains-and-tls.md#separate-hostname-for-the-model-api)). |
 | `KAESO_SMTP_HOST`, `KAESO_SMTP_PORT`, `KAESO_SMTP_TLS`, `KAESO_SMTP_USER`, `KAESO_SMTP_PASSWORD`, `KAESO_SMTP_FROM` | `KAESO_SMTP_HOST`, unless emails are only logged | How the gateway sends email ([email](#email)). |
 | `KAESO_MAIL_TRANSPORT` | no | `log` to only log emails instead of sending them. |
 | `KAESO_UPDATER_TOKEN`, `COMPOSE_PROFILES` | no | The token the gateway and the updater share, and `updater` to start the updater ([the updater](upgrades.md#the-updater)). |
@@ -101,6 +102,18 @@ Address of the Prometheus metrics. Never route it publicly. The gateway image se
 `public_url` · text · required
 
 The address people and apps use, such as `https://kaeso.example.com`, without a path. It must be `https`, except `http` on a loopback address for development.
+
+#### `KAESO_API_URL`
+
+`api_url` · text
+
+The address apps use for the model API when it has a hostname of its own, such as `https://llm.example.com`; that hostname then serves only `/v1`, `/v1beta` and `/v2`. The rules are those of `KAESO_PUBLIC_URL`, and the hostname must be another one: a different port isn't enough. The public URL itself counts as unset ([separate hostname](domains-and-tls.md#separate-hostname-for-the-model-api)).
+
+#### `KAESO_PUBLIC_URL_SERVES_API`
+
+`public_url_serves_api` · bool · default `true`
+
+Whether the public URL keeps serving the model API beside `KAESO_API_URL`. Off, requests there get status 421 with the address to use, in the format of the API they call. Without a `KAESO_API_URL`, the gateway doesn't start with it off.
 
 #### `KAESO_TRUSTED_PROXIES`
 
@@ -539,6 +552,7 @@ Each provider's API address, as text. Change one to send that provider's request
 | Baidu Qianfan | `KAESO_PROVIDERS_QIANFAN_BASE_URL` | `https://qianfan.baidubce.com/v2` |
 | AssemblyAI | `KAESO_PROVIDERS_ASSEMBLYAI_BASE_URL` | `https://sync.assemblyai.com` |
 | DigitalOcean | `KAESO_PROVIDERS_DIGITALOCEAN_BASE_URL` | `https://inference.do-ai.run` |
+| Hetzner | `KAESO_PROVIDERS_HETZNER_BASE_URL` | `https://inference.hetzner.com` |
 
 Azure's base URL works differently: `KAESO_PROVIDERS_AZURE_BASE_URL` is where Kaeso sends every Azure request instead of each key's resource endpoint, such as an API gateway in front of Azure. While it is the default, Kaeso ignores it.
 

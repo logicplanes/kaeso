@@ -3096,6 +3096,7 @@ dependencies = [
 name = "kaeso-core"
 version = "0.10.7"
 dependencies = [
+ "aho-corasick",
  "base64 0.23.1",
  "bytes",
  "ed25519-dalek",
@@ -3420,6 +3421,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sigstore",
+ "snap",
  "subtle",
  "thiserror 2.0.21",
  "time",
@@ -6004,6 +6006,12 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "snap"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "199905e6153d6405f9728fe44daace35f8f837bbf830bb6e85fbd5828709a886"
 
 [[package]]
 name = "socket2"

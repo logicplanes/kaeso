@@ -54,8 +54,41 @@ pub fn signatures(body: &[u8]) -> String {
     )
 }
 
+// The built-in snapshot with every model still served: a test that uses one must not start
+// failing on the day its provider shuts it down, nor with the KPMR refresh that says so. A test
+// about retiring sets its own status and days.
 pub fn built_in() -> Value {
-    serde_json::from_str(kaeso_core::kpmr::EMBEDDED).unwrap()
+    let mut doc: Value = serde_json::from_str(kaeso_core::kpmr::EMBEDDED).unwrap();
+    let providers = doc["providers"].as_object_mut().unwrap();
+    for provider in providers.values_mut() {
+        for model in provider["models"].as_object_mut().unwrap().values_mut() {
+            if model["status"] == "retired" {
+                model["status"] = Value::from("deprecated");
+            }
+            if model["lifecycle"].is_object() {
+                model["lifecycle"]["shutdown_on"] = Value::Null;
+            }
+        }
+    }
+    doc
+}
+
+pub fn snapshot() -> Arc<kaeso_core::kpmr::Catalogue> {
+    static SNAPSHOT: LazyLock<Arc<kaeso_core::kpmr::Catalogue>> = LazyLock::new(|| {
+        let mut snapshot = kaeso_core::kpmr::embedded().unwrap();
+        for provider in snapshot.providers.values_mut() {
+            for model in provider.models.values_mut() {
+                if model.status.as_deref() == Some("retired") {
+                    model.status = Some("deprecated".to_owned());
+                }
+                if let Some(lifecycle) = &mut model.lifecycle {
+                    lifecycle.shutdown_on = None;
+                }
+            }
+        }
+        Arc::new(snapshot)
+    });
+    Arc::clone(&SNAPSHOT)
 }
 
 pub fn model<'a>(doc: &'a mut Value, provider: &str, model: &str) -> &'a mut Value {

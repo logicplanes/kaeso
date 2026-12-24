@@ -1,5 +1,8 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
+use aho_corasick::{AhoCorasick, AhoCorasickKind};
 use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +13,9 @@ pub const MAX_PATTERN: usize = 500;
 /// How large a compiled custom pattern may grow; the `regex` crate matches in linear time, and
 /// this keeps a pattern's program small.
 const PATTERN_SIZE_LIMIT: usize = 1 << 20;
+/// The most different values one request's rules keep, to mask them or for its log: more than a
+/// conversation holds, and few enough that a request can't fill the gateway's memory with them.
+pub const MAX_VALUES: usize = 250_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -506,7 +512,7 @@ impl Scanner {
             next: HashMap::new(),
             found: BTreeMap::new(),
             blocked: None,
-            masked: Vec::new(),
+            too_many: false,
             logged: Vec::new(),
             tokens: BTreeMap::new(),
             ambiguous: BTreeSet::new(),
@@ -522,17 +528,25 @@ pub struct Found {
     pub detector: String,
 }
 
+#[derive(Debug)]
+struct Known {
+    placeholder: String,
+    masked: bool,
+}
+
 /// One request's scan: the same value keeps its placeholder throughout.
 #[derive(Debug)]
 pub struct Masker<'s> {
     scanner: &'s Scanner,
-    values: HashMap<String, String>,
+    values: HashMap<String, Known>,
     next: HashMap<String, u32>,
     /// What each kind found, by kind, such as `api_key` or `email`.
     pub found: BTreeMap<String, Found>,
     /// The kind of the first value a blocking rule found.
     pub blocked: Option<String>,
-    masked: Vec<(String, String)>,
+    /// The request holds more than [`MAX_VALUES`] different values: the rest are neither masked
+    /// nor kept for the log, so it must not be sent or logged.
+    pub too_many: bool,
     logged: Vec<(String, String)>,
     // Each JSON number or literal a masked value lay in, as the string it became and the
     // token it was; and the strings that were also a whole JSON string, so can't go back bare.
@@ -541,21 +555,29 @@ pub struct Masker<'s> {
 }
 
 impl Masker<'_> {
-    fn placeholder(&mut self, finder: &Finder, value: &str) -> String {
-        if let Some(p) = self.values.get(value) {
-            return p.clone();
+    // The value's placeholder, the same one each time. A reply gets back only the values that
+    // are `masked`, those the request was sent without.
+    fn note(&mut self, finder: &Finder, value: &str, masked: bool) -> Option<String> {
+        if !self.values.contains_key(value) {
+            if self.values.len() >= MAX_VALUES {
+                self.too_many = true;
+                return None;
+            }
+            let n = self.next.entry(finder.kind.clone()).or_insert(0);
+            *n += 1;
+            let placeholder = format!("[{}_{}]", finder.label, n);
+            self.logged.push((value.to_owned(), placeholder.clone()));
+            self.values.insert(
+                value.to_owned(),
+                Known {
+                    placeholder,
+                    masked: false,
+                },
+            );
         }
-        let n = self.next.entry(finder.kind.clone()).or_insert(0);
-        *n += 1;
-        let p = format!("[{}_{}]", finder.label, n);
-        self.values.insert(value.to_owned(), p.clone());
-        p
-    }
-
-    fn remember(list: &mut Vec<(String, String)>, value: &str, placeholder: &str) {
-        if !list.iter().any(|(v, _)| v == value) {
-            list.push((value.to_owned(), placeholder.to_owned()));
-        }
+        let known = self.values.get_mut(value)?;
+        known.masked |= masked;
+        Some(known.placeholder.clone())
     }
 
     /// Scans a text; returns it with masked values replaced, or `None` when nothing changes.
@@ -593,23 +615,21 @@ impl Masker<'_> {
                 RuleAction::Block => {
                     self.blocked.get_or_insert_with(|| finder.kind.clone());
                     if self.scanner.mask_log {
-                        let p = self.placeholder(finder, value);
-                        Self::remember(&mut self.logged, value, &p);
+                        self.note(finder, value, false);
                     }
                 }
                 RuleAction::Flag if self.scanner.mask_log => {
-                    let p = self.placeholder(finder, value);
-                    Self::remember(&mut self.logged, value, &p);
+                    self.note(finder, value, false);
                 }
                 RuleAction::Flag => {}
                 RuleAction::Mask => {
-                    let p = self.placeholder(finder, value);
-                    Self::remember(&mut self.masked, value, &p);
-                    Self::remember(&mut self.logged, value, &p);
+                    let Some(p) = self.note(finder, value, true) else {
+                        continue;
+                    };
                     spots.push(Spot {
                         start: h.start,
                         end: h.end,
-                        with: p,
+                        with: p.into(),
                     });
                 }
             }
@@ -639,17 +659,28 @@ impl Masker<'_> {
         &self.logged
     }
 
+    pub fn into_logged(self) -> Vec<(String, String)> {
+        self.logged
+    }
+
     /// What puts the masked values back into a reply, when the rules ask for it.
     pub fn restorer(&self) -> Option<Restorer> {
-        (self.scanner.restore && !self.masked.is_empty()).then(|| {
-            let tokens = self
-                .tokens
-                .iter()
-                .filter(|(masked, _)| !self.ambiguous.contains(*masked))
-                .map(|(m, o)| (m.clone(), o.clone()))
-                .collect();
-            Restorer::new(&self.masked, tokens)
-        })
+        if !self.scanner.restore {
+            return None;
+        }
+        let values: HashMap<String, String> = self
+            .values
+            .iter()
+            .filter(|(_, known)| known.masked)
+            .map(|(value, known)| (known.placeholder.clone(), value.clone()))
+            .collect();
+        let tokens = self
+            .tokens
+            .iter()
+            .filter(|(masked, _)| !self.ambiguous.contains(*masked))
+            .map(|(m, o)| (m.clone(), o.clone()))
+            .collect();
+        (!values.is_empty()).then(|| Restorer::new(values, tokens))
     }
 }
 
@@ -682,10 +713,24 @@ impl<'t> Quoted<'t> {
     }
 }
 
-struct Spot {
+// `from` must lie outside strings.
+fn next_string(bytes: &[u8], from: usize) -> Option<(usize, usize)> {
+    let quote = |b: &u8| *b == b'"';
+    let open = from + bytes.get(from..)?.iter().position(quote)?;
+    let mut at = open + 1;
+    loop {
+        match bytes.get(at)? {
+            b'\\' => at += 2,
+            b'"' => return Some((open, at)),
+            _ => at += 1,
+        }
+    }
+}
+
+struct Spot<'w> {
     start: usize,
     end: usize,
-    with: String,
+    with: Cow<'w, str>,
 }
 
 // JSON outside strings: a run of these bytes is one number or literal.
@@ -704,7 +749,7 @@ enum Kept {
 // lies in a number or literal; that whole token becomes one string, such as `42.50` with `42`
 // masked becoming `"[PRICE_1].50"`, so the text stays JSON. Says what each such token was, and
 // which whole strings were masked, so a reply can get the token back.
-fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<Kept>) {
+fn splice(text: &str, json: bool, spots: &[Spot<'_>]) -> (String, Vec<Kept>) {
     let bytes = text.as_bytes();
     let mut quoted = json.then(|| Quoted::new(text));
     let mut out = String::with_capacity(text.len());
@@ -719,7 +764,7 @@ fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<Kept>) {
         if !quoted.as_mut().is_some_and(|q| !q.inside(s.start)) {
             let quote = |at: Option<usize>| at.and_then(|i| bytes.get(i)) == Some(&b'"');
             if json && quote(s.start.checked_sub(1)) && quote(Some(s.end)) {
-                kept.push(Kept::String(s.with.clone()));
+                kept.push(Kept::String(s.with.clone().into_owned()));
             }
             out.push_str(text.get(at..s.start).unwrap_or_default());
             out.push_str(&s.with);
@@ -764,87 +809,102 @@ fn splice(text: &str, json: bool, spots: &[Spot]) -> (String, Vec<Kept>) {
 /// Puts masked values back where a text names their placeholders.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Restorer {
-    pairs: Vec<(String, String)>,
+    // By placeholder. A stream keeps one restorer for each of its blocks, so they share these.
+    values: Arc<HashMap<String, String>>,
     longest: usize,
     // JSON numbers and literals masked as strings, such as `"[CARD_1]"` for a card number
     // written as a number: in JSON text the string goes back as the token it was.
-    tokens: Vec<(String, String)>,
+    tokens: Arc<HashMap<String, String>>,
 }
 
 impl Restorer {
-    fn new(masked: &[(String, String)], tokens: Vec<(String, String)>) -> Restorer {
-        let pairs: Vec<(String, String)> =
-            masked.iter().map(|(v, p)| (p.clone(), v.clone())).collect();
-        let longest = pairs.iter().map(|(p, _)| p.len()).max().unwrap_or(0);
+    fn new(values: HashMap<String, String>, tokens: HashMap<String, String>) -> Restorer {
         Restorer {
-            pairs,
-            longest,
-            tokens,
+            longest: values.keys().map(String::len).max().unwrap_or(0),
+            values: Arc::new(values),
+            tokens: Arc::new(tokens),
         }
+    }
+
+    /// What puts back values, each given with its placeholder.
+    pub fn of(values: &[(String, String)]) -> Restorer {
+        let mut by_placeholder = HashMap::with_capacity(values.len());
+        for (value, placeholder) in values {
+            by_placeholder
+                .entry(placeholder.clone())
+                .or_insert_with(|| value.clone());
+        }
+        Restorer::new(by_placeholder, HashMap::new())
     }
 
     /// Restores a JSON text, such as a tool call's arguments: a string value that is exactly
     /// what a number or literal of the request became, such as `"[PRICE_1].50"`, goes back as
     /// that number or literal. Object keys stay strings.
     pub fn restore_json(&self, text: &str) -> String {
-        let mut spots: Vec<(usize, usize, &str)> = Vec::new();
-        for (masked, original) in &self.tokens {
-            let quoted = format!("\"{masked}\"");
-            spots.extend(
-                text.match_indices(quoted.as_str())
-                    .map(|(i, _)| (i, i + quoted.len(), original.as_str())),
-            );
-        }
-        if spots.is_empty() {
+        if self.tokens.is_empty() {
             return self.restore(text);
         }
-        // Stable, so of two scans' tokens at one place the first one's wins, as in `restore`.
-        spots.sort_by_key(|&(start, _, _)| start);
         let bytes = text.as_bytes();
-        let mut quoted = Quoted::new(text);
         let mut out = String::with_capacity(text.len());
         let mut at = 0;
-        for (start, end, original) in spots {
-            if start < at || quoted.inside(start) {
+        let mut from = 0;
+        while let Some((open, close)) = next_string(bytes, from) {
+            from = close + 1;
+            let Some(original) = text
+                .get(open + 1..close)
+                .and_then(|inner| self.tokens.get(inner))
+            else {
                 continue;
-            }
+            };
             let key = bytes
-                .get(end..)
+                .get(from..)
                 .and_then(|rest| rest.iter().find(|b| !b.is_ascii_whitespace()))
                 == Some(&b':');
             if key {
                 continue;
             }
-            out.push_str(text.get(at..start).unwrap_or_default());
+            out.push_str(text.get(at..open).unwrap_or_default());
             out.push_str(original);
-            at = end;
+            at = from;
         }
         out.push_str(text.get(at..).unwrap_or_default());
         self.restore(&out)
     }
 
     pub fn restore(&self, text: &str) -> String {
-        let mut out = text.to_owned();
-        for (p, v) in &self.pairs {
-            if out.contains(p.as_str()) {
-                out = out.replace(p.as_str(), v);
+        let mut out = String::with_capacity(text.len());
+        let mut at = 0;
+        let mut from = 0;
+        while let Some(open) = text.get(from..).and_then(|t| t.find('[')).map(|i| from + i) {
+            from = open + 1;
+            let close = text
+                .as_bytes()
+                .get(open..)
+                .and_then(|t| t.iter().take(self.longest).position(|b| *b == b']'))
+                .map(|i| open + i + 1);
+            if let Some(close) = close
+                && let Some(value) = text.get(open..close).and_then(|p| self.values.get(p))
+            {
+                out.push_str(text.get(at..open).unwrap_or_default());
+                out.push_str(value);
+                at = close;
+                from = close;
             }
         }
+        out.push_str(text.get(at..).unwrap_or_default());
         out
     }
 
-    /// Adds another scan's placeholders.
+    /// Adds another scan's placeholders; of two with one name, the first one's value goes back.
     pub fn extend(&mut self, other: &Restorer) {
-        for pair in &other.pairs {
-            if !self.pairs.contains(pair) {
-                self.pairs.push(pair.clone());
+        let add = |to: &mut Arc<HashMap<String, String>>, from: &HashMap<String, String>| {
+            let to = Arc::make_mut(to);
+            for (k, v) in from {
+                to.entry(k.clone()).or_insert_with(|| v.clone());
             }
-        }
-        for token in &other.tokens {
-            if !self.tokens.contains(token) {
-                self.tokens.push(token.clone());
-            }
-        }
+        };
+        add(&mut self.values, &other.values);
+        add(&mut self.tokens, &other.tokens);
         self.longest = self.longest.max(other.longest);
     }
 
@@ -898,53 +958,221 @@ impl StreamRestore {
     }
 }
 
-/// Replaces each value in a text with its placeholder, also as JSON writes it inside a string.
-pub fn mask_text(text: &str, pairs: &[(String, String)]) -> String {
-    let mut out = text.to_owned();
-    for (value, placeholder) in pairs {
-        if out.contains(value.as_str()) {
-            out = out.replace(value.as_str(), placeholder);
+// How many bytes of values one automaton looks for: it takes about 30 times that in memory.
+const SET_BYTES: usize = 1 << 20;
+// Building an automaton takes longer than looking for a few short values one by one.
+const FEW: usize = 32;
+const SHORT_BYTES: usize = 1 << 10;
+// The most finds in a text, for each of its bytes: values nested in one another end at the same
+// place by the hundred, and a request could be made of them.
+const FINDS_PER_BYTE: usize = 8;
+
+/// Puts placeholders in the place of values in the texts the request log keeps. Where values
+/// overlap, the first one is replaced whole and then what is left of the next, so no part of a
+/// value stays.
+#[derive(Debug)]
+pub struct LogMask<'p> {
+    values: Vec<(Cow<'p, str>, &'p str)>,
+}
+
+struct Find {
+    start: usize,
+    end: usize,
+    value: usize,
+}
+
+enum Finds {
+    // Where the first of the values stands in the list, and how many there are.
+    Each(usize, usize),
+    Any(usize, AhoCorasick),
+}
+
+impl<'p> LogMask<'p> {
+    pub fn new(pairs: &'p [(String, String)]) -> LogMask<'p> {
+        let mut values: Vec<(Cow<'p, str>, &'p str)> = Vec::with_capacity(pairs.len());
+        for (value, placeholder) in pairs.iter().filter(|(v, _)| !v.is_empty()) {
+            values.push((value.into(), placeholder));
+            // As JSON writes it inside a string, also where the app's library writes ASCII only.
+            let json = in_json(value);
+            let ascii = in_ascii(&json);
+            for written in [json, ascii] {
+                if values.last().is_none_or(|(v, _)| *v != written) && written != *value {
+                    values.push((written.into(), placeholder));
+                }
+            }
         }
-        if let Ok(json) = serde_json::to_string(value)
-            && let Some(inner) = json.get(1..json.len().saturating_sub(1))
-            && inner != value
-            && out.contains(inner)
+        LogMask { values }
+    }
+
+    /// Masks every text of some content. `visit` hands each text to the function it is given,
+    /// with whether it is JSON, always the same ones in the same order, and stores what comes
+    /// back: that lets one automaton after another read all of them, so only one is in memory.
+    /// `false` when a text holds too many finds; the content isn't masked then.
+    #[must_use]
+    pub fn apply<T: ?Sized>(
+        &self,
+        content: &mut T,
+        visit: impl Fn(&mut T, &mut dyn FnMut(&str, bool) -> Option<String>),
+    ) -> bool {
+        let mut found: Vec<Vec<Find>> = Vec::new();
+        let mut enough = true;
+        let mut from = 0;
+        while from < self.values.len() {
+            let finds = self.set(from);
+            from += match &finds {
+                Finds::Each(_, n) => *n,
+                Finds::Any(_, any) => any.patterns_len(),
+            };
+            let mut at = 0;
+            visit(content, &mut |text, _| {
+                if found.len() == at {
+                    found.push(Vec::new());
+                }
+                if let Some(all) = found.get_mut(at) {
+                    enough &= self.look(&finds, text, all);
+                    in_order(all);
+                }
+                at += 1;
+                None
+            });
+            if !enough {
+                return false;
+            }
+        }
+        let mut found = found.into_iter();
+        visit(content, &mut |text, json| {
+            let spots: Vec<Spot<'_>> = found
+                .next()?
+                .iter()
+                .filter_map(|f| {
+                    Some(Spot {
+                        start: f.start,
+                        end: f.end,
+                        with: Cow::Borrowed(self.values.get(f.value)?.1),
+                    })
+                })
+                .collect();
+            (!spots.is_empty()).then(|| splice(text, json, &spots).0)
+        });
+        true
+    }
+
+    // What looks for the next values from one on, as many as fit one automaton.
+    fn set(&self, from: usize) -> Finds {
+        let rest = self.values.get(from..).unwrap_or_default();
+        let mut bytes = 0;
+        let fit = rest
+            .iter()
+            .take_while(|(v, _)| {
+                bytes += v.len();
+                bytes <= SET_BYTES
+            })
+            .count()
+            .max(1);
+        let set = rest.get(..fit).unwrap_or_default();
+        let bytes: usize = set.iter().map(|(v, _)| v.len()).sum();
+        if (fit > FEW || bytes > SHORT_BYTES)
+            && bytes <= SET_BYTES
+            && let Ok(any) = AhoCorasick::builder()
+                .kind(Some(AhoCorasickKind::ContiguousNFA))
+                .build(set.iter().map(|(v, _)| v.as_ref()))
         {
-            out = out.replace(inner, placeholder);
+            return Finds::Any(from, any);
+        }
+        Finds::Each(from, fit)
+    }
+
+    fn look(&self, finds: &Finds, text: &str, all: &mut Vec<Find>) -> bool {
+        match finds {
+            Finds::Each(from, n) => {
+                for (i, (value, _)) in self.values.iter().enumerate().skip(*from).take(*n) {
+                    let mut at = 0;
+                    while let Some(found) = text.get(at..).and_then(|t| t.find(value.as_ref())) {
+                        let start = at + found;
+                        let end = start + value.len();
+                        all.push(Find {
+                            start,
+                            end,
+                            value: i,
+                        });
+                        // The value may begin again inside itself. One too long for an automaton
+                        // is only looked for after its end, or a repeating text takes forever.
+                        let first = value.chars().next().map_or(1, char::len_utf8);
+                        at = if value.len() > SET_BYTES {
+                            end
+                        } else {
+                            start + first
+                        };
+                    }
+                }
+                true
+            }
+            Finds::Any(from, any) => {
+                let mut left = text.len().saturating_mul(FINDS_PER_BYTE);
+                for m in any.find_overlapping_iter(text) {
+                    let Some(less) = left.checked_sub(1) else {
+                        return false;
+                    };
+                    left = less;
+                    let find = Find {
+                        start: m.start(),
+                        end: m.end(),
+                        value: from + m.pattern().as_usize(),
+                    };
+                    // Of the values that end here, the longest holds the others.
+                    match all.last_mut().filter(|last| last.end == find.end) {
+                        Some(last) if last.start <= find.start => {}
+                        Some(last) => *last = find,
+                        None => all.push(find),
+                    }
+                }
+                true
+            }
+        }
+    }
+
+    #[cfg(test)]
+    fn one(&self, text: &str, json: bool) -> String {
+        let mut text = text.to_owned();
+        assert!(self.apply(&mut text, |t, mask| {
+            if let Some(masked) = mask(t, json) {
+                *t = masked;
+            }
+        }));
+        text
+    }
+}
+
+// Sorts finds and cuts from each what the ones before it cover.
+fn in_order(all: &mut Vec<Find>) {
+    all.sort_by_key(|f| (f.start, std::cmp::Reverse(f.end), f.value));
+    let mut covered = 0;
+    all.retain_mut(|f| {
+        f.start = f.start.max(covered);
+        covered = covered.max(f.end);
+        f.start < f.end
+    });
+}
+
+fn in_json(value: &str) -> String {
+    let json = serde_json::Value::from(value).to_string();
+    json.get(1..json.len().saturating_sub(1))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+fn in_ascii(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        if c.is_ascii() {
+            out.push(c);
+        } else {
+            for unit in c.encode_utf16(&mut [0; 2]) {
+                out.push_str(&format!("\\u{unit:04x}"));
+            }
         }
     }
     out
-}
-
-/// [`mask_text`] for JSON text: a value outside a string, such as a card number written as a
-/// number, gets its placeholder as a string, so the text stays JSON.
-pub fn mask_json_text(text: &str, pairs: &[(String, String)]) -> String {
-    let mut out = text.to_owned();
-    for (value, placeholder) in pairs {
-        if !value.is_empty() && out.contains(value.as_str()) {
-            out = replace_in_json(&out, value, placeholder);
-        }
-        if let Ok(json) = serde_json::to_string(value)
-            && let Some(inner) = json.get(1..json.len().saturating_sub(1))
-            && inner != value
-            && out.contains(inner)
-        {
-            out = out.replace(inner, placeholder);
-        }
-    }
-    out
-}
-
-fn replace_in_json(text: &str, value: &str, placeholder: &str) -> String {
-    let spots: Vec<Spot> = text
-        .match_indices(value)
-        .map(|(i, _)| Spot {
-            start: i,
-            end: i + value.len(),
-            with: placeholder.to_owned(),
-        })
-        .collect();
-    splice(text, true, &spots).0
 }
 
 #[cfg(test)]

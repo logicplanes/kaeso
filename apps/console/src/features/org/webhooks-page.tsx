@@ -28,6 +28,7 @@ import { fresh } from "~/api/fresh";
 import type { WebhookDeliveryView, WebhookFormat, WebhookView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { webhooksKey, webhooksQuery } from "~/api/queries/webhooks";
+import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { joinList } from "~/format/labels";
@@ -299,7 +300,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
           name: secret.name,
         }),
         footer: <Button onClick={once.done}>{common.finish()}</Button>,
-        content: <SecretReveal secret={secret.secret} name={secret.name} snippets={false} baseUrl={window.location.origin} onCopied={once.onCopied} />,
+        content: <SecretReveal secret={secret.secret} name={secret.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />,
       }
     : undefined;
   return (
@@ -405,7 +406,7 @@ function RotateDialog({ org, webhook, onClose }: { org: string; webhook: Webhook
                 title: t("org.webhooks.rotated", "New signing secret"),
                 description: t("org.webhooks.rotatedHint", "Deliveries are signed with it from now on; update your receiver."),
                 footer: <Button onClick={once.done}>{common.finish()}</Button>,
-                content: <SecretReveal secret={secret} name={webhook.name} snippets={false} baseUrl={window.location.origin} onCopied={once.onCopied} />,
+                content: <SecretReveal secret={secret} name={webhook.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />,
               }
             : undefined
         }

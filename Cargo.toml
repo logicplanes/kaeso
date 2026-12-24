@@ -103,6 +103,7 @@ moka = { version = "0.12", features = ["future"] }
 toml = "1.2"
 semver = { version = "1.0", features = ["serde"] }
 jiff = { version = "1.0", default-features = false, features = ["std", "tzdb-bundle-always"] }
+snap = "1.1"
 sigstore = { version = "0.15", default-features = false, features = ["verify", "rustls-tls"] }
 rustls-pki-types = "1.15"
 rustix = { version = "1.1", default-features = false, features = ["std", "process"] }
@@ -117,6 +118,7 @@ percent-encoding = "2.3"
 thiserror = "2"
 anyhow = "1"
 
+aho-corasick = "1.1"
 regex = { version = "1.12", default-features = false, features = ["std", "perf", "unicode"] }
 # Without its default features it never fetches a schema's references from the network.
 jsonschema = { version = "0.65.0", default-features = false }
