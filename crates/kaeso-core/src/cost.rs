@@ -43,6 +43,7 @@ pub fn token_prices(prices: &Fields) -> Fields {
         cache_read_image_price: prices.cache_read_image_price,
         input_audio_price: prices.input_audio_price,
         output_audio_price: prices.output_audio_price,
+        cache_read_audio_price: prices.cache_read_audio_price,
         reasoning_price: prices.reasoning_price,
         ..Fields::default()
     }
@@ -200,7 +201,23 @@ pub fn prices_for_prompt(prices: &Fields, prompt_tokens: u64) -> Cow<'_, Fields>
     let Some(tier) = tier else {
         return Cow::Borrowed(prices);
     };
+    // Tiers name no audio price. Audio that costs what text does follows it into the tier: OpenAI
+    // bills the entire request at its long-context rates
+    // (https://developers.openai.com/api/docs/models/gpt-6.3-astra).
+    let along = |audio: Option<Decimal>, text: Option<Decimal>, tier: Option<Decimal>| {
+        if audio == text { tier.or(audio) } else { audio }
+    };
     Cow::Owned(Fields {
+        input_audio_price: along(
+            prices.input_audio_price,
+            prices.input_price,
+            tier.input_price,
+        ),
+        cache_read_audio_price: along(
+            prices.cache_read_audio_price,
+            prices.cache_read_price,
+            tier.cache_read_price,
+        ),
         input_price: tier.input_price.or(prices.input_price),
         output_price: tier.output_price.or(prices.output_price),
         cache_read_price: tier.cache_read_price.or(prices.cache_read_price),
@@ -314,6 +331,10 @@ fn cost_of_one(usage: &Usage, prices: &Fields) -> Decimal {
         .input_audio_tokens
         .unwrap_or(0)
         .min(usage.input_tokens - image_in);
+    let audio_cached = usage
+        .cache_read_audio_tokens
+        .unwrap_or(0)
+        .min(usage.cache_read_tokens - image_cached);
     let audio_out = usage
         .output_audio_tokens
         .unwrap_or(0)
@@ -341,7 +362,7 @@ fn cost_of_one(usage: &Usage, prices: &Fields) -> Decimal {
         // A model that lists no cache price bills its cache tokens at the input price, which is
         // what `tokens_priced` counts on.
         (
-            usage.cache_read_tokens - image_cached,
+            usage.cache_read_tokens - image_cached - audio_cached,
             prices.cache_read_price.or(prices.input_price),
         ),
         (
@@ -350,6 +371,14 @@ fn cost_of_one(usage: &Usage, prices: &Fields) -> Decimal {
                 .cache_read_image_price
                 .or(prices.cache_read_price)
                 .or(prices.input_image_price)
+                .or(prices.input_price),
+        ),
+        (
+            audio_cached,
+            prices
+                .cache_read_audio_price
+                .or(prices.cache_read_price)
+                .or(prices.input_audio_price)
                 .or(prices.input_price),
         ),
         (
@@ -446,6 +475,13 @@ pub struct MediaUnits {
     /// as many as the provider's rule counts for its documents.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub queries: u64,
+    /// What another model that worked beside this one cost in US dollars, such as the one that
+    /// transcribes what a realtime session hears.
+    #[serde(default, skip_serializing_if = "Decimal::is_zero")]
+    pub beside: Decimal,
+    /// Whether another model worked beside this one that Kaeso has no price for.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub beside_unpriced: bool,
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -964,6 +1000,9 @@ pub fn rerank_queries(provider: &str, documents: usize) -> u64 {
 /// as a free model's are. One that measured tokens or units its model has no price for, such
 /// as a Veo clip or the minutes a voice changer heard, has an unknown cost, which is not 0.
 pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUnits>) -> bool {
+    if media.is_some_and(|m| m.beside_unpriced) {
+        return false;
+    }
     let measured_tokens = usage.input_tokens > 0
         || usage.output_tokens > 0
         || usage.cache_read_tokens > 0
@@ -1012,6 +1051,7 @@ fn prices_tokens(prices: &Fields) -> bool {
         prices.cache_read_image_price,
         prices.input_audio_price,
         prices.output_audio_price,
+        prices.cache_read_audio_price,
         prices.reasoning_price,
     ]
     .iter()
@@ -1042,7 +1082,15 @@ fn tokens_priced(usage: &Usage, prices: &Fields) -> bool {
             .output_audio_tokens
             .is_some_and(|t| t >= usage.output_tokens)
             && p.output_audio_price.is_some());
-    (usage.input_tokens == 0 || input)
+    // A provider that prices audio apart mostly prices it apart in the cache too, so without that
+    // price the cache-read price is only a guess. The base prices tell: a tier for long prompts
+    // moves the text price alone.
+    let cached_audio = usage.cache_read_audio_tokens.unwrap_or(0) == 0
+        || p.cache_read_audio_price.is_some()
+        || prices.input_audio_price.is_none()
+        || prices.input_audio_price == prices.input_price;
+    cached_audio
+        && (usage.input_tokens == 0 || input)
         && (usage.output_tokens == 0 || output)
         && (usage.cache_read_tokens == 0 || p.cache_read_price.is_some() || p.input_price.is_some())
         && (usage.cache_write_tokens == 0
@@ -1119,6 +1167,7 @@ pub fn cost_with_media(usage: &Usage, prices: &Fields, media: Option<&MediaUnits
     match media {
         Some(units) => tokens
             .checked_add(media_cost(units, prices))
+            .and_then(|c| c.checked_add(units.beside))
             .unwrap_or(Decimal::MAX)
             .normalize(),
         None => tokens.normalize(),
@@ -2103,6 +2152,100 @@ mod tests {
             ..prices
         };
         assert_eq!(cost(&usage, &plain), dec!(4.6));
+    }
+
+    #[test]
+    fn cached_audio_costs_its_own_price_and_the_cache_price_without_one() {
+        let mut usage = Usage::new(0, 0);
+        usage.cache_read_tokens = 1_000_000;
+        usage.cache_read_audio_tokens = Some(400_000);
+        let mini = Fields {
+            input_price: Some(dec!(0.6)),
+            cache_read_price: Some(dec!(0.06)),
+            input_audio_price: Some(dec!(10)),
+            cache_read_audio_price: Some(dec!(0.3)),
+            ..Fields::default()
+        };
+        assert_eq!(cost(&usage, &mini), dec!(0.156));
+        assert!(is_priced(&usage, Some(&mini), None));
+        let unnamed = Fields {
+            cache_read_audio_price: None,
+            ..mini
+        };
+        assert_eq!(cost(&usage, &unnamed), dec!(0.06));
+        assert!(!is_priced(&usage, Some(&unnamed), None));
+        for audio in [None, unnamed.input_price] {
+            let one_price = Fields {
+                input_audio_price: audio,
+                ..unnamed.clone()
+            };
+            assert!(is_priced(&usage, Some(&one_price), None), "{audio:?}");
+            let tiered = Fields {
+                price_tiers: Some(vec![crate::catalogue::PriceTier {
+                    context_above: 200_000,
+                    input_price: Some(dec!(1.2)),
+                    cache_read_price: Some(dec!(0.12)),
+                    ..crate::catalogue::PriceTier::default()
+                }]),
+                ..one_price
+            };
+            assert_eq!(cost(&usage, &tiered), dec!(0.12));
+            assert!(is_priced(&usage, Some(&tiered), None), "{audio:?}");
+        }
+        usage.cache_read_audio_tokens = Some(0);
+        assert!(is_priced(&usage, Some(&unnamed), None));
+    }
+
+    #[test]
+    fn audio_that_costs_what_text_does_pays_the_long_prompts_price_too() {
+        let astra = Fields {
+            input_price: Some(dec!(8)),
+            cache_read_price: Some(dec!(0.4)),
+            input_audio_price: Some(dec!(8)),
+            cache_read_audio_price: Some(dec!(0.4)),
+            price_tiers: Some(vec![crate::catalogue::PriceTier {
+                context_above: 272_000,
+                input_price: Some(dec!(16)),
+                cache_read_price: Some(dec!(0.8)),
+                ..crate::catalogue::PriceTier::default()
+            }]),
+            ..Fields::default()
+        };
+        let mut usage = Usage::new(500_000, 0);
+        usage.input_audio_tokens = Some(500_000);
+        usage.cache_read_tokens = 500_000;
+        usage.cache_read_audio_tokens = Some(500_000);
+        assert_eq!(cost(&usage, &astra), dec!(8.4));
+        let apart = Fields {
+            input_audio_price: Some(dec!(10)),
+            cache_read_audio_price: Some(dec!(1)),
+            ..astra
+        };
+        assert_eq!(
+            cost(&usage, &apart),
+            dec!(5.5),
+            "an audio price of its own stays"
+        );
+    }
+
+    #[test]
+    fn what_another_model_cost_beside_this_one_adds_to_the_cost() {
+        let units = MediaUnits {
+            beside: dec!(0.25),
+            ..MediaUnits::default()
+        };
+        let prices = Fields {
+            input_price: Some(dec!(1)),
+            ..Fields::default()
+        };
+        let usage = Usage::new(1_000_000, 0);
+        assert_eq!(cost_with_media(&usage, &prices, Some(&units)), dec!(1.25));
+        assert!(is_priced(&usage, Some(&prices), Some(&units)));
+        let unpriced = MediaUnits {
+            beside_unpriced: true,
+            ..units
+        };
+        assert!(!is_priced(&usage, Some(&prices), Some(&unpriced)));
     }
 
     #[test]
