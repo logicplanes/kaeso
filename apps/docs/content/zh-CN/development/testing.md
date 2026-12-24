@@ -407,13 +407,14 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 
 端到端分片失败时，**End-to-end console report** 或 **End-to-end showcase report** 作业会把各分片的结果合并成一份 HTML 报告，即制品 `playwright-console` 或 `playwright-showcase`。
 
-有六个工作流按计划运行：
+有七个工作流按计划运行：
 
 - **Fuzz** 每晚运行，见[模糊测试](#模糊测试)。
 - **Arm Macs** 每晚运行，并在推送到 `dev` 的改动涉及 Mac 版应用或 `kaeso` 命令时运行：在搭载 Apple 处理器的 Mac 上运行应用的测试，并构建、安装和升级该命令。
 - **Stability** 每晚以及每次推送到 `prod` 时运行：完整的[稳定性测试套件](#稳定性测试套件)，包括耗时数分钟的场景。
 - **Gateway trial** 每晚运行，并在改动录制过程或镜像构建方式的拉取请求上运行：像发布版本一样，在 amd64 和 arm64 上用[录制的性能配置文件](releasing.md#网关的性能配置文件)构建网关，但不发布任何内容。如果该网关处理每个请求时都会单次复制超过 16 KiB 的数据，该工作流就会失败，计数由 `scripts/benchmark/count-copies.sh` 完成：请求的 future 应直接在各自的 Box 中构建，而是否真的如此，只有从最终的程序中才能看出。
 - **Audits** 每小时运行一次：对工作区和 KPP 运行 `cargo deny check`，并对每个锁文件运行 **Advisories** 的 OSV 检查。即使没有任何改动，`dev` 上某个依赖出现新的安全公告时，也会在发布后的一小时内让一次运行失败，大约与 GitHub 的 Dependabot 警报同时。
+- **Pinned tools** 每周一运行，从不在拉取请求上运行。如果 Dependabot 无法读取的某个工具有了发布至少七天的新版本，它就会失败，并列出固定该工具版本的每一处：Helm 等下载、`cargo install --version`、`tool: name@version`、Mac 版应用的 Swift 包、Node.js 和 pnpm。登录 `gh` 后，在本地运行 `node scripts/pinned-tools.mjs` 可以进行同样的检查。有意保留旧版本的工具连同原因和日期写在脚本的 `HELD` 中。如果脚本无法读取某个固定的版本，它的测试也会失败。
 - **Scorecard** 每周二以及每次推送到 `dev` 后运行。[OpenSSF Scorecard](https://scorecard.dev) 检查仓库的安全实践，例如固定版本的 Action、令牌权限和分支保护。它会发布评分，并在 **Security › Code scanning** 下显示其发现。
 
 **Unstarted jobs** 在 CI、Arm Macs 或 Release 运行失败后运行。如果大约 15 分钟内没有机器接手某个作业（多半是需要 arm64 Mac 的作业），GitHub 会将其作为已取消结束，整个运行也随之失败。如果这是该运行唯一的问题，并且其分支没有更新的运行，该工作流会重新启动这些作业，最多六次。有其他失败的运行，或被人取消的运行，则保持原样。在发布中，受保护环境的作业会再次等待您批准，该工作流总共等待三个半小时。

@@ -28,6 +28,18 @@ The gateway's image has no shell or `curl`, so a platform that probes by running
 | `kaeso-instance healthcheck` | `/healthz` | while the process answers | a liveness check, which restarts the container: a database outage must not restart every gateway |
 | `kaeso-instance healthcheck --ready` | `/readyz`, and prints its answer | on `ready` and `degraded`, not on `not_ready` | a readiness check, which keeps traffic away from a gateway that can't reach PostgreSQL or Valkey |
 
+### When a store is away
+
+The gateway starts, runs on and recovers without a restart, whichever store is missing:
+
+| Store | Meanwhile | Once it is back |
+| --- | --- | --- |
+| PostgreSQL | Model requests go on for up to 30 seconds with the keys and limits the gateway has just read. After that they wait up to 10 seconds for PostgreSQL, then get 503. The console and the Platform API answer 503 | Waiting requests go on. Usage counted meanwhile is written, each request once |
+| Valkey | Requests under a hard budget get 503, 529 in the Anthropic format. All others pass, without rate limits | Budget counters are rebuilt from PostgreSQL, also when Valkey comes back empty. Rate windows start over |
+| ClickHouse | Requests go on as usual. The console shows no request logs | Rows that waited in memory are written, each request once. Beyond [`KAESO_LOGS_BUFFER_SIZE`](configuration.md#request-logs), the oldest are lost |
+
+A gateway that stops while ClickHouse is away tries for 10 seconds more and then loses the rows it holds. Usage survives a stop in the [usage spool](configuration.md#usage-spool).
+
 ## Metrics
 
 The gateway serves Prometheus metrics at `/metrics` on port 9100 (`KAESO_METRICS_LISTEN`). Never route that port publicly. On Kubernetes, the [Helm chart](platforms/kubernetes.md#metrics) gives the port a Service of its own and, as an option, a `ServiceMonitor`.
@@ -88,7 +100,7 @@ Each metric, and what to watch for in it:
 - `kaeso_emails_total{kind, outcome}`: `outcome="failed"` or `dropped`: check the [email](email.md) settings.
 - `kaeso_webhook_deliveries_total{outcome}`: Tries to deliver [webhook](../console/webhooks.md) events: `delivered`, `retried` for a failed try that is tried again, `failed` after the last try, and `dropped` for events of a webhook that was turned off. A rise in `failed`: check the receivers.
 - `kaeso_build_info{version}`: The running version.
-- `kaeso_connections_open`, `kaeso_connections_max`: Connections the gateway serves now, and the most it serves at once (`server.max_connections`); at the limit, new ones wait. Alert on `kaeso_connections_open / kaeso_connections_max` and add gateways before it reaches 1.
+- `kaeso_connections_open`, `kaeso_connections_max`: Connections the gateway serves now, and the most it serves at once (`server.max_connections`); at the limit, new ones wait. Up to half of them may be idle connections a proxy or an app keeps for its next request; those go first when the gateway fills up. Alert on `kaeso_connections_open / kaeso_connections_max` and add gateways before it reaches 1.
 - `kaeso_model_requests_in_flight`: Model requests being served now, streams and realtime sessions included, until each ends.
 - `kaeso_tool_calls_total{source, status, error_type}`: Tool calls through the [MCP portal](../api/mcp.md) (`source="portal"`) and the Playground, by `status` (`ok`, `refused`, `error`) and `error_type`, empty for a call that worked. `upstream_auth`, `upstream_unreachable` and `timeout` point at the MCP server; `denied` and `limited` at the caller.
 - `kaeso_tool_call_duration_seconds{source, status}`: How long tool calls took.

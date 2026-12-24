@@ -2075,6 +2075,45 @@ async fn a_shutdown_flush_keeps_trying_and_keeps_what_it_could_not_write() {
 }
 
 #[tokio::test]
+async fn a_full_log_buffer_says_in_the_log_that_it_drops_rows() {
+    let logs = crate::jobs::Captured::default();
+    let _logging = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .json()
+            .with_writer(logs.clone())
+            .finish(),
+    );
+    let env = env(&[
+        ("KAESO_CLICKHOUSE_URL", "http://127.0.0.1:1"),
+        ("KAESO_LOGS_BUFFER_SIZE", "3KiB"),
+        ("KAESO_LOGS_FLUSH_INTERVAL", "10ms"),
+    ])
+    .await;
+    let state = &env.app.state;
+    let stop = tokio_util::sync::CancellationToken::new();
+    let _stop = stop.clone().drop_guard();
+    kaeso_server::services::logs::spawn_writer(state.clone(), stop.clone(), stop.clone());
+    while state.logs.dropped() == 0 {
+        call(
+            &env,
+            "/v1/messages",
+            Some(&env.key),
+            true,
+            Some(messages("claude-haiku-4-5", "Hello")),
+        )
+        .await;
+        state.in_flight.settled().await;
+    }
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !logs.text().contains("the request log buffer is full") {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the drop is in the log");
+}
+
+#[tokio::test]
 async fn long_metadata_counts_toward_the_log_buffer() {
     let env = env(&[
         ("KAESO_CLICKHOUSE_URL", "http://127.0.0.1:1"),

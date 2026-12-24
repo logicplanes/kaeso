@@ -5,7 +5,7 @@ import json
 import anthropic
 import pytest
 
-from conftest import expected
+from conftest import called, expected
 
 SCENARIO_KINDS = ("generate",)
 MESSAGES = [{"role": "user", "content": "What is the weather in Paris?"}]
@@ -54,7 +54,7 @@ def test_messages(base_url, scenario):
     got = view(message)
     if not want.get("refusal"):
         assert got["text"] == want["text"]
-    assert got["tool_calls"] == want["tool_calls"]
+    assert got["tool_calls"] == called(want, lambda text: {})
     assert got["reasoning"] == want["reasoning"]
     if is_structured(scenario["name"]):
         json.loads(got["text"])

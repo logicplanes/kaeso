@@ -2339,11 +2339,18 @@ fn duties_fill_what_kpp_cannot_know() {
             adaptive_thinking: None,
             thinking_binding: None,
             reasoning: Some(false),
+            xhigh_effort: false,
             left_out: Vec::new(),
             adapted: Vec::new(),
             estimates_count: false,
         }
     );
+    for (model, takes) in [("gemini-4-neon", true), ("gemini-3.5-flash", false)] {
+        let gemini = eff(&entry("google", model));
+        let mut req = Request::Generate(user(vec![Block::text("hi")]));
+        let plan = prepare(&mut req, DialectId::OpenAiChat, &gemini).unwrap();
+        assert_eq!(plan.xhigh_effort, takes, "{model}");
+    }
     let Request::Generate(g) = &req else { panic!() };
     assert_eq!(g.sampling.max_output_tokens, None);
     let mut chat_entry = entry("openai", "gpt-4o");

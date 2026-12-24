@@ -103,6 +103,7 @@ pub struct Plan {
     pub adaptive_thinking: Option<bool>,
     pub thinking_binding: Option<bool>,
     pub reasoning: Option<bool>,
+    pub xhigh_effort: bool,
     pub left_out: Vec<String>,
     pub adapted: Vec<String>,
     pub estimates_count: bool,
@@ -137,6 +138,7 @@ pub fn prepare(
         .contains(&DialectId::AnthropicMessages)
         .then_some(eff.fields.thinking_binding)
         .flatten();
+    let xhigh_effort = eff.fields.efforts.iter().flatten().any(|e| e == "xhigh");
     match req {
         Request::Embed(_) => {
             refuse_decision_only(eff)?;
@@ -165,6 +167,7 @@ pub fn prepare(
                 adaptive_thinking: None,
                 thinking_binding: None,
                 reasoning: None,
+                xhigh_effort: false,
                 left_out: Vec::new(),
                 adapted: Vec::new(),
                 estimates_count: false,
@@ -194,6 +197,7 @@ pub fn prepare(
                 adaptive_thinking,
                 thinking_binding,
                 reasoning: eff.fields.reasoning,
+                xhigh_effort,
                 left_out,
                 adapted,
                 estimates_count: false,
@@ -222,6 +226,7 @@ pub fn prepare(
                 adaptive_thinking,
                 thinking_binding,
                 reasoning: eff.fields.reasoning,
+                xhigh_effort,
                 left_out,
                 adapted,
                 estimates_count,
@@ -271,6 +276,7 @@ pub fn prepare(
                 adaptive_thinking: None,
                 thinking_binding: None,
                 reasoning: None,
+                xhigh_effort: false,
                 left_out: Vec::new(),
                 adapted: Vec::new(),
                 estimates_count: false,
@@ -607,6 +613,7 @@ fn media_plan(dialect: DialectId) -> Plan {
         adaptive_thinking: None,
         thinking_binding: None,
         reasoning: None,
+        xhigh_effort: false,
         left_out: Vec::new(),
         adapted: Vec::new(),
         estimates_count: false,
