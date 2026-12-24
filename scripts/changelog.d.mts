@@ -54,7 +54,7 @@ export interface PullRequest {
 
 export function history(text: string): ChangelogHistory;
 export function generate(pulls: PullRequest[]): string[];
-export function releasable(text: string, version: string, pulls?: PullRequest[]): boolean;
-export function draft(text: string, version: string, pulls?: PullRequest[]): string[];
-export function release(text: string, version: string, date: string, pulls?: PullRequest[], written?: string[] | null): string;
+export function releasable(text: string, version: string, pulls?: PullRequest[], withdrawn?: string[]): boolean;
+export function draft(text: string, version: string, pulls?: PullRequest[], withdrawn?: string[]): string[];
+export function release(text: string, version: string, date: string, pulls?: PullRequest[], written?: string[] | null, withdrawn?: string[]): string;
 export function notes(text: string, version: string): string;
