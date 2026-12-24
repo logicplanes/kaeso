@@ -702,10 +702,11 @@ fn usage(u: &Value) -> Usage {
 
 /// The `response.cancel` that ends the response `id`, or the one the conversation is at.
 pub fn cancel_event(id: &str) -> String {
-    let mut event = serde_json::json!({ "type": "response.cancel" });
-    if !id.is_empty() {
-        event["response_id"] = id.into();
-    }
+    let event = if id.is_empty() {
+        serde_json::json!({ "type": "response.cancel" })
+    } else {
+        serde_json::json!({ "type": "response.cancel", "response_id": id })
+    };
     event.to_string()
 }
 
