@@ -138,10 +138,12 @@ function ServerSoftware({ servers, server }: { servers: readonly ServerView[]; s
         <ProviderBadge provider={`custom:${known.server}`} mark={mark} name={known.name} size="page" />
       </span>
       <span className="flex min-w-0 flex-col">
-        <Text weight="medium">{known.name}</Text>
-        <Link href={site} variant="quiet" external className="max-w-full">
-          {new URL(site).host.replace(/^www\./, "")}
+        <Link href={site} variant="standalone" external className="max-w-full">
+          {known.name}
         </Link>
+        <Text variant="small" tone="secondary" truncate>
+          {new URL(site).host.replace(/^www\./, "")}
+        </Text>
       </span>
     </div>
   );

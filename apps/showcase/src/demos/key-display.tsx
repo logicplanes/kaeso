@@ -1,4 +1,4 @@
-import { KeyDisplay, PROVIDER_MARKS, ProviderBadge, ModelLabel, StatusCode, RequestTimeline } from "@logicplanes/kaeso-ui";
+import { KeyDisplay, ProviderBadge, ModelLabel, StatusCode, RequestTimeline } from "@logicplanes/kaeso-ui";
 import { keys, models, providerNames } from "~/fixtures/kaeso";
 import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 
@@ -63,7 +63,8 @@ const OTHER_NAMES: Record<string, string> = {
   xinference: "Xinference",
 };
 const name = (id: string) => providerNames[id] ?? OTHER_NAMES[id] ?? id;
-const DRAWN = [...Object.keys(PROVIDER_MARKS), "koboldcpp"].sort().map((id) => ({ id, name: name(id) }));
+const OWN = ["amazon-bedrock", "fal", "qianfan"].map((id) => ({ id, name: name(id) }));
+const ALLOWED = ["cartesia", "docker-model-runner", "koboldcpp", "siliconflow", "standardcompute", "xinference"].map((id) => ({ id, name: name(id) }));
 const ICONED = ["openai", "anthropic", "ollama"].map((id) => ({ id, name: name(id) }));
 
 function MarkMatrix({ title, marks }: { title: string; marks: { id: string; name: string }[] }) {
@@ -85,11 +86,15 @@ function MarkMatrix({ title, marks }: { title: string; marks: { id: string; name
 export function States() {
   return (
     <>
-      <MarkMatrix
-        title="ProviderBadge with Kaeso's own drawings and the marks whose owners allowed them, at every size; Docker's needs the page size"
-        marks={DRAWN}
-      />
+      <MarkMatrix title="ProviderBadge with Kaeso's own drawings for Amazon Bedrock, fal and Baidu Qianfan, at every size" marks={OWN} />
       <MarkMatrix title="ProviderBadge with the provider icon every other provider shows, at every size" marks={ICONED} />
+      <StateSection title="ProviderBadge with the providers who allowed their mark, each beside its name; Docker's needs the page size">
+        <div className="flex flex-wrap items-center gap-24">
+          {ALLOWED.map((p) => (
+            <ProviderBadge key={p.id} provider={p.id} name={p.name} size="page" withName />
+          ))}
+        </div>
+      </StateSection>
       <StateSection title="Keys: every state, access in one outline style">
         <div className="flex flex-col gap-12">
           {(["active", "disabled", "expired", "archived"] as const).map((state) => (

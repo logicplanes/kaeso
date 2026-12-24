@@ -193,11 +193,11 @@ describe("custom providers", () => {
     await within(dialog).findByRole("radio", { name: "Docker Model Runner" });
     expect(symbols()).toHaveLength(0);
     await pickSoftware(user, dialog, "Docker Model Runner");
-    expect(await within(dialog).findByRole("link", { name: /^docs\.docker\.com/ })).toHaveAttribute("href", MODEL_SERVER_SITES["docker-model-runner"]);
+    expect(await within(dialog).findByRole("link", { name: /^Docker Model Runner/ })).toHaveAttribute("href", MODEL_SERVER_SITES["docker-model-runner"]);
     expect(symbols()).toHaveLength(1);
     await user.click(within(dialog).getByRole("button", { name: "Back" }));
     await pickSoftware(user, dialog, "Xinference");
-    expect(await within(dialog).findByRole("link", { name: /^xinference\.co/ })).toHaveAttribute("href", "https://xinference.co");
+    expect(await within(dialog).findByRole("link", { name: /^Xinference/ })).toHaveAttribute("href", "https://xinference.co");
     expect(symbols()).toHaveLength(0);
   });
 

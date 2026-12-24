@@ -154,6 +154,21 @@ describe("identity parts", () => {
     expect(screen.getByRole("img", { name: "Anthropic" })).toBeInTheDocument();
   });
 
+  it("names the maker and the provider in the tile's tooltip, so a logo beside a model's name says whose it is", async () => {
+    render(
+      <TooltipProvider>
+        <ModelLabel provider="siliconflow" providerName="SiliconFlow" model="deepseek-ai/DeepSeek-V4.1-Flash" name="DeepSeek V4.1 Flash" />
+      </TooltipProvider>,
+    );
+    const tile = screen.getByRole("img", { name: "DeepSeek model on SiliconFlow" });
+    expect(tile.querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.siliconflow!.d);
+    await act(() => lazyModulesSettled());
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    hoverWithMouse(tile.parentElement!.parentElement!);
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect([...document.querySelectorAll("[data-side]")].map((el) => el.textContent)).toContain("DeepSeek model on SiliconFlow");
+  });
+
   it("wrapped, gives the name two lines and leaves the id out, or the id two lines without a name", () => {
     const { rerender } = render(<ModelLabel provider="openai" model="text-embedding-3-large" name="Text Embedding 3 Large" mark={false} wrap />);
     expect(screen.getByText("Text Embedding 3 Large")).toHaveClass("line-clamp-2", "text-wrap");

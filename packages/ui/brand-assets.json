@@ -4901,7 +4901,6 @@
       },
       "permission": {
         "state": "granted",
-        "channel": "email",
         "evidence": "private:cartesia-2026-12-11"
       },
       "fallback": "provider-icon",
@@ -5275,7 +5274,6 @@
       },
       "permission": {
         "state": "granted",
-        "channel": "email",
         "evidence": "private:docker-2026-12-11"
       },
       "fallback": "provider-icon",
@@ -5320,7 +5318,7 @@
         "geography": "worldwide; assessed under EU, German, UK and US law"
       },
       "permission": {
-        "state": "not-needed"
+        "state": "not-requested"
       },
       "fallback": "provider-icon",
       "verified": "2026-12-24",
@@ -5847,7 +5845,6 @@
       },
       "permission": {
         "state": "granted",
-        "channel": "the owner's issue tracker",
         "evidence": "private:koboldcpp-2026-12-11"
       },
       "fallback": "provider-icon",
@@ -6879,7 +6876,6 @@
       },
       "permission": {
         "state": "granted",
-        "channel": "email",
         "evidence": "private:siliconflow-2026-12-11"
       },
       "fallback": "provider-icon",
@@ -6984,7 +6980,6 @@
       },
       "permission": {
         "state": "granted",
-        "channel": "email",
         "evidence": "private:standardcompute-2026-12-10"
       },
       "fallback": "provider-icon",
@@ -7589,7 +7584,7 @@
       "modifications": [],
       "trademark": {
         "status": "authorized-with-conditions",
-        "basis": "With Xinference's written permission: small and beside the name, only to identify the owner's own service, in Kaeso and its published copies, until the owner withdraws it. Shape and colours stay unchanged in both themes, and the name links to https://xinference.co where a provider's name links."
+        "basis": "With Xinference's written permission: small and beside the name, only to identify the owner's own service, in Kaeso and its published copies, until the owner withdraws it."
       },
       "copyright": {
         "status": "open-license",
@@ -7611,7 +7606,6 @@
       },
       "permission": {
         "state": "granted",
-        "channel": "email",
         "evidence": "private:xinference-2026-12-11"
       },
       "fallback": "provider-icon",

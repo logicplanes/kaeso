@@ -170,6 +170,18 @@ export const ProviderBadge = forwardRef<
 });
 ProviderBadge.displayName = "ProviderBadge";
 
+// Beside a model's name a tile stands for the maker or the provider, which the row may not write out, so a tooltip names it.
+function NamedTile({ provider, name, model }: { provider: string; name: string | undefined; model: string }) {
+  const { label } = useProviderTile({ provider, name, model });
+  return (
+    <Tooltip content={label}>
+      <span className="flex shrink-0">
+        <ProviderBadge provider={provider} name={name} model={model} />
+      </span>
+    </Tooltip>
+  );
+}
+
 export type Capability = "tools" | "reasoning" | "vision" | "pdf" | "structuredOutput";
 const CAP_ICON: Record<Capability, IconData> = {
   tools: icons.tools,
@@ -208,7 +220,7 @@ export const ModelLabel = forwardRef<HTMLSpanElement, ModelLabelProps>(function 
 ) {
   return (
     <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center gap-8", className)}>
-      {mark && <ProviderBadge provider={provider} name={providerDisplayName} model={model} />}
+      {mark && <NamedTile provider={provider} name={providerDisplayName} model={model} />}
       {wrap ? (
         <span className={cn("line-clamp-2 min-w-0 text-wrap wrap-anywhere text-fg", name ? "text-body" : "mono text-small")}>{name ?? model}</span>
       ) : name && stacked ? (
