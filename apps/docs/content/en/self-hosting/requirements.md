@@ -75,3 +75,16 @@ Content grows with the size of your prompts and replies. Retention caps the tota
 A coding agent sends its whole conversation again with every turn, so one session's request bodies are nearly the same. Kaeso stores each long message, system prompt and tool of a request in the Anthropic Messages, OpenAI Chat Completions, OpenAI Responses or Gemini format once per project, and a body names them instead of repeating them, so a session's content grows with its number of turns rather than with their square. In a test session of 80 turns, 2.5 MB of request bodies took 42 KB on disk, and its first 40 turns half of that.
 
 Each organization chooses its retention on its **Logging** page, within the instance's maximums ([request logs](../console/request-logs.md)). The instance's **System** page shows how much the logs take.
+
+## Disk for PostgreSQL
+
+PostgreSQL keeps usage and the audit logs for good, and they take most of its disk. The tables grow with the number of keys and models in use, not with the number of requests:
+
+| Kept | Adds | Disk, with indexes |
+| --- | --- | --- |
+| Usage by day, for good | A row for each key, model and day | About 0.6 GB per million rows |
+| Usage by quarter hour, for 95 days | A row for each key, model and quarter hour with requests | About 0.4 GB per million rows |
+| Audit log, for good | A row for each change | About 0.4 GB per million rows |
+
+An install where 200 keys each use 2 models for 8 hours a day adds about 150,000 rows a year of usage by day, 0.1 GB, and holds 1.2 million rows by quarter hour, 0.4 GB. With 3 million rows of usage by day and 2 million audit events, the console's usage of a whole year took 1 to 2 seconds and a page of the audit log a few milliseconds.
+

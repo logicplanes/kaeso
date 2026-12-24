@@ -28,6 +28,18 @@ Das Image des Gateways hat keine Shell und kein `curl`. Eine Plattform, die mit 
 | `kaeso-instance healthcheck` | `/healthz` | solange der Prozess antwortet | einer Liveness-Prüfung, die den Container neu startet: Ein Datenbankausfall darf nicht jedes Gateway neu starten |
 | `kaeso-instance healthcheck --ready` | `/readyz`, und gibt die Antwort aus | bei `ready` und `degraded`, nicht bei `not_ready` | einer Readiness-Prüfung, die Verkehr von einem Gateway fernhält, das PostgreSQL oder Valkey nicht erreicht |
 
+### Wenn ein Datenspeicher fehlt
+
+Das Gateway startet, läuft weiter und erholt sich ohne Neustart, welcher Datenspeicher auch fehlt:
+
+| Datenspeicher | Währenddessen | Sobald er zurück ist |
+| --- | --- | --- |
+| PostgreSQL | Modellanfragen laufen bis zu 30 Sekunden mit den Schlüsseln und Limits weiter, die das Gateway gerade gelesen hat. Danach warten sie bis zu 10 Sekunden auf PostgreSQL und erhalten dann 503. Die Konsole und die Platform API antworten mit 503 | Wartende Anfragen laufen weiter. Die inzwischen gezählte Nutzung wird geschrieben, jede Anfrage einmal |
+| Valkey | Anfragen unter einem harten Budget erhalten 503, im Anthropic-Format 529. Alle anderen gehen durch, ohne Ratenlimits | Budgetzähler werden aus PostgreSQL neu aufgebaut, auch wenn Valkey leer zurückkommt. Ratenfenster beginnen von vorn |
+| ClickHouse | Anfragen laufen wie gewohnt weiter. Die Konsole zeigt keine Anfrageprotokolle | Zeilen, die im Speicher gewartet haben, werden geschrieben, jede Anfrage einmal. Über [`KAESO_LOGS_BUFFER_SIZE`](configuration.md#anfrageprotokolle) hinaus gehen die ältesten verloren |
+
+Ein Gateway, das anhält, während ClickHouse fehlt, versucht es noch 10 Sekunden lang und verliert dann die Zeilen, die es hält. Die Nutzung übersteht einen Stopp im [Nutzungs-Spool](configuration.md#nutzungs-spool).
+
 ## Metriken
 
 Das Gateway stellt Prometheus-Metriken unter `/metrics` auf Port 9100 bereit (`KAESO_METRICS_LISTEN`). Leiten Sie diesen Port nie öffentlich weiter. Auf Kubernetes gibt das [Helm-Chart](platforms/kubernetes.md#metriken) dem Port einen eigenen Service und auf Wunsch einen `ServiceMonitor`.

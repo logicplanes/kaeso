@@ -69397,7 +69397,7 @@
             "items": {
               "$ref": "#/components/schemas/WhatsNewRelease"
             },
-            "description": "Every release after `seen` up to the running version, newest first, at most 10; pre-releases only while a pre-release runs."
+            "description": "Every release after `seen` up to the running version, newest first, at most 10; a pre-release only when the install takes pre-releases or runs it, and a release candidate never beside its release."
           },
           "running": {
             "$ref": "#/components/schemas/WhatsNewRelease",

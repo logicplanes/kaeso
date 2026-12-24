@@ -219,6 +219,8 @@ impl CheckError {
 struct GitHubRelease {
     tag_name: String,
     #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
     draft: bool,
     #[serde(default)]
     prerelease: bool,
@@ -231,6 +233,19 @@ struct GitHubRelease {
     assets: Vec<GitHubAsset>,
     #[serde(default)]
     art: Option<serde_json::Value>,
+}
+
+impl GitHubRelease {
+    // Tagged and then withdrawn before its release, so no install may be offered it. update.kaeso.app
+    // leaves the same ones out of its list.
+    fn withdrawn(&self) -> bool {
+        self.prerelease
+            && self.name.as_deref().is_some_and(|name| {
+                name.trim_end()
+                    .to_ascii_lowercase()
+                    .ends_with("(withdrawn)")
+            })
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -512,7 +527,7 @@ async fn rows_of(
 ) -> Vec<ReleaseRow> {
     let current = running();
     let mut listed: Vec<(Version, GitHubRelease, Wanted)> = Vec::new();
-    for r in releases.into_iter().filter(|r| !r.draft) {
+    for r in releases.into_iter().filter(|r| !r.draft && !r.withdrawn()) {
         let Some(version) = policy::parse_tag(&r.tag_name) else {
             continue;
         };
@@ -1133,6 +1148,26 @@ mod tests {
         ] {
             assert_eq!(release_page(bad.to_owned()), "", "{bad}");
         }
+    }
+
+    #[test]
+    fn a_pre_release_whose_name_says_so_is_withdrawn_and_nothing_else_is() {
+        let withdrawn = |name: serde_json::Value, prerelease: bool| {
+            serde_json::from_value::<GitHubRelease>(json!({
+                "tag_name": "v1.2.3",
+                "name": name,
+                "prerelease": prerelease,
+                "html_url": "https://github.com/logicplanes/kaeso/releases/tag/v1.2.3",
+            }))
+            .unwrap()
+            .withdrawn()
+        };
+        assert!(withdrawn(json!("Kaeso 1.2.3 (withdrawn)"), true));
+        assert!(withdrawn(json!("Kaeso 1.2.3 (Withdrawn) "), true));
+        assert!(!withdrawn(json!("Kaeso 1.2.3 (withdrawn)"), false));
+        assert!(!withdrawn(json!("Kaeso 1.2.3"), true));
+        assert!(!withdrawn(json!("(withdrawn) again: Kaeso 1.2.3"), true));
+        assert!(!withdrawn(json!(null), true));
     }
 
     #[test]

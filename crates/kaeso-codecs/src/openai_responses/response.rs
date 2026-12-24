@@ -148,6 +148,9 @@ pub(super) fn status_for(stop: &StopReason) -> (&'static str, Node) {
     match stop {
         StopReason::MaxTokens => incomplete("max_output_tokens"),
         StopReason::ContentFilter | StopReason::Refusal => incomplete("content_filter"),
+        StopReason::Other(other) if crate::cross::stopped_broken(other) => {
+            incomplete("max_output_tokens")
+        }
         _ => ("completed", Node::null()),
     }
 }
@@ -493,6 +496,7 @@ pub(super) fn output_items(
         })
         .unwrap_or_default();
     let status = message_status(&resp.stop);
+    let own = resp.extras.is_from(DIALECT);
     let mut items = Vec::new();
     let mut i = 0;
     let mut used = vec![false; ranges.len()];
@@ -568,12 +572,11 @@ pub(super) fn output_items(
                     "fc"
                 };
                 let id = generated_id(prefix, &resp.id, index32);
-                let mut node = namespaces.call_item(
-                    &c.id,
-                    &c.name,
-                    &arguments_text(c),
-                    Some((&id, "completed")),
-                );
+                // A reply that stopped early may have broken off inside its last block.
+                let last = i == resp.blocks.len();
+                let status = if last && !own { status } else { "completed" };
+                let mut node =
+                    namespaces.call_item(&c.id, &c.name, &arguments_text(c), Some((&id, status)));
                 apply(&c.extras, DIALECT, "", &[], &mut node);
                 items.push(node);
             }
