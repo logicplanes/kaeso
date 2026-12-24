@@ -388,7 +388,7 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | Test gateway | 在开发栈上运行 `cargo coverage-gateway`，分为四个分片，另一个作业合并它们的行覆盖率，并按该别名的阈值检查 |
 | Repository tooling | `node scripts/version.mjs check` 和 `cargo test -p xtask -p kpp-conformance` |
 | Rust dependencies | 用工作区和 KPP 的政策运行 `cargo deny check` |
-| Advisories | `osv-scanner scan source --recursive .`：用 [OSV](https://osv.dev) 数据库检查每个锁文件（`Cargo.lock`、`fuzz/Cargo.lock`、Windows 和 Linux 版应用的 `Cargo.lock`、`pnpm-lock.yaml` 和每个 `requirements.txt`），覆盖所有严重级别。该数据库收录 GitHub、RustSec 和 PyPA 的安全公告。在拉取请求中，只有锁文件或 `osv-scanner.toml` 改动时才运行 |
+| Advisories | `osv-scanner scan source --recursive .`：用 [OSV](https://osv.dev) 数据库检查每个锁文件（`Cargo.lock`、`fuzz/Cargo.lock`、Windows 和 Linux 版应用的 `Cargo.lock`、`pnpm-lock.yaml`、每个 `requirements.txt`，以及构建镜像中 Caddy 所用的 `go.mod`），覆盖所有严重级别。该数据库收录 GitHub、RustSec、PyPA 和 Go 的安全公告。在拉取请求中，只有锁文件或 `osv-scanner.toml` 改动时才运行 |
 | Published crates | 为 `kaeso-kpp` 和 `kaeso-codecs` 运行 `cargo publish --dry-run` 和把警告视为错误的 `cargo doc`，并运行 `cargo semver-checks`：对照最近发布的版本检查是否适合次版本发布；在拉取请求中对照其基础提交检查是否适合补丁发布，除非它带有 `breaking` 标签 |
 | Fuzz runs | KPP、`crates/kaeso-mcp` 或 `fuzz/` 有变化时，在四个作业中以每个目标 30 秒运行 **Fuzz** 工作流；推送到 `dev` 时不运行，由夜间运行覆盖 |
 | SDK conformance | `pytest -q e2e/conformance` |

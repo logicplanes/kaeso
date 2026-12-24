@@ -421,6 +421,78 @@ describe("the analytics control room", () => {
       expect(await screen.findByRole("heading", { name: "Tokens per day, the last 14 days, UTC" })).toBeInTheDocument();
     });
 
+    it("charts days once the hourly log of the period has expired", async () => {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      usage(USAGE, { day: [usageRow({ key: "2026-06-01", requests: 40 }), usageRow({ key: "2026-06-02", requests: 30 })] }, {}, "2026-06-01");
+      on("GET", `${USAGE}/timeline`, { data: [bucket("2026-06-02T10:00:00Z", { requests: 30 })] });
+      await renderApp(projectPath("analytics?from=2026-06-01&to=2026-06-02"));
+      expect(await screen.findByRole("heading", { name: "Requests per day, UTC" })).toBeInTheDocument();
+      expect(headline()).toHaveTextContent(/^70$/);
+    });
+
+    it("leaves the period before out once only its hourly log has expired", async () => {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      usage(USAGE, { day: [usageRow({ key: "2026-10-14", requests: 40 })] }, { day: [usageRow({ key: "2026-10-13", requests: 20 })] }, "2026-10-14");
+      on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) => ({
+        data: query.get("from")?.startsWith("2026-10-14") ? [bucket("2026-10-14T10:00:00Z")] : [],
+      }));
+      await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-14"));
+      const chart = await screen.findByRole("heading", { name: "Requests per hour, UTC" });
+      await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+      await waitFor(() => expect(within(chart.closest("section") as HTMLElement).queryAllByRole("listitem")).toHaveLength(0));
+    });
+
+    it("keeps the hours of the period before when its last day had requests only later than now", async () => {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      const before = [usageRow({ key: "2026-10-12", requests: 20 }), usageRow({ key: "2026-10-13", requests: 5 })];
+      usage(USAGE, { day: [usageRow({ key: "2026-10-14", requests: 40 })] }, { day: before }, "2026-10-14");
+      on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) => ({
+        data: query.get("from")?.startsWith("2026-10-14") ? [bucket("2026-10-14T10:00:00Z")] : [bucket("2026-10-12T10:00:00Z")],
+      }));
+      await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-15"));
+      const chart = await screen.findByRole("heading", { name: "Requests per hour, UTC" });
+      await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+      expect(within(chart.closest("section") as HTMLElement).getAllByRole("listitem")).toHaveLength(2);
+    });
+
+    it("says there were no requests when those of the period before came only later than now", async () => {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      usage(USAGE, {}, { day: [usageRow({ key: "2026-10-13", requests: 5 })] }, "2026-10-14");
+      on("GET", `${USAGE}/timeline`, { data: [] });
+      await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-15"));
+      await waitFor(() => expect(cell("Requests per hour, UTC")).toHaveTextContent("No requests in this period"));
+      expect(within(cell("Requests per hour, UTC")).queryAllByRole("listitem")).toHaveLength(0);
+    });
+
+    it("says there were no requests when those of the period before fall in a week the chart has no place for", async () => {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      usage(USAGE, {}, { week: [usageRow({ key: "2026-06-01", requests: 20 })] }, "2026-06-02");
+      await renderApp(projectPath("analytics?from=2026-06-02&to=2026-09-09"));
+      await waitFor(() => expect(cell("Requests per week, UTC")).toHaveTextContent("No requests in this period"));
+    });
+
+    it("draws the period before when this one had no requests", async () => {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      usage(USAGE, {}, BEFORE);
+      on("GET", `${USAGE}/timeline`, { data: [] });
+      await renderApp(projectPath(`analytics?${PERIOD}`));
+      await waitFor(() => expect(headline()).toHaveTextContent(/^0$/));
+      expect(cell("Requests per day, UTC")).toHaveTextContent("This period");
+      expect(cell("Requests per day, UTC")).not.toHaveTextContent("No requests in this period");
+    });
+
     it("falls back to days when the timeline can't load", async () => {
       signedIn();
       projectData();

@@ -3,7 +3,7 @@
   <rect x="4" y="3" width="228" height="40" rx="8" fill="#F5F5F5"/>
   <rect x="4.5" y="3.5" width="227" height="39" rx="7.5" fill="none" stroke="#FFFFFF" stroke-opacity=".16"/>
   <g fill="#111111">
-    <path transform="translate(47 13) scale(1.25)" d="M1.75 1h12.5c.966 0 1.75.784 1.75 1.75v4c0 .372-.116.717-.314 1 .198.283.314.628.314 1v4a1.75 1.75 0 0 1-1.75 1.75H1.75A1.75 1.75 0 0 1 0 12.75v-4c0-.358.109-.707.314-1a1.739 1.739 0 0 1-.314-1v-4C0 1.784.784 1 1.75 1ZM1.5 2.75v4c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25v-4a.25.25 0 0 0-.25-.25H1.75a.25.25 0 0 0-.25.25Zm.25 5.75a.25.25 0 0 0-.25.25v4c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25v-4a.25.25 0 0 0-.25-.25ZM7 4.75A.75.75 0 0 1 7.75 4h4.5a.75.75 0 0 1 0 1.5h-4.5A.75.75 0 0 1 7 4.75ZM7.75 10h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5ZM3 4.75A.75.75 0 0 1 3.75 4h.5a.75.75 0 0 1 0 1.5h-.5A.75.75 0 0 1 3 4.75ZM3.75 10h.5a.75.75 0 0 1 0 1.5h-.5a.75.75 0 0 1 0-1.5Z"/>
+    <g transform="translate(47 13) scale(1.25)" fill="none" stroke="#111111" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="1.2" y="1.5" width="13.59" height="5.32" rx="2.25"/><rect x="1.2" y="9.18" width="13.59" height="5.32" rx="2.25"/><path d="M4.45 4.16h.01" stroke-width="1.66"/><path d="M4.45 11.84h.01" stroke-width="1.66"/><path d="M8.89 4.16H11.55M8.89 11.84H11.55"/></g>
     <text x="77" y="28.5" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="600" textLength="112" lengthAdjust="spacingAndGlyphs">Launch on AWS</text>
   </g>
 </svg>

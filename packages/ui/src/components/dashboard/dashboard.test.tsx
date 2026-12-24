@@ -238,6 +238,13 @@ describe("RankList", () => {
     fireEvent.click(rows[1]!);
     expect(open).toHaveBeenCalledWith("b");
   });
+
+  it("keeps a row that opens nothing plain among rows that open", () => {
+    const [first, second] = items;
+    render(<RankList aria-label="Models by requests" items={[first!, { ...second!, opens: false }]} onOpen={() => {}} />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByText("GPT-5.4 mini").closest("button")).toBeNull();
+  });
   it("grows rows that open something to 44px on a touch screen, and their loading shape with them", () => {
     const { rerender } = render(<RankList aria-label="Latest requests" items={items} onOpen={() => {}} />);
     for (const row of screen.getAllByRole("button")) expect(row).toHaveClass("h-36", "coarse:h-44");

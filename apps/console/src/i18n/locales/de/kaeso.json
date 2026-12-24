@@ -67,6 +67,12 @@
   "kaeso.limits.loadFailed": "Die Limits konnten nicht geladen werden",
   "kaeso.rotateKey.whenOldStops": "Wann hört der alte Schlüssel auf zu funktionieren?",
   "kaeso.rotateKey.whenOldStopsHint": "Bis dahin funktionieren beide Schlüssel, damit Sie Ihre Apps auf den neuen umstellen können.",
+  "kaeso.rowUsage.cost": "Kosten, 30 T",
+  "kaeso.rowUsage.noRequests": "Keine Anfragen in 30 Tagen",
+  "kaeso.rowUsage.requests": "Anfragen, 30 T",
+  "kaeso.rowUsage.requestsIn30Days": "{count, plural, one {# Anfrage in 30 Tagen} other {{formatted} Anfragen in 30 Tagen}}",
+  "kaeso.rowUsage.trend": "Letzte 14 Tage",
+  "kaeso.rowUsage.trendOf": "{name}: Anfragen pro Tag, die letzten 14 Tage",
   "kaeso.rotateKey.gracePeriod": "Schonfrist",
   "kaeso.rotateKey.now": "Sofort",
   "kaeso.rotateKey.nowHint": "Apps, die noch den alten Schlüssel nutzen, schlagen sofort fehl.",
@@ -680,6 +686,7 @@
   "kaeso.analytics.tokenShare": "Anteil an den Tokens",
   "kaeso.analytics.movers": "Am stärksten verändert, {compare}",
   "kaeso.analytics.noneMoved": "Keine Veränderung",
+  "kaeso.analytics.rankedBy": "{metric} nach {by, select, project {Projekt} model {Modell} key {Schlüssel} member {Mitglied} route {Route} client {Client} repository {Repository} branch {Branch} source {Quelle} billed_to {zahlendem Schlüssel} other {}}",
   "kaeso.home.before": "Vorherige {days} Tage",
   "kaeso.analytics.tooFewToRank": "Zu wenige Anfragen für einen Vergleich"
 }

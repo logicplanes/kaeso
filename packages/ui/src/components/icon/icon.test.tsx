@@ -16,18 +16,23 @@ describe("Icon", () => {
     expect(screen.getByRole("img", { name: "Key" })).not.toHaveAttribute("aria-hidden");
   });
 
-  it("fills Octicons' 16px drawing in the text's color at every size", () => {
+  it("draws in the text's color, with a line as heavy at 24px as at 14px", () => {
     const { container } = render(
       <>
         <Icon icon={icons.key} size="xs" />
         <Icon icon={icons.key} size="xl" />
       </>,
     );
-    const drawn = [...container.querySelectorAll("svg")].map((svg) => [svg.getAttribute("width"), svg.getAttribute("viewBox"), svg.getAttribute("fill")]);
+    const drawn = [...container.querySelectorAll("svg")].map((svg) => [svg.getAttribute("viewBox"), svg.getAttribute("stroke")]);
     expect(drawn).toEqual([
-      ["14", "0 0 16 16", "currentColor"],
-      ["24", "0 0 16 16", "currentColor"],
+      ["0 0 16 16", "currentColor"],
+      ["0 0 16 16", "currentColor"],
     ]);
+    const lines = [...container.querySelectorAll("svg")].map((svg) => (Number(svg.getAttribute("stroke-width")) * Number(svg.getAttribute("width"))) / 16);
+    for (const line of lines) {
+      expect(line).toBeGreaterThan(1.1);
+      expect(line).toBeLessThanOrEqual(1.5);
+    }
   });
 
   it("files every name of the vocabulary under exactly one group of the reference", () => {
@@ -41,7 +46,7 @@ describe("Icon", () => {
   });
 
   it("draws a company's mark only for that company, never as a generic icon", async () => {
-    const drawings: Record<string, unknown> = await import("../../icons/octicons.js");
+    const drawings: Record<string, unknown> = await import("../../icons/drawings.js");
     const primerMarks = [
       "Copilot",
       "CopilotError",
@@ -60,12 +65,51 @@ describe("Icon", () => {
     expect(Object.entries(icons).flatMap(([name, drawing]) => (drawing === drawings.MarkGithub ? [name] : []))).toEqual(["github"]);
   });
 
-  it("draws agents, service accounts and the right arrow with the Octicons made for them", async () => {
-    const drawings = await import("../../icons/octicons.js");
+  it("draws agents, service accounts and the right arrow with the drawings made for them", async () => {
+    const drawings = await import("../../icons/drawings.js");
     expect(icons.agent).toBe(drawings.Agent);
-    expect(icons.serviceAccount).toBe(drawings.IdBadge);
+    expect(icons.serviceAccount).toBe(drawings.Badge);
     expect(icons.arrowRight).toBe(drawings.ArrowRight);
     expect(icons.arrowRight).not.toBe(icons.chevronRight);
+  });
+
+  it("fills the body of a drawing and cuts its details out, with a mask of its own for each icon", () => {
+    const { container } = render(
+      <>
+        <Icon icon={icons.guardrail} filled />
+        <Icon icon={icons.guardrail} filled />
+      </>,
+    );
+    const masks = [...container.querySelectorAll("mask")].map((mask) => mask.id);
+    expect(new Set(masks).size).toBe(2);
+    const bodies = [...container.querySelectorAll("svg > g")];
+    expect(bodies.map((body) => body.getAttribute("mask"))).toEqual(masks.map((id) => `url(#${id})`));
+    for (const body of bodies) expect(body).toHaveAttribute("fill", "currentColor");
+  });
+
+  it("draws a heavier line where a filled icon has no body to fill", () => {
+    const { container } = render(
+      <>
+        <Icon icon={icons.code} />
+        <Icon icon={icons.code} filled />
+      </>,
+    );
+    const [line, filled] = [...container.querySelectorAll("svg")].map((svg) => Number(svg.getAttribute("stroke-width")));
+    expect(filled).toBeGreaterThan(line!);
+  });
+
+  it("gives every icon a filled form that differs from its line form", () => {
+    for (const [name, icon] of Object.entries(icons)) {
+      if (name === "github") continue;
+      const { container } = render(
+        <>
+          <Icon icon={icon} />
+          <Icon icon={icon} filled />
+        </>,
+      );
+      const [line, filled] = [...container.querySelectorAll("svg")].map((svg) => svg.outerHTML);
+      expect(filled, name).not.toBe(line);
+    }
   });
 
   it("draws one icon until it changes, then shrinks the old one out as the new one grows in", () => {

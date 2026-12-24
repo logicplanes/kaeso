@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
+import { loadGatewayErrors, type GatewayErrors } from "~/api/gateway-rules";
+import { locale, type Locale } from "~/i18n";
 
-type GatewayErrors = typeof import("~/api/gateway-errors");
-let gatewayErrors: GatewayErrors | undefined;
-const loadGatewayErrors = () => import("~/api/gateway-errors").then((m) => (gatewayErrors = m));
+let known: { rules: GatewayErrors; language: Locale } | undefined;
 
 export interface LogMessage {
   text: string;
@@ -20,20 +20,28 @@ export function logMessage(
 ): LogMessage | null {
   if (!message || RESTATES_STATUS.test(message.trim())) return null;
   if (!errors) return { text: message };
-  const known = errors.knownMessage(message);
-  if (known !== undefined) return { text: known };
+  const translated = errors.knownMessage(message);
+  if (translated !== undefined) return { text: translated };
   return provider ? { text: message, provider: providerName(provider) } : { text: message };
 }
 
-export function useGatewayErrors(): GatewayErrors | undefined {
-  const [errors, setErrors] = useState(gatewayErrors);
+/** The gateway's messages in the console's language, once they are `wanted`; `undefined` while they load. */
+export function useGatewayErrors(wanted = true): GatewayErrors | undefined {
+  const [errors, setErrors] = useState(known?.language === locale() ? known.rules : undefined);
   useEffect(() => {
-    if (errors) return;
+    if (errors || !wanted) return;
     let live = true;
-    void loadGatewayErrors().then((m) => live && setErrors(m));
+    // Kept for the next page only with their texts, so a page after a failed load asks again.
+    loadGatewayErrors().then(
+      ({ rules, language }) => {
+        if (language) known = { rules, language };
+        if (live) setErrors(rules);
+      },
+      () => undefined,
+    );
     return () => {
       live = false;
     };
-  }, [errors]);
+  }, [errors, wanted]);
   return errors;
 }

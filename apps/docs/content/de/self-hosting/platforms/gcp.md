@@ -64,7 +64,7 @@ Memorystore wird ohne Passwort und ohne TLS erreicht, nur über das private Netz
 
 ## Aktualisieren und zurückrollen
 
-Ein Release ändert die Image-Tags in `main.tf`. Wenden Sie die neue Konfiguration an; Cloud Run legt neue Revisionen an und verschiebt den Verkehr, sobald sie gesund sind, und das Gateway migriert die Datenbanken beim Start, nur vorwärts ([Upgrades](../upgrades.md)). Zum absichtlichen Zurückrollen wenden Sie die Konfiguration des vorherigen Releases an oder verschieben den Verkehr in Cloud Run auf die vorherige Revision; ein Release, dessen Migrationen die frühere Version nicht ausführen kann, bleibt.
+Ein Release ändert die Image-Tags in `main.tf`. Wenden Sie die neue Konfiguration an; Cloud Run legt neue Revisionen an und verschiebt den Verkehr, sobald sie gesund sind, und das Gateway migriert die Datenbanken beim Start, nur vorwärts ([Upgrades](../upgrades.md)). Zum absichtlichen Zurückrollen wenden Sie die Konfiguration des vorherigen Releases an oder verschieben den Verkehr in Cloud Run auf die vorherige Revision; ein Release, dessen Migrationen die frühere Version nicht ausführen kann, bleibt. Ein Gateway, das Cloud Run beendet, bricht offene Anfragen nach 5 statt 30 Sekunden ab: Cloud Run beendet es nach 10 Sekunden zwangsweise, und den Rest braucht es, um sie festzuhalten.
 
 ## Worauf das beruht
 

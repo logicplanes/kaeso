@@ -1,4 +1,5 @@
 ---
+import { Icon, icons } from "@logicplanes/kaeso-ui";
 import Shell from "./Shell.astro";
 import CodeView from "~/components/CodeView.astro";
 import CopyPage from "~/components/CopyPage";
@@ -42,7 +43,7 @@ const markdown = [
           class="inline-flex h-32 items-center gap-6 rounded-pill px-12 text-body font-medium material-ghost transition-control focus-ring"
         >
           <span>{t("View source")}</span>
-          <span aria-hidden="true">↗</span>
+          <Icon icon={icons.externalLink} size="xs" />
         </a>
       </div>
     </header>

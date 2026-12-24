@@ -28,6 +28,7 @@ import {
   TagInput,
   Tooltip,
   TooltipProvider,
+  Icon,
   icons,
   toast,
   NumberInput,
@@ -49,9 +50,7 @@ function Cell({ slug, children }: { slug: keyof typeof titles; children: ReactNo
         className="-mx-6 inline-flex h-24 items-center gap-6 self-start rounded-pill px-6 text-body font-regular text-fg-secondary transition-control hover:text-fg focus-ring"
       >
         {title}
-        <span aria-hidden="true" className="text-fg-tertiary opacity-0 transition-control group-hover/cell:opacity-100">
-          →
-        </span>
+        <Icon icon={icons.arrowRight} size="xs" className="text-fg-tertiary opacity-0 transition-control group-hover/cell:opacity-100" />
       </a>
       <div className="flex min-w-0 flex-1 items-center justify-center py-24">
         <div className="flex w-full max-w-280 flex-col items-center gap-12">{children}</div>
