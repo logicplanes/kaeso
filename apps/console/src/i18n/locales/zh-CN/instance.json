@@ -545,14 +545,14 @@
   "instance.updates.checksOffHint": "已在配置中关闭；“立即检查”仍会检查一次。",
   "instance.updates.tryAgain": "没有任何更改；“立即更新”会再次尝试。",
   "instance.check.title": "需要检查的设置",
-  "instance.check.proxyNotTrusted": "请求经由 {value} 的代理到达，但此设置没有列出它，因此允许的网络和按地址的限额看到的是代理，而不是调用方。请添加该代理所在的网络。",
+  "instance.check.proxyNotTrusted": "请求来自 {value}，它代他人转发请求，但未列在此设置中，因此允许的网络和按地址的限额看到的是它，而不是调用方。如果它是您的代理，请添加它的地址。",
   "instance.check.everyProxyTrusted": "{value} 涵盖所有地址，因此调用方可以任意指定 Kaeso 看到的地址，绕过允许的网络和按地址的限额。请只列出您的代理所在的网络。",
   "instance.check.everyNetworkAllowed": "{value} 涵盖所有地址，包括您的私有网络。请只列出需要的网络。",
-  "instance.check.valkeyEvictsKeys": "在 {value} 策略下，Valkey 写满后会丢弃键，限额和预算随之从零重新开始。请将 maxmemory-policy 设为 noeviction。",
+  "instance.check.valkeyEvictsKeys": "在 {value} 策略下，Valkey 写满后会驱逐键，限额和预算随之从零重新开始。请将 maxmemory-policy 设为 noeviction。",
   "instance.check.tooFewPostgresConnections": "各网关最多可打开 {needed} 个连接，但 PostgreSQL 只接受 {limit} 个。请减小连接池，或调高 max_connections。",
   "instance.check.senderIsLocalhost": "邮件从 {value} 发出，大多数邮件服务器会拒收。请使用您的邮件服务器有权代发的地址。",
   "instance.check.smtpPasswordWithoutTls": "SMTP 密码以未加密方式发送到 {value}。请使用 starttls 或 tls。",
   "instance.check.signInLinksNotSent": "密码登录已关闭，登录链接只写入网关日志，因此只有使用单点登录的人才能登录。请设置 SMTP 服务器。",
-  "instance.check.hint": "这些设置有效，但很可能有误。它们在网关的配置中设置。",
+  "instance.check.hint": "这些设置有效，但很可能有误；它们位于网关的配置或其某个存储中。",
   "instance.check.mark": "请检查"
 }

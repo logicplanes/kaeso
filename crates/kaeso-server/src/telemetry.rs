@@ -42,20 +42,33 @@ pub fn init_logging(config: &LogConfig) -> Result<(), TelemetryError> {
 pub struct Said<'a>(pub &'a str);
 
 const SAID: usize = 300;
+// Enough to redact in: a key or token that a shorter text would cut in two is found whole.
+const READ: usize = 8 * 1024;
+
+fn start_of(text: &str, most: usize) -> &str {
+    let mut end = text.len().min(most);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.get(..end).unwrap_or_default()
+}
 
 impl std::fmt::Display for Said<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut end = self.0.len().min(SAID);
-        while !self.0.is_char_boundary(end) {
-            end -= 1;
+        let mut read = start_of(self.0, READ);
+        if read.len() < self.0.len() {
+            // The last word may be the start of a key that no longer looks like one.
+            read = read
+                .rsplit_once(char::is_whitespace)
+                .map_or("", |(before, _)| before);
         }
-        let (start, rest) = self.0.split_at(end);
-        f.write_str(&kaeso_core::secret::redact_tokens(start))?;
-        if rest.is_empty() {
-            Ok(())
-        } else {
-            f.write_str("…")
+        let clean = kaeso_core::secret::redact_tokens(read);
+        let start = start_of(&clean, SAID);
+        f.write_str(start)?;
+        if start.len() < clean.len() || read.len() < self.0.len() {
+            f.write_str("…")?;
         }
+        Ok(())
     }
 }
 
@@ -136,10 +149,19 @@ mod tests {
         let said = Said(&quoted).to_string();
         assert!(said.len() <= SAID + '…'.len_utf8(), "{}", said.len());
         assert!(said.starts_with("Invalid message: ein geheimer") && said.ends_with('…'));
-        for cut in SAID - 12..SAID {
-            let said = Said(&format!("{} {key}", "x".repeat(cut))).to_string();
-            assert!(!said.contains("0123"), "a key at the cut: {said}");
+        let jwt = format!(
+            "eyJ{}.{}.{}",
+            "a".repeat(40),
+            "b".repeat(400),
+            "c".repeat(80)
+        );
+        for (secret, part) in [(key, "0123"), (jwt.as_str(), "aaaa")] {
+            for before in [0, 200, SAID - 30, SAID - 1, READ - 300, READ - 20, READ] {
+                let said = Said(&format!("{}{secret} end", "x ".repeat(before / 2))).to_string();
+                assert!(!said.contains(part), "{before} before {part}: {said}");
+            }
         }
+        assert_eq!(Said(&"x".repeat(READ + 1)).to_string(), "…");
     }
 
     #[test]

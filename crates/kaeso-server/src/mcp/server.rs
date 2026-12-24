@@ -131,17 +131,7 @@ pub(crate) fn client_address(
     peer: Option<SocketAddr>,
     headers: &HeaderMap,
 ) -> Option<IpAddr> {
-    let forwarded = headers
-        .get_all("x-forwarded-for")
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .collect::<Vec<_>>()
-        .join(",");
-    client_ip::resolve(
-        peer.map(|p| p.ip()),
-        &forwarded,
-        &state.config.trusted_proxies,
-    )
+    client_ip::of(state, peer.map(|p| p.ip()), headers)
 }
 
 pub async fn post(

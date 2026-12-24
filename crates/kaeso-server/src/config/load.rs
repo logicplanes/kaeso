@@ -141,6 +141,7 @@ pub fn load(source: &dyn Source) -> Result<Config, ConfigError> {
             });
         }
     }
+    let given = table.clone();
     let mut config: Config = serde_path_to_error::deserialize(Value::Table(table)).map_err(
         |e: serde_path_to_error::Error<toml::de::Error>| {
             let path = e.path().to_string();
@@ -151,7 +152,13 @@ pub fn load(source: &dyn Source) -> Result<Config, ConfigError> {
                     &s.key,
                     "is invalid: the configuration file must hold it as text in quotes".into(),
                 ),
-                Some(s) => ConfigError::invalid(&s.key, format!("is invalid: {message}")),
+                Some(s) => {
+                    let reason = match get(&given, &path) {
+                        Some(Value::String(value)) => without_address(message, value),
+                        _ => message.to_owned(),
+                    };
+                    ConfigError::invalid(&s.key, format!("is invalid: {reason}"))
+                }
                 None => ConfigError::invalid(
                     "configuration",
                     format!("is invalid at `{path}`: {message}"),
@@ -165,6 +172,17 @@ pub fn load(source: &dyn Source) -> Result<Config, ConfigError> {
         .map_err(|e| ConfigError::invalid("cors.allowed_headers", e.to_string()))?;
     config.validate()?;
     Ok(config)
+}
+
+// `url` ends its errors with the address it could not read, which may hold a mirror's password.
+fn without_address(message: &str, value: &str) -> String {
+    if value.contains("://") {
+        message
+            .replace(&format!(": {value:?}"), "")
+            .replace(value, "the address")
+    } else {
+        message.to_owned()
+    }
 }
 
 struct ConfigFile {
@@ -646,6 +664,27 @@ mod tests {
                     "{setting} is invalid: the configuration file must hold it as text in quotes"
                 )
             );
+        }
+    }
+
+    #[test]
+    fn an_address_that_cannot_be_read_is_refused_without_quoting_its_password() {
+        for name in [
+            "KAESO_KPMR_URL",
+            "KAESO_EXCHANGE_RATES_URL",
+            "KAESO_UPDATES_RELEASES_URL",
+            "KAESO_UPDATER_URL",
+            "KAESO_OTEL_ENDPOINT",
+            "KAESO_PUBLIC_URL",
+            "KAESO_PROVIDERS_OPENAI_BASE_URL",
+        ] {
+            let address = "https://mirror:902/10777@mirror.example.com/";
+            let err = load(&Map::minimal().set(name, address))
+                .unwrap_err()
+                .to_string();
+            assert!(err.starts_with(name), "{err}");
+            assert!(err.contains("invalid port number"), "{err}");
+            assert!(!err.contains("10777"), "{err}");
         }
     }
 

@@ -9,7 +9,7 @@ function advice({ problem, found, limit }: SettingToCheck): string {
     case "proxy_not_trusted":
       return t(
         "instance.check.proxyNotTrusted",
-        "Requests come through a proxy at {value} that this setting doesn't list, so allowed networks and limits per address see the proxy instead of the caller. Add the proxy's network.",
+        "Requests come from {value}, which passes them on for others and isn't listed here, so allowed networks and limits per address see it instead of the caller. If it is your proxy, add its address.",
         { value },
       );
     case "every_proxy_trusted":
@@ -59,7 +59,7 @@ export function SettingsToCheck({ settings }: { settings: SettingToCheck[] }) {
     <Section
       spacing="settings"
       title={t("instance.check.title", "Settings to check")}
-      description={t("instance.check.hint", "Valid, but likely a mistake. They are set in the gateway's configuration.")}
+      description={t("instance.check.hint", "Valid, but likely a mistake, in the gateway's configuration or in one of its stores.")}
     >
       <SettingsGroup>
         {settings.map((s) => (

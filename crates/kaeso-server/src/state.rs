@@ -208,13 +208,14 @@ impl AppState {
             .swap(intercepted, Ordering::AcqRel)
     }
 
-    /// Notes, and says once in the log, that requests come through a proxy that isn't trusted.
-    pub(crate) fn note_proxy(&self, peer: IpAddr, forwarded: &str) {
+    /// Notes, and says once in the log, that an address passes requests on without being a
+    /// trusted proxy. On the internet anyone may write the header, so only a private one counts.
+    pub(crate) fn note_proxy(&self, address: IpAddr) {
         use crate::services::settings_to_check;
-        if settings_to_check::untrusted_proxy(peer, forwarded, &self.0.config.trusted_proxies)
-            && self.0.untrusted_proxy.set(peer).is_ok()
+        if settings_to_check::on_a_private_network(address)
+            && self.0.untrusted_proxy.set(address).is_ok()
         {
-            settings_to_check::warn_about_proxy(peer);
+            settings_to_check::warn_about_proxy(address);
         }
     }
 

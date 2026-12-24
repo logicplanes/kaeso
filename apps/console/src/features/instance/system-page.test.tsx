@@ -70,7 +70,7 @@ describe("instance system page", () => {
     const section = within(heading.closest("section") ?? document.body);
     expect(section.getAllByText("Check")).toHaveLength(8);
     for (const [setting, words] of [
-      ["KAESO_TRUSTED_PROXIES", "Requests come through a proxy at 172.18.0.5 that this setting doesn't list"],
+      ["KAESO_TRUSTED_PROXIES", "Requests come from 172.18.0.5, which passes them on for others and isn't listed here"],
       ["KAESO_TRUSTED_PROXIES", "0.0.0.0/0 covers every address, so a caller can choose the address Kaeso sees"],
       ["KAESO_WEBHOOKS_ALLOWED_NETWORKS", "::/0 covers every address, your private networks included."],
       ["KAESO_VALKEY_URL", "With its policy allkeys-lru, a full Valkey drops keys"],

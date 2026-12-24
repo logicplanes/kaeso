@@ -130,7 +130,7 @@ pub async fn get(State(state): State<AppState>) -> ApiResult<Json<SystemView>> {
             last_attempt_at: sync.as_ref().and_then(|r| r.last_attempt_at),
             last_error: sync.and_then(|r| r.last_error),
         },
-        settings_to_check: settings_to_check::all(&state).await,
+        settings_to_check: settings_to_check::all(&state, &health).await,
     }))
 }
 

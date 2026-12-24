@@ -2,13 +2,22 @@
 //! log at start and a line on the console's System page.
 
 use std::net::IpAddr;
+use std::time::Duration;
 
 use ipnet::IpNet;
 use serde::Serialize;
+use tokio_util::sync::CancellationToken;
 use utoipa::ToSchema;
 
 use crate::config::{Config, MailTransport, SmtpTls};
+use crate::health::Readiness;
 use crate::state::AppState;
+
+const UP: &str = "ok";
+
+// A gateway counts those that noted themselves since it started, and each does so every `BEAT`.
+const EVERY_GATEWAY_COUNTED: Duration =
+    crate::services::usage_report::BEAT.saturating_add(Duration::from_secs(60));
 
 /// The connections background jobs open outside a gateway's pool, at most.
 const BEYOND_THE_POOL: i64 = 11;
@@ -17,7 +26,7 @@ const BEYOND_THE_POOL: i64 = 11;
 #[serde(rename_all = "snake_case")]
 #[schema(description = "Why a setting is likely a mistake.")]
 pub enum SettingProblem {
-    #[doc = "Requests come through a proxy that isn't in the trusted ones, so every caller has the proxy's address."]
+    #[doc = "Requests come from an address on a private network that passes them on for others and isn't a trusted proxy, so every caller behind it has its address."]
     ProxyNotTrusted,
     #[doc = "The trusted proxies cover every address, so a caller can choose the address Kaeso sees."]
     EveryProxyTrusted,
@@ -62,7 +71,7 @@ impl SettingToCheck {
     fn advice(&self) -> &'static str {
         match self.problem {
             SettingProblem::ProxyNotTrusted => {
-                "requests come through a proxy this setting doesn't list, so allowed networks and limits per address see the proxy instead of the caller; add the proxy's network"
+                "requests come from an address that passes them on for others and isn't listed here, so allowed networks and limits per address see it instead of the caller; if it is your proxy, add its address"
             }
             SettingProblem::EveryProxyTrusted => {
                 "every address is a trusted proxy, so a caller can choose the address Kaeso sees, past allowed networks and limits per address; list only your proxies' networks"
@@ -99,11 +108,16 @@ impl SettingToCheck {
     }
 }
 
-fn covers_everything(networks: &[IpNet]) -> Option<&IpNet> {
-    networks.iter().find(|n| n.prefix_len() == 0)
+fn covers_everything(networks: &[IpNet]) -> Option<String> {
+    let all: Vec<String> = networks
+        .iter()
+        .filter(|n| n.prefix_len() == 0)
+        .map(ToString::to_string)
+        .collect();
+    (!all.is_empty()).then(|| all.join(", "))
 }
 
-fn on_a_private_network(ip: IpAddr) -> bool {
+pub fn on_a_private_network(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => {
             let [a, b, ..] = ip.octets();
@@ -113,16 +127,22 @@ fn on_a_private_network(ip: IpAddr) -> bool {
     }
 }
 
-// A name without a dot is a container or a machine beside the gateway.
+const NEARBY: &[&str] = &[
+    ".localhost",
+    ".local",
+    ".internal",
+    ".lan",
+    ".home.arpa",
+    ".svc",
+];
+
+// A name without a dot is a container or a machine beside the gateway, `mail.example.svc` a
+// Kubernetes service.
 fn is_nearby(host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
     match host.parse::<IpAddr>() {
         Ok(ip) => on_a_private_network(ip),
-        Err(_) => {
-            !host.contains('.')
-                || [".localhost", ".local", ".internal", ".lan"]
-                    .iter()
-                    .any(|end| host.ends_with(end))
-        }
+        Err(_) => !host.contains('.') || NEARBY.iter().any(|end| host.ends_with(end)),
     }
 }
 
@@ -139,7 +159,7 @@ pub fn in_config(config: &Config) -> Vec<SettingToCheck> {
         found.push(SettingToCheck::new(
             P::EveryProxyTrusted,
             "KAESO_TRUSTED_PROXIES",
-            n.to_string(),
+            n,
         ));
     }
     for (setting, networks) in [
@@ -161,11 +181,7 @@ pub fn in_config(config: &Config) -> Vec<SettingToCheck> {
         ),
     ] {
         if let Some(n) = covers_everything(networks) {
-            found.push(SettingToCheck::new(
-                P::EveryNetworkAllowed,
-                setting,
-                n.to_string(),
-            ));
+            found.push(SettingToCheck::new(P::EveryNetworkAllowed, setting, n));
         }
     }
     match config.mail.transport {
@@ -201,13 +217,6 @@ pub fn in_config(config: &Config) -> Vec<SettingToCheck> {
         }
     }
     found
-}
-
-/// The proxy whose `X-Forwarded-For` isn't believed, from the first request it passed on.
-pub fn untrusted_proxy(peer: IpAddr, forwarded: &str, trusted: &[IpNet]) -> bool {
-    !forwarded.is_empty()
-        && on_a_private_network(peer)
-        && !trusted.iter().any(|n| n.contains(&peer))
 }
 
 fn proxy(address: IpAddr) -> SettingToCheck {
@@ -247,42 +256,77 @@ fn in_postgres(pool: u32, gateways: i64, takes: i64) -> Option<SettingToCheck> {
     })
 }
 
-async fn in_stores(state: &AppState) -> Vec<SettingToCheck> {
-    let valkey = async {
-        state
-            .valkey
-            .memory_info()
-            .await
-            .inspect_err(|e| tracing::debug!(error = %e, "cannot read Valkey's eviction policy"))
-            .ok()
-            .and_then(|info| in_valkey(&info))
-    };
-    let postgres = async {
-        let since =
-            crate::services::usage_report::replicas_since(state.started_at, state.clock.now());
-        let (takes, gateways) = tokio::try_join!(
-            kaeso_store::pg::max_connections(&state.pg),
-            kaeso_store::pg::usage_report::replicas(&state.pg, since),
-        )
-        .inspect_err(|e| tracing::debug!(error = %e, "cannot read PostgreSQL's connection limit"))
+async fn postgres(state: &AppState) -> Option<SettingToCheck> {
+    let since = crate::services::usage_report::replicas_since(state.started_at, state.clock.now());
+    let (takes, gateways) = tokio::try_join!(
+        kaeso_store::pg::max_connections(&state.pg),
+        kaeso_store::pg::usage_report::replicas(&state.pg, since),
+    )
+    .inspect_err(|e| tracing::debug!(error = %e, "cannot read PostgreSQL's connection limit"))
+    .ok()?;
+    in_postgres(state.config.postgres.pool_size, gateways, takes)
+}
+
+async fn valkey(state: &AppState) -> Option<SettingToCheck> {
+    let info = state
+        .valkey
+        .memory_info()
+        .await
+        .inspect_err(|e| tracing::debug!(error = %e, "cannot read Valkey's eviction policy"))
         .ok()?;
-        in_postgres(state.config.postgres.pool_size, gateways, takes)
-    };
-    let (valkey, postgres) = tokio::join!(valkey, postgres);
-    valkey.into_iter().chain(postgres).collect()
+    in_valkey(&info)
 }
 
-pub async fn all(state: &AppState) -> Vec<SettingToCheck> {
-    let mut found: Vec<_> = state.untrusted_proxy().map(proxy).into_iter().collect();
-    found.extend(in_config(&state.config));
-    found.extend(in_stores(state).await);
-    found
-}
-
-pub async fn announce(state: &AppState) {
-    for setting in all(state).await {
-        setting.warn();
+/// Every setting to check, without asking a store that `health` found down. The public demo has
+/// none: each of its visitors may see the System page.
+pub async fn all(state: &AppState, health: &Readiness) -> Vec<SettingToCheck> {
+    if state.config.auth.demo_user().is_some() {
+        return Vec::new();
     }
+    let (valkey, postgres) = tokio::join!(
+        async {
+            match health.valkey {
+                UP => valkey(state).await,
+                _ => None,
+            }
+        },
+        async {
+            match health.postgres {
+                UP => postgres(state).await,
+                _ => None,
+            }
+        },
+    );
+    let proxy = state.untrusted_proxy().map(proxy);
+    proxy
+        .into_iter()
+        .chain(in_config(&state.config))
+        .chain(valkey)
+        .chain(postgres)
+        .collect()
+}
+
+/// Says in the log what there is to check, beside the start, and the connections once more when
+/// every gateway that runs has been counted.
+pub fn spawn_announce(state: AppState, shutdown: CancellationToken) {
+    tokio::spawn(async move {
+        let health = crate::health::check(&state).await;
+        let found = all(&state, &health).await;
+        found.iter().for_each(SettingToCheck::warn);
+        let connections = SettingProblem::TooFewPostgresConnections;
+        if state.config.auth.demo_user().is_some() || found.iter().any(|s| s.problem == connections)
+        {
+            return;
+        }
+        tokio::select! {
+            () = shutdown.cancelled() => {}
+            () = tokio::time::sleep(EVERY_GATEWAY_COUNTED) => {
+                if let Some(setting) = postgres(&state).await {
+                    setting.warn();
+                }
+            }
+        }
+    });
 }
 
 #[cfg(test)]
@@ -349,6 +393,17 @@ mod tests {
     }
 
     #[test]
+    fn both_kinds_of_every_address_are_named_together() {
+        let source = source().set("KAESO_TRUSTED_PROXIES", "0.0.0.0/0,::/0");
+        assert_eq!(
+            in_config(&config::load(&source).unwrap())
+                .first()
+                .and_then(|s| s.found.as_deref()),
+            Some("0.0.0.0/0, ::/0")
+        );
+    }
+
+    #[test]
     fn a_sender_at_localhost_matters_only_when_email_is_sent() {
         let from = "Kaeso <kaeso@localhost>";
         let sent = source().set("KAESO_SMTP_FROM", from);
@@ -391,7 +446,16 @@ mod tests {
         );
         assert_eq!(found(&with("198.51.100.7", "none")).len(), 1);
         assert_eq!(found(&with("smtp.example.com", "starttls")), []);
-        for near in ["mailpit", "localhost", "10.0.0.25", "::1", "mail.internal"] {
+        for near in [
+            "mailpit",
+            "localhost",
+            "10.0.0.25",
+            "::1",
+            "mail.internal",
+            "Mail.Internal.",
+            "postfix.mail.svc",
+            "postfix.mail.svc.cluster.local",
+        ] {
             assert_eq!(found(&with(near, "none")), [], "{near}");
         }
         let no_password = source().set("KAESO_SMTP_TLS", "none");
@@ -419,25 +483,19 @@ mod tests {
     }
 
     #[test]
-    fn a_proxy_counts_as_untrusted_only_on_a_private_network_and_when_it_forwards() {
-        let trusted: Vec<IpNet> = vec!["10.0.0.0/8".parse().unwrap()];
-        let untrusted =
-            |peer: &str, forwarded| untrusted_proxy(peer.parse().unwrap(), forwarded, &trusted);
-        for peer in [
+    fn only_private_addresses_can_be_a_proxy_of_the_install() {
+        for ip in [
             "172.18.0.5",
             "192.168.1.2",
             "100.64.0.3",
             "fd00::5",
             "127.0.0.1",
         ] {
-            assert!(untrusted(peer, "203.0.113.9"), "{peer}");
-            assert!(!untrusted(peer, ""), "{peer} forwards nothing");
+            assert!(on_a_private_network(ip.parse().unwrap()), "{ip}");
         }
-        assert!(!untrusted("10.1.2.3", "203.0.113.9"), "a trusted proxy");
-        assert!(
-            !untrusted("203.0.113.9", "198.51.100.7"),
-            "a caller on the internet can write any header"
-        );
+        for ip in ["203.0.113.9", "100.128.0.1", "2001:db8::1"] {
+            assert!(!on_a_private_network(ip.parse().unwrap()), "{ip}");
+        }
     }
 
     #[test]

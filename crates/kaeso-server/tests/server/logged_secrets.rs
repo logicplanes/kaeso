@@ -754,6 +754,8 @@ async fn what_signs_in_to_a_mirror_reaches_neither_the_log_nor_the_console() {
                 "http://mirror:password-LOGGEDSECRET@127.0.0.1:1/v1/catalogue?token=query-LOGGEDSECRET",
             ),
             ("KAESO_KPMR_SYNC", "true"),
+            ("KAESO_UPDATES_CHECK", "true"),
+            ("KAESO_USAGE_REPORT", "true"),
             (
                 "KAESO_EXCHANGE_RATES_URL",
                 "http://mirror:password-LOGGEDSECRET@127.0.0.1:1/rates/",
@@ -798,6 +800,11 @@ async fn what_signs_in_to_a_mirror_reaches_neither_the_log_nor_the_console() {
     assert!(
         text.contains("cannot fetch the ECB reference rates"),
         "the rates are logged"
+    );
+    assert!(
+        text.contains("Kaeso sends an anonymous usage report")
+            && text.contains("https://127.0.0.1:1/v1/reports"),
+        "the usage report says where it goes"
     );
     assert!(!text.contains("LOGGEDSECRET"));
 }

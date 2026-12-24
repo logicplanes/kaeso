@@ -70,14 +70,14 @@ Claude Code 或 Codex 等智能体通过 [MCP 服务器](../api/mcp.md)代表其
 
 **系统**显示网关的版本和状态，以及 PostgreSQL、ClickHouse 和 Valkey 是否正常运行。实例不保存请求日志时，ClickHouse 显示为已关闭。它还显示请求日志缓冲区、存储情况以及网关发送邮件的方式。页面每 10 秒刷新一次。
 
-如果某项设置很可能有误，页面顶部会显示**需要检查的设置**。网关启动时也会把同样的内容记为警告 `a setting to check`：
+如果某项设置很可能有误，页面顶部会显示**需要检查的设置**。网关也会把同样的内容记为警告 `a setting to check`：在启动时记录；对于代理，在第一个经由它的请求到达时记录；对于连接数，几分钟后统计完所有网关时再检查一次。
 
 | 设置 | Kaeso 何时提示 |
 | --- | --- |
-| `KAESO_TRUSTED_PROXIES` | 有请求经由私有网络中未列出的代理到达，因此[允许的网络](api-keys.md#允许的网络)和按地址的限额看到的是代理，而不是调用方；或者列表涵盖所有地址，调用方可以任意指定 Kaeso 看到的地址 |
+| `KAESO_TRUSTED_PROXIES` | 私有网络中的某个地址代他人转发请求，但未列出，因此[允许的网络](api-keys.md#允许的网络)和按地址的限额看到的是它，而不是调用方。如果它是您的代理，请添加其确切地址（[使用自己的反向代理](../self-hosting/domains-and-tls.md#使用自己的反向代理)）；如果不是，请保持列表不变。或者列表涵盖所有地址，调用方可以任意指定 Kaeso 看到的地址 |
 | `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS`、`KAESO_MCP_SERVERS_ALLOWED_NETWORKS`、`KAESO_WEBHOOKS_ALLOWED_NETWORKS`、`KAESO_GUARDRAILS_ALLOWED_NETWORKS` | 列表涵盖所有地址，即 `0.0.0.0/0` 或 `::/0` |
-| `KAESO_VALKEY_URL` | Valkey 设有 `maxmemory`，并且可能丢弃键，其中包括限额计数器；需要 `maxmemory-policy noeviction` |
-| `KAESO_POSTGRES_POOL_SIZE` | 所有网关合计可打开的连接数超过 PostgreSQL 的 `max_connections` |
+| `KAESO_VALKEY_URL` | Valkey 设有 `maxmemory`，并且可能驱逐键，其中包括限额计数器；需要 `maxmemory-policy noeviction` |
+| `KAESO_POSTGRES_POOL_SIZE` | 所有网关合计可打开的连接数超过 PostgreSQL 的 `max_connections`。如果前面有 PgBouncer 这样共享服务器连接的连接池，则没有问题 |
 | `KAESO_SMTP_FROM` | 邮件从 `localhost` 的地址发出 |
 | `KAESO_SMTP_TLS` | SMTP 密码以未加密方式发送到此网络之外的服务器 |
 | `KAESO_MAIL_TRANSPORT` | 密码登录已关闭，登录链接只写入日志 |

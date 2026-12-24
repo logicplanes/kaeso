@@ -54,7 +54,7 @@ async fn a_proxy_that_is_not_trusted_shows_on_the_system_page_once_it_forwards_a
         "a trusted proxy, a request nobody forwarded and a caller on the internet are fine"
     );
 
-    request_through(&app, [172, 18, 0, 5], Some("203.0.113.9")).await;
+    request_through(&app, [10, 0, 0, 2], Some("203.0.113.9, 172.18.0.5")).await;
     request_through(&app, [172, 18, 0, 6], Some("203.0.113.9")).await;
     assert_eq!(
         listed(&app, &owner.cookie).await,
@@ -65,6 +65,25 @@ async fn a_proxy_that_is_not_trusted_shows_on_the_system_page_once_it_forwards_a
             "limit": null,
         })]
     );
+}
+
+#[tokio::test]
+async fn the_public_demo_shows_its_visitors_no_settings() {
+    let s = TestServices::start().await;
+    let set_up = App::start(&s).await;
+    set_up.setup().await;
+    let demo = App::start_with(
+        &s,
+        &[
+            ("KAESO_AUTH_DEMO_USER", "owner@example.com"),
+            ("KAESO_AUTH_PASSWORD", "false"),
+            ("KAESO_TRUSTED_PROXIES", "0.0.0.0/0"),
+        ],
+    )
+    .await;
+    let health = kaeso_server::health::check(&demo.state).await;
+    let found = kaeso_server::services::settings_to_check::all(&demo.state, &health).await;
+    assert_eq!(found, []);
 }
 
 #[tokio::test]
