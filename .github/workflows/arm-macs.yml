@@ -1,0 +1,45 @@
+name: Arm Macs
+
+# What only a Mac with an Apple processor can show, on dev: the app's tests, and the kaeso command built, installed and
+# upgraded there. GitHub has few of them, so a run can wait for hours. CI on dev doesn't: its next run would wait with it.
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - apps/desktop/**
+      - crates/kaeso-cli/**
+      - crates/kaeso-instances/**
+      - crates/kaeso-setup/**
+      - scripts/cli-release.mjs
+      - .github/workflows/app-for-mac.yml
+      - .github/workflows/arm-macs.yml
+      - .github/workflows/cli.yml
+
+permissions: {}
+
+# A run goes to its end; of the pushes that come meanwhile, the newest runs next.
+concurrency:
+  group: arm-macs-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  app:
+    name: App for Mac
+    permissions:
+      contents: read
+    uses: ./.github/workflows/app-for-mac.yml
+
+  command:
+    name: The kaeso command
+    permissions:
+      contents: read
+      actions: read # asked by the job that collects every archive, which doesn't run here
+    uses: ./.github/workflows/cli.yml
+    with:
+      archives: arm-mac
