@@ -547,6 +547,22 @@ fn reasoning_settings_become_thinking_levels_or_budgets() {
             json!({"thinkingLevel": level})
         );
     }
+    for (effort, level) in [
+        (ReasoningEffort::High, "HIGH"),
+        (ReasoningEffort::XHigh, "XHIGH"),
+        (ReasoningEffort::Max, "XHIGH"),
+    ] {
+        let mut r = GenerateRequest::new(MODEL).with_message(Message::user("hi"));
+        r.reasoning = Some(cfg(&|c| c.effort = Some(effort.clone())));
+        let req = from(chat, r);
+        let mut ctx = EgressCtx::new(&req).with_xhigh_effort(true);
+        let body = Gemini::encode_request(&req, &mut ctx).unwrap().body;
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(
+            body["generationConfig"]["thinkingConfig"],
+            json!({"thinkingLevel": level})
+        );
+    }
     assert_eq!(
         thinking(cfg(&|c| c.effort = Some(ReasoningEffort::None)), chat),
         json!({"thinkingBudget": 0})

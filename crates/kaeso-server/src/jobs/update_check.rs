@@ -22,10 +22,14 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
             Checked::Changed => {
                 reported = report(&state).await?;
                 if let Some(version) = newest(&state).await?
-                    && Some(&version) != before.as_ref()
+                    // Not an older one, which is the newest again once a release is withdrawn.
+                    && before.is_none_or(|before| version > before)
                 {
-                    crate::services::notifications::system::update_available(&state, &version)
-                        .await;
+                    crate::services::notifications::system::update_available(
+                        &state,
+                        &version.to_string(),
+                    )
+                    .await;
                 }
                 worked = true;
                 "release list fetched"
@@ -68,8 +72,8 @@ async fn report(state: &AppState) -> Result<&'static str, JobError> {
     )
 }
 
-async fn newest(state: &AppState) -> Result<Option<String>, JobError> {
+async fn newest(state: &AppState) -> Result<Option<kaeso_update::Version>, JobError> {
     let settings = kaeso_store::pg::updates::settings(&state.pg).await?;
     let releases = updates::known(kaeso_store::pg::updates::releases(&state.pg).await?);
-    Ok(updates::plan(&settings, &releases).map(|p| p.target.version.to_string()))
+    Ok(updates::plan(&settings, &releases).map(|p| p.target.version.clone()))
 }

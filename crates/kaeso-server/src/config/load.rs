@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use toml::{Table, Value};
@@ -117,19 +118,29 @@ pub fn load(source: &dyn Source) -> Result<Config, ConfigError> {
             insert(&mut table, &s.key, typed(s, default)?);
         }
     }
+    let mut set = HashSet::new();
     if let Some(ConfigFile { path, keys }) = config_file(source)? {
         for (key, value) in keys {
             if setting(&key).is_none() {
                 return Err(unknown_file_key(key, path));
             }
             insert(&mut table, &key, value);
+            set.insert(key);
         }
     }
     check_provider_vars(source)?;
     for s in settings() {
         if let Some(value) = env_value(source, s)? {
             insert(&mut table, &s.key, typed(s, &value)?);
+            set.insert(s.key.to_string());
         }
+    }
+    // The header timeout alone ended idle connections once; whoever chose it keeps what it did.
+    if set.contains("server.header_read_timeout")
+        && !set.contains("server.idle_timeout")
+        && let Some(chosen) = get(&table, "server.header_read_timeout").cloned()
+    {
+        insert(&mut table, "server.idle_timeout", chosen);
     }
     for key in REQUIRED {
         if get(&table, key).is_none() {
@@ -441,6 +452,7 @@ mod tests {
         assert_eq!(c.streams.keepalive_interval.as_secs(), 15);
         assert_eq!(c.continuity.reasoning_ttl.as_secs(), 3600);
         assert_eq!(c.server.header_read_timeout.as_secs(), 30);
+        assert_eq!(c.server.idle_timeout.as_secs(), 620);
         assert_eq!(c.key_failures.per_address, 100);
         assert_eq!(c.key_failures.window.as_secs(), 60);
         assert_eq!(c.body_limits.model_api.0, 32 << 20);
@@ -1330,6 +1342,45 @@ mod tests {
                 .to_string();
             assert!(
                 err.starts_with("KAESO_SERVER_HEADER_READ_TIMEOUT (server.header_read_timeout)"),
+                "{err}"
+            );
+        }
+    }
+
+    #[test]
+    fn idle_connections_end_after_the_header_timeout_someone_chose_unless_they_set_their_own() {
+        let idle = |m: Map| load(&m).unwrap().server.idle_timeout.as_secs();
+        let header = "KAESO_SERVER_HEADER_READ_TIMEOUT";
+        let own = "KAESO_SERVER_IDLE_TIMEOUT";
+        let file = |text: &str| {
+            Map::minimal()
+                .set("KAESO_CONFIG", "/kaeso.toml")
+                .file("/kaeso.toml", text)
+        };
+        assert_eq!(idle(Map::minimal()), 620);
+        assert_eq!(idle(Map::minimal().set(header, "10s")), 10);
+        assert_eq!(idle(file("[server]\nheader_read_timeout = \"10s\"")), 10);
+        assert_eq!(idle(Map::minimal().set(own, "90s")), 90);
+        assert_eq!(idle(Map::minimal().set(header, "10s").set(own, "90s")), 90);
+        assert_eq!(
+            idle(file("[server]\nidle_timeout = \"90s\"").set(header, "10s")),
+            90,
+            "set in the file, the other one as a variable"
+        );
+    }
+
+    #[test]
+    fn the_idle_timeout_is_bounded() {
+        for (ok, secs) in [("1s", 1), ("3620s", 3620), ("24h", 86_400)] {
+            let c = load(&Map::minimal().set("KAESO_SERVER_IDLE_TIMEOUT", ok)).unwrap();
+            assert_eq!(c.server.idle_timeout.as_secs(), secs);
+        }
+        for bad in ["0s", "500ms", "86401s"] {
+            let err = load(&Map::minimal().set("KAESO_SERVER_IDLE_TIMEOUT", bad))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                err.starts_with("KAESO_SERVER_IDLE_TIMEOUT (server.idle_timeout)"),
                 "{err}"
             );
         }

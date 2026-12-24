@@ -152,6 +152,7 @@ async fn headers_and_keepalives_reach_a_waiting_chat_app_at_once() {
         Duration::from_secs(1),
         kaeso_server::serve::Connections {
             header_read_timeout: Duration::from_secs(30),
+            idle_timeout: Duration::from_secs(30),
             max: 4096,
             metered: true,
         },
@@ -616,6 +617,7 @@ async fn apps_that_stop_reading_hold_little_and_leave_the_answers_memory_to_othe
         Duration::from_secs(1),
         kaeso_server::serve::Connections {
             header_read_timeout: Duration::from_secs(10),
+            idle_timeout: Duration::from_secs(10),
             max: 64,
             metered: false,
         },
