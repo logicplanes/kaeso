@@ -80,11 +80,13 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     placeholderData: (p) => p,
     retry: false,
   });
-  // The request log expires before the usage does; a day it no longer holds would chart as zero.
-  const expired = (days: UsageRow[] | undefined, hours: typeof fine) =>
-    !!hours.data && !!days?.some((d) => d.requests > 0 && !hours.data.some((b) => b.start.startsWith(d.key)));
+  // The request log expires before the usage does; a day it no longer holds would chart as zero. A day the hours only
+  // cover up to `until` may have had its requests later.
+  const expired = (days: UsageRow[] | undefined, hours: typeof fine, until: number) =>
+    !!hours.data &&
+    !!days?.some((d) => d.requests > 0 && Date.parse(`${d.key}T00:00:00Z`) + DAY_MS <= until && !hours.data.some((b) => b.start.startsWith(d.key)));
   const settled = !fine.isPlaceholderData && !daily.isPlaceholderData;
-  const fineStep = fine.isError || (step && settled && expired(daily.data, fine)) ? undefined : step;
+  const fineStep = fine.isError || (step && settled && expired(daily.data, fine, endMs)) ? undefined : step;
   const finePrev = useQuery({
     ...timelineQuery(org, project, iso(startMs - periodMs), iso(endMs - periodMs), "hour"),
     enabled: ready && !!step && !!compare,
@@ -178,6 +180,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     : byBucket(prevDaily ?? [], before.from, before.to, g).map((d) => ({ t: new Date(`${d.day}T00:00:00Z`), row: d.row }));
   const prevRowsByIndex = byBucket(previous.data ?? [], before.from, before.to, g);
   const prevRows = prevRowsByIndex.flatMap((x) => (x.row ? [x.row] : []));
+  // As many days can touch one week or month more; the chart has no place for that one.
+  const prevDrawn = prevRowsByIndex.slice(0, points.length).some((x) => x.row && x.row.requests > 0);
 
   return {
     org,
@@ -197,7 +201,7 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     rows,
     days: byBucket(rows, from, to, g),
     prevDays: prevRowsByIndex,
-    prevRows: compare && !(fineStep && expired(previous.data, finePrev)) && prevRows.some((r) => r.requests > 0) ? prevRows : undefined,
+    prevRows: compare && !(fineStep && expired(previous.data, finePrev, endMs - periodMs)) && prevDrawn ? prevRows : undefined,
     now: totals(rows),
     toolsTab: (servers?.length ?? 0) > 0 || totals(rows).toolCalls > 0,
     loading: daily.isPending || (!!compare && previous.isLoading),
