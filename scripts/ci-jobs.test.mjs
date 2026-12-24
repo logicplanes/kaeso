@@ -66,7 +66,13 @@ const READ_BY = {
     "crates/kaeso-server/tests/server/fixtures/sources/http-example.json",
   ],
   deploy: ["crates/kaeso-cli/packaging/install.sh", "apps/console/public/favicon.svg", "apps/console/vite.config.ts"],
-  ui: ["crates/kaeso-core/data/kpmr.json", "crates/kaeso-core/src/servers.rs"],
+  ui: [
+    "apps/console/src/main.tsx",
+    "apps/docs/src/main.tsx",
+    "apps/showcase/src/demos/button.tsx",
+    "crates/kaeso-core/data/kpmr.json",
+    "crates/kaeso-core/src/servers.rs",
+  ],
 };
 
 test("a file that another part's tests read runs them", () => {
@@ -111,7 +117,7 @@ test("every crate runs the Rust checks, and all but the command's own the gatewa
 
 test("the tests that read the documentation and the console run where Test gateway doesn't, by names that exist", () => {
   const step = jobs["repository-tooling"].steps.at(-1);
-  assert.equal(step.if, "${{ !cancelled() && needs.changes.outputs.gateway != 'true' }}");
+  assert.equal(step.if, "${{ !cancelled() && (needs.changes.outputs.gateway != 'true' || github.event_name == 'push') }}");
   assert.deepEqual(step.run.trim().split("\n"), [
     "cargo test --locked -p kaeso-cli -p kaeso-instances -p kaeso-setup",
     "cargo test --locked -p kaeso-core --test supported_providers",
@@ -143,7 +149,7 @@ test("an image is taken from the cache only when nothing it is built from change
   assert.throws(() => dockerfileInputs("x", "!crates\n"), /leave everything out first/);
   assert.throws(() => dockerfileInputs("x", "*\n!crates/*.rs\n"), /by name/);
   const keys = (id) =>
-    jobs[id].steps.filter((step) => step.uses?.startsWith("actions/cache@")).map((step) => step.with.key.replace(/steps\.files\.outputs\.\w+/, "hash"));
+    jobs[id].steps.filter((step) => step.uses?.startsWith("actions/cache")).map((step) => step.with.key.replace(/steps\.files\.outputs\.\w+/, "hash"));
   const images = ["gateway", "mock", "updater"];
   assert.deepEqual(
     keys("image-pull-request-cache"),
@@ -173,6 +179,23 @@ test("a workflow that CI is made of runs CI's jobs", () => {
   for (const file of [...called, ".github/workflows/release.yml"]) assert.ok(covers("workflows", file) && covers("node", file), file);
 });
 
+test("this file, and the others that read crates and workflows, run for every change to them", () => {
+  const { steps } = jobs["repository-tooling"];
+  const tests = steps.find((step) => step.run?.startsWith("node --test")).run;
+  for (const name of ["ci-jobs", "settings-reference", "wordmark"]) assert.ok(tests.includes(`scripts/${name}.test.mjs`), name);
+  const release = steps
+    .find((step) => step.run?.startsWith("pytest"))
+    .run.split(" ")
+    .filter((word) => word.endsWith(".py"));
+  assert.deepEqual(release, ["e2e/install/test_release_images.py", "e2e/install/test_stable_names.py"]);
+  for (const file of release) assert.match(read(file), /workflows.*release\.yml/);
+  for (const file of ["crates/kaeso-cli/src/main.rs", ".github/workflows/release.yml"])
+    assert.ok(
+      areasOf("repository-tooling").some((area) => covers(area, file)),
+      file,
+    );
+});
+
 test("a run on dev goes to its end, and a push to a pull request replaces the run before it", () => {
   const { concurrency } = parse(read(".github/workflows/ci.yml"));
   assert.equal(concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
@@ -185,7 +208,7 @@ const runners = (job) => [
   ...[...job["runs-on"].matchAll(/": "([\w.-]+)"/g)].map(([, runner]) => runner),
 ];
 
-test("a job that takes a Mac runs when a workflow it is defined in changes", () => {
+test("a job that takes a Mac runs when the workflow that holds its steps changes", () => {
   for (const file of ["ci.yml", "cli.yml"]) assert.ok(covers("cli-targets", `.github/workflows/${file}`), file);
   const taken = Object.entries(jobs).filter(([, job]) => {
     const own = job.uses ? Object.values(parse(read(job.uses)).jobs) : [job];
@@ -195,9 +218,11 @@ test("a job that takes a Mac runs when a workflow it is defined in changes", () 
     taken.map(([id]) => id),
     ["test-cli", "cli-downloads", "desktop"],
   );
-  for (const [id, job] of taken)
-    for (const file of [".github/workflows/ci.yml", ...(job.uses ? [job.uses.replace(/^\.\//, "")] : [])])
-      assert.ok(covers(areasOf(id)[0], file), `${id}: ${file}`);
+  for (const [id, job] of taken) {
+    const file = job.uses?.replace(/^\.\//, "") ?? ".github/workflows/ci.yml";
+    assert.ok(covers(areasOf(id)[0], file), `${id}: ${file}`);
+  }
+  assert.ok(!covers("desktop", ".github/workflows/ci.yml"), "a change to CI alone doesn't wait for a Mac with an Apple processor");
 });
 
 test("only the app's own changes and a release make CI wait for a Mac with an Apple processor, which Arm Macs takes on dev", () => {

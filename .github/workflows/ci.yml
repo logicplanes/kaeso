@@ -183,6 +183,10 @@ jobs:
               - .node-version
               - tsconfig.base.json
               - packages/**
+              # Its tests merge every class list the apps use.
+              - apps/console/src/**
+              - apps/docs/src/**
+              - apps/showcase/src/**
               # The mark tests read the shipped catalogue and the inference servers.
               - crates/kaeso-core/data/kpmr.json
               - crates/kaeso-core/src/servers.rs
@@ -224,14 +228,13 @@ jobs:
               - scripts/check-site.mjs
               - scripts/lastmod.mjs
               - apps/showcase/**
-            # desktop and cli take Macs, which are scarce at GitHub, so they name the workflows they are defined in instead of
+            # desktop and cli take Macs, which are scarce at GitHub, so they name the workflow that holds their steps instead of
             # running for a change to any.
             desktop:
               - apps/desktop/**
               - LICENSE
               - NOTICE.md
               - .github/workflows/app-for-mac.yml
-              - .github/workflows/ci.yml
             # Its instance list is the kaeso-instances crate, and its packages are named by scripts/desktop-update.mjs. Its page is
             # built with the UI library, which TypeScript build and TypeScript test do for a change to packages/.
             desktop-windows-linux:
@@ -736,20 +739,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
+          filter: kaeso
       - name: Every file states the version only where the release sets it
         run: node scripts/version.mjs check
+      # They read crates and workflows, whose changes don't start the TypeScript tests or the install test.
+      - name: CI's areas, the settings reference, the wordmark and the release's names and rights
+        if: ${{ !cancelled() }}
+        run: node --test scripts/ci-jobs.test.mjs scripts/settings-reference.test.mjs scripts/wordmark.test.mjs
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/python
+      - if: ${{ !cancelled() }}
+        run: pytest -q e2e/install/test_release_images.py e2e/install/test_stable_names.py
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - run: cargo test --locked -p xtask -p kpp-conformance
-      # Test gateway runs them, on the same system, when the gateway changed. They also read the documentation, the console
+      # Test gateway runs them, on the same system, when the gateway changed; on dev they run here too, for the cache. They also read the documentation, the console
       # and the README: the command's help names their paths and pages, and the emails and the providers page their words.
       - name: The kaeso command, the providers page and the emails' names of rights
-        if: ${{ !cancelled() && needs.changes.outputs.gateway != 'true' }}
+        if: ${{ !cancelled() && (needs.changes.outputs.gateway != 'true' || github.event_name == 'push') }}
         run: |
           cargo test --locked -p kaeso-cli -p kaeso-instances -p kaeso-setup
           cargo test --locked -p kaeso-core --test supported_providers
@@ -866,8 +877,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      # A pull request takes the image that dev, or its own run before, built from exactly these files. It is only tested:
-      # a release builds its images without any cache.
+      # A pull request takes the image that dev built from exactly these files. It is only tested: a release builds its
+      # images without any cache.
       - id: files
         if: env.PROFILE == 'pr'
         run: |
@@ -875,7 +886,7 @@ jobs:
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - id: built
         if: env.PROFILE == 'pr'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # zizmor: ignore[cache-poisoning]
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/images/gateway.tar
           key: image-gateway-pr-${{ steps.files.outputs.hash }}
@@ -925,8 +936,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      # A pull request takes the image that dev, or its own run before, built from exactly these files. It is only tested:
-      # a release builds its images without any cache.
+      # A pull request takes the image that dev built from exactly these files. It is only tested: a release builds its
+      # images without any cache.
       - id: files
         if: env.PROFILE == 'pr'
         run: |
@@ -934,7 +945,7 @@ jobs:
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - id: built
         if: env.PROFILE == 'pr'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # zizmor: ignore[cache-poisoning]
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/images/mock.tar
           key: image-mock-pr-${{ steps.files.outputs.hash }}
@@ -979,8 +990,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      # A pull request takes the image that dev, or its own run before, built from exactly these files. It is only tested:
-      # a release builds its images without any cache.
+      # A pull request takes the image that dev built from exactly these files. It is only tested: a release builds its
+      # images without any cache.
       - id: files
         if: env.PROFILE == 'pr'
         run: |
@@ -988,7 +999,7 @@ jobs:
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - id: built
         if: env.PROFILE == 'pr'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # zizmor: ignore[cache-poisoning]
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/images/updater.tar
           key: image-updater-pr-${{ steps.files.outputs.hash }}
