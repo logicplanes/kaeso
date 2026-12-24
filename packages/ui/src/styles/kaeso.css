@@ -1385,8 +1385,19 @@
 @utility grid-cols-label {
   grid-template-columns: var(--k-width-field-label) minmax(0, 1fr);
 }
+/* A settings page's column, wider where a section's heading fits beside its rows. */
+@utility settings-column {
+  margin-inline: auto;
+  @variant lg {
+    max-width: var(--container-settings);
+  }
+  @variant @settings-split {
+    max-width: var(--container-settings-wide);
+  }
+}
 /* The plate a sign-in form stands on; a phone's form fills the window. */
 @utility auth-plate {
+  margin-block: auto;
   @variant sm {
     box-sizing: content-box;
     padding: var(--spacing-40);

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRef, useLayoutEffect, useRef, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -24,6 +26,9 @@ function Page(props: { description?: string }) {
     </Sidebar.Provider>
   );
 }
+
+const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+const settingsColumn = css.match(/@utility settings-column \{[\s\S]+?\n\}/)![0];
 
 describe("AppFrame.Settings", () => {
   it("scrolls the page in its body, marked as the page's scroller", () => {
@@ -62,19 +67,21 @@ describe("AppFrame.Settings", () => {
     const actions = screen.getByRole("button", { name: "Invite member" }).parentElement!;
     expect(actions.previousElementSibling).toBe(screen.getByRole("heading", { level: 1 }));
     expect(actions.nextElementSibling).toHaveTextContent("People in the organization and their rights in it.");
-    expect(actions).toHaveClass("sm:ml-auto", "shrink-0");
+    expect(actions).toHaveClass("shrink-0");
     expect(screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement).toHaveClass("pt-16", "lg:pt-64");
   });
   it("without the sidebar, spans the panel on the phone bar's gutter, and beside it centres a column of its own", () => {
     render(<Page />);
     const column = screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement!;
-    expect(column).toHaveClass("w-full", "px-gutter", "lg:mx-auto", "lg:max-w-settings");
-    expect(column).not.toHaveClass("mx-auto", "max-w-settings");
+    expect(column).toHaveClass("w-full", "px-gutter", "settings-column");
+    expect(settingsColumn).toContain("margin-inline: auto;");
+    expect(settingsColumn).toMatch(/@variant lg \{\s*max-width: var\(--container-settings\);/);
   });
   it("widens its column where a section's heading fits beside its rows", () => {
     render(<Page />);
     const column = screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement!;
-    expect(column).toHaveClass("@settings-split:max-w-settings-wide");
+    expect(column).toHaveClass("settings-column");
+    expect(settingsColumn).toMatch(/@variant @settings-split \{\s*max-width: var\(--container-settings-wide\);/);
     expect(column.parentElement).toHaveClass("@container");
   });
 });
