@@ -787,6 +787,7 @@ async fn serve_raw(
         std::time::Duration::from_secs(1),
         kaeso_server::serve::Connections {
             header_read_timeout: std::time::Duration::from_secs(30),
+            idle_timeout: std::time::Duration::from_secs(30),
             max: 16,
             metered: false,
         },
