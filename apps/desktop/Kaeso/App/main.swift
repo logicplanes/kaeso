@@ -6,6 +6,8 @@ let hostedTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePa
 MainActor.assumeIsolated {
     // The app comes first: building the delegate builds the updater, and NSApp is nil until NSApplication.shared runs.
     let app = NSApplication.shared
+    // macOS 26 puts its own symbols beside standard commands; the app's menus keep to words.
+    UserDefaults.standard.register(defaults: ["NSMenuEnableActionImages": false])
     let delegate = hostedTests ? nil : AppDelegate()
     app.delegate = delegate
     app.setActivationPolicy(hostedTests ? .prohibited : .regular)

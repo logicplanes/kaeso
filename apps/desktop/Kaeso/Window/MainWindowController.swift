@@ -42,10 +42,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private var findWatch = 0
     private weak var findWatched: InstancePage?
     private weak var findHighlighted: InstancePage?
-    private lazy var sidebarButton = TitlebarButton(symbol: "sidebar.left", label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
-    private lazy var historyButton = TitlebarButton(symbol: "clock", label: String(localized: "Recent Pages"), shortcut: "", target: self, action: #selector(showRecentPages(_:)))
-    private lazy var backButton = TitlebarButton(symbol: "chevron.left", label: String(localized: "Back"), shortcut: "⌘[", target: self, action: #selector(goBack(_:)))
-    private lazy var forwardButton = TitlebarButton(symbol: "chevron.right", label: String(localized: "Forward"), shortcut: "⌘]", target: self, action: #selector(goForward(_:)))
+    private lazy var sidebarButton = TitlebarButton(icon: .sidebar18, label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
+    private lazy var historyButton = TitlebarButton(icon: .time18, label: String(localized: "Recent Pages"), shortcut: "", target: self, action: #selector(showRecentPages(_:)))
+    private lazy var backButton = TitlebarButton(icon: .chevronLeft18, label: String(localized: "Back"), shortcut: "⌘[", target: self, action: #selector(goBack(_:)))
+    private lazy var forwardButton = TitlebarButton(icon: .chevronRight18, label: String(localized: "Forward"), shortcut: "⌘]", target: self, action: #selector(goForward(_:)))
     private var addressCenter: NSLayoutConstraint!
     private var addressLeading: NSLayoutConstraint!
     private var bandHeight: NSLayoutConstraint!
@@ -385,7 +385,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         return (CGFloat(left) * zoom, CGFloat(right) * zoom)
     }
 
-    // Recent pages, back and forward end where the sidebar's first row ends, the last symbol over its last one; with the sidebar
+    // Recent pages, back and forward end where the sidebar's first row ends, the last icon over its last one; with the sidebar
     // hidden, or a narrow window, they follow the sidebar button. Full screen hides the toolbar with the menu bar, so the buttons
     // stand on the band itself there, where they stand in the window: the window buttons slide back in with the menu bar at
     // their place in the window, over the band's left end, and would cover a sidebar button moved into their room.
@@ -397,17 +397,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         }
         var gap = Titlebar.sidebarGap
         if let row {
-            let history = row.right + glyphInset(forwardButton) - 3 * Titlebar.buttonSize - 2 * Titlebar.buttonGap
+            let history = row.right + Titlebar.forwardInset - 3 * Titlebar.buttonSize - 2 * Titlebar.buttonGap
             gap = max(gap, (history - controlsStart - Titlebar.buttonSize).rounded())
         }
         if controls.customSpacing(after: sidebarButton) != gap { controls.setCustomSpacing(gap, after: sidebarButton) }
         let width = Titlebar.controlsWidth - Titlebar.sidebarGap + gap
         if controlsItemWidth.constant != width { controlsItemWidth.constant = width }
-    }
-
-    // How far a button's symbol stands in from the button's edge.
-    private func glyphInset(_ button: TitlebarButton) -> CGFloat {
-        ((Titlebar.buttonSize - (button.image?.size.width ?? Titlebar.buttonSize)) / 2).rounded()
     }
 
     // The buttons stand in the toolbar in a window, and on the band in full screen, where the toolbar shows only with the menu bar.
