@@ -74,6 +74,7 @@ test("the next key starts on an empty first step, and the last key's secret is n
   await dialog.getByLabel("Name").fill("half-way");
   await stepTo(dialog, dialog.getByRole("heading", { name: "What can it call?" }));
   await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog", { name: "Close without saving?" }).getByRole("button", { name: "Close without saving" }).click();
   await expect(dialog).toBeHidden();
 
   await create.click();
