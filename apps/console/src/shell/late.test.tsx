@@ -13,17 +13,13 @@ vi.mock("./palette-ui", () => {
 
 describe("a part whose code comes late", () => {
   const said = vi.fn();
-  let silence = () => {};
   beforeEach(() => {
     said.mockReset();
-    silence = onPartMissing(said);
+    onPartMissing(said);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
-  afterEach(() => {
-    silence();
-    vi.restoreAllMocks();
-  });
+  afterEach(() => void vi.restoreAllMocks());
 
   it("shows once it is there, after its fallback", async () => {
     let arrive = () => {};
@@ -58,19 +54,13 @@ describe("a part whose code comes late", () => {
   });
 
   it("says so once the notice is there, where a part was missing before it", async () => {
-    silence();
-    const Part = lazy(gone);
-    render(
-      <Late failed={<p>Not here</p>}>
-        <Part />
-      </Late>,
-    );
-    expect(await screen.findByText("Not here")).toBeInTheDocument();
-    expect(said).not.toHaveBeenCalled();
-    silence = onPartMissing(said);
+    vi.resetModules();
+    const fresh = await import("./late");
+    fresh.sayPartIsMissing();
+    fresh.sayPartIsMissing();
+    fresh.onPartMissing(said);
     expect(said).toHaveBeenCalledOnce();
-    silence();
-    silence = onPartMissing(said);
+    fresh.onPartMissing(said);
     expect(said).toHaveBeenCalledOnce();
   });
 

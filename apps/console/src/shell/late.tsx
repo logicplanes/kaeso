@@ -1,21 +1,19 @@
 import { Suspense, type ReactNode } from "react";
 import { CatchBoundary } from "@tanstack/react-router";
 
-let say: (() => void) | undefined;
-let unsaid = false;
+// The notice and its texts come with the shell's listeners, so a first load doesn't carry what hardly anyone sees. Until
+// they are there, a missing part is remembered.
+let missed = false;
+let notice = () => {
+  missed = true;
+};
 
-/** Tells the notice that a part is missing; one that isn't there yet hears of it once it is. */
-export function sayPartIsMissing(): void {
-  if (say) say();
-  else unsaid = true;
-}
+export const sayPartIsMissing = () => notice();
 
-// The notice and its texts come with the shell's listeners, so a first load doesn't carry what hardly anyone sees.
-export function onPartMissing(notice: () => void): () => void {
-  say = notice;
-  if (unsaid) notice();
-  unsaid = false;
-  return () => (say = undefined);
+export function onPartMissing(say: () => void) {
+  notice = say;
+  if (missed) say();
+  missed = false;
 }
 
 interface ContainedProps {
