@@ -353,7 +353,7 @@ test("a model is removed from the catalogue after saying what happens", async ({
   await page.getByRole("menuitem", { name: "Remove from catalogue" }).click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm.getByText(/^Requests that name .* are refused/)).toBeVisible();
-  await confirm.getByRole("button", { name: "Remove from catalogue" }).click();
+  await confirm.getByRole("button", { name: "Remove model" }).click();
   await expect(page.getByText("Model removed from the catalogue")).toBeVisible();
   await expect(row(page, "acme-internal-1")).toHaveCount(0);
 });

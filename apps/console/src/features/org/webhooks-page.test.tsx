@@ -245,7 +245,7 @@ describe("webhooks", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for On-call" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate secret" }));
-    const dialog = await screen.findByRole("dialog", { name: "Rotate signing secret?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Rotate signing secret?" });
     expect(dialog).toHaveTextContent("The old secret stops at once: On-call's receiver rejects deliveries until it has the new one.");
     await user.click(within(dialog).getByRole("button", { name: "Rotate secret" }));
     const reveal = await screen.findByRole("dialog", { name: "New signing secret" });
@@ -266,7 +266,7 @@ describe("webhooks", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for On-call" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate secret" }));
-    await screen.findByRole("dialog", { name: "Rotate signing secret?" });
+    await screen.findByRole("alertdialog", { name: "Rotate signing secret?" });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(requests("POST", "orgs/:org/webhooks/:webhook/secret")).toHaveLength(0);

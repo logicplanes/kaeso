@@ -860,7 +860,7 @@ function Require2faDialog({ org, open, onOpenChange }: { org: string; open: bool
       tone="warning"
       title={t("org.twoFactor.requireConfirm", "Require two-factor authentication?")}
       description={description()}
-      confirmLabel={t("org.twoFactor.require", "Require two-factor authentication")}
+      confirmLabel={t("org.twoFactor.requireShort", "Require it")}
       loading={require2fa.isPending}
       onConfirm={() => require2fa.mutateAsync(true)}
     />

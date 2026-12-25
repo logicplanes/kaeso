@@ -334,7 +334,7 @@ function ArchiveAccountDialog({
       description={tRich("project.serviceAccounts.archiveConfirmHint", "{name} and its keys stop working at once. This can't be undone; the history stays.", {
         name: <Named>{account.name}</Named>,
       })}
-      confirmLabel={t("project.serviceAccounts.archive", "Archive service account")}
+      confirmLabel={t("project.serviceAccounts.archiveConfirm", "Archive account")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}
     />

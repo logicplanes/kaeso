@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -6,6 +6,7 @@ import {
   BarChart,
   Button,
   CodeBlock,
+  Dialog,
   DialogScope,
   Empty,
   Field,
@@ -20,7 +21,6 @@ import {
   Skeleton,
   SourceBadge,
   Status,
-  StepDialog,
   Text,
   icons,
 } from "@logicplanes/kaeso-ui";
@@ -365,6 +365,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
 
 function RotateDialog({ org, project, source, onClose }: { org: string; project: string; source: ExternalSourceView; onClose: () => void }) {
   const [secret, setSecret] = useState<string | null>(null);
+  const made = useRef(false);
   const once = useShownOnce(!!secret, onClose, sourceKeyQuestion());
   const rotate = useApiMutation({
     mutationFn: async () =>
@@ -374,48 +375,46 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
         }),
       ),
     invalidates: [sourcesKey(org, project)],
-    onSuccess: (c) => setSecret(c.key),
+    onSuccess: (c) => {
+      made.current = true;
+      setSecret(c.key);
+    },
   });
   return (
     <>
-      <StepDialog
-        open
-        onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
+      <AlertDialog
+        open={!secret}
+        // It also closes itself once the new one is there, which is no answer.
+        onOpenChange={(o) => !o && !made.current && onClose()}
+        tone="warning"
         title={t("project.sources.rotateTitle", "Rotate key?")}
-        submitLabel={t("project.sources.rotateKey", "Rotate key")}
-        submitting={rotate.isPending}
-        onSubmit={() => rotate.mutate()}
-        result={
-          secret
-            ? {
-                size: "lg",
-                title: t("project.sources.rotated", "Key rotated"),
-                description: t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client."),
-                footer: <Button onClick={once.done}>{common.done()}</Button>,
-                content: (
-                  <SecretReveal
-                    secret={secret}
-                    name={source.name}
-                    baseUrl={instanceOrigin()}
-                    onCopied={once.onCopied}
-                    snippets={setupSnippets({ kind: source.kind, ingestUrl: source.ingest_url, secret, content: source.content })}
-                  />
-                ),
-              }
-            : undefined
-        }
-        steps={[
-          {
-            id: "confirm",
-            description: tRich(
-              "project.sources.rotateConfirmHint",
-              "The old key of {name} stops at once: its events are refused until the client has the new one.",
-              { name: <Named>{source.name}</Named> },
-            ),
-            content: null,
-          },
-        ]}
+        description={tRich(
+          "project.sources.rotateConfirmHint",
+          "The old key of {name} stops at once: its events are refused until the client has the new one.",
+          { name: <Named>{source.name}</Named> },
+        )}
+        confirmLabel={t("project.sources.rotateKey", "Rotate key")}
+        loading={rotate.isPending}
+        onConfirm={() => rotate.mutateAsync()}
       />
+      <Dialog
+        open={!!secret}
+        onOpenChange={(o) => !o && once.done()}
+        size="lg"
+        title={t("project.sources.rotated", "Key rotated")}
+        description={t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client.")}
+        footer={<Button onClick={once.done}>{common.done()}</Button>}
+      >
+        {secret && (
+          <SecretReveal
+            secret={secret}
+            name={source.name}
+            baseUrl={instanceOrigin()}
+            onCopied={once.onCopied}
+            snippets={setupSnippets({ kind: source.kind, ingestUrl: source.ingest_url, secret, content: source.content })}
+          />
+        )}
+      </Dialog>
       {once.confirm}
     </>
   );

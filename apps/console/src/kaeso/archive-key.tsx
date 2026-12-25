@@ -9,7 +9,7 @@ export function archiveKeyHint(k: { name: string; last_used_at?: string | null }
   return (
     <>
       {k.last_used_at
-        ? tRich("kaeso.archiveKey.used", "{name} was used {when}; what uses it stops at once.", { name, when: formatRelative(k.last_used_at) })
+        ? tRich("kaeso.archiveKey.used", "{name} was used {when}; apps that use it stop working at once.", { name, when: formatRelative(k.last_used_at) })
         : tRich("kaeso.archiveKey.unused", "{name} was never used.", { name })}{" "}
       {t("kaeso.archiveKey.forGood", "This can't be undone; its history stays.")}
     </>

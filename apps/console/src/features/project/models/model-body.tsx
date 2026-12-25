@@ -335,10 +335,10 @@ function RemoveModelDialog({
       title={t("models.removeTitle", "Remove model?")}
       description={tRich(
         "models.removeHint",
-        "Requests that name {model} are refused{count, plural, =0 {} one {, and # alias loses it} other {, and # aliases lose it}}.",
+        "Requests that name {model} are refused; {count, plural, =0 {model lists} one {# alias and model lists} other {# aliases and model lists}} that name it lose it.",
         { model: <Named>{modelName(model)}</Named>, count: model.aliases.length },
       )}
-      confirmLabel={t("models.removeFromCatalogue", "Remove from catalogue")}
+      confirmLabel={t("models.removeConfirm", "Remove model")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}
     />

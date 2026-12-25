@@ -209,7 +209,7 @@ export function ArchiveDatasetDialog({
       title={t("project.datasets.archiveTitle", "Archive dataset?")}
       description={tRich(
         "project.datasets.archiveHint",
-        "{name} and its {count, plural, one {# item} other {# items}} stay readable for past evals. This can't be undone.",
+        "{name}{count, plural, =0 {} one { and its # item} other { and its # items}} {count, plural, =0 {stays} other {stay}} readable for past evals. This can't be undone.",
         { name: <Named>{dataset.name}</Named>, count: dataset.item_count },
       )}
       confirmLabel={t("project.datasets.archive", "Archive dataset")}

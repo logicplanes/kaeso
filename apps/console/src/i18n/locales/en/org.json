@@ -882,6 +882,7 @@
   "org.twoFactor.require": "Require two-factor authentication",
   "org.twoFactor.requireConfirm": "Require two-factor authentication?",
   "org.twoFactor.requireHint": "Needs a code at sign-in; single sign-on counts as one.",
+  "org.twoFactor.requireShort": "Require it",
   "org.twoFactor.requiredOff": "Two-factor authentication is no longer required",
   "org.twoFactor.requiredOn": "Two-factor authentication is required",
   "org.webhooks.actions": "Actions for {name}",

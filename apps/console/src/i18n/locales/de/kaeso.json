@@ -694,7 +694,7 @@
   "kaeso.home.lastDays": "Letzte {count} Tage",
   "kaeso.archiveKey.unused": "{name} wurde nie verwendet.",
   "kaeso.archiveKey.forGood": "Das lässt sich nicht rückgängig machen; der Verlauf bleibt.",
-  "kaeso.archiveKey.used": "{name} wurde {when} verwendet; was ihn nutzt, endet sofort.",
+  "kaeso.archiveKey.used": "{name} wurde {when} verwendet; Apps, die ihn nutzen, funktionieren sofort nicht mehr.",
   "kaeso.createKey.inference": "Modelle",
   "kaeso.createKey.platform": "Plattform-API",
   "kaeso.createKey.someModels": "{count, plural, one {# Modell} other {# Modelle}}",

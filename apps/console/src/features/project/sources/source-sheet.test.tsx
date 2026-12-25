@@ -158,7 +158,7 @@ describe("SourceSheet", () => {
     const { user } = await renderApp(projectPath("sources?source=src_claude"));
     const sheet = await screen.findByRole("dialog", { name: "Claude Code, Ada's laptop" });
     await user.click(await within(sheet).findByRole("button", { name: "Rotate key" }));
-    const dialog = await screen.findByRole("dialog", { name: /Rotate key\?/ });
+    const dialog = await screen.findByRole("alertdialog", { name: "Rotate key?" });
     expect(dialog).toHaveTextContent("The old key of Claude Code, Ada's laptop stops at once");
     on("GET", SOURCE, apiError(403, "permission_denied", "You may not see this source."));
     await user.click(within(dialog).getByRole("button", { name: "Rotate key" }));
@@ -180,9 +180,9 @@ describe("SourceSheet", () => {
     const { user } = await renderApp(projectPath("sources?source=src_claude"));
     const sheet = await screen.findByRole("dialog", { name: "Claude Code, Ada's laptop" });
     await user.click(await within(sheet).findByRole("button", { name: "Rotate key" }));
-    await screen.findByRole("dialog", { name: /Rotate key\?/ });
+    await screen.findByRole("alertdialog", { name: "Rotate key?" });
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Rotate key\?/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Rotate key?" })).not.toBeInTheDocument());
     expect(requests("POST", `${SOURCE}/rotate`)).toHaveLength(0);
   });
 

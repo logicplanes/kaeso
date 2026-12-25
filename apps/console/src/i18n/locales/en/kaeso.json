@@ -72,7 +72,7 @@
   "kaeso.analytics.tooFewToRank": "Too few requests to compare",
   "kaeso.archiveKey.forGood": "This can't be undone; its history stays.",
   "kaeso.archiveKey.unused": "{name} was never used.",
-  "kaeso.archiveKey.used": "{name} was used {when}; what uses it stops at once.",
+  "kaeso.archiveKey.used": "{name} was used {when}; apps that use it stop working at once.",
   "kaeso.audit.action": "Action",
   "kaeso.audit.actor": "Actor",
   "kaeso.audit.after": "After",

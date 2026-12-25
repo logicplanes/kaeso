@@ -114,7 +114,7 @@ test("a service account gets a key of its own and is archived with it", async ({
   await sheet.getByRole("button", { name: "Archive service account" }).click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm.getByText("deploy-bot and its keys stop working at once.")).toBeVisible();
-  await confirm.getByRole("button", { name: "Archive service account" }).click();
+  await confirm.getByRole("button", { name: "Archive account" }).click();
   await expect(page.getByText("Service account archived")).toBeVisible();
   await expect(row(page, "Service accounts", "deploy-bot")).toHaveCount(0);
   await page.getByRole("tablist", { name: "Service accounts" }).getByRole("tab", { name: "All", exact: true }).click();

@@ -694,7 +694,7 @@
   "kaeso.home.lastDays": "最近 {count} 天",
   "kaeso.archiveKey.unused": "{name} 从未使用。",
   "kaeso.archiveKey.forGood": "此操作无法撤销；历史记录会保留。",
-  "kaeso.archiveKey.used": "{name} 上次使用于{when}；使用它的程序会立即停止工作。",
+  "kaeso.archiveKey.used": "{name} 上次使用于{when}；使用它的应用会立即停止工作。",
   "kaeso.createKey.inference": "模型",
   "kaeso.createKey.platform": "平台 API",
   "kaeso.createKey.someModels": "{count, plural, other {# 个模型}}",

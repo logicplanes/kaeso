@@ -322,10 +322,11 @@ export function NewVersionDialog({
       title={t("project.prompts.addVersion", "Add version")}
       description={
         from
-          ? t("project.prompts.newVersionFrom", "Starts from {version}; versions never change, so this adds the next one.", {
+          ? tRich("project.prompts.newVersionFrom", "Starts from {version} of {name}; versions never change, so this adds the next one.", {
               version: versionName(from.version),
+              name: <Named>{prompt.name}</Named>,
             })
-          : t("project.prompts.newVersionHint", "Versions never change, so a change is the next version.")
+          : tRich("project.prompts.newVersionHint", "A change to {name} is its next version; versions never change.", { name: <Named>{prompt.name}</Named> })
       }
       onSubmit={() => !reason && create.mutate()}
       footer={

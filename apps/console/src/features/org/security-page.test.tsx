@@ -456,7 +456,7 @@ describe("security requirements", () => {
     await user.click(await screen.findByRole("switch", { name: "Require two-factor authentication" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Require two-factor authentication?" });
     expect(await within(confirm).findByText("You and 1 member can't open the organization until you set it up: Grace Hopper.")).toBeInTheDocument();
-    await user.click(within(confirm).getByRole("button", { name: "Require two-factor authentication" }));
+    await user.click(within(confirm).getByRole("button", { name: "Require it" }));
     expect(await notifications().findByText("Two-factor authentication is required")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/security/require-2fa").map((r) => r.body)).toEqual([{ enabled: true }]);
   });
@@ -473,7 +473,7 @@ describe("security requirements", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("switch", { name: "Require two-factor authentication" }));
     confirm = await screen.findByRole("alertdialog", { name: "Require two-factor authentication?" });
-    await user.click(within(confirm).getByRole("button", { name: "Require two-factor authentication" }));
+    await user.click(within(confirm).getByRole("button", { name: "Require it" }));
     expect((await notifications().findAllByText("Members without two-factor are signed in.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
