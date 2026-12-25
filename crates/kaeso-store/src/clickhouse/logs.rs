@@ -1375,6 +1375,53 @@ pub async fn timeline(
     q.fetch_all::<TimelineRow>().bounded(ch).await
 }
 
+/// How often a client app called a model.
+#[derive(Clone, Debug, PartialEq, Eq, Row, Deserialize)]
+pub struct ModelClient {
+    pub provider: String,
+    pub model: String,
+    /// Empty for requests without a user agent.
+    pub client: String,
+    pub requests: u64,
+}
+
+/// The client apps that called a project's `models`, each a provider and its model, in one
+/// query however many models there are.
+pub async fn clients_of_models(
+    ch: &ClickHouse,
+    org: Uuid,
+    project: Uuid,
+    from: OffsetDateTime,
+    to: OffsetDateTime,
+    models: &[(&str, &str)],
+) -> Result<Vec<ModelClient>, StoreError> {
+    if models.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut sql = format!(
+        "SELECT provider, resolved_model AS model, {} AS client, countIf({STARTED}) AS requests",
+        CLIENT_SQL.as_str()
+    );
+    let mut binds = Vec::new();
+    let t = Timeline {
+        project: Some(project),
+        ..Timeline::default()
+    };
+    timeline_where(org, from, to, &t, &mut sql, &mut binds);
+    sql.push_str(" AND (provider, resolved_model) IN (");
+    for (i, (provider, model)) in models.iter().enumerate() {
+        sql.push_str(if i == 0 { "(?, ?)" } else { ", (?, ?)" });
+        binds.push(Bind::Str((*provider).to_owned()));
+        binds.push(Bind::Str((*model).to_owned()));
+    }
+    sql.push_str(") GROUP BY provider, model, client");
+    let mut q = ch.client().query(&sql);
+    for b in binds {
+        q = b.bind(q);
+    }
+    q.fetch_all::<ModelClient>().bounded(ch).await
+}
+
 #[cfg(test)]
 mod client_tests {
     use super::*;
