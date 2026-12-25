@@ -1,6 +1,7 @@
 import { forwardRef, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { arc as d3arc, pie as d3pie } from "d3-shape";
 import { cn } from "../../utils/cn.js";
+import { plainFormatters, type Formatters } from "../../format/index.js";
 import { useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { englishText, useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
@@ -9,7 +10,7 @@ import { Text } from "../text/text.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { TruncatedText } from "../text/truncated.js";
 import { edgeColor } from "./marks.js";
-import { wholeShares } from "./shares.js";
+import { shareLabel as oneShare, wholeShares as allShares } from "./shares.js";
 
 export interface Slice {
   id: string;
@@ -42,6 +43,16 @@ export function groupSmall(slices: Slice[], min = 0.02, t: UiText = englishText)
       color: "var(--k-text-tertiary)",
     },
   ];
+}
+
+/** @deprecated The next minor release removes it; `wholeShares` from the package's root writes the shares of a whole list. */
+export function shareLabel(value: number, sum: number, _t: UiText = englishText, f: Formatters = plainFormatters()): string {
+  return oneShare(value, sum, f);
+}
+
+/** @deprecated The next minor release removes it here; import `wholeShares` from the package's root, which takes the formatters second. */
+export function wholeShares(values: number[], _t: UiText = englishText, f: Formatters = plainFormatters()): string[] {
+  return allShares(values, f);
 }
 
 function useOtherData(identity: string): boolean {
@@ -121,7 +132,7 @@ export const Donut = forwardRef<
     data.flatMap((d) => (d.color ? [d.color] : [])),
   );
   const color = (s: Slice) => s.color ?? palette.get(s.id)!;
-  const shares = wholeShares(
+  const shares = allShares(
     data.map((d) => d.value),
     f,
   );
@@ -224,7 +235,7 @@ export const ShareBar = forwardRef<
     slices.flatMap((s) => (s.color ? [s.color] : [])),
   );
   const color = (s: Slice) => s.color ?? palette.get(s.id)!;
-  const shares = wholeShares(
+  const shares = allShares(
     slices.map((s) => s.value),
     f,
   );
