@@ -194,6 +194,16 @@ With content logging on, the gateway stores each chat reply as the serde JSON of
 - **A change to that form is a format change.** From the first change on, the gateway writes a `format` number into the reply, `2` for the second form. The console learns the new form and keeps its renderer for every older one. Accepting the changed snapshots is never enough on its own.
 - **The console reads only what it knows.** It draws a reply without `format` with its current renderer, and shows a reply with any `format` value as the stored JSON with a note (`isKnownReplyForm` in `apps/console/src/features/project/logs/render.ts`).
 
+## Settings stored as JSON
+
+Prices, model overrides, alias routes, guardrail rules, agent protection and a custom provider's decisions API are JSON in PostgreSQL. A newer release may have written them: after someone goes back to this one, and while both run in a rolling update.
+
+- **Read them with `kaeso_core::stored::read`,** not with `serde_json::from_value`. It leaves out the fields this release doesn't know, while the same type refuses them in the API (`deny_unknown_fields`).
+- **Write them back with `stored::keeping`,** which keeps those fields in what an update changes.
+- **What narrows where something applies is never left out alone.** A unit price with an unknown condition is left out whole, so what it priced has an unknown cost. A route with an unknown rule can't be read, and its alias is left out.
+- **Rename a cache in Valkey** (`Caches::new`) when a type in it gains a field: an older release writes its entries without it.
+- **Some JSON is read whole or not at all:** a provisioned key's request, the scorers an eval runs with and the usage spool, which has a version of its own.
+
 ## Error messages
 
 The console shows the Platform API's `message` as it is, in a toast, so every message is one short sentence:

@@ -278,6 +278,11 @@ To go back to an older release:
 
 Without a migration between the two releases, steps 3 and 4 alone are enough. The installer and `kaeso up` ask the databases when they find an older `compose.yaml` beside a newer gateway. They start the older release when its data still fits, and otherwise go on with the newer one.
 
+What the newer release stored and the older one doesn't know:
+
+- **0.11.1 and older** can't load the models of a project that has an **Audio cache read price**, which came with 0.11.2, and answer its requests with an error. Before you go back, set such a model's prices again without it, scheduled ones too.
+- **Releases after 0.11.2** leave out a field they don't know and keep it when someone edits the rest, so it applies again after the next upgrade. An alias whose route has a rule or a step they don't know is missing until then, and a project whose guardrail has a detector they don't know refuses requests, since neither can be applied in part. A provisioned key that asks for more than they know can't be claimed, and an eval with such a scorer waits.
+
 ## Upgrading to 0.9.0
 
 With the updater on, install this release by hand once. It adds `docker-filter`, which the updater never recreates ([what the updater may do](#what-the-updater-may-do)), so the updater waits and the console shows the installer's command. Run it in the install's folder:

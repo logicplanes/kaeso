@@ -194,6 +194,16 @@ Bei eingeschalteter Inhaltsprotokollierung speichert das Gateway jede Chat-Antwo
 - **Eine Änderung dieser Form ist eine Formatänderung.** Ab der ersten Änderung schreibt das Gateway eine Nummer `format` in die Antwort, `2` für die zweite Form. Die Konsole lernt die neue Form und behält ihren Renderer für jede ältere. Die geänderten Snapshots nur zu akzeptieren, reicht nie.
 - **Die Konsole liest nur, was sie kennt.** Eine Antwort ohne `format` zeichnet sie mit ihrem aktuellen Renderer, eine Antwort mit einem beliebigen Wert in `format` zeigt sie als gespeichertes JSON mit einem Hinweis (`isKnownReplyForm` in `apps/console/src/features/project/logs/render.ts`).
 
+## Als JSON gespeicherte Einstellungen
+
+Preise, Modell-Overrides, Alias-Routen, Guardrail-Regeln, der Agent-Schutz und die Entscheidungs-API eines eigenen Anbieters liegen als JSON in PostgreSQL. Ein neueres Release kann sie geschrieben haben: nachdem jemand zu diesem zurückgegangen ist und während beide in einem rollierenden Update laufen.
+
+- **Lesen Sie sie mit `kaeso_core::stored::read`,** nicht mit `serde_json::from_value`. Es lässt die Felder weg, die dieses Release nicht kennt, während derselbe Typ sie in der API ablehnt (`deny_unknown_fields`).
+- **Schreiben Sie sie mit `stored::keeping` zurück,** das diese Felder in dem behält, was ein Update ändert.
+- **Was einschränkt, wofür etwas gilt, wird nie allein weggelassen.** Ein Stückpreis mit einer unbekannten Bedingung fällt ganz weg, also sind die Kosten dafür unbekannt. Eine Route mit einer unbekannten Regel lässt sich nicht lesen, und ihr Alias fällt weg.
+- **Benennen Sie einen Cache in Valkey um** (`Caches::new`), wenn ein Typ darin ein Feld bekommt: Ein älteres Release schreibt seine Einträge ohne das Feld.
+- **Manches JSON wird ganz gelesen oder gar nicht:** die Anfrage eines bereitgestellten Schlüssels, die Scorer, mit denen eine Eval läuft, und der Nutzungs-Spool, der eine eigene Version hat.
+
 ## Fehlermeldungen
 
 Die Konsole zeigt die `message` der Platform API unverändert in einem Toast, daher ist jede Meldung ein kurzer Satz:
