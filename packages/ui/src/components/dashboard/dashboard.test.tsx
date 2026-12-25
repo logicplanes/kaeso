@@ -92,6 +92,15 @@ describe("MetricTabs, with their figures", () => {
   });
 });
 
+it("shows the chosen figure's bar on its plate while it loads, in another colour than the plate's", () => {
+  render(<MetricTabs figures aria-label="Metric" items={tabs} value="requests" onValueChange={() => {}} loading />);
+  const [chosen, other] = screen.getAllByRole("tab");
+  expect(chosen).toHaveClass("bg-fill-2");
+  expect(chosen?.querySelector(".animate-skeleton")).toHaveClass("bg-line-strong");
+  expect(chosen?.querySelector(".animate-skeleton")).not.toHaveClass("bg-fill-2");
+  expect(other?.querySelector(".animate-skeleton")).toHaveClass("bg-fill-2");
+});
+
 it("writes a change in points wherever a change can stand", () => {
   const change = { value: -0.0003, better: "down" as const, unit: "points" as const };
   const tab = { id: "errors", label: "Error rate", value: "0.6%", change };

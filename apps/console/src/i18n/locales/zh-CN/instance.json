@@ -354,7 +354,7 @@
   "instance.updates.updaterOld": "此版本需要更新的更新器；请使用安装脚本更新一次。",
   "instance.updates.versions": "版本",
   "instance.updates.weekly": "每周",
-  "instance.updates.whatsNew": "查看新功能",
+  "instance.updates.whatsNew": "新功能",
   "instance.updates.when": "时间",
   "instance.updates.whyCompose": "您的 Compose 文件包含更新器无法应用的修改；请按详情处理，或使用安装脚本更新。",
   "instance.updates.whyDocker": "更新器无法连接 Docker。",

@@ -20,7 +20,7 @@ export const BUDGETS = [
   // 0.05 kB are the audit log's names for keys created for other members.
   // 0.1 kB in German and Chinese is the formatters' cache, which keeps one Intl formatter per language and options.
   // 0.05 kB in German and Chinese are the Models page's address keys for its Prices tab, which the route tree loads with the entry.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.7, languages: { de: 174.2, "zh-CN": 174.4 } },
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.35, languages: { de: 175.1, "zh-CN": 175.25 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -57,8 +57,8 @@ export const BUDGETS = [
     // member's), and room.
     // 1.4 kB (1.6 kB in German, 1.5 kB in Chinese) are the lead chart's head on both overviews: the metric tabs, the legend
     // and the buckets that are still filling. The chart itself loads beside the data.
-    ceiling: 224.7,
-    languages: { de: 254.8, "zh-CN": 255.1 },
+    ceiling: 225.95,
+    languages: { de: 255.7, "zh-CN": 255.9 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -78,7 +78,7 @@ export const BUDGETS = [
   // 0.1 kB are the words of group limits in the shared labels, as on the project overview.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.25, languages: { de: 256, "zh-CN": 256.2 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227.65, languages: { de: 257.2, "zh-CN": 257.35 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

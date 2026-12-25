@@ -67,7 +67,7 @@ test("a preset stays itself in the address, through a reload", async ({ page }) 
 
   await pick(page, "All time");
   await expect.poll(() => search(page).get("period")).toBe("all");
-  await expect(page.getByLabel("Usage in the period")).not.toContainText("vs. prior");
+  await expect(page.getByLabel("Usage in the period")).not.toContainText("Previous");
   await page.reload();
   expect(search(page).get("period")).toBe("all");
   await expect(trigger(page)).toHaveText("All time");
