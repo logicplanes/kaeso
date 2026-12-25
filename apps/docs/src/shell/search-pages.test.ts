@@ -6,7 +6,7 @@ import { search, type Hit } from "./search-rank";
 import { SEARCH_WORDS } from "./search-words";
 
 const root = join(import.meta.dirname, "..", "..");
-const { sites } = buildDocs(join(root, "content"), join(root, "..", ".."), "1.0.0", undefined, { dated: false });
+const { sites } = buildDocs(join(root, "content"), join(root, "..", ".."), "1.0.0");
 
 // What people type, and the page or heading they are after: it is among the first three of its group, "Related" too.
 const ASKED: Record<Locale, [query: string, address: string][]> = {
