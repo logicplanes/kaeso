@@ -13,6 +13,8 @@ import { t } from "~/i18n";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
 import { toast } from "~/shell/toast";
 import { PageFilters } from "~/shell/settings-page";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const INVITES = [["instance", "users", "invites"]];
 
@@ -154,8 +156,10 @@ function RevokeDialog({ invite, open, onOpenChange }: { invite: InviteView; open
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("org.invites.revokeConfirm", "Revoke the invitation to {email}?", { email: invite.email })}
-      description={t("org.invites.revokeHint", "The link in the email stops working; you can invite the address again later.")}
+      title={t("org.invites.revokeConfirm", "Revoke invitation?")}
+      description={tRich("org.invites.revokeHint", "The link sent to {email} stops working; you can invite them again.", {
+        email: <Named>{invite.email}</Named>,
+      })}
       confirmLabel={t("org.invites.revokeInvitation", "Revoke invitation")}
       loading={revoke.isPending}
       onConfirm={() => revoke.mutateAsync()}

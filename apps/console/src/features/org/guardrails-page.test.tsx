@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { ADMIN_ORG_RIGHTS, ORG, PROJECT, asAdmin, signedIn } from "~/test/fixtures";
 import { fill, hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
@@ -105,7 +105,6 @@ describe("guardrails", () => {
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await retype(user, within(dialog).getByLabelText("Name"), "PII check");
     await fill(user, within(dialog).getByLabelText("Address"), "https://guardrail.example.com/check");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("checkbox", { name: /Replies/ }));
     await user.click(within(dialog).getByRole("radio", { name: /Hold and check/ }));
     await retype(user, within(dialog).getByLabelText("Timeout"), "50");
@@ -131,6 +130,17 @@ describe("guardrails", () => {
     expect(screen.queryByRole("dialog", { name: "Add guardrail" })).not.toBeInTheDocument();
   });
 
+  it("closes the form without adding anything", async () => {
+    signedIn();
+    on("GET", LIST, paged([]));
+    const { user } = await renderApp(PATH);
+    await user.click((await screen.findAllByRole("button", { name: "Add guardrail" }))[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: /Add guardrail/ });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(requests("POST", LIST)).toHaveLength(0);
+  });
+
   it("asks for a name, an address and what to check before it adds one", async () => {
     signedIn();
     on("GET", LIST, paged([]));
@@ -139,11 +149,10 @@ describe("guardrails", () => {
     await user.click(screen.getAllByRole("button", { name: "Add guardrail" })[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog", { name: "Add guardrail" });
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Give the guardrail a name");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add guardrail" }), "Give the guardrail a name");
     await retype(user, within(dialog).getByLabelText("Name"), "PII check");
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Enter its address");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add guardrail" }), "Enter its address");
     await fill(user, within(dialog).getByLabelText("Address"), "https://guardrail.example.com/check");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("checkbox", { name: /Requests/ }));
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add guardrail" }), "Choose what it checks");
     await user.keyboard("{Escape}");
@@ -157,7 +166,7 @@ describe("guardrails", () => {
     const { user } = await renderApp(PATH);
     await menuOf(user, "PII check");
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit PII check" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit guardrail" });
     await user.click(within(dialog).getByRole("radio", { name: /Stream unchecked/ }));
     await retype(user, within(dialog).getByLabelText("Name"), "");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Save" }), "Enter a name and an address");
@@ -208,14 +217,14 @@ describe("guardrails", () => {
     await menuOf(user, "PII check");
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Edit PII check" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Edit guardrail" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Actions for PII check" }));
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    await user.click(within(await screen.findByRole("dialog", { name: "Edit PII check" })).getByRole("button", { name: "Save" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Edit guardrail" })).getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("PII check saved")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Actions for PII check" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete PII check?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete guardrail?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete guardrail" }));
     expect(await notifications().findByText("PII check deleted")).toBeInTheDocument();
     expect(requests("DELETE", ONE)).toHaveLength(1);
@@ -228,7 +237,7 @@ describe("guardrails", () => {
     const { user } = await renderApp(PATH);
     await menuOf(user, "PII check");
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete PII check?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete guardrail?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete guardrail" }));
     expect(await notifications().findByText("No such guardrail, or you cannot see it.")).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

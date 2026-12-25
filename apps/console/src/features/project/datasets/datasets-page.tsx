@@ -27,7 +27,7 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
   const datasets = useQuery(datasetsQuery(org, project));
   const canAdd = rights.has("datasets.manage");
   const [adding, setAdding] = useState(!!search.add && canAdd);
-  usePageCreateAction(canAdd ? { label: t("project.datasets.add", "New dataset"), run: () => setAdding(true) } : null);
+  usePageCreateAction(canAdd ? { label: t("project.datasets.create", "Create dataset"), run: () => setAdding(true) } : null);
 
   const setSearch = (patch: SearchPatch<DatasetsSearch>) => {
     void navigate({
@@ -58,7 +58,7 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
   const addButton = (size?: "sm") =>
     canAdd ? (
       <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-        {t("project.datasets.add", "New dataset")}
+        {t("project.datasets.create", "Create dataset")}
       </Button>
     ) : null;
   return (

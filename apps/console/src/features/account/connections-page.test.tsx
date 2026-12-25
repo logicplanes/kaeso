@@ -116,13 +116,13 @@ describe("Account › Connections", () => {
     on("DELETE", ONE, noContent);
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Disconnect" }));
-    let alert = await screen.findByRole("alertdialog", { name: "Disconnect from X?" });
+    let alert = await screen.findByRole("alertdialog", { name: "Disconnect server?" });
     await user.click(within(alert).getByRole("button", { name: "Disconnect" }));
     expect(await notifications().findByText("Disconnected from X")).toBeInTheDocument();
     on("DELETE", ONE, apiError(404, "not_found", "No such connection, or you cannot see it."));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
-    alert = await screen.findByRole("alertdialog", { name: "Disconnect from X?" });
+    alert = await screen.findByRole("alertdialog", { name: "Disconnect server?" });
     await user.click(within(alert).getByRole("button", { name: "Disconnect" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });

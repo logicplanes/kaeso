@@ -11,9 +11,13 @@ atFixtureTime();
 const PATH = "/settings/account/memberships";
 const CONTOSO = "org_contoso";
 
-function twoOrgs(contoso: Partial<Parameters<typeof myMembership>[0]> = {}, northwind: Partial<Parameters<typeof myMembership>[0]> = {}) {
+function twoOrgs(
+  contoso: Partial<Parameters<typeof myMembership>[0]> = {},
+  northwind: Partial<Parameters<typeof myMembership>[0]> = {},
+  everyProject: string[] = [],
+) {
   return signedIn({
-    session: whoAmI({ memberships: [membership(), membership({ org_id: CONTOSO, org_name: "Contoso" })] }),
+    session: whoAmI({ memberships: [membership({ project_rights: everyProject }), membership({ org_id: CONTOSO, org_name: "Contoso" })] }),
     memberships: [
       myMembership(northwind),
       myMembership({ org_id: CONTOSO, org_name: "Contoso", role: { id: "member", kind: "builtin", name: "Member" }, projects: [], ...contoso }),
@@ -78,11 +82,27 @@ describe("memberships", () => {
     await screen.findByRole("heading", { name: "Contoso" });
     const buttons = screen.getAllByRole("button", { name: "Leave organization" });
     await user.click(buttons[1] as HTMLElement);
-    const confirm = await screen.findByRole("alertdialog", { name: "Leave Contoso?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Leave organization?" });
     await user.click(within(confirm).getByRole("button", { name: "Leave organization" }));
     expect(await notifications().findByText("You left Contoso")).toBeInTheDocument();
     expect(requests("DELETE", "me/memberships/:org").map((r) => r.params.org)).toEqual([CONTOSO]);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
+  it("counts the projects someone leaves only when their role reaches no others", async () => {
+    twoOrgs();
+    const { user } = await renderApp(PATH);
+    await screen.findByRole("heading", { name: "Contoso" });
+    await user.click(screen.getAllByRole("button", { name: "Leave organization" })[0] as HTMLElement);
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/You leave Northwind Labs and 2 projects; your keys there are archived\./);
+  });
+
+  it("gives no number of projects to someone whose role reaches every one", async () => {
+    twoOrgs({}, {}, ["project.view"]);
+    const { user } = await renderApp(PATH);
+    await screen.findByRole("heading", { name: "Contoso" });
+    await user.click(screen.getAllByRole("button", { name: "Leave organization" })[0] as HTMLElement);
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("You leave Northwind Labs and its projects; your keys there are archived.");
   });
 
   it("stays a member when leaving is refused", async () => {
@@ -91,7 +111,7 @@ describe("memberships", () => {
     const { user } = await renderApp(PATH);
     await screen.findByRole("heading", { name: "Contoso" });
     await user.click(screen.getAllByRole("button", { name: "Leave organization" })[0] as HTMLElement);
-    const confirm = await screen.findByRole("alertdialog", { name: "Leave Northwind Labs?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Leave organization?" });
     await user.click(within(confirm).getByRole("button", { name: "Leave organization" }));
     expect((await notifications().findAllByText("Transfer ownership of Northwind Labs first.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -115,7 +135,7 @@ describe("memberships", () => {
     const { user } = await renderApp(PATH);
     await screen.findByRole("heading", { name: "Contoso" });
     await user.click(screen.getAllByRole("button", { name: "Leave organization" })[0] as HTMLElement);
-    const confirm = await screen.findByRole("alertdialog", { name: "Leave Northwind Labs?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Leave organization?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(requests("DELETE", "me/memberships/:org")).toHaveLength(0);

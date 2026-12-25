@@ -241,13 +241,13 @@ describe("AliasesTab", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for fast" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias fast?" });
-    expect(within(confirm).getByText("Requests that send this name are refused, unless a model has the same name.")).toBeInTheDocument();
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
+    expect(confirm).toHaveTextContent(/Requests that send .+ are refused, unless a model has the same name\./);
     await user.click(within(confirm).getByRole("button", { name: "Delete alias" }));
 
     expect(await notifications().findByText("Alias fast deleted")).toBeInTheDocument();
     expect(requests("DELETE", ONE_ALIAS).map((r) => r.params.alias)).toEqual(["al_fast"]);
-    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Delete the alias fast?" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Delete alias?" })).not.toBeInTheDocument());
     expect(playgroundReloads(PLAYGROUND_MODELS)).toBe(true);
     expect(playgroundReloads(OTHER_PLAYGROUND_MODELS)).toBe(false);
   });
@@ -265,28 +265,26 @@ describe("AliasesTab", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for gpt-4o" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const shadowing = await screen.findByRole("alertdialog", { name: "Delete the alias gpt-4o?" });
-    expect(
-      within(shadowing).getByText("Requests that send this name are refused, unless a model has the same name."),
-      "a model with the name comes before the alias that spells it",
-    ).toBeInTheDocument();
+    const shadowing = await screen.findByRole("alertdialog", { name: "Delete alias?" });
+    expect(shadowing, "a model with the name comes before the alias that spells it").toHaveTextContent(
+      "Requests that send gpt-4o are refused, unless a model has the same name.",
+    );
     await user.click(within(shadowing).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Actions for Opus_5.5" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias Opus_5.5?" });
-    expect(confirm).toHaveTextContent("Requests for this name then reach opus-5.5, which differs only in case, _ or -.");
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
+    expect(confirm).toHaveTextContent("Requests that send Opus_5.5 then reach opus-5.5: only case, underscores or hyphens differ.");
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Actions for three" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const two = await screen.findByRole("alertdialog", { name: "Delete the alias three?" });
-    expect(
-      within(two).getByText("Requests that send this name are refused, unless a model has the same name."),
-      "two others left with the spelling share it, so neither gets the requests",
-    ).toBeInTheDocument();
+    const two = await screen.findByRole("alertdialog", { name: "Delete alias?" });
+    expect(two, "two others left with the spelling share it, so neither gets the requests").toHaveTextContent(
+      "Requests that send three are refused, unless a model has the same name.",
+    );
   });
 
   it("shows aliases read-only without Manage models", async () => {

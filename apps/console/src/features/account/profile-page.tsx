@@ -207,6 +207,7 @@ function ChangeEmailDialog({
       <div className="flex flex-col gap-16">
         <Input
           label={t("account.newEmail", "New email")}
+          placeholder={t("org.invite.emailExample", "name@example.com")}
           type="email"
           autoComplete="email"
           value={next}
@@ -243,6 +244,7 @@ function DeleteAccount({ email }: { email: string }) {
 }
 
 function DeleteAccountDialog({ email, open, onOpenChange }: { email: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const orgs = useSession().memberships.length;
   const queryClient = useQueryClient();
   const remove = useApiMutation({
     mutationFn: async () => {
@@ -261,7 +263,11 @@ function DeleteAccountDialog({ email, open, onOpenChange }: { email: string; ope
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("account.deleteConfirm", "Delete your account?")}
-      description={t("account.deleteConfirmHint", "Your keys are archived and you appear as “Deleted user” in history.")}
+      description={t(
+        "account.deleteConfirmHint",
+        "You leave {count, plural, =0 {every organization} one {# organization} other {# organizations}}, your keys are archived, and history shows “Deleted user”.",
+        { count: orgs },
+      )}
       confirmLabel={t("account.deleteAccount", "Delete account")}
       confirmText={email}
       loading={remove.isPending}

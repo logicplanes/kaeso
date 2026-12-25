@@ -46,7 +46,7 @@ function catalogsOf(plan) {
 }
 
 // What `import("virtual:kaeso-catalog/<locale>")` gives a translated language: its shell texts, and loaders for the
-// gateway's errors and for each route's.
+// gateway's errors, for the frame's late windows and for each route's.
 export function catalogModules(plan = catalogPlan(), read = translations) {
   const { routes, texts } = catalogsOf(plan);
   const modules = new Map();
@@ -55,16 +55,18 @@ export function catalogModules(plan = catalogPlan(), read = translations) {
     texts.forEach((keys, i) => modules.set(`${locale}-${i}`, `export default ${literal(pick(all, keys))};`));
     const loaders = routes.map(({ route, catalog }) => `${literal(route)}: () => import(${literal(`${PREFIX}${locale}-${catalog}`)})`);
     modules.set(`${locale}-errors`, `export default ${literal(pick(all, plan.errors))};`);
+    modules.set(`${locale}-late`, `export default ${literal(pick(all, plan.late))};`);
+    const late = `() => import(${literal(`${PREFIX}${locale}-late`)})`;
     const errors = `() => import(${literal(`${PREFIX}${locale}-errors`)})`;
     modules.set(
       locale,
-      `export const shell = ${literal(pick(all, plan.shell))};\nexport const errors = ${errors};\nexport const routes = {${loaders.join(", ")}};`,
+      `export const shell = ${literal(pick(all, plan.shell))};\nexport const errors = ${errors};\nexport const late = ${late};\nexport const routes = {${loaders.join(", ")}};`,
     );
   }
   return modules;
 }
 
-// The console's catalogs, cut into the texts every page loads first, the gateway's errors, and the texts of each route,
+// The console's catalogs, cut into the texts every page loads first, the gateway's errors, the frame's late windows, and the texts of each route,
 // which load with it.
 export function catalogs() {
   let built;

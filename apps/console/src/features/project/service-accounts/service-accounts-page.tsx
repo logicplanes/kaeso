@@ -201,35 +201,31 @@ function CreateServiceAccountDialog({
       title={t("project.serviceAccounts.create", "Create service account")}
       submitLabel={t("project.serviceAccounts.create", "Create service account")}
       submitting={create.isPending}
+      refusedStep={create.error?.param === "name" ? "account" : undefined}
       onSubmit={() => name.trim() && create.mutate()}
-      refusedStep={create.error?.param === "name" ? "name" : undefined}
       size="md"
       steps={[
         {
-          id: "name",
-          title: t("project.serviceAccounts.whatUses", "What uses it?"),
-          description: t("project.serviceAccounts.whatUsesHint", "A service or a job, like checkout-production; you create its keys next."),
+          id: "account",
+          description: t("project.serviceAccounts.whatUsesHint", "For a service or a job; you create its keys next."),
           blockedReason: name.trim() ? undefined : t("project.serviceAccounts.giveName", "Give it a name"),
           content: (
-            <Input
-              label={common.name()}
-              placeholder={t("project.serviceAccounts.nameExample", "checkout-production")}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (create.isError) create.reset();
-              }}
-              error={fieldError(create.error, "name")}
-              autoFocus
-              maxLength={100}
-            />
+            <div className="flex flex-col gap-16">
+              <Input
+                label={common.name()}
+                placeholder={t("project.serviceAccounts.nameExample", "checkout-production")}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (create.isError) create.reset();
+                }}
+                error={fieldError(create.error, "name")}
+                autoFocus
+                maxLength={100}
+              />
+              <GrantEditor cat={cat} scope="project" roles={rolesOfScope(roles, "project")} value={grant} onChange={setGrant} giver={giver} labelled />
+            </div>
           ),
-        },
-        {
-          id: "rights",
-          title: t("project.serviceAccounts.whatCan", "What can its keys do?"),
-          description: t("project.serviceAccounts.whatCanHint", "Its role in this project; its keys act with it."),
-          content: <GrantEditor cat={cat} scope="project" roles={rolesOfScope(roles, "project")} value={grant} onChange={setGrant} giver={giver} />,
         },
       ]}
     />

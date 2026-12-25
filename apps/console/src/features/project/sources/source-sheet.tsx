@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -6,6 +6,7 @@ import {
   BarChart,
   Button,
   CodeBlock,
+  Dialog,
   DialogScope,
   Empty,
   Field,
@@ -20,7 +21,6 @@ import {
   Skeleton,
   SourceBadge,
   Status,
-  StepDialog,
   Text,
   icons,
 } from "@logicplanes/kaeso-ui";
@@ -48,6 +48,8 @@ import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
 import { KEY_PLACEHOLDER, setupSnippets, sourceKeyQuestion } from "./setup";
 import { SavedSwitch } from "~/kaeso/saved-switch";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const sourcesKey = (org: string, project: string) => ["orgs", org, "projects", project, "sources"];
 
@@ -333,7 +335,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
             </Text>
             <div className="flex flex-wrap gap-8">
               <Button size="sm" disabled={!!readOnly} {...(readOnly ? { disabledReason: readOnly } : {})} onClick={() => setRotating(true)}>
-                {t("project.sources.rotate", "Give it a new key")}
+                {t("project.sources.rotateKey", "Rotate key")}
               </Button>
               <Button
                 variant="danger-secondary"
@@ -363,6 +365,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
 
 function RotateDialog({ org, project, source, onClose }: { org: string; project: string; source: ExternalSourceView; onClose: () => void }) {
   const [secret, setSecret] = useState<string | null>(null);
+  const made = useRef(false);
   const once = useShownOnce(!!secret, onClose, sourceKeyQuestion());
   const rotate = useApiMutation({
     mutationFn: async () =>
@@ -372,45 +375,46 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
         }),
       ),
     invalidates: [sourcesKey(org, project)],
-    onSuccess: (c) => setSecret(c.key),
+    onSuccess: (c) => {
+      made.current = true;
+      setSecret(c.key);
+    },
   });
   return (
     <>
-      <StepDialog
-        open
-        onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
-        title={t("project.sources.rotateTitle", "Give {name} a new key?", { name: source.name })}
-        submitLabel={t("project.sources.rotate", "Give it a new key")}
-        submitting={rotate.isPending}
-        onSubmit={() => rotate.mutate()}
-        result={
-          secret
-            ? {
-                size: "lg",
-                title: t("project.sources.rotated", "New key for {name}", { name: source.name }),
-                description: t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client."),
-                footer: <Button onClick={once.done}>{common.finish()}</Button>,
-                content: (
-                  <SecretReveal
-                    secret={secret}
-                    name={source.name}
-                    baseUrl={instanceOrigin()}
-                    onCopied={once.onCopied}
-                    snippets={setupSnippets({ kind: source.kind, ingestUrl: source.ingest_url, secret, content: source.content })}
-                  />
-                ),
-              }
-            : undefined
-        }
-        steps={[
-          {
-            id: "confirm",
-            title: t("project.sources.rotateConfirm", "Replace the key"),
-            description: t("project.sources.rotateConfirmHint", "The old key stops at once; events the client sends with it are refused until you update it."),
-            content: <Text tone="secondary">{t("project.sources.rotateNote", "Its logged requests and settings stay as they are.")}</Text>,
-          },
-        ]}
+      <AlertDialog
+        open={!secret}
+        // It also closes itself once the new one is there, which is no answer.
+        onOpenChange={(o) => !o && !made.current && onClose()}
+        tone="warning"
+        title={t("project.sources.rotateTitle", "Rotate key?")}
+        description={tRich(
+          "project.sources.rotateConfirmHint",
+          "The old key of {name} stops at once: its events are refused until the client has the new one.",
+          { name: <Named>{source.name}</Named> },
+        )}
+        confirmLabel={t("project.sources.rotateKey", "Rotate key")}
+        loading={rotate.isPending}
+        onConfirm={() => rotate.mutateAsync()}
       />
+      <Dialog
+        open={!!secret}
+        onOpenChange={(o) => !o && once.done()}
+        size="lg"
+        title={t("project.sources.rotated", "Key rotated")}
+        description={t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client.")}
+        footer={<Button onClick={once.done}>{common.done()}</Button>}
+      >
+        {secret && (
+          <SecretReveal
+            secret={secret}
+            name={source.name}
+            baseUrl={instanceOrigin()}
+            onCopied={once.onCopied}
+            snippets={setupSnippets({ kind: source.kind, ingestUrl: source.ingest_url, secret, content: source.content })}
+          />
+        )}
+      </Dialog>
       {once.confirm}
     </>
   );
@@ -449,8 +453,10 @@ function ArchiveDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("project.sources.archiveTitle", "Archive {name}?", { name: source.name })}
-      description={t("project.sources.archiveConfirmHint", "Its key stops working and Kaeso refuses what it sends; archiving is permanent.")}
+      title={t("project.sources.archiveTitle", "Archive source?")}
+      description={tRich("project.sources.archiveConfirmHint", "The key of {name} stops working, and Kaeso refuses what it sends. This can't be undone.", {
+        name: <Named>{source.name}</Named>,
+      })}
       confirmLabel={t("project.sources.archive", "Archive source")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}

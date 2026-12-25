@@ -440,7 +440,7 @@ describe("organization providers", () => {
         .map((i) => i.textContent),
     ).toEqual(["Test key", "Assign to projects", "Replace", "Edit", "Delete"]);
     await user.click(within(menu).getByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit Gemini Enterprise Agent Platform · Agent Platform" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
     await user.hover(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Change the name or the location first")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("combobox", { name: "Location" }));
@@ -468,7 +468,7 @@ describe("organization providers", () => {
     expect(key).toHaveTextContent("us-east-1");
     await user.click(await screen.findByRole("button", { name: "Actions for Amazon Bedrock · Bedrock" }));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit Amazon Bedrock · Bedrock" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
     await user.hover(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Change the name or the region first")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("combobox", { name: "Region" }));
@@ -518,7 +518,7 @@ describe("organization providers", () => {
     expect(assumed).toHaveTextContent("kaeso-bedrock");
     await user.click(await screen.findByRole("button", { name: "Actions for Amazon Bedrock · Signed" }));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit Amazon Bedrock · Signed" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
     await user.click(within(dialog).getByRole("combobox", { name: "Region" }));
     await user.click(await screen.findByRole("option", { name: "eu-west-3" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -577,10 +577,20 @@ describe("organization providers", () => {
     expect(key).toHaveTextContent("prod-eu");
     await user.click(await screen.findByRole("button", { name: "Actions for Cloudflare AI Gateway · Cloudflare" }));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit Cloudflare AI Gateway · Cloudflare" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
     await user.hover(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Change the name, the account or the gateway first")).toBeInTheDocument();
-    await user.clear(within(dialog).getByRole("textbox", { name: "Gateway (optional)" }));
+    const gateway = within(dialog).getByRole("textbox", { name: "Gateway (optional)" });
+    await user.clear(gateway);
+    await user.type(gateway, "prod eu");
+    await user.hover(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("A gateway ID has only letters, digits, hyphens and underscores")).toBeInTheDocument();
+    await user.clear(gateway);
+    const account = within(dialog).getByRole("textbox", { name: "Account ID" });
+    await user.type(account, "0");
+    await user.hover(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Give the 32-character account ID")).toBeInTheDocument();
+    await user.type(account, "{Backspace}");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("Cloudflare now calls 0123456789abcdef0123456789abcdef via default")).toBeInTheDocument();
     expect(requests("PATCH", "orgs/:org/credentials/:credential").map((r) => [r.params.credential, r.body])).toEqual([
@@ -609,7 +619,7 @@ describe("organization providers", () => {
     expect(key).toHaveTextContent("example.openai.azure.com");
     await user.click(await screen.findByRole("button", { name: "Actions for Azure · Azure prod" }));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit Azure · Azure prod" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
     await user.hover(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Change the name or the endpoint first")).toBeInTheDocument();
     const endpoint = within(dialog).getByRole("textbox", { name: "Endpoint" });
@@ -632,7 +642,7 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     const menu = await openMenu(user, "Staging");
     await user.click(within(menu).getByRole("menuitem", { name: "Rename" }));
-    const dialog = await screen.findByRole("dialog", { name: "Rename OpenAI · Staging" });
+    const dialog = await screen.findByRole("dialog", { name: "Rename provider key" });
     const input = within(dialog).getByRole("textbox", { name: "Name" });
     expect(input).toHaveValue("Staging");
     await user.hover(within(dialog).getByRole("button", { name: "Rename" }));
@@ -646,7 +656,7 @@ describe("organization providers", () => {
     expect(requests("PATCH", "orgs/:org/credentials/:credential").map((r) => [r.params.credential, r.body])).toEqual([
       ["cred_staging", { name: "Staging EU" }],
     ]);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename OpenAI · Staging" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename provider key" })).not.toBeInTheDocument());
   });
 
   it("renames a key with the Rename button", async () => {
@@ -655,7 +665,7 @@ describe("organization providers", () => {
     on("PATCH", "orgs/:org/credentials/:credential", ({ body }: { body: { name: string } }) => ({ ...staging, name: body.name }));
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Rename" }));
-    const dialog = await screen.findByRole("dialog", { name: "Rename OpenAI · Staging" });
+    const dialog = await screen.findByRole("dialog", { name: "Rename provider key" });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), " EU");
     await user.click(within(dialog).getByRole("button", { name: "Rename" }));
     expect(await notifications().findByText("Renamed to Staging EU")).toBeInTheDocument();
@@ -669,7 +679,7 @@ describe("organization providers", () => {
     on("GET", "orgs/:org/projects", () => new Promise((resolve) => waiting.push(() => resolve(page([project()])))));
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assign OpenAI · Staging" });
+    const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
     expect(within(dialog).getByText("Loading projects…")).toBeInTheDocument();
     for (const release of waiting) release();
     expect(await within(dialog).findByRole("checkbox", { name: /Checkout assistant/ })).not.toBeChecked();
@@ -687,8 +697,8 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     const menu = await openMenu(user, "Staging");
     await user.click(within(menu).getByRole("menuitem", { name: "Assign to projects" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assign OpenAI · Staging" });
-    expect(within(dialog).getByText("These projects use it for OpenAI instead of the default, beside their other keys.")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
+    expect(dialog).toHaveTextContent("These projects use OpenAI · Staging for OpenAI instead of the default, beside their other keys.");
     const checkout = await within(dialog).findByRole("checkbox", { name: /Checkout assistant/ });
     expect(within(dialog).getByText("Also uses OpenAI production")).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: /Gone project/ })).toBeChecked();
@@ -699,9 +709,9 @@ describe("organization providers", () => {
     const weight = within(dialog).getByRole("textbox", { name: "Weight in Checkout assistant" });
     expect(weight).toHaveValue("1");
     await user.clear(weight);
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Save" }), "Give each weight from 1 to 100");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Assign" }), "Give each weight from 1 to 100");
     await user.type(weight, "3x0");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Assign" }));
     expect(await notifications().findByText("OpenAI · Staging assigned to 2 projects")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/credentials/:credential/projects").map((r) => r.body)).toEqual([
       { projects: ["proj_gone", PROJECT], weights: { [PROJECT]: 30 } },
@@ -715,7 +725,7 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     const menu = await openMenu(user, "Staging");
     await user.click(within(menu).getByRole("menuitem", { name: "Assign to projects" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assign OpenAI · Staging" });
+    const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
     await user.click(await within(dialog).findByRole("checkbox", { name: /Support triage/ }));
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(await notifications().findByText("No project is assigned to OpenAI · Staging")).toBeInTheDocument();
@@ -727,17 +737,17 @@ describe("organization providers", () => {
     keys([production, staging]);
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Rename" }));
-    await screen.findByRole("dialog", { name: "Rename OpenAI · Staging" });
+    await screen.findByRole("dialog", { name: "Rename provider key" });
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename OpenAI · Staging" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename provider key" })).not.toBeInTheDocument());
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assign OpenAI · Staging" });
+    const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Assign OpenAI · Staging" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Assign to projects" })).not.toBeInTheDocument());
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
-    await screen.findByRole("dialog", { name: "Assign OpenAI · Staging" });
+    await screen.findByRole("dialog", { name: "Assign to projects" });
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Assign OpenAI · Staging" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Assign to projects" })).not.toBeInTheDocument());
     expect(requests("PATCH", "orgs/:org/credentials/:credential")).toHaveLength(0);
     expect(requests("PUT", "orgs/:org/credentials/:credential/projects")).toHaveLength(0);
   });
@@ -761,21 +771,21 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
 
     const cases: [string, string][] = [
-      ["OpenAI production", "Newer becomes the OpenAI default."],
-      ["Used", "Its projects without another OpenAI key switch to the default."],
-      ["Staging", "No project uses it; requests are not affected."],
+      ["OpenAI production", "OpenAI · OpenAI production is the default; Newer takes its place."],
+      ["Used", "1 project uses OpenAI · Used; without another OpenAI key it switches to the default."],
+      ["Staging", "No project uses OpenAI · Staging; requests are not affected."],
     ];
     for (const [name, text] of cases) {
       const menu = await openMenu(user, name);
       await user.click(within(menu).getByRole("menuitem", { name: "Delete" }));
-      const alert = await screen.findByRole("alertdialog", { name: `Delete OpenAI · ${name}?` });
-      expect(within(alert).getByText(text)).toBeInTheDocument();
+      const alert = await screen.findByRole("alertdialog", { name: "Delete provider key?" });
+      expect(alert).toHaveTextContent(text);
       if (name !== "Staging") {
         await user.click(within(alert).getByRole("button", { name: "Cancel" }));
-        await waitFor(() => expect(screen.queryByRole("alertdialog", { name: `Delete OpenAI · ${name}?` })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Delete provider key?" })).not.toBeInTheDocument());
       }
     }
-    await user.click(within(screen.getByRole("alertdialog", { name: "Delete OpenAI · Staging?" })).getByRole("button", { name: "Delete key" }));
+    await user.click(within(screen.getByRole("alertdialog", { name: "Delete provider key?" })).getByRole("button", { name: "Delete key" }));
     expect(await notifications().findByText("OpenAI · Staging deleted")).toBeInTheDocument();
     expect(requests("DELETE", "orgs/:org/credentials/:credential").map((r) => r.params.credential)).toEqual(["cred_staging"]);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -788,8 +798,8 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     const menu = await openMenu(user, "OpenAI production");
     await user.click(within(menu).getByRole("menuitem", { name: "Delete" }));
-    const alert = await screen.findByRole("alertdialog", { name: "Delete OpenAI · OpenAI production?" });
-    expect(within(alert).getByText("Requests to OpenAI fail until the organization adds another key.")).toBeInTheDocument();
+    const alert = await screen.findByRole("alertdialog", { name: "Delete provider key?" });
+    expect(alert).toHaveTextContent(/is the only OpenAI key: requests to it fail until there is another\./);
     await user.click(within(alert).getByRole("button", { name: "Delete key" }));
     expect(await notifications().findAllByText("The key is still in use.")).not.toHaveLength(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -870,8 +880,8 @@ describe("organization providers", () => {
     keys([production, staging]);
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "OpenAI production")).getByRole("menuitem", { name: "Assign to projects" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assign OpenAI · OpenAI production" });
-    expect(within(dialog).getByText("These projects keep it for OpenAI even when another key becomes the default.")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
+    expect(dialog).toHaveTextContent("These projects keep OpenAI · OpenAI production for OpenAI even when another key becomes the default.");
   });
 
   it("gives the key room for a signed-in account's second line", async () => {

@@ -34,7 +34,7 @@ test("organizations: one is created with an owner and opens with its metadata", 
   await page.getByRole("button", { name: "Create organization" }).click();
   const dialog = page.getByRole("dialog", { name: "Create organization" });
   await dialog.getByLabel("Name", { exact: true }).fill("Contoso");
-  await dialog.getByRole("combobox", { name: "Owner (optional)" }).fill("Lin");
+  await dialog.getByRole("combobox", { name: /^Owner/ }).fill("Lin");
   await page.getByRole("option", { name: /Lin Park/ }).click();
   await dialog.getByRole("button", { name: "Create organization" }).click();
   await expect(toastText(page, "Contoso created")).toBeVisible();
@@ -44,7 +44,7 @@ test("organizations: one is created with an owner and opens with its metadata", 
   await expect(page.getByRole("grid", { name: "Members" }).getByText("Lin Park")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open organization" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add owner" }).click();
-  await page.getByRole("dialog", { name: "Add an owner" }).getByRole("button", { name: "Add me" }).click();
+  await page.getByRole("dialog", { name: "Add owner" }).getByRole("button", { name: "Add me" }).click();
   await expect(toastText(page, "You're an owner now")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open organization" })).toBeVisible();
 });
@@ -56,7 +56,7 @@ test("logging and system: retention defaults change and a test email is sent", a
   await expect(toastText(page, "Retention saved")).toBeVisible();
   await page.locator(`nav[aria-label="Settings"] a[href="/settings/instance/system"]`).click();
   await page.getByRole("button", { name: "Send test email" }).click();
-  await page.getByRole("dialog", { name: "Send a test email" }).getByRole("button", { name: "Send test email" }).click();
+  await page.getByRole("dialog", { name: "Send test email" }).getByRole("button", { name: "Send test email" }).click();
   await expect(toastText(page, "Test email sent to owner@example.com")).toBeVisible();
 });
 

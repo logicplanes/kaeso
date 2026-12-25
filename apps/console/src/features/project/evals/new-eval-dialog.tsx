@@ -163,7 +163,7 @@ export function NewEvalDialog({
       busy={start.isPending}
       size="lg"
       anchor="top"
-      title={t("project.evals.add", "New eval")}
+      title={t("project.evals.create", "Create eval")}
       description={t("project.evals.addHint", "Each item goes to each candidate as you, counted against your limits and budgets.")}
       onSubmit={go}
       footer={

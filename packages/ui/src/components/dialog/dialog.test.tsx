@@ -718,6 +718,21 @@ describe("LayerDialog", () => {
 });
 
 describe("StepDialog", () => {
+  it("with a single step that has no title is a plain form: the step's sentence stands under the dialog's title", () => {
+    render(
+      <StepDialog
+        open
+        title="Create key"
+        submitLabel="Create key"
+        onSubmit={() => {}}
+        steps={[{ id: "key", description: "For deploy-bot.", content: <input aria-label="Name" /> }]}
+      />,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Create key" });
+    expect(dialog).toHaveAccessibleDescription("For deploy-bot.");
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.queryByText("Step 1 of 1")).not.toBeInTheDocument();
+  });
   it("goes one step at a time and submits on the last", async () => {
     const onSubmit = vi.fn();
     function Demo() {

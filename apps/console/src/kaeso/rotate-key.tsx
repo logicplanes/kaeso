@@ -1,7 +1,9 @@
 import { useState, type ComponentProps } from "react";
-import { Radio, RadioGroup, type StepDialog } from "@logicplanes/kaeso-ui";
+import { Select, type StepDialog } from "@logicplanes/kaeso-ui";
 import type { KeyRotate } from "~/api/generated/types";
 import { t } from "~/i18n";
+import { tRich } from "~/i18n/rich";
+import { Named } from "./named";
 import { ExpiryPicker, defaultExpiry, expiryRequest, type Expiry } from "./expiry-picker";
 
 type DialogStep = ComponentProps<typeof StepDialog>["steps"][number];
@@ -36,30 +38,39 @@ export function useRotationChoices(maxDays: number | null | undefined): Rotation
   };
 }
 
-export function rotationSteps(c: RotationChoices, maxDays: number | null | undefined, scope: "org" | "project"): DialogStep[] {
+/** One form: when the old key stops, and when the new one does. */
+export function rotationSteps(c: RotationChoices, name: string, maxDays: number | null | undefined, scope: "org" | "project"): DialogStep[] {
   return [
     {
-      id: "grace",
-      title: t("kaeso.rotateKey.whenOldStops", "When does the old key stop working?"),
-      description: t("kaeso.rotateKey.whenOldStopsHint", "Both keys work until then, so you can move your apps to the new one."),
-      content: (
-        <RadioGroup variant="cards" aria-label={t("kaeso.rotateKey.gracePeriod", "Grace period")} value={c.grace} onValueChange={(v) => c.setGrace(v as Grace)}>
-          <Radio
-            value="0"
-            label={t("kaeso.rotateKey.now", "Immediately")}
-            description={t("kaeso.rotateKey.nowHint", "Apps still using the old key fail at once.")}
-          />
-          <Radio value="1" label={t("kaeso.rotateKey.afterHour", "After 1 hour")} />
-          <Radio value="24" label={t("kaeso.rotateKey.afterDay", "After 24 hours")} />
-          <Radio value="168" label={t("kaeso.rotateKey.afterWeek", "After 7 days")} />
-        </RadioGroup>
-      ),
-    },
-    {
-      id: "expiry",
-      title: t("kaeso.rotateKey.whenNewExpires", "When does the new key expire?"),
+      id: "rotate",
+      description: tRich("kaeso.rotateKey.hint", "{name} gets a new secret; both work until the old one stops.", { name: <Named>{name}</Named> }),
       blockedReason: c.ready ? undefined : t("kaeso.createKey.pickDay", "Pick the day it expires"),
-      content: <ExpiryPicker value={c.expiry} onChange={c.setExpiry} date={c.date} onDateChange={c.setDate} maxDays={maxDays} scope={scope} />,
+      content: (
+        <div className="flex flex-col gap-16">
+          <Select
+            label={t("kaeso.rotateKey.oldStops", "The old key stops")}
+            fullWidth
+            value={c.grace}
+            onValueChange={(v) => c.setGrace(v as Grace)}
+            options={[
+              { value: "0", label: t("kaeso.rotateKey.now", "Immediately") },
+              { value: "1", label: t("kaeso.rotateKey.afterHour", "After 1 hour") },
+              { value: "24", label: t("kaeso.rotateKey.afterDay", "After 24 hours") },
+              { value: "168", label: t("kaeso.rotateKey.afterWeek", "After 7 days") },
+            ]}
+            description={c.grace === "0" ? t("kaeso.rotateKey.nowHint", "Apps still using the old key fail at once.") : undefined}
+          />
+          <ExpiryPicker
+            label={t("kaeso.rotateKey.newExpires", "The new key expires")}
+            value={c.expiry}
+            onChange={c.setExpiry}
+            date={c.date}
+            onDateChange={c.setDate}
+            maxDays={maxDays}
+            scope={scope}
+          />
+        </div>
+      ),
     },
   ];
 }

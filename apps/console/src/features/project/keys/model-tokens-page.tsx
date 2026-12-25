@@ -42,6 +42,8 @@ import { SheetLinks } from "~/kaeso/sheet-links";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { toast } from "~/shell/toast";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 type Project = { org: string; project: string };
 const path = "/platform/v1/orgs/{org}/projects/{project}/identity-provider-tokens";
@@ -287,8 +289,10 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
           open={archiving}
           onOpenChange={setArchiving}
           tone="danger"
-          title={t("keys.archiveTitle", "Archive {name}?", { name: token.name })}
-          description={t("keys.archiveTokenConfirm", "Apps lose access immediately, and request history stays available.")}
+          title={t("keys.identityProvider.archiveTitle", "Archive token entry?")}
+          description={tRich("keys.archiveTokenConfirm", "Apps that sign in through {name} stop at once; its history stays.", {
+            name: <Named>{token.name}</Named>,
+          })}
           confirmLabel={common.archive()}
           onConfirm={() => archive.mutateAsync()}
           loading={archive.isPending}

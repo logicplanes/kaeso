@@ -15,6 +15,8 @@ import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { useOrgPartyName } from "./party";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 export function kindLabel(kind: string): string {
   switch (kind) {
@@ -116,11 +118,13 @@ function RevokeDialog({ org, link, onClose }: { org: string; link: SharedLinkVie
       open
       onOpenChange={(o) => !o && onClose()}
       tone="danger"
-      title={t("org.shared.revokeTitle", "Revoke {title}?", { title: link.title })}
-      description={t("org.shared.revokeHint", "Whoever has the link sees nothing from now on; opened {count, plural, one {# time} other {# times}}.", {
-        count: link.views,
-      })}
-      confirmLabel={t("org.shared.revoke", "Revoke")}
+      title={t("org.shared.revokeTitle", "Revoke link?")}
+      description={tRich(
+        "org.shared.revokeHint",
+        "{title} stops opening at once; {count, plural, =0 {nobody has opened it yet} one {it was opened once} other {it was opened # times}}.",
+        { title: <Named>{link.title}</Named>, count: link.views },
+      )}
+      confirmLabel={t("org.shared.revokeLink", "Revoke link")}
       loading={revoke.isPending}
       onConfirm={() => revoke.mutateAsync()}
     />

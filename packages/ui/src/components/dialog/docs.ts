@@ -96,7 +96,7 @@ export const docs = {
         "What the last step made, shown in the same dialog once it exists: its title, description, content, footer and size. Pass it after `onSubmit` succeeds, such as the created key with SecretReveal.",
       size: "The dialog's width.",
       steps:
-        'The steps, each with its title, content and whether it can be continued: with `blockedReason`, Continue waits, and Enter shows and announces the reason under the step; `onContinue` checks a step before the next opens, such as asking a server, and `continueLabel` names that check: "Detect settings". With `finishLabel` ("Create now"), a phone offers to submit from this step where Cancel stands otherwise, while no later step is blocked, for a form whose later steps are fine as they are; say beside it what they will be.',
+        'The steps, each with its title, content and whether it can be continued; a single step needs no title, the dialog\'s names it: with `blockedReason`, Continue waits, and Enter shows and announces the reason under the step; `onContinue` checks a step before the next opens, such as asking a server, and `continueLabel` names that check: "Detect settings". With `finishLabel` ("Create now"), a phone offers to submit from this step where Cancel stands otherwise, while no later step is blocked, for a form whose later steps are fine as they are; say beside it what they will be.',
       submitLabel: 'The last step\'s button: "Create key".',
       submitting: "Shows that the submission is underway; until it ends, the dialog stays open and Back and Cancel wait.",
       title: 'What the whole dialog does: "Create key".',

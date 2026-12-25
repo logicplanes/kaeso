@@ -44,6 +44,8 @@ import { t } from "~/i18n";
 import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { LastUsed } from "~/kaeso/last-used";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const accountQuery = (org: string, project: string, account: string) => ({
   queryKey: ["orgs", org, "projects", project, "service-accounts", "one", account],
@@ -328,9 +330,11 @@ function ArchiveAccountDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("project.serviceAccounts.archiveTitle", "Archive {name}?", { name: account.name })}
-      description={t("project.serviceAccounts.archiveConfirmHint", "Its keys are archived with it and stop authenticating; archiving is permanent.")}
-      confirmLabel={t("project.serviceAccounts.archive", "Archive service account")}
+      title={t("project.serviceAccounts.archiveTitle", "Archive service account?")}
+      description={tRich("project.serviceAccounts.archiveConfirmHint", "{name} and its keys stop working at once. This can't be undone; the history stays.", {
+        name: <Named>{account.name}</Named>,
+      })}
+      confirmLabel={t("project.serviceAccounts.archiveConfirm", "Archive account")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}
     />

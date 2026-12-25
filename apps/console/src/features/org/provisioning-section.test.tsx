@@ -70,13 +70,13 @@ describe("provisioning", () => {
     expect(within(dialog).getByRole("textbox", { name: "Key" })).toHaveTextContent("sk-kso-scim-secret");
     expect(within(dialog).getByText("Shown once. Store it now.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Copy key" }));
-    await user.click(within(dialog).getByRole("button", { name: "Finish" }));
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Ends in WxYz")).toBeInTheDocument();
     expect(screen.getByText(/12 members provisioned/)).toBeInTheDocument();
     expect(screen.getByText("`active` must be true or false.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Replace token" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete the SCIM token?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete SCIM token?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete" }));
     expect(await notifications().findByText("SCIM token deleted")).toBeInTheDocument();
     expect(requests("DELETE", "orgs/:org/scim/token")).toHaveLength(1);

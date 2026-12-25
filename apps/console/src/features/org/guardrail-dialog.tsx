@@ -4,6 +4,7 @@ import {
   Checkbox,
   CheckboxGroup,
   Dialog,
+  Field,
   Input,
   NumberInput,
   Radio,
@@ -11,6 +12,7 @@ import {
   SecretReveal,
   StepDialog,
   type StepDialogResult,
+  Text,
 } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
@@ -78,31 +80,35 @@ function WhereFields({ draft, set, error }: { draft: Draft; set: (d: Partial<Dra
 function HowFields({ draft, set, error }: { draft: Draft; set: (d: Partial<Draft>) => void; error: Parameters<typeof fieldError>[0] }) {
   return (
     <div className="flex flex-col gap-16">
-      <CheckboxGroup aria-label={t("org.guardrails.phases", "Checks")} value={draft.phases} onValueChange={(v) => set({ phases: v as GuardrailPhase[] })}>
-        <Checkbox
-          value="request"
-          label={t("org.guardrails.phase.request", "Requests")}
-          description={t("org.guardrails.phase.requestHint", "Before a request goes to a model.")}
-        />
-        <Checkbox
-          value="reply"
-          label={t("org.guardrails.phase.reply", "Replies")}
-          description={t("org.guardrails.phase.replyHint", "Before the model's reply goes back to the app.")}
-        />
-      </CheckboxGroup>
-      {draft.phases.includes("reply") && (
-        <RadioGroup
-          aria-label={t("org.guardrails.streams", "Streamed replies")}
-          value={draft.streams}
-          onValueChange={(v) => set({ streams: v as GuardrailStreams })}
-        >
-          <Radio value="skip" label={t("org.guardrails.streams.skip", "Stream unchecked")} />
-          <Radio
-            value="hold"
-            label={t("org.guardrails.streams.hold", "Hold and check")}
-            description={t("org.guardrails.streams.holdHint", "The app gets the first token once the whole reply is checked.")}
+      <Field label={t("org.guardrails.phases", "Checks")}>
+        <CheckboxGroup aria-label={t("org.guardrails.phases", "Checks")} value={draft.phases} onValueChange={(v) => set({ phases: v as GuardrailPhase[] })}>
+          <Checkbox
+            value="request"
+            label={t("org.guardrails.phase.request", "Requests")}
+            description={t("org.guardrails.phase.requestHint", "Before a request goes to a model.")}
           />
-        </RadioGroup>
+          <Checkbox
+            value="reply"
+            label={t("org.guardrails.phase.reply", "Replies")}
+            description={t("org.guardrails.phase.replyHint", "Before the model's reply goes back to the app.")}
+          />
+        </CheckboxGroup>
+      </Field>
+      {draft.phases.includes("reply") && (
+        <Field label={t("org.guardrails.streams", "Streamed replies")}>
+          <RadioGroup
+            aria-label={t("org.guardrails.streams", "Streamed replies")}
+            value={draft.streams}
+            onValueChange={(v) => set({ streams: v as GuardrailStreams })}
+          >
+            <Radio value="skip" label={t("org.guardrails.streams.skip", "Stream unchecked")} />
+            <Radio
+              value="hold"
+              label={t("org.guardrails.streams.hold", "Hold and check")}
+              description={t("org.guardrails.streams.holdHint", "The app gets the first token once the whole reply is checked.")}
+            />
+          </RadioGroup>
+        </Field>
       )}
       <NumberInput
         label={t("org.guardrails.timeout", "Timeout")}
@@ -113,22 +119,24 @@ function HowFields({ draft, set, error }: { draft: Draft; set: (d: Partial<Draft
         onValueChange={(v) => set({ timeout: v })}
         error={fieldError(error, "timeout_ms") ?? timeoutProblem(draft.timeout)}
       />
-      <RadioGroup
-        aria-label={t("org.guardrails.onError", "When it fails")}
-        value={draft.onError}
-        onValueChange={(v) => set({ onError: v as GuardrailOnError })}
-      >
-        <Radio
-          value="block"
-          label={t("org.guardrails.onError.block", "Refuse the request")}
-          description={t("org.guardrails.onError.blockHint", "Apps get a 503 while the guardrail can't answer.")}
-        />
-        <Radio
-          value="allow"
-          label={t("org.guardrails.onError.allow", "Let it through")}
-          description={t("org.guardrails.onError.allowHint", "The request log records the failure.")}
-        />
-      </RadioGroup>
+      <Field label={t("org.guardrails.onError", "When it fails")}>
+        <RadioGroup
+          aria-label={t("org.guardrails.onError", "When it fails")}
+          value={draft.onError}
+          onValueChange={(v) => set({ onError: v as GuardrailOnError })}
+        >
+          <Radio
+            value="block"
+            label={t("org.guardrails.onError.block", "Refuse the request")}
+            description={t("org.guardrails.onError.blockHint", "Apps get a 503 while the guardrail can't answer.")}
+          />
+          <Radio
+            value="allow"
+            label={t("org.guardrails.onError.allow", "Let it through")}
+            description={t("org.guardrails.onError.allowHint", "The request log records the failure.")}
+          />
+        </RadioGroup>
+      </Field>
     </div>
   );
 }
@@ -244,18 +252,16 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
                   id: "where",
                   title: t("org.guardrails.where", "Where does Kaeso ask?"),
                   description: t("org.guardrails.whereHint", "Kaeso posts each request there and signs it like a webhook."),
-                  blockedReason: where,
-                  content: <WhereFields draft={draft} set={set} error={create.error} />,
-                },
-                {
-                  id: "how",
-                  title: t("org.guardrails.how", "What does it check?"),
-                  description: t(
-                    "org.guardrails.howHint",
-                    "Every request with text; realtime sessions, transcriptions and media inside requests pass unchecked.",
+                  blockedReason: where ?? how,
+                  content: (
+                    <div className="flex flex-col gap-24">
+                      <WhereFields draft={draft} set={set} error={create.error} />
+                      <HowFields draft={draft} set={set} error={create.error} />
+                      <Text variant="small" tone="secondary">
+                        {t("org.guardrails.howHint", "Every request with text; realtime sessions, transcriptions and media inside requests pass unchecked.")}
+                      </Text>
+                    </div>
                   ),
-                  blockedReason: how,
-                  content: <HowFields draft={draft} set={set} error={create.error} />,
                 },
               ]),
         ]}
@@ -299,7 +305,7 @@ function EditGuardrailDialog({ org, guardrail, onClose }: { org: string; guardra
       unsaved={unsaved}
       busy={save.isPending}
       onOpenChange={(o) => !o && onClose()}
-      title={t("org.guardrails.editTitle", "Edit {name}", { name: guardrail.name })}
+      title={t("org.guardrails.editTitle", "Edit guardrail")}
       description={t("org.guardrails.editHint", "Every project that uses it gets the change at once.")}
       onSubmit={() => !blocked && save.mutate()}
       footer={
@@ -346,7 +352,7 @@ function useSecretReveal(created: GuardrailWithSecret | null, rotated: boolean, 
         description: t("org.guardrails.secretHint", "Copy the signing secret for {name} now; your service checks requests with it.", {
           name: created.guardrail.name,
         }),
-        footer: <Button onClick={once.done}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: (
           <SecretReveal secret={String(created.secret)} name={created.guardrail.name} baseUrl={instanceOrigin()} snippets={false} onCopied={once.onCopied} />
         ),

@@ -157,8 +157,8 @@ describe("organization invitations", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for the invitation to grace@example.com" }));
     await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Revoke the invitation to grace@example.com?" });
-    expect(within(confirm).getByText("The link in the email stops working; you can invite the address again later.")).toBeInTheDocument();
+    const confirm = await screen.findByRole("alertdialog", { name: "Revoke invitation?" });
+    expect(confirm).toHaveTextContent("The link sent to grace@example.com stops working; you can invite them again.");
     await user.click(within(confirm).getByRole("button", { name: "Revoke invitation" }));
     expect(await notifications().findByText("Invitation revoked")).toBeInTheDocument();
     expect(requests("DELETE", "orgs/:org/invites/inv_1")).toHaveLength(1);
@@ -173,7 +173,7 @@ describe("organization invitations", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for the invitation to grace@example.com" }));
     await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Revoke the invitation to grace@example.com?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Revoke invitation?" });
     await user.click(within(confirm).getByRole("button", { name: "Revoke invitation" }));
     expect((await notifications().findAllByText("The invitation was accepted already.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -186,7 +186,7 @@ describe("organization invitations", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for the invitation to grace@example.com" }));
     await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Revoke the invitation to grace@example.com?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Revoke invitation?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(requests("DELETE", "orgs/:org/invites/:invite")).toHaveLength(0);
