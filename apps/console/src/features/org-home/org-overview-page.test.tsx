@@ -689,7 +689,7 @@ describe("the organization overview", () => {
   });
 
   it("links the members to no analytics for someone who can't see usage", async () => {
-    withRights(["org.view", "org.members.view", "org.members.invite"]);
+    withRights(["org.view", "members.view"]);
     usage();
     models(0);
     around();
