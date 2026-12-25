@@ -5,7 +5,6 @@ import AppKit
 struct PageSnapshot: Codable, Equatable, Sendable {
     var console: Bool
     var sidebarWidth: Double
-    var collapsed: Bool
     // Whether the instance's console had a rail when it last showed a sidebar; nil in a look an app from before the rail kept.
     var rail: Rail?
     var panel: String?
