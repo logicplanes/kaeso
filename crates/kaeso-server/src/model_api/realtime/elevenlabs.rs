@@ -262,7 +262,7 @@ impl Opening {
             }
             Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
                 let refused =
-                    crate::model_api::pipeline::unreadable(&self.model, e, models, &access);
+                    crate::model_api::pipeline::unreadable_alias(&self.model, e, models, &access);
                 return Err(refused.with_param("model_id"));
             }
             Err(_) => return Err(not_found()),

@@ -319,7 +319,7 @@ impl Opening {
                 ));
             }
             Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
-                return Err(crate::model_api::pipeline::unreadable(
+                return Err(crate::model_api::pipeline::unreadable_alias(
                     &self.model,
                     e,
                     models,
@@ -813,7 +813,7 @@ impl Talking {
                 "session.model",
             )),
             Err(ref e @ ResolveError::Unreadable { ref models, .. }) => Err(
-                crate::model_api::pipeline::unreadable(named, e, models, &access)
+                crate::model_api::pipeline::unreadable_alias(named, e, models, &access)
                     .with_param("session.model"),
             ),
             Err(_) => Err(no_such_model(named).with_param("session.model")),

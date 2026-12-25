@@ -1413,7 +1413,7 @@ pub(super) fn usable(alias: &Alias, access: &Access<'_>) -> bool {
 
 // Refused rather than answered by the model whose name the alias may hide. A key that may use none
 // of its models isn't told of the alias, as with any other.
-pub(super) fn unreadable(
+pub(super) fn unreadable_alias(
     model: &str,
     refused: &ResolveError,
     models: &BTreeSet<CatalogueModelId>,
@@ -1932,7 +1932,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                     Stage::UnknownModel(name.clone()),
                 ),
                 ResolveError::Unreadable { models: uses, .. } => Failure::new(
-                    unreadable(
+                    unreadable_alias(
                         req.model(),
                         &e,
                         uses,

@@ -236,7 +236,7 @@ async fn resolve(
             ));
         }
         Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
-            return Err(pipeline::unreadable(model, e, models, &access).with_param(param));
+            return Err(pipeline::unreadable_alias(model, e, models, &access).with_param(param));
         }
         Err(_) => return Err(unknown()),
     };

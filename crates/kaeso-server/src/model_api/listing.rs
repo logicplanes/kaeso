@@ -257,7 +257,7 @@ async fn get_inner(
             ));
         }
         Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
-            return Err(super::pipeline::unreadable(id, e, models, &access));
+            return Err(super::pipeline::unreadable_alias(id, e, models, &access));
         }
         Err(_) => return Err(not_found()),
     };

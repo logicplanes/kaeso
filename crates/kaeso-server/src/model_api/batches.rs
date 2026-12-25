@@ -932,7 +932,7 @@ async fn resolve(
             ));
         }
         Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
-            let refused = super::pipeline::unreadable(model, e, models, &access);
+            let refused = super::pipeline::unreadable_alias(model, e, models, &access);
             return Err(at_line(n, refused.message));
         }
         Err(_) => return Err(unknown()),
