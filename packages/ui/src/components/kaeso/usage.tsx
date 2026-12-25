@@ -1,5 +1,5 @@
 import { forwardRef, type ReactNode } from "react";
-import { usePhone } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
@@ -110,7 +110,7 @@ export const LimitMeter = forwardRef<HTMLDivElement, LimitMeterProps>(function L
   ref,
 ) {
   const t = useUiText();
-  const phone = usePhone();
+  const phone = useCompact();
   const over = limit > 0 && used > limit;
   const name = t("limitMeter.label", "{kind, select, requests {requests limit} tokens {tokens limit} other {spend limit}}", { kind });
   return (

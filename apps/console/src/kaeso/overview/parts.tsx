@@ -90,7 +90,7 @@ export function ChartLine({
       <Text variant="small" tone="secondary" truncate className="min-w-0">
         {perBucket(actions.o, context)}
       </Text>
-      <span className="flex shrink-0 items-center gap-4 max-sm:-mr-8">
+      <span className="flex shrink-0 items-center gap-4 foot:-mr-8">
         <ChartActions {...actions} />
       </span>
     </div>

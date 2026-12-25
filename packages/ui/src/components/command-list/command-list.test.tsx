@@ -7,6 +7,7 @@ import { PickerPopover, PickerTrigger } from "./picker-popover.js";
 import { commandMatch, itemMatch } from "./match.js";
 import { Dialog } from "../dialog/dialog.js";
 import { renderToString } from "react-dom/server";
+import { phone, screenOf } from "../../../test/phone.js";
 
 const groups: CommandListGroup[] = [
   {
@@ -405,14 +406,7 @@ describe("PickerPopover", () => {
 
   it("opens as a full-screen sheet with a title on phones", async () => {
     const user = userEvent.setup();
-    const original = window.matchMedia;
-    window.matchMedia = ((q: string) =>
-      ({
-        matches: q.includes("max-width"),
-        media: q,
-        addEventListener() {},
-        removeEventListener() {},
-      }) as unknown as MediaQueryList) as typeof window.matchMedia;
+    phone();
     render(
       <PickerPopover title="Provider" trigger={<PickerTrigger aria-label="Provider" placeholder="Choose a provider" />}>
         <CommandList groups={groups} aria-label="Providers" />
@@ -423,7 +417,23 @@ describe("PickerPopover", () => {
     expect(within(sheet).getByRole("listbox", { name: "Providers" })).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    window.matchMedia = original;
+    vi.restoreAllMocks();
+  });
+
+  it("stays beside its button in a small window with a mouse, no wider than the window", async () => {
+    const user = userEvent.setup();
+    screenOf({ width: 480 });
+    render(
+      <PickerPopover title="Provider" trigger={<PickerTrigger aria-label="Provider" placeholder="Choose a provider" />}>
+        <CommandList groups={groups} aria-label="Providers" />
+      </PickerPopover>,
+    );
+    await user.click(screen.getByRole("button", { description: "Provider" }));
+    const popover = await screen.findByRole("dialog", { name: "Provider" });
+    expect(popover).toHaveClass("max-w-(--available-width)");
+    expect(popover).not.toHaveAttribute("data-phone-layer");
+    expect(within(popover).queryByRole("button", { name: "Close" })).toBeNull();
+    vi.restoreAllMocks();
   });
 });
 

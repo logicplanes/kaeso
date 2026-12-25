@@ -1,7 +1,7 @@
-import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import type { DateRange } from "react-day-picker";
 import { Calendar, type CalendarProps } from "../calendar/calendar.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { useMediaQuery, usePhoneSheet } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { Popover } from "../popover/popover.js";
 import { Button } from "../button/button.js";
@@ -32,15 +32,7 @@ export interface RangePopupProps {
   disabledDays: ((date: Date) => boolean) | undefined;
 }
 
-const NARROW = "(max-width: 767px)";
-function subscribeNarrow(onChange: () => void) {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const q = window.matchMedia(NARROW);
-  q.addEventListener("change", onChange);
-  return () => q.removeEventListener("change", onChange);
-}
-const isNarrow = () => typeof window !== "undefined" && !!window.matchMedia?.(NARROW).matches;
-const useWide = () => !useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
+const useWide = () => !useMediaQuery("(max-width: 767px)");
 
 const monthOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
 const addMonths = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, 1);
@@ -48,7 +40,7 @@ const sameDay = (a: Date | undefined, b: Date | undefined) => a?.toDateString() 
 
 export function RangePopup({ range, preset, presets, onPick, onClose, weekStartsOn, disabledDays }: RangePopupProps) {
   const wide = useWide();
-  const phone = usePhone();
+  const phone = usePhoneSheet();
   const t = useUiText();
   const months = wide ? 2 : 1;
   const [draft, setDraft] = useState<DateRange | undefined>(range ?? undefined);
@@ -87,7 +79,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
     <Popover.Content
       padding="none"
       aria-label={t("datePicker.chooseRange", "Choose a date range")}
-      className={cn(!wide && "w-360 max-w-(--available-width) max-sm:w-full")}
+      className={cn(!wide && "w-360 max-w-(--available-width) foot:w-full")}
     >
       <div className={cn("flex", !wide && "flex-col")}>
         <div

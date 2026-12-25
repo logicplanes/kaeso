@@ -80,18 +80,56 @@ test.describe("the shape of a page that a small window shows first", () => {
   });
 });
 
-test("an older app for Mac keeps the bar its window buttons stand on, and its own button opens the navigation", async ({ browser, answers }) => {
+test("an older app for Mac has the sidebar in a small window too, under its window buttons, and its own button shows and hides the panel", async ({
+  browser,
+  answers,
+}) => {
   const tab = await open(browser, answers, `${project}/keys`, { viewport: { width: 900, height: 800 } }, MAC);
   await tab.addStyleTag({ content: answers.OLDER_MAC_APP });
   await expect(heading(tab, "API keys")).toBeVisible();
-  await expect(tab.locator("[data-phone-bar]")).toBeVisible();
-  expect(
-    await bar(tab).evaluate((el) => (el as unknown as { getBoundingClientRect: () => { top: number } }).getBoundingClientRect().top),
-  ).toBeGreaterThanOrEqual(48);
-  await expect(tab.getByRole("button", { name: "Open navigation" })).toHaveCount(0);
-  await tab.evaluate(`(${String(answers.olderMacApp)})().toggleSidebar()`);
-  await expect(tab.getByRole("dialog", { name: "Navigation" })).toBeVisible();
+  await expect(tab.locator("[data-sidebar-rail]")).toBeVisible();
+  await expect(tab.locator("[data-phone-bar]")).toBeHidden();
+  expect((await bar(tab).boundingBox())?.y, "the page starts under the buttons of the window").toBeGreaterThanOrEqual(48);
+  const panel = tab.locator("[data-sidebar-panel]");
+  const press = () => tab.evaluate(`(${String(answers.olderMacApp)})().toggleSidebar()`);
+  await press();
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await press();
+  await expect(panel).not.toHaveAttribute("data-panel-over");
   await tab.context().close();
+});
+
+test("before its code is in, a small window with a mouse shows the rail and the page beside it where they will stand", async ({ browser, answers }) => {
+  for (const width of [900, 700, 480]) {
+    const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width, height: 800 } });
+    const tab = await context.newPage();
+    await served(tab, answers);
+    await tab.addInitScript({
+      content: `window.shifted = 0;
+        new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.shifted += e.value))).observe({ type: "layout-shift", buffered: true });`,
+    });
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await tab.route(/\/assets\/index-[\w-]+\.js$/, async (route) => {
+      await arrived;
+      await route.fallback();
+    });
+    await tab.goto(`${ORIGIN}${project}/keys`, { waitUntil: "commit" });
+    await expect(tab.locator("#boot")).toBeVisible();
+    // The shape's card, drawn by the stylesheet, which stands off the window's edges as the page does.
+    const card = await tab.evaluate<string[]>(`(() => {
+      const style = getComputedStyle(document.querySelector("#boot"), "::before");
+      return [style.left, style.top, style.width];
+    })()`);
+    arrive();
+    await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
+    await expect(tab.locator("#boot")).toHaveCount(0);
+    const page = await tab.locator("[data-sidebar-follows]").boundingBox();
+    expect(card, `at ${width}px`).toEqual([`${page?.x}px`, `${page?.y}px`, `${page?.width}px`]);
+    await expect(tab.locator("[data-phone-nav]")).toHaveCount(0);
+    expect(await tab.evaluate<number>("window.shifted"), `what moves at ${width}px`).toBeLessThan(0.02);
+    await context.close();
+  }
 });
 
 test("a page has one bar of 48px, in the browser and in the app for Windows and Linux", async ({ browser, answers }) => {

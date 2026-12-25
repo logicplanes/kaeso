@@ -19,6 +19,7 @@ import { available, key } from "~/test/fixtures/instance-account";
 import { limit } from "~/test/fixtures/project";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { defined } from "~/test/defined";
+import { onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { writeLast } from "./last";
 import { queryClient } from "~/query";
@@ -438,15 +439,23 @@ describe("the rail", () => {
     expect(panelOf(nav)).not.toHaveAttribute("data-panel-hidden");
   });
 
-  it("leaves the panel as it was chosen when Option and a number name the current area where the sidebar isn't docked", async () => {
+  it("shows and hides the panel over a small window's page with Option and the number of the current area", async () => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    onScreen({ width: 700 });
     signedIn();
     await renderApp(`/orgs/${ORG}`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    const real = window.matchMedia.bind(window);
-    vi.spyOn(window, "matchMedia").mockImplementation((query) => real(query.includes("1024") ? "(max-width: 1px)" : query));
-    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { altKey: true, code: "Digit1", key: "¡", cancelable: true })));
-    expect(panelOf(nav)).not.toHaveAttribute("data-panel-hidden");
+    const press = (repeat = false) =>
+      act(() => window.dispatchEvent(new KeyboardEvent("keydown", { altKey: true, code: "Digit1", key: "¡", cancelable: true, repeat })));
+    expect(panelOf(nav)).toHaveAttribute("data-panel-hidden");
+    press();
+    expect(panelOf(nav)).toHaveAttribute("data-panel-over");
+    press(true);
+    expect(panelOf(nav)).toHaveAttribute("data-panel-over");
+    press();
+    expect(panelOf(nav)).not.toHaveAttribute("data-panel-over");
+    // What was chosen for a wider window stays.
+    expect(window.localStorage.getItem("kaeso:kaeso:sidebar:collapsed")).toBe("false");
   });
 });
 

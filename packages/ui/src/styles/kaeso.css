@@ -31,6 +31,36 @@
 @custom-variant invalid (&[aria-invalid="true"], &[data-invalid], &[data-force~="invalid"]);
 @custom-variant readonly (&[readonly], &[data-readonly], &[aria-readonly="true"]);
 @custom-variant coarse (@media (pointer: coarse));
+/* A phone, as hooks/use-phone.ts says it: a finger, and a screen narrower than 640px or, held sideways, lower than 480px. */
+@custom-variant phone {
+  @media (pointer: coarse) and (max-width: 639px), (pointer: coarse) and (max-height: 479px) {
+    @slot;
+  }
+}
+/* A phone held upright, where menus, pickers and dialogs rise from the foot of the screen; elsewhere they are the ordinary ones. */
+@custom-variant foot (@media (pointer: coarse) and (max-width: 639px));
+/* What stands beside the page: its sidebar (`beside`), or nothing, and then its header is the bar that opens the navigation
+   (`bar`). A frame whose sidebar has a rail says so itself (`data-frame-nav`); any other goes by its window's width. */
+@custom-variant bar {
+  &:where([data-frame-nav="phone"], [data-frame-nav="phone"] *) {
+    @slot;
+  }
+  @media (width < 64rem) {
+    &:where(:not([data-frame-nav], [data-frame-nav] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant beside {
+  &:where([data-frame-nav="sidebar"], [data-frame-nav="sidebar"] *) {
+    @slot;
+  }
+  @media (width >= 64rem) {
+    &:where(:not([data-frame-nav], [data-frame-nav] *)) {
+      @slot;
+    }
+  }
+}
 @custom-variant focus-within-visible (:root:not([data-k-pointer]) &:has(:focus-visible), &[data-force~="focus"]);
 @custom-variant dragging (&[data-dragging], &[data-force~="dragging"]);
 @custom-variant reduced (@media (prefers-reduced-motion: reduce));
@@ -662,9 +692,11 @@
 
 /* A page's header: one 52px line. Under 1024px it is the page's one bar, 48px: the title over the place it belongs to. */
 @utility page-head {
-  @apply min-h-48 flex-wrap gap-8 lg:h-52 lg:flex-nowrap lg:gap-12;
-  @media (width < 64rem) {
-    row-gap: 0;
+  @apply h-52 min-h-48 gap-12;
+  @variant bar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0 8px;
     /* One line of 48px whatever it holds; only tabs that no body takes in stand in a second. */
     & > :not(:has(> .phone-tabs), .tabs-room) {
       min-height: 48px;
@@ -681,13 +713,11 @@
 }
 
 /* While the keyboard is open over the frame, the frame stands in what is left of the screen (utils/keyboard.ts). */
-@media (width < 64rem) {
-  :root[data-k-keyboard] [data-app-frame="screen"] {
-    height: var(--k-view-height);
-    translate: 0 var(--k-view-top);
-    & > [data-sidebar-follows] {
-      padding-bottom: 0;
-    }
+:root[data-k-keyboard] [data-app-frame="screen"] {
+  height: var(--k-view-height);
+  translate: 0 var(--k-view-top);
+  & > [data-sidebar-follows] {
+    padding-bottom: 0;
   }
 }
 
@@ -709,10 +739,9 @@
 }
 /* A frame's bar that stays has the button that opens the navigation, and so does the one on a page whose header doesn't
    start with it. */
-@media (width < 64rem) {
-  [data-app-frame]:is([data-keeps-bar], :has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] [data-sidebar-expand],
-  :root[data-shell="macos"] [data-sidebar-expand],
-  [data-sidebar-expand]:not([data-page-bar] *) {
+[data-app-frame]:is([data-keeps-bar], :has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] [data-sidebar-expand],
+[data-sidebar-expand]:not([data-page-bar] *) {
+  @variant bar {
     display: none;
   }
 }
@@ -741,7 +770,7 @@
   }
 }
 @utility page-head-actions {
-  @apply max-lg:phone-ends-flush max-sm:phone-primary-round phone-controls-soft;
+  @apply bar:phone-ends-flush max-sm:phone-primary-round phone-controls-soft;
 }
 
 /* The phone bar's one line: its picture and its button's drawing stand on the gutter, where the page's text starts and
@@ -759,7 +788,7 @@
 /* The least a page header leaves its tabs before the title gives way. A page whose title people choose, of any length, gives
    the header `wide-tabs`, so its tabs stay readable beside it. */
 @utility tabs-room {
-  min-width: 160px;
+  min-width: clamp(56px, 14%, 160px);
   .wide-tabs > & {
     min-width: 260px;
   }
@@ -1394,15 +1423,29 @@
 /* The page is a panel 8px inside the frame, beside the sidebar on the frame's ground; with no sidebar docked it keeps the same 8px on that side.
    Beside an app sidebar's panel the two are one card, so the page is square where they meet. Important, so the card stays one in an app for Mac
    that rounds the page itself. */
+@utility frame-ground {
+  flex-direction: column;
+  background: var(--k-bg-panel);
+  @variant beside {
+    flex-direction: row;
+    background: var(--k-bg-chrome);
+  }
+}
 @utility frame-panel {
+  @variant beside {
+    margin-block: 8px;
+    margin-right: 8px;
+    border-radius: var(--k-radius-panel);
+    box-shadow: var(--k-shadow-panel);
+  }
   @media (width >= 64rem) {
     [data-app-frame]:not(:has(.sidebar-motion:not([data-collapsed]))) > & {
       margin-left: 8px;
     }
-    [data-app-frame]:has([data-sidebar-panel]:not([data-panel-hidden])) > & {
-      border-start-start-radius: 0 !important;
-      border-end-start-radius: 0 !important;
-    }
+  }
+  [data-frame-nav="sidebar"]:has([data-sidebar-panel]:not([data-panel-hidden])) > & {
+    border-start-start-radius: 0 !important;
+    border-end-start-radius: 0 !important;
   }
 }
 @utility divider-r {
@@ -1508,6 +1551,14 @@
       transform: none;
     }
   }
+}
+/* A sheet beside a page fills a phone's screen. */
+@utility phone-whole {
+  inset: 0;
+  width: auto;
+  max-width: none;
+  border-radius: 0;
+  @apply safe-area-inset;
 }
 /* A searchable picker keeps one height while its rows come and go, and ends on the keyboard. */
 @utility phone-picker {
@@ -2373,7 +2424,7 @@
   justify-content: center;
 }
 /* On a phone it stands on the screen's foot, so its footer does too while its top edge moves. */
-@media (width < 40rem) {
+@media (pointer: coarse) and (max-width: 639px) {
   [data-resizing]:is(.dialog-limits, .dialog-limits-top):has(> [data-dialog-frame]) {
     justify-content: flex-end;
   }
@@ -2410,7 +2461,11 @@
   max-width: calc(100vw - 32px);
 }
 @utility sheet-limits-x {
-  max-width: calc(100vw - 16px);
+  max-width: calc(100vw - var(--k-sheet-start, 8px) - 8px);
+}
+/* Beside a rail a sheet takes the page's whole width at most. */
+@utility sheet-beside-rail {
+  --k-sheet-start: var(--k-rail-width);
 }
 @utility sheet-inspector {
   max-width: max(400px, 50vw);
@@ -2704,22 +2759,22 @@
   }
 }
 /* The page behind moves a little along with it. */
-@media (width < 64rem) {
-  [data-app-frame] > :is([data-phone-bar], [data-sidebar-follows]) {
+[data-frame-nav="phone"] {
+  & > :is([data-phone-bar], [data-sidebar-follows]) {
     transition: transform var(--k-duration-close-screen) var(--k-ease-drawer);
   }
-  [data-app-frame][data-nav-open] > :is([data-phone-bar], [data-sidebar-follows]) {
+  &[data-nav-open] > :is([data-phone-bar], [data-sidebar-follows]) {
     transform: translateX(calc(56px * (1 - var(--k-nav-out, 0))));
     transition-duration: var(--k-duration-screen);
   }
-  [data-app-frame][data-nav-dragged] > :is([data-phone-bar], [data-sidebar-follows]) {
+  &[data-nav-dragged] > :is([data-phone-bar], [data-sidebar-follows]) {
     transition: none;
   }
-  :root:not([data-k-pointer]) [data-app-frame] > :is([data-phone-bar], [data-sidebar-follows]) {
+  :root:not([data-k-pointer]) & > :is([data-phone-bar], [data-sidebar-follows]) {
     transition-duration: 0ms;
   }
   @media (prefers-reduced-motion: reduce) {
-    [data-app-frame] > :is([data-phone-bar], [data-sidebar-follows]) {
+    & > :is([data-phone-bar], [data-sidebar-follows]) {
       transform: none !important;
       transition: none;
     }
@@ -2774,15 +2829,19 @@
   height: var(--k-panel-head-height);
   padding-inline: 8px var(--k-panel-head-end);
 }
-@media (width >= 64rem) {
-  /* Beside a rail the page keeps its place while the panel is hidden, and the button that brings the panel back stands with its
-     picture, not its box, on the edge of the page's content. */
-  [data-app-frame]:has([data-sidebar-rail]) > [data-sidebar-follows] {
+/* Beside a rail the page keeps its place while the panel is hidden, and the button that brings the panel back stands with its
+   picture, not its box, on the edge of the page's content. */
+[data-frame-nav="sidebar"] {
+  & > [data-sidebar-follows] {
     margin-left: 0 !important;
   }
-  [data-app-frame]:has([data-sidebar-rail]) [data-sidebar-expand] {
-    margin-left: -8px;
-  }
+}
+[data-frame-nav] [data-sidebar-expand] {
+  margin-left: -8px;
+}
+/* Apps for Mac from before the rail leave the page room for their title bar only from 1024px on. */
+:root[data-shell="macos"]:not([data-shell-rail]) [data-frame-nav="sidebar"] > [data-sidebar-follows] {
+  margin-top: var(--k-shell-titlebar, 52px);
 }
 /* Apps for Mac from before the rail draw the glass style's pane with room of its own at the sides and the foot, which would
    part the panel from the page and leave the rail too narrow a pane. The app from the rail on says so with data-shell-rail. */

@@ -1,8 +1,9 @@
-import { forwardRef, useMemo, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { forwardRef, useMemo, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { cn } from "../../utils/cn.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
+import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { usePhoneLayer } from "../../utils/phone-layer.js";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
 import { icons } from "../../icons/vocabulary.js";
@@ -21,15 +22,6 @@ export const KAESO_PICKER_POPOVER_VARIANTS = {
   },
 } as const;
 
-const NARROW = "(max-width: 767px)";
-const subscribeNarrow = (onChange: () => void) => {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const q = window.matchMedia(NARROW);
-  q.addEventListener("change", onChange);
-  return () => q.removeEventListener("change", onChange);
-};
-const isNarrow = () => typeof window !== "undefined" && !!window.matchMedia?.(NARROW).matches;
-
 export interface PickerPopoverProps {
   trigger: ReactElement;
   title: string;
@@ -46,10 +38,10 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
 ) {
   const t = useUiText();
   const container = usePortalContainer();
-  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
+  const phone = usePhoneSheet();
   const layer = usePhoneLayer<HTMLDivElement>();
   const refs = useMemo(() => mergeRefs(layer.ref, ref), [layer.ref, ref]);
-  // Held here, so one that is open stays open when a turned tablet makes a sheet of it or a popover again.
+  // Held here, so one that is open stays open when a turned phone makes a sheet of it or a popover again.
   const [own, setOwn] = useState(false);
   const state = {
     open: open ?? own,
@@ -58,7 +50,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
       onOpenChange?.(o);
     },
   };
-  if (narrow)
+  if (phone)
     return (
       <BaseDialog.Root {...state}>
         <BaseDialog.Trigger render={trigger} />
@@ -68,12 +60,9 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
             ref={refs}
             data-phone-layer=""
             data-side="bottom"
-            className="max-sm:phone-picker fixed inset-safe-8 z-50 flex flex-col overflow-hidden rounded-sheet bg-raised text-fg shadow-dialog outline-none sheet-motion"
+            className="phone-picker fixed z-50 flex flex-col overflow-hidden bg-raised text-fg shadow-dialog outline-none sheet-motion"
           >
-            <div
-              data-layer-handle=""
-              className="max-sm:phone-layer-grip relative flex min-h-60 shrink-0 items-center gap-12 px-24 py-12 hairline-b-strong max-sm:px-16 max-sm:pb-4 max-sm:shadow-none"
-            >
+            <div data-layer-handle="" className="foot:phone-layer-grip relative flex min-h-60 shrink-0 items-center gap-12 px-16 pt-12 pb-4">
               <BaseDialog.Title className="min-w-0 flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</BaseDialog.Title>
               <BaseDialog.Close
                 render={<Button variant="ghost" size="sm" icon={icons.close} aria-label={t("pickerPopover.close", "Close")} tooltip={false} />}
@@ -101,7 +90,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
             ref={ref}
             aria-label={title}
             className={cn(
-              "flex max-w-full-bleed-4 flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion",
+              "flex max-w-(--available-width) flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion",
               KAESO_PICKER_POPOVER_VARIANTS.width[width].classes,
             )}
           >

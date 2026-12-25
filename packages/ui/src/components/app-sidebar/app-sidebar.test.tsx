@@ -9,6 +9,7 @@ import { icons } from "../../icons/vocabulary.js";
 import { SidebarFloatingContext, SidebarSheetContext } from "../sidebar/sidebar-context.js";
 import { AppSidebar, type AppSidebarPicker } from "./app-sidebar.js";
 import { AppSidebarSectionAction } from "../app-sidebar-section-action/app-sidebar-section-action.js";
+import { phone } from "../../../test/phone.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { LinkProvider, type LinkComponentProps } from "../../utils/link-provider.js";
 import { AppSidebarFilter } from "../app-sidebar-filter/app-sidebar-filter.js";
@@ -80,13 +81,7 @@ afterEach(() => localStorage.clear());
 /** What the column holds beside the rail, whose own width an app around the console may set. */
 const panelWidth = () => Number(/^calc\(var\(--k-rail-width\) \+ (\d+)px\)$/.exec(document.querySelector<HTMLElement>(".sidebar-motion")!.style.width)?.[1]);
 
-/** A window below the width where the sidebar docks. */
-function onAPhone() {
-  vi.spyOn(window, "matchMedia").mockImplementation(
-    (media) =>
-      ({ matches: media.includes("max-width"), media, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
-  );
-}
+const onAPhone = phone;
 
 const pointer = (type: string, clientX: number, clientY: number) =>
   Object.defineProperty(new MouseEvent(type, { bubbles: true, clientX, clientY }), "pointerType", { value: "mouse" });
@@ -103,12 +98,14 @@ function travel(el: Element, from: { x: number; y: number }, to: { x: number; y:
 
 it("keeps the names an app around the console sets its measures and finds its parts by", async () => {
   const user = userEvent.setup();
-  render(<Console />);
+  const { unmount } = render(<Console />);
   expect(column().style.width).toBe("calc(var(--k-rail-width) + 248px)");
   const head = panel().querySelector("[data-sidebar-head]");
   expect(head).toContainElement(within(nav()).getByRole("button", { name: "Collapse sidebar" }));
   expect(head).toHaveClass("app-panel-head");
+  unmount();
   onAPhone();
+  render(<Console />);
   await user.click(document.querySelector<HTMLElement>("[data-phone-bar] button[aria-haspopup=dialog]")!);
   await screen.findByRole("dialog", { name: "Navigation" });
   expect(document.querySelector(".fixed.bg-overlay")).toHaveAttribute("data-backdrop");
@@ -276,9 +273,8 @@ describe("AppSidebar's rail and panel", () => {
       await hide();
       const settings = area("Settings");
       settings.addEventListener("click", (e) => e.preventDefault());
-      const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
-      Object.defineProperty(tap, "pointerType", { value: "touch" });
-      fireEvent(settings, tap);
+      fireEvent.pointerDown(settings, { pointerType: "touch" });
+      fireEvent.click(settings, { detail: 1 });
       expect(over()).toBe(true);
       leave("touch");
       wait(300);

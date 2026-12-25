@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, type HTMLAttributes, type KeyboardEvent } from "react";
-import { usePhone } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { useGutterPadded, useInset } from "../../utils/inset.js";
 import { arrowFocus, rowItems } from "../../utils/arrow-focus.js";
@@ -32,7 +32,7 @@ export interface ToolbarProps extends HTMLAttributes<HTMLDivElement> {
 
 const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: sizeProp, overflow = "wrap", className, onKeyDown, onFocus, ...props }, ref) {
   const inset = useInset();
-  const phone = usePhone();
+  const phone = useCompact();
   // On a phone a settings page's lists and their controls run to its edges, so its own padding is theirs.
   const padded = useGutterPadded() && phone;
   const size = sizeProp ?? (inset || padded ? "inset" : "md");

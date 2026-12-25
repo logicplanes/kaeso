@@ -547,8 +547,8 @@ describe("AppFrame's panel", () => {
   it("is a panel set inside the frame, beside the sidebar on the frame's ground", () => {
     render(<Console />);
     const main = screen.getByRole("main");
-    expect(main).toHaveClass("bg-panel", "frame-panel", "lg:my-8", "lg:mr-8", "lg:rounded-panel", "lg:shadow-panel");
-    expect(main.closest("[data-app-frame]")).toHaveClass("bg-panel", "lg:bg-chrome");
+    expect(main).toHaveClass("bg-panel", "frame-panel");
+    expect(main.closest("[data-app-frame]")).toHaveClass("frame-ground");
     const sidebar = screen.getByRole("navigation", { name: "Console" });
     expect(sidebar).toHaveClass("bg-panel", "lg:bg-chrome");
     expect(sidebar).not.toHaveClass("divider-r");

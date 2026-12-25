@@ -13,7 +13,7 @@ import {
 } from "react";
 import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { cn } from "../../utils/cn.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button, buttonClasses } from "../button/button.js";
 import { useSidebar, BrandWordmark, PhoneBarLead } from "../sidebar/sidebar-state.js";
@@ -60,8 +60,11 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   ref,
 ) {
   const wide = useWide();
+  const { railed, collapsed, setCollapsed, overlaid, peeking } = useSidebar();
   const card = useRef<HTMLElement | null>(null);
   const [navOpen, setNavOpen] = useState(false);
+  // A window that becomes wide has the sidebar itself.
+  if (wide && navOpen) setNavOpen(false);
   const [navBuilt, setNavBuilt] = useState(false);
   // Once the page has long been drawn, or with the first touch of the button.
   useEffect(() => {
@@ -118,18 +121,16 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
       <div
         ref={ref}
         data-app-frame={fill}
+        // What stands beside the page or in its place; the styles go by it, and so do the desktop apps around the console.
+        data-frame-nav={railed ? (wide ? "sidebar" : "phone") : undefined}
         // What only the frame's bar can show keeps that bar on every page.
-        {...(phoneLead || phoneActions ? { "data-keeps-bar": "" } : {})}
-        {...(phoneScreen && navOpen ? { "data-nav-open": "" } : {})}
-        className={cn(
-          "relative isolate flex w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row lg:bg-chrome",
-          KAESO_APP_FRAME_VARIANTS.fill[fill].classes,
-          className,
-        )}
+        data-keeps-bar={phoneLead || phoneActions ? "" : undefined}
+        data-nav-open={phoneScreen && navOpen ? "" : undefined}
+        className={cn("relative isolate flex w-full overflow-hidden text-fg frame-ground", KAESO_APP_FRAME_VARIANTS.fill[fill].classes, className)}
       >
         <SkipLink target={mainId} />
         {/* In a small window the sheet draws it when asked, so a phone neither renders nor loads what it would hide. */}
-        {wide && <div className="hidden h-full lg:flex">{sidebar}</div>}
+        {wide && <div className={cn("h-full", railed ? "flex" : "hidden lg:flex")}>{sidebar}</div>}
         <PhoneBar
           banner={fill === "screen"}
           wordmark={wordmark}
@@ -139,7 +140,8 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           actions={phoneActions}
           band={wide ? null : band}
           open={navOpen}
-          onToggle={() => setNavOpen((o) => !o)}
+          // Hidden beside a rail, it is still what installed apps press for "Show Sidebar" in a small window.
+          onToggle={() => (wide ? setCollapsed(overlaid ? peeking : !collapsed) : setNavOpen((o) => !o))}
           toggleRef={toggle}
         />
         <Main
@@ -148,7 +150,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           }}
           id={mainId}
           data-sidebar-follows=""
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-panel lg:my-8 lg:mr-8 lg:rounded-panel lg:shadow-panel"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-panel"
         >
           {children}
         </Main>
@@ -227,6 +229,8 @@ function PhoneBar({
   toggleRef: RefObject<HTMLButtonElement | null>;
 }) {
   const Bar = banner ? "header" : "div";
+  const wide = useWide();
+  const { railed } = useSidebar();
   const t = useUiText();
   const controls = (
     <>
@@ -245,7 +249,7 @@ function PhoneBar({
     </>
   );
   return (
-    <Bar data-phone-bar="" className="shrink-0 bg-panel safe-area-bar lg:hidden">
+    <Bar data-phone-bar="" className={cn("shrink-0 bg-panel safe-area-bar", railed ? wide && "hidden" : "lg:hidden")}>
       {band ? (
         // A desktop app's tabs take the bar's room; the organization's switcher stays in the navigation sheet.
         <div className={cn("mt-8 flex h-52 items-center px-gutter", wordmark ? "justify-between" : "justify-end")}>
@@ -422,7 +426,7 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
         }
       }}
       // In the bar its picture, not its box, stands on the gutter.
-      className={cn("max-lg:-ml-8 lg:hidden", collapsed && "lg:inline-flex", className)}
+      className={cn("max-lg:-ml-8", railed ? wide && !collapsed && "hidden" : cn("lg:hidden", collapsed && "lg:inline-flex"), className)}
     />
   );
 });
@@ -515,13 +519,13 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
   { title, place, description, actions, className, children, ...props },
   ref,
 ) {
-  const phone = usePhone();
+  const phone = usePhoneSheet();
   const wide = useWide();
-  const about = description && <p className="basis-full text-body text-fg-secondary lg:text-body-lg lg:font-regular">{description}</p>;
+  const about = description && <p className={cn("basis-full text-fg-secondary", wide ? "text-body-lg font-regular" : "text-body")}>{description}</p>;
   const page = (
     <Body ref={ref} className="relative">
       {wide && <MenuButton className="absolute top-10 left-gutter z-10" />}
-      <div className={cn("settings-column w-full px-gutter pt-8 pb-96 lg:pt-56", className)} {...props}>
+      <div className={cn("settings-column w-full px-gutter pb-96", wide ? "pt-56" : "pt-8", className)} {...props}>
         {wide ? (
           <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
             <h1 className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</h1>

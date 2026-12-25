@@ -498,6 +498,8 @@ export const width = {
 export const dashboard = {
   columns: { 2: 768, 3: 960, 4: 1024, 5: 1280, 6: 1536, 12: 960 },
   tabs: { 3: 576, 4: 768, 5: 960, 6: 1152 },
+  /** From this width of their own, an overview's figures stand in one row, each with its change; under it two by two. */
+  figures: 640,
 } as const;
 
 export const breakpoint = { sidebar: 1024 } as const;
