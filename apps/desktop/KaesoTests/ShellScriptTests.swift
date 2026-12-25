@@ -26,8 +26,8 @@ final class ShellScriptTests: XCTestCase {
     }
 
     func testGeometryJSONWritesAPointWhateverTheLocale() throws {
-        let whole = ShellGeometry(titlebar: 52, leading: 146, rail: 98, inset: 8, corner: 18, history: 78, controls: 114, card: .always)
-        XCTAssertEqual(whole.json, #"{"titlebar":52,"leading":146,"rail":98,"inset":8,"corner":18,"history":78,"controls":114,"card":"always"}"#)
+        let whole = ShellGeometry(titlebar: 52, leading: 146, rail: 52, inset: 8, corner: 18, card: .always)
+        XCTAssertEqual(whole.json, #"{"titlebar":52,"leading":146,"rail":52,"inset":8,"corner":18,"card":"always"}"#)
         let parsed = try object(ShellGeometry(titlebar: 42, leading: 157, rail: 78.4, inset: 6.4).json)
         XCTAssertEqual(parsed["rail"] as? Double, 78.4)
         XCTAssertEqual(parsed["inset"] as? Double, 6.4)
@@ -52,12 +52,12 @@ final class ShellScriptTests: XCTestCase {
 
     func testEventsReachThePageAsCustomEvents() throws {
         let page = try ShellPage()
-        try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 152, rail: 98, inset: 8, corner: 8, history: 78, controls: 114)))
+        try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 152, rail: 52, inset: 8, corner: 8)))
         try page.run(ShellScript.appearanceEvent(ShellAppearance(sidebar: "solid", transparency: 0.456, styles: ["translucent", "solid"])))
         try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
         try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2"), at: instance))
         XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell","kaeso:shell"]"#)
-        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"rail":98,"inset":8,"corner":8,"history":78,"controls":114,"card":"never"}"#)
+        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"rail":52,"inset":8,"corner":8,"card":"never"}"#)
         XCTAssertEqual(page.json("dispatched[1].detail"), #"{"type":"appearance","sidebar":"solid","transparency":0.46,"styles":["translucent","solid"]}"#)
         XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar","pointer":false}"#)
         XCTAssertEqual(page.json("dispatched[3].detail"), #"{"type":"updates","automatic":false,"version":"1.4.2"}"#)
@@ -340,6 +340,8 @@ final class ShellScriptTests: XCTestCase {
             XCTAssertEqual(page.string(beside), "true", "beside a rail at any width")
             try page.run(ShellScript.popupEvent)
             XCTAssertEqual(page.string(beside), "false", "in a window the page opened")
+            try page.run(ShellScript.geometryEvent(geometry))
+            XCTAssertEqual(page.string("String('data-shell-card' in attributes)"), "false", "which its pages fill")
             try page.run("delete selectors['[data-app-frame=\"screen\"]']; lg.matches = \(wide); lg.change();")
             XCTAssertEqual(page.string(beside), "\(wide)", "a page without a sidebar there")
         }

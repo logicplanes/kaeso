@@ -9,11 +9,11 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactElement,
   type ReactNode,
   type Ref,
 } from "react";
+import { isPhone, useMediaQuery } from "../../hooks/use-phone.js";
 import { moveFocus } from "../../utils/move-focus.js";
 import { observeResize } from "../../utils/observe-resize.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
@@ -43,9 +43,14 @@ interface SidebarCtx {
   shortcut: boolean;
   /** The app's rail stays beside a hidden panel, which then comes over the page from it instead of in a sheet. */
   railed: boolean;
+  /** The window has no room for the panel beside the page: it only comes over it, whatever the person chose for a wider one. */
+  overlaid: boolean;
+  /** The panel over the page was asked for, not only rested on, and stays when the pointer leaves it. */
+  held: boolean;
   /** The area whose panel shows over the page while the panel is hidden; undefined for the one the page is in. */
   peekArea: string | undefined;
-  peek: (area?: string) => void;
+  /** Shows an area's panel over the page; `stays` keeps it there without a pointer that rests on it. */
+  peek: (area?: string, stays?: boolean) => void;
 }
 const Ctx = createContext<SidebarCtx>({
   rail: false,
@@ -59,6 +64,8 @@ const Ctx = createContext<SidebarCtx>({
   storageKey: undefined,
   shortcut: false,
   railed: false,
+  overlaid: false,
+  held: false,
   peekArea: undefined,
   peek: () => undefined,
 });
@@ -93,24 +100,10 @@ export interface SidebarProviderProps {
   hideBelow?: number | undefined;
 }
 
-const noChange = () => () => undefined;
+// Under this an app's panel would leave the page too little room beside the rail.
+const DOCKS_FROM = 960;
 
-export function useNarrow(below: number | undefined): boolean {
-  const query = below === undefined ? undefined : `(max-width: ${below - 1}px)`;
-  const watch = useCallback(
-    (change: () => void) => {
-      const media = window.matchMedia(query ?? "");
-      media.addEventListener("change", change);
-      return () => media.removeEventListener("change", change);
-    },
-    [query],
-  );
-  return useSyncExternalStore(
-    query ? watch : noChange,
-    () => !!query && window.matchMedia(query).matches,
-    () => false,
-  );
-}
+const useNarrow = (below = 1) => useMediaQuery(`(max-width: ${below - 1}px)`);
 
 export function SidebarState({
   railed = false,
@@ -125,12 +118,18 @@ export function SidebarState({
   const width = clampWidth(storedWidth);
   const [chosen, setCollapsedState] = useStoredState<boolean | null>(storageKey ? `${storageKey}:collapsed` : undefined, null);
   const narrow = useNarrow(hideBelow);
-  const collapsed = chosen ?? narrow;
-  const [peeked, setPeeked] = useState<{ area: string | undefined } | null>(null);
+  const tight = useNarrow(DOCKS_FROM);
+  const overlaid = tight && railed;
+  const collapsed = overlaid || (chosen ?? narrow);
+  const [peeked, setPeeked] = useState<{ area: string | undefined; held?: boolean | undefined } | null>(null);
+  // Beside the page again, or hidden there as the person left it.
+  if (!overlaid && peeked?.held) setPeeked(null);
+  const held = !!peeked?.held;
   const peeking = !!peeked;
   const peekArea = peeked?.area;
   const setPeeking = useCallback((v: boolean) => setPeeked(v ? { area: undefined } : null), []);
-  const peek = useCallback((area?: string) => setPeeked({ area }), []);
+  // Another area shows in the panel that is over the page already, however it came there.
+  const peek = useCallback((area?: string, stays = false) => setPeeked((was) => ({ area, held: stays || !!was?.held })), []);
   const lastFocus = useRef<HTMLElement | null>(null);
   const slide = useRef(false);
   const setCollapsed = useCallback(
@@ -139,9 +138,12 @@ export function SidebarState({
       const leaving = v && !!active?.closest("[data-sidebar-root]") && !active.closest("[data-sidebar-rail]");
       const returning = !v && !!active?.closest("[data-sidebar-expand]");
       if (leaving) lastFocus.current = active;
-      slide.current = options?.animate ?? true;
-      setCollapsedState(v);
-      setPeeking(false);
+      slide.current = !overlaid && (options?.animate ?? true);
+      if (overlaid) setPeeked(v ? null : { area: undefined, held: true });
+      else {
+        setCollapsedState(v);
+        setPeeking(false);
+      }
       if (leaving) requestAnimationFrame(() => moveFocus(document.querySelector<HTMLElement>("[data-sidebar-expand]")));
       if (returning)
         requestAnimationFrame(() => {
@@ -149,7 +151,7 @@ export function SidebarState({
           moveFocus(back ?? document.querySelector<HTMLElement>("[data-sidebar-root] [data-sidebar-collapse]"));
         });
     },
-    [setCollapsedState, setPeeking],
+    [overlaid, setCollapsedState, setPeeking],
   );
   useEffect(() => {
     if (!shortcut) return;
@@ -157,15 +159,15 @@ export function SidebarState({
       if (e.key !== "[" || e.defaultPrevented || e.repeat || e.metaKey || (e.ctrlKey && !e.altKey)) return;
       const t = e.target;
       if (t instanceof HTMLElement && (t.isContentEditable || t.closest(TYPING))) return;
-      if (document.querySelector('[aria-modal="true"]') || !window.matchMedia("(min-width: 1024px)").matches) return;
-      setCollapsed(!collapsed, { animate: false });
+      if (document.querySelector('[aria-modal="true"], [data-backdrop]') || (railed ? isPhone() : !window.matchMedia("(min-width: 1024px)").matches)) return;
+      setCollapsed(overlaid ? held : !collapsed, { animate: false });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [collapsed, setCollapsed, shortcut]);
+  }, [collapsed, overlaid, held, railed, setCollapsed, shortcut]);
   const value = useMemo(
-    () => ({ rail, setRail, collapsed, setCollapsed, peeking, setPeeking, width, setWidth, storageKey, shortcut, railed, peekArea, peek }),
-    [rail, setRail, collapsed, setCollapsed, peeking, setPeeking, width, setWidth, storageKey, shortcut, railed, peekArea, peek],
+    () => ({ rail, setRail, collapsed, setCollapsed, peeking, setPeeking, width, setWidth, storageKey, shortcut, railed, overlaid, held, peekArea, peek }),
+    [rail, setRail, collapsed, setCollapsed, peeking, setPeeking, width, setWidth, storageKey, shortcut, railed, overlaid, held, peekArea, peek],
   );
   const layout = useMemo(() => ({ rail, storageKey }), [rail, storageKey]);
   return (

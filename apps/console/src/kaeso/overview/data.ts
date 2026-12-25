@@ -25,6 +25,7 @@ import { useById } from "~/kaeso/by-id";
 import { partyText } from "~/kaeso/party";
 import { keepWithin } from "./keep-within";
 import { forecast, forecastFrom, type Dimension } from "./metrics";
+import { useRowChanges, type Comparison, type RowChanges } from "./row-changes";
 import { fill, iso, useMinute } from "./timeline";
 
 const DAY_MS = 86_400_000;
@@ -103,9 +104,21 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const byFirst = useQuery({ ...usage(from, to, main), enabled: ready });
   const bySecond = useQuery({ ...usage(from, to, second), enabled: ready });
   const grouped: Partial<Record<Dimension, typeof byFirst>> = { [main]: byFirst, [second]: bySecond };
-  const wasFirst = useQuery({ ...usage(before.from, before.to, main), enabled: ready && !!compare });
-  const wasSecond = useQuery({ ...usage(before.from, before.to, second), enabled: ready && !!compare });
-  const groupedBefore: Partial<Record<Dimension, typeof byFirst>> = compare ? { [main]: wasFirst, [second]: wasSecond } : {};
+  // Weeks and months aren't cut at today, so they count whole.
+  const live = g === "day" && to === today;
+  const comparison: Comparison = {
+    org,
+    project,
+    from,
+    to,
+    before,
+    on: ready && !!compare,
+    live,
+    tooNew: span.isPending ? undefined : !!first && first >= before.from,
+  };
+  const firstChanges = useRowChanges(comparison, main, { stale: byFirst.isPlaceholderData });
+  const secondChanges = useRowChanges(comparison, second, { stale: bySecond.isPlaceholderData });
+  const changes: Partial<Record<Dimension, RowChanges>> = { [main]: firstChanges, [second]: secondChanges };
 
   const models = useQuery({ ...catalogueQuery(org, project ?? ""), enabled: !!project && can("models.view") });
   const keys = useKeysById(org, project ?? "", !!project);
@@ -192,10 +205,10 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     prevDays: prevRowsByIndex,
     prevRows: compare && !(fineStep && expired(previous.data, finePrev, endMs - periodMs)) && prevDrawn ? prevRows : undefined,
     now: totals(rows),
-    /** What the figures are held against, once both periods are in. Weeks and months aren't cut at today, so they count whole. */
+    /** What the figures are held against, once both periods are in. */
     against:
       compare && first && daily.data && previous.data && !daily.isPlaceholderData && !previous.isPlaceholderData
-        ? { days: byBucket(rows, from, to, g), earlier: prevRowsByIndex, from, to, before, live: g === "day" && to === today, first }
+        ? { days: byBucket(rows, from, to, g), earlier: prevRowsByIndex, from, to, before, live, first }
         : undefined,
     /** The period's rows couldn't load: its figures are unknown, not zero. */
     lost: daily.isLoadingError,
@@ -209,7 +222,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     pointsLoading: fineStep ? fine.isPending : daily.isPending,
     context: single ? { query: context, days: byBucket(context.data ?? [], contextFrom, to, "day") } : undefined,
     grouped,
-    groupedBefore,
+    changes,
+    comparison,
     hours: hourly && !fine.isError ? fine : undefined,
     /** Whether the hourly timeline covers the period: the request log is on and it spans at most 62 days. */
     hourly,

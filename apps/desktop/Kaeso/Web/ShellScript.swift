@@ -6,15 +6,13 @@ struct ShellGeometry: Equatable, Sendable {
     var rail: CGFloat = 0
     var inset: CGFloat = 0
     var corner: CGFloat = 0
-    var history: CGFloat = 0
-    var controls: CGFloat = 0
     // In which windows the instance's pages without a sidebar are a card beside the rail's room, as its console is.
     var card = ShowsCard.never
 
     enum ShowsCard: String { case never, wide, always }
 
     var json: String {
-        let values = [("titlebar", titlebar), ("leading", leading), ("rail", rail), ("inset", inset), ("corner", corner), ("history", history), ("controls", controls)]
+        let values = [("titlebar", titlebar), ("leading", leading), ("rail", rail), ("inset", inset), ("corner", corner)]
         return "{" + values.map { "\"\($0)\":\(Self.number($1))" }.joined(separator: ",") + ",\"card\":\"\(card.rawValue)\"}"
     }
 
@@ -143,12 +141,12 @@ enum ShellScript {
           \(updates.map { "if (own) choose(\($0.json));" } ?? "")
           const place = (g) => {
             band = g.titlebar;
-            for (const name of ["titlebar", "leading", "rail", "inset", "corner", "history", "controls"]) root.style.setProperty("--k-shell-" + name, g[name] + "px");
-            if (own && g.card !== "never") root.setAttribute("data-shell-card", g.card);
+            for (const name of ["titlebar", "leading", "rail", "inset", "corner"]) root.style.setProperty("--k-shell-" + name, g[name] + "px");
+            if (own && !popup && g.card !== "never") root.setAttribute("data-shell-card", g.card);
             else root.removeAttribute("data-shell-card");
             lay();
           };
-          // A window a page opened has a title bar of its own, and none of the app's buttons stand on its page.
+          // A window a page opened has a title bar of its own, and none of the app's buttons stand on its page, which fills it.
           let popup = false;
           // The console's sidebar stands beside its page, and the page's line is the title bar's: at every width where the console says
           // so, or has said so on a page without a sidebar, and from 64rem in an older one, whose narrow window has the phone bar.
@@ -187,13 +185,16 @@ enum ShellScript {
             configurable: false,
             writable: false,
           });
-          const toggleSidebar = () => {
+          const toggleSidebar = (pointer) => {
             const panels = document.querySelector("[data-sidebar-root] [data-sidebar-collapse]");
             const pages = document.querySelector("[data-sidebar-expand]");
             // Without room beside the page, only the page's button opens a hidden panel, and only the panel's own closes it.
             const hidden = document.querySelector("[data-panel-hidden]:not([data-panel-over])");
             const button = beside() ? (hidden ? pages || panels : panels || pages) : document.querySelector('[data-phone-bar] button[aria-haspopup="dialog"]');
-            if (button) button.click();
+            if (!button) return;
+            // The library slides the panel beside a rail for a pointer alone, which it knows by the click's count.
+            if (pointer && railed()) button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+            else button.click();
           };
           window.addEventListener("\(event)", (e) => {
             if (!e.detail) return;
@@ -202,12 +203,14 @@ enum ShellScript {
             if (e.detail.type === "active") front(e.detail.active === true);
             if (e.detail.type === "popup") {
               popup = true;
+              root.setAttribute("data-shell-popup", "");
+              root.removeAttribute("data-shell-card");
               lay();
             }
             if (e.detail.type === "updates" && updates) choose(e.detail);
             if (e.detail.type === "toggle-sidebar") {
               if (e.detail.pointer) root.setAttribute("data-k-pointer", "");
-              toggleSidebar();
+              toggleSidebar(e.detail.pointer);
             }
             if (e.detail.type === "measure") sendFrame();
           });
@@ -228,13 +231,15 @@ enum ShellScript {
             if (!target || (e.clientY >= band && !(beside() && target.matches(GROUND))) || onScrollBar(e, target) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
             post({ type: "drag" });
           }, true);
-          // A page without a header of its own, such as a settings page, gets the title bar's line while it is scrolled under it,
-          // and its name there once its title has scrolled away. The name stays while it fades out.
+          const railed = () => !!document.querySelector(".sidebar-motion [data-sidebar-rail]");
+          // A page without a header of its own has its name on the title bar's line: beside a rail always, where a settings page's own
+          // title already stands (shell.css), and without one once its title has scrolled away, with a hairline under it. The name
+          // stays while it fades out.
           const nameLine = (main) => {
             const body = main.querySelector(":scope > header") ? null : main.querySelector(":scope > [data-frame-body]");
             const title = body && body.querySelector("h1");
-            const away = !!title && title.getBoundingClientRect().bottom <= body.getBoundingClientRect().top;
-            if (body) body.toggleAttribute("data-shell-scrolled", body.scrollTop > 0);
+            const away = !!title && (railed() ? !title.matches(".settings-column > header > h1") : title.getBoundingClientRect().bottom <= body.getBoundingClientRect().top);
+            if (body && !railed()) body.toggleAttribute("data-shell-scrolled", body.scrollTop > 0);
             if (away) main.setAttribute("data-shell-title", title.textContent.trim());
             main.toggleAttribute("data-shell-titled", away);
           };
@@ -288,10 +293,34 @@ enum ShellScript {
             requestAnimationFrame(() => queued && sendFrame());
             setTimeout(() => queued && sendFrame(), 200);
           };
-          new MutationObserver(() => {
+          // The page's content goes along with a panel on its way: from where it starts, which is where it was when pressed again
+          // before it arrived, to where it ends. Without the mark while it is measured, the page is at rest, and turning back is
+          // a motion of its own.
+          const slide = () => {
+            root.removeAttribute("data-shell-sliding");
+            const panel = document.querySelector(".sidebar-motion[data-sliding] [data-sidebar-panel] > div");
+            const way = panel && panel.getAnimations().at(-1);
+            if (!way) return;
+            const [from, to] = way.effect.getKeyframes().map((k) => new DOMMatrixReadOnly(k.transform).m41);
+            // A settings page's column has a new middle, so it goes a shorter way than the panel.
+            const column = document.querySelector("[data-sidebar-follows] > [data-frame-body] > .settings-column");
+            const most = (column && parseFloat(getComputedStyle(column).maxWidth)) || Infinity;
+            const start = (width) => Math.max(0, (width - most) / 2);
+            const width = panel.offsetWidth, room = column ? column.parentElement.clientWidth : 0;
+            const [beside, alone] = to < 0 ? [room - width, room] : [room, room + width];
+            root.style.setProperty("--k-shell-slide", ((from - to) / width) * (width + start(beside) - start(alone)) + "px");
+            root.setAttribute("data-shell-sliding", to < 0 ? "close" : "open");
+            // Asking for them creates the content's animations now, so they start in the panel's frame and not one later.
+            document.getAnimations();
+          };
+          new MutationObserver((changes) => {
             lay();
+            // Beside a rail the page's name is on the line from its first frame on.
+            const main = document.querySelector('[data-app-frame="screen"] > [data-sidebar-follows]');
+            if (main && railed()) nameLine(main);
+            if (changes && changes.some((c) => c.attributeName === "data-sliding")) slide();
             queueFrame();
-          }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-panel-over", "data-frame-nav", "data-theme", "data-shell-sidebar", "lang"] });
+          }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-sliding", "data-panel-over", "data-frame-nav", "data-theme", "data-shell-sidebar", "lang"] });
           window.addEventListener("resize", queueFrame);
           window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", queueFrame);
           lg.addEventListener("change", () => {

@@ -52,6 +52,8 @@ final class WindowHarness {
                 instance: instance, geometry: geometry, appearance: shell, updates: choice, methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }, defaults: defaults
             )
             page.announce = { _ in }
+            // Another app's window over this one would stop the page's animations.
+            page.webView.setValue(false, forKey: "windowOcclusionDetectionEnabled")
             WindowHarness.refuseNetwork(page.webView.configuration.websiteDataStore)
             page.webView.stopLoading()
             page.webView.loadHTMLString(source.html(instance), baseURL: start ?? instance.url)
@@ -291,19 +293,22 @@ enum FakeConsole {
         <html data-theme="\(theme)"><head><title>\(title)</title><style>
         :root { --k-bg-panel: rgb(255, 255, 255); --k-line: rgb(0 0 0 / 0.1); --k-rail-width: 52px; --k-panel-head-height: 52px; --k-panel-head-end: 8px; }
         body { margin: 0; font: 13px -apple-system; }
-        [data-app-frame="screen"] { display: flex; height: 100vh; }
+        [data-app-frame="screen"] { display: flex; height: 100vh; overflow: hidden; }
         .sidebar-motion { width: 248px; flex: none; }
         .sidebar-motion[data-collapsed]:not(:has([data-sidebar-rail])) { width: 0; overflow: hidden; }
         .sidebar-motion:has([data-sidebar-rail]) { width: calc(var(--k-rail-width) + 248px); height: 100%; }
         .sidebar-motion[data-collapsed]:has([data-sidebar-rail]) { width: calc(var(--k-rail-width) + 0px); }
         .sidebar-motion:has([data-sidebar-rail]) nav { display: flex; width: 100%; height: 100%; }
         [data-sidebar-rail] { box-sizing: border-box; width: var(--k-rail-width); flex: none; display: flex; flex-direction: column; }
-        [data-sidebar-rail] > div { display: flex; flex-direction: column; align-items: center; padding: 16px 0 8px; overflow-y: auto; }
+        [data-sidebar-rail] div { display: flex; flex-direction: column; align-items: center; }
+        [data-sidebar-rail] > div:first-child { flex: 1; min-height: 0; padding: 16px 0 8px; overflow-y: auto; }
+        [data-sidebar-rail] span { flex: none; height: 1px; }
+        .size-24 { width: 24px; height: 24px; }
         [data-sidebar-rail] button { width: 36px; height: 36px; padding: 0; }
         [data-sidebar-panel] { display: flex; flex: 1; min-width: 0; margin: 8px 0; overflow: hidden; }
         [data-sidebar-panel][data-panel-over] { overflow: visible; }
         [data-sidebar-panel] > div { width: 100%; }
-        [data-panel-over] > div { width: 248px; flex: none; }
+        [data-panel-hidden] > div { width: 248px; flex: none; }
         .sidebar-motion:has([data-panel-over]) { position: relative; z-index: 30; }
         [data-sidebar-head] { display: flex; align-items: center; height: var(--k-panel-head-height); padding: 0 var(--k-panel-head-end) 0 8px; box-sizing: border-box; }
         [data-sidebar-head] b { flex: 1; min-width: 0; }
@@ -311,7 +316,7 @@ enum FakeConsole {
         [data-sidebar-root] > div:first-child:not([data-sidebar-rail]) { margin-top: 8px; height: 52px; }
         [data-sidebar-root] > div:has([data-row-end]) { display: flex; align-items: center; justify-content: flex-end; }
         [data-row-end] { width: 14px; height: 14px; margin-right: 8px; }
-        [data-sidebar-follows] { position: relative; display: flex; flex-direction: column; margin: 8px 8px 8px 0; border-radius: 14px; }
+        [data-sidebar-follows] { position: relative; display: flex; flex-direction: column; margin: 8px 8px 8px 0; overflow: hidden; border-radius: 14px; }
         [data-sidebar-follows] > header { display: flex; flex: none; align-items: center; height: 52px; padding: 0 24px; }
         h1 { margin: 0; font-size: 17px; line-height: 24px; }
         [data-frame-body] { flex: 1; min-height: 0; overflow-y: auto; }
@@ -347,7 +352,17 @@ enum FakeConsole {
           const narrow = panel && short.matches;
           if (e.target.closest("[data-sidebar-collapse]")) narrow ? (over = false) : (hides = !hides);
           if (e.target.closest("[data-sidebar-expand]")) narrow ? (over = true) : (hides = false);
+          const was = column && column.offsetWidth;
           lay();
+          // Pressed with a pointer, the page is laid out for its new width and slides there, as the library lets it.
+          if (e.detail && panel && was !== column.offsetWidth) {
+            const page = document.querySelector("[data-sidebar-follows]"), pages = panel.firstElementChild, going = pages.getAnimations(), hidden = column.hasAttribute("data-collapsed");
+            const from = going.length ? new DOMMatrixReadOnly(getComputedStyle(pages).transform).m41 : hidden ? 0 : -248;
+            for (const one of [...page.getAnimations(), ...going]) one.cancel();
+            page.animate([{ transform: `translateX(${was - column.offsetWidth}px)` }, { transform: "translateX(0)" }], 60000);
+            column.setAttribute("data-sliding", "");
+            pages.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${hidden ? -248 : 0}px)` }], 60000).onfinish = () => column.removeAttribute("data-sliding");
+          }
           if (e.target.closest("[data-phone-bar] button")) document.documentElement.toggleAttribute("data-menu-open");
         });
         </script>
@@ -358,7 +373,7 @@ enum FakeConsole {
     // One column that collapses to nothing, its first row a switcher with its chevron at the end, and since then a rail of the
     // console's areas that stays beside a panel that hides.
     private static let sidebar = "<div><button data-sidebar-collapse>Collapse</button><i data-row-end></i></div><p>Overview</p>"
-    private static let railed = "<div data-sidebar-rail><div><button data-place>N</button><button data-area=\"project\">Project</button></div></div><section data-sidebar-panel><div><div><div data-sidebar-head><b>Northwind</b><button data-sidebar-collapse>Collapse</button></div><p data-first-row style=\"margin: 0; height: 30px\">Overview</p></div></div></section>"
+    private static let railed = "<div data-sidebar-rail><div><div><button data-place><i class=\"size-24\"></i></button></div><span aria-hidden=\"true\"></span><div><button data-area=\"project\" aria-current=\"true\">P</button></div></div><div><button data-person>A</button></div></div><section data-sidebar-panel><div><div><div data-sidebar-head><b>Northwind</b><button data-sidebar-collapse>Collapse</button></div><p data-first-row style=\"margin: 0; height: 30px\">Overview</p></div></div></section>"
 
     private static func frame(_ rail: Bool, _ header: String, _ content: String) -> String {
         """

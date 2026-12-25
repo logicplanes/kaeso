@@ -2,7 +2,7 @@ import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffec
 import { Button } from "../button/button.js";
 import { Dialog, KAESO_DIALOG_VARIANTS, type UnsavedQuestion } from "./dialog.js";
 import { focusDialogSection } from "./focus.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_STEP_DIALOG_VARIANTS = {
@@ -76,7 +76,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
 ) {
   const [index, setIndex] = useState(defaultStep);
   const uid = useId();
-  const phone = usePhone();
+  const phone = usePhoneSheet();
   const t = useUiText();
   const [announced, setAnnounced] = useState(false);
   const [continuing, setContinuing] = useState(false);

@@ -142,16 +142,13 @@ export function SettingsMode() {
 }
 function MembersPage({ empty = false }: { empty?: boolean }) {
   return (
-    <AppFrame.Settings
-      title="Members"
-      description="People in the organization and their rights in it."
-      actions={
-        <Button size="sm" variant="primary" leadingIcon={icons.add}>
-          Invite member
-        </Button>
-      }
-    >
+    <AppFrame.Settings title="Members">
       <FilterRow
+        action={
+          <Button size="sm" variant="primary" leadingIcon={icons.add}>
+            Invite member
+          </Button>
+        }
         tabs={
           <Tabs variant="pill" defaultValue={empty ? "suspended" : "all"}>
             <Tabs.List aria-label="State">

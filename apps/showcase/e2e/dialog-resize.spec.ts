@@ -181,7 +181,7 @@ for (const viewport of [
 ]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test.describe(`${viewport.name}, ${colorScheme}`, () => {
-      test.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme });
+      test.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme, hasTouch: viewport.name === "phone" });
 
       test("a step dialog keeps its top edge, or on a phone its foot, while it grows to a taller step and shrinks back to a shorter one", async ({ page }) => {
         const dialog = await openExample(page, "step-heights");
@@ -335,7 +335,7 @@ for (const viewport of [
   { name: "phone", width: 375, height: 812 },
 ]) {
   test.describe(viewport.name, () => {
-    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+    test.use({ viewport: { width: viewport.width, height: viewport.height }, hasTouch: viewport.name === "phone" });
 
     test("the result's footer is where it ends up while the dialog grows into the result", async ({ page }) => {
       const dialog = await openExample(page, "result");

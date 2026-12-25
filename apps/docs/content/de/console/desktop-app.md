@@ -7,7 +7,7 @@ order: 26
 
 Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit eigenen Menüs und Tastenkürzeln. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit ⇧⌘O zwischen ihnen.
 
-![Die Kaeso-App für den Mac zeigt die Übersicht einer Organisation, mit den Fensterknöpfen über der schmalen Leiste der Konsole](images/mac-app-console.webp "Die App für den Mac: die Konsole in einem eigenen Fenster, mit den Fensterknöpfen über der schmalen Leiste.")
+![Die Kaeso-App für den Mac zeigt die Übersicht einer Organisation, mit den Fensterknöpfen und dem Titel der Seite auf einer Linie](images/mac-app-console.webp "Die App für den Mac: die Konsole in einem eigenen Fenster, mit den Fensterknöpfen und dem Titel der Seite auf einer Linie.")
 
 ## Bevor Sie beginnen
 
@@ -111,9 +111,9 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 
 ## Konsole in der App nutzen
 
-Oben im Fenster steht alles auf einer Linie: die Fensterknöpfe über der schmalen Leiste, der Name der Organisation oder des Projekts, in dem Sie sind, der Knopf für die Seitenleiste, Zurück und Vor und der Titel der Seite mit ihren Knöpfen. Ziehen Sie an einer leeren Stelle der Linie oder der schmalen Leiste, um das Fenster zu bewegen, oder doppelklicken Sie darauf, um es zu zoomen. Eine Einstellungsseite zeigt ihren Namen auf der Linie, sobald Sie an ihrem Titel vorbeigescrollt haben.
+Oben im Fenster steht alles auf einer Linie: die Fensterknöpfe, der Knopf für die Seitenleiste, Zurück und Vor und der Titel der Seite mit ihren Tabs und Knöpfen. Darunter liegen die schmale Leiste und eine Karte mit den Seiten und dem Inhalt. Ziehen Sie an einer leeren Stelle der Linie oder der schmalen Leiste, um das Fenster zu bewegen, oder doppelklicken Sie darauf, um es zu zoomen. Auch eine Einstellungsseite hat ihren Namen auf der Linie.
 
-Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die schmale Leiste stehen; der Knopf, Zurück und Vor und der Titel rücken dann an sie heran. In einem Fenster unter 960 Pixeln ist neben dem Inhalt kein Platz für die Seiten: Der Knopf blendet sie über dem Inhalt ein, und ein zweiter Klick auf ihn oder auf eine der Seiten blendet sie wieder aus. Ist das Fenster wieder breiter, sind sie so, wie Sie sie gelassen haben. Im Vollbild behält alles außer den Fensterknöpfen seinen Platz.
+Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die schmale Leiste stehen; auf der Linie bewegt sich dabei nichts. In einem Fenster unter 960 Pixeln ist neben dem Inhalt kein Platz für die Seiten: Der Knopf blendet sie über dem Inhalt ein, und ein zweiter Klick auf ihn oder auf eine der Seiten blendet sie wieder aus. Ist das Fenster wieder breiter, sind sie so, wie Sie sie gelassen haben. Im Vollbild behält alles außer den Fensterknöpfen seinen Platz.
 
 Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
 

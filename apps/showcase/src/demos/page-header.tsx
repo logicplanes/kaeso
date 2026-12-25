@@ -101,7 +101,7 @@ export function States() {
           />
         </div>
       </StateSection>
-      <StateSection title="A long German title gives way once the tabs are down to 160px, and shows in full on hover and focus">
+      <StateSection title="A long German title gives way once the tabs have their least room, 14% of a small header, and shows in full on hover and focus">
         <div className="w-480 rounded-well shadow-frame">
           <PageHeader
             title="Anfrageprotokolle für alle Projekte dieser Organisation"

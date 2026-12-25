@@ -310,16 +310,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     // loads. Without a console, such as on a sign-in page or without a connection, the window keeps the rail's room, so its card
     // and the buttons on it stand where the console's will. Where the console has no rail, a window without a console shows its
     // page alone, and so does a narrow one, also while nobody knows yet whether it has.
-    private var beside: (width: CGFloat, rail: Bool, collapsed: Bool)? {
+    private var beside: (width: CGFloat, rail: Bool)? {
         guard chromeInput.console else {
             let card = self.card(of: currentPage?.instance.id)
-            return card == .always || card == .wide && isWide ? (railWidth, true, true) : nil
+            return card == .always || card == .wide && isWide ? (railWidth, true) : nil
         }
-        let shown = currentPage.flatMap { $0.mode == .console ? ($0.shellFrame.rail, $0.shellFrame.collapsed) : nil }
-        let (rail, collapsed) = shown ?? (currentSnapshot?.rail == .present, currentSnapshot?.collapsed ?? false)
+        let shown = currentPage.flatMap { $0.mode == .console ? $0.shellFrame.rail : nil }
+        let rail = shown ?? (currentSnapshot?.rail == .present)
         guard sidebarWidth > 0, rail || isWide else { return nil }
         // What was reported last can be from a wider window, whose panel has no room in this one.
-        return rail && !docksPanel ? (railWidth, true, true) : (sidebarWidth, rail, collapsed)
+        return rail && !docksPanel ? (railWidth, true) : (sidebarWidth, rail)
     }
 
     private func card(of instance: UUID?) -> ShellGeometry.ShowsCard {
@@ -330,10 +330,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
-    private var railWidth: CGFloat { ChromeLayout.rail(titlebar.axis * 2, zoom: chromeInput.zoom) }
+    private var railWidth: CGFloat { ChromeLayout.make(zoom: chromeInput.zoom, titlebar: band).rail }
 
     private var pageFrame: NSRect {
-        ChromeLayout.page(in: root.bounds, sidebar: beside?.width ?? 0, inset: beside?.rail == true ? Card.inset : 0)
+        guard let beside, beside.rail else { return ChromeLayout.page(in: root.bounds, sidebar: beside?.width ?? 0) }
+        return layout.card(in: root.bounds, beside: beside.width)
     }
 
     private func placeAll() {
@@ -345,7 +346,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if addressCenter.constant != band / 2 { addressCenter.constant = band / 2 }
         let middle = pageFrame.midX - root.bounds.midX
         if addressMiddle.constant != middle { addressMiddle.constant = middle }
-        let after = controlsEnd + Titlebar.pageGap
+        let after = controlsEnd + gaps.page
         if addressLeading.constant != after { addressLeading.constant = after }
         if bandHeight.constant != band { bandHeight.constant = band }
         placeStage()
@@ -375,27 +376,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private var band: CGFloat { titlebar.height }
 
     // Where Kaeso's buttons start after the window's own: where AppKit puts a toolbar's first item.
-    private var controlsStart: CGFloat { titlebar.end + SystemWindow.itemGap }
+    private var controlsStart: CGFloat { titlebar.end + SystemWindow.itemGap + gaps.sidebar }
 
     // The room the page leaves on the title bar for the window's controls, all of them, as the console shows them.
-    private var leading: CGFloat { controlsStart + Titlebar.controlsWidth + Titlebar.pageGap }
+    private var leading: CGFloat { controlsStart + gaps.width + gaps.page }
 
-    // Beside a rail the sidebar button ends the panel's head, and back and forward lead the page's line; with the panel hidden all
-    // three lead it. Without one, back and forward end where the sidebar's rows end; with the sidebar hidden, or in a narrow
-    // window of a console without a rail, all three follow the window's own buttons.
+    private var gaps: Titlebar.Gaps { beside?.rail == true ? .rail : .usual }
+
+    // All three follow the window's own buttons and never move with the panel. Beside the sidebar of a console without a rail,
+    // back and forward end where its rows end.
     private func placeControls() -> CGFloat {
         let size = Titlebar.buttonSize
-        var start = controlsStart
-        var history = start + size + Titlebar.sidebarGap
-        if let beside, beside.rail {
-            let edge = Titlebar.lineEdge
-            start = beside.collapsed ? beside.width + edge : beside.width - edge - size
-            history = beside.width + edge + (beside.collapsed ? size + Titlebar.sidebarGap : 0)
-        } else if let beside {
+        let start = controlsStart
+        var history = start + size + gaps.back
+        if let beside, !beside.rail {
             let rowEnd = beside.width - (Titlebar.rowEnd + (style == .glass ? GlassPane.padding : 0)) * layout.zoom
-            history = max(history, (rowEnd - 1.5 * size - Titlebar.buttonGap).rounded())
+            history = max(history, (rowEnd - 1.5 * size - gaps.forward).rounded())
         }
-        let starts = [start, history, history + size + Titlebar.buttonGap].map { $0.rounded() }
+        let starts = [start, history, history + size + gaps.forward].map { $0.rounded() }
         for (place, x) in zip(controlPlaces, starts) {
             if place.leading.constant != x { place.leading.constant = x }
             if place.center.constant != band / 2 { place.center.constant = band / 2 }
@@ -439,7 +437,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func placePlaceholder() {
         let page = currentPage
         // Beside a rail the console's panel and page are one card, so the whole of it stands there while they load.
-        placeholder.pageFrame = beside?.rail == true ? ChromeLayout.page(in: root.bounds, sidebar: railWidth, inset: Card.inset) : pageFrame
+        placeholder.pageFrame = beside?.rail == true ? layout.card(in: root.bounds, beside: railWidth) : pageFrame
         placeholder.pageColor = panelColor
         placeholder.look = beside == nil ? .plain : beside?.rail == true ? .card : style == .glass ? .plain : .parted
         guard waitsForPage || page == nil || page?.mode == .foreign || page?.problem != nil else {
@@ -478,11 +476,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
-    // The loading bar and the find bar sit under the title bar's row.
+    // The loading bar and the find bar sit under the title bar's row, the bar between the page's round corners.
     private func placeOverlays() {
         let page = pageFrame
         let top = root.bounds.height - layout.titlebar
-        let bar = NSRect(x: page.minX, y: top - 2, width: page.width, height: 2).integral
+        let end = beside?.rail == true ? min(Card.radius, page.width / 2) : 0
+        let start = page.minX > railWidth ? 0 : end
+        let bar = NSRect(x: page.minX + start, y: top - 2, width: page.width - start - end, height: 2).integral
         if progress.frame != bar { progress.frame = bar }
         let size = FindBar.size
         let find = NSRect(x: page.maxX - size.width - 12, y: top - 10 - size.height, width: size.width, height: size.height).integral
@@ -490,7 +490,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func geometry(for page: InstancePage) -> ShellGeometry {
-        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading, rail: titlebar.axis * 2, card: card(of: page.instance.id))
+        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading, card: card(of: page.instance.id))
     }
 
     private func placePages() {
@@ -516,6 +516,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let amount = appearance.transparency
         let rail = beside?.rail == true
         let panel = rail ? Self.ground : panelColor
+        for button in [sidebarButton, backButton, forwardButton] { button.quiet = rail }
         // The desktop shows through the window's ground: through its material, or beside a rail through the glass, which has nothing
         // else under it. A glass pane without a rail floats on the page's own ground, as the sidebars of macOS 26 do, and a window
         // with neither is that ground alone.
@@ -674,7 +675,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func makePage(_ instance: Instance) -> InstancePage {
         let zoom = Zoom.level(for: instance.id, in: defaults)
         rails[instance.id] = memory[instance.id]?.knownRail
-        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, rail: titlebar.axis * 2, card: card(of: instance.id))
+        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, card: card(of: instance.id))
         let state = appearance.shellState
         let choice = updates?.shellState
         let page = makeInstancePage(instance, geometry, state, choice, defaults, memory.takeRelaunch(for: instance.id))
@@ -757,7 +758,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         } else {
             known?.knownRail ?? .unknown
         }
-        let snapshot = PageSnapshot(console: page.mode == .console, sidebarWidth: frame.sidebarWidth, collapsed: frame.collapsed, rail: rail, panel: frame.panel, theme: page.theme)
+        let snapshot = PageSnapshot(console: page.mode == .console, sidebarWidth: frame.sidebarWidth, rail: rail, panel: frame.panel, theme: page.theme)
         page.recovery.expectsConsole = snapshot.console
         rails[page.instance.id] = rail
         if page === currentPage {

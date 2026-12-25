@@ -561,6 +561,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         client_session: None,
         tool_calls: 0,
         limit_session: None,
+        limits: None,
         workspace: None,
         watch_session: false,
         agent_signals: crate::services::agent_protection::Signals::default(),
@@ -1994,6 +1995,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     if let (Some(_), Request::Speech(r)) = (&guards, &req) {
         rec.outcome().media = Some(super::media::units_of_speech(r));
     }
+    rec.outcome().limits.clone_from(&pre.limits);
     let sh = Shared {
         ingress,
         kind,
@@ -2011,7 +2013,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         timeout,
         guards: guards.as_ref(),
         restored_text,
-        limits: pre.limits.as_ref(),
+        limits: pre.limits.as_deref(),
         responses: &pre.responses,
         protection: pre
             .protection
@@ -2051,7 +2053,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
 struct Preloaded {
     kept: crate::services::logs::Kept,
     models: Option<Arc<ProjectModels>>,
-    limits: Option<crate::services::limits::Applying>,
+    limits: Option<Arc<crate::services::limits::Applying>>,
     responses: response_cache::Settings,
     // Read only for a request in an agent session, the only kind its rules brake.
     protection: Option<Arc<kaeso_core::agent_protection::Protection>>,
@@ -2077,7 +2079,7 @@ async fn preload(
         Preloaded {
             kept,
             models: models.ok(),
-            limits: limits.ok(),
+            limits: limits.ok().map(Arc::new),
             responses,
             protection,
         }

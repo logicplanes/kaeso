@@ -1,7 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { CellInset, DataTable, Dashboard, DashboardCell, Delta, Empty, RankList, Text, col, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
-import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
+import {
+  CellInset,
+  DataTable,
+  Dashboard,
+  DashboardCell,
+  Delta,
+  Empty,
+  RankList,
+  Text,
+  col,
+  wholeShares,
+  type Change,
+  type RankItem,
+} from "@logicplanes/kaeso-ui";
+import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
 import { previousPeriod, shiftDay, utcDay } from "~/format/period";
@@ -14,8 +27,9 @@ import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, 
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
-import { cacheHit, change, type Dimension, formatRate, formatShare, type MetricId } from "./metrics";
+import { cacheHit, type Dimension, formatRate, formatShare, type MetricId } from "./metrics";
 import { logsRange, RankModel } from "./parts";
+import { useRowChanges } from "./row-changes";
 import { keyLogFilter } from "~/features/project/sources/names";
 
 const VALUE_MAX = 168;
@@ -32,9 +46,9 @@ interface Entity {
   cache: number | null;
   row: UsageRow;
   known: boolean;
-  before: number | undefined;
-  delta: number;
-  change: number | undefined;
+  /** Its requests on whole days more, or less, than on the days before; undefined until that is known. */
+  delta: number | undefined;
+  change: Change | string | undefined;
 }
 
 const TOP = 5;
@@ -110,8 +124,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const before = previousPeriod(o.from, o.to);
   const usage = (from: string, to: string) => (o.project ? projectUsageQuery(o.org, o.project, from, to, dim) : orgUsageQuery(o.org, from, to, dim));
   const now = useQuery({ ...usage(o.from, o.to), enabled: o.canUsage, placeholderData: (p) => p });
-  const prev = useQuery({ ...usage(before.from, before.to), enabled: o.canUsage && !!o.compare });
-  const was = new Map((prev.data ?? []).map((r) => [r.key, r.requests]));
+  const changes = useRowChanges(o.comparison, dim, { stale: now.isPlaceholderData });
   // Only for rows that are drawn: a name can cost a request.
   const nameOf = ({ key, name }: UsageRow): { name: string; waits?: boolean | undefined } =>
     dim === "key"
@@ -123,22 +136,18 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const figure = (e: Entity) => (metric === "tokens" ? e.tokens : metric === "cost" && o.showCost ? e.cost : metric === "errors" ? e.errors : e.requests);
   const rows = now.data ?? [];
   const entities: Entity[] = rows
-    .map((r: UsageRow) => {
-      const b = prev.data ? (was.get(r.key) ?? 0) : undefined;
-      return {
-        key: r.key,
-        requests: r.requests,
-        errors: r.errors,
-        tokens: totalTokens(r),
-        cost: Number(r.converted_cost ?? 0),
-        cache: cacheHit([r]),
-        row: r,
-        known: !costUnknown(r),
-        before: b,
-        delta: r.requests - (b ?? 0),
-        change: b ? change(r.requests, b) : undefined,
-      };
-    })
+    .map((r: UsageRow) => ({
+      key: r.key,
+      requests: r.requests,
+      errors: r.errors,
+      tokens: totalTokens(r),
+      cost: Number(r.converted_cost ?? 0),
+      cache: cacheHit([r]),
+      row: r,
+      known: !costUnknown(r),
+      delta: changes.ready ? changes.whole(r).requests - changes.was(r.key) : undefined,
+      change: changes.of("requests", r),
+    }))
     .sort((a, b) => figure(b) - figure(a) || b.requests - a.requests);
   const requests = entities.reduce((a, e) => a + e.requests, 0);
   const total = requests || 1;
@@ -200,21 +209,26 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   // What had requests before and has none now has no row in this period, though nothing changed more. Until this period's
   // rows are in, or when they can't load, nobody knows what stopped.
   const listed = new Set(rows.map((r) => r.key));
-  const stopped = now.data && !now.isPlaceholderData ? (prev.data ?? []).filter((r) => r.requests > 0 && !listed.has(r.key)) : [];
+  const stopped = now.data ? changes.before.filter((r) => r.requests > 0 && !listed.has(r.key)) : [];
   const active = new Set(rows.filter((r) => r.requests > 0).map((r) => r.key));
   const beforeLogged = before.to > shiftDay(utcDay(new Date()), -LOG_DAYS);
   const openMover = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key, active.has(key) ? o : before)}` }) : open;
-  const moved = [
-    ...entities.filter((e) => e.before !== undefined && e.delta !== 0).map((e) => ({ row: e.row, before: e.before, delta: e.delta })),
-    ...stopped.map((row) => ({ row, before: row.requests, delta: -row.requests })),
-  ]
+  const nothing = (r: UsageRow): UsageRow => ({ ...r, requests: 0 });
+  const moved = (
+    changes.tooNew
+      ? []
+      : [
+          ...entities.flatMap((e) => (e.delta ? [{ row: e.row, delta: e.delta, change: e.change }] : [])),
+          ...stopped.map((row) => ({ row, delta: -row.requests, change: changes.of("requests", nothing(row)) })),
+        ]
+  )
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
     .slice(0, TOP);
   const mover = (e: (typeof moved)[number]): RankItem => ({
     id: e.row.key,
     label: label(e.row),
     value: `${e.delta > 0 ? "+" : "−"}${formatNumber(Math.abs(e.delta))}`,
-    secondary: e.before ? `${e.delta > 0 ? "↑" : "↓"}${formatPercent(Math.abs(e.delta) / e.before, 0)}` : t("kaeso.analytics.newInPeriod", "New"),
+    change: e.change,
     share: Math.abs(e.delta),
     opens: dim === "project" || active.has(e.row.key) || beforeLogged,
   });
@@ -236,7 +250,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       share: e.errors / e.requests,
     }));
   const loading = now.isPending || o.namesLoading;
-  const moversLoading = prev.isPending || o.namesLoading;
+  const moversLoading = changes.pending || o.namesLoading;
 
   const cellProps = { busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
 
@@ -272,14 +286,14 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       ? [
           col.custom(
             { id: "change", header: heads.change, size: fit(heads.change, [], 96), priority: 2 },
-            (e: Entity) => e.change ?? Number.NEGATIVE_INFINITY,
+            (e: Entity) => (typeof e.change === "object" ? e.change.value : Number.NEGATIVE_INFINITY),
             (_v, e) =>
-              e.change === undefined ? (
-                <Text variant="small" tone="tertiary">
-                  {e.before === 0 ? t("kaeso.analytics.newInPeriod", "New") : "—"}
-                </Text>
+              typeof e.change === "object" ? (
+                <Delta {...e.change} />
               ) : (
-                <Delta value={e.change} better="none" />
+                <Text variant="small" tone="tertiary">
+                  {e.change ?? "—"}
+                </Text>
               ),
             { align: "end" },
           ),
@@ -301,8 +315,8 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
         priority: 2,
         tone: (e: Entity) => (e.requests && e.errors / e.requests >= 0.05 ? "danger" : undefined),
       },
-      (e: Entity) => (e.requests ? e.errors / e.requests : 0),
-      (v: number) => formatRate(v),
+      (e: Entity) => (e.requests ? e.errors / e.requests : -1),
+      (v: number) => (v < 0 ? "—" : formatRate(v)),
       { align: "end" },
     ),
     col.tokens(
@@ -427,9 +441,9 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
             items={movers}
             onOpen={openMover}
             loading={moversLoading}
-            failed={now.isError || prev.isError}
-            onRetry={() => void (now.isError ? now : prev).refetch()}
-            empty={t("kaeso.analytics.noneMoved", "Nothing changed")}
+            failed={now.isError || changes.failed}
+            onRetry={() => (now.isError ? void now.refetch() : changes.refetch())}
+            empty={changes.tooNew ? t("kaeso.home.tooNew", "Too new to compare") : t("kaeso.analytics.noneMoved", "Nothing changed")}
           />
         )}
       </Dashboard>

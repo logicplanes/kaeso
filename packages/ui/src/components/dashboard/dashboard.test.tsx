@@ -83,22 +83,94 @@ describe("MetricTabs, with their figures", () => {
     expect(screen.getByRole("tab", { name: "Requests" })).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("tab", { name: "Requests" })).not.toHaveAccessibleDescription();
   });
-  it("gives the last of an odd number a phone's row to itself, and leaves an even number two by two", () => {
-    const { unmount } = show();
-    expect(screen.getAllByRole("tab").map((tab) => tab.classList.contains("max-sm:col-span-2"))).toEqual([false, false, true]);
+  it("shows every figure's change or none, since they stand beside each other to be compared", () => {
+    let narrow = true;
+    // The second change has no room beside its figure and stands a line under it.
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return narrow && this.matches("[data-change]") && !!this.closest("[role=tab]")?.textContent?.startsWith("Tokens") ? 40 : 0;
+    });
+    const items = [tabs[0]!, { ...tabs[1]!, change: { value: 0.02 } }];
+    const { unmount } = show({ items });
+    expect(screen.getByRole("tablist")).toHaveAttribute("data-bare");
+    expect(screen.getByRole("tablist")).toHaveClass("data-bare:[&_[data-change]]:invisible");
     unmount();
-    show({ items: tabs.slice(0, 2) });
-    expect(screen.getAllByRole("tab").some((tab) => tab.classList.contains("max-sm:col-span-2"))).toBe(false);
+    narrow = false;
+    show({ items });
+    expect(screen.getByRole("tablist")).not.toHaveAttribute("data-bare");
+    vi.restoreAllMocks();
+  });
+  const coloured = [
+    { ...tabs[0]!, trendColor: "var(--k-viz-1)" },
+    { ...tabs[1]!, trendColor: "var(--k-viz-2)" },
+    { ...tabs[2]!, trendColor: "var(--k-viz-4)" },
+  ];
+  const under = (tab: HTMLElement) => tab.querySelector<HTMLElement>("[data-line]");
+  it("tells the chosen one by its strength and a line in its curve's colour, and by its role, not by colour alone", () => {
+    show({ items: coloured });
+    const [requests, tokens] = screen.getAllByRole("tab");
+    expect(requests).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("59,415").closest(".text-title")).toHaveClass("text-fg");
+    expect(screen.getByText("Requests")).toHaveClass("text-fg");
+    expect(screen.getByText("137.1M").closest(".text-title")).toHaveClass("text-fg-secondary", "group-hover:text-fg");
+    expect(under(requests!)?.style.backgroundColor).toBe("var(--k-viz-1)");
+    expect(under(tokens!)?.style.backgroundColor).toBe("transparent");
+    for (const tab of screen.getAllByRole("tab")) expect(tab.className, "no plate, chosen or under the pointer").not.toMatch(/(^|[\s:])bg-(fill|raised)/);
+  });
+  it("slides one line along a single row in the next one's colour, and lets two rows' lines fade instead", () => {
+    const { container, rerender } = show({ items: coloured });
+    const sliding = () => [...container.querySelectorAll<HTMLElement>("[data-line]")].find((line) => !line.closest("[role=tab]"));
+    expect(sliding()).toHaveClass("@max-figures:hidden");
+    expect(sliding()?.style.backgroundColor).toBe("var(--k-viz-1)");
+    const before = sliding();
+    rerender(<MetricTabs figures aria-label="Metric to chart" items={coloured} value="errors" onValueChange={() => {}} />);
+    expect(sliding(), "the same line").toBe(before);
+    expect(sliding()?.style.backgroundColor).toBe("var(--k-viz-4)");
+    for (const tab of screen.getAllByRole("tab")) expect(under(tab), "fades by its colour").toHaveClass("@figures:hidden", "transition-control");
+    expect(under(screen.getByRole("tab", { name: /Error rate/ }))?.style.backgroundColor).toBe("var(--k-viz-4)");
+  });
+  it("keeps to ink where a figure names no colour", () => {
+    show();
+    expect(under(screen.getByRole("tab", { name: /Requests/ }))?.style.backgroundColor).toBe("var(--k-text)");
+  });
+  it("gives an odd number's last the form of the others, in a row whose rule runs across", () => {
+    const { container } = show();
+    const [, second, last] = screen.getAllByRole("tab");
+    expect(last?.className).toBe(second?.className);
+    expect([...last!.children].map((part) => part.className)).toEqual([...second!.children].map((part) => part.className));
+    expect(container.querySelectorAll("[aria-hidden].bg-line"), "one rule under each of two rows").toHaveLength(2);
+  });
+  it("has its line under the chosen one while the totals load, over bars in one colour", () => {
+    show({ items: coloured, loading: true });
+    const [requests, tokens] = screen.getAllByRole("tab");
+    expect(under(requests!)?.style.backgroundColor).toBe("var(--k-viz-1)");
+    const bar = (tab: HTMLElement) => tab.querySelector(".animate-skeleton")?.className;
+    expect(bar(requests!)).toBe(bar(tokens!));
+  });
+  it("makes the rule stronger under the pointer, and only below a figure that isn't chosen", () => {
+    show({ items: coloured });
+    const hover = (tab: HTMLElement) => tab.querySelector(".group-hover\\:opacity-100");
+    const [requests, tokens] = screen.getAllByRole("tab");
+    expect(hover(requests!)).toBeNull();
+    expect(hover(tokens!)).toHaveClass("h-1", "opacity-0");
+  });
+  it("moves with Home and End too", () => {
+    const pick = vi.fn();
+    show({ onValueChange: pick });
+    fireEvent.keyDown(screen.getByRole("tab", { name: /Requests/ }), { key: "End" });
+    expect(pick).toHaveBeenLastCalledWith("errors");
+    expect(screen.getByRole("tab", { name: /Error rate/ })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole("tab", { name: /Error rate/ }), { key: "Home" });
+    expect(pick).toHaveBeenLastCalledWith("requests");
+    expect(screen.getByRole("tab", { name: /Requests/ })).toHaveFocus();
   });
 });
 
-it("shows the chosen figure's bar on its plate while it loads, in another colour than the plate's", () => {
-  render(<MetricTabs figures aria-label="Metric" items={tabs} value="requests" onValueChange={() => {}} loading />);
-  const [chosen, other] = screen.getAllByRole("tab");
-  expect(chosen).toHaveClass("bg-fill-2");
-  expect(chosen?.querySelector(".animate-skeleton")).toHaveClass("bg-line-strong");
-  expect(chosen?.querySelector(".animate-skeleton")).not.toHaveClass("bg-fill-2");
-  expect(other?.querySelector(".animate-skeleton")).toHaveClass("bg-fill-2");
+describe("MetricTabs, as pills", () => {
+  it("still fills the chosen one", () => {
+    render(<MetricTabs aria-label="Metric to chart" items={tabs} value="requests" onValueChange={() => {}} />);
+    expect(screen.getByRole("tab", { name: "Requests" })).toHaveClass("bg-fill-2");
+    expect(screen.getByRole("tab", { name: "Tokens" })).toHaveClass("hover:bg-fill-1");
+  });
 });
 
 it("writes a change in points wherever a change can stand", () => {
@@ -402,7 +474,7 @@ describe("RankList", () => {
     const rows = screen.getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Claude Haiku 5.553%↑12%31,629");
     expect(rows[0]).not.toHaveTextContent(/better|worse/);
-    expect(screen.getByText("53%")).toHaveClass("max-sm:hidden");
+    expect(screen.getByText("53%")).toHaveClass("foot:hidden");
     expect(rows[1]).toHaveTextContent("↓30% better");
     expect(rows[2]).toHaveTextContent("GPT-6 SolNew12");
     expect(rows[3]).toHaveTextContent(/^Whisper2$/);

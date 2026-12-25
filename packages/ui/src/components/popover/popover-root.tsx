@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
-import { usePhone } from "../../hooks/use-phone.js";
+import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { usePhoneSheets } from "../../theme/theme-provider.js";
 
 export interface PopoverProps {
@@ -13,7 +13,7 @@ export interface PopoverProps {
 
 export function PopoverRoot({ open, defaultOpen, onOpenChange, trapFocus, children }: PopoverProps) {
   const sheet = usePhoneSheets();
-  const phone = usePhone() && sheet;
+  const phone = usePhoneSheet() && sheet;
   return (
     <BasePopover.Root
       {...(open !== undefined ? { open } : {})}

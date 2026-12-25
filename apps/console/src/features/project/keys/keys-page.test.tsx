@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { NOW, ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, listed, usageRow, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
-import { asPhone } from "~/test/phone";
+import { asPhone, onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const KEYS = "orgs/:org/projects/:project/keys";
@@ -79,6 +79,32 @@ describe("KeysPage", () => {
     expect((await row(/checkout-web/)).getByText(/^Used/)).toBeInTheDocument();
     expect((await row(/switched-off/)).queryByText("Expired")).toBeNull();
     expect((await row(/checkout-web/)).getByText("Ada Okafor")).toBeInTheDocument();
+  });
+
+  it.each([
+    [767, false],
+    [768, true],
+  ])("at %dpx beside the rail, leaves a key's name the room of its expiry, and says there only what ends soon", async (width, column) => {
+    onScreen({ width });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    signedIn();
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+    projectData({
+      members: [projectMember()],
+      keys: [
+        apiKey({ last_used_at: "2026-10-15T11:00:00Z", expires_at: inDays(30) }),
+        apiKey({ id: "key_soon", name: "expiring-soon", last_used_at: "2026-10-15T11:00:00Z", expires_at: inDays(5) }),
+      ],
+    });
+    await renderApp(projectPath("keys"));
+    const row = await screen.findByRole("gridcell", { name: /checkout-web/ });
+    const soon = screen.getByRole("gridcell", { name: /expiring-soon/ });
+    expect(screen.queryAllByText("Expires")).toHaveLength(column ? 1 : 0);
+    expect(within(row).queryAllByText("Expires in 30 days")).toHaveLength(column ? 1 : 0);
+    expect(within(row).getByText(/^Used/)).toBeInTheDocument();
+    expect(within(soon).getByText("Expires in 5 days")).toBeInTheDocument();
+    expect(within(soon).queryAllByText(/^Used/)).toHaveLength(column ? 1 : 0);
   });
 
   it("on a phone, says once whose a key is, by name, and never by an id while the name is still loading", async () => {

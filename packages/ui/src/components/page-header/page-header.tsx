@@ -10,7 +10,7 @@ export const KAESO_PAGE_HEADER_VARIANTS = {
     md: {
       classes: "page-head px-gutter",
       description:
-        "52px, the title alone at 17/600; a hairline at its foot only while the page scrolls under it (default); under 1024px it is the page's one bar: 48px, the menu button, the title at 16/600 over its place, and the actions, while the tabs scroll away with the page",
+        "52px, the title alone at 17/600; a hairline at its foot only while the page scrolls under it (default); where no sidebar stands beside the page it is its one bar: 48px, the menu button, the title at 16/600 over its place, and the actions, while the tabs scroll away with the page",
     },
   },
 } as const;
@@ -32,12 +32,12 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
   return (
     <header
       ref={ref}
-      {...(start ? { "data-page-bar": "" } : {})}
+      data-page-bar={start ? "" : undefined}
       className={cn("flex shrink-0 items-center", KAESO_PAGE_HEADER_VARIANTS.size.md.classes, className)}
     >
       {start}
       {title && (
-        <div className="flex min-w-0 flex-auto flex-col lg:contents">
+        <div className="flex min-w-0 flex-auto flex-col beside:contents">
           <Heading className="flex min-w-0 items-center gap-8 text-title-sm font-semibold text-fg">
             {icon && <Icon icon={icon} size="sm" className="shrink-0 text-fg-secondary" />}
             <Text truncate variant="title-sm" tone="inherit">
@@ -52,7 +52,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
         </div>
       )}
       {/* The tabs start at no width and take only the room the title and actions leave, so a page's name is never cut
-          short to make room for a tab; they scroll from there, and only a title that would leave them under 160px (260px in a header with `wide-tabs`) gives way. */}
+          short to make room for a tab; they scroll from there, and only a title that would leave them under 160px (less in a small window, 260px in a header with `wide-tabs`) gives way. */}
       {tabs && <HeaderTabs wide={wide}>{tabs}</HeaderTabs>}
       <div className="page-head-actions ml-auto flex shrink-0 items-center justify-end gap-8">{actions}</div>
     </header>
@@ -68,7 +68,7 @@ const useInBrowser = () =>
     () => false,
   );
 
-// The tabs stand in an element of their own, which AppFrame.Body takes in under 1024px; on a page without one, and beside
+// The tabs stand in an element of their own, which AppFrame.Body takes in where no sidebar stands beside the page; on a page without one, and beside
 // the sidebar, it stays in the header. It is the same one at every width, so a turned tablet keeps the tab that is chosen.
 function HeaderTabs({ wide, children }: { wide: boolean; children: ReactNode }) {
   const { tops } = useAppFrame();

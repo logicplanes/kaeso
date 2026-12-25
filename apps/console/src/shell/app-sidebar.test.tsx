@@ -19,6 +19,7 @@ import { available, key } from "~/test/fixtures/instance-account";
 import { limit } from "~/test/fixtures/project";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { defined } from "~/test/defined";
+import { onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { writeLast } from "./last";
 import { queryClient } from "~/query";
@@ -438,15 +439,23 @@ describe("the rail", () => {
     expect(panelOf(nav)).not.toHaveAttribute("data-panel-hidden");
   });
 
-  it("leaves the panel as it was chosen when Option and a number name the current area where the sidebar isn't docked", async () => {
+  it("shows and hides the panel over a small window's page with Option and the number of the current area", async () => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    onScreen({ width: 700 });
     signedIn();
     await renderApp(`/orgs/${ORG}`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    const real = window.matchMedia.bind(window);
-    vi.spyOn(window, "matchMedia").mockImplementation((query) => real(query.includes("1024") ? "(max-width: 1px)" : query));
-    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { altKey: true, code: "Digit1", key: "¡", cancelable: true })));
-    expect(panelOf(nav)).not.toHaveAttribute("data-panel-hidden");
+    const press = (repeat = false) =>
+      act(() => window.dispatchEvent(new KeyboardEvent("keydown", { altKey: true, code: "Digit1", key: "¡", cancelable: true, repeat })));
+    expect(panelOf(nav)).toHaveAttribute("data-panel-hidden");
+    press();
+    expect(panelOf(nav)).toHaveAttribute("data-panel-over");
+    press(true);
+    expect(panelOf(nav)).toHaveAttribute("data-panel-over");
+    press();
+    expect(panelOf(nav)).not.toHaveAttribute("data-panel-over");
+    // What was chosen for a wider window stays.
+    expect(window.localStorage.getItem("kaeso:kaeso:sidebar:collapsed")).toBe("false");
   });
 });
 
@@ -697,26 +706,68 @@ describe("the project's name", () => {
     expect(asked).toBeGreaterThan(0);
   });
 
-  it("asks for the other project beside the rights in it, since its page waits for both", async () => {
+  /** Opens a project's limits and holds back the rights in the other project; `answer` brings them. */
+  async function heldRights(rights: readonly string[], path = "limits") {
     signedIn();
     on("GET", "orgs/:org/projects/:project/limits", page([]));
-    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
-    const nav = await screen.findByRole("navigation", { name: "Console" });
-    await user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" }));
     let answer = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
-    on("GET", "orgs/:org/projects/:project/my-rights", async () => {
+    on("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}/my-rights`, async () => {
       await held;
-      return myRights(ALL_PROJECT_RIGHTS, OTHER_PROJECT);
+      return myRights([...rights], OTHER_PROJECT);
     });
-    const asked = () => requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}`).length;
-    const before = asked();
-    await user.type(await screen.findByRole("combobox", { name: "Search projects" }), "supp{Enter}");
-    await waitFor(() => expect(asked()).toBe(before + 1));
-    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const app = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/${path}`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const choose = async () => {
+      await app.user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" }));
+      await app.user.click(await screen.findByRole("option", { name: "Support triage" }));
+    };
+    return { ...app, nav, choose, answer: () => answer() };
+  }
+  const placeName = () => document.querySelector("[data-sidebar-head] .truncate")?.textContent ?? "";
+
+  it("moves as soon as a project is chosen, before anything of it is known", async () => {
+    const { router, choose, answer } = await heldRights(ALL_PROJECT_RIGHTS);
+    const old = await screen.findByRole("button", { name: "Add limit" });
+    await choose();
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`);
+    await waitFor(() => expect(placeName()).toBe("Support triage"));
+    expect(old).not.toBeInTheDocument();
     answer();
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
-    expect(asked()).toBe(before + 1);
+    expect(await screen.findByRole("button", { name: "Add limit" })).toBeInTheDocument();
+  });
+
+  it("loads a project's page ahead while the pointer rests on its row, as every link does, and leaves its address alone", async () => {
+    const { user, router, nav, answer } = await heldRights(ALL_PROJECT_RIGHTS);
+    await user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" }));
+    const row = await screen.findByRole("option", { name: "Support triage" });
+    const asked = () => requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}/my-rights`).length;
+    expect(asked()).toBe(0);
+    await user.hover(within(row).getByText("Support triage"));
+    await waitFor(() => expect(asked()).toBe(1));
+    answer();
+    await waitFor(() => expect(requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}/limits`).length).toBeGreaterThan(0));
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    expect(placeName()).toBe("Checkout assistant");
+  });
+
+  it("goes on to the overview where the person may not open the same page, never back to the last project's name, and Back leads to its page", async () => {
+    const { router, choose, answer } = await heldRights(["usage.view"]);
+    await screen.findByRole("button", { name: "Add limit" });
+    await waitFor(() => expect(placeName()).toBe("Checkout assistant"));
+    const names = [placeName()];
+    const watch = new MutationObserver(() => names.at(-1) !== placeName() && placeName() && names.push(placeName()));
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    onTestFinished(() => watch.disconnect());
+    await choose();
+    await waitFor(() => expect(placeName()).toBe("Support triage"));
+    answer();
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
+    expect(await screen.findByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(names).toEqual(["Checkout assistant", "Support triage"]);
+    act(() => router.history.back());
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/limits`));
   });
 
   it("stays where the person went while the other project's rights were on their way", async () => {

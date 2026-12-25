@@ -1,7 +1,7 @@
 import { lazy } from "react";
 import { Button, icons } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
-import { useBar } from "~/shell/use-phone";
+import { useBar, usePhone } from "~/shell/use-phone";
 import { PhoneActions } from "./phone-actions";
 import type { ShareTarget } from "./share-button";
 import { Late } from "~/shell/late";
@@ -23,6 +23,7 @@ export function ShareTrigger({
   onClick?: (() => void) | undefined;
 }) {
   const bar = useBar();
+  const small = usePhone();
   // In the bar of a small window sharing waits behind "…", with whatever else a page can do.
   if (bar && (compact || quiet))
     return (
@@ -39,7 +40,8 @@ export function ShareTrigger({
       />
     );
   const state = { disabled, ...(disabledReason ? { disabledReason } : {}), ...(onClick ? { onClick } : {}) };
-  return quiet ? (
+  // Beside the rail of a small window its picture is enough, so the page keeps its name.
+  return quiet || (small && !bar) ? (
     <Button size="sm" variant="quiet" icon={icons.alias} aria-label={t("kaeso.share.share", "Share")} {...state} />
   ) : (
     <Button size="sm" leadingIcon={icons.alias} {...state}>

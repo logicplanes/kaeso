@@ -366,6 +366,9 @@ pub struct Outcome {
     pub tool_calls: u32,
     /// The session whose limits admitted the request; its charge counts there.
     pub limit_session: Option<kaeso_core::limits::SessionKey>,
+    /// The limits as they stood when the request began, which it is charged under when they
+    /// can't be read at its end.
+    pub limits: Option<std::sync::Arc<crate::services::limits::Applying>>,
     /// The repository and branch the client app works in.
     pub workspace: Option<Box<super::client_session::Workspace>>,
     /// The request's session is watched by its project's agent protection.

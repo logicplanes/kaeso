@@ -1,4 +1,5 @@
 import { formatLocale, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
+import type { Change } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
 import { shiftDay } from "~/format/period";
 import { t } from "~/i18n";
@@ -13,6 +14,7 @@ export interface Metric {
   id: MetricId;
   label: () => string;
   color: string;
+  /** What a chart draws for a day; NaN for a rate of nothing, which has no point there instead of a zero. */
   of: (r: UsageRow | undefined) => number;
   rank: (r: UsageRow) => number;
   /** `money` writes amounts of spend in the organization's currency. */
@@ -84,7 +86,7 @@ export const METRICS: Record<MetricId, Metric> = {
     id: "errors",
     label: () => t("kaeso.overview.errorRate", "Error rate"),
     color: viz(3),
-    of: (r) => (r && r.requests ? r.errors / r.requests : 0),
+    of: (r) => (r?.requests ? r.errors / r.requests : NaN),
     rank: (r) => r.errors,
     format: (v) => formatRate(v),
     formatRank: (v) => formatNumber(v),
@@ -104,7 +106,7 @@ export const METRICS: Record<MetricId, Metric> = {
     id: "cache",
     label: () => t("kaeso.overview.cacheHit", "Cache hit"),
     color: viz(5),
-    of: (r) => cacheHit(r ? [r] : []) ?? 0,
+    of: (r) => cacheHit(r ? [r] : []) ?? NaN,
     rank: (r) => r.cache_read_tokens,
     format: (v) => formatShare(v),
     formatRank: tokens,
@@ -115,7 +117,7 @@ export const METRICS: Record<MetricId, Metric> = {
 /** A metric's formatter for a chart, with amounts of spend in `money`. */
 export const formatWith = (id: MetricId, money: Money) => (v: number) => METRICS[id].format(v, money);
 
-export const change = (now: number, before: number | undefined) => (before ? (now - before) / before : undefined);
+const change = (now: number, before: number | undefined) => (before ? (now - before) / before : undefined);
 
 // Ten times as much says that the days before were hardly used, not how much more this period is.
 const TOO_MUCH = 10;
@@ -125,7 +127,11 @@ const LEAST_REQUESTS = 100;
 /** A period against the one before, day for day: in one up to today, which still runs, today and its counterpart stay out. */
 export function changeSoFar(id: MetricId, days: { row: UsageRow | undefined }[], before: { row: UsageRow | undefined }[], live = true): number | undefined {
   const whole = (list: typeof days) => (live ? list.slice(0, days.length - 1) : list).flatMap((d) => (d.row ? [d.row] : []));
-  const [now, then] = [whole(days), whole(before)];
+  return changeOf(id, whole(days), whole(before));
+}
+
+/** The one rule for a change, of a whole period and of a single row: nothing where chance or rounding would speak. */
+export function changeOf(id: MetricId, now: UsageRow[], then: UsageRow[]): number | undefined {
   const [requests, base] = [metricTotal("requests", now), metricTotal("requests", then)];
   if (base < LEAST_REQUESTS || requests >= base * TOO_MUCH) return undefined;
   // A percentage of a percentage is misread, so a rate changes by points.
@@ -137,6 +143,30 @@ export function changeSoFar(id: MetricId, days: { row: UsageRow | undefined }[],
   const c = change(metricTotal(id, now), metricTotal(id, then));
   // What rounds to nothing is no change.
   return c !== undefined && c < TOO_MUCH - 1 && Math.round(Math.abs(c) * 1_000) > 0 ? c : undefined;
+}
+
+/** A change as the library draws it: a rate's in points, and in colour only where one direction is better. */
+export const asChange = (id: MetricId, value: number | undefined): Change | undefined =>
+  value === undefined ? undefined : { value, better: METRICS[id].better, ...(id === "errors" ? { unit: "points" as const } : {}) };
+
+/** A row of a period less what `part` of it holds, such as today; two answers a moment apart never leave less than nothing. */
+export function without(row: UsageRow, part: UsageRow | undefined): UsageRow {
+  if (!part) return row;
+  const rest = { ...row };
+  for (const key of [
+    "requests",
+    "errors",
+    "input_tokens",
+    "output_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "reasoning_tokens",
+    "tool_calls",
+    "unpriced",
+  ] as const)
+    rest[key] = Math.max(0, row[key] - part[key]);
+  if (row.converted_cost) rest.converted_cost = Math.max(0, Number(row.converted_cost) - Number(part.converted_cost ?? 0)).toFixed(9);
+  return rest;
 }
 
 export function runningTotal(values: number[]): number[] {
@@ -168,12 +198,18 @@ export function metricTotal(id: MetricId, rows: UsageRow[]): number {
     case "cost":
       return Number(s.cost ?? 0);
     case "errors":
-      return s.requests ? s.errors / s.requests : 0;
+      return s.requests ? s.errors / s.requests : NaN;
     case "tools":
       return s.toolCalls;
     case "cache":
-      return cacheHit(rows) ?? 0;
+      return cacheHit(rows) ?? NaN;
   }
+}
+
+/** A figure over its rows; a rate of nothing is a dash, not 0%. */
+export function formatTotal(id: MetricId, rows: UsageRow[], money: Money): string {
+  const total = metricTotal(id, rows);
+  return Number.isNaN(total) ? "—" : METRICS[id].format(total, money);
 }
 
 /** Spend so far this month and where it lands if the last seven full days keep their pace. */

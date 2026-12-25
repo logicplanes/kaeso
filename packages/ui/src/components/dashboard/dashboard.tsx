@@ -13,11 +13,11 @@ export const KAESO_DASHBOARD_VARIANTS = {
   surface: {
     grid: {
       classes:
-        "grid gap-1 overflow-hidden rounded-group bg-line shadow-xs forced-line max-sm:gap-32 max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:shadow-none",
+        "grid gap-1 overflow-hidden rounded-group bg-line shadow-xs forced-line foot:gap-32 foot:overflow-visible foot:rounded-none foot:bg-transparent foot:shadow-none",
       description: "Cells on one raised surface with 12px corners, split by hairlines; on a phone without the surface, 32px apart (default)",
     },
     cards: {
-      classes: "grid gap-12 max-sm:gap-32",
+      classes: "grid gap-12 foot:gap-32",
       description:
         "Each cell a surface of its own, 12px apart, for parts that don't read as one table; on a phone the cells give up their surface and side padding, so their content runs from margin to margin, 32px apart",
     },
@@ -102,9 +102,9 @@ export const DashboardCell = forwardRef<
     <section
       ref={ref}
       className={cn(
-        "flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20 max-sm:bg-transparent max-sm:p-0",
-        lead !== undefined && "pt-8",
-        card && "rounded-group shadow-xs forced-line max-sm:rounded-none max-sm:shadow-none",
+        "flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20 foot:bg-transparent foot:p-0",
+        lead !== undefined && "pt-0",
+        card && "rounded-group shadow-xs forced-line foot:rounded-none foot:shadow-none",
         className,
       )}
     >
@@ -116,7 +116,7 @@ export const DashboardCell = forwardRef<
             "flex min-w-0 items-start justify-between gap-12",
             actions ? "pr-0" : "pr-12",
             href ? "pl-8" : "pl-12",
-            href ? "max-sm:-ml-4 max-sm:pl-0" : "max-sm:pl-0",
+            href ? "foot:-ml-4 foot:pl-0" : "foot:pl-0",
           )}
         >
           {title &&
@@ -139,7 +139,7 @@ export const DashboardCell = forwardRef<
             ) : (
               <Heading className="min-w-0 py-2 text-body font-medium wrap-break-word text-fg">{title}</Heading>
             ))}
-          {actions && <div className="flex h-24 shrink-0 items-center gap-4 max-sm:phone-ends-flush">{actions}</div>}
+          {actions && <div className="flex h-24 shrink-0 items-center gap-4 foot:phone-ends-flush">{actions}</div>}
         </header>
       )}
       <div className={cn("flex min-w-0 flex-1 flex-col", (title || actions) && "mt-6")}>
@@ -152,7 +152,7 @@ DashboardCell.displayName = "DashboardCell";
 
 export const CellInset = forwardRef<HTMLDivElement, { children: ReactNode; grow?: boolean | undefined }>(function CellInset({ children, grow }, ref) {
   return (
-    <div ref={ref} className={cn("min-w-0 px-12 max-sm:px-0", grow && "flex flex-1 flex-col")}>
+    <div ref={ref} className={cn("min-w-0 px-12 foot:px-0", grow && "flex flex-1 flex-col")}>
       {children}
     </div>
   );
@@ -181,7 +181,7 @@ export const Readout = forwardRef<HTMLDivElement, ReadoutProps>(function Readout
   const md = size === "md";
   const text = textOf(value);
   return (
-    <div ref={ref} className="flex min-w-0 flex-col px-12 max-sm:px-0">
+    <div ref={ref} className="flex min-w-0 flex-col px-12 foot:px-0">
       {label && <span className="truncate text-small text-fg-tertiary">{label}</span>}
       <span className={cn("flex min-w-0 items-center", md ? "h-34" : "mt-2 h-28")}>
         {loading ? (

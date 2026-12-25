@@ -28,11 +28,7 @@ export function InstanceGeneralPage() {
   const agentCatalogue = useQuery(agentCatalogueQuery);
   const s = settings.data;
   return (
-    <InstancePage
-      title={t("shell.settings.general", "General")}
-      plain
-      description={t("instance.generalHint", "Who can join this install, its time zone, and what organizations may do.")}
-    >
+    <InstancePage title={t("shell.settings.general", "General")}>
       {settings.isError ? (
         <LoadFailed query={settings} title={t("instance.settingsFailed", "The instance settings couldn't load")} />
       ) : !s || awaitingFirst(agentPolicy) || awaitingFirst(agentCatalogue) ? (
