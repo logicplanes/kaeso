@@ -179,8 +179,6 @@
   "shell.signOut": "Sign out",
   "shell.switchInstance": "Switch",
   "shell.switchProject": "Switch project",
-  "shell.tabs.linkCopied": "Link copied",
-  "shell.tabs.untitled": "Kaeso",
   "shell.unreachable.description": "The console reaches the gateway on this domain; check that it's running.",
   "shell.unreachable.title": "Kaeso isn't answering",
   "shell.usageReport.agree": "Send the report",

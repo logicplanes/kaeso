@@ -182,6 +182,7 @@ describe("requestView", () => {
       { name: "g", schema: { type: "OBJECT" } },
     ]);
     expect(requestView("gemini", { tools: [{ functionDeclarations: ["x"] }] })).toBeNull();
+    expect(requestView("gemini", { tools: [{ functionDeclarations: [{ description: "Without a name." }] }] })).toBeNull();
     expect(requestView("gemini", { tools: [{ functionDeclarations: [{ name: "f" }] }], toolConfig: { functionCallingConfig: { mode: "ANY" } } })).toEqual({
       messages: [],
       tools: [{ name: "f" }],

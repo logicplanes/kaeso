@@ -15,7 +15,7 @@ final class InstanceMenu: NSObject, NSMenuDelegate {
         self.window = window
         super.init()
         menu.delegate = self
-        // AppKit looks for ⌃⌘1–⌃⌘9 among the items already there, so the menu can't wait to be opened before it fills.
+        // AppKit looks for ⌘1–⌘9 among the items already there, so the menu can't wait to be opened before it fills.
         rebuild(store.instances)
         subscription = store.$instances.dropFirst().sink { [weak self] list in self?.rebuild(list) }
     }
@@ -29,7 +29,6 @@ final class InstanceMenu: NSObject, NSMenuDelegate {
         let current = current()
         for (index, instance) in instances.enumerated() {
             let item = NSMenuItem(title: instance.name, action: #selector(openInstance(_:)), keyEquivalent: index < 9 ? "\(index + 1)" : "")
-            item.keyEquivalentModifierMask = [.command, .control]
             item.representedObject = instance.id
             item.target = self
             item.state = instance.id == current ? .on : .off

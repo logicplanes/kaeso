@@ -207,7 +207,5 @@
   "shell.feedback.tooLongReason": "请先缩短消息",
   "shell.feedback.writeFirst": "请先写一条消息",
   "shell.usageReport.decline": "不发送",
-  "shell.usageReport.agree": "发送报告",
-  "shell.tabs.linkCopied": "已复制链接",
-  "shell.tabs.untitled": "Kaeso"
+  "shell.usageReport.agree": "发送报告"
 }

@@ -18,12 +18,9 @@ export const BUDGETS = [
   // 0.5 kB (0.6 kB in German and Chinese) are View as: the previewed rights in place of the session's and the client's
   // refusal of every change, with its message; they sit in the client, so every budget here carries them.
   // 0.05 kB are the audit log's names for keys created for other members.
-  // 0.6 kB (0.7 kB in German and Chinese) are the app for Mac's tabs, as far as a browser loads them: the tab a page's title
-  // reports to, the start that loads the tabs only in a window that draws them, and the library's measuring hooks, which
-  // keep their numbers while a tab behind another hides its page.
   // 0.1 kB in German and Chinese is the formatters' cache, which keeps one Intl formatter per language and options.
   // 0.05 kB in German and Chinese are the Models page's address keys for its Prices tab, which the route tree loads with the entry.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 175.8, "zh-CN": 175.95 } },
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.35, languages: { de: 175.1, "zh-CN": 175.25 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -44,10 +41,9 @@ export const BUDGETS = [
   // it and the sidebar on the frame's ground. 1 kB (1.15 kB in German and Chinese) are View as, as on
   // sign-in, with the shell's host for its banner and the project list of the previewed member. 0.1 kB (0.15 kB in
   // Chinese) are the organization sidebar's Administration group: Members, Limits, Audit log and Settings.
-  // 1.35 kB (1.45 kB in German and Chinese) are the app for Mac's tabs as on sign-in, with AppFrame's title band for them,
-  // placed before the page measures it, and the frame that renders once around every tab's page.
+  // 0.6 kB (0.65 kB in German and Chinese) are AppFrame's band for a desktop app's window, which the next minor release removes.
   // 0.1 kB (0.15 kB in German and Chinese) are the phone bar's lead: the organization's switcher, or Back to app in settings, at its
-  // left, beside the tabs' band. 0.15 kB are the formatters' cache. The rest are the names of group events,
+  // left. 0.15 kB are the formatters' cache. The rest are the names of group events,
   // of the limits of each agent session, of agent protection and its stopped sessions, and of their audit events.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, so the next small change to the entry doesn't trip it.
@@ -61,8 +57,8 @@ export const BUDGETS = [
     // member's), and room.
     // 1.4 kB (1.6 kB in German, 1.5 kB in Chinese) are the lead chart's head on both overviews: the metric tabs, the legend
     // and the buckets that are still filling. The chart itself loads beside the data.
-    ceiling: 226.7,
-    languages: { de: 256.5, "zh-CN": 256.7 },
+    ceiling: 225.95,
+    languages: { de: 255.7, "zh-CN": 255.9 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -76,13 +72,13 @@ export const BUDGETS = [
   // (0.15 kB in German and Chinese) are the Desktop page's route and name, as on the project overview. 0.05 kB in
   // Chinese are buttons that say to screen readers they open a new tab, as links do. 0.05 kB in German and Chinese are the frame's page as a panel, as on the project overview. 1 kB (1.15 kB in German and 1.2 kB in Chinese)
   // are View as and 0.1 kB (0.15 kB in German) the Administration group, as on the project overview.
-  // 1.35 kB (1.45 kB in German and Chinese) are the app for Mac's tabs, their title band and the frame, as on the project overview.
+  // 0.6 kB are AppFrame's band, as on the project overview.
   // 0.1 kB are the phone bar's lead and 0.15 kB the formatters' cache, as on the project overview.
   // 0.05 kB (and 0.05 kB more in German and Chinese) are the request log's group filter in its route's search, as on the project overview; 0.1 kB more is room, which it left at 45 B.
   // 0.1 kB are the words of group limits in the shared labels, as on the project overview.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 228.4, languages: { de: 258, "zh-CN": 258.15 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227.65, languages: { de: 257.2, "zh-CN": 257.35 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

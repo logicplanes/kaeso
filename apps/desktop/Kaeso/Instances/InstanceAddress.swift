@@ -38,25 +38,6 @@ enum InstanceAddress {
         return host
     }
 
-    // As a page's `location.origin` writes it: the scheme, the host with an IPv6 address in brackets, and a port that isn't
-    // the scheme's own.
-    static func origin(of url: URL) -> String {
-        let scheme = url.scheme?.lowercased() ?? ""
-        guard let bare = url.host()?.lowercased() else { return "null" }
-        let host = bare.contains(":") ? "[\(bare)]" : bare
-        if let port = url.port, port != defaultPort(scheme) { return "\(scheme)://\(host):\(port)" }
-        return "\(scheme)://\(host)"
-    }
-
-    // The part of an instance's address that the console's router reads: path, query and fragment, as they are encoded.
-    static func path(of url: URL) -> String {
-        var path = url.path(percentEncoded: true)
-        if path.isEmpty { path = "/" }
-        if let query = url.query(percentEncoded: true) { path += "?" + query }
-        if let fragment = url.fragment(percentEncoded: true) { path += "#" + fragment }
-        return path
-    }
-
     // A readable name for a new instance: the organization's part of the host, so a row isn't the host twice.
     static func suggestedName(for url: URL) -> String {
         guard let host = url.host()?.lowercased(), !host.isEmpty else { return label(for: url) }

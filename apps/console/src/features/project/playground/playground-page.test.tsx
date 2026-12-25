@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { ORG, PROJECT, signedIn, without } from "~/test/fixtures";
+import { ORG, PROJECT, exchangeRates, myMembership, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -473,6 +473,30 @@ describe("PlaygroundPage", () => {
     expect(saved[0]?.name).toMatch(/^playground-.*\.md$/);
     expect(saved[1]?.name).toMatch(/^playground-.*\.json$/);
     expect(requests("POST", RESPONSES)).toHaveLength(1);
+    created.mockRestore();
+    click.mockRestore();
+  });
+
+  it.each([
+    ["in the organization's currency", exchangeRates(), "Cost€0.00001", "2 out · €0.000010"],
+    ["as a dash while the currency has no rate", exchangeRates({}, true), "Cost—", "2 out · —"],
+  ])("writes what a reply cost %s, on the page and in the export", async (_, rates, shown, written) => {
+    signedIn({ memberships: [myMembership({ org_currency: "EUR" })] });
+    on("GET", "me/exchange-rates", rates);
+    on("GET", MODELS, page([playgroundModel()]));
+    on("POST", RESPONSES, () => reply("Hello there"));
+    const { user } = await renderApp(PLAYGROUND);
+    await screen.findByText("gpt-5.4-mini");
+    await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect((await screen.findByText("Hello there")).closest("article")).toHaveTextContent(shown);
+
+    let saved: Blob | undefined;
+    const created = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => ((saved = blob as Blob), "blob:export"));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Markdown" }));
+    expect(await saved?.text()).toContain(written);
     created.mockRestore();
     click.mockRestore();
   });

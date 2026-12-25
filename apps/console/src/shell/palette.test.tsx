@@ -323,6 +323,20 @@ describe("the command palette", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
   });
 
+  it.each([
+    ["a project's", LIMITS],
+    ["the organization's", `/orgs/${ORG}`],
+  ])("still finds members on %s pages while the list of projects can't be loaded", async (_, path) => {
+    signedIn();
+    projectData({ members: [projectMember({ user: { id: "usr_lin", name: "Lin Park", email: "lin@example.com" } })] });
+    on("GET", "orgs/:org/members", paged([member({ user: { id: "usr_lin", name: "Lin Park", email: "lin@example.com" } })]));
+    on("GET", "orgs/:org/projects", apiError(500, "internal", "The gateway hit an error."));
+    const { user } = await renderApp(path);
+    await openPalette(user);
+    await user.type(screen.getByPlaceholderText(/^Search pages, /), "lin park");
+    expect(await screen.findByRole("option", { name: /Lin Park/ })).toHaveTextContent("Member");
+  });
+
   it("finds another project by its name inside a project", async () => {
     signedIn();
     projectData();

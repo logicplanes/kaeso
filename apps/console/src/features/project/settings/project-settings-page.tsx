@@ -66,7 +66,7 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
   if (p && ready && !drawn) setDrawn(true);
   const keysTitle = t("shell.page.apiKeys", "API keys");
   return (
-    <SettingsPage title={common.settings()} context={p?.name} project>
+    <SettingsPage title={common.settings()} context={p?.name}>
       {!p || !(ready || drawn) ? (
         <SettingsLoading
           sections={[
