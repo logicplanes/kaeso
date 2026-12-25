@@ -1,4 +1,5 @@
 export {
+  CellHeader,
   CellInset,
   Dashboard,
   DashboardCell,

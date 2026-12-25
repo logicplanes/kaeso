@@ -1422,5 +1422,11 @@
   "Names the navigation for screen readers.": "为屏幕阅读器命名该导航。",
   "The panel of an area: its `AppSidebar.Title`, then `AppSidebar.Content`. It is asked for the area the pointer rests on, too.": "某个区域的面板：先是 `AppSidebar.Title`，然后是 `AppSidebar.Content`。指针所停区域的内容也会被请求。",
   "The app's areas, as an `AppSidebar.Rail`.": "应用的各个区域，使用 `AppSidebar.Rail`。",
-  "Keeps the bar and the kinds of `tokens` in their places while the counts load, with a placeholder for each.": "在数字加载期间，让条形图和 `tokens` 中的各个类型保持原位，每个数字处显示占位符。"
+  "Keeps the bar and the kinds of `tokens` in their places while the counts load, with a placeholder for each.": "在数字加载期间，让条形图和 `tokens` 中的各个类型保持原位，每个数字处显示占位符。",
+  "Starts the scale at zero instead of the lowest value, for a rate: 47% to 49% is a calm line then.": "让刻度从零而不是最低值开始，用于比率：这样 47% 到 49% 是一条平稳的线。",
+  "The line over what a cell holds, as every `DashboardCell` draws it for its `title`. Place one yourself where a chart under a cell's figure needs a name and actions of its own.": "单元格内容上方的一行，与每个 `DashboardCell` 为其 `title` 绘制的相同。当单元格数字下方的图表需要自己的名称和操作时，请自行放置一个。",
+  "Buttons at the line's end, such as View as table.": "行末的按钮，例如“以表格查看”。",
+  "Turns the title into a link with a chevron.": "将标题变为带箭头的链接。",
+  "A second line in a cell, under its figure: a heading one level below the cell's own.": "单元格中的第二行，位于其数字下方：比单元格自身低一级的标题。",
+  "What follows shows: \"Per day, UTC\".": "下方内容所展示的是什么：“Per day, UTC”。"
 }

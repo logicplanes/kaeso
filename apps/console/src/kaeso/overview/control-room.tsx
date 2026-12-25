@@ -10,12 +10,10 @@ import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
 import { Figures } from "./figures";
 import { METRICS, rankedBy, type MetricId, type Ranked } from "./metrics";
-import { ChartActions, DayContext, hourLabel, MetricChart, perBucket, rank, tabRange, useOpenRow, type ChartView } from "./parts";
+import { CHART, ChartActions, DayContext, PHONE_CHART, hourLabel, MetricChart, perBucket, rank, tabRange, useOpenRow, type ChartView } from "./parts";
 import { RatesNote } from "~/kaeso/rates-note";
 
 const TOP = 5;
-const CHART = 280;
-const PHONE_CHART = 208;
 
 /** What a normal bucket looks like and where the highest one is, so one spike reads as a spike. */
 function shape(o: Overview, metric: MetricId): string | undefined {

@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { keyLogFilter } from "~/features/project/sources/names";
 import {
   BarChart,
+  CellHeader,
   ModelLabel,
   Text,
   TimeseriesChart,
@@ -15,6 +17,7 @@ import {
   type ModelLabelProps,
   type TimeseriesChartProps,
 } from "@logicplanes/kaeso-ui";
+import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { NameOnItsWay } from "~/kaeso/by-id";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import type { UsageRow } from "~/api/generated/types";
@@ -24,7 +27,7 @@ import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
-import { formatRate, METRICS, PREVIOUS, type MetricId, type Ranked } from "./metrics";
+import { formatRate, METRICS, PREVIOUS, type Metric, type MetricId, type Ranked } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 export const hourLabel = utcTimeFormat({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -34,8 +37,47 @@ export const hourLabel = utcTimeFormat({ weekday: "short", day: "numeric", month
 export const logsRange = (days: { from: string; to: string }) => `from=${days.from}&to=${days.to}&utc=true`;
 export const tabRange = (o: Overview) => (o.period ? `period=${o.period}` : `from=${o.from}&to=${o.to}`);
 
-function series(o: Overview, id: MetricId): TimeSeries[] {
-  const m = METRICS[id];
+/** What a chart draws of each day: a metric, or a count that is none of its own. */
+export type Drawn = Pick<Metric, "label" | "color" | "of" | "format">;
+
+/** The requests that failed, whose rate is the metric. */
+export const FAILED: Drawn = {
+  label: () => t("kaeso.overview.failed", "Failed requests"),
+  color: METRICS.errors.color,
+  of: (r) => r?.errors ?? 0,
+  format: (v) => formatNumber(v),
+};
+
+/** The heights of a view's leading chart. */
+export const CHART = 280;
+export const PHONE_CHART = 208;
+
+const ROWS = 5;
+const FEWEST_ROWS = 3;
+
+/**
+ * The room a ranking keeps: that of its rows, so a grouping with few of them leaves no gap, at one height for every ranking of
+ * it. While another period loads it stays as it was, so nothing under it moves twice. On a first load nobody knows how many
+ * rows there will be, so what stands under a ranking waits for `useOnce`.
+ */
+export function useRoom(loading: boolean, ...counts: number[]): number {
+  const [last, setLast] = useState(ROWS);
+  const room = loading ? last : Math.min(ROWS, Math.max(FEWEST_ROWS, ...counts));
+  if (room !== last) setLast(room);
+  return room;
+}
+
+/** Whether something has been known since the page came: what may move until then isn't drawn before. */
+export function useOnce(known: boolean): boolean {
+  const [once, setOnce] = useState(known);
+  if (known && !once) setOnce(true);
+  return once || known;
+}
+
+/** Of two rankings side by side the second stands under the first where there is one column, and waits there. A phone never draws it before. */
+export const BESIDE = "hidden @dashboard-2:flex";
+
+function series(o: Overview, id: string, m: Drawn): TimeSeries[] {
   const now: TimeSeries = {
     id,
     label: o.compare ? t("kaeso.overview.thisPeriod", "This period") : m.label(),
@@ -74,7 +116,7 @@ export function ChartActions({ o, compared, view, onView }: { o: Overview; compa
   );
 }
 
-/** The same line inside a cell, between its figure and its chart. */
+/** The same line inside a cell, between its figure and its chart, as a cell's own title line stands. */
 export function ChartLine({
   context = false,
   ...actions
@@ -85,37 +127,36 @@ export function ChartLine({
   view: ChartView;
   onView: (view: ChartView) => void;
 }) {
-  return (
-    <div className="mt-12 flex min-w-0 items-center justify-between gap-12">
-      <Text variant="small" tone="secondary" truncate className="min-w-0">
-        {perBucket(actions.o, context)}
-      </Text>
-      <span className="flex shrink-0 items-center gap-4 foot:-mr-8">
-        <ChartActions {...actions} />
-      </span>
-    </div>
-  );
+  return <CellHeader sub title={perBucket(actions.o, context)} actions={<ChartActions {...actions} />} />;
 }
 
 /** The period's chart of one metric: by the hour for a day or two, by the day, week or month beyond. */
 export function MetricChart({
   o,
   id,
+  drawn: m = METRICS[id],
   height,
   previous = true,
+  none,
   ...look
 }: {
   o: Overview;
   id: MetricId;
+  /** Drawn in place of the metric. */
+  drawn?: Drawn;
   height: number;
   previous?: boolean;
+  /** Says that there was nothing to draw, where a period with requests can have none of it. */
+  none?: string | undefined;
 } & Pick<TimeseriesChartProps, "view">) {
-  const m = METRICS[id];
+  const lines = series(o, id, m);
+  const nothing = o.rows.length === 0 && !(previous && o.prevRows);
+  const flat = none !== undefined && lines.every((s) => s.points.every((p) => !p.v));
   const withYear = spansYears(o.from, o.to, o.g);
   return (
     <TimeseriesChart
       aria-label={m.label()}
-      series={previous ? series(o, id) : series(o, id).slice(0, 1)}
+      series={previous ? lines : lines.slice(0, 1)}
       kind="area"
       height={height}
       hideLegend
@@ -126,8 +167,8 @@ export function MetricChart({
       error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
       onRetry={() => void o.daily.refetch()}
       // Without its days it is a plain plate: they would be drawn as zero.
-      empty={o.pointsLoading || (o.rows.length === 0 && !(previous && o.prevRows))}
-      emptyText={t("kaeso.usage.noRequests", "No requests in this period")}
+      empty={o.pointsLoading || nothing || flat}
+      emptyText={flat && !nothing ? none : t("kaeso.usage.noRequests", "No requests in this period")}
       timeZone="UTC"
       {...(o.step
         ? { tickAt: "time" as const, formatTime: hourLabel, partial: { ongoing: o.live } }
@@ -146,15 +187,16 @@ export function DayContext({
   o,
   context,
   metric,
+  drawn: m = METRICS[metric],
   height,
   ...look
 }: {
   o: Overview;
   context: NonNullable<Overview["context"]>;
   metric: MetricId;
+  drawn?: Drawn;
   height: number;
 } & Pick<BarChartProps, "view">) {
-  const m = METRICS[metric];
   const days = context.days;
   const last = days.length - 1;
   return (

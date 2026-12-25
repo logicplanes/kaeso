@@ -68,7 +68,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
         actions={
           <>
             <PeriodPicker {...o.chosen} days={(id) => presetDays(id, new Date(), span.data?.first_day)} onChange={setSearch} />
-            <Share compact org={org} target={{ kind: "analytics", from: o.chosen.from, to: o.chosen.to, costs: o.showCost }} />
+            <Share quiet org={org} target={{ kind: "analytics", from: o.chosen.from, to: o.chosen.to, costs: o.showCost }} />
           </>
         }
       />

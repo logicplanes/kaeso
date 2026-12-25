@@ -122,6 +122,7 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
                       values={byBucket(daily[i].data, from, today).map((d) => m.of(d.row))}
                       fluid
                       color={m.color}
+                      fromZero={metric === "errors"}
                       aria-label={t("kaeso.home.projectTrend", "{project}: {metric} per day", { project: p.name, metric: m.label() })}
                     />
                   )}

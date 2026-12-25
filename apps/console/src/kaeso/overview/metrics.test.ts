@@ -76,6 +76,13 @@ describe("a row without today", () => {
     expect(Number(without(row, today).converted_cost)).toBe(3);
     expect(without(row, undefined)).toBe(row);
   });
+
+  it("keeps a cost that today has none of, and an unknown one unknown", () => {
+    const row = usageRow("proj_a", { requests: 120, cost: "3.5", converted_cost: "3.5" });
+    const unknown = usageRow("proj_a", { requests: 20, cost: null, converted_cost: null });
+    expect(Number(without(row, unknown).converted_cost)).toBe(3.5);
+    expect(without({ ...unknown, requests: 50 }, unknown)).toMatchObject({ requests: 30, converted_cost: null });
+  });
 });
 
 describe("a chart's formatter", () => {
@@ -109,6 +116,10 @@ describe("a period up to today against the one before", () => {
       expect(changeSoFar(id, [day(1_000, 100, "9"), none], [day(100, 1, "3"), none]), id).toBeUndefined();
     expect(changeSoFar("requests", [day(999), none], [day(100), none])).toBeCloseTo(8.99);
     expect(changeSoFar("cost", [day(100, 0, "30"), none], [day(100, 0, "3"), none])).toBeUndefined();
+  });
+
+  it("says nothing of a cost after days that cost nothing", () => {
+    expect(changeSoFar("cost", [day(200, 0, "5"), none], [day(100), none])).toBeUndefined();
   });
 
   it("needs a hundred requests now too for an error rate", () => {
