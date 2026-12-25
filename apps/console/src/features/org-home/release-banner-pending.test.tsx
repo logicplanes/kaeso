@@ -39,7 +39,7 @@ describe("the release banner's place while its code loads", () => {
     await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
     expect(news).toHaveAttribute("aria-busy", "true");
-    expect(within(news).getByRole("button", { name: "Read what's new" })).toBeInTheDocument();
+    expect(within(news).getByRole("button", { name: "What's new" })).toBeInTheDocument();
     expect(news.querySelectorAll("p")).toHaveLength(1);
   });
 
@@ -49,7 +49,7 @@ describe("the release banner's place while its code loads", () => {
     await renderApp(`/orgs/${ORG}`);
     const news = screen.getByRole("group", { name: "News" });
     expect(news).toHaveAttribute("aria-busy", "true");
-    expect(within(news).getByRole("button", { name: "Read what's new" })).toBeInTheDocument();
+    expect(within(news).getByRole("button", { name: "What's new" })).toBeInTheDocument();
     // Only the kind beside the name: a slim row has no summary.
     expect(news.querySelectorAll("p")).toHaveLength(1);
   });

@@ -48,7 +48,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
 
   const logsOn = useRequestLogs();
   const span = useQuery({ ...usageSpanQuery(org, project), enabled: canUsage });
-  const { from, to, period } = resolvePeriod(search, span.data?.first_day);
+  const first = span.data?.first_day;
+  const { from, to, period } = resolvePeriod(search, first);
   const money = useOrgMoney(org);
   const ready = canUsage && (period !== "all" || !span.isPending);
   const g = analyticsGranularity(from, to);
@@ -98,13 +99,13 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const contextFrom = shiftDay(to, -13);
   const context = useQuery({ ...usage(contextFrom, to, "day"), enabled: ready && single });
   const previous = useQuery({ ...usage(before.from, before.to, g), enabled: ready && !!compare });
-  const [first, second]: [Dimension, Dimension] = project ? ["model", "key"] : ["model", "project"];
-  const byFirst = useQuery({ ...usage(from, to, first), enabled: ready });
+  const [main, second]: [Dimension, Dimension] = project ? ["model", "key"] : ["model", "project"];
+  const byFirst = useQuery({ ...usage(from, to, main), enabled: ready });
   const bySecond = useQuery({ ...usage(from, to, second), enabled: ready });
-  const grouped: Partial<Record<Dimension, typeof byFirst>> = { [first]: byFirst, [second]: bySecond };
-  const wasFirst = useQuery({ ...usage(before.from, before.to, first), enabled: ready && !!compare });
+  const grouped: Partial<Record<Dimension, typeof byFirst>> = { [main]: byFirst, [second]: bySecond };
+  const wasFirst = useQuery({ ...usage(before.from, before.to, main), enabled: ready && !!compare });
   const wasSecond = useQuery({ ...usage(before.from, before.to, second), enabled: ready && !!compare });
-  const groupedBefore: Partial<Record<Dimension, typeof byFirst>> = compare ? { [first]: wasFirst, [second]: wasSecond } : {};
+  const groupedBefore: Partial<Record<Dimension, typeof byFirst>> = compare ? { [main]: wasFirst, [second]: wasSecond } : {};
 
   const models = useQuery({ ...catalogueQuery(org, project ?? ""), enabled: !!project && can("models.view") });
   const keys = useKeysById(org, project ?? "", !!project);
@@ -191,6 +192,11 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     prevDays: prevRowsByIndex,
     prevRows: compare && !(fineStep && expired(previous.data, finePrev, endMs - periodMs)) && prevDrawn ? prevRows : undefined,
     now: totals(rows),
+    /** What the figures are held against, once both periods are in. Weeks and months aren't cut at today, so they count whole. */
+    against:
+      compare && first && daily.data && previous.data && !daily.isPlaceholderData && !previous.isPlaceholderData
+        ? { days: byBucket(rows, from, to, g), earlier: prevRowsByIndex, from, to, before, live: g === "day" && to === today, first }
+        : undefined,
     /** The period's rows couldn't load: its figures are unknown, not zero. */
     lost: daily.isLoadingError,
     toolsTab: (servers?.length ?? 0) > 0 || totals(rows).toolCalls > 0,

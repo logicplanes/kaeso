@@ -189,8 +189,8 @@
   "format.period.lastMonth": "上个月",
   "format.period.thisMonth": "本月",
   "format.period.today": "今天",
-  "format.period.vsPriorDays": "{count, plural, other {较前 # 天}}",
-  "format.period.vsPriorMonths": "{count, plural, other {较前 # 个月}}",
+  "format.period.previousDays": "{count, plural, other {前 # 天}}",
+  "format.period.previousMonths": "{count, plural, other {前 # 个月}}",
   "format.sessionMethod.magicLink": "登录链接",
   "format.sessionMethod.password": "密码",
   "format.sessionMethod.setup": "初始设置",
@@ -393,7 +393,6 @@
   "format.audit.action.sessionResume": "智能体会话已恢复",
   "format.errorKind.sessionStopped": "会话已停止",
   "format.audit.kind.session": "智能体会话",
-  "format.audit.kind.agentProtection": "智能体防护",
   "format.audit.kind.agentProtection": "智能体防护",
   "format.audit.kind.searchCap": "搜索上限",
   "format.audit.action.searchCapProjectUpdate": "项目的搜索上限已更改"

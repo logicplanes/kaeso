@@ -111,7 +111,7 @@ describe("the analytics control room", () => {
       within(chart)
         .getAllByRole("listitem")
         .map((i) => i.textContent),
-    ).toEqual(["vs. prior 14 days"]);
+    ).toEqual(["Previous 14 days"]);
   });
 
   it("keeps the line of the note and the place of View as table when the period and the one before had no requests", async () => {
@@ -160,7 +160,7 @@ describe("the analytics control room", () => {
       within(chart)
         .getAllByRole("listitem")
         .map((i) => i.textContent),
-    ).toEqual(["vs. prior 14 days"]);
+    ).toEqual(["Previous 14 days"]);
     expect(chart).not.toHaveTextContent("Failed requests");
 
     const keys = within(cell("Keys by requests")).getByRole("list");
@@ -200,6 +200,35 @@ describe("the analytics control room", () => {
     await user.click(within(cell("Models by tool calls")).getByRole("button", { name: /gpt-5\.4-mini/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
     expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&from=2026-10-01&to=2026-10-14&utc=true");
+  });
+
+  it("holds Analytics' figures against the period before as the overview does, with the requests that failed", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(
+      USAGE,
+      { day: [usageRow({ key: "2026-10-14", requests: 400, errors: 20, cost: "3" })] },
+      { day: [usageRow({ key: "2026-09-20", requests: 200, errors: 20, cost: "2" })] },
+    );
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    // The period is over, so its last day counts.
+    await waitFor(() => expect(tab(/^Requests/)).toHaveTextContent(/^Requests400↑100%$/));
+    expect(tab(/^Requests/)).toHaveAccessibleDescription("↑100%: 1 Oct to 14 Oct against 17 Sep to 30 Sep");
+    expect(tab(/^Cost(?! and)/)).toHaveTextContent(/^Cost\$3\.00↑50%$/);
+    expect(tab(/^Error rate/)).toHaveTextContent(/^Error rate20 failed5%↓5 pt better$/);
+    expect(screen.getByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+  });
+
+  it("says in Analytics too that a project is too new to compare", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-20", last_day: "2026-10-14" });
+    usage(USAGE, { day: [usageRow({ key: "2026-10-14", requests: 400 })] }, { day: [usageRow({ key: "2026-09-20", requests: 200 })] });
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    await waitFor(() => expect(tab(/^Requests/)).toHaveAccessibleDescription("Too new to compare"));
+    expect(tab(/^Requests/)).toHaveTextContent(/^Requests400$/);
   });
 
   it("names a model by the project's name for it, else by KPMR's, else by its id", async () => {
@@ -271,7 +300,7 @@ describe("the analytics control room", () => {
     await renderApp(projectPath(`analytics?${PERIOD}`));
     expect(await screen.findByRole("heading", { name: "Models by requests", level: 2 })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Top usage" })).toBeNull();
-    expect(screen.getByText("vs. prior 14 days", { selector: "li > span" })).toBeInTheDocument();
+    expect(screen.getByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
   });
 
   it("counts the requests the spend leaves out because no price covers them", async () => {
@@ -283,7 +312,7 @@ describe("the analytics control room", () => {
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
     fireEvent.click(await screen.findByRole("tab", { name: /^Cost(?! and)/ }));
-    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/3 requests unknown.*\$2\.00/));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/3 without a price.*\$2\.00/));
     await view("Cost and efficiency");
     expect(await waitFor(() => cell("Cost by model"))).toHaveTextContent("3 requests without a price aren't included.");
   });
@@ -318,7 +347,7 @@ describe("the analytics control room", () => {
     usage(USAGE, THIS_PERIOD);
     const { user, router } = await renderApp(projectPath(`analytics?${PERIOD}&metric=tokens`));
     expect(await screen.findByRole("figure", { name: "Tokens" })).toBeInTheDocument();
-    expect(within(cell("Per day, UTC")).queryByText("vs. prior 14 days")).not.toBeInTheDocument();
+    expect(within(cell("Per day, UTC")).queryByText("Previous 14 days")).not.toBeInTheDocument();
     const keys = within(cell("Keys by tokens")).getByRole("list");
     await user.click(await within(keys).findByRole("button", { name: /checkout-web/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?key=key_web&from=2026-10-01&to=2026-10-14&utc=true"));
