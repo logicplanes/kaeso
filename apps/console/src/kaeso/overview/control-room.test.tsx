@@ -1018,6 +1018,44 @@ describe("the analytics views", () => {
     expect(to).toBe(from);
   });
 
+  it("opens what changed the most in this period while it still has requests", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 90 })] }, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 30 })] });
+    const { user, router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    const moved = await waitFor(() => cell(/^Changed the most/));
+    await user.click(await within(moved).findByRole("button", { name: /gpt-5\.4-mini/ }));
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&from=2026-10-01&to=2026-10-14&utc=true"));
+  });
+
+  it("puts the busier of two models first where they used as many tokens", async () => {
+    signedIn();
+    projectData();
+    usage(USAGE, {
+      model: [usageRow({ key: "openai/gpt-quiet", requests: 10, input_tokens: 700 }), usageRow({ key: "openai/gpt-busy", requests: 20, input_tokens: 700 })],
+    });
+    await renderApp(projectPath(`analytics/models?${PERIOD}&metric=tokens`));
+    const table = await screen.findByRole("grid", { name: "Models in the period" });
+    await waitFor(() => expect(within(table).getAllByRole("row")[1]).toHaveTextContent("gpt-busy"));
+    expect(within(table).getAllByRole("row")[2]).toHaveTextContent("gpt-quiet");
+  });
+
+  it("still shows the slowest hours when the kinds of failures couldn't load", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD);
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) =>
+      query.get("group_by") === "error_kind"
+        ? apiError(400, "invalid_request", "No.")
+        : { data: [bucket("2026-10-12T22:00:00Z", { requests: 12, duration_p95_ms: 8_100 })] },
+    );
+    await renderApp(projectPath(`analytics/reliability?${PERIOD}`));
+    const slowest = await screen.findByRole("list", { name: "Slowest hours, 95th percentile" });
+    expect(await within(slowest).findByRole("button", { name: /12 Oct/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Failures by kind" })).not.toBeInTheDocument());
+  });
+
   it("opens a service account's requests from a project's members, in the period", async () => {
     signedIn();
     projectData({ accounts: [serviceAccount()] });

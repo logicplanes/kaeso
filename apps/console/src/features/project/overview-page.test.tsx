@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
 import { queryClient } from "~/query";
 import { atFixtureTime } from "~/test/clock";
-import { signedIn, whoAmI, without } from "~/test/fixtures";
+import { ORG, OTHER_PROJECT, project, signedIn, whoAmI, without } from "~/test/fixtures";
 import {
   apiKey,
   catalogueModel,
@@ -309,6 +309,62 @@ describe("the project overview", () => {
     await renderApp(`${projectPath()}?period=90d&metric=tools`);
     expect(await screen.findByRole("radio", { name: "14d" })).toBeChecked();
     expect(metric("Requests")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows the requests where a link asks for a cost the person can't see", async () => {
+    signedIn({ projectRights: without("costs.view") });
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    await renderApp(`${projectPath()}?metric=cost`);
+    expect(await screen.findByRole("tab", { name: /^Requests/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: /^Cost/ })).not.toBeInTheDocument();
+  });
+
+  it("never shows one project's figures under another's name while the other's load", async () => {
+    signedIn({ projects: [project(), project({ id: OTHER_PROJECT, name: "Support triage" })] });
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", USAGE, ({ params }: { params: Record<string, string> }) =>
+      params.project === OTHER_PROJECT ? new Promise(() => {}) : { data: [usageRow({ key: "2026-10-14", requests: 4321 })] },
+    );
+    const { router } = await renderApp(projectPath());
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent("4,321"));
+    await act(() => router.navigate({ href: `/orgs/${ORG}/projects/${OTHER_PROJECT}` }));
+    await waitFor(() => expect(requests("GET", USAGE).some((r) => r.params.project === OTHER_PROJECT)).toBe(true));
+    expect(metric("Requests")).toHaveTextContent(/^Requests$/);
+  });
+
+  it("offers a key to someone who may only create them for others", async () => {
+    signedIn({ projectRights: without("keys.own.create") });
+    projectData({ models: [catalogueModel()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: null, last_day: null });
+    usage({});
+    await renderApp(projectPath());
+    expect(await screen.findByRole("heading", { name: "Create an API key" })).toBeInTheDocument();
+    // The chart and the empty card of the keys lead to the same step.
+    await waitFor(() => expect(screen.getAllByRole("link", { name: "Create key" })).toHaveLength(2));
+    for (const link of screen.getAllByRole("link", { name: "Create key" })) expect(link).toHaveAttribute("href", `${projectPath("keys")}?create=true`);
+  });
+
+  it("ranks the models by how many of their requests failed, in numbers, beside the error rate", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel(), catalogueModel({ id: "cm_mini", provider: "openai", model_id: "gpt-5.4-mini" })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(
+      {},
+      {
+        model: [
+          usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 900, errors: 2 }),
+          usageRow({ key: "openai/gpt-5.4-mini", requests: 100, errors: 40 }),
+        ],
+      },
+    );
+    await renderApp(`${projectPath()}?metric=errors`);
+    const models = await screen.findByRole("list", { name: "Models" });
+    await waitFor(() => expect(within(models).getAllByRole("button")[0]).toHaveTextContent(/gpt-5\.4-mini.*40$/));
+    expect(within(models).getAllByRole("button")[1]).toHaveTextContent(/2$/);
   });
 
   it("still charts the days before when the period itself had no requests", async () => {
