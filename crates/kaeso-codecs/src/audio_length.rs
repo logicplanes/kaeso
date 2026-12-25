@@ -111,7 +111,7 @@ fn flac(b: &[u8]) -> Option<f64> {
     let packed = u64::from_be_bytes(b.get(18..26)?.try_into().ok()?);
     let rate = (packed >> 44) & 0xF_FFFF;
     let samples = packed & 0xF_FFFF_FFFF;
-    (rate > 0 && samples > 0).then(|| samples as f64 / rate as f64)
+    (rate > 0 && samples > 0).then_some(samples as f64 / rate as f64)
 }
 
 // Ogg (RFC 3533): the codec is named by the first page's packet, and the length is the granule

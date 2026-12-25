@@ -390,10 +390,14 @@ async fn once_it_waits(
     request: impl std::future::Future<Output = common::Resp>,
 ) -> common::Resp {
     tokio::pin!(request);
-    tokio::select! {
-        r = &mut request => panic!("the change did not wait for the owner lock: {:?}", r.body),
-        () = until_a_lock_is_awaited(&app.state.pg) => {}
-    }
+    let early = tokio::select! {
+        r = &mut request => Some(r.body),
+        () = until_a_lock_is_awaited(&app.state.pg) => None,
+    };
+    assert!(
+        early.is_none(),
+        "the change did not wait for the owner lock: {early:?}"
+    );
     held.commit().await.unwrap();
     request.await
 }

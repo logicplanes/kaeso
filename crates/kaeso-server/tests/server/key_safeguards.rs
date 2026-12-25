@@ -270,10 +270,14 @@ async fn once_it_waits(
     request: impl std::future::Future<Output = common::Resp>,
 ) -> common::Resp {
     tokio::pin!(request);
-    tokio::select! {
-        r = &mut request => panic!("the key didn't wait for the change under way: {:?}", r.body),
-        () = until_a_lock_is_awaited(&app.state.pg) => {}
-    }
+    let early = tokio::select! {
+        r = &mut request => Some(r.body),
+        () = until_a_lock_is_awaited(&app.state.pg) => None,
+    };
+    assert!(
+        early.is_none(),
+        "the key didn't wait for the change under way: {early:?}"
+    );
     held.commit().await.unwrap();
     request.await
 }
