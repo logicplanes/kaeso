@@ -1,50 +1,55 @@
-import { lazy, useEffect, useState } from "react";
-import { Outlet, useLocation } from "@tanstack/react-router";
-import { AppFrame, Sidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
+import { lazy, useEffect, useReducer } from "react";
+import { Outlet } from "@tanstack/react-router";
+import { AppFrame, AppSidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
+import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
 import { SsoErrorHost } from "~/auth/sso-error-host";
-import { t } from "~/i18n";
-import { AppSidebar } from "./app-sidebar";
+import { ConsoleSidebar } from "./app-sidebar";
+import type { Area } from "./areas";
 import { CommandPaletteHost } from "./palette";
 import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
-import { Late } from "~/shell/late";
+import { Late, sayPartIsMissing } from "~/shell/late";
 import "./early-keys";
 import { ViewAsHost } from "./view-as-host";
 import { later } from "./use-phone";
 import { WhatsNewHost } from "./whats-new-host";
-import { loadSettingsSidebar, loadedSettingsSidebar } from "./settings-sidebar-load";
+
+// Under this the panel would leave the page less than the 768px it has always had, so it starts hidden.
+const PANEL_FROM = 1080;
 
 const ShellListeners = lazy(() => import("./listeners"));
+const settingsSidebar = lazyModule(() => import("./settings-sidebar"), { base: () => import.meta.url });
 
-if (location.pathname.startsWith("/settings")) void loadSettingsSidebar();
+if (location.pathname.startsWith("/settings")) preload(settingsSidebar);
 
-function SettingsSidebarSlot() {
-  const [loaded, setLoaded] = useState(loadedSettingsSidebar);
+function SettingsPanelSlot({ area }: { area: Area }) {
+  const [, arrived] = useReducer((n: number) => n + 1, 0);
+  const loaded = settingsSidebar.current();
   useEffect(() => {
-    if (!loaded) void loadSettingsSidebar().then(setLoaded);
-  }, [loaded]);
-  return loaded ? <loaded.SettingsSidebar /> : <Sidebar aria-label={t("common.settings", "Settings")} />;
+    // Each area's pages stand in it, so another area asks again.
+    if (!loaded) settingsSidebar.load().then(arrived, sayPartIsMissing);
+  }, [loaded, area]);
+  return loaded ? <loaded.SettingsPanel area={area} /> : <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{undefined}</AppSidebar.Title>;
 }
 
 export function AppShell() {
-  const settings = useLocation({ select: (l) => l.pathname.startsWith("/settings") });
   useEffect(() => {
-    const timer = setTimeout(() => void loadSettingsSidebar(), later());
+    const timer = setTimeout(() => preload(settingsSidebar), later());
     return () => clearTimeout(timer);
   }, []);
   return (
     <TooltipProvider>
       <CreateActionProvider>
-        <Sidebar.Provider storageKey="kaeso:sidebar">
-          <AppFrame sidebar={settings ? <SettingsSidebarSlot /> : <AppSidebar />} wordmark={false}>
+        <AppSidebar.Provider storageKey="kaeso:sidebar" hideBelow={PANEL_FROM}>
+          <AppFrame sidebar={<ConsoleSidebar settings={(area) => <SettingsPanelSlot area={area} />} />} wordmark={false} phoneScreen>
             <ViewAsHost />
             <Outlet />
           </AppFrame>
           <Late>
             <ShellListeners />
           </Late>
-        </Sidebar.Provider>
+        </AppSidebar.Provider>
         <CommandPaletteHost />
         <RecentSignInHost />
         <SsoErrorHost />

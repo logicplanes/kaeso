@@ -3,7 +3,7 @@ import { CatchBoundary } from "@tanstack/react-router";
 import { t } from "~/i18n";
 import { toast } from "./toast";
 
-function sayPartIsMissing(): void {
+export function sayPartIsMissing(): void {
   toast.warning(t("shell.late.title", "Part of the console couldn't load"), {
     id: "late-part",
     description: t("shell.late.description", "Kaeso may have been updated since you opened it."),

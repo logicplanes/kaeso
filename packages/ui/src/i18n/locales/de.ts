@@ -489,6 +489,8 @@ const de: Readonly<Record<string, string>> = {
   "sidebar.loading": "Navigation wird geladen",
   "sidebar.main": "Hauptnavigation",
   "sidebar.resizeOrCollapse": "Breite der Seitenleiste ändern; Eingabetaste klappt sie ein",
+  "sidebar.marked": "{name}: {mark}",
+  "sidebar.rowMenu": "Mehr zu {name}",
   "sidebar.switchOrOpenSettings": "Wechseln oder Einstellungen öffnen",
   "sidebar.switchPlace": "Projekt wechseln",
   "skeleton.loading": "Wird geladen",

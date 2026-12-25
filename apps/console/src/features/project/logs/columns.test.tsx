@@ -330,9 +330,9 @@ describe("logColumns", () => {
         getRowId={(r) => r.id}
       />,
     );
-    const [ok, failed] = screen.getAllByText("Playground").map((e) => e.closest("[class*='@cell-']"));
+    const [ok, failed] = screen.getAllByText("Playground").map((e) => e.closest("[class*=':inline-flex']"));
     expect(ok).toHaveClass("@cell-sm:inline-flex");
-    expect(failed).toHaveClass("@cell-md:inline-flex");
+    expect(failed).toHaveClass("@min-[272px]:inline-flex");
   });
 
   it("shows what a media request made in place of tokens it didn't count", () => {

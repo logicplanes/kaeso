@@ -48,6 +48,8 @@ describe("the rights a preview stands for", () => {
     expect(session.user).toMatchObject({ id: OTHER_USER, name: "Grace Hopper", email: "grace@example.com" });
     expect(session.can_administer_instance).toBe(false);
     expect(session.can_create_orgs).toBe(false);
+    // Whoever previews may be one; the person the console is seen as isn't shown the instance for that.
+    expect(session.user.is_instance_admin).toBe(false);
     expect(session.memberships).toHaveLength(1);
     expect(session.memberships[0]).toMatchObject({ org_id: ORG, rights: ["org.view"], project_rights: ["usage.view"], can_mint_platform_keys: false });
     expect(projectRightsAs(ORG, PROJECT, view)).toEqual({ rights: new Set(["usage.view", "project.view", "logs.view"]), member: true });

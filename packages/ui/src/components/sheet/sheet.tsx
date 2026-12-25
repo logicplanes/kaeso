@@ -134,7 +134,7 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
     >
       {trigger && <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal container={container}>
-        {modal && <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-overlay opacity-50 backdrop-motion" />}
+        {modal && <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-40 bg-overlay opacity-50 backdrop-motion" />}
         <BaseDialog.Popup
           ref={ref}
           data-side={side}

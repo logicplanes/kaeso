@@ -4,7 +4,7 @@ import { ORG, membership, myMembership, signedIn, whoAmI } from "~/test/fixtures
 import { me } from "~/test/fixtures/instance-account";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { on } from "~/test/network";
-import { asPhone } from "~/test/phone";
+import { asPhone, builtMenu } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const PROFILE = "/settings/account/profile";
@@ -69,6 +69,10 @@ describe("the bar of a small window", () => {
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     await bar().findByRole("heading", { level: 1, name: "Projects" });
     expect(screen.queryByRole("navigation", { name: "Console", hidden: true })).not.toBeInTheDocument();
+    // Then it is built once the page rests, out of reach and no dialog.
+    const waiting = await builtMenu();
+    expect(waiting).toHaveAttribute("inert");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
     await user.click(bar().getByRole("button", { name: "Open navigation" }));
     expect(await screen.findByRole("navigation", { name: "Console" })).toBeInTheDocument();
   });

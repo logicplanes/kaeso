@@ -58,8 +58,12 @@ export function createTops() {
 export interface FrameContext {
   openNav: () => void;
   closeNav: () => void;
+  /** Takes back a phone's menu that moves already and isn't open yet. */
+  coming: RefObject<(() => void) | null>;
   /** The button that opened the navigation, which gets the focus back when it closes. */
   toggle: RefObject<HTMLButtonElement | null>;
+  /** Builds a phone's menu before the finger that opens it has lifted. */
+  prepareNav: () => void;
   navOpen: boolean;
   embedded: boolean;
   sheetReady: RefObject<boolean>;
@@ -71,7 +75,9 @@ export interface FrameContext {
 export const FrameCtx = createContext<FrameContext>({
   openNav: () => undefined,
   closeNav: () => undefined,
+  coming: { current: null },
   toggle: { current: null },
+  prepareNav: () => undefined,
   navOpen: false,
   embedded: false,
   sheetReady: { current: false },

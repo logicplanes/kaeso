@@ -153,6 +153,8 @@ export interface OlderMacApp {
   /** What "Hide Sidebar" and "Show Sidebar" press. */
   toggleSidebar: () => void;
   /** What the window hears; `collapsed` names the menu's entry and the button. */
+  /** Whether something is open that a quiet update would interrupt; those apps wait until nothing is. */
+  busyCheck: () => boolean;
   sendFrame: () => { present: boolean; collapsed: boolean; width: number; content: [number, number] | null };
 }
 
@@ -187,5 +189,14 @@ const sendFrame = () => {
   const content = width && !collapsed ? edges(column.querySelector("[data-sidebar-root] > :first-child")) : null;
   return { present, collapsed, width, content };
 };
-return { toggleSidebar, sendFrame };
+const busyCheck = () => {
+  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return true;
+  const field = document.activeElement;
+  if (!field) return false;
+  if (field.isContentEditable) return (field.textContent || "").trim() !== "";
+  if (field instanceof HTMLTextAreaElement) return field.value !== "";
+  const notText = ["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"];
+  return field instanceof HTMLInputElement && !notText.includes(field.type) && field.value !== "";
+};
+return { toggleSidebar, sendFrame, busyCheck };
 `) as () => OlderMacApp;

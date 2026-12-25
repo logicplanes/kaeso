@@ -8,7 +8,7 @@ Eine Organisation umfasst Mitglieder, Anbieter-Schlüssel und Projekte. Ein Proj
 
 ## Organisation erstellen
 
-Öffnen Sie in einer Organisation das Menü oben in der Seitenleiste (auf einem Smartphone öffnet die Schaltfläche oben links sie) und wählen Sie **Organisation erstellen**. Sie werden Inhaber der neuen Organisation, und sie beginnt ohne Projekte. Wer Organisationen erstellen darf, legt die Installation fest ([Instanzeinstellungen](instance-administration.md#installationseinstellungen-ändern)).
+Öffnen Sie in einer Organisation das Menü oben in der Seitenleiste (auf einem Smartphone: den Namen der Organisation oder des Projekts oben im Menü) und wählen Sie **Organisation erstellen**. Sie werden Inhaber der neuen Organisation, und sie beginnt ohne Projekte. Wer Organisationen erstellen darf, legt die Installation fest ([Instanzeinstellungen](instance-administration.md#installationseinstellungen-ändern)).
 
 Dasselbe Menü listet Ihre Organisationen und wechselt zwischen ihnen. Wer Kaeso oder eine andere Organisation öffnet, sieht die **Übersicht** der Organisation; ein Projekt öffnen Sie dort oder in der Seitenleiste.
 
@@ -18,7 +18,7 @@ Die **Übersicht** und die **Analysen** der Organisation und jedes Projekts zeig
 
 ## Organisationseinstellungen ändern
 
-Öffnen Sie in einer Organisation die **Organisationseinstellungen** im Menü oben in der Seitenleiste. Dort finden Sie diese Seiten:
+Öffnen Sie in der Seitenleiste die **Organisationseinstellungen**. Dort finden Sie diese Seiten:
 
 | Seite | Inhalt |
 | --- | --- |

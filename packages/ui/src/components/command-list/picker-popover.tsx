@@ -63,7 +63,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
       <BaseDialog.Root {...state}>
         <BaseDialog.Trigger render={trigger} />
         <BaseDialog.Portal container={container}>
-          <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay opacity-50 backdrop-motion" />
+          <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-50 bg-overlay opacity-50 backdrop-motion" />
           <BaseDialog.Popup
             ref={refs}
             data-phone-layer=""

@@ -1,4 +1,4 @@
-import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_PAGES } from "./pages";
+import { ORG_AREA_PAGES, PROJECT_PAGES } from "./pages";
 import { ABOUT_PAGES, ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES } from "./settings-pages";
 
 interface NavigationPage {
@@ -12,7 +12,7 @@ function navigationPage(pathname: string): NavigationPage | undefined {
   const [area, id, section, inside, page] = pathname.split("/").filter(Boolean);
   if (area === "orgs" && id) {
     if (section === "projects" && inside) return pageOf(PROJECT_PAGES, page ?? "");
-    return pageOf([...ORG_AREA_PAGES, ...ORG_ADMINISTRATION_PAGES], section ?? "");
+    return pageOf(ORG_AREA_PAGES, section ?? "");
   }
   if (area !== "settings") return undefined;
   if (id === "account") return pageOf(ACCOUNT_PAGES, section ?? "profile");
