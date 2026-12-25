@@ -1,42 +1,27 @@
 import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  CellInset,
-  DataTable,
-  Dashboard,
-  DashboardCell,
-  Delta,
-  Empty,
-  RankList,
-  Text,
-  col,
-  wholeShares,
-  type Change,
-  type RankItem,
-} from "@logicplanes/kaeso-ui";
+import { CellInset, Dashboard, DashboardCell, RankList, Text, wholeShares, type Change, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
 import { previousPeriod, shiftDay, utcDay } from "~/format/period";
-import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { NameOnItsWay } from "~/kaeso/by-id";
 import { totalTokens } from "~/kaeso/tokens";
-import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
-import { cacheHit, type Dimension, formatRate, formatShare, type MetricId } from "./metrics";
+import { type Dimension, formatRate, type MetricId } from "./metrics";
 import { BESIDE, logsRange, RankModel, useOnce, useRoom } from "./parts";
 import { useRowChanges } from "./row-changes";
+import { TWO_LINES } from "~/kaeso/two-lines";
+import { UsageTable } from "~/kaeso/usage-rows";
 import { keyLogFilter } from "~/features/project/sources/names";
 
-const VALUE_MAX = 168;
 // How long the request log keeps a request unless told otherwise: older days have nothing to open.
 const LOG_DAYS = 90;
-const fit = (header: string, values: string[], min: number) => columnWidth(header, values, { min, max: VALUE_MAX });
 
 interface Entity {
   key: string;
@@ -44,9 +29,7 @@ interface Entity {
   errors: number;
   tokens: number;
   cost: number;
-  cache: number | null;
   row: UsageRow;
-  known: boolean;
   /** Its requests on whole days more, or less, than on the days before; undefined until that is known. */
   delta: number | undefined;
   change: Change | string | undefined;
@@ -147,15 +130,11 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       errors: r.errors,
       tokens: totalTokens(r),
       cost: Number(r.converted_cost ?? 0),
-      cache: cacheHit([r]),
       row: r,
-      known: !costUnknown(r),
       delta: changes.ready ? changes.whole(r).requests - changes.was(r.key) : undefined,
       change: changes.of("requests", r),
     }))
     .sort((a, b) => figure(b) - figure(a) || b.requests - a.requests);
-  const requests = entities.reduce((a, e) => a + e.requests, 0);
-  const total = requests || 1;
   const unpriced = entities.reduce((a, e) => a + e.row.unpriced, 0);
   const unpricedNote = unpriced
     ? t(
@@ -165,7 +144,8 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       )
     : undefined;
 
-  const label = (row: UsageRow) => {
+  // A ranking has one line for a name; the table wraps it on a phone rather than cut it.
+  const label = (row: UsageRow, wrap = false) => {
     const { name, waits } = nameOf(row);
     if (waits) return <NameOnItsWay />;
     if (dim === "model") {
@@ -175,6 +155,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       return (
         <RankModel
           className="min-w-0"
+          wrap={wrap}
           provider={provider}
           providerName={o.providers.name(provider)}
           model={model}
@@ -188,11 +169,11 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       return (
         <span className="flex min-w-0 items-center gap-8">
           <ProjectPicture org={o.org} project={p ?? { id: row.key, name }} />
-          <span className="min-w-0 truncate">{name}</span>
+          <span className={wrap ? TWO_LINES : "min-w-0 truncate"}>{name}</span>
         </span>
       );
     }
-    return <span className="min-w-0 truncate">{name}</span>;
+    return <span className={wrap ? TWO_LINES : "min-w-0 truncate"}>{name}</span>;
   };
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   // No log holds an organization's projects. The request log names a service account `sa:<id>` where usage says `service_account:<id>`,
@@ -203,12 +184,9 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       dim === "model" ? { model: model.join("/"), provider } : dim === "member" ? { member: key.replace(/^service_account:/, "sa:") } : keyLogFilter(key);
     return `${new URLSearchParams(params).toString()}&${logsRange(days)}`;
   };
-  const open =
-    dim === "project"
-      ? (key: string) => void navigate({ href: projectPath(o.org, key) })
-      : logs
-        ? (key: string) => void navigate({ href: `${logs}?${filter(key)}` })
-        : undefined;
+  const hrefOf =
+    dim === "project" ? ({ key }: { key: string }) => projectPath(o.org, key) : logs ? ({ key }: { key: string }) => `${logs}?${filter(key)}` : undefined;
+  const open = hrefOf && ((key: string) => void navigate({ href: hrefOf({ key }) }));
   const openFailed = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key)}&failed=true` }) : open;
 
   // What had requests before and has none now has no row in this period, though nothing changed more. Until this period's
@@ -262,127 +240,6 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const room = useRoom(!counted, entities.length, movers.length);
   const known = useOnce(counted);
   const cellProps = { rows: room, busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
-
-  const heads = {
-    requests: t("common.requests", "Requests"),
-    change: t("kaeso.analytics.change", "Change"),
-    share: t("kaeso.analytics.share", "Share"),
-    rate: t("kaeso.overview.errorRate", "Error rate"),
-    tokens: t("common.tokens", "Tokens"),
-    per: t("kaeso.analytics.avgTokens", "Avg tokens"),
-    cache: t("kaeso.overview.cacheHit", "Cache hit"),
-    cost: t("common.cost", "Cost"),
-    unit: t("kaeso.analytics.avgCost", "Avg cost"),
-  };
-  const requestShares = wholeShares(entities.map((e) => e.requests));
-  const shareOf = new Map(entities.map((e, i) => [e.key, requestShares[i]]));
-  const columns = [
-    col.custom(
-      { id: "name", header: dimensionTitle(dim), size: 220, minWidth: phone ? PHONE_NAME_MIN_WIDTH : 140, priority: 1, grow: true },
-      (e: Entity) => nameOf(e.row).name,
-      (_v, e) => label(e.row),
-    ),
-    col.number(
-      {
-        id: "requests",
-        header: heads.requests,
-        size: fit(heads.requests, [widest.count(), ...entities.map((e) => formatNumber(e.requests))], 96),
-        priority: 1,
-      },
-      (e: Entity) => e.requests,
-    ),
-    ...(o.compare
-      ? [
-          col.custom(
-            { id: "change", header: heads.change, size: fit(heads.change, [], 96), priority: 2 },
-            (e: Entity) => (typeof e.change === "object" ? e.change.value : Number.NEGATIVE_INFINITY),
-            (_v, e) =>
-              typeof e.change === "object" ? (
-                <Delta {...e.change} />
-              ) : (
-                <Text variant="small" tone="tertiary">
-                  {e.change ?? "—"}
-                </Text>
-              ),
-            { align: "end" },
-          ),
-        ]
-      : []),
-    col.custom(
-      { id: "share", header: heads.share, size: fit(heads.share, [], 84), priority: 3 },
-      (e: Entity) => e.requests / total,
-      (_v, e) => shareOf.get(e.key),
-      {
-        align: "end",
-      },
-    ),
-    col.custom(
-      {
-        id: "rate",
-        header: heads.rate,
-        size: fit(heads.rate, [], 104),
-        priority: 2,
-        tone: (e: Entity) => (e.requests && e.errors / e.requests >= 0.05 ? "danger" : undefined),
-      },
-      (e: Entity) => (e.requests ? e.errors / e.requests : -1),
-      (v: number) => (v < 0 ? "—" : formatRate(v)),
-      { align: "end" },
-    ),
-    col.tokens(
-      {
-        id: "tokens",
-        header: heads.tokens,
-        size: fit(heads.tokens, [widest.tokens(), ...entities.map((e) => formatTokens(e.tokens))], 96),
-        priority: 3,
-      },
-      (e: Entity) => e.tokens,
-    ),
-    col.custom(
-      {
-        id: "per",
-        header: heads.per,
-        size: fit(heads.per, [widest.tokens(), ...entities.map((e) => formatTokens(e.requests ? Math.round(e.tokens / e.requests) : 0))], 112),
-        priority: 4,
-      },
-      (e: Entity) => (e.requests ? e.tokens / e.requests : 0),
-      (v: number) => formatTokens(Math.round(v)),
-      { align: "end" },
-    ),
-    col.custom(
-      { id: "cache", header: heads.cache, size: fit(heads.cache, [], 104), priority: 4 },
-      (e: Entity) => e.cache ?? -1,
-      (v: number) => (v < 0 ? "—" : formatShare(v)),
-      { align: "end" },
-    ),
-    ...(o.showCost
-      ? [
-          col.custom(
-            {
-              id: "cost",
-              header: heads.cost,
-              size: fit(heads.cost, [widest.money(o.money), ...entities.map((e) => o.money.period(e.row.converted_cost))], costWidth(96, phone)),
-              priority: 1,
-            },
-            (e: Entity) => (e.known ? e.cost : -1),
-            (_v: number, e: Entity) => <UsageCost row={e.row} money={o.money} />,
-            { align: "end" },
-          ),
-          col.custom(
-            { id: "unit", header: heads.unit, size: fit(heads.unit, [], 112), priority: 5 },
-            (e: Entity) => (e.known && e.requests > e.row.unpriced ? e.cost / (e.requests - e.row.unpriced) : -1),
-            (v: number) => (v < 0 ? <Text tone="secondary">{t("kaeso.usage.costUnknown", "Unknown")}</Text> : o.money.tile(v.toFixed(8))),
-            { align: "end" },
-          ),
-        ]
-      : []),
-    // Media is there from the first frame, a dash for rows without any, rather than arriving with the first row that has some;
-    // it's the first to give way when the table is short of room, so it never hides a metric.
-    col.custom(
-      { id: "media", header: t("kaeso.usage.media.header", "Media"), size: 180, minWidth: 120, priority: 6 },
-      (e: Entity) => mediaSummary(e.row.media),
-      (v: string) => (v ? <Text truncate>{v}</Text> : <Text tone="secondary">—</Text>),
-    ),
-  ];
 
   const cards = (className?: string): Record<(typeof CARDS)[number], ReactElement> => ({
     requests: (
@@ -462,19 +319,24 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
         )}
       </Dashboard>
       {known && (
-        <div className="mt-48">
-          <DataTable
-            aria-label={t("kaeso.analytics.tableLabel", "{dimension} in the period", { dimension: dimensionTitle(dim) })}
-            data={entities}
-            columns={columns}
-            getRowId={(e) => e.key}
-            loading={loading}
-            error={now.isError}
-            onRetry={() => void now.refetch()}
-            {...(open ? { onRowClick: (e: Entity) => open(e.key) } : {})}
-            empty={<Empty size="compact" title={t("project.overview.noRequests", "No requests in this period")} />}
-          />
-        </div>
+        <UsageTable
+          aria-label={t("kaeso.analytics.tableLabel", "{dimension} in the period", { dimension: dimensionTitle(dim) })}
+          heading={dimensionTitle(dim)}
+          rows={entities.map((e) => e.row)}
+          name={(r) => label(r, phone)}
+          nameText={(r) => nameOf(r).name}
+          loadNames={(all) => o.loadNames(dim, all)}
+          changes={o.compare ? changes : undefined}
+          showCost={o.showCost}
+          money={o.money}
+          metric={metric}
+          href={hrefOf}
+          file={`usage-${dim}-${o.from}-${o.to}.csv`}
+          cacheFirst={!!o.project}
+          loading={loading}
+          failed={now.isError}
+          onRetry={() => void now.refetch()}
+        />
       )}
     </div>
   );

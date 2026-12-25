@@ -1,8 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Badge, Button, DataTable, Empty, Link, ModelLabel, ProviderBadge, Section, Text, col, icons, type SortingState } from "@logicplanes/kaeso-ui";
-import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
+import { Avatar, Badge, Link, ModelLabel, ProviderBadge, Text } from "@logicplanes/kaeso-ui";
 import type { ProjectView, UsageRow } from "~/api/generated/types";
 import { orgMemberByIdQuery } from "~/api/queries/by-id";
 import { orgUsageQuery } from "~/api/queries/usage";
@@ -11,14 +9,13 @@ import { useOrgRights, useSession } from "~/auth/session";
 import { useOrgServiceAccounts } from "~/features/org/party";
 import { NameOnItsWay, useById } from "~/kaeso/by-id";
 import { useProviders } from "~/kaeso/providers";
-import { totalTokens } from "~/kaeso/tokens";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
-import { costWidth, PHONE_NAME_MIN_WIDTH, UsageCost, widest } from "~/kaeso/media-usage";
-import { costColumns, saveCsv, sortUsage, sortsUsage, usageCsv, usagePriority, nameLines } from "~/kaeso/usage-table";
+import { nameLines, sortUsage } from "~/kaeso/usage-table";
+import { UsageTable } from "~/kaeso/usage-rows";
+import { useRowChanges } from "~/kaeso/overview/row-changes";
 import { TWO_LINES } from "~/kaeso/two-lines";
 import { useOrgMoney } from "~/kaeso/org-money";
-import { columnWidth } from "~/format/text-width";
 import { GroupBy } from "~/kaeso/group-by";
 import { BreakdownLead, breakdownMetrics } from "~/kaeso/overview/breakdown-lead";
 import type { Overview } from "~/kaeso/overview/data";
@@ -42,14 +39,6 @@ const heading = (by: OrgBreakdown) =>
       : by === "billed_to"
         ? t("orgHome.billedTo", "Billed to")
         : t("orgHome.member", "Member");
-
-const NOTABLE_ERROR_RATE = 0.05;
-const LABEL_WIDTH = 200;
-const LABEL_MIN_WIDTH = 120;
-const REQUESTS_WIDTH = 104;
-const ERRORS_WIDTH = 112;
-const NUMBER_WIDTH = 88;
-const VALUE_MAX = 168;
 
 export function OrgUsageBreakdown({
   o,
@@ -76,7 +65,6 @@ export function OrgUsageBreakdown({
   ready?: boolean | undefined;
 }) {
   const session = useSession();
-  const navigate = useNavigate();
   const phone = usePhone();
   const rights = useOrgRights(org);
   const providers = useProviders(org);
@@ -90,11 +78,10 @@ export function OrgUsageBreakdown({
   const keys = useQuery({ ...orgCredentialsQuery(org), enabled: by === "billed_to" && rights.has("provider_credentials.view") });
   const paidBy = (id: string) => keys.data?.find((k) => k.id === id);
   const loading = usage.isPending || (by === "project" && !projects) || (by === "billed_to" && keys.isLoading);
-  const [sorting, setSorting] = useState<SortingState>([]);
   const [picked, setMetric] = useState<MetricId>(initial ?? "requests");
   const metric = breakdownMetrics(o).includes(picked) ? picked : "requests";
   const ranked = loading ? [] : [...(usage.data ?? [])].sort((a, b) => b.requests - a.requests || a.key.localeCompare(b.key));
-  const rows = sortUsage(sortUsage(ranked, [{ id: metric, desc: true }]), sorting);
+  const rows = sortUsage(ranked, [{ id: metric, desc: true }]);
   // A row as text, for the ranking and, once every name is in, for the download.
   const labelText = (r: UsageRow, find = { member: members.find, account: accounts.find }): string => {
     if (by === "project") return projects?.find((x) => x.id === r.key)?.name ?? r.key;
@@ -209,93 +196,11 @@ export function OrgUsageBreakdown({
   };
   const projectHref = (r: UsageRow) => (projects?.some((p) => p.id === r.key) ? projectPath(org, r.key) : undefined);
 
-  const columns = [
-    col.custom(
-      { id: "key", header: heading(by), size: LABEL_WIDTH, minWidth: phone ? PHONE_NAME_MIN_WIDTH : LABEL_MIN_WIDTH, priority: 1, grow: true },
-      (r: UsageRow) => r.key,
-      (_v, r) => label(r),
-    ),
-    col.custom(
-      {
-        id: "requests",
-        header: t("common.requests", "Requests"),
-        size: fit(t("common.requests", "Requests"), [widest.count(), ...rows.map((r) => formatNumber(r.requests))], phone ? NUMBER_WIDTH : REQUESTS_WIDTH),
-        priority: usagePriority("requests", metric, phone),
-      },
-      (r: UsageRow) => r.requests,
-      (v: number) => <Text tabular>{formatNumber(v)}</Text>,
-      { align: "end" },
-    ),
-    col.custom(
-      {
-        id: "errors",
-        header: t("orgHome.errors", "Errors"),
-        size: phone
-          ? fit(
-              t("orgHome.errors", "Errors"),
-              rows.map((r) => formatNumber(r.errors)),
-              NUMBER_WIDTH,
-            )
-          : fit(t("orgHome.errors", "Errors"), [errorsText(WIDEST_ERRORS), ...rows.map(errorsText)], ERRORS_WIDTH),
-        priority: usagePriority("errors", metric, phone),
-        tone: (r: UsageRow) => (notable(r) ? "danger" : undefined),
-      },
-      (r: UsageRow) => r.errors,
-      // A phone has room for the count alone; with the rate beside it the column would be the first to go.
-      (_v, r) =>
-        phone ? (
-          <Text tone="inherit" tabular>
-            {formatNumber(r.errors)}
-          </Text>
-        ) : (
-          <Errors errors={r.errors} requests={r.requests} />
-        ),
-      { align: "end" },
-    ),
-    col.custom(
-      {
-        id: "tokens",
-        header: t("common.tokens", "Tokens"),
-        size: fit(t("common.tokens", "Tokens"), [widest.tokens(), ...rows.map((r) => formatTokens(totalTokens(r)))], NUMBER_WIDTH),
-        priority: usagePriority("tokens", metric, phone),
-      },
-      (r: UsageRow) => totalTokens(r),
-      (v: number) => <Text tabular>{formatTokens(v)}</Text>,
-      { align: "end" },
-    ),
-    ...(showCost
-      ? [
-          col.custom(
-            {
-              id: "cost",
-              header: t("common.cost", "Cost"),
-              size: fit(t("common.cost", "Cost"), [widest.money(money), ...rows.map((r) => money.period(r.converted_cost))], costWidth(NUMBER_WIDTH, phone)),
-              priority: 1,
-            },
-            (r: UsageRow) => r.converted_cost ?? "",
-            (_v: string, r: UsageRow) => <UsageCost row={r} money={money} />,
-            { align: "end" },
-          ),
-        ]
-      : []),
-  ].map((c) => ({ ...c, enableSorting: sortsUsage(String(c.id)), enableResizing: false }));
-  const download = async () => {
-    const ids = (kind: string) => rows.flatMap((r) => (by === "member" && r.key.startsWith(`${kind}:`) ? [r.key.slice(kind.length + 1)] : []));
+  const changes = useRowChanges(o.comparison, by);
+  const loadNames = async (all: UsageRow[]) => {
+    const ids = (kind: string) => all.flatMap((r) => (by === "member" && r.key.startsWith(`${kind}:`) ? [r.key.slice(kind.length + 1)] : []));
     const [member, account] = await Promise.all([members.load(ids("user")), accounts.load(ids("service_account"))]);
-    saveCsv(
-      `usage-${by}-${from}-${to}.csv`,
-      usageCsv(
-        [
-          { header: heading(by), value: (r) => labelText(r, { member, account }) },
-          { header: t("orgHome.id", "Id"), value: (r) => r.key },
-          { header: t("common.requests", "Requests"), value: (r) => r.requests },
-          { header: t("orgHome.errors", "Errors"), value: (r) => r.errors },
-          { header: t("common.tokens", "Tokens"), value: (r) => totalTokens(r) },
-          ...(showCost ? costColumns(money) : []),
-        ],
-        rows,
-      ),
-    );
+    return (r: UsageRow) => labelText(r, { member, account });
   };
 
   return (
@@ -307,11 +212,7 @@ export function OrgUsageBreakdown({
         o={o}
         by={by}
         metric={metric}
-        onMetric={(next) => {
-          setMetric(next);
-          // A phone's table swaps its count for the chosen one: it can't stay sorted by a column that left.
-          if (phone) setSorting([]);
-        }}
+        onMetric={setMetric}
         rows={{
           data: ranked,
           label: rankLabel,
@@ -321,69 +222,25 @@ export function OrgUsageBreakdown({
           onRetry: () => void usage.refetch(),
         }}
       />
-      <Section
-        title={t("orgHome.breakdown", "Breakdown")}
-        description={
-          showCost
-            ? t("orgHome.breakdownHintCost", "Requests, errors, tokens and cost in the period")
-            : t("orgHome.breakdownHint", "Requests, errors and tokens in the period")
-        }
-        actions={
-          <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={rows.length === 0} onClick={() => void download()}>
-            {t("orgHome.downloadCsv", "Download CSV")}
-          </Button>
-        }
-      >
-        <DataTable
-          aria-label={t("orgHome.usageBreakdown", "Usage breakdown")}
-          data={rows}
-          columns={columns}
-          getRowId={(r) => r.key}
-          sorting={sorting}
-          onSortingChange={setSorting}
-          manualSorting
-          // The whole row opens the project, so a phone gets a row-high target instead of the name's line.
-          {...(by === "project"
-            ? {
-                onRowClick: (r: UsageRow) => {
-                  const href = projectHref(r);
-                  if (href) void navigate({ href });
-                },
-              }
-            : {})}
-          loading={loading}
-          error={usage.isError}
-          onRetry={() => void usage.refetch()}
-          empty={<Empty size="compact" title={t("orgHome.noRequests", "No requests in this period")} />}
-        />
-      </Section>
+      <UsageTable
+        aria-label={t("orgHome.usageBreakdown", "Usage breakdown")}
+        heading={heading(by)}
+        rows={rows}
+        name={label}
+        nameText={labelText}
+        loadNames={loadNames}
+        changes={o.compare ? changes : undefined}
+        showCost={showCost}
+        money={money}
+        metric={metric}
+        // The whole row opens the project, so a phone gets a row-high target instead of the name's line.
+        href={by === "project" ? projectHref : undefined}
+        file={`usage-${by}-${from}-${to}.csv`}
+        loading={loading}
+        failed={usage.isError}
+        onRetry={() => void usage.refetch()}
+      />
     </>
-  );
-}
-
-const errorRate = (r: Pick<UsageRow, "errors" | "requests">) => {
-  const rate = r.requests ? r.errors / r.requests : 0;
-  return formatNumber(rate, rate === 1 ? { style: "percent" } : { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-};
-// The errors cell as text, to size its column: the rate and the count beside it.
-const errorsText = (r: Pick<UsageRow, "errors" | "requests">) => (r.errors === 0 ? "0" : `${errorRate(r)} ${formatNumber(r.errors)}`);
-// The widest errors cell the column is sized for, whatever rows are in view.
-const WIDEST_ERRORS = { errors: 9_999, requests: 99_999 };
-const fit = (header: string, values: string[], min: number) => columnWidth(header, values, { min, max: VALUE_MAX });
-
-const notable = (r: UsageRow) => r.errors > 0 && r.requests > 0 && r.errors / r.requests >= NOTABLE_ERROR_RATE;
-
-function Errors({ errors, requests }: { errors: number; requests: number }) {
-  if (errors === 0) return <Text tone="tertiary">0</Text>;
-  return (
-    <span className="inline-flex items-baseline gap-6">
-      <Text variant="small" tone="tertiary" tabular>
-        {errorRate({ errors, requests })}
-      </Text>
-      <Text tone="inherit" tabular>
-        {formatNumber(errors)}
-      </Text>
-    </span>
   );
 }
 

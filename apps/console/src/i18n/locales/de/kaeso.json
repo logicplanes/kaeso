@@ -700,5 +700,8 @@
   "kaeso.createKey.platform": "Plattform-API",
   "kaeso.createKey.someModels": "{count, plural, one {# Modell} other {# Modelle}}",
   "kaeso.createKey.someLimits": "{count, plural, one {# Limit} other {# Limits}}",
-  "kaeso.createKey.notNarrowed": "Alle, ohne Limit"
+  "kaeso.createKey.notNarrowed": "Alle, ohne Limit",
+  "kaeso.usage.failed": "Fehler",
+  "kaeso.usage.rows": "{count, plural, one {# Zeile} other {# Zeilen}}",
+  "kaeso.usage.csvAll": "Alle Zeilen mit allen Spalten, auch denen, für die hier kein Platz ist"
 }
