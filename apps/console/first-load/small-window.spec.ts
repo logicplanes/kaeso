@@ -356,6 +356,35 @@ test("rows keep their height when their figures arrive after them", async ({ bro
   }
 });
 
+test("a provider key's name of 16 letters stands whole in a window 1280px wide, beside when the key was last used, in every language", async ({
+  browser,
+  answers,
+}) => {
+  const name = "Production key 1";
+  for (const [locale, used, standard] of [
+    ["en", "Last used", "Default"],
+    ["de", "Zuletzt verwendet", "Standard"],
+    ["zh-CN", "上次使用", "默认"],
+  ] as const) {
+    const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1280, height: 800 } });
+    const tab = await context.newPage();
+    await tab.addInitScript({ content: `localStorage.setItem("kaeso:locale", "${locale}")` });
+    await served(tab, answers);
+    const at = "2026-10-01T12:00:00Z";
+    const key = { id: "cred_1", name, provider: "gemini-enterprise", is_default: true, key_id: "mk_1", last4: "9f3c", auth_method: "api_key", projects: [] };
+    await tab.route(/\/credentials(\?|$)/, (route) =>
+      route.fulfill({ json: { data: [{ ...key, created_at: at, updated_at: at, last_used_at: at, created_by: { kind: "user", id: "user_ada" } }] } }),
+    );
+    await tab.goto(`${ORIGIN}${org}/providers`);
+    await expect(tab.getByRole("columnheader", { name: used })).toBeVisible();
+    const text = tab.getByText(name, { exact: true });
+    await expect(text).toBeVisible();
+    expect(await number(text, "scrollWidth"), locale).toBeLessThanOrEqual(await number(text, "clientWidth"));
+    await expect(tab.getByRole("row", { name })).toContainText(standard);
+    await context.close();
+  }
+});
+
 test("a dialog of pages keeps one height on a phone while its rows change", async ({ browser, answers }) => {
   const tab = await open(browser, answers, `${project}/models`, PHONE);
   await tab

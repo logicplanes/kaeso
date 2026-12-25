@@ -170,6 +170,10 @@ describe("organization providers", () => {
       for (const language of ["en", "de", "zh-CN"] as const) {
         const { unmount } = await renderApp(PATH, { locale: language });
         const heads = async () => (await screen.findAllByRole("columnheader")).map((h) => h.textContent);
+        // Nothing but the key's last characters stands beside its name; that it is the default stands with its projects.
+        const name = screen.getByText(production.name);
+        expect(name.parentElement).toHaveTextContent(new RegExp(`^${production.name}…\\w{4}$`));
+        expect((name.closest("[role=row]") as HTMLElement).textContent).toMatch(/Default|Standard|默认/);
         // A long name breaks into two lines instead of being cut.
         for (const name of await screen.findAllByText("OpenAI", { selector: ".line-clamp-2" })) expect(name).toHaveClass("whitespace-normal");
         const used = { en: "Last used", de: "Zuletzt verwendet", "zh-CN": "上次使用" }[language];

@@ -382,9 +382,8 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         },
         (r: Row) => r,
         (r: Row) => {
-          const defaultBelow = r.key.is_default && hidden.includes("projects");
           const under = [
-            defaultBelow ? { id: "default", label: null, value: t("orgHome.default", "Default") } : null,
+            r.key.is_default && hidden.includes("projects") ? { id: "default", label: null, value: t("orgHome.default", "Default") } : null,
             ...accountParts(r.key),
             hidden.includes("projects") ? { id: "projects", label: t("common.projects", "Projects"), value: assignment(r.key) } : null,
             costs && hidden.includes("cost") && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
@@ -411,7 +410,6 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                     <Badge tone="warning">{t("orgHome.noApiAccess", "No API access")}</Badge>
                   </Tooltip>
                 )}
-                {r.key.is_default && !defaultBelow && <Badge>{t("orgHome.default", "Default")}</Badge>}
               </span>
               {under.length > 0 &&
                 withProjectNames(
@@ -428,13 +426,22 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
       col.custom(
         { id: "projects", header: t("common.projects", "Projects"), size: 184, priority: 2 },
         (r: Row) => r.key,
-        (k: CredentialView) =>
-          withProjectNames(
-            k,
-            <Text variant="small" tone={k.projects.length > 0 || k.is_default ? "secondary" : "tertiary"} truncate>
-              {assignment(k)}
-            </Text>,
-          ),
+        // The default stands with what it means, every unassigned project, and leaves the key's line to its name.
+        (k: CredentialView) => (
+          <span className="flex min-w-0 flex-col">
+            {withProjectNames(
+              k,
+              <Text variant="small" tone={k.projects.length > 0 || k.is_default ? "secondary" : "tertiary"} truncate>
+                {assignment(k)}
+              </Text>,
+            )}
+            {k.is_default && (
+              <Text variant="small" tone="tertiary">
+                {t("orgHome.default", "Default")}
+              </Text>
+            )}
+          </span>
+        ),
       ),
       ...(costs
         ? [
