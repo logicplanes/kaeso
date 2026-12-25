@@ -8,7 +8,8 @@ const CONSOLE = process.env.KAESO_CONSOLE_URL ?? "http://localhost:3000";
 // The console writes its own address into the commands it shows, so the browser opens it under the pages' example address.
 const ORIGIN = "https://kaeso.example.com";
 const CONTENT = join(dirname(fileURLToPath(import.meta.url)), "../content");
-const VIEWPORT = { width: 1040, height: 680 };
+// Under 1080px the sidebar's panel starts hidden, and a picture would show the narrow rail alone.
+const VIEWPORT = { width: 1088, height: 712 };
 const SCALE = 2;
 const QUALITY = 0.86;
 const THEMES = ["light", "dark"] as const;
