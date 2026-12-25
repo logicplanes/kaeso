@@ -329,7 +329,7 @@ export default defineConfig({
             // Small helpers of Base UI that every signed-in page loads: a file of its own costs each about 0.1 kB, more than some hold.
             {
               name: "controls",
-              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](use-phone|keyboard|move-focus)-[\w-]+|icons[\\/](menu|chevron-down))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled)|react[\\/](internals[\\/](serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
+              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](use-phone|keyboard|move-focus)-[\w-]+|icons[\\/](menu|chevron-down|home|more|switcher))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
               includeDependenciesRecursively: false,
             },
             // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.

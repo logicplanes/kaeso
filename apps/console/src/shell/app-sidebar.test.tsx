@@ -697,6 +697,28 @@ describe("the project's name", () => {
     expect(asked).toBeGreaterThan(0);
   });
 
+  it("asks for the other project beside the rights in it, since its page waits for both", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" }));
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/projects/:project/my-rights", async () => {
+      await held;
+      return myRights(ALL_PROJECT_RIGHTS, OTHER_PROJECT);
+    });
+    const asked = () => requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}`).length;
+    const before = asked();
+    await user.type(await screen.findByRole("combobox", { name: "Search projects" }), "supp{Enter}");
+    await waitFor(() => expect(asked()).toBe(before + 1));
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    answer();
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
+    expect(asked()).toBe(before + 1);
+  });
+
   it("stays where the person went while the other project's rights were on their way", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/limits", page([]));

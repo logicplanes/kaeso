@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { AppSidebar, AppSidebarSectionAction, Avatar, Menu, Text, icons, type IconData } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
-import { orgProjectsQuery } from "~/api/queries/projects";
+import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { toastApiError } from "~/api/toast-error";
 import type { LegalLinksView } from "~/api/generated/types";
 import { loadedProjectRights, useProjectRights } from "~/auth/rights";
@@ -351,6 +351,8 @@ export function useSwitchProject(org: string, project: string): (next: string) =
     const mine = ++choice.current;
     const from = window.location.href;
     const right = PROJECT_PAGES.find((p) => p.path === href.split(/[/?]/)[5])?.right;
+    // The page's gate waits for both; asked for together, the page comes one answer sooner.
+    void client.prefetchQuery(projectQuery(org, next));
     const rights = await client.ensureQueryData(projectRightsQuery(session, org, next)).then(
       (a) => a.rights,
       () => undefined,
