@@ -93,18 +93,21 @@ export interface ShownOnce {
  * and while the secret is `shown`, going to another page asks too.
  */
 export function useShownOnce(shown: boolean, onDone: () => void, question: { title: string; description: string }): ShownOnce {
-  const [copied, setCopied] = useState(false);
+  // Not a state: the button says "copied" a render before a state would arrive here, and Escape can come in between.
+  const copied = useRef(false);
   const [asking, setAsking] = useState(false);
   const closing = useRef(false);
-  const held = shown && !copied;
-  const blocker = useBlocker({ shouldBlockFn: () => held && !closing.current, enableBeforeUnload: () => held, withResolver: true });
+  const held = () => shown && !copied.current;
+  const blocker = useBlocker({ shouldBlockFn: () => held() && !closing.current, enableBeforeUnload: held, withResolver: true });
   const close = () => {
     closing.current = true;
     onDone();
   };
   return {
-    onCopied: () => setCopied(true),
-    done: () => (copied ? close() : setAsking(true)),
+    onCopied: () => {
+      copied.current = true;
+    },
+    done: () => (copied.current ? close() : setAsking(true)),
     confirm: (
       <AlertDialog
         open={asking || blocker.status === "blocked"}
