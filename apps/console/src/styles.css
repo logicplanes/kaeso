@@ -1,14 +1,31 @@
 @import "tailwindcss";
 @import "@logicplanes/kaeso-ui/tailwind.css";
 
-/* The shape of the page that is on its way, in a small window (index.html); the first page drawn takes it away. */
+/* The shape of the page that is on its way, in a small window (index.html); the first page drawn takes it away. On a phone
+   that is a bar and the page, anywhere else the rail and the page beside it. From 960px on, where the panel may stand between
+   the two, there is none. */
 #boot {
   display: none;
 }
-@media (width < 64rem) {
+@media (width < 60rem) {
   :root[data-boot] #boot {
-    @apply fixed inset-0 z-50 block overflow-hidden bg-panel px-16 sm:px-24;
-    padding-top: env(safe-area-inset-top, 0px);
+    @apply fixed inset-0 z-50 block overflow-hidden bg-chrome;
+    padding: 8px 32px 0 76px;
+    &::before {
+      inset: 8px 8px 8px 52px;
+      @apply absolute -z-10 rounded-panel bg-panel shadow-panel content-[""];
+    }
+    /* The rail's tiles. */
+    &::after {
+      @apply absolute top-16 left-8 size-36 animate-skeleton rounded-sidebar content-[""];
+      color: var(--k-fill-2);
+      box-shadow:
+        inset 0 0 0 18px,
+        0 38px,
+        0 91px,
+        0 129px,
+        0 167px;
+    }
   }
   #boot > * {
     @apply animate-skeleton;
@@ -17,26 +34,19 @@
     @apply block rounded-bar bg-fill-2;
   }
   #boot .boot-bar {
-    @apply relative flex h-48 flex-col justify-center gap-8 pl-32;
-    /* The menu button's two lines, where the bar will have them. */
-    & > i:nth-child(-n + 2) {
-      @apply absolute left-2 h-2 w-12;
-    }
-    & > i:first-child {
-      top: 20px;
-    }
-    & > i:nth-child(2) {
-      top: 26px;
-    }
-    & > :nth-child(3) {
+    @apply relative flex h-52 flex-col justify-center gap-8 pl-32;
+    & > i {
       @apply h-10 w-96;
     }
-    & > :nth-child(4) {
-      @apply h-6 w-120 bg-fill-1;
+    & > i:first-child {
+      @apply absolute left-0 size-16;
+    }
+    & > :is(i:nth-child(2), i:last-child) {
+      display: none;
     }
   }
   #boot .boot-figures {
-    @apply grid grid-cols-2 gap-x-8 gap-y-16 px-12 pt-12;
+    @apply grid grid-cols-2 gap-x-8 gap-y-16 px-12 pt-12 min-[748px]:grid-cols-4;
     & > span {
       @apply h-40 w-96 bg-fill-1;
     }
@@ -47,13 +57,13 @@
   #boot .boot-rows {
     @apply flex flex-col pt-16;
     & > span {
-      @apply flex h-56 flex-col justify-center gap-10 bg-transparent;
+      @apply flex h-44 flex-col justify-center gap-10 bg-transparent max-sm:h-56;
     }
     & i {
       @apply h-8 w-160;
     }
     & i:last-child {
-      @apply h-6 w-112 bg-fill-1;
+      @apply h-6 w-112 bg-fill-1 sm:hidden;
     }
     & > :nth-child(even) i {
       @apply w-120;
@@ -61,5 +71,37 @@
   }
   :root[data-boot="list"] #boot :is(.boot-figures, .boot-chart) {
     display: none;
+  }
+}
+@variant phone {
+  :root[data-boot] #boot {
+    @apply bg-panel px-16 pb-0 sm:px-24;
+    padding-top: env(safe-area-inset-top, 0px);
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+  #boot .boot-bar {
+    @apply h-48 pl-32;
+    /* The menu button's two lines, where the bar will have them. */
+    & > i:nth-child(-n + 2) {
+      @apply absolute top-20 left-2 block h-2 w-12;
+    }
+    & > i:nth-child(2) {
+      top: 26px;
+    }
+    & > i:last-child {
+      @apply block h-6 w-120 bg-fill-1;
+    }
+  }
+  #boot .boot-figures {
+    @apply grid-cols-2;
+  }
+  #boot .boot-rows > span {
+    @apply h-56;
+  }
+  #boot .boot-rows i:last-child {
+    display: block;
   }
 }

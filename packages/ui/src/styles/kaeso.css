@@ -1424,6 +1424,8 @@
    Beside an app sidebar's panel the two are one card, so the page is square where they meet. Important, so the card stays one in an app for Mac
    that rounds the page itself. */
 @utility frame-ground {
+  flex-direction: column;
+  background: var(--k-bg-panel);
   @variant beside {
     flex-direction: row;
     background: var(--k-bg-chrome);

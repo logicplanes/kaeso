@@ -125,11 +125,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         // What only the frame's bar can show keeps that bar on every page.
         data-keeps-bar={phoneLead || phoneActions ? "" : undefined}
         data-nav-open={phoneScreen && navOpen ? "" : undefined}
-        className={cn(
-          "relative isolate flex w-full flex-col overflow-hidden bg-panel text-fg frame-ground",
-          KAESO_APP_FRAME_VARIANTS.fill[fill].classes,
-          className,
-        )}
+        className={cn("relative isolate flex w-full overflow-hidden text-fg frame-ground", KAESO_APP_FRAME_VARIANTS.fill[fill].classes, className)}
       >
         <SkipLink target={mainId} />
         {/* In a small window the sheet draws it when asked, so a phone neither renders nor loads what it would hide. */}

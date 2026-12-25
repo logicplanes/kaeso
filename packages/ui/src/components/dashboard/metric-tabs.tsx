@@ -96,7 +96,7 @@ export const MetricTabs = forwardRef<
           aria-label={ariaLabel}
           aria-orientation="horizontal"
           // Two by two until the row has room for each figure with its change.
-          className="grid data-bare:[&_[data-change]]:invisible min-w-0 grid-cols-2 gap-4 @tabs-3:auto-cols-fr @tabs-3:grid-flow-col @tabs-3:grid-cols-none"
+          className="grid data-bare:[&_[data-change]]:invisible min-w-0 grid-cols-2 gap-4 @min-[640px]:auto-cols-fr @min-[640px]:grid-flow-col @min-[640px]:grid-cols-none"
         >
           {items.map((item, i) => {
             const selected = item.id === value;
@@ -116,7 +116,7 @@ export const MetricTabs = forwardRef<
                     // The last of an odd number has a phone's row to itself: its name at the left, its figure at the right.
                     odd &&
                       i === items.length - 1 &&
-                      "@max-tabs-3:col-span-2 @max-tabs-3:flex-row @max-tabs-3:items-center @max-tabs-3:justify-between @max-tabs-3:gap-12",
+                      "@max-[640px]:col-span-2 @max-[640px]:flex-row @max-[640px]:items-center @max-[640px]:justify-between @max-[640px]:gap-12",
                     selected ? "bg-fill-2" : "hover:bg-fill-1 active:bg-fill-2",
                   )}
                 >
@@ -125,7 +125,7 @@ export const MetricTabs = forwardRef<
                     <span className={cn("shrink-0 font-medium transition-control", selected ? "text-fg" : "text-fg-secondary")}>{item.label}</span>
                     {!loading && item.detail && <span className="whitespace-nowrap text-fg-tertiary">{item.detail}</span>}
                   </span>
-                  <span className={cn("mt-2 flex h-32 max-w-full min-w-0 items-center overflow-hidden", odd && i === items.length - 1 && "@max-tabs-3:mt-0")}>
+                  <span className={cn("mt-2 flex h-32 max-w-full min-w-0 items-center overflow-hidden", odd && i === items.length - 1 && "@max-[640px]:mt-0")}>
                     {loading ? (
                       <Skeleton shape="line" className="h-20 w-96" />
                     ) : (
