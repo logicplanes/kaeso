@@ -34,11 +34,12 @@ function HomeTabs({ home }: { home: Home }) {
   const phone = usePhone();
   const { now, rows, money } = home;
   const s = totals(rows);
+  const cost = s.cost ?? "0";
   const ids: HomeMetric[] = ["requests", "tokens", ...(home.showCost ? (["cost"] as const) : []), "errors"];
   // Half a phone has room for ten figures at most, and a figure cut short would read as another one.
   const amount = (id: HomeMetric) => {
     if (phone && id === "requests" && s.requests >= 10_000_000) return formatTokens(s.requests);
-    if (id === "cost") return phone && Number(s.cost ?? 0) >= 100_000 ? money.format(s.cost ?? "0", { decimals: 0 }) : money.period(s.cost ?? "0");
+    if (id === "cost") return phone && Number(cost) >= 100_000 ? money.format(cost, { decimals: 0 }) : money.period(cost);
     return METRICS[id].format(metricTotal(id, rows), money);
   };
   const { before } = home;
