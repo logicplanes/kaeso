@@ -234,7 +234,8 @@ export function logColumns({
         id: "model",
         header: phone ? t("logs.inspector.title", "Request") : columnLabel("model"),
         size: layout === "narrow" || phone ? NARROW_MODEL_WIDTH : MODEL_WIDTH,
-        minWidth: 104,
+        // On two lines the endpoint gives way before a model's name is cut.
+        minWidth: phone ? 232 : 104,
         priority: 1,
         grow: true,
       },
