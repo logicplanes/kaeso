@@ -10,14 +10,16 @@ export const docs = {
       children: "The page, in the content panel.",
       corner: "A bottom-right status area. Unused by default.",
       fill: "`screen` fills the viewport (default); `parent` fills its container (previews, embedded tools).",
-      band: "What a desktop app's window shows on its title band, such as its tabs: above the card in a wide window, in the phone bar in a narrow one, where it takes `phoneLead`'s place.",
-      bandStart: "How far from the window's left edge the band's content may start, to stay clear of the window's own buttons.",
       phoneLead:
         "What stands at the left of the phone bar in the wordmark's place: the same switcher or back link as `Sidebar.Brand`'s `lead`, so the place the app is in is one tap away; it fits its content, a long name ends in an ellipsis before the buttons, and a switcher's menu opens below it. Given, it takes the wordmark's place even where it shows nothing, so leave it out where the bar should keep the wordmark.",
       phoneActions: "Icon buttons in the phone bar before the navigation toggle, such as search, so it is one tap away; pass `tooltip={false}` to each.",
       sidebar: "The Sidebar.",
       wordmark:
         "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.",
+    },
+    deprecated: {
+      band: "A row above the page for a desktop app's window. The next minor release removes it; the page's own header is the window's title bar now.",
+      bandStart: "How far from the window's left edge the content of `band` starts. The next minor release removes it with `band`.",
     },
   },
 } satisfies ComponentDocs;

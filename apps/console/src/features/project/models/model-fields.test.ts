@@ -142,6 +142,14 @@ describe("unitPriceLabels", () => {
     ]);
   });
 
+  it("shows a unit or side it has no words for as the catalogue writes it", () => {
+    expect(unitPriceLabels({ unit_prices: [{ of: "reference", per: "frame", price: "0.01" }] } as never, dollars)[0]).toMatch(
+      /frame.*reference|reference.*frame/,
+    );
+    expect(dialectPill("soniox_transcriptions")).toBe("soniox_transcriptions");
+    expect(dialectPill("openai_chat")).toBe("chat");
+  });
+
   it("names prices per video by their length", () => {
     const f = {
       unit_prices: [

@@ -1,13 +1,20 @@
 import AppKit
 
-// How an instance's page looked when the app last showed it, so the next launch draws the same sidebar, card and colors
+// How an instance's page looked when the app last showed it, so the next launch draws the same sidebar and colors
 // before the console has loaded instead of an empty window.
 struct PageSnapshot: Codable, Equatable, Sendable {
     var console: Bool
     var sidebarWidth: Double
     var collapsed: Bool
+    // Whether the instance's console had a rail when it last showed a sidebar; nil in a look an app from before the rail kept.
+    var rail: Rail?
     var panel: String?
     var theme: String?
+
+    enum Rail: String, Codable { case present, absent, unknown }
+
+    // The console an app from before the rail showed had none; a look it kept while signed out says nothing about it.
+    var withoutRail: Bool { rail == .absent || rail == nil && console }
 
     // The Mac may have changed between light and dark since the console drew this panel.
     var panelColor: NSColor? {
@@ -41,6 +48,13 @@ final class PageMemory {
     func forget(_ id: UUID) {
         defaults.removeObject(forKey: Self.key(id))
         if relaunchPage?[id.uuidString] != nil { forgetRelaunch() }
+    }
+
+    // Earlier versions kept each instance's tabs here, with the addresses and titles of the pages in them.
+    func forgetTabs() {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("tabs.") && UUID(uuidString: String(key.dropFirst(5))) != nil {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     private static let relaunchKey = "page.relaunch"

@@ -64,6 +64,11 @@ describe("GrantEditor", () => {
     expect(onChange).toHaveBeenLastCalledWith({ role: "developer", rights_added: [], rights_removed: [] });
   });
 
+  it("counts only the rights given one by one while the role itself is gone", async () => {
+    await renderUi(<Editor start={{ role: "role_deleted", rights_added: ["logs.export"], rights_removed: [] }} />);
+    expect(screen.getByRole("button", { name: /Customize/ })).toHaveTextContent("1 right · 1 change");
+  });
+
   it("keeps people from giving roles and rights they don't hold", async () => {
     const { user } = await renderUi(
       <Editor
