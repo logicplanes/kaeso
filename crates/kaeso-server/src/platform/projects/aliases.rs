@@ -349,7 +349,7 @@ pub async fn update(
     let name = req.name.clone().unwrap_or_else(|| row.name.clone());
     let route = req.route.clone().unwrap_or_else(|| row.route.clone());
     match catalogue::update_alias(
-        &mut *tx,
+        &mut tx,
         row.project_id,
         row.id,
         req.name.as_deref(),

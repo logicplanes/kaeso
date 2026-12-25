@@ -41,6 +41,11 @@ pub fn read<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
     })
 }
 
+/// Whether [`read`] is reading on this thread, for a type that refuses unknown fields itself.
+pub fn reading() -> bool {
+    READING.get()
+}
+
 /// For a variant of a tagged enum, whose content serde reads past [`read`].
 pub(crate) fn variant<'de, D, T>(d: D) -> Result<T, D::Error>
 where
@@ -65,7 +70,7 @@ where
     D: Deserializer<'de>,
     T: DeserializeOwned,
 {
-    if !READING.get() {
+    if !reading() {
         return T::deserialize(d);
     }
     let value = Value::deserialize(d)?;
@@ -78,7 +83,7 @@ where
     D: Deserializer<'de>,
     T: DeserializeOwned,
 {
-    if !READING.get() {
+    if !reading() {
         return Option::<Vec<T>>::deserialize(d);
     }
     let items = Option::<Vec<Value>>::deserialize(d)?;
