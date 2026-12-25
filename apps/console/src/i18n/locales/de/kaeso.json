@@ -691,7 +691,7 @@
   "kaeso.limitEditor.sessionAlertHint": "Prozent des Betrags; höchstens eine Warnung pro Stunde, gleich welche Sitzung ihn erreicht.",
   "kaeso.analytics.failedCount": "{errors} von {requests}",
   "kaeso.analytics.tokenShare": "Anteil an den Tokens",
-  "kaeso.analytics.movers": "Am stärksten verändert, {compare}",
+  "kaeso.analytics.movers": "Am stärksten verändert",
   "kaeso.analytics.noneMoved": "Keine Veränderung",
   "kaeso.analytics.rankedBy": "{metric} nach {by, select, project {Projekt} model {Modell} key {Schlüssel} member {Mitglied} route {Route} client {Client} repository {Repository} branch {Branch} source {Quelle} billed_to {zahlendem Schlüssel} other {}}",
   "kaeso.analytics.tooFewToRank": "Zu wenige Anfragen für einen Vergleich",

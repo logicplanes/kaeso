@@ -1032,6 +1032,7 @@ describe("the analytics views", () => {
         .getAllByRole("button")
         .map((b) => /Checkout assistant|proj_[a-z]/.exec(b.textContent ?? "")?.[0]);
     expect(names("Share of requests")).toEqual(["Checkout assistant", "proj_a", "proj_b", "proj_c", "proj_d"]);
+    expect(screen.getByRole("heading", { name: "Changed the most" })).toBeInTheDocument();
     expect(names(/^Changed the most/)).toEqual(["proj_b", "Checkout assistant", "proj_a", "proj_c", "proj_d"]);
   });
 

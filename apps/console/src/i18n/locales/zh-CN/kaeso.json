@@ -691,7 +691,7 @@
   "kaeso.limitEditor.sessionAlertHint": "金额的百分比；无论哪个会话达到，每小时最多提醒一次。",
   "kaeso.analytics.failedCount": "{requests} 个中的 {errors} 个",
   "kaeso.analytics.tokenShare": "Token 占比",
-  "kaeso.analytics.movers": "变化最大，{compare}",
+  "kaeso.analytics.movers": "变化最大",
   "kaeso.analytics.noneMoved": "没有变化",
   "kaeso.analytics.rankedBy": "{by, select, project {各项目} model {各模型} key {各密钥} member {各成员} route {各路由} client {各客户端} repository {各仓库} branch {各分支} source {各来源} billed_to {各付费密钥} other {}}的{metric}",
   "kaeso.analytics.tooFewToRank": "请求太少，无法比较",

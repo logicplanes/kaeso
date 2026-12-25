@@ -59,7 +59,7 @@
   "kaeso.analytics.keys": "Keys",
   "kaeso.analytics.members": "Members",
   "kaeso.analytics.models": "Models",
-  "kaeso.analytics.movers": "Changed the most, {compare}",
+  "kaeso.analytics.movers": "Changed the most",
   "kaeso.analytics.newInPeriod": "New",
   "kaeso.analytics.noneMoved": "Nothing changed",
   "kaeso.analytics.ofRequests": "{requests} requests",
