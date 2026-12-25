@@ -189,8 +189,8 @@
   "format.period.lastMonth": "Letzter Monat",
   "format.period.thisMonth": "Dieser Monat",
   "format.period.today": "Heute",
-  "format.period.vsPriorDays": "{count, plural, one {ggü. Vortag} other {ggü. den # Tagen davor}}",
-  "format.period.vsPriorMonths": "{count, plural, one {ggü. Vormonat} other {ggü. den # Monaten davor}}",
+  "format.period.previousDays": "{count, plural, one {Vorheriger Tag} other {Vorherige # Tage}}",
+  "format.period.previousMonths": "{count, plural, one {Vorheriger Monat} other {Vorherige # Monate}}",
   "format.sessionMethod.magicLink": "Anmeldelink",
   "format.sessionMethod.password": "Passwort",
   "format.sessionMethod.setup": "Einrichtung",
@@ -393,7 +393,6 @@
   "format.audit.action.sessionResume": "Agent-Sitzung fortgesetzt",
   "format.errorKind.sessionStopped": "Sitzung gestoppt",
   "format.audit.kind.session": "Agent-Sitzungen",
-  "format.audit.kind.agentProtection": "Agent-Schutz",
   "format.audit.kind.agentProtection": "Agent-Schutz",
   "format.audit.kind.searchCap": "Suchlimit",
   "format.audit.action.searchCapProjectUpdate": "Suchlimit eines Projekts geändert"

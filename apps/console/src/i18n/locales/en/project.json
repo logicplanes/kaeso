@@ -232,6 +232,7 @@
   "project.home.manage": "Manage",
   "project.home.members": "{count, plural, one {# member} other {# members}}",
   "project.home.neverUsed": "Never used",
+  "project.home.noActiveKeys": "No active API key",
   "project.home.noKeysHint": "No API key yet; apps send one with every request",
   "project.home.noMembers": "No members yet",
   "project.home.noModelsHint": "No models yet; apps may call only the ones listed here",
