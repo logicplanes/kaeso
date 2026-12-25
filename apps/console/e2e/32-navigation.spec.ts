@@ -273,7 +273,7 @@ test("on a phone, one bar of 48px holds the menu button, the page's name over wh
 
   const tabs = phone.locator("main").getByRole("tablist");
   expect((await boxOf(tabs)).y, "8px under the bar").toBeGreaterThanOrEqual(48);
-  expect(await tabs.evaluate("(el) => !!el.closest('[data-frame-body]')"), "they scroll away with the page").toBe(true);
+  await expect(phone.locator("main [data-frame-body]").getByRole("tablist"), "they scroll away with the page").toBeVisible();
 
   await toggle.tap();
   const sheet = phone.getByRole("dialog", { name: "Navigation" });
@@ -295,7 +295,11 @@ test("on a phone, back closes what is open before it leaves, also on the first p
   const phone = await onPhone(page);
   await phone.goto(`/settings/orgs/${org}/audit-log`);
   await phone.locator("[data-page-bar]").getByRole("button", { name: "Open navigation" }).waitFor();
-  await phone.locator("main").getByRole("button", { name: /filter/i }).first().tap();
+  await phone
+    .locator("main")
+    .getByRole("button", { name: /filter/i })
+    .first()
+    .tap();
   const layer = phone.locator("[data-phone-layer][data-open]");
   await expect(layer).toHaveCount(1);
   await expect.poll(() => phone.evaluate("history.state?.held")).toBe(true);
