@@ -156,7 +156,13 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
             return trigger?.current?.isConnected ? trigger.current : true;
           }}
           tabIndex={0}
-          className={cn(MENU_POPUP, "scroll-more", layer.sheet && "foot:phone-sheet-popup foot:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
+          className={cn(
+            MENU_POPUP,
+            "scroll-more",
+            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:pt-0",
+            KAESO_MENU_VARIANTS.width[width].classes,
+            className,
+          )}
           style={anchored ? anchorWidthStyle(triggerWidth) : undefined}
           {...(framing ? { render: framed(header, footer, head) } : {})}
         >
@@ -581,7 +587,13 @@ const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" 
             return opener?.current?.isConnected ? opener.current : true;
           }}
           tabIndex={0}
-          className={cn(MENU_POPUP, "scroll-more", layer.sheet && "foot:phone-sheet-popup foot:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
+          className={cn(
+            MENU_POPUP,
+            "scroll-more",
+            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:pt-0",
+            KAESO_MENU_VARIANTS.width[width].classes,
+            className,
+          )}
           {...(framing ? { render: framed(header, footer, head) } : {})}
         >
           {!framing && head}

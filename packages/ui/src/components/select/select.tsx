@@ -9,7 +9,7 @@ import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { MENU_ICON, MENU_ITEM, MENU_LABEL, MENU_POPUP, MENU_SEPARATOR } from "../menu/styles.js";
 import { PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
-import { anchorWidthStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
+import { listStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useUiText } from "../../i18n/context.js";
 import { OptionCheckbox } from "./option-checkbox.js";
 import { INPUT_ICON_SIZE, LEADING } from "../input/sizes.js";
@@ -231,8 +231,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
               ref={layer}
               data-phone-layer=""
               data-select-popup=""
-              className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "foot:phone-sheet-popup foot:pt-0")}
-              style={anchorWidthStyle(triggerWidth)}
+              className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "foot:phone-sheet-popup foot:phone-plate foot:pt-0")}
+              style={listStyle(triggerWidth)}
             >
               {phone && <PhoneLayerHead>{layerTitle}</PhoneLayerHead>}
               <BaseSelect.ScrollUpArrow className={cn(SCROLL_ARROW, "top-0 rounded-t-menu")}>

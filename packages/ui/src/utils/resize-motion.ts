@@ -50,7 +50,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     };
     const play = (from: Size, to: Size, duration: number, easing: string, at: number) => {
       for (const body of box.querySelectorAll<HTMLElement>("[data-dialog-body]"))
-        if (body.scrollHeight <= body.clientHeight || body.querySelector("[data-leaving]")) body.setAttribute("data-resize-clip", "");
+        if (body.scrollHeight <= body.clientHeight) body.setAttribute("data-resize-clip", "");
       box.setAttribute("data-resizing", "");
       const run = box.animate(
         [

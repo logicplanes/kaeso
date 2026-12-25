@@ -39,12 +39,13 @@ export interface PopoverContentProps {
   sideOffset?: number | undefined;
   padding?: keyof typeof KAESO_POPOVER_VARIANTS.padding | undefined;
   title?: ReactNode | undefined;
+  footer?: ReactNode | undefined;
   "aria-label"?: string | undefined;
   className?: string | undefined;
 }
 
 const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
-  { children, side = "bottom", align = "start", sideOffset = 6, padding = "form", title, className, "aria-label": ariaLabel },
+  { children, side = "bottom", align = "start", sideOffset = 6, padding = "form", title, footer, className, "aria-label": ariaLabel },
   ref,
 ) {
   const layer = usePopupLayer<HTMLDivElement>();
@@ -69,7 +70,12 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
           {...(layer.phone ? { initialFocus: popup } : {})}
           data-phone-layer=""
           {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
-          className={cn(POPOVER_POPUP, KAESO_POPOVER_VARIANTS.padding[padding].classes, layer.sheet && ["foot:phone-sheet-popup foot:phone-plate", SHEET[padding]], className)}
+          className={cn(
+            POPOVER_POPUP,
+            KAESO_POPOVER_VARIANTS.padding[padding].classes,
+            layer.sheet && ["foot:phone-sheet-popup foot:phone-plate", SHEET[padding]],
+            className,
+          )}
         >
           {layer.phone && (
             <PhoneLayerHead
@@ -85,10 +91,13 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
             </PhoneLayerHead>
           )}
           {title && (
-            <BasePopover.Title className={cn("mb-12 text-body-lg font-semibold text-fg wrap-anywhere", layer.sheet && "foot:sr-only")}>{title}</BasePopover.Title>
+            <BasePopover.Title className={cn("mb-12 text-body-lg font-semibold text-fg wrap-anywhere", layer.sheet && "foot:sr-only")}>
+              {title}
+            </BasePopover.Title>
           )}
           <InsetContent inset={false}>
             <GutterContent padded={padding === "form"}>{children}</GutterContent>
+            {footer && <div className={cn("dialog-actions pt-16", padding !== "form" && "px-16 pb-16")}>{footer}</div>}
           </InsetContent>
         </BasePopover.Popup>
       </BasePopover.Positioner>

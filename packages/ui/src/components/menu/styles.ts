@@ -10,8 +10,7 @@ export const MENU_DANGER = "text-danger-text highlighted:bg-danger-tint active:b
 
 export const MENU_LABEL = "flex h-28 items-center px-10 text-caption font-medium text-fg-secondary";
 
-// Room parts the groups; where the colours are forced a line does.
-export const MENU_SEPARATOR = "h-10 shrink-0 forced-colors:my-4 forced-colors:h-1 forced-line";
+export const MENU_SEPARATOR = "group-gap";
 
 export const MENU_HINT =
   "ml-auto flex shrink-0 items-center gap-4 pl-16 text-caption font-medium text-fg-tertiary group-data-highlighted/item:text-fg-secondary forced-colors:text-current";

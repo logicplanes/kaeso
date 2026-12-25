@@ -60,12 +60,14 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
             ref={refs}
             data-phone-layer=""
             data-side="bottom"
-            className="phone-picker phone-plate fixed z-50 flex flex-col overflow-hidden layer-tone bg-raised text-fg shadow-dialog outline-none sheet-motion away"
+            className="foot:phone-picker foot:phone-plate z-50 flex flex-col overflow-hidden layer-tone bg-raised text-fg shadow-dialog outline-none sheet-motion away"
           >
             <div data-layer-handle="" className="foot:phone-layer-grip relative flex min-h-60 shrink-0 items-center gap-12 px-16 pt-12 pb-4">
               <BaseDialog.Title className="min-w-0 flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</BaseDialog.Title>
               <BaseDialog.Close
-                render={<Button variant="quiet" size="sm" className="-mr-6" icon={icons.close} aria-label={t("pickerPopover.close", "Close")} tooltip={false} />}
+                render={
+                  <Button variant="quiet" size="sm" className="-mr-6" icon={icons.close} aria-label={t("pickerPopover.close", "Close")} tooltip={false} />
+                }
               />
             </div>
             <CommandListHeightContext.Provider value="fill">{children}</CommandListHeightContext.Provider>

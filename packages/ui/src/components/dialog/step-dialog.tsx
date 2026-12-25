@@ -1,7 +1,7 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../button/button.js";
 import { Dialog, KAESO_DIALOG_VARIANTS, StepCount, type UnsavedQuestion } from "./dialog.js";
-import { useTurn } from "./leaving.js";
+import { useTurn } from "./turn.js";
 import { focusDialogSection } from "./focus.js";
 import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { useUiText } from "../../i18n/context.js";
@@ -87,13 +87,11 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
     }
   }
   const sections = useRef<(HTMLElement | null)[]>([]);
-  const { leaving, enter, gone } = useTurn(index, sections);
+  const enter = useTurn(index);
   const resultSection = useRef<HTMLElement | null>(null);
   const moved = useRef(false);
   const shown = useRef(index);
-  const stood = useRef(0);
   const go = (to: number) => {
-    stood.current = bodyOf(sections.current[index])?.scrollTop ?? 0;
     moved.current = true;
     setRefused(null);
     setAnnounced(true);
@@ -159,7 +157,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   const continueLabel = t("stepDialog.continue", "Continue");
   const [heardBefore, heardAfter = ""] = t("stepDialog.stepAnnouncement", "Step {current} of {total}: {title}", progress).split("{title}");
   const stepList = (
-    <div className="relative">
+    <div>
       {steps.map((s, i) => (
         <section
           key={s.id}
@@ -167,7 +165,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
             sections.current[i] = el;
           }}
           aria-labelledby={`${uid}-step-${s.id}`}
-          {...(i === leaving ? { "data-leaving": "", inert: true, onAnimationEnd: gone, style: { marginTop: -stood.current } } : i !== index ? { hidden: true } : enter ? { "data-enter": enter } : {})}
+          {...(i !== index ? { hidden: true } : enter ? { "data-enter": enter } : {})}
           className="flex min-w-0 animate-layer-in flex-col gap-16"
         >
           <div className="flex flex-col gap-4">
@@ -195,67 +193,67 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   if (result)
     return (
       <StepCount value={false}>
-      <Dialog ref={ref} {...frame} anchor="top" size={result.size ?? size} title={result.title} description={result.description} footer={result.footer}>
-        <p className="sr-only" aria-live="polite">
-          {result.title}
-        </p>
-        <section ref={resultSection} data-enter="forward" className="flex min-w-0 animate-layer-in flex-col">
-          {result.content}
-        </section>
-      </Dialog>
+        <Dialog ref={ref} {...frame} anchor="top" size={result.size ?? size} title={result.title} description={result.description} footer={result.footer}>
+          <p className="sr-only" aria-live="polite">
+            {result.title}
+          </p>
+          <section ref={resultSection} data-enter="forward" className="flex min-w-0 animate-layer-in flex-col">
+            {result.content}
+          </section>
+        </Dialog>
       </StepCount>
     );
   return (
     <StepCount value={steps.length > 1}>
-    <Dialog
-      ref={ref}
-      {...frame}
-      anchor="top"
-      busy={waiting}
-      {...(unsaved ? { unsaved } : {})}
-      size={size}
-      title={title}
-      description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : undefined}
-      onSubmit={next}
-      footer={
-        <>
-          {finishes ? (
-            <Button onClick={onSubmit} loading={submitting} disabled={continuing}>
-              {finishes}
+      <Dialog
+        ref={ref}
+        {...frame}
+        anchor="top"
+        busy={waiting}
+        {...(unsaved ? { unsaved } : {})}
+        size={size}
+        title={title}
+        description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : undefined}
+        onSubmit={next}
+        footer={
+          <>
+            {finishes ? (
+              <Button onClick={onSubmit} loading={submitting} disabled={continuing}>
+                {finishes}
+              </Button>
+            ) : index > 0 ? (
+              <Button onClick={() => go(index - 1)} disabled={waiting}>
+                {t("stepDialog.back", "Back")}
+              </Button>
+            ) : (
+              <Button onClick={() => onOpenChange?.(false)} disabled={waiting}>
+                {t("stepDialog.cancel", "Cancel")}
+              </Button>
+            )}
+            <Button
+              variant={last && tone === "danger" ? "danger" : "primary"}
+              loading={last ? submitting : continuing}
+              disabled={!!blocked}
+              {...(blocked ? { disabledReason: blocked } : {})}
+              onClick={next}
+            >
+              {last ? submitLabel : (step?.continueLabel ?? continueLabel)}
             </Button>
-          ) : index > 0 ? (
-            <Button onClick={() => go(index - 1)} disabled={waiting}>
-              {t("stepDialog.back", "Back")}
-            </Button>
-          ) : (
-            <Button onClick={() => onOpenChange?.(false)} disabled={waiting}>
-              {t("stepDialog.cancel", "Cancel")}
-            </Button>
-          )}
-          <Button
-            variant={last && tone === "danger" ? "danger" : "primary"}
-            loading={last ? submitting : continuing}
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            onClick={next}
-          >
-            {last ? submitLabel : (step?.continueLabel ?? continueLabel)}
-          </Button>
-        </>
-      }
-    >
-      <p className="sr-only" aria-live="polite">
-        {refused ??
-          (announced && step && (
-            <>
-              {heardBefore}
-              {step.title}
-              {heardAfter}
-            </>
-          ))}
-      </p>
-      <StepDialogContext.Provider value={controls}>{stepList}</StepDialogContext.Provider>
-    </Dialog>
+          </>
+        }
+      >
+        <p className="sr-only" aria-live="polite">
+          {refused ??
+            (announced && step && (
+              <>
+                {heardBefore}
+                {step.title}
+                {heardAfter}
+              </>
+            ))}
+        </p>
+        <StepDialogContext.Provider value={controls}>{stepList}</StepDialogContext.Provider>
+      </Dialog>
     </StepCount>
   );
 });

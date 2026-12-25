@@ -4,6 +4,7 @@ import { forwardRef, useCallback, useMemo, useState, type ReactElement, type Rea
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { OverNonModalSheet } from "../../utils/over-sheet.js";
 import { cn } from "../../utils/cn.js";
+import { usePhoneLayer } from "../../utils/phone-layer.js";
 import { useLastLook } from "../../utils/last-look.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { useRestoreFocus } from "../../utils/restore-focus.js";
@@ -75,22 +76,24 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
       <div
         ref={headRef}
         data-sheet-header=""
-        className={cn("flex shrink-0 flex-wrap items-start gap-x-8 px-20 pt-20 pb-16 transition-control", scrolled && "hairline-b-strong")}
+        {...(grows ? { "data-layer-handle": "" } : {})}
+        className={cn(
+          "flex shrink-0 flex-wrap items-start gap-x-8 px-20 pt-20 pb-16 transition-control",
+          scrolled && "hairline-b-strong",
+          grows && !inline && "foot:phone-layer-grip",
+        )}
       >
         <Title className="min-w-0 flex-1 pe-4 text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
         {actions && <div className="-my-4 flex h-32 shrink-0 items-center gap-8">{actions}</div>}
         <span className="-me-10 -my-4 flex h-32 shrink-0 items-center">{inline ? close : <BaseDialog.Close render={close} />}</span>
         {/* Under the title and its actions alike, so an id on a phone keeps the header's whole width. */}
-        {subtitle && <span className="min-w-0 basis-full pt-4 mono text-small text-fg-secondary wrap-break-word">{subtitle}</span>}
+        {subtitle && <span className="min-w-0 basis-full pt-8 mono text-small text-fg-secondary wrap-break-word">{subtitle}</span>}
       </div>
       <div ref={ref} data-dialog-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 pb-20 scrollbar-quiet">
         <GutterContent>{children}</GutterContent>
       </div>
       {footer && (
-        <div
-          data-sheet-footer=""
-          className={cn("dialog-actions px-20 pt-16 pb-20 transition-control", under && "hairline-t-strong")}
-        >
+        <div data-sheet-footer="" className={cn("dialog-actions px-20 pt-16 pb-20 transition-control", under && "hairline-t-strong")}>
           {footer}
         </div>
       )}
@@ -110,8 +113,9 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
   const props = useShownContent(current);
   const { open, defaultOpen, onOpenChange, trigger, size = "sm", side = "right", modal = true, inline } = props;
   const box = cn(
-    "flex flex-col overflow-hidden @container rounded-sheet layer-tone bg-raised text-fg shadow-dialog outline-none",
-    side !== "bottom" && KAESO_SHEET_VARIANTS.size[size].classes,
+    "flex flex-col overflow-hidden rounded-sheet bg-raised text-fg shadow-dialog outline-none",
+    // One as tall as the window is a page of its own: it keeps the surface of the page's cards, where a small plate stands out.
+    side === "bottom" ? "layer-tone" : KAESO_SHEET_VARIANTS.size[size].classes,
   );
   const focus = useRestoreFocus(open, () => modal);
   const { railed } = useSidebar();
@@ -119,7 +123,8 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
   const container = usePortalContainer();
   const settled = useScopedDialog(inline ? false : open);
   const look = useLastLook();
-  const refs = useMemo(() => mergeRefs(ref, look), [ref, look]);
+  const layer = usePhoneLayer<HTMLDivElement>(side === "bottom");
+  const refs = useMemo(() => mergeRefs(ref, look, layer.ref), [ref, look, layer.ref]);
   if (inline)
     return (
       <div ref={ref} className={cn(box, "h-560")}>

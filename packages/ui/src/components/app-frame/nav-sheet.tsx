@@ -71,7 +71,7 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
     <Dialog.Root open={open} onOpenChange={(o: boolean) => onOpenChange(o)} modal={screen ? "trap-focus" : !peek}>
       {/* A phone's menu is built before it is asked for, so a slow phone moves it with the tap instead of after it. */}
       <Dialog.Portal container={usePortalContainer()} keepMounted={screen && built}>
-        {!peek && <Dialog.Backdrop data-backdrop="" className={cn(place, "inset-0 z-40 bg-overlay opacity-60 backdrop-motion away")} />}
+        {!peek && <Dialog.Backdrop data-backdrop="" className={cn(place, "inset-0 z-40 bg-overlay backdrop-motion away")} />}
         <Dialog.Popup
           ref={refs}
           aria-label={t("appFrame.navigation", "Navigation")}

@@ -189,7 +189,7 @@ function Palette({
               )}
               <span className="ml-auto flex shrink-0 items-center gap-8">
                 {item.shortcut && (
-                  <span className="flex items-center dialog-narrow:hidden">
+                  <span className="flex items-center foot:hidden">
                     <span className="sr-only">, </span>
                     <Kbd keys={item.shortcut} />
                   </span>
@@ -339,7 +339,7 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(fu
             aria-label={t("commandPalette.label", "Command palette")}
             initialFocus={focus.initialFocus}
             finalFocus={focus.finalFocus}
-            className="flex w-640 max-w-full flex-col overflow-hidden rounded-palette layer-tone bg-raised text-fg shadow-dialog outline-none foot:phone-picker foot:phone-plate foot:fixed foot:w-auto"
+            className="flex w-640 max-w-full flex-col overflow-hidden rounded-palette layer-tone bg-raised text-fg shadow-dialog outline-none foot:phone-picker foot:phone-plate"
           >
             {layer.phone && <PhoneLayerHead />}
             <Palette key={session} {...props} close={() => setOpen(false)} />

@@ -32,7 +32,7 @@ import { Input } from "../input/input.js";
 import { focusDialogSection, initialDialogControl } from "./focus.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
-import { useTurn } from "./leaving.js";
+import { useTurn } from "./turn.js";
 import { useLastLook } from "../../utils/last-look.js";
 import { usePhoneLayer } from "../../utils/phone-layer.js";
 
@@ -157,85 +157,89 @@ function DialogFrame({
   return (
     <DialogBusy value={!!busy}>
       <StepCount value={false}>
-      <div
-        ref={frameRef}
-        data-dialog-frame=""
-        className={cn(
-          "@container flex min-h-0 flex-col",
-          inline
-            ? "rounded-dialog layer-tone bg-raised shadow-dialog"
-            : "foot:w-full flex-1 self-center",
-          KAESO_DIALOG_VARIANTS.size[size].classes,
-          className,
-        )}
-        onKeyDown={(e: KeyboardEvent) => {
-          if (onSubmit && !busy && submitsOnEnter(e)) {
-            e.preventDefault();
-            onSubmit();
-          }
-        }}
-      >
         <div
-          data-dialog-header=""
-          data-layer-handle=""
+          ref={frameRef}
+          data-dialog-frame=""
           className={cn(
-            "flex shrink-0 flex-wrap items-start gap-x-12 px-20 pt-20 transition-control", beside ? "pb-8" : "pb-16",
-            !inline && "foot:phone-layer-grip",
-            scrolled && !toolbar && "hairline-b-strong",
+            "@container flex min-h-0 flex-col",
+            inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full flex-1 self-center",
+            KAESO_DIALOG_VARIANTS.size[size].classes,
+            className,
           )}
+          onKeyDown={(e: KeyboardEvent) => {
+            if (onSubmit && !busy && submitsOnEnter(e)) {
+              e.preventDefault();
+              onSubmit();
+            }
+          }}
         >
-          {headerStart && (
-            <span data-dialog-start="" className="-ms-8 -me-8 -my-4 flex h-32 min-w-0 items-center">
-              {headerStart}
-            </span>
+          <div
+            data-dialog-header=""
+            data-layer-handle=""
+            className={cn(
+              "flex shrink-0 flex-wrap items-start gap-x-12 px-20 pt-20 transition-control",
+              beside ? "pb-8" : "pb-16",
+              !inline && "foot:phone-layer-grip",
+              scrolled && !toolbar && "hairline-b-strong",
+            )}
+          >
+            {headerStart && (
+              <span data-dialog-start="" className="-ms-8 -me-8 -my-4 flex h-32 min-w-0 items-center">
+                {headerStart}
+              </span>
+            )}
+            <Title
+              className={cn(
+                "min-w-0 wrap-anywhere",
+                beside ? "text-body font-medium text-fg-secondary" : "flex-1 text-title-sm font-semibold text-fg text-balance",
+              )}
+            >
+              {title}
+            </Title>
+            {beside && description && <Description className="flex-1 text-body text-fg-tertiary tabular">{description}</Description>}
+            {close && (
+              <span data-dialog-close="" className="-me-10 -my-4 flex h-32 items-center">
+                {close}
+              </span>
+            )}
+            {!beside && description && (
+              <Description className="basis-full pt-4 text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
+            )}
+          </div>
+          {toolbar && (
+            <div
+              data-dialog-toolbar=""
+              hidden={!slots.toolbar}
+              className={cn("flex shrink-0 flex-wrap items-center gap-8 px-20 pb-12 transition-control", scrolled && "hairline-b-strong")}
+            >
+              {toolbar}
+            </div>
           )}
-          <Title className={cn("min-w-0 wrap-anywhere", beside ? "text-body leading-24 font-medium text-fg-secondary" : "flex-1 text-title-sm font-semibold text-fg text-balance")}>
-            {title}
-          </Title>
-          {beside && description && <Description className="flex-1 text-body leading-24 text-fg-tertiary tabular">{description}</Description>}
-          {close && (
-            <span data-dialog-close="" className="-me-10 -my-4 flex h-32 items-center">
-              {close}
-            </span>
+          {children && (
+            <div
+              ref={ref}
+              data-dialog-body=""
+              className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 scrollbar-quiet", footer || footerStart ? "pb-4" : "pb-20")}
+            >
+              <GutterContent>
+                <RaisedContent>{children}</RaisedContent>
+              </GutterContent>
+            </div>
           )}
-          {!beside && description && (
-            <Description className="basis-full pt-4 text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
+          {(footer || footerStart) && (
+            <div
+              data-dialog-footer=""
+              className={cn("dialog-actions px-20 pb-20 transition-control", children ? "pt-16" : "pt-4", under && "hairline-t-strong")}
+            >
+              {footerStart && (
+                <div hidden={!slots.footerStart} className="mr-auto flex min-w-0 items-center gap-8">
+                  {footerStart}
+                </div>
+              )}
+              {footer}
+            </div>
           )}
         </div>
-        {toolbar && (
-          <div
-            data-dialog-toolbar=""
-            hidden={!slots.toolbar}
-            className={cn("flex shrink-0 flex-wrap items-center gap-8 px-20 pb-12 transition-control", scrolled && "hairline-b-strong")}
-          >
-            {toolbar}
-          </div>
-        )}
-        {children && (
-          <div
-            ref={ref}
-            data-dialog-body=""
-            className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 scrollbar-quiet", footer || footerStart ? "pb-4" : "pb-20")}
-          >
-            <GutterContent>
-              <RaisedContent>{children}</RaisedContent>
-            </GutterContent>
-          </div>
-        )}
-        {(footer || footerStart) && (
-          <div
-            data-dialog-footer=""
-            className={cn("dialog-actions px-20 pb-20 transition-control", children ? "pt-16" : "pt-4", under && "hairline-t-strong")}
-          >
-            {footerStart && (
-              <div hidden={!slots.footerStart} className="mr-auto flex min-w-0 items-center gap-8">
-                {footerStart}
-              </div>
-            )}
-            {footer}
-          </div>
-        )}
-      </div>
       </StepCount>
     </DialogBusy>
   );
@@ -418,12 +422,9 @@ function AlertFrame({
   return (
     <div
       ref={frameRef}
-      className={cn(
-        "@container flex min-h-0 w-400 flex-col",
-        inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full flex-1 self-center",
-      )}
+      className={cn("@container flex min-h-0 w-400 flex-col", inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full flex-1 self-center")}
     >
-      <div data-layer-handle="" className={cn("shrink-0", !inline && "foot:phone-layer-grip foot:h-20 foot:-mb-20")} />
+      <div data-layer-handle="" className={cn("absolute inset-x-0 top-0 h-24", !inline && "foot:phone-layer-grip")} />
       <div data-dialog-body="" className="flex min-h-0 flex-col gap-20 overflow-y-auto overscroll-contain px-20 pt-20 pb-4 scrollbar-quiet">
         <div className="flex flex-col gap-4">
           <Title className="text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
@@ -448,11 +449,7 @@ function AlertFrame({
           />
         )}
       </div>
-      <div
-        data-dialog-footer=""
-        data-answers=""
-        className="dialog-actions px-20 pt-16 pb-20"
-      >
+      <div data-dialog-footer="" data-answers="" className="dialog-actions px-20 pt-16 pb-20">
         {tone === "leave" ? [sure, cancel] : [cancel, sure]}
       </div>
     </div>
@@ -470,7 +467,10 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
   const [busy, setBusy] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const focus = useRestoreFocus(isOpen, () => (props.tone === "info" && !props.confirmText && confirmRef.current) || (props.tone === "leave" && cancelRef.current) || true);
+  const focus = useRestoreFocus(
+    isOpen,
+    () => (props.tone === "info" && !props.confirmText && confirmRef.current) || (props.tone === "leave" && cancelRef.current) || true,
+  );
   const container = usePortalContainer();
   const overSheet = use(OverNonModalSheet);
   const settled = useScopedDialog(inline ? false : isOpen);
@@ -538,7 +538,7 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
   const wanted = layer ?? inner;
   const index = wanted > 0 && wanted < layers.length ? wanted : 0;
   const sections = useRef<(HTMLDivElement | null)[]>([]);
-  const { leaving, enter, gone } = useTurn(index, sections);
+  const enter = useTurn(index);
   const focused = useRef<(HTMLElement | null)[]>([]);
   const tops = useRef<number[]>([]);
   const left = useRef(index);
@@ -564,7 +564,7 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
     if (layer === undefined) setInner(i);
     onLayerChange?.(i);
   };
-  const stack = layers.slice(0, Math.max(index, leaving ?? 0) + 1);
+  const stack = layers.slice(0, index + 1);
   const current = stack[index];
   if (!current) return null;
   const remember = (i: number) => (e: FocusEvent<HTMLElement>) => {
@@ -627,7 +627,6 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
           ) : null
         }
       >
-        <div className="relative">
         {stack.map((l, i) => (
           <div
             data-dialog-layer=""
@@ -635,10 +634,7 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
             ref={(el) => {
               sections.current[i] = el;
             }}
-            // It fades where it stood, not where the page that comes begins.
-            {...(i === leaving
-              ? { "data-leaving": "", inert: true, onAnimationEnd: gone, style: { marginTop: (i > index ? (tops.current[index] ?? 0) : 0) - (tops.current[i] ?? 0) } }
-              : { hidden: i !== index })}
+            hidden={i !== index}
             {...(i === index && enter ? { "data-enter": enter } : {})}
             className="animate-layer-in"
             onFocus={remember(i)}
@@ -646,7 +642,6 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
             {l.content}
           </div>
         ))}
-        </div>
       </Dialog>
     </LayerSlots>
   );

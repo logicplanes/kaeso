@@ -1552,6 +1552,8 @@
 }
 /* A searchable picker keeps one height while its rows come and go, and ends on the keyboard. */
 @utility phone-picker {
+  position: fixed;
+  width: auto;
   inset: calc(56px + env(safe-area-inset-top, 0px)) 8px calc(var(--k-keyboard, 0px) + 8px);
 }
 /* The grip a layer is dragged away by, at the middle of its head. */
@@ -1560,13 +1562,10 @@
   &::before {
     content: "";
     position: absolute;
-    top: 8px;
-    left: 50%;
-    width: 36px;
+    inset: 8px calc(50% - 18px) auto;
     height: 4px;
     border-radius: 2px;
     background-color: var(--k-fill-3);
-    transform: translateX(-50%);
   }
 }
 /* A dialog on a phone, the same way: across the screen's foot, its action at the end nearest the thumb. */
@@ -2294,11 +2293,6 @@
   .k-cal td.k-range-middle {
     background: var(--k-fill-1);
   }
-  .k-cal td.k-range-middle > button {
-    background: transparent;
-    color: var(--k-text);
-    border-radius: 9999px;
-  }
   @media (hover: hover) and (pointer: fine) {
     .k-cal td.k-range-middle > button:where(:hover) {
       background: var(--k-fill-3);
@@ -2320,10 +2314,6 @@
   .k-cal td.k-range-middle.k-selected > button {
     background: transparent;
     color: var(--k-text);
-  }
-  .k-cal td.k-range-start:not(.k-range-end):last-child,
-  .k-cal td.k-range-end:not(.k-range-start):first-child {
-    background: none;
   }
 }
 
@@ -2367,30 +2357,20 @@
   }
 }
 
-/* A dialog's layers and steps take each other's place in one movement: the old one fades out over the new one as it comes,
-   so no frame is empty, while the box takes its new size and its foot rides on the edge. */
-@keyframes k-fade-in {
+/* A dialog's layers and steps take each other's place in one movement: the new one is there in the first frame, so none is
+   empty and no two texts lie over each other, and settles while the box takes its size and its foot rides on the edge. */
+@keyframes k-page-in {
   from {
-    opacity: 0;
+    opacity: 0.3;
     transform: translateX(var(--k-from, 8px));
-  }
-}
-@keyframes k-fade-out {
-  to {
-    opacity: 0;
   }
 }
 @utility animate-layer-in {
   &[data-enter] {
-    animation: k-fade-in var(--k-duration-dialog) var(--k-ease-standard);
+    animation: k-page-in var(--k-duration-dialog) var(--k-ease-standard);
   }
   &[data-enter="back"] {
     --k-from: -8px;
-  }
-  &[data-leaving] {
-    position: absolute;
-    inset: 0 0 auto;
-    animation: k-fade-out 80ms var(--k-ease-standard) forwards;
   }
 }
 [data-resizing],
@@ -2416,6 +2396,12 @@
     background-color: var(--k-fill-2);
     animation: k-row-fresh var(--k-duration-fresh) var(--k-ease-standard);
   }
+}
+/* Room parts the groups of a list; where the colours are forced the border shows. */
+@utility group-gap {
+  flex-shrink: 0;
+  margin-block: 4px;
+  border-top: 1px solid transparent;
 }
 /* The last rows of a list that goes on fade into its surface, until its end is reached. */
 @keyframes k-more {
@@ -2458,7 +2444,7 @@
       flex: 1 1 calc(50% - 4px);
     }
   }
-  @container (width < 27rem) {
+  @variant foot {
     flex-wrap: wrap-reverse;
     & > *,
     & > .contents > * {
@@ -2470,15 +2456,20 @@
     }
   }
 }
+/* Under a thumb a layer's fields are as high as its rows. */
+@media (pointer: coarse) and (max-width: 639px) {
+  [data-phone-layer] :is(.material-field, .material-selector.w-full) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
 /* What lies over the page is one step lighter than the page's own cards in dark, and so is all that stands on it. */
 @utility layer-tone {
   --k-shadow-control: inset 0 0 0 1px var(--k-line-strong);
   @variant night {
     --k-bg-raised: #1a1a1a;
     --k-raised-hover: #242424;
-    --k-raised-pressed: #2e2e2e;
     --k-item-hover: #282828;
-    --k-item-pressed: #313131;
     --k-fill-1: #212121;
     --k-fill-2: #282828;
     --k-fill-3: #363636;
@@ -2565,21 +2556,18 @@
 .k-toast[data-behind]:not([data-expanded]) {
   height: var(--toast-frontmost-height, auto);
 }
-.k-toast[data-behind]:not([data-expanded]) .k-toast-content {
-  opacity: 0;
-}
 .k-toast[data-behind]:not([data-expanded]) .k-toast-surface {
   width: var(--k-front-width, auto);
   height: var(--toast-frontmost-height, auto);
   min-height: 0;
   max-width: none;
   overflow: hidden;
-  border-radius: var(--k-radius-pill);
+  border-radius: var(--k-front-radius);
 }
 .k-toast[data-behind]:not([data-expanded]) .k-toast-content {
   position: absolute;
   inset-inline: 16px;
-  white-space: nowrap;
+  opacity: 0;
 }
 .k-toast[data-expanded][data-behind]::after {
   content: "";

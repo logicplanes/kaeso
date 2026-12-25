@@ -1491,32 +1491,4 @@ describe("what leaves and what stays", () => {
     expect(screen.getByRole("heading", { name: "Add a limit" })).toHaveClass("text-body", "text-fg-secondary");
     expect(screen.getByRole("heading", { name: "What should it limit?" })).toHaveClass("text-title-sm");
   });
-  it("lets the old step fade over the new one, out of reach, until it is gone", async () => {
-    const playing = vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([{} as Animation]);
-    try {
-      render(
-        <StepDialog
-          open
-          title="Add a limit"
-          submitLabel="Add limit"
-          onSubmit={vi.fn()}
-          steps={[
-            { id: "a", title: "What should it limit?", content: <input aria-label="Kind" /> },
-            { id: "b", title: "How much?", content: <input aria-label="Amount" /> },
-          ]}
-        />,
-      );
-      await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
-      const old = document.querySelector<HTMLElement>("[data-leaving]")!;
-      expect(old).toHaveTextContent("What should it limit?");
-      expect(old).toHaveAttribute("inert");
-      expect(old).not.toHaveAttribute("hidden");
-      expect(screen.getByRole("textbox", { name: "Amount" })).toHaveFocus();
-      fireEvent.animationEnd(old);
-      expect(document.querySelector("[data-leaving]")).toBeNull();
-      expect(old).toHaveAttribute("hidden");
-    } finally {
-      playing.mockRestore();
-    }
-  });
 });
