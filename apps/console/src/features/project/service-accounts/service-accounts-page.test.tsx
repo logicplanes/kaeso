@@ -4,7 +4,7 @@ import { ADMIN_ORG_RIGHTS, ORG, PROJECT, signedIn, withRights, without } from "~
 import { hoverReason, member, notifications } from "~/test/fixtures/org";
 import { apiKey, grant, listed, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { createdKey } from "~/test/fixtures/shell";
-import { apiError, on, requests } from "~/test/network";
+import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const ACCOUNTS = "orgs/:org/projects/:project/service-accounts";
@@ -67,14 +67,13 @@ describe("ServiceAccountsPage", () => {
       members: [projectMember({ user: { id: "usr_ada", name: "Ada Okafor" } })],
       accounts: [serviceAccount({ created_by: "usr_grace" })],
     });
-    on("GET", "orgs/:org/members/:user", member({ user: { id: "usr_grace", name: "Grace Hopper" } }));
+    on("GET", "orgs/:org/members", page([member({ user: { id: "usr_grace", name: "Grace Hopper" } })]));
     await renderApp(projectPath("service-accounts"));
 
     const grid = await screen.findByRole("grid", { name: "Service accounts" });
     await waitFor(() => expect(within(grid).getAllByRole("gridcell")[0]).toHaveTextContent("Created by Grace Hopper"));
     expect(grid).not.toHaveTextContent("usr_grace");
-    expect(requests("GET", "orgs/:org/members/:user").map((r) => r.path)).toEqual([`/platform/v1/orgs/${ORG}/members/usr_grace`]);
-    expect(requests("GET", "orgs/:org/members")).toEqual([]);
+    expect(requests("GET", "orgs/:org/members").map((r) => r.query.get("ids"))).toEqual(["usr_grace"]);
   });
 
   it("asks nothing of the organization without the right to see its members, and keeps the id", async () => {
@@ -87,7 +86,7 @@ describe("ServiceAccountsPage", () => {
 
     const grid = await screen.findByRole("grid", { name: "Service accounts" });
     await waitFor(() => expect(within(grid).getAllByRole("gridcell")[0]).toHaveTextContent("Created by usr_grace"));
-    expect(requests("GET", "orgs/:org/members/:user")).toEqual([]);
+    expect(requests("GET", "orgs/:org/members")).toEqual([]);
   });
 
   it("shows archived service accounts on the All tab", async () => {

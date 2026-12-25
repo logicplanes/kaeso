@@ -132,7 +132,8 @@ function Palette({
   const listGroups = useMemo<CommandListGroup[]>(
     () =>
       source.map((g, gi) => ({
-        id: `${gi}:${g.label ?? ""}`,
+        // Not by its label, which may count the matches: a new one would replace every row, also under a click.
+        id: String(gi),
         ...(g.label ? { label: g.label } : {}),
         ...(g.loading ? { loading: true } : {}),
         items: g.items.map((item) => ({

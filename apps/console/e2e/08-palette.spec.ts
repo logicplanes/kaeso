@@ -6,7 +6,7 @@ test("the palette finds a key, opens it, and lists it under Recent", async ({ pa
   const palette = page.getByRole("dialog", { name: /command/i });
   await expect(palette.getByRole("combobox")).toBeFocused();
   await page.keyboard.type("logs-test");
-  await expect(palette.getByText("Find (in the first 100 of each list)")).toBeVisible();
+  await expect(palette.getByText("Find", { exact: true })).toBeVisible();
   await palette.getByRole("option", { name: /logs-test/ }).click();
   await expect(page).toHaveURL(/\/keys\?key=/);
   await expect(page.getByRole("dialog", { name: "logs-test" })).toBeVisible();

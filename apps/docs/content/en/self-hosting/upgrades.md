@@ -154,15 +154,10 @@ Each update ends with one of five results, depending on where it stops:
 flowchart TD
   accTitle: How an update ends
   accDescr: The updater checks the signatures and downloads the images. A failure there ends Not installed and changes nothing. It then switches the containers, and the new gateway migrates the databases. If it comes back online, the update ends Updated. If it fails, the updater starts the previous version again and ends Rolled back, or Rollback failed when that doesn't start. When the new gateway may already have migrated the databases, the update ends Needs attention instead.
-  subgraph before [Nothing changed yet]
-    check[Check the signatures] --> download[Download]
-  end
-  subgraph after [Containers switched]
-    switch[Switch] --> migrate[Migrate] --> online[Back online]
-  end
-  download --> switch
-  online --> updated[Updated]:::accent
-  before -. fails .-> notinstalled([Not installed])
+  before[Check the signatures,<br>then download]
+  after[Switch the containers,<br>migrate, back online]
+  before --> after --> updated[Updated]:::accent
+  before -. fails, nothing changed .-> notinstalled([Not installed])
   after -. fails .-> migrated[May the new gateway have<br>migrated the databases?]
   migrated -. yes .-> attention([Needs attention])
   migrated -. no .-> restore[Start the previous<br>version again]
@@ -278,10 +273,9 @@ To go back to an older release:
 
 Without a migration between the two releases, steps 3 and 4 alone are enough. The installer and `kaeso up` ask the databases when they find an older `compose.yaml` beside a newer gateway. They start the older release when its data still fits, and otherwise go on with the newer one.
 
-What the newer release stored and the older one doesn't know:
+Settings the older release doesn't know have to go first, because it doesn't start with an unknown one in its [configuration file](configuration.md#how-the-gateway-reads-settings). From 0.11.2 to 0.11.1, remove `idle_timeout` there and, in the console, every **Audio cache read price** a project has set: 0.11.1 can't load that project's models with one.
 
-- **0.11.1 and older** can't load the models of a project that has an **Audio cache read price**, which came with 0.11.2, and answer its requests with an error. Before you go back, set such a model's prices again without it, scheduled ones too.
-- **Releases after 0.11.2** leave out a field they don't know and keep it when someone edits the rest, so it applies again after the next upgrade. An alias whose route has a rule or a step they don't know is missing until then, and a project whose guardrail has a detector they don't know refuses requests, since neither can be applied in part. A provisioned key that asks for more than they know can't be claimed, and an eval with such a scorer waits.
+Releases after 0.11.2 leave out a field a newer one stored that they don't know, and keep it when someone edits the rest, so it applies again after the next upgrade. An alias whose route has a rule or a step they don't know is missing until then, and a project whose guardrail has a detector they don't know refuses requests, since neither can be applied in part. A provisioned key that asks for more than they know can't be claimed, and an eval with such a scorer waits.
 
 ## Upgrading to 0.9.0
 
@@ -290,6 +284,8 @@ With the updater on, install this release by hand once. It adds `docker-filter`,
 ```bash
 curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
 ```
+
+To go straight to a newer release, name that one instead. Then read what changed in every release in between, on this page and in its notes.
 
 - **What changes.** `docker-filter` mounts Docker's socket in place of `docker-proxy`, which now reaches Docker only through it. It refuses what no Kaeso service needs: privileged containers, capabilities beyond Docker's default set, host devices and namespaces, writable mounts of the install's folder other than `compose.yaml`, pulls not pinned by digest, new networks over a range other than `EDGE_SUBNET`, and every call on another stack's containers.
 - **Capabilities.** `caddy-init`, `updater-init` and the compose runner get `DAC_OVERRIDE` in place of `DAC_READ_SEARCH`, which can open the host's files by handle.

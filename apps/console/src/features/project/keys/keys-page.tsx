@@ -8,6 +8,7 @@ import {
   Combobox,
   Empty,
   FilterRow,
+  icons,
   Input,
   KeyDisplay,
   Link,
@@ -15,7 +16,6 @@ import {
   Menu,
   Select,
   Text,
-  icons,
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
 import { allKeysQuery, keyFilter } from "~/api/queries/keys";
@@ -40,6 +40,7 @@ import { ProvisionedKeys, WaitingKeys } from "~/kaeso/key-provisions";
 import { ConnectToolsDialog } from "~/features/project/keys/connect-tools-dialog";
 import { docsPage } from "~/format/docs";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
+import { NameOnItsWay } from "~/kaeso/by-id";
 
 export type KeysSearch = { key?: string; owner?: string; scope?: "archived" | "all"; sort?: KeySort; create?: boolean; tokenEntry?: string };
 
@@ -95,6 +96,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         .map((k) => {
           const expiry = expiryText(k);
           const who = partyLabel(k.principal);
+          const picture = who.waits ? <span className="w-20 shrink-0" aria-hidden /> : <Avatar name={who.name} src={who.avatarUrl} size={20} />;
           const expires = (
             <Text variant="small" tone={expiry.soon ? "warning" : phone ? "tertiary" : "secondary"} truncate>
               {expiry.text}
@@ -120,13 +122,17 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               usage.cells(k.id, k.name)
             ) : (
               <span className="flex items-center gap-24">
-                {!wide && <Avatar name={who.name} src={who.avatarUrl} size={20} />}
+                {!wide && picture}
                 {wide && (
                   <span className="flex w-140 min-w-0 items-center gap-8">
-                    <Avatar name={who.name} src={who.avatarUrl} size={20} />
-                    <Text variant="small" tone="secondary" truncate>
-                      {who.name}
-                    </Text>
+                    {picture}
+                    {who.waits ? (
+                      <NameOnItsWay />
+                    ) : (
+                      <Text variant="small" tone="secondary" truncate>
+                        {who.name}
+                      </Text>
+                    )}
                   </span>
                 )}
                 {usage.cells(k.id, k.name)}
@@ -134,7 +140,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               </span>
             ),
             date: <LastUsed at={k.last_used_at} />,
-            ...(phone ? { avatar: <Avatar name={who.name} src={who.avatarUrl} size={20} /> } : {}),
+            ...(phone ? { avatar: picture } : {}),
           };
         }),
     }))

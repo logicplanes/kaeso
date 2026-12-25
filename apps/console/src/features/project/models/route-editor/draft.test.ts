@@ -86,6 +86,15 @@ describe("route drafts", () => {
     expect(out.type === "condition" && out.rules[0]).toEqual({ field: "header", name: "x-beta", op: "present", value: null });
   });
 
+  it("send an empty text for a header rule that compares with nothing yet, which the gateway then names", () => {
+    const draft = fromRoute({ ...branchy, rules: [{ field: "header", name: "x-plan", op: "equals", value: null }] } as RouteStep);
+    const cleared = { ...draft, rules: (draft as Extract<DraftStep, { type: "condition" }>).rules.map((r) => ({ ...r, value: null })) } as DraftStep;
+    for (const step of [draft, cleared]) {
+      const out = toRoute(step);
+      expect(out.type === "condition" && out.rules[0]).toEqual({ field: "header", name: "x-plan", op: "equals", value: "" });
+    }
+  });
+
   it("add a fallback in an open slot and insert a step before another", () => {
     const draft = fromRoute(model("m1"));
     const withFallback = add(draft, { kind: "fallback", of: draft.id }, "model", false);

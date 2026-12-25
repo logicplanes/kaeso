@@ -1274,6 +1274,7 @@ mod tests {
             upstream_request_id: None,
             request_body: None,
             request_logged: None,
+            request_cuts: crate::services::log_parts::Cuts::Unread,
             reply: None,
             cancelled: false,
             stream_progress: None,

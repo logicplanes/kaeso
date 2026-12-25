@@ -1,14 +1,13 @@
-import { createRouter, type RouterHistory } from "@tanstack/react-router";
+import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { queryClient } from "./query";
 import { lazyPending } from "./shell/lazy-pending";
 
 const RoutePending = lazyPending(() => import("./shell/route-pending").then((m) => m.RoutePending));
 
-export function createAppRouter({ history }: { history?: RouterHistory } = {}) {
+export function createAppRouter() {
   return createRouter({
     routeTree,
-    ...(history ? { history } : {}),
     context: { queryClient },
     defaultPreload: "intent",
     // Without one the router shows nothing on a first load, and the last page on a later one, for as long as a loader waits.
@@ -19,7 +18,7 @@ export function createAppRouter({ history }: { history?: RouterHistory } = {}) {
   });
 }
 
-export type AppRouter = ReturnType<typeof createAppRouter>;
+type AppRouter = ReturnType<typeof createAppRouter>;
 
 export function loadPageChunks(router: AppRouter, pathname: string): Promise<unknown> {
   const [branch] = router.getMatchedRoutes(pathname);

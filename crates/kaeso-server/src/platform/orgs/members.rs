@@ -102,6 +102,15 @@ pub struct MemberFilter {
     #[doc = "Deprecated: only members with this built-in org role; use `role`."]
     #[serde(default, deserialize_with = "crate::platform::params::text")]
     pub preset: Option<String>,
+    #[doc = "Only these people: 1 to 100 ids separated by commas. Ids that aren't in\n\
+        this list are left out; `limit` is then 100 by default, and every other filter\n\
+        still applies."]
+    #[serde(
+        default,
+        deserialize_with = "crate::platform::params::ids::<UserId, _>"
+    )]
+    #[param(value_type = Option<String>, example = "usr_01k7a3f8m2xq4v9c5r6t8w0yz1,usr_01k7a3f8m2xq4v9c5r6t8w0yz2")]
+    pub ids: Option<Vec<uuid::Uuid>>,
 }
 
 #[utoipa::path(
@@ -119,7 +128,7 @@ pub async fn list(
     Query(page): Query<PageParams>,
     Query(filter): Query<MemberFilter>,
 ) -> ApiResult<Json<List<MemberView>>> {
-    let page = page.page()?;
+    let page = page.page_of(filter.ids.as_deref())?;
     let (preset, role) = match filter.role.as_deref().or(filter.preset.as_deref()) {
         None => (None, None),
         Some(r) if r.starts_with("role_") => {
@@ -137,6 +146,7 @@ pub async fn list(
         page.fetch(),
         preset,
         role,
+        filter.ids.as_deref(),
     )
     .await?;
     let list = List::from_rows(&page, rows, |m| m.id, |m| m);

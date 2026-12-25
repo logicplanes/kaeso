@@ -33,6 +33,7 @@ export const ALLOWED = [
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.7.5", why: "the upgrade notes of that release" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.8.0", why: "the upgrade notes of that release" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.9.0", why: "the upgrade notes of that release" },
+  { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.11.2", why: "what has to go before a downgrade from that release" },
   { path: "apps/docs/content/*/development/benchmark.md", version: "0.7.0", why: "the oldest release the benchmark can measure" },
   { path: "apps/docs/content/*/development/benchmark.md", version: "0.10.7", why: "the first release whose published image the benchmark measured" },
   { path: "apps/docs/content/*/self-hosting/performance.md", version: "0.7.0", why: "an earlier run the page links to" },

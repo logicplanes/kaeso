@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { DecisionQuestion } from "@logicplanes/kaeso-ui/playground";
+import type { DecisionQuestion, PlaygroundParameters } from "@logicplanes/kaeso-ui/playground";
+import { ORG, PROJECT } from "~/test/fixtures";
 import { playgroundModel } from "~/test/fixtures/project-logs";
-import { answerOf, answersOf, decisionRequest, editorLimits, problemOf, questionKeys, stateOf, systemOneQuestion } from "./decisions";
+import { on } from "~/test/network";
+import { typesOf } from "./attachments";
+import { sendFor } from "./modes";
+import { newResponse } from "./responses";
+import { answerOf, answersOf, decisionRequest, decisionRun, editorLimits, problemOf, questionKeys, stateOf, systemOneQuestion } from "./decisions";
 
 const options = (...values: string[]) => values.map((value) => ({ value }));
 const decides = (types: string[], limits: { max_questions?: number | null; max_options?: number | null; max_levels?: number | null } = {}) => ({
@@ -134,6 +139,30 @@ describe("answersOf", () => {
     expect(answerOf({ kind: "choice" }, { type: "choice", choice: "a" })).toBeNull();
     expect(answerOf({ kind: "score" }, { type: "score", score: 0 })).toEqual({ kind: "score", score: 0, probabilities: [] });
     expect(answerOf({ kind: "predicate" }, "yes")).toBeNull();
+  });
+});
+
+describe("a decision model's turn", () => {
+  const ctx = { org: ORG, project: PROJECT, now: () => 0 };
+  const questions: DecisionQuestion[] = [{ kind: "predicate", name: "refund" }];
+  const photo = { id: "f1", name: "dock.png", type: "image/png", data: "AAAA" };
+  const model = (images: boolean) => playgroundModel({ mode: "decision", decisions: { ...decides(["predicate"]), images } });
+  const parameters = { temperature: null, maxOutputTokens: null, effort: null, instructions: "" } as unknown as PlaygroundParameters;
+
+  it("takes and sends images only where the model reads them", () => {
+    expect(typesOf(model(true))).toEqual(["image/png", "image/jpeg"]);
+    expect(typesOf(model(false))).toEqual([]);
+    expect(sendFor(ctx, model(true), [], "Refund it?", [photo], parameters, questions).files).toEqual([photo]);
+    expect(sendFor(ctx, model(false), [], "Refund it?", [photo], parameters, questions).files).toEqual([]);
+  });
+
+  it("says the answers couldn't be read when the reply isn't an object", async () => {
+    on("POST", "orgs/:org/projects/:project/playground/decisions", [0.8]);
+    const run = decisionRun(ctx, model(true), questions, "Refund it?", []);
+    expect(await run(new AbortController().signal, () => undefined, newResponse(0))).toMatchObject({
+      status: "failed",
+      error: "The model's answers couldn't be read. Try again.",
+    });
   });
 });
 

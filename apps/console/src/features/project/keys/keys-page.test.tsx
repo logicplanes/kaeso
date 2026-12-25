@@ -70,6 +70,19 @@ describe("KeysPage", () => {
     expect(cell(/alan-key/).querySelector("img[src]")).toBeNull();
   });
 
+  it("shows no id in an owner's place while their name is on its way", async () => {
+    signedIn();
+    projectData({ keys: [apiKey({ principal: { kind: "user", id: "usr_grace" } })] });
+    let answer = () => {};
+    on("GET", "orgs/:org/projects/:project/members", () => new Promise((resolve) => (answer = () => resolve(listed([projectMember()])))));
+    await renderApp(projectPath("keys"));
+    const row = await screen.findByRole("gridcell", { name: /checkout-web/ });
+    expect(row).not.toHaveTextContent("usr_grace");
+    expect(within(row).queryByRole("img", { name: /usr_grace/ })).not.toBeInTheDocument();
+    answer();
+    await waitFor(() => expect(within(screen.getByRole("gridcell", { name: /checkout-web/ })).getByRole("img", { name: "Grace Hopper" })).toBeInTheDocument());
+  });
+
   it("keeps the header's other two buttons in a menu below 1280px, where they pushed the title out", async () => {
     signedIn();
     projectData({ keys: [apiKey()] });

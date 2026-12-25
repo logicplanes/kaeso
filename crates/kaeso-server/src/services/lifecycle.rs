@@ -120,11 +120,37 @@ fn replacement_of(
 pub async fn affected(state: &AppState, project: Uuid) -> Result<Vec<Affected>, StoreError> {
     let entries = catalogue::list(&state.pg, project).await?;
     let aliases = catalogue::list_aliases(&state.pg, project).await?;
+    affected_of(state, &entries, &aliases)
+}
+
+/// [`affected`] of several projects of an organization, without the aliases that call each
+/// model. A project without such a model is left out.
+pub async fn affected_by_project(
+    state: &AppState,
+    org: Uuid,
+    projects: &[Uuid],
+) -> Result<BTreeMap<Uuid, Vec<Affected>>, StoreError> {
+    let entries = catalogue::list_of_projects(&state.pg, org, projects).await?;
+    let mut out = BTreeMap::new();
+    for of_project in entries.chunk_by(|a, b| a.project_id == b.project_id) {
+        let found = affected_of(state, of_project, &[])?;
+        if let Some(first) = found.first() {
+            out.insert(first.row.project_id, found);
+        }
+    }
+    Ok(out)
+}
+
+fn affected_of(
+    state: &AppState,
+    entries: &[EntryRow],
+    aliases: &[AliasRow],
+) -> Result<Vec<Affected>, StoreError> {
     let loaded = state.kpmr.current();
     let snapshot = &loaded.snapshot;
     let day = today(state);
     let mut out = Vec::new();
-    for row in &entries {
+    for row in entries {
         let entry = row.entry()?;
         let Some(model) = kpmr_model(snapshot, &entry) else {
             continue;
@@ -144,8 +170,8 @@ pub async fn affected(state: &AppState, project: Uuid) -> Result<Vec<Affected>, 
             row: row.clone(),
             deprecated: model.is_deprecated(),
             retired: model.is_retired(day),
-            replacement: replacement_of(snapshot, &entries, &entry, model, &lifecycle),
-            uses: uses_of(&aliases, row.id),
+            replacement: replacement_of(snapshot, entries, &entry, model, &lifecycle),
+            uses: uses_of(aliases, row.id),
             lifecycle,
             entry,
         });

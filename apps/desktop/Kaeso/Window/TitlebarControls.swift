@@ -5,13 +5,12 @@ enum Titlebar {
     static let buttonSize: CGFloat = 28
     static let buttonGap: CGFloat = 2
     static let sidebarGap: CGFloat = 8
-    // From the end of the forward icon's line to its button's edge: an icon's drawing leaves room inside its image.
-    static let forwardInset: CGFloat = 11
-    static let controlsWidth = 4 * buttonSize + sidebarGap + 2 * buttonGap
-    static let cardInset: CGFloat = 8
-    static let cardRadius: CGFloat = 14
-    // The console's page header, in CSS pixels: the loading bar and the find bar sit under it.
-    static let pageHeader: CGFloat = 52
+    // From the sidebar's right edge to the centre of the icon that ends its first row, at a page zoom of 100%; the forward
+    // button's icon stands over it.
+    static let rowEnd: CGFloat = 27
+    static let controlsWidth = 3 * buttonSize + sidebarGap + buttonGap
+    // From the card's edge to a button beside it on its first line.
+    static let lineEdge: CGFloat = 8
     // Room the page leaves between the window's controls and its own content on the title bar.
     static let pageGap: CGFloat = 12
 }
@@ -21,6 +20,12 @@ enum Titlebar {
 struct TitlebarMetrics: Equatable, Sendable {
     // From the window's top edge to the window buttons' centre line, in points.
     var center: CGFloat
+    // From its left edge to the centre of the three, and to the end of the last.
+    var axis: CGFloat
+    var end: CGFloat
+
+    // A unified toolbar's, for as long as the window's buttons can't be measured.
+    static let usual = TitlebarMetrics(center: 26, axis: 49, end: 79)
 
     var height: CGFloat { center * 2 }
 
@@ -28,14 +33,13 @@ struct TitlebarMetrics: Equatable, Sendable {
     // nothing about this window.
     @MainActor
     static func read(from window: NSWindow) -> TitlebarMetrics? {
-        guard let close = window.standardWindowButton(.closeButton), close.window === window, !window.styleMask.contains(.fullScreen) else { return nil }
-        let frame = close.convert(close.bounds, to: nil)
-        return frame.height > 0 ? TitlebarMetrics(center: window.frame.height - frame.midY) : nil
+        guard let close = window.standardWindowButton(.closeButton), let zoom = window.standardWindowButton(.zoomButton),
+              close.window === window, !window.styleMask.contains(.fullScreen) else { return nil }
+        let first = close.convert(close.bounds, to: nil)
+        let last = zoom.convert(zoom.bounds, to: nil)
+        guard first.height > 0 else { return nil }
+        return TitlebarMetrics(center: window.frame.height - first.midY, axis: (first.minX + last.maxX) / 2, end: last.maxX)
     }
-}
-
-extension NSToolbarItem.Identifier {
-    static let windowControls = NSToolbarItem.Identifier("app.kaeso.window-controls")
 }
 
 @MainActor
@@ -212,6 +216,14 @@ final class AddressLabel: NSStackView {
     var host: String {
         get { text.stringValue }
         set { text.stringValue = newValue }
+    }
+
+    var inFront = true {
+        didSet {
+            let color = inFront ? NSColor.secondaryLabelColor : .tertiaryLabelColor
+            text.textColor = color
+            lock.contentTintColor = color
+        }
     }
 
     var secure: Bool {

@@ -54,4 +54,17 @@ describe("a secret that is shown once", () => {
     await waitFor(() => expect(path(app)).toBe(projectPath("limits")));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
+
+  // Safari renders "Key copied" on the button before the dialog around it, so a quick Escape comes in between.
+  it("takes an Escape right after the copy, before anything has rendered, as copied", async () => {
+    const app = await withKeyShown();
+    const key = screen.getByRole("textbox", { name: /^Key for/ });
+    await app.user.click(key);
+    act(() => {
+      key.dispatchEvent(new Event("copy", { bubbles: true }));
+      key.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await waitFor(() => expect(key).not.toBeInTheDocument());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
 });

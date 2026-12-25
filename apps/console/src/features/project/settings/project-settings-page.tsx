@@ -58,7 +58,7 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
   const usageCost = useQuery(projectUsageCostQuery(org, project));
   const p = view.data;
   return (
-    <SettingsPage title={common.settings()} context={p?.name} project>
+    <SettingsPage title={common.settings()} context={p?.name}>
       {!p || awaitingFirst(usageCost) || (models && awaitingFirst(lifecycle)) ? (
         <SettingsLoading rows={4} />
       ) : (
