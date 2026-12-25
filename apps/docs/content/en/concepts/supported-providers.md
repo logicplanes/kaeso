@@ -74,6 +74,6 @@ Kaeso has the providers below built in, listed by name. [Providers](providers.md
 
 All trademarks and logos belong to their owners. Kaeso is an independent project, not affiliated with, endorsed or sponsored by any of these providers or by the companies whose models they serve.
 
-Provider logos are held back while Kaeso clarifies their use with each provider; more information follows soon. Until then the console names every provider in words, beside the provider icon. In a row about one model, the tile names the company that made the model: a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock. Kaeso drew its own icons for Amazon Bedrock, fal and Baidu Qianfan.
+The console names every provider in words. It shows a provider's logo beside the name only with that provider's written permission, to identify it and nothing more: Cartesia, Docker, KoboldCpp, SiliconFlow, Standard Compute and Xinference have given it. Every other provider has the provider icon while Kaeso clarifies the use of its logo. Docker asks for more room around its symbol than a list has, so lists show the provider icon for Docker Model Runner too. In a row about one model, the tile names the company that made the model: a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock. Kaeso drew its own icons for Amazon Bedrock, fal and Baidu Qianfan.
 
 [NOTICE.md](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md#marks-kaeso-shows) lists the marks Kaeso shows and how a held-back mark comes back, and owners can reach the maintainer there.
