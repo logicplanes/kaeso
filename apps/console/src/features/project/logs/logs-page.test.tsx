@@ -198,6 +198,21 @@ describe("LogsPage", () => {
     }
   });
 
+  it("on a phone, marks the count of a list of failures as failed, and leaves out what someone may not do", async () => {
+    asPhone();
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn({ projectRights: without("logs.export", "datasets.logs.add") });
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })] });
+    on("GET", "orgs/:org/projects/:project/usage/timeline", page([{ start: new Date(Date.now() - 3_600_000).toISOString(), requests: 1, errors: 1 }]));
+    await renderApp(projectPath("logs?failed=true"));
+    const volume = await screen.findByRole("region", { name: "Requests over time" });
+    expect(await within(volume).findByText("1 request")).toBeInTheDocument();
+    expect(within(volume).queryByRole("button", { name: /failed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
+  });
+
   it("on a phone, opens the export and the copy into a dataset from that menu", async () => {
     asPhone();
     signedIn();

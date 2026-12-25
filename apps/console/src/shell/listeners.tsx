@@ -37,7 +37,7 @@ function savedPlaces(): [string, number][] {
 function BackScroll() {
   const router = useRouter();
   useEffect(() => {
-    const keyOf = (state: { __TSR_key?: string; key?: string }) => state.__TSR_key ?? state.key ?? "";
+    const keyOf = (state: { __TSR_key?: string }) => String(state.__TSR_key);
     // True until the history says otherwise: a move from before this was loaded wasn't heard, and only an entry left before has a place.
     let traversal = true;
     let stop = () => {};
@@ -125,8 +125,9 @@ function BackClosesLayers() {
   // layer and goes forward to it again. The router hears of none of this: it would load the page anew.
   useEffect(() => {
     if (!phone) return;
+    // An entry the router didn't make has none.
     const state = () => (window.history.state ?? {}) as { __TSR_index?: number; held?: boolean };
-    const first = () => (state().__TSR_index ?? 0) === 0;
+    const first = () => !state().__TSR_index;
     let held = first() && state().held === true;
     let returning = false;
     const hold = (add: "pushState" | "replaceState") => {
@@ -135,7 +136,7 @@ function BackClosesLayers() {
     };
     // While the router undoes a back that a layer refused, the browser stands on the entry before for a moment, which may be
     // the first one; the page that shows is still the one after it.
-    const onFirst = () => first() && ((router.history.location.state as { __TSR_index?: number }).__TSR_index ?? 0) === 0;
+    const onFirst = () => first() && !(router.history.location.state as { __TSR_index?: number }).__TSR_index;
     const look = () => void (!held && onFirst() && hasTopLayer() && hold("pushState"));
     const layers = new MutationObserver(look);
     layers.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-open"] });

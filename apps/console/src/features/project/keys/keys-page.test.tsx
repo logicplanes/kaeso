@@ -98,6 +98,16 @@ describe("KeysPage", () => {
     expect(within(row).queryByText("G")).toBeNull();
   });
 
+  it("on a phone, counts a key's requests for someone who may not see costs", async () => {
+    asPhone();
+    signedIn({ projectRights: without("costs.view") });
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    await renderApp(projectPath("keys"));
+    await screen.findByRole("gridcell", { name: /checkout-web/ });
+    expect(await screen.findByText("Requests, 30 days")).toBeInTheDocument();
+    expect(screen.queryByText("Cost, 30 days")).not.toBeInTheDocument();
+  });
+
   it("on a phone, names the owner the keys are narrowed to under the bar, and a tap shows everyone's again", async () => {
     asPhone();
     signedIn();
