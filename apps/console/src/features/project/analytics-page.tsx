@@ -22,6 +22,7 @@ import { t } from "~/i18n";
 import { PeriodPicker } from "~/kaeso/period-picker";
 import { Share } from "~/kaeso/share";
 import { Late } from "~/shell/late";
+import { MissingPart } from "~/shell/missing-part";
 
 const loadParts = () => import("./analytics-breakdown");
 const Breakdown = lazy(() => loadParts().then((m) => ({ default: m.Breakdown })));
@@ -104,7 +105,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
             // them, the cell grew and moved what's under it when they came.
             !o.spendPending && <Efficiency o={o} />
           ) : view === "breakdown" ? (
-            <Late>
+            <Late quiet failed={<MissingPart />}>
               <Breakdown
                 o={o}
                 {...(search.metric ? { initial: search.metric } : {})}

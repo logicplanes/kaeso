@@ -2,6 +2,7 @@ import { lazy } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Contained, Late } from "./late";
+import { MissingPart } from "./missing-part";
 import { CommandPaletteHost } from "./palette";
 import { toast } from "./toast";
 
@@ -62,6 +63,18 @@ describe("a part whose code comes late", () => {
       </Late>,
     );
     expect(await screen.findByText("Not here")).toBeInTheDocument();
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it("says so in the page itself where the part is all of it", async () => {
+    const Part = lazy(gone);
+    render(
+      <Late quiet failed={<MissingPart />}>
+        <Part />
+      </Late>,
+    );
+    expect(await screen.findByText("Part of the console couldn't load")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
     expect(warned).not.toHaveBeenCalled();
   });
 

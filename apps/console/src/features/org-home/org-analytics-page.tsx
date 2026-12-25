@@ -19,6 +19,7 @@ import { PeriodPicker } from "~/kaeso/period-picker";
 import { Share } from "~/kaeso/share";
 import { t } from "~/i18n";
 import { Late } from "~/shell/late";
+import { MissingPart } from "~/shell/missing-part";
 
 const OrgUsageBreakdown = lazy(() => import("./org-usage-breakdown").then((m) => ({ default: m.OrgUsageBreakdown })));
 
@@ -80,7 +81,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
           ) : view === "efficiency" ? (
             <Efficiency o={o} />
           ) : view === "breakdown" ? (
-            <Late>
+            <Late quiet failed={<MissingPart />}>
               <OrgUsageBreakdown
                 o={o}
                 {...(search.metric ? { initial: search.metric } : {})}
