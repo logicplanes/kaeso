@@ -12,6 +12,7 @@ pub mod copy;
 pub mod flaky_postgres;
 pub mod flaky_valkey;
 pub mod kpmr;
+pub mod statements;
 pub mod v1;
 
 use std::sync::Arc;
