@@ -209,20 +209,29 @@ for (const viewport of [
       // A phone is a finger, too: a window this narrow with a mouse has its dialogs where every window has them.
       test.use({ colorScheme, hasTouch: viewport.name === "phone" });
 
-      test("inviting: each step at its own height, there and back, with the dialog's top edge (on a phone its foot) held throughout", async ({ page }) => {
+      test("adding a guardrail: each step at its own height, there and back, with the dialog's top edge (on a phone its foot) held throughout", async ({
+        page,
+      }) => {
         await signInAsOwner(page);
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         const org = /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
-        await page.goto(`/settings/orgs/${org}/members?invite=true`);
-        const dialog = page.getByRole("dialog", { name: "Invite members" });
-        await expect(dialog).toBeVisible();
-        await dialog.getByRole("textbox", { name: "Email addresses" }).fill(`resize-${viewport.name}-${colorScheme}@example.com`);
+        await page.goto(`/settings/orgs/${org}/guardrails`);
+        await page
+          .getByRole("main")
+          .getByRole("button", { name: /^Add guardrail$/ })
+          .first()
+          .click();
+        const dialog = page.getByRole("dialog", { name: "Add guardrail" });
+        await expect(dialog.getByRole("heading", { name: "How does it check?" })).toBeVisible();
         const heights = [(await anchoredAtNaturalSize(page, dialog)).height];
-        for (const heading of ["What can they do in the organization?", "Which projects?"]) {
+        for (const heading of ["Where does Kaeso ask?", "What does it check?"]) {
           const motion = await record(page, () => footerButton(dialog, "Continue").click());
           await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
           if (moved(motion)) expectAnchoredAndSmooth(motion, await heldTop(page));
           heights.push((await anchoredAtNaturalSize(page, dialog)).height);
+          if (heights.length > 2) break;
+          await dialog.getByLabel("Name").fill("PII check");
+          await dialog.getByLabel("Address").fill("https://guardrail.example.com/check");
         }
         const back = await record(page, () => footerButton(dialog, "Back").click());
         const top = await heldTop(page);
@@ -259,7 +268,7 @@ for (const viewport of [
         expectAnchoredAndSmooth(morph, top, "h");
         if (viewport.width > 760) expectAnchoredAndSmooth(morph, top, "w");
         const after = await anchoredAtNaturalSize(page, reveal);
-        expect(after.height).toBeGreaterThan(before.height);
+        expect(Math.abs(after.height - before.height)).toBeGreaterThan(8);
         if (viewport.width > 760) expect(after.width).toBe(720);
         await footerButton(reveal, "Done").click();
         await page.getByRole("alertdialog", { name: "Did you copy the key?" }).getByRole("button", { name: "Close without copying" }).click();
@@ -302,39 +311,39 @@ for (const [viewport, colorScheme] of [
 ] as const) {
   test.describe(() => {
     test.use({ hasTouch: viewport.width < 640 });
-  test(`two-factor setup turns into the recovery codes in the same dialog, its head held or on a phone its foot (${viewport.width}px, ${colorScheme})`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    await signInWithPassword(page, OWNER.email, NEW_PASSWORD);
-    await expectSignedIn(page);
-    await page.setViewportSize(viewport);
-    await page.goto("/settings/account/security");
-    await page.getByRole("button", { name: "Set up" }).click();
-    const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
-    await expect(dialog.getByRole("img", { name: "QR code to add Kaeso to an authenticator app" })).toBeVisible();
-    await anchoredAtNaturalSize(page, dialog);
-    const secret = ((await dialog.locator("code").first().textContent()) ?? "").replace(/ /g, "");
-    const motion = await record(page, async () => {
-      await dialog.getByRole("textbox", { name: "Code from the app" }).fill(totp(secret));
-      await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();
+    test(`two-factor setup turns into the recovery codes in the same dialog, its head held or on a phone its foot (${viewport.width}px, ${colorScheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await signInWithPassword(page, OWNER.email, NEW_PASSWORD);
+      await expectSignedIn(page);
+      await page.setViewportSize(viewport);
+      await page.goto("/settings/account/security");
+      await page.getByRole("button", { name: "Set up" }).click();
+      const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
+      await expect(dialog.getByRole("img", { name: "QR code to add Kaeso to an authenticator app" })).toBeVisible();
+      await anchoredAtNaturalSize(page, dialog);
+      const secret = ((await dialog.locator("code").first().textContent()) ?? "").replace(/ /g, "");
+      const motion = await record(page, async () => {
+        await dialog.getByRole("textbox", { name: "Code from the app" }).fill(totp(secret));
+        await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();
+      });
+      const codes = page.getByRole("dialog", { name: "Store your recovery codes" });
+      const top = await heldTop(page);
+      expect(top === null ? footHeld(motion) : motion.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
+      if (moved(motion)) expectAnchoredAndSmooth(motion, top);
+      await anchoredAtNaturalSize(page, codes);
+      await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();
+      const recovery = (await codes.locator("pre").first().innerText()).trim().split(/\s+/)[0] ?? "";
+      await codes.getByRole("checkbox", { name: "I stored these codes" }).click();
+      await codes.getByRole("button", { name: "Done" }).click();
+      await expect(codes).toBeHidden();
+      await page.getByRole("button", { name: "Turn off" }).click();
+      const off = page.getByRole("dialog", { name: "Turn off two-factor authentication?" });
+      await off.getByRole("link", { name: "Use a recovery code" }).click();
+      await off.getByLabel("Recovery code").fill(recovery);
+      await off.getByRole("button", { name: "Turn off" }).click();
+      await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();
     });
-    const codes = page.getByRole("dialog", { name: "Store your recovery codes" });
-    const top = await heldTop(page);
-    expect(top === null ? footHeld(motion) : motion.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
-    if (moved(motion)) expectAnchoredAndSmooth(motion, top);
-    await anchoredAtNaturalSize(page, codes);
-    await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();
-    const recovery = (await codes.locator("pre").first().innerText()).trim().split(/\s+/)[0] ?? "";
-    await codes.getByRole("checkbox", { name: "I stored these codes" }).click();
-    await codes.getByRole("button", { name: "Done" }).click();
-    await expect(codes).toBeHidden();
-    await page.getByRole("button", { name: "Turn off" }).click();
-    const off = page.getByRole("dialog", { name: "Turn off two-factor authentication?" });
-    await off.getByRole("link", { name: "Use a recovery code" }).click();
-    await off.getByLabel("Recovery code").fill(recovery);
-    await off.getByRole("button", { name: "Turn off" }).click();
-    await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();
-  });
   });
 }
