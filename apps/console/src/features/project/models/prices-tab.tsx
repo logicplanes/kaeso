@@ -79,6 +79,8 @@ export function priceFieldLabel(key: PriceKey): string {
       return t("models.field.cacheReadImagePrice", "Image cache read price");
     case "input_audio_price":
       return t("models.field.inputAudioPrice", "Audio input price");
+    case "cache_read_audio_price":
+      return t("models.field.cacheReadAudioPrice", "Audio cache read price");
     case "output_audio_price":
       return t("models.field.outputAudioPrice", "Audio output price");
   }

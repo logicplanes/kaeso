@@ -146,7 +146,9 @@ Eine solche Anfrage, und ebenso einen abgebrochenen Stream, berechnet Kaeso mit 
 - die Eingabe aus der Nutzung, die der Anbieter zu Beginn des Streams meldet, sonst aus seinem Endpunkt zum Zählen von Token, sonst aus der Größe der Anfrage;
 - die Ausgabe aus dem empfangenen Inhalt.
 
-Eine nicht gestreamte Anfrage berechnet Kaeso mit ihrer Eingabe, aus ihrer Größe geschätzt, sobald Kaeso sie an den Anbieter gesendet hat.
+Eine nicht gestreamte Anfrage berechnet Kaeso mit ihrer Eingabe, sobald Kaeso sie an den Anbieter gesendet hat und keine Antwort kommt: Die App geht, ein Timeout läuft ab, oder jemand stoppt ihre Sitzung. Die Eingabe schätzt Kaeso aus dem Text der Anfrage, mit etwa 1.600 Tokens für ein Bild oder eine PDF-Seite. Eine Antwort, die eine Guardrail blockiert, kostet, was der Anbieter gemeldet hat.
+
+Ein Anbieter, der mit einem Fehler antwortet, kostet nichts. Geht eine Route nach einem Schritt weiter, dessen Timeout abgelaufen ist, zeigen der Protokolleintrag und seine Kosten den Schritt, der geantwortet hat; der Anbieter des ersten Schritts kann berechnen, was er schon begonnen hatte.
 
 Manche OpenAI-kompatiblen Anbieter lassen die Nutzung weg. Endet eine Antwort oder ein Stream ohne jede Nutzungsangabe des Anbieters, schätzt Kaeso sie genauso, die Ausgabe aus der ganzen Antwort.
 

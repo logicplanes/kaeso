@@ -24,6 +24,10 @@ Eine Anfrage, die mehr kosten könnte, als von einem harten Budget oder einer To
 
 Eine Anfrage ohne Ausgabelimit an ein Modell ohne Ausgabelimit und ohne Kontextfenster kann Kaeso nicht begrenzen. Ebenso wenig begrenzt es Audio, das es nie liest: einen Link oder eine Datei-ID an ein Modell, das nach Länge abrechnet, oder einen Teil einer Chat-Anfrage, den es nicht lesen kann; ebenso wenig ein als Link gesendetes Bild an ein Modell, das je Megapixel der Eingabe abrechnet. Eine solche Anfrage kommt durch, wenn nichts anderes läuft, und kann ein Limit daher allein überschreiten. Unter einem harten Budget ohne abgeschlossene Anfrage in seinem Zeitraum oder den 30 Tagen davor läuft sie allein; noch entstehende Videos und Bilderzeugungen halten sie aber nicht auf.
 
+Ein hartes Budget kann etwas über seinem Betrag enden, denn die Eingabe, die eine Anfrage hält, ist mit 4 Bytes pro Token geschätzt. Code und Sprachen wie Chinesisch brauchen mehr Tokens, ebenso das, was der Anbieter selbst hinzufügt, etwa die Seiten, die er für eine Suche liest. Jede Anfrage, die noch läuft, wenn das Budget ausgeht, kann diese Differenz einmal hinzufügen; danach lehnt das Budget die nächsten ab. Auch der Durchlauf, den Claude für eine Komprimierung an einer Token-Schwelle macht, wird nicht gehalten.
+
+Unter einem Ausgabenbudget hält eine Anfrage, die Claudes Fast Mode oder Inferenz nur in den USA verlangt, den [höheren Satz](currencies.md#projektpreise). Bedient die eigene Einstellung eines OpenAI-Projekts Anfragen in einer teureren Stufe, erfährt Kaeso das erst aus der Antwort und zählt den Listenpreis.
+
 ## Funktionen, die ein Ausgabenbudget nicht bepreisen kann
 
 Kaeso bepreist eine Anfrage nach ihren Tokens und nach den Websuchen, die ihr Anbieter meldet, wenn das Modell einen Preis pro Suche hat. Manche Funktionen rechnen pro Aufruf oder zu einem höheren Satz ab, für den Kaeso keinen Preis oder keine Zählung hat. Solange ein Ausgabenbudget für eine Anfrage gilt, hart oder weich, lehnt Kaeso sie deshalb mit Status 403 ab, bevor sie den Anbieter erreicht, wenn sie Folgendes verwendet:

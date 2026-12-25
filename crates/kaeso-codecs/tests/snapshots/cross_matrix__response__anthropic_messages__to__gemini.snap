@@ -21,6 +21,24 @@ expression: outcomes
       "totalTokenCount": 5128
     }
   },
+  "compaction-on-demand": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model"
+        },
+        "finishReason": "OTHER",
+        "index": 0
+      }
+    ],
+    "modelVersion": "claude-opus-5-6",
+    "responseId": "msg_013Zva2CMHLNnXjNJJKqJ2EF",
+    "usageMetadata": {
+      "candidatesTokenCount": 276,
+      "promptTokenCount": 144,
+      "totalTokenCount": 420
+    }
+  },
   "document-custom-content": {
     "candidates": [
       {

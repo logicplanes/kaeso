@@ -4,6 +4,8 @@ description: Light on pure white, dark on pure black, or the system's choice. Th
 ---
 
 import CodeView from "~/components/CodeView.astro";
+import themeControl from "~/guides/code/theme-control.tsx?raw";
+import darkRegion from "~/guides/code/dark-region.tsx?raw";
 
 ## How themes work
 
@@ -11,46 +13,15 @@ Every color is a CSS variable with a light and a dark value. The dark values app
 
 ## Choosing a theme
 
-`ThemeProvider` remembers the person's choice (system, light or dark) and sets `data-theme` on the document. `ThemeMenu` (an icon button with a menu) and `ThemeSelect` (a select with the choice in words) are the controls for it; `useTheme()` reads and sets it (`theme` is the choice, `resolvedTheme` what is shown). Every `ThemeProvider` on the page follows the same choice.
+`ThemeProvider` remembers the person's choice (system, light or dark) and sets `data-theme` on the document. `ThemeMenu` is the control for it: an icon button with a menu, or with `display="segmented"` the three choices side by side; `useTheme()` reads and sets it (`theme` is the choice, `resolvedTheme` what is shown). Every `ThemeProvider` on the page follows the same choice.
 
-<CodeView
-  code={`import { Button, ThemeMenu, useTheme } from "@logicplanes/kaeso-ui";
-
-export function ThemeControl() {
-  return <ThemeMenu />;
-}
-
-export function DarkModeOffer() {
-  const { resolvedTheme, setTheme } = useTheme();
-  if (resolvedTheme === "dark") return null;
-  return <Button onClick={() => setTheme("dark")}>Use dark mode</Button>;
-}`}
-/>
+<CodeView code={themeControl} />
 
 ## A region in the other theme
 
 Any element can switch its subtree. Overlays opened inside a themed region must portal into it, or they would take the page's theme; wrap the region in `PortalContainer`.
 
-<CodeView
-  code={`import { Button, Menu, PortalContainer } from "@logicplanes/kaeso-ui";
-
-export function DarkPreview() {
-  return (
-    <div data-theme="dark" className="bg-panel text-fg">
-      <PortalContainer>
-        <Menu>
-          <Menu.Trigger>
-            <Button>Actions</Button>
-          </Menu.Trigger>
-          <Menu.Content>
-            <Menu.Item>Rename</Menu.Item>
-          </Menu.Content>
-        </Menu>
-      </PortalContainer>
-    </div>
-  );
-}`}
-/>
+<CodeView code={darkRegion} />
 
 ## Contrast and motion preferences
 
