@@ -154,15 +154,10 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}
 flowchart TD
   accTitle: 更新如何结束
   accDescr: 更新器检查签名并下载镜像。这一阶段失败时，结果为未安装，什么都不会改变。随后它切换容器，新网关迁移数据库。恢复在线后，结果为已更新。如果失败，更新器重新启动之前的版本，结果为已回退；之前的版本也无法启动时，结果为回退失败。如果新网关可能已经迁移了数据库，结果改为需要处理。
-  subgraph before [尚未做任何改动]
-    check[检查签名] --> download[下载]
-  end
-  subgraph after [容器已切换]
-    switch[切换] --> migrate[迁移] --> online[恢复在线]
-  end
-  download --> switch
-  online --> updated[已更新]:::accent
-  before -. 失败 .-> notinstalled([未安装])
+  before[检查签名，<br>然后下载]
+  after[切换容器、迁移、<br>恢复在线]
+  before --> after --> updated[已更新]:::accent
+  before -. 失败，未做任何改动 .-> notinstalled([未安装])
   after -. 失败 .-> migrated[新网关是否可能<br>已迁移数据库？]
   migrated -. 是 .-> attention([需要处理])
   migrated -. 否 .-> restore[重新启动<br>之前的版本]
@@ -277,6 +272,8 @@ version={{version}}
 4. 较旧的版本运行后，请[选择**手动**](#更新的安装方式)。恢复的设置可能重新启用自动更新，那样下一个更新窗口会安装最新版本。
 
 如果两个版本之间没有迁移，只需第 3 步和第 4 步。安装脚本和 `kaeso up` 发现较旧的 `compose.yaml` 与较新的网关并存时，会查询数据库：数据仍适用于较旧版本时启动该版本，否则继续使用较新版本。
+
+较旧版本不认识的设置必须先移除，因为[配置文件](configuration.md#网关读取设置的方式)中有未知设置时它不会启动。从 0.11.2 回到 0.11.1 时，请移除其中的 `idle_timeout`，并在控制台中移除项目设置的每个**音频缓存读取价格**：设有该价格时，0.11.1 无法加载该项目的模型。
 
 ## 升级到 0.9.0
 

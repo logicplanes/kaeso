@@ -23,7 +23,7 @@ use uuid::Uuid;
 use crate::model_api::hooks::{Outcome, Sink};
 use crate::services::feedback::Scored;
 use crate::services::log_media::{self, Keep};
-use crate::services::log_parts;
+use crate::services::log_parts::{self, Cuts};
 use crate::state::AppState;
 
 const WRITE_RETRY_WAIT: Duration = Duration::from_secs(2);
@@ -218,7 +218,7 @@ impl Buffer {
     fn shared(
         &self,
         project: Uuid,
-        body: &str,
+        body: &[u8],
         parts: &[(ch_parts::Hash, Range<usize>)],
     ) -> Vec<Arc<str>> {
         let held: Vec<Option<Arc<str>>> = {
@@ -232,7 +232,11 @@ impl Buffer {
             .iter()
             .zip(held)
             .map(|((_, at), held)| {
-                held.unwrap_or_else(|| Arc::from(body.get(at.clone()).unwrap_or_default()))
+                held.unwrap_or_else(|| {
+                    Arc::from(String::from_utf8_lossy(
+                        body.get(at.clone()).unwrap_or_default(),
+                    ))
+                })
             })
             .collect()
     }
@@ -1217,6 +1221,8 @@ const MEDIA_REPLY_FORMAT: u8 = 2;
 struct Content {
     body: Option<Bytes>,
     body_logged: Option<Keep>,
+    cuts: Cuts,
+    history: &'static [&'static str],
     reply: Option<Response>,
     media_reply: Option<Reply>,
     logged_reply: Option<String>,
@@ -1224,21 +1230,58 @@ struct Content {
     request_id: RequestId,
 }
 
+enum LoggedBody {
+    Whole(String),
+    // Without its long history, whose parts are still in the bytes.
+    Cut(Bytes, log_parts::Skeleton),
+}
+
+impl LoggedBody {
+    fn len(&self) -> usize {
+        match self {
+            LoggedBody::Whole(text) => text.len(),
+            LoggedBody::Cut(body, _) => body.len(),
+        }
+    }
+}
+
+impl From<log_parts::Read> for LoggedBody {
+    fn from(read: log_parts::Read) -> Self {
+        let skeleton = read.split.and_then(|split| {
+            let text = std::str::from_utf8(&read.text).ok()?;
+            split.skeleton(text)
+        });
+        match skeleton {
+            Some(skeleton) => LoggedBody::Cut(read.text, skeleton),
+            None => LoggedBody::Whole(log_media::into_text(read.text)),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Written {
+    body: Option<LoggedBody>,
+    reply: String,
+}
+
 impl Content {
-    fn logged(self) -> (String, String) {
+    fn logged(self) -> Written {
         let mut keep = self.keep;
         // A body written for the log while it was decoded is taken as it is, with the allowance
         // it left; only one that kept media the log now leaves out is read again.
-        let request_body = self
-            .body
-            .map(|b| match self.body_logged {
-                Some(left) if left.keeps_media() == keep.keeps_media() => {
-                    keep = left;
-                    log_media::into_text(b)
-                }
-                _ => log_media::owned_body(b, &mut keep),
-            })
-            .unwrap_or_default();
+        let body = self.body.map(|text| match (self.body_logged, self.cuts) {
+            (Some(left), cuts) if left.keeps_media() == keep.keeps_media() => {
+                keep = left;
+                let split = match cuts {
+                    Cuts::Unread => return log_parts::read(text, self.history, None),
+                    Cuts::Whole => None,
+                    Cuts::Parts(split) => Some(split),
+                };
+                log_parts::Read { text, split }
+            }
+            _ => log_parts::read(text, self.history, Some(&mut keep)),
+        });
+        let body = body.map(LoggedBody::from);
         let reply = match (&self.reply, &self.media_reply) {
             (Some(r), _) => Some(
                 reply_json(r)
@@ -1257,20 +1300,21 @@ impl Content {
                     .ok()
             })
             .unwrap_or_default();
-        (request_body, reply)
+        Written { body, reply }
     }
 }
 
 // Leaving media out reads the whole body, so a large one is read off the request's thread.
-async fn logged_content(o: &Outcome, body: Option<Bytes>, keep: Keep) -> (String, String) {
+async fn logged_content(o: &Outcome, body: Option<Bytes>, cuts: Cuts, keep: Keep) -> Written {
     let request_id = o.request_id;
-    let size = body
-        .as_ref()
-        .filter(|_| {
-            !o.request_logged
-                .is_some_and(|left| left.keeps_media() == keep.keeps_media())
-        })
-        .map_or(0, Bytes::len);
+    let read_early = o
+        .request_logged
+        .is_some_and(|left| left.keeps_media() == keep.keeps_media());
+    let size = body.as_ref().map_or(0, |body| match &cuts {
+        Cuts::Whole if read_early => 0,
+        Cuts::Parts(split) if read_early => split.skeleton_bytes(body.len()),
+        _ => body.len(),
+    });
     let media = o.media_reply.is_some()
         || o.media_reply_logged.is_some()
         || o.reply
@@ -1279,6 +1323,8 @@ async fn logged_content(o: &Outcome, body: Option<Bytes>, keep: Keep) -> (String
     let content = Content {
         body,
         body_logged: o.request_logged,
+        cuts,
+        history: log_parts::history_keys(o.ingress),
         reply: o.reply.clone(),
         media_reply: o.media_reply.clone(),
         logged_reply: o.media_reply_logged.clone(),
@@ -1328,12 +1374,12 @@ async fn member_groups(state: &AppState, org: Uuid, user: Uuid) -> Vec<String> {
 }
 
 pub async fn record(state: &AppState, o: &Outcome) {
-    record_with(state, o, o.request_body.clone()).await;
+    record_with(state, o, o.request_body.clone(), o.request_cuts.clone()).await;
 }
 
 // The body is passed on its own so the finished request's log can take it: a body kept whole
 // becomes the logged text without a copy.
-async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
+async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>, cuts: Cuts) {
     let Some(caller) = &o.caller else { return };
     if !state.request_logs() {
         return;
@@ -1363,16 +1409,15 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
     if content && reading >= READ_AFTER_REPLY_BYTES {
         tokio::task::yield_now().await;
     }
-    let (request_body, mut reply) = if content {
-        logged_content(o, body, keep).await
+    let Written {
+        body: request_body,
+        mut reply,
+    } = if content {
+        logged_content(o, body, cuts, keep).await
     } else {
         Default::default()
     };
-    let logical = if content {
-        (request_body.len() + reply.len()) as u64
-    } else {
-        0
-    };
+    let logical = (request_body.as_ref().map_or(0, LoggedBody::len) + reply.len()) as u64;
     let principal = caller
         .user_id
         .or(caller.service_account_id)
@@ -1683,42 +1728,23 @@ async fn tool_call_content(
 async fn split_history(
     state: &AppState,
     o: &Outcome,
-    body: String,
+    body: Option<LoggedBody>,
     expires_at: OffsetDateTime,
 ) -> (String, u32, Vec<PartRow>) {
+    let (body, skeleton) = match body {
+        Some(LoggedBody::Cut(body, skeleton)) => (body, skeleton),
+        Some(LoggedBody::Whole(text)) => return (text, 0, Vec::new()),
+        None => return Default::default(),
+    };
     let Some(caller) = &o.caller else {
-        return (body, 0, Vec::new());
-    };
-    let keys = log_parts::history_keys(o.ingress);
-    if keys.is_empty() || body.len() < log_parts::MIN_PART_BYTES {
-        return (body, 0, Vec::new());
-    }
-    let (body, split) = if body.len() < crate::model_api::pipeline::OFF_THREAD_BYTES {
-        let split = log_parts::split(&body, keys);
-        (body, split)
-    } else {
-        match crate::off_thread::compute(move || {
-            let split = log_parts::split(&body, keys);
-            (body, split)
-        })
-        .await
-        {
-            Ok(done) => done,
-            Err(e) => {
-                tracing::error!(error = %e, request_id = %o.request_id, "cannot split a request's history for the log; it is logged without its content");
-                return (String::new(), 0, Vec::new());
-            }
-        }
-    };
-    let Some(split) = split else {
-        return (body, 0, Vec::new());
+        return (log_media::into_text(body), 0, Vec::new());
     };
     // A part outlives the request that writes it by the rewrite interval, so the requests that
     // rely on it until the next write, each expiring a little later, are covered too.
     let part_expires = expires_at
         + time::Duration::try_from(ch_parts::REWRITE_EVERY).unwrap_or(time::Duration::HOUR);
     let mut unwritten = Vec::new();
-    for (hash, at) in split.parts {
+    for (hash, at) in skeleton.parts {
         let covered = state
             .caches
             .log_parts
@@ -1755,7 +1781,7 @@ async fn split_history(
             expires_at: part_expires,
         })
         .collect();
-    (split.skeleton, split.placeholders, rows)
+    (skeleton.text, skeleton.placeholders, rows)
 }
 
 fn workspace(
@@ -1859,7 +1885,8 @@ async fn finished(
     crate::services::agent_protection::observe(state, &mut outcome).await;
     crate::services::otel::record(state, &outcome).await;
     let body = outcome.request_body.take();
-    record_with(state, &outcome, body).await;
+    let cuts = std::mem::take(&mut outcome.request_cuts);
+    record_with(state, &outcome, body, cuts).await;
 }
 
 // The entries a shorter retention keeps were written with the old one's expiry; they take the
@@ -2022,6 +2049,38 @@ mod tests {
         assert!(buffer.is_empty());
     }
 
+    #[test]
+    fn a_body_read_while_it_was_decoded_is_not_read_again() {
+        let long = format!(r#"{{"messages":[{{"content":"{}"}}]}}"#, "x".repeat(600));
+        let logged = |left: Option<Keep>, cuts: Cuts| {
+            let content = Content {
+                body: Some(Bytes::from(long.clone())),
+                body_logged: left,
+                cuts,
+                history: &["messages"],
+                reply: None,
+                media_reply: None,
+                logged_reply: None,
+                keep: Keep::nothing(),
+                request_id: RequestId::new(),
+            };
+            match content.logged().body.unwrap() {
+                LoggedBody::Whole(text) => (text, 0),
+                LoggedBody::Cut(_, skeleton) => (skeleton.text, skeleton.placeholders),
+            }
+        };
+        let early = Some(Keep::nothing());
+        let split = log_parts::read(Bytes::from(long.clone()), &["messages"], None).split;
+        let cut = split.as_ref().unwrap().skeleton(&long).unwrap();
+        let cut = (cut.text, cut.placeholders);
+        assert_eq!(logged(early, Cuts::from(split)), cut);
+        // Said to have no parts, the body would only show some if it were read.
+        assert_eq!(logged(early, Cuts::Whole), (long.clone(), 0));
+        // Masked since, or kept with media the log now leaves out, it is.
+        assert_eq!(logged(early, Cuts::Unread), cut);
+        assert_eq!(logged(Some(Keep::media()), Cuts::Whole), cut);
+    }
+
     const PROJECT: Uuid = Uuid::from_u128(1);
 
     fn with_part(size: u64, project: Uuid, text: &str) -> Entry {
@@ -2074,7 +2133,7 @@ mod tests {
 
         // A request that names a part while it is written holds that text, not one of its own.
         let hash = log_parts::hash(&text);
-        let again = buffer.shared(PROJECT, &text, &[(hash, 0..text.len())]);
+        let again = buffer.shared(PROJECT, text.as_bytes(), &[(hash, 0..text.len())]);
         assert!(Arc::ptr_eq(&again[0], &batch[0].parts[0].body));
 
         writing.put_back(batch, u64::MAX);

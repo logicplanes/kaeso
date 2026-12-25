@@ -154,15 +154,10 @@ Each update ends with one of five results, depending on where it stops:
 flowchart TD
   accTitle: How an update ends
   accDescr: The updater checks the signatures and downloads the images. A failure there ends Not installed and changes nothing. It then switches the containers, and the new gateway migrates the databases. If it comes back online, the update ends Updated. If it fails, the updater starts the previous version again and ends Rolled back, or Rollback failed when that doesn't start. When the new gateway may already have migrated the databases, the update ends Needs attention instead.
-  subgraph before [Nothing changed yet]
-    check[Check the signatures] --> download[Download]
-  end
-  subgraph after [Containers switched]
-    switch[Switch] --> migrate[Migrate] --> online[Back online]
-  end
-  download --> switch
-  online --> updated[Updated]:::accent
-  before -. fails .-> notinstalled([Not installed])
+  before[Check the signatures,<br>then download]
+  after[Switch the containers,<br>migrate, back online]
+  before --> after --> updated[Updated]:::accent
+  before -. fails, nothing changed .-> notinstalled([Not installed])
   after -. fails .-> migrated[May the new gateway have<br>migrated the databases?]
   migrated -. yes .-> attention([Needs attention])
   migrated -. no .-> restore[Start the previous<br>version again]
@@ -277,6 +272,8 @@ To go back to an older release:
 4. [Choose **Manually**](#choose-how-updates-install) once the older release runs. With automatic updates, which the restored settings may have on again, the next update window installs the newest release.
 
 Without a migration between the two releases, steps 3 and 4 alone are enough. The installer and `kaeso up` ask the databases when they find an older `compose.yaml` beside a newer gateway. They start the older release when its data still fits, and otherwise go on with the newer one.
+
+Settings the older release doesn't know have to go first, because it doesn't start with an unknown one in its [configuration file](configuration.md#how-the-gateway-reads-settings). From 0.11.2 to 0.11.1, remove `idle_timeout` there and, in the console, every **Audio cache read price** a project has set: 0.11.1 can't load that project's models with one.
 
 ## Upgrading to 0.9.0
 

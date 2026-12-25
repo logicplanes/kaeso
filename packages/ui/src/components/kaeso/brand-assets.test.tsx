@@ -10,7 +10,7 @@ import { CLIENT_MARK_COLORS, CLIENT_MARKS, type ClientMark } from "./client-mark
 import { ClientButton } from "./client-button.js";
 import { ProviderBadge } from "./identity.js";
 import { MODEL_MAKERS } from "./model-makers.js";
-import { PROVIDER_MARKS, type ProviderMark } from "./provider-marks.js";
+import { PROVIDER_MARKS, type ProviderMark, type ProviderMarkPart } from "./provider-marks.js";
 import { SourceBadge } from "./source-badge.js";
 import { SOURCE_MARK_LOOKS, SOURCE_MARKS } from "./source-marks.js";
 import { VENDOR_MARK_KEYS } from "./vendor-mark-keys.js";
@@ -30,7 +30,8 @@ interface Asset {
   uses: Use[];
   contexts: string[];
   distribution: { status: "included" | "excluded" };
-  permission: { state: string };
+  source: { sha256?: string };
+  permission: { state: string; evidence?: string };
   trademark: { status: string };
   copyright: { status: string; license?: string };
   fingerprints?: string[];
@@ -48,29 +49,40 @@ const colour = (cls: string) => {
   return { light: token.light, dark: token.dark };
 };
 
-// The drawing as the registry hashes it: every path with its colours as the tokens resolve them, so a changed path, part or
-// colour changes the hash.
+// The drawing as the registry hashes it: every path with its colours as the tokens resolve them, and the canvas, the picture
+// and the room an owner's own file brings, so a changed path, part, colour, canvas, picture or tile changes the hash.
+const drawing = (mark: ProviderMark) =>
+  mark.image
+    ? [{ image: mark.image }]
+    : (mark.parts ?? ([{ d: mark.d, color: mark.color }] as readonly ProviderMarkPart[])).map((part) =>
+        part.gradient
+          ? {
+              d: part.d,
+              gradient: {
+                ...(part.gradient.canvas ? { canvas: true, transform: part.gradient.transform } : {}),
+                x1: part.gradient.x1,
+                y1: part.gradient.y1,
+                x2: part.gradient.x2,
+                y2: part.gradient.y2,
+                stops: part.gradient.stops.map((stop) => ({ offset: stop.offset, ...colour(stop.color) })),
+              },
+            }
+          : { d: part.d, fill: colour(part.color ?? mark.color ?? "text-fg") },
+      );
 const canonical = (mark: ProviderMark) =>
   JSON.stringify(
-    (mark.parts ?? [{ d: mark.d, color: mark.color }]).map((part) =>
-      part.gradient
-        ? {
-            d: part.d,
-            gradient: {
-              x1: part.gradient.x1,
-              y1: part.gradient.y1,
-              x2: part.gradient.x2,
-              y2: part.gradient.y2,
-              stops: part.gradient.stops.map((stop) => ({ offset: stop.offset, ...colour(stop.color) })),
-            },
-          }
-        : { d: part.d, fill: colour(part.color ?? mark.color ?? "text-fg") },
-    ),
+    mark.viewBox
+      ? {
+          viewBox: mark.viewBox,
+          drawing: drawing(mark),
+          ...(mark.room ? { room: { tile: mark.room.tile, ground: colour(mark.room.ground.replace(/^bg-/, "text-")) } } : {}),
+        }
+      : drawing(mark),
   );
 
 const drawn = new Map<string, { hash: string; paths: string[] }>();
 const draw = (where: string, mark: ProviderMark) =>
-  drawn.set(where, { hash: sha256(canonical(mark)), paths: (mark.parts ?? [{ d: mark.d! }]).map((part) => part.d) });
+  drawn.set(where, { hash: sha256(canonical(mark)), paths: mark.image ? [] : (mark.parts ?? [{ d: mark.d! }]).map((part) => part.d) });
 for (const [key, mark] of Object.entries(PROVIDER_MARKS)) draw(`provider:${key}`, mark);
 for (const [key, mark] of Object.entries(VENDOR_MARKS)) draw(`vendor:${key}`, mark);
 for (const [key, d] of Object.entries(CLIENT_MARKS)) draw(`client:${key}`, { d: d!, color: CLIENT_MARK_COLORS[key as ClientMark]! });
@@ -137,6 +149,15 @@ describe("brand assets", () => {
     const hermes = screen.getByRole("img", { name: "Nous Research model on DeepInfra" });
     expect(hermes).toHaveClass("text-fg-secondary");
     expect(hermes.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("shows the six marks whose owners allowed them, with their owners' files on record", () => {
+    const allowed = registry.assets.filter((asset) => asset.kind === "provider-mark" && asset.distribution.status === "included");
+    expect(allowed.map((asset) => asset.owner)).toEqual(["Cartesia", "Docker", "KoboldCpp", "SiliconFlow", "Standard Compute", "Xinference"]);
+    for (const asset of allowed) {
+      expect(asset.permission.evidence, asset.id).toMatch(/^private:[a-z]+-\d{4}-\d{2}-\d{2}$/);
+      expect(asset.source.sha256, asset.id).toMatch(/^[0-9a-f]{64}$/);
+    }
   });
 
   it("draws a provider's, model maker's or client's mark only with its owner's permission on record", () => {

@@ -50,7 +50,7 @@ The model `azure/mai-image-2` was retired on 2026-10-01; its provider names no r
 
 **Move to replacement** in a retiring model's sheet shows every route step that would change and the price difference, then changes them in one step: it adds the replacement to the catalogue when the project doesn't have it, with KPMR's prices, and points every alias step that called the model at it. The model itself stays in the catalogue, so apps that name it directly keep working until the shutdown. The move needs `models.manage` and is recorded in the audit log as `catalogue_model.move`.
 
-Two project settings, under **Settings → Model retirement**, act on the shutdown day by themselves. Both are off by default and need `models.manage`; changing them is recorded as `project.model_lifecycle`:
+Two project settings, under **Settings** › **Model retirement**, act on the shutdown day by themselves. Both are off by default and need `models.manage`; changing them is recorded as `project.model_lifecycle`:
 
 - **Move aliases on shutdown.** On the shutdown day, Kaeso moves the aliases and route steps that call the model to its replacement, as **Move to replacement** does, and sends a notice and a `model.moved` webhook event.
 - **Answer retired models with the replacement.** After the shutdown, a request that names the retired model is answered by the replacement instead of failing. `kaeso-model` names the model that answered, and the request log shows the retired model as a skipped step. Off by default because the price and the behaviour change.

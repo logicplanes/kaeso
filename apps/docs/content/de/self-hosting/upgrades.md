@@ -154,15 +154,10 @@ Jedes Update endet mit einem von fünf Ergebnissen, je nachdem, wo es aufhört:
 flowchart TD
   accTitle: Wie ein Update endet
   accDescr: Der Updater prüft die Signaturen und lädt die Images herunter. Scheitert das, endet das Update mit Nicht eingespielt, und nichts ändert sich. Dann stellt er die Container um, und das neue Gateway migriert die Datenbanken. Ist es wieder erreichbar, endet das Update mit Aktualisiert. Scheitert es, startet der Updater die vorherige Version wieder und endet mit Zurückgesetzt, oder mit Zurücksetzen fehlgeschlagen, wenn diese nicht startet. Kann das neue Gateway die Datenbanken schon migriert haben, endet das Update stattdessen mit Prüfung nötig.
-  subgraph before [Noch nichts geändert]
-    check[Signaturen prüfen] --> download[Herunterladen]
-  end
-  subgraph after [Container umgestellt]
-    switch[Umstellen] --> migrate[Migrieren] --> online[Wieder erreichbar]
-  end
-  download --> switch
-  online --> updated[Aktualisiert]:::accent
-  before -. scheitert .-> notinstalled([Nicht eingespielt])
+  before[Signaturen prüfen,<br>dann herunterladen]
+  after[Container umstellen, migrieren,<br>wieder erreichbar]
+  before --> after --> updated[Aktualisiert]:::accent
+  before -. scheitert, nichts geändert .-> notinstalled([Nicht eingespielt])
   after -. scheitert .-> migrated[Kann das neue Gateway die<br>Datenbanken migriert haben?]
   migrated -. ja .-> attention([Prüfung nötig])
   migrated -. nein .-> restore[Vorherige Version<br>wieder starten]
@@ -277,6 +272,8 @@ So gehen Sie zu einem älteren Release zurück:
 4. [Wählen Sie **Von Hand**](#wie-updates-installiert-werden), sobald das ältere Release läuft. Mit automatischen Updates, die nach der Wiederherstellung wieder eingeschaltet sein können, installiert das nächste Update-Fenster das neueste Release.
 
 Liegt keine Migration zwischen den beiden Releases, genügen die Schritte 3 und 4. Finden das Installationsskript und `kaeso up` eine ältere `compose.yaml` neben einem neueren Gateway, fragen sie die Datenbanken. Sie starten das ältere Release, wenn die Daten noch dazu passen, und machen sonst mit dem neueren weiter.
+
+Einstellungen, die das ältere Release nicht kennt, müssen vorher weg, denn mit einer unbekannten in seiner [Konfigurationsdatei](configuration.md#wie-das-gateway-einstellungen-liest) startet es nicht. Von 0.11.2 zu 0.11.1 entfernen Sie dort `idle_timeout` und in der Konsole jeden **Preis für gecachte Audioeingabe**, den ein Projekt gesetzt hat: Mit einem solchen Preis kann 0.11.1 die Modelle dieses Projekts nicht laden.
 
 ## Upgrade auf 0.9.0
 

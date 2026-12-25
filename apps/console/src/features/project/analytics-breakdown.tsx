@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, DataTable, Empty, ModelLabel, ProviderBadge, Section, Text, col, icons, type SortingState } from "@logicplanes/kaeso-ui";
+import { Button, DataTable, Empty, ModelLabel, ProviderBadge, Section, Text, col, icons, type SortingState, Tooltip } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
@@ -239,7 +239,7 @@ export function Breakdown({
     const provider = by === "route" ? r.key.split(":")[2] : undefined;
     return (
       <>
-        {provider && <ProviderBadge provider={provider} name={providers.name(provider)} size="sm" />}
+        {provider && <RouteProvider provider={provider} name={providers.name(provider)} />}
         <span className="min-w-0 truncate">{by === "route" ? routeFormats(r.key) : labelText(r)}</span>
       </>
     );
@@ -484,11 +484,21 @@ function routeText(route: string, providerName: (id: string) => string): string 
   return ingress && provider ? `${routeFormats(route)} (${providerName(provider)})` : routeFormats(route);
 }
 
+function RouteProvider({ provider, name }: { provider: string; name: string }) {
+  return (
+    <Tooltip content={name}>
+      <span className="flex shrink-0">
+        <ProviderBadge provider={provider} name={name} size="sm" />
+      </span>
+    </Tooltip>
+  );
+}
+
 function RouteLabel({ route, providerName }: { route: string; providerName: (id: string) => string }) {
   const [ingress = "", egress = "", provider = ""] = route.split(":");
   return (
     <span className="flex min-w-0 items-center gap-8">
-      {provider && <ProviderBadge provider={provider} name={providerName(provider)} size="sm" />}
+      {provider && <RouteProvider provider={provider} name={providerName(provider)} />}
       {ingress ? (
         <span className="flex min-w-0 flex-col">
           <Text truncate>{shortDialectLabel(ingress)}</Text>
