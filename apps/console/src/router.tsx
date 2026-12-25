@@ -3,10 +3,9 @@ import { isPhone } from "@logicplanes/kaeso-ui/utils";
 import { createRouter, lazyRouteComponent } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { queryClient } from "./query";
-import { lazyPending } from "./shell/lazy-pending";
+import { RoutePending } from "./shell/route-pending-load";
 
 const NotFound = lazyRouteComponent(() => import("./shell/not-found"), "NotFound");
-const RoutePending = lazyPending(() => import("./shell/route-pending").then((m) => m.RoutePending));
 
 export function createAppRouter() {
   return createRouter({
@@ -16,8 +15,10 @@ export function createAppRouter() {
     // Without one the router shows nothing on a first load, and the last page on a later one, for as long as a loader waits.
     defaultPendingComponent: RoutePending,
     defaultNotFoundComponent: NotFound,
-    // On a phone a page's own shape answers a press almost at once; beside the sidebar the last page stays for a second.
-    ...(isPhone() ? { defaultPendingMs: 150, defaultPendingMinMs: 0 } : {}),
+    // The next page's shape comes only when that page takes long enough for the shape to be seen, and gives way as soon as the
+    // page is there. On a phone its name comes earlier, for no sidebar marks what was pressed; the bars wait there too.
+    defaultPendingMs: isPhone() ? 150 : 450,
+    defaultPendingMinMs: 0,
     defaultPreloadStaleTime: 0,
     defaultRemountDeps: ({ params }) => params,
   });

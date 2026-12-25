@@ -22,6 +22,7 @@ import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { whenIdle } from "../../utils/when-idle.js";
 import { useUiText } from "../../i18n/context.js";
 import { watchKeyboard } from "../../utils/keyboard.js";
+import { moveFocus } from "../../utils/move-focus.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { PageHeader } from "../page-header/page-header.js";
 import type { FrameBandProps } from "./frame-band.js";
@@ -381,7 +382,7 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
     if (!el) return;
     if (toggle.current && !toggle.current.isConnected) toggle.current = el;
     if (left.current && performance.now() - left.current < HANDOVER && el.ownerDocument.activeElement === el.ownerDocument.body)
-      el.focus({ preventScroll: true });
+      moveFocus(el, { preventScroll: true });
     left.current = 0;
     return () => {
       if (el.ownerDocument.activeElement === el) left.current = performance.now();

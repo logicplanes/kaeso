@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { render, renderHook, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { matchesOn, screenOf, type Screen } from "../../test/phone.js";
+import { screenOf } from "../../test/phone.js";
+import { matchesOn, type Screen } from "../../test/screen.js";
 import { isPhone, PHONE, useCompact, useMediaQuery, usePhone, usePhoneSheet } from "./use-phone.js";
 
 afterEach(() => vi.restoreAllMocks());

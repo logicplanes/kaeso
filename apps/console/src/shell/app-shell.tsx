@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Outlet } from "@tanstack/react-router";
 import { AppFrame, AppSidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
 import { SsoErrorHost } from "~/auth/sso-error-host";
@@ -12,6 +11,7 @@ import "./early-keys";
 import { ViewAsHost } from "./view-as-host";
 import { later } from "./use-phone";
 import { WhatsNewHost } from "./whats-new-host";
+import { ShownPage, ShownPlace } from "./shown-place";
 import { loadSettingsSidebar, loadedSettingsSidebar } from "./settings-sidebar-load";
 
 // Under this the panel would leave the page less than the 768px it has always had, so it starts hidden.
@@ -36,22 +36,24 @@ export function AppShell() {
   }, []);
   return (
     <TooltipProvider>
-      <CreateActionProvider>
-        <AppSidebar.Provider storageKey="kaeso:sidebar" hideBelow={PANEL_FROM}>
-          <AppFrame sidebar={<ConsoleSidebar settings={(area) => <SettingsPanelSlot area={area} />} />} wordmark={false} phoneScreen>
-            <ViewAsHost />
-            <Outlet />
-          </AppFrame>
-          <Suspense fallback={null}>
-            <ShellListeners />
-          </Suspense>
-        </AppSidebar.Provider>
-        <CommandPaletteHost />
-        <RecentSignInHost />
-        <SsoErrorHost />
-        <WhatsNewHost />
-        <CreateOrgHost />
-      </CreateActionProvider>
+      <ShownPlace>
+        <CreateActionProvider>
+          <AppSidebar.Provider storageKey="kaeso:sidebar" hideBelow={PANEL_FROM}>
+            <AppFrame sidebar={<ConsoleSidebar settings={(area) => <SettingsPanelSlot area={area} />} />} wordmark={false} phoneScreen>
+              <ViewAsHost />
+              <ShownPage />
+            </AppFrame>
+            <Suspense fallback={null}>
+              <ShellListeners />
+            </Suspense>
+          </AppSidebar.Provider>
+          <CommandPaletteHost />
+          <RecentSignInHost />
+          <SsoErrorHost />
+          <WhatsNewHost />
+          <CreateOrgHost />
+        </CreateActionProvider>
+      </ShownPlace>
     </TooltipProvider>
   );
 }

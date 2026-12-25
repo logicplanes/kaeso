@@ -1,6 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { isPhone } from "@logicplanes/kaeso-ui/utils";
 import { areaKeys, type Area } from "./areas";
 import { useCreateAction } from "./create-action";
 import { takeEarlyKeys } from "./early-keys";
@@ -30,8 +29,8 @@ export function ShortcutsHost() {
       const tile = area && !typing(e.target) && !layerOpen() && document.querySelector<HTMLElement>(`[data-sidebar-rail] [data-area=${area}]`);
       if (tile) {
         e.preventDefault();
-        // Held down it would go on hiding and showing; where the sidebar isn't docked, there is no panel to hide.
-        if (e.repeat || (tile.hasAttribute("aria-current") && isPhone())) return;
+        // Held down it would go on hiding and showing.
+        if (e.repeat) return;
         const inRail = document.activeElement?.closest("[data-sidebar-rail]");
         tile.click();
         // The focus goes along, so its ring never marks the area people have left.

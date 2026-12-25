@@ -15,6 +15,7 @@ import {
   type Ref,
 } from "react";
 import { isPhone, useMediaQuery } from "../../hooks/use-phone.js";
+import { moveFocus } from "../../utils/move-focus.js";
 import { observeResize } from "../../utils/observe-resize.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import { useStoredState } from "../../hooks/use-stored-state.js";
@@ -144,11 +145,11 @@ export function SidebarState({
         setCollapsedState(v);
         setPeeking(false);
       }
-      if (leaving) requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-sidebar-expand]")?.focus());
+      if (leaving) requestAnimationFrame(() => moveFocus(document.querySelector<HTMLElement>("[data-sidebar-expand]")));
       if (returning)
         requestAnimationFrame(() => {
           const back = lastFocus.current?.isConnected ? lastFocus.current : null;
-          (back ?? document.querySelector<HTMLElement>("[data-sidebar-root] [data-sidebar-collapse]"))?.focus();
+          moveFocus(back ?? document.querySelector<HTMLElement>("[data-sidebar-root] [data-sidebar-collapse]"));
         });
     },
     [overlaid, setCollapsedState, setPeeking],

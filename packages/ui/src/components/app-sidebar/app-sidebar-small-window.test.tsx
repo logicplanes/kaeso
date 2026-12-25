@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { screenOf, type Screen } from "../../../test/phone.js";
+import { screenOf } from "../../../test/phone.js";
+import type { Screen } from "../../../test/screen.js";
 import { icons } from "../../icons/vocabulary.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { AppFrame } from "../app-frame/app-frame.js";

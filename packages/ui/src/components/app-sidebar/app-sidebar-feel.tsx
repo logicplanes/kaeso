@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { moveFocus } from "../../utils/move-focus.js";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, clampWidth, useSidebar } from "../sidebar/sidebar-state.js";
 import { reducedMotion, slideColumn, slideTiming } from "../sidebar/sidebar-slide.js";
 import { useUiText } from "../../i18n/context.js";
@@ -88,7 +89,7 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
       }, REST);
     };
     const toRail = () => {
-      if (root.contains(doc.activeElement)) root.querySelector<HTMLElement>(`[data-area="${shown.current}"]`)?.focus();
+      if (root.contains(doc.activeElement)) moveFocus(root.querySelector<HTMLElement>(`[data-area="${shown.current}"]`));
     };
     const onLeave = (e: globalThis.PointerEvent) => {
       stop();
