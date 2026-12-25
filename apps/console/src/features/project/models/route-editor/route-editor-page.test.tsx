@@ -182,6 +182,12 @@ describe("RouteEditorPage", () => {
     ).toEqual(["See its requests", "ChangesNothing has changed since the last save.", "Show as JSON", "Duplicate", "Delete alias"]);
     await user.click(within(menu).getByRole("menuitem", { name: "Show as JSON" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Actions for fast" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete alias" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("fast");
   });
 
   it("offers no changes for a new alias", async () => {

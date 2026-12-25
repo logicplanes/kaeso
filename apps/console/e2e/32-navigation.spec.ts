@@ -288,10 +288,7 @@ test("on a phone, one bar of 48px holds the menu button, the page's name over wh
 
   const tabs = phone.locator("main").getByRole("tablist");
   expect((await boxOf(tabs)).y, "8px under the bar").toBeGreaterThanOrEqual(48);
-  expect(
-    await tabs.evaluate((el) => !!(el as unknown as { closest: (selector: string) => unknown }).closest("[data-frame-body]")),
-    "they scroll away with the page",
-  ).toBe(true);
+  await expect(phone.locator("main [data-frame-body]").getByRole("tablist"), "they scroll away with the page").toBeVisible();
 
   await toggle.tap();
   const sheet = phone.getByRole("dialog", { name: "Navigation" });

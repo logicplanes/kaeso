@@ -153,6 +153,9 @@ const member = (over: object) => ({
   ...over,
 });
 
+const limits = (n: string) =>
+  page([limit({ id: `lim_${n}a` }), limit({ id: `lim_${n}b`, kind: "token_budget", currency: null, amount: "500000000", used: "499999999", hard: false })]);
+
 /** The lists whose rows end in more than one piece, by the address that answers them under the organization's. */
 export const LONGEST: Record<string, unknown> = {
   "projects/[^/]+/sources": page([source({}), source({ id: "src_2", status: "connected", archived_at: AT })]),
@@ -167,12 +170,11 @@ export const LONGEST: Record<string, unknown> = {
     key({ id: "key_2", state: "expired", expires_at: PAST }),
     key({ id: "key_3", replaced_by: "key_1", expires_at: inDays(20) }),
   ]),
-  "(projects/[^/]+/)?limits": page([
-    limit({}),
-    limit({ id: "lim_2", kind: "token_budget", currency: null, amount: "500000000", used: "499999999", hard: false }),
-  ]),
+  // A project's page lists the organization's limits that count its requests under its own.
+  "projects/[^/]+/limits": limits("1"),
+  limits: limits("2"),
   "projects/[^/]+/deprecations": { ...page([retiring({}), retiring({ id: "model_2", state: "deprecated", days_left: 21 })]), soon: 2 },
-  "projects/[^/]+/members": page([member({}), member({ id: "mem_2", grant: grant("Admin") })]),
+  "projects/[^/]+/members": page([member({}), member({ id: "mem_2", user: { ...member({}).user, id: "usr_2" }, grant: grant("Admin") })]),
   "projects/[^/]+/mcp-servers": page([server({})]),
 };
 

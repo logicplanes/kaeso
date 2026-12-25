@@ -707,6 +707,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                   project={project}
                   filters={filters}
                   providerName={catalog.name}
+                  listed={!logs.isPending}
                   onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
                 />
               </div>

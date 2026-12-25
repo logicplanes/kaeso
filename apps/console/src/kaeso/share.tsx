@@ -32,7 +32,7 @@ export function ShareTrigger({
             icon: icons.alias,
             disabled,
             ...(disabledReason ? { reason: disabledReason } : {}),
-            onClick: onClick ?? (() => undefined),
+            onClick,
           },
         ]}
       />

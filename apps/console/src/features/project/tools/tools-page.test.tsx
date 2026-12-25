@@ -56,6 +56,16 @@ describe("Project › Tools", () => {
     expect(screen.getAllByRole("tab").at(-1)).toHaveTextContent(/1$/);
   });
 
+  it("on a phone, takes a server's filter away with a tap on its chip", async () => {
+    asPhone();
+    signedIn();
+    tools({ list: [post, getMe], servers: [projectServer()] });
+    const { user, router } = await renderApp(projectPath(`tools?server=${projectServer().id}`));
+    await list();
+    await user.click(await screen.findByRole("button", { name: "Remove the Server filter" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("server"));
+  });
+
   it("on a phone, keeps a server's name in its group header, and its state only when it needs a sign-in", async () => {
     asPhone();
     signedIn();

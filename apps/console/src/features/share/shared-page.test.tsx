@@ -76,6 +76,15 @@ describe("a shared link's page", () => {
     expect(requests("GET", "share/:token").map((r) => r.path)).toEqual([`/platform/v1/share/${TOKEN}`]);
   });
 
+  it("shows the days as a table and as a chart again", async () => {
+    signedOut();
+    on("GET", "share/:token", view());
+    const { user } = await renderApp(`/share/${TOKEN}`);
+    await user.click(await screen.findByRole("button", { name: "View as table" }));
+    await user.click(await screen.findByRole("button", { name: "View as chart" }));
+    expect(await screen.findByRole("button", { name: "View as table" })).toBeInTheDocument();
+  });
+
   it("shows a project's summary of one day with its top five models, charting requests for a metric it can't show", async () => {
     signedOut();
     const models = ["a", "b", "c", "d", "e", "f"].map((m, i) => row({ key: `openai/model-${m}`, requests: 60 - i }));

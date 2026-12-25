@@ -44,7 +44,6 @@ export function shutdownLabel(m: Pick<RetiringModelView, "lifecycle" | "days_lef
 
 function SoonBanner({ count, onShow }: { count: number; onShow: () => void }) {
   const phone = usePhone();
-  if (count === 0) return null;
   // One line on a phone: the tab it opens says the rest.
   if (phone)
     return (

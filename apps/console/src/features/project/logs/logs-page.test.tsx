@@ -158,6 +158,30 @@ describe("LogsPage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("on a phone, finds a filter by its name and shows the chart as a table", async () => {
+    asPhone();
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    logsData({ rows: [logRow()] });
+    const hour = new Date(Date.now() - (Date.now() % 3_600_000)).toISOString();
+    on("GET", "orgs/:org/projects/:project/usage/timeline", page([{ start: hour, requests: 40, errors: 4 }]));
+    const { user } = await renderApp(projectPath("logs"));
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    await user.click(await screen.findByRole("button", { name: "View as table" }));
+    expect(await screen.findByRole("button", { name: "View as chart" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    const panel = await screen.findByRole("dialog", { name: "Add filter" });
+    const filters = () => within(panel).queryAllByRole("gridcell").length;
+    const all = filters();
+    await user.type(within(panel).getByRole("searchbox", { name: "Find a filter" }), "provider");
+    await waitFor(() => expect(filters()).toBeLessThan(all));
+    expect(within(panel).getByText("Provider")).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Clear search" }));
+    await waitFor(() => expect(filters()).toBe(all));
+  });
+
   it("on a phone, keeps Export and Add to dataset behind one button, and says why they're blocked", async () => {
     asPhone();
     signedIn();
@@ -172,6 +196,21 @@ describe("LogsPage", () => {
       expect(action).toHaveAttribute("aria-disabled", "true");
       expect(action).toHaveTextContent("No requests match these filters");
     }
+  });
+
+  it("on a phone, marks the count of a list of failures as failed, and leaves out what someone may not do", async () => {
+    asPhone();
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn({ projectRights: without("logs.export", "datasets.logs.add") });
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })] });
+    on("GET", "orgs/:org/projects/:project/usage/timeline", page([{ start: new Date(Date.now() - 3_600_000).toISOString(), requests: 1, errors: 1 }]));
+    await renderApp(projectPath("logs?failed=true"));
+    const volume = await screen.findByRole("region", { name: "Requests over time" });
+    expect(await within(volume).findByText("1 request")).toBeInTheDocument();
+    expect(within(volume).queryByRole("button", { name: /failed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
   });
 
   it("on a phone, opens the export and the copy into a dataset from that menu", async () => {

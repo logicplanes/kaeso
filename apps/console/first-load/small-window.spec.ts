@@ -13,7 +13,7 @@ const heading = (tab: Page, name: string) => tab.getByRole("heading", { level: 1
 const layer = (tab: Page) => tab.locator("[data-phone-layer][data-open]");
 const number = (el: Locator, read: string) => el.evaluate((node, name) => (node as unknown as Record<string, number>)[name] ?? 0, read);
 
-/** What an app for Mac up to 0.11.2, whose window had tabs, puts into the page before the console runs. */
+/** What an app for Mac from the time its window had tabs puts into the page before the console runs. */
 const MAC = `
   window.kaesoShell = Object.freeze({ platform: "macos", tabs: { saved: null }, post: () => {} });
   new MutationObserver((_, seen) => {
@@ -294,6 +294,40 @@ test("back returns to a list's place, also after the page after it was loaded an
     await expect.poll(() => number(body, "scrollTop"), { message: reload ? "after a reload" : "at once" }).toBe(900);
     await tab.context().close();
   }
+});
+
+test("the failed requests keep their place when the most common errors arrive after them, and leave no hole when before", async ({ browser, answers }) => {
+  const places: number[] = [];
+  for (const late of ["errors", "logs"]) {
+    const context = await browser.newContext({ reducedMotion: "reduce", ...PHONE });
+    const tab = await context.newPage();
+    await served(tab, answers);
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await tab.route(late === "errors" ? /\/logs\/errors(\?|$)/ : /\/logs(\?|$)/, async (route) => {
+      if (route.request().resourceType() !== "document") await arrived;
+      await route.fallback();
+    });
+    await tab.goto(`${ORIGIN}${project}/logs?failed=true`);
+    const row = tab.getByRole("grid", { name: "Requests" }).getByRole("row").last();
+    const errors = tab.getByRole("list", { name: "Most common errors" });
+    const top = async () => (await row.boundingBox())?.y ?? 0;
+    if (late === "errors") {
+      await expect(row).toContainText("gpt-5.4-mini");
+      const before = await top();
+      arrive();
+      await expect(errors.getByRole("listitem")).toHaveCount(1);
+      expect(await top(), "drawn first").toBe(before);
+    } else {
+      await expect(errors.getByRole("listitem")).toHaveCount(1);
+      arrive();
+      await expect(row).toContainText("gpt-5.4-mini");
+    }
+    places.push(await top());
+    await context.close();
+  }
+  const [held = 0, close = 0] = places;
+  expect(close, "drawn after them").toBeLessThan(held);
 });
 
 test("a dialog of pages keeps one height on a phone while its rows change", async ({ browser, answers }) => {

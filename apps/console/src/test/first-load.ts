@@ -3,7 +3,7 @@ import { signedIn, signedOut } from "./fixtures";
 import { fetchStub, on, page, resetNetwork } from "./network";
 import { agents } from "./fixtures/agents";
 import { instanceSettings, updates } from "./fixtures/instance-account";
-import { logRow, logsData } from "./fixtures/project-logs";
+import { errorGroup, logRow, logsData } from "./fixtures/project-logs";
 import { apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
 import { methods } from "./fixtures/public";
 import { createdKey } from "./fixtures/shell";
@@ -47,7 +47,7 @@ export function serve(origin: string, signed: boolean): void {
     models: [catalogueModel()],
   });
   on("POST", "orgs/:org/projects/:project/keys", createdKey());
-  logsData({ rows: [logRow()] });
+  logsData({ rows: [logRow()], errors: [errorGroup()] });
 }
 
 export async function answer(url: string, method: string, body: string | null): Promise<{ status: number; headers: Record<string, string>; body: string }> {
