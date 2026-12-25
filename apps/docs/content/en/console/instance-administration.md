@@ -6,7 +6,7 @@ order: 25
 
 Instance admins run the install. The first user, created with the setup link, is one, and can make others instance admins. Being an instance admin gives no rights inside organizations: you see their metadata, never their keys, logs or content.
 
-The pages are under **Instance**, in the menu at the foot of the sidebar.
+The pages are under **Instance**, in the menu of your picture at the foot of the sidebar. On a phone, they are under **Settings** in the menu.
 
 ## Manage users
 

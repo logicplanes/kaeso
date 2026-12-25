@@ -10,7 +10,7 @@ An organization holds members, provider keys and projects. A project holds a mod
 
 In an organization, open the menu at the top of the sidebar (on a phone, press the organization's or project's name at the top of the menu) and choose **Create organization**. You become its owner, and it starts with no projects. The install decides who may create organizations ([instance settings](instance-administration.md#change-install-settings)).
 
-The same menu lists your organizations and switches between them. Opening Kaeso, or another organization, shows the organization's **Overview**; open a project from there or from the sidebar.
+The same menu lists your organizations and switches between them. Opening Kaeso, or another organization, shows the organization's **Overview**; open a project from there or from the navigation.
 
 ## Read usage
 
@@ -18,7 +18,7 @@ The organization's and each project's **Overview** and **Analytics** show reques
 
 ## Change organization settings
 
-Open **Organization settings** in the sidebar. It has these pages:
+Open **Organization settings** in the sidebar, or **Settings** in the menu on a phone. It has these pages:
 
 | Page | What it holds |
 | --- | --- |

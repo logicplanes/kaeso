@@ -22,6 +22,8 @@ Klicken Sie auf den Bereich, in dem Sie sind, oder drücken Sie `[`, um die Seit
 
 Auf einem Smartphone öffnet die Taste oben links dieselben Seiten als Menü über den ganzen Bildschirm. Unten stehen die Bereiche, dazu **Hilfe** und Ihr **Konto**, und das Feld oben findet, was die Befehlspalette findet. Tippen Sie auf den Namen des Projekts, um zu sehen, was Sie zuletzt geöffnet haben, sowie Ihre anderen Projekte und Ihre Organisationen. Wischen Sie nach links oder gehen Sie zurück, um das Menü zu schließen.
 
+Die wichtigste Taste einer Seite steht dort oben, ist rund und zeigt nur ihr Bild, etwa **+** für **Schlüssel erstellen**. Mehrere weitere stehen hinter **…**.
+
 Drücken Sie ⌘K oder Strg+K, um Seiten, Schlüssel, Modelle und Mitglieder zu suchen, etwas zu erstellen oder Organisation oder Projekt zu wechseln. Fügen Sie die ID einer Anfrage ein, `req_…` aus ihrem Header `kaeso-request-id`, um sie im Anfrageprotokoll des aktuellen Projekts zu öffnen.
 
 Hat kein Feld den Fokus, wirken auch einzelne Tasten, etwa `c` zum Erstellen auf der aktuellen Seite oder `g` `k` für die API-Schlüssel. Jede Seite eines Projekts hat ihre eigene `g`-Taste, etwa `g` `y` für den Playground. Drücken Sie `?`, um alle Tastenkürzel zu sehen, die dort wirken, wo Sie gerade sind, mit den Tasten der Anfrageprotokolle, Tool-Aufrufe und des Routen-Editors.
