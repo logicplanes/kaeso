@@ -2505,6 +2505,31 @@ async fn a_rebuilt_counter_holds_what_another_gateway_has_not_written_yet() {
     }
 }
 
+// Every request of a wave finds the counter missing; what the other gateway used since the last
+// loss must be in it, whichever request's question it is built from.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_wave_after_each_loss_builds_a_counter_with_what_the_other_gateway_used_since() {
+    let env = common::v1::env(None, None).await;
+    let second = beside(&env, &[]).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1_000_000)).await;
+    let mut asked = 0;
+    for _ in 0..5 {
+        assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+        second.state.in_flight.settled().await;
+        lose_counters(&env).await;
+        let wave = (0..20)
+            .map(|_| ask(&env, &secret))
+            .collect::<FuturesUnordered<_>>();
+        let answers: Vec<Answer> = wave.collect().await;
+        assert!(answers.iter().all(|a| a.status == StatusCode::OK));
+        env.app.state.in_flight.settled().await;
+        asked += 21;
+        let counted = (asked * TOKENS).to_string();
+        used(&env, lim["id"].as_str().unwrap(), &counted).await;
+    }
+}
+
 #[tokio::test]
 async fn a_gateway_of_an_older_release_is_not_waited_for_and_its_usage_raised_later() {
     use kaeso_server::services::limits::{self, others};

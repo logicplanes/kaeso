@@ -549,18 +549,22 @@ redis.call('DEL', KEYS[#KEYS])
 return 1
 ";
 
-// Marks the counters that are missing, so charges are kept while they are built: how many it did.
-// A mark nobody builds on goes by itself.
+// Marks the counters that are missing, so charges are kept while they are built: 0 when none is,
+// 1 when this gateway had marked them all before, else 2. A mark nobody builds on goes by itself.
 const MARK: &str = r"
-local marked = 0
+local found = 0
 for i = 1, #KEYS do
   if redis.call('HEXISTS', KEYS[i], 'v') == 0 and redis.call('HEXISTS', KEYS[i], 'a') == 0 then
-    redis.call('HSET', KEYS[i], 'w', 1)
-    redis.call('EXPIRE', KEYS[i], 30)
-    marked = marked + 1
+    if redis.call('HGET', KEYS[i], 'w') == ARGV[1] then
+      found = math.max(found, 1)
+    else
+      redis.call('HSETNX', KEYS[i], 'w', ARGV[1])
+      redis.call('EXPIRE', KEYS[i], 30)
+      found = 2
+    end
   end
 end
-return marked
+return found
 ";
 
 // What was charged while a counter was built, by `slot`: only of writes its sums don't hold,
@@ -1783,12 +1787,17 @@ async fn hear_others(
     if !any {
         return Heard::default();
     }
+    script.arg(state.others.mark());
     let mut conn = state.valkey.conn();
     // Without a mark the counter is built as well; what ends meanwhile elsewhere may be missing.
-    match tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async::<i64>(&mut conn)).await {
-        Ok(Ok(marked)) if marked > 0 => others::ask(state).await,
-        _ => Heard::default(),
-    }
+    let marking = others::marking(state).await;
+    let marked = tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async::<i64>(&mut conn)).await;
+    let question = match marked {
+        Ok(Ok(1)) => marking.latest(),
+        Ok(Ok(2)) => marking.ask(),
+        _ => return Heard::default(),
+    };
+    question.await
 }
 
 // Raises a counter that was built without an answer of every gateway, once those have written.

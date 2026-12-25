@@ -45,9 +45,9 @@ pub struct Others {
     asks: Mutex<HashMap<Uuid, mpsc::UnboundedSender<Option<Vec<Uuid>>>>>,
     // How many gateways didn't answer lately, and until when they aren't waited for.
     silent: Mutex<Option<(usize, Instant)>>,
-    // One question at a time; those who come while one is out share the next.
-    turn: tokio::sync::Mutex<()>,
-    next: Mutex<Option<Shared<BoxFuture<'static, Heard>>>>,
+    // The last question, out or answered.
+    latest: Mutex<Option<Question>>,
+    marking: tokio::sync::Mutex<()>,
 }
 
 impl Default for Others {
@@ -57,8 +57,8 @@ impl Default for Others {
             listening: AtomicBool::new(false),
             asks: Mutex::default(),
             silent: Mutex::default(),
-            turn: tokio::sync::Mutex::default(),
-            next: Mutex::default(),
+            latest: Mutex::default(),
+            marking: tokio::sync::Mutex::default(),
         }
     }
 }
@@ -68,6 +68,11 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Others {
+    /// What this gateway marks counters with.
+    pub(super) fn mark(&self) -> String {
+        self.me.to_string()
+    }
+
     pub fn is_listening(&self) -> bool {
         self.listening.load(Ordering::Acquire)
     }
@@ -93,24 +98,40 @@ impl Drop for Asked<'_> {
     }
 }
 
-/// Has the other gateways write what they counted. Every counter marked before the question goes
-/// out may use its answer, so requests that wait for theirs at the same time share one.
-pub(super) async fn ask(state: &AppState) -> Heard {
-    let question = {
-        let mut next = lock(&state.others.next);
-        next.get_or_insert_with(|| {
-            let state = state.clone();
-            // On its own task, so a request that is dropped doesn't end the others' question.
-            let asked = tokio::spawn(async move {
-                let _turn = state.others.turn.lock().await;
-                *lock(&state.others.next) = None;
-                put(&state).await
-            });
-            asked.map(Result::unwrap_or_default).boxed().shared()
-        })
-        .clone()
-    };
-    question.await
+type Question = Shared<BoxFuture<'static, Heard>>;
+
+/// Held from marking counters until their question is noted, so a request that finds this
+/// gateway's mark never takes the answer to a question from before it.
+pub(super) struct Marking<'a> {
+    state: &'a AppState,
+    _turn: tokio::sync::MutexGuard<'a, ()>,
+}
+
+pub(super) async fn marking(state: &AppState) -> Marking<'_> {
+    Marking {
+        state,
+        _turn: state.others.marking.lock().await,
+    }
+}
+
+impl Marking<'_> {
+    /// Has the other gateways write what they counted, for counters that were just marked or that
+    /// another gateway has marked.
+    pub(super) fn ask(self) -> Question {
+        let state = self.state.clone();
+        // On its own task, so a request that is dropped doesn't end a question others share.
+        let asked = tokio::spawn(async move { put(&state).await });
+        let question = asked.map(Result::unwrap_or_default).boxed().shared();
+        *lock(&self.state.others.latest) = Some(question.clone());
+        question
+    }
+
+    /// This gateway's latest question, for counters it had marked before: it went out after their
+    /// marks, so they need none of their own.
+    pub(super) fn latest(self) -> Question {
+        let latest = lock(&self.state.others.latest).clone();
+        latest.unwrap_or_else(|| self.ask())
+    }
 }
 
 // Asks, and waits for the answers for `PATIENCE` at most.
