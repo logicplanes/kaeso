@@ -8,7 +8,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
 import { CopyRow, EmptyRow } from "~/kaeso/setting-controls";
 import { fromGrant, summary } from "~/kaeso/agent-grant";
-import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
+import { RowsLoading, SettingsPage } from "~/shell/settings-page";
 
 export function AgentsPage() {
   const login = `kaeso login ${instanceOrigin()}`;
@@ -17,12 +17,8 @@ export function AgentsPage() {
   const grantable = useQuery(grantableQuery);
   const list = agents.data ?? [];
   return (
-    <SettingsPage
-      title={t("account.agents", "Agents")}
-      context={t("account.title", "Account")}
-      description={t("account.agentsHint", "Manage the access you give Kaeso CLI and MCP clients.")}
-    >
-      <Section spacing="settings">
+    <SettingsPage title={t("account.agents", "Agents")} context={t("account.title", "Account")}>
+      <Section spacing="settings" title={t("account.connectAgent", "Connect an agent")}>
         <SettingsGroup>
           <CopyRow title={t("account.mcpServer", "MCP server")} value={mcpUrl()} label={t("account.copyMcpUrl", "Copy the MCP server address")}>
             <ConnectClients />
@@ -30,16 +26,14 @@ export function AgentsPage() {
           <CopyRow title={t("account.cli", "Sign in with Kaeso CLI")} value={login} label={t("account.copyCliLogin", "Copy the CLI sign-in command")} />
         </SettingsGroup>
       </Section>
-      {agents.isError ? (
-        <LoadFailed query={agents} title={t("account.agentsFailed", "Your agents couldn't load")} />
-      ) : agents.isPending ? (
-        <SettingsLoading rows={2} />
-      ) : list.length === 0 ? (
-        <Section spacing="settings">
-          <EmptyRow>{t("account.noAgents", "No agents yet; sign in from Kaeso CLI or connect an MCP client.")}</EmptyRow>
-        </Section>
-      ) : (
-        <Section spacing="settings">
+      <Section spacing="settings" title={t("account.connectedAgents", "Connected agents")}>
+        {agents.isError ? (
+          <LoadFailed query={agents} title={t("account.agentsFailed", "Your agents couldn't load")} />
+        ) : agents.isPending ? (
+          <RowsLoading rows={2} />
+        ) : list.length === 0 ? (
+          <EmptyRow>{t("account.noAgents", "None yet; agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")}</EmptyRow>
+        ) : (
           <SettingsGroup>
             {list.map((a) => {
               const label = agentLabel(a);
@@ -63,8 +57,8 @@ export function AgentsPage() {
               );
             })}
           </SettingsGroup>
-        </Section>
-      )}
+        )}
+      </Section>
     </SettingsPage>
   );
 }

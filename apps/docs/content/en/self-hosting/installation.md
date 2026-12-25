@@ -175,9 +175,9 @@ services:
       KAESO_AUTH_DEMO_USER: owner@example.com
 ```
 
-Apply it with `docker compose up -d --wait`. Every visitor then goes straight into the console, signed in as that user, and the menu at the foot of the sidebar links to this guide (**Install Kaeso**). Someone who signs out stays on the sign-in page, which offers **Explore the demo** to go back in. Each visitor sees only their own session under **Account** › **Sessions**, never another visitor's address or browser. The install refuses every change with a message that it's a read-only demo, and the model API and MCP are off, so nothing can be sent through it. Remove the setting to make the install usable again.
+Apply it with `docker compose up -d --wait`. Every visitor then goes straight into the console, signed in as that user, and the account menu links to this guide (**Install Kaeso**). Someone who signs out stays on the sign-in page, which offers **Explore the demo** to go back in. Each visitor sees only their own session under **Account** › **Sessions**, never another visitor's address or browser. The install refuses every change with a message that it's a read-only demo, and the model API and MCP are off, so nothing can be sent through it. Remove the setting to make the install usable again.
 
-A public demo usually needs a legal notice and a privacy policy. Set `KAESO_LEGAL_IMPRINT_URL` and `KAESO_LEGAL_PRIVACY_URL` beside the demo user, and the sign-in page and the menu at the foot of the sidebar link them ([legal pages](configuration.md#legal-pages)).
+A public demo usually needs a legal notice and a privacy policy. Set `KAESO_LEGAL_IMPRINT_URL` and `KAESO_LEGAL_PRIVACY_URL` beside the demo user, and the sign-in page and the account menu link them ([legal pages](configuration.md#legal-pages)).
 
 ## Choose how to keep request logs
 

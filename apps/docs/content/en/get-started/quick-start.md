@@ -45,7 +45,7 @@ docker compose exec gateway kaeso-instance setup-link
 
 Kaeso calls providers with your organization's provider keys:
 
-1. Open **Providers** in the sidebar and choose **Add provider key**.
+1. Open **Providers** in the sidebar, or in the menu on a phone, and choose **Add provider key**.
 2. Choose the provider and paste its key.
 3. Name it, for example `Production`, and choose **Add key**.
 

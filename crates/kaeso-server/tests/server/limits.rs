@@ -6,10 +6,11 @@ use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
 use common::v1::{Answer, Env, call, call_app, chat, messages};
-use futures::StreamExt;
 use futures::stream::FuturesUnordered;
+use futures::{FutureExt, StreamExt};
 use kaeso_core::id::RequestId;
 use kaeso_testkit::mock_provider::Gate;
+use secrecy::ExposeSecret;
 use serde_json::{Value, json};
 
 pub(crate) const TOKENS: i64 = 28;
@@ -1918,8 +1919,8 @@ async fn a_bounded_request_waits_until_the_token_rate_has_room_for_it() {
         &env.app.state,
         &caller(org.uuid(), project.uuid(), key.uuid()),
         kaeso_core::limits::Target::new(uuid::Uuid::nil(), "", ""),
-        &first.to_string(),
-        at,
+        None,
+        (&first.to_string(), at),
         kaeso_server::services::limits::Charge {
             tokens: 60,
             input: 20,
@@ -2160,6 +2161,14 @@ async fn requests_are_refused_while_the_limits_cannot_be_loaded() {
     );
 }
 
+fn total_counter(env: &Env, limit: &Value) -> String {
+    let id: kaeso_core::id::LimitId = limit["id"].as_str().unwrap().parse().unwrap();
+    env.app
+        .state
+        .valkey
+        .key(&format!("lim:{}:total", id.uuid()))
+}
+
 async fn counted(env: &Env, counter: &str) -> Option<i64> {
     let mut conn = env.services.valkey.conn();
     redis::cmd("HGET")
@@ -2231,12 +2240,7 @@ async fn a_budget_charge_without_an_answer_is_dropped_at_once_and_rebuilt() {
     let lim_id = lim["id"].as_str().unwrap();
     assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
     used(&env, lim_id, "28").await;
-    let raw: kaeso_core::id::LimitId = lim_id.parse().unwrap();
-    let counter = env
-        .app
-        .state
-        .valkey
-        .key(&format!("lim:{}:total", raw.uuid()));
+    let counter = total_counter(&env, &lim);
     assert_eq!(counted(&env, &counter).await, Some(28));
     let second =
         answer_with_outage_in_flight(&env, &secret, || valkey.drop_reply_to(&counter)).await;
@@ -2260,6 +2264,261 @@ async fn a_budget_charge_without_an_answer_is_dropped_at_once_and_rebuilt() {
         StatusCode::TOO_MANY_REQUESTS
     );
     used(&env, lim_id, "56").await;
+}
+
+async fn on_flaky_postgres() -> (common::flaky_postgres::FlakyPostgres, Env) {
+    let services = kaeso_testkit::services::TestServices::start().await;
+    let pg = common::flaky_postgres::FlakyPostgres::start(services.pg_url.expose_secret()).await;
+    let extra = [("KAESO_POSTGRES_URL", pg.url.as_str())];
+    let env = common::v1::env_on(services, None, None, None, Some(&extra), false).await;
+    (pg, env)
+}
+
+// As once the limits a gateway keeps in memory have run out: the next to ask reads PostgreSQL.
+async fn forget_limits(env: &Env) {
+    let state = &env.app.state;
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    let org: kaeso_core::id::OrgId = env.owner.org_id.parse().unwrap();
+    kaeso_server::services::limits::forget(state, project.uuid()).await;
+    kaeso_server::services::limits::forget_org(state, org.uuid()).await;
+}
+
+pub(crate) async fn lose_counters(env: &Env) {
+    let mut conn = env.services.valkey.conn();
+    let keys: Vec<String> = redis::cmd("KEYS")
+        .arg(format!("{}lim:*", env.services.valkey_prefix))
+        .query_async(&mut conn)
+        .await
+        .unwrap();
+    assert!(!keys.is_empty());
+    let _: () = redis::cmd("DEL")
+        .arg(keys)
+        .query_async(&mut conn)
+        .await
+        .unwrap();
+}
+
+async fn written(env: &Env) {
+    env.app.state.in_flight.settled().await;
+    kaeso_server::services::usage::flush(&env.app.state)
+        .await
+        .unwrap();
+}
+
+fn total_of(id: &str, amount: i64) -> Value {
+    json!({ "level": "key", "key": id, "kind": "token_budget", "period": "total", "amount": amount })
+}
+
+#[tokio::test]
+async fn a_request_that_ends_while_postgres_is_away_counts_in_its_budget() {
+    let (pg, env) = on_flaky_postgres().await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 80)).await;
+    let counter = total_counter(&env, &lim);
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    env.app.state.in_flight.settled().await;
+    assert_eq!(counted(&env, &counter).await, Some(28));
+
+    let mut gate = env.mock.gate();
+    let body = held_at(&gate, "Hi");
+    let held = call(&env, "/v1/messages", Some(&secret), true, Some(body));
+    let away = async {
+        gate.wait_for(1).await;
+        forget_limits(&env).await;
+        pg.cut();
+        gate.open();
+    };
+    let (second, ()) = tokio::join!(held, away);
+    assert_eq!(second.status, StatusCode::OK, "{}", second.text());
+    env.app.state.in_flight.settled().await;
+    assert_eq!(counted(&env, &counter).await, Some(56));
+
+    pg.restore();
+    written(&env).await;
+    assert_eq!(
+        ask(&env, &secret).await.status,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+}
+
+#[tokio::test]
+async fn a_budget_set_while_a_request_ran_counts_it_though_postgres_was_away_at_its_end() {
+    let (pg, env) = on_flaky_postgres().await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let mut gate = env.mock.gate();
+    let body = held_at(&gate, "Hi");
+    let held = call(&env, "/v1/messages", Some(&secret), true, Some(body));
+    let away = async {
+        gate.wait_for(1).await;
+        let lim = limit(&env, total_of(&id, 80)).await;
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+        forget_limits(&env).await;
+        pg.cut();
+        gate.open();
+        lim
+    };
+    let (first, lim) = tokio::join!(held, away);
+    assert_eq!(first.status, StatusCode::OK, "{}", first.text());
+    env.app.state.in_flight.settled().await;
+    pg.restore();
+    written(&env).await;
+    assert_eq!(
+        ask(&env, &secret).await.status,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+}
+
+#[tokio::test]
+async fn a_charge_whose_limits_nobody_knows_is_counted_once_postgres_is_back() {
+    use kaeso_core::limits::Target;
+    use kaeso_server::services::limits;
+    let (pg, env) = on_flaky_postgres().await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 80)).await;
+    let counter = total_counter(&env, &lim);
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    written(&env).await;
+    let state = &env.app.state;
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    let org: kaeso_core::id::OrgId = env.owner.org_id.parse().unwrap();
+    let key: kaeso_core::id::ApiKeyId = id.parse().unwrap();
+    let caller = kaeso_server::model_api::hooks::Caller {
+        org_id: org.uuid(),
+        project_id: project.uuid(),
+        key_id: Some(key.uuid()),
+        user_id: None,
+        service_account_id: None,
+    };
+    let target = Target::new(uuid::Uuid::nil(), "claude-haiku-4-5", "anthropic");
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    forget_limits(&env).await;
+    pg.cut();
+    let charge = limits::Charge {
+        tokens: 28,
+        ..limits::Charge::default()
+    };
+    // As a job that ended, whose request is long gone.
+    let owed = limits::charge(state, &caller, target, None, ("req_1", at), charge).await;
+    assert!(owed.is_err());
+    assert_eq!(state.distrusted.owed(), 1);
+    limits::settle_owed(state).await;
+    assert_eq!(state.distrusted.owed(), 1, "PostgreSQL is still away");
+    assert_eq!(counted(&env, &counter).await, Some(28));
+
+    pg.restore();
+    limits::settle_owed(state).await;
+    assert_eq!(state.distrusted.owed(), 0);
+    assert_eq!(
+        counted(&env, &counter).await,
+        None,
+        "dropped, so the next to read it builds it from the usage"
+    );
+}
+
+#[tokio::test]
+async fn a_counter_built_while_usage_is_written_counts_it_once() {
+    for window in [
+        json!({ "period": "total" }),
+        json!({ "period": "hour", "rolling": 5 }),
+    ] {
+        let env = common::v1::env(None, None).await;
+        let (secret, id) = key_of(&env, "k", json!({})).await;
+        let mut body = total_of(&id, 1000);
+        body.as_object_mut()
+            .unwrap()
+            .extend(window.as_object().unwrap().clone());
+        let lim = limit(&env, body).await;
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+        env.app.state.in_flight.settled().await;
+        lose_counters(&env).await;
+
+        // The rebuild has read PostgreSQL once it waits for this request to finish; then the
+        // usage it didn't find there is written.
+        let finishing = env.app.state.charging.finishing().await;
+        let next = ask(&env, &secret);
+        tokio::pin!(next);
+        while env.app.state.charging.finishing().now_or_never().is_some() {
+            tokio::select! {
+                r = &mut next => panic!("answered before its counter was built: {}", r.text()),
+                () = tokio::time::sleep(Duration::from_millis(1)) => {}
+            }
+        }
+        kaeso_server::services::usage::flush(&env.app.state)
+            .await
+            .unwrap();
+        drop(finishing);
+        assert_eq!(next.await.status, StatusCode::OK);
+        used(&env, lim["id"].as_str().unwrap(), "56").await;
+    }
+}
+
+#[tokio::test]
+async fn a_write_whose_answer_was_lost_counts_once_in_a_counter_built_meanwhile() {
+    let (pg, env) = on_flaky_postgres().await;
+    let direct = sqlx::PgPool::connect(env.services.pg_url.expose_secret())
+        .await
+        .unwrap();
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    env.app.state.in_flight.settled().await;
+
+    // PostgreSQL has the write; the gateway never hears so and holds it on.
+    pg.freeze_the_answer_to(b"COMMIT");
+    {
+        let flush = kaeso_server::services::usage::flush(&env.app.state);
+        let arrived = common::eventually("the write arriving", || async {
+            let writes = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM usage_writes");
+            writes.fetch_one(&direct).await.unwrap() == 1
+        });
+        tokio::select! {
+            done = flush => panic!("the write was answered: {done:?}"),
+            () = arrived => {}
+        }
+    }
+    assert_eq!(pg.frozen(), 1);
+    lose_counters(&env).await;
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+
+    // Sent again, it adds nothing.
+    written(&env).await;
+    lose_counters(&env).await;
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+}
+
+#[tokio::test]
+async fn a_counter_is_built_with_one_statement() {
+    use tracing_subscriber::layer::SubscriberExt;
+    let env = common::v1::env(None, None).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    env.app.state.in_flight.settled().await;
+    let statements = common::statements::Statements::about(&["usage_"]);
+    // A second subscriber keeps sqlx's events on whatever another test's thread does.
+    let _second = tracing::Dispatch::new(tracing_subscriber::registry());
+    let _counted =
+        tracing::subscriber::set_default(tracing_subscriber::registry().with(statements.clone()));
+    lose_counters(&env).await;
+    let state = env.app.state.clone();
+    let lims = kaeso_server::services::limits::project_limits(
+        &state,
+        env.project
+            .parse::<kaeso_core::id::ProjectId>()
+            .unwrap()
+            .uuid(),
+    )
+    .await
+    .unwrap();
+    statements.taken();
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    let l = lims.first().unwrap();
+    let used = kaeso_server::services::limits::used_by(&state, uuid::Uuid::nil(), l, l.since(at));
+    used.await.unwrap();
+    assert_eq!(statements.taken().len(), 1);
 }
 
 pub(crate) fn capped(text: &str, max_tokens: u64) -> Value {

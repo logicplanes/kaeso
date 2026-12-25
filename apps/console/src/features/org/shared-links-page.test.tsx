@@ -92,7 +92,7 @@ describe("the organization's shared links", () => {
     withRights(ADMIN_ORG_RIGHTS.filter((r) => r !== "usage.share.manage"));
     linksApi([link(), link({ id: "shl_2", title: "Grace's usage", created_by: "usr_grace" })]);
     await renderApp(PATH);
-    expect(await screen.findByText("Your read-only links to the organization's usage that still work.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your links" })).toBeInTheDocument();
     const list = await screen.findByRole("grid", { name: "Shared links" });
     await waitFor(() => expect(within(list).getAllByRole("button", { name: "Revoke" })).toHaveLength(1));
   });

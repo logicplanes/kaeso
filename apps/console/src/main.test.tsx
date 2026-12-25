@@ -41,7 +41,7 @@ describe("the console at start in an app that still offers tabs", () => {
     document.body.append(root, shape);
     document.documentElement.dataset["boot"] = "list";
     await import("./main");
-    expect(await screen.findByText("Ihr Name, Ihr Bild und Ihre E-Mail-Adresse, wie Ihre Kollegen sie sehen.", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await screen.findByText("Sie verlassen alle Organisationen; nicht rückgängig zu machen.", {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(shape.isConnected).toBe(false);
     expect(document.documentElement).not.toHaveAttribute("data-boot");
     expect(screen.queryByRole("tablist", { name: "Tabs" })).not.toBeInTheDocument();

@@ -4,7 +4,7 @@ description: Keep your account secure, sign out other browsers, and choose your 
 order: 24
 ---
 
-Your account is under **Account**, in the menu at the foot of the sidebar. It has these pages:
+Your account is under **Account**, in the menu of your picture at the foot of the sidebar, or on a phone at the foot of the menu. It has these pages:
 
 | Page | What it holds |
 | --- | --- |
@@ -60,7 +60,7 @@ An organization's identity provider signs you in only once your account is linke
 
 ## Sign out other browsers
 
-**Sessions** lists every browser where you are signed in, and how you signed in. **End session** signs one out, and **Sign out everywhere** signs out all but this one. The instance's audit log records both as `user.sessions_revoke`, with how many sessions ended.
+**Sessions** lists every browser where you are signed in, and how you signed in. **End session** signs one out, and **Sign out all** beside **Other sessions** signs out all but this one. The instance's audit log records both as `user.sessions_revoke`, with how many sessions ended.
 
 A session ends after 7 days without use, and after 30 days at most.
 

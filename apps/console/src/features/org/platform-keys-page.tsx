@@ -5,7 +5,6 @@ import {
   Button,
   DialogScope,
   Empty,
-  FilterRow,
   Input,
   KeyDisplay,
   KeyValue,
@@ -44,6 +43,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
+import { PageFilters } from "~/shell/settings-page";
 import { LastUsed } from "~/kaeso/last-used";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
@@ -160,7 +160,6 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
       title={t("org.platformKeys.title", "Platform keys")}
       hidden={t("org.platformKeys.hidden", "You can't see the platform keys here")}
       right="platform_keys.view"
-      description={t("org.platformKeys.description", "Keys for scripts that act with Admin rights and never call models.")}
       actions={
         canCreate && (
           <Button
@@ -176,7 +175,7 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
         )
       }
     >
-      <FilterRow tabs={<ScopeTabs label={t("org.platformKeys.title", "Platform keys")} value={scope} onChange={setScope} />} />
+      <PageFilters tabs={<ScopeTabs label={t("org.platformKeys.title", "Platform keys")} value={scope} onChange={setScope} />} />
       <List
         stackOnPhone
         aria-label={t("org.platformKeys.title", "Platform keys")}
@@ -276,7 +275,7 @@ function CreatePlatformKeyDialog({ org, onClose }: { org: string; onClose: () =>
           {
             id: "name",
             title: t("org.platformKeys.whatUses", "What uses it?"),
-            description: t("org.platformKeys.whatUsesHint", "A script or tool, like Terraform; it acts with the Admin role's rights in this organization."),
+            description: t("org.platformKeys.whatUsesHint", "A script or tool, like Terraform; it has the Admin role's rights here and never calls models."),
             blockedReason: name.trim() ? undefined : t("org.platformKeys.nameIt", "Give the key a name"),
             content: (
               <Input aria-label={common.name()} placeholder="Terraform" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
