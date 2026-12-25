@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { setViewAs } from "~/auth/view-as";
 import type { TimelineBucket, UsageRow } from "~/api/generated/types";
@@ -270,6 +270,82 @@ describe("the analytics control room", () => {
       expect(within(screen.getByRole("grid", { name: "Models in the period" })).getAllByRole("row")[1]).toHaveTextContent(/gpt-5\.4-mini.*1,300↑10%100%/);
       await view("Overview");
       await waitFor(() => expect(cell("Models by requests")).toHaveTextContent(/gpt-5\.4-mini.*100%↑10%1,300$/));
+    });
+  });
+
+  describe("when another period is chosen", () => {
+    atFixtureTime();
+
+    // 14 days with 300 requests, then 30 days with 900, whose every answer waits until it is let through.
+    function slowMonth() {
+      let answer = () => {};
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      const key: Record<string, string> = {
+        day: "2026-10-14",
+        model: "openai/gpt-5.4-mini",
+        member: "user:usr_ada",
+        route: "openai_chat:openai_chat:openai",
+        key: "key_web",
+      };
+      on("GET", USAGE, async ({ query }: { query: URLSearchParams }) => {
+        const [from = "", by = "day"] = [query.get("from") ?? "", query.get("group_by") ?? "day"];
+        const month = from === "2026-09-16" || from === "2026-08-17";
+        if (month) await answered;
+        const requests = { "2026-10-02": 300, "2026-09-18": 200, "2026-09-16": 900, "2026-08-17": 600 }[from];
+        return { data: requests ? [usageRow({ key: by === "day" && requests < 700 && requests !== 300 ? from : (key[by] ?? ""), requests })] : [] };
+      });
+      return { answer: () => act(answer) };
+    }
+
+    it.each([
+      ["Overview", "analytics", "Models by requests"],
+      ["Models", "analytics/models", "Share of requests"],
+      ["Members, which no other tab reads", "analytics/members", "Share of requests"],
+      ["a breakdown", "analytics/breakdown", "Requests by route"],
+    ])("changes %s as a whole, and never shows the old figures as the new period's", async (_name, path, list) => {
+      signedIn();
+      projectData({ models: [catalogueModel()] });
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      on("GET", `${USAGE}/timeline`, { data: [] });
+      const { answer } = slowMonth();
+      const { user } = await renderApp(projectPath(`${path}?from=2026-10-02&to=2026-10-15${path.endsWith("breakdown") ? "&by=route" : ""}`));
+      const rows = () => within(screen.getByRole("list", { name: list }));
+      await waitFor(() => expect(rows().getAllByRole("listitem")[0]).toHaveTextContent(/300$/));
+
+      await user.click(screen.getByRole("button", { description: "Period" }));
+      await user.click(within(await screen.findByRole("dialog", { name: "Choose a date range" })).getByRole("option", { name: "Last 30 days" }));
+      // The choice shows at once, over the page of the 14 days, which steps back.
+      expect(screen.getByRole("button", { description: "Period" })).toHaveTextContent("Last 30 days");
+      // Then placeholders: neither the old rows nor a figure of nothing stand for the new period.
+      await waitFor(() => expect(screen.getByRole("list", { name: list })).toHaveAttribute("aria-busy", "true"));
+      const main = screen.getByRole("main");
+      expect(main).not.toHaveTextContent(/\b300\b/);
+      expect(main).not.toHaveTextContent("on average");
+      expect(main).not.toHaveTextContent("No requests in this period");
+      expect(main.querySelector("path[data-partial], [data-latest]")).toBeNull();
+      answer();
+      await waitFor(() => expect(rows().getAllByRole("listitem")[0]).toHaveTextContent(/900$/));
+      expect(main).not.toHaveTextContent(/\b300\b/);
+    });
+
+    it("goes straight to the next period when its answer is quick, without placeholders between", async () => {
+      signedIn();
+      projectData({ models: [catalogueModel()] });
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      on("GET", `${USAGE}/timeline`, { data: [] });
+      const { answer } = slowMonth();
+      const { user } = await renderApp(projectPath("analytics/models?from=2026-10-02&to=2026-10-15"));
+      const row = () => screen.getByRole("list", { name: "Share of requests" });
+      await waitFor(() => expect(row()).toHaveTextContent(/300$/));
+      answer();
+      let bare = false;
+      const watch = new MutationObserver(() => (bare ||= screen.queryByRole("list", { name: "Share of requests" })?.getAttribute("aria-busy") === "true"));
+      watch.observe(screen.getByRole("main"), { childList: true, subtree: true, attributes: true });
+      await user.click(screen.getByRole("button", { description: "Period" }));
+      await user.click(within(await screen.findByRole("dialog", { name: "Choose a date range" })).getByRole("option", { name: "Last 30 days" }));
+      await waitFor(() => expect(row()).toHaveTextContent(/900$/));
+      watch.disconnect();
+      expect(bare).toBe(false);
     });
   });
 

@@ -125,7 +125,8 @@ export function MetricChart({
       loading={o.pointsLoading}
       error={o.daily.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
       onRetry={() => void o.daily.refetch()}
-      empty={!o.daily.isPending && o.rows.length === 0 && !(previous && o.prevRows)}
+      // Without its days it is a plain plate: they would be drawn as zero.
+      empty={o.pointsLoading || (o.rows.length === 0 && !(previous && o.prevRows))}
       emptyText={t("kaeso.usage.noRequests", "No requests in this period")}
       timeZone="UTC"
       {...(o.step
@@ -176,7 +177,7 @@ export function DayContext({
       height={height}
       formatValue={(v) => m.format(v, o.money)}
       loading={context.query.isPending}
-      empty={!context.query.isPending && days.every((d) => !d.row)}
+      empty={days.every((d) => !d.row)}
       emptyText={t("kaeso.usage.noRequests", "No requests in this period")}
     />
   );

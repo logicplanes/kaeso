@@ -7,6 +7,16 @@ import de from "../../i18n/locales/de.js";
 import zhCN from "../../i18n/locales/zh-CN.js";
 
 describe("UsageBreakdown", () => {
+  it("says no number while its tokens load, and keeps every kind in its place", () => {
+    const { container, rerender } = render(<UsageBreakdown loading tokens={{ input: 0, output: 0 }} />);
+    expect(container.firstElementChild).toHaveAttribute("aria-busy", "true");
+    expect([...container.querySelectorAll("dt")].map((e) => e.textContent)).toEqual(["Input", "Output"]);
+    expect([...container.querySelectorAll("dd")].map((e) => e.textContent)).toEqual(["", ""]);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    rerender(<UsageBreakdown tokens={{ input: 0, output: 0 }} />);
+    expect([...container.querySelectorAll("dd")].map((e) => e.textContent)).toEqual(["0", "0"]);
+  });
+
   it("names the kinds that were used and lists every kind it's given", () => {
     render(<UsageBreakdown tokens={{ input: 1_200_000, output: 300_000, cacheRead: 0, cacheWrite: 0, reasoning: 0 }} />);
     expect(screen.getByRole("img", { name: "Tokens: Input 1,200,000, Output 300,000" })).toBeInTheDocument();
