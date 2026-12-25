@@ -1,11 +1,18 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { PROVIDER_MARKS } from "@logicplanes/kaeso-ui";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
-import { exchangeRates, myMembership, signedIn, whoAmI, without } from "~/test/fixtures";
+import { exchangeRates, myMembership, providers, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, catalogueModel, externalSource, listed, projectData, projectMember, projectPath, serviceAccount, usageRow } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+
+function drawingOf(id: string): string {
+  const d = PROVIDER_MARKS[id]?.d;
+  if (!d) throw new Error(`no drawing for ${id}`);
+  return d;
+}
 
 const USAGE = "orgs/:org/projects/:project/usage";
 const PERIOD = "from=2026-10-01&to=2026-10-14";
@@ -98,6 +105,26 @@ describe("AnalyticsPage", () => {
 
     const header = within(await breakdown()).getAllByRole("row")[0] as HTMLElement;
     expect(header.style.gridTemplateColumns).toBe("minmax(200px, 1fr) 96px 96px 88px 104px 120px 220px");
+  });
+
+  it("shows the provider icon for a server that runs Docker Model Runner, never Docker's symbol", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel({ provider: "build-02", model_id: "ai/gemma4" })] });
+    const [first] = providers;
+    if (!first) throw new Error("the fixtures list providers");
+    on("GET", "orgs/:org/providers", {
+      data: [...providers, { ...first, id: "build-02", name: "Build server", custom: true, server: "docker_model_runner" }],
+    });
+    usage({ model: [usageRow({ key: "build-02/ai/gemma4" })] });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model`));
+    const table = await breakdown();
+    await waitFor(() => expect(bodyRows(table)[0]).toHaveTextContent("ai/gemma4"));
+    expect(
+      within(bodyRows(table)[0] as HTMLElement)
+        .getByRole("img", { name: /Build server$/ })
+        .querySelectorAll("svg"),
+    ).toHaveLength(1);
+    expect(document.querySelector(`path[d="${drawingOf("docker-model-runner")}"]`)).toBeNull();
   });
 
   it("widens the number columns for German headers and values", async () => {
