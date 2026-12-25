@@ -20,7 +20,6 @@ import {
   Sheet,
   Skeleton,
   Status,
-  Switch,
   Tabs,
   Text,
   col,
@@ -42,6 +41,7 @@ import { InstanceInvitesPanel } from "./invites-panel";
 import { InstancePage } from "./instance-page";
 import { locale, t, type Locale } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const STATES = ["active", "deactivated", "deleted"] as const;
 type UserState = (typeof STATES)[number];
@@ -323,6 +323,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
   });
   const admin = useApiMutation({
     mutationFn: async (on: boolean) => data(await api.PUT("/platform/v1/instance/users/{user}/instance-admin", { ...path, body: { is_instance_admin: on } })),
+    answers: instanceUserQuery(userId),
     invalidates: [...invalidates, ["session"]],
     onSuccess: (u) =>
       toast.success(
@@ -366,12 +367,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
               title={t("instance.instanceAdmin", "Instance admin")}
               description={t("instance.instanceAdminHint", "Manages the install; holds no rights inside organizations.")}
               control={
-                <Switch
-                  aria-label={t("instance.instanceAdmin", "Instance admin")}
-                  checked={u.is_instance_admin}
-                  loading={admin.isPending}
-                  onCheckedChange={(on) => !admin.isPending && admin.mutate(on)}
-                />
+                <SavedSwitch aria-label={t("instance.instanceAdmin", "Instance admin")} checked={u.is_instance_admin} save={(on) => admin.mutateAsync(on)} />
               }
             />
             {u.state === "active" ? (

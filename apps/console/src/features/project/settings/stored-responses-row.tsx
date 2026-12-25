@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { SettingsRow, Switch } from "@logicplanes/kaeso-ui";
+import { SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectStoredResponsesQuery } from "~/api/queries/project-settings";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function StoredResponsesRow({ org, project, canChange, archived }: { org: string; project: string; canChange: boolean; archived: boolean }) {
   const needs = useNeedsRight(org, project);
@@ -14,6 +15,7 @@ export function StoredResponsesRow({ org, project, canChange, archived }: { org:
   const save = useApiMutation({
     mutationFn: async (enabled: boolean) =>
       data(await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/stored-responses", { params: { path: { org, project } }, body: { enabled } })),
+    answers: query,
     invalidates: [query.queryKey],
     onSuccess: (s) =>
       toast.success(
@@ -37,13 +39,12 @@ export function StoredResponsesRow({ org, project, canChange, archived }: { org:
           : t("project.storedResponses.hint", "Lets apps continue a response OpenAI keeps for 30 days.")
       }
       control={
-        <Switch
+        <SavedSwitch
           aria-label={t("project.storedResponses.title", "Stored responses")}
           checked={!!s?.enabled}
           disabled={!s || !!locked}
           {...(locked ? { disabledReason: locked } : {})}
-          loading={save.isPending}
-          onCheckedChange={(on) => save.mutate(on)}
+          save={(on) => save.mutateAsync(on)}
         />
       }
     />

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Section, SettingsGroup, SettingsRow, Status, Switch, Text } from "@logicplanes/kaeso-ui";
+import { Link, Section, SettingsGroup, SettingsRow, Status, Text } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { InstanceFeedbackView } from "~/api/generated/types";
@@ -10,6 +10,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { RowsLoading } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const FEEDBACK_DOCS = "/self-hosting/feedback";
 
@@ -72,6 +73,7 @@ export function FeedbackSettings() {
 function FeedbackRows({ f }: { f: InstanceFeedbackView }) {
   const save = useApiMutation({
     mutationFn: async (enabled: boolean) => data(await api.PATCH("/platform/v1/instance/feedback", { body: { enabled } })),
+    answers: instanceFeedbackQuery,
     invalidates: [["instance", "feedback"], ["session"]],
     onSuccess: (v) =>
       toast.success(
@@ -80,7 +82,6 @@ function FeedbackRows({ f }: { f: InstanceFeedbackView }) {
           : t("instance.feedback.turnedOff", "Send feedback is hidden for everyone"),
       ),
   });
-  const on = save.isPending && save.variables !== undefined ? save.variables : f.enabled;
   const stopped = f.stopped_by !== null;
   return (
     <SettingsGroup>
@@ -88,11 +89,11 @@ function FeedbackRows({ f }: { f: InstanceFeedbackView }) {
         title={t("instance.feedback.allow", "Let people send feedback")}
         description={switchText(f)}
         control={
-          <Switch
+          <SavedSwitch
             aria-label={t("instance.feedback.allow", "Let people send feedback")}
-            checked={on && !stopped}
-            disabled={stopped || save.isPending}
-            onCheckedChange={(next) => save.mutate(next)}
+            checked={f.enabled && !stopped}
+            disabled={stopped}
+            save={(next) => save.mutateAsync(next)}
           />
         }
       />

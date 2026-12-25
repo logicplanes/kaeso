@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
 import { cn } from "../../utils/cn.js";
+import { focusMoves } from "../../utils/move-focus.js";
 import { observeResize } from "../../utils/observe-resize.js";
 import { Kbd } from "../kbd/kbd.js";
 import { KAESO_TOOLTIP_DEFAULT_VARIANTS, KAESO_TOOLTIP_VARIANTS, type TooltipProps } from "./tooltip.js";
@@ -62,8 +63,9 @@ HandOver.displayName = "Tooltip.HandOver";
 // Base UI marks a tooltip's trigger data-popup-open while the tooltip shows; controls style that as their own menu being
 // open, so a hovered or focused button would turn to its pressed look half a second later.
 export function mergeTriggerProps(given: TriggerProps, own: object): object {
-  const { ref: _ref, "data-popup-open": _open, ...props } = given as TriggerProps & { "data-popup-open"?: unknown | undefined };
-  return mergeProps<"button">(props, own);
+  const { ref: _ref, "data-popup-open": _open, onFocus, ...props } = given as TriggerProps & { "data-popup-open"?: unknown | undefined };
+  const focused = onFocus && { onFocus: (e: FocusEvent<Element>) => void (focusMoves() || onFocus(e)) };
+  return mergeProps<"button">({ ...props, ...focused }, own);
 }
 
 function TooltipPopup({ shape, children }: { shape: keyof typeof KAESO_TOOLTIP_VARIANTS.shape; children: ReactNode }) {

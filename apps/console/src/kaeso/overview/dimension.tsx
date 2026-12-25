@@ -423,7 +423,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
         {o.compare && (
           <RankCell
             {...cellProps}
-            title={t("kaeso.analytics.movers", "Changed the most, {compare}", { compare: o.compare })}
+            title={t("kaeso.analytics.movers", "Changed the most")}
             items={movers}
             onOpen={openMover}
             loading={moversLoading}

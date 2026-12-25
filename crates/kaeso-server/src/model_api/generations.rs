@@ -566,10 +566,7 @@ async fn settle(
     let completed = seen.status == GenerationStatus::Completed;
     let mut units = serde_json::from_value::<MediaUnits>(row.params.clone()).unwrap_or_default();
     units.output_images = u64::from(completed);
-    let prices = row
-        .prices
-        .as_ref()
-        .and_then(|p| serde_json::from_value::<Fields>(p.clone()).ok());
+    let prices = crate::services::catalogue::stored_prices(row.prices.as_ref());
     let cost = completed
         .then(|| {
             prices.as_ref().map(|p| {

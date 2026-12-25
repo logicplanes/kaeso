@@ -354,7 +354,7 @@
   "instance.updates.updaterOld": "Dieses Release braucht einen neueren Updater; einmal mit dem Installationsskript aktualisieren.",
   "instance.updates.versions": "Versionen",
   "instance.updates.weekly": "Wöchentlich",
-  "instance.updates.whatsNew": "Neuigkeiten ansehen",
+  "instance.updates.whatsNew": "Neuigkeiten",
   "instance.updates.when": "Wann",
   "instance.updates.whyCompose": "Ihre Compose-Dateien haben Änderungen, die der Updater nicht übernehmen kann; folgen Sie dem Hinweis oder aktualisieren Sie mit dem Installationsskript.",
   "instance.updates.whyDocker": "Der Updater erreichte Docker nicht.",

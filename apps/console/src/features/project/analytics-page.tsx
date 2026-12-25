@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { lazy } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useProjectRights } from "~/auth/rights";
 import { AppFrame, Tabs } from "@logicplanes/kaeso-ui";
@@ -21,6 +21,8 @@ import { shiftDay } from "~/format/period";
 import { t } from "~/i18n";
 import { PeriodPicker } from "~/kaeso/period-picker";
 import { Share } from "~/kaeso/share";
+import { Late } from "~/shell/late";
+import { MissingPart } from "~/shell/missing-part";
 
 const loadParts = () => import("./analytics-breakdown");
 const Breakdown = lazy(() => loadParts().then((m) => ({ default: m.Breakdown })));
@@ -103,7 +105,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
             // them, the cell grew and moved what's under it when they came.
             !o.spendPending && <Efficiency o={o} />
           ) : view === "breakdown" ? (
-            <Suspense fallback={null}>
+            <Late quiet failed={<MissingPart />}>
               <Breakdown
                 o={o}
                 {...(search.metric ? { initial: search.metric } : {})}
@@ -123,7 +125,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
                 onRetry={() => void table.refetch()}
                 onByChange={(next) => setSearch({ by: next })}
               />
-            </Suspense>
+            </Late>
           ) : view && DIM[view] ? (
             <DimensionView key={view} o={o} dim={DIM[view]} metric={search.metric} />
           ) : (

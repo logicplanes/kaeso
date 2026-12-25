@@ -318,6 +318,14 @@ impl Opening {
                     &access,
                 ));
             }
+            Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
+                return Err(crate::model_api::pipeline::unreadable_alias(
+                    &self.model,
+                    e,
+                    models,
+                    &access,
+                ));
+            }
             _ => Vec::new(),
         };
         if steps.iter().all(|s| s.entry.is_none()) {
@@ -805,6 +813,10 @@ impl Talking {
                 format!("A session keeps the model it opened with; open a new one for `{named}`."),
                 "session.model",
             )),
+            Err(ref e @ ResolveError::Unreadable { ref models, .. }) => Err(
+                crate::model_api::pipeline::unreadable_alias(named, e, models, &access)
+                    .with_param("session.model"),
+            ),
             Err(_) => Err(no_such_model(named).with_param("session.model")),
         }
     }

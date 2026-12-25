@@ -145,26 +145,118 @@ describe("the project overview", () => {
     expect(metric("Error rate")).toHaveAttribute("aria-selected", "true");
   });
 
-  it("steps back as a whole until the ranking of another period is in", async () => {
+  /** The chart as people see it: a plain plate while days are missing, never a line for them. */
+  const chart = () => {
+    const figure = screen.queryByRole("figure", { name: "Requests" });
+    if (figure && !figure.hasAttribute("aria-busy")) return "drawn";
+    return !figure || figure.querySelector(".animate-skeleton") ? "plate" : "drawn faintly";
+  };
+
+  /** Days of the last 14 and their 14 before; everything of the last 30 waits for `answer`. */
+  function longerPeriodWaits(): { answer: () => void } {
+    const waiting: (() => void)[] = [];
+    let open = false;
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+      const model = query.get("group_by") === "model";
+      const row = (day: string, requests: number) => ({ data: [usageRow({ key: model ? "anthropic/claude-sonnet-4-5" : day, requests })] });
+      const from = query.get("from");
+      if (from === "2026-10-02") return row("2026-10-14", 300);
+      if (from === "2026-09-18") return row("2026-09-20", 200);
+      const late = from === "2026-09-16" ? row("2026-09-17", 900) : row("2026-08-20", 600);
+      return open ? late : new Promise((resolve) => waiting.push(() => resolve(late)));
+    });
+    return {
+      answer: () => {
+        open = true;
+        waiting.splice(0).forEach((go) => go());
+      },
+    };
+  }
+
+  it("changes to another period as a whole, and never shows a figure under another period's name", async () => {
     signedIn();
     projectData({ models: [catalogueModel()] });
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
-    let answer: (value: unknown) => void = () => undefined;
-    on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
-      query.get("group_by") === "model" && query.get("from") === "2026-10-09"
-        ? new Promise((resolve) => (answer = resolve))
-        : { data: [usageRow({ key: query.get("group_by") === "model" ? "anthropic/claude-sonnet-4-5" : "2026-10-14", requests: 10 })] },
-    );
+    const { answer } = longerPeriodWaits();
     const { user } = await renderApp(projectPath());
     const glance = screen.getByRole("group", { name: "This project at a glance" });
-    expect(await within(await screen.findByRole("list", { name: "Models" })).findByRole("button")).toBeInTheDocument();
-    await waitFor(() => expect(glance).not.toHaveAttribute("aria-busy"));
-    await user.click(screen.getByRole("radio", { name: "7d" }));
-    await waitFor(() => expect(glance).toHaveAttribute("aria-busy", "true"));
-    await waitFor(() => expect(requests("GET", USAGE).some((r) => r.query.get("from") === "2026-10-09" && r.query.get("group_by") === "model")).toBe(true));
+    expect(await screen.findByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+    expect(metric("Requests")).toHaveTextContent(/^Requests300↑50%$/);
+    const seen = new Set<string>();
+    const look = () => {
+      const legend = screen.queryByText(/^Previous \d+ days$/, { selector: "li > span" })?.textContent ?? "none";
+      seen.add(`${/\d+/.exec(metric("Requests").textContent ?? "")?.[0] ?? "nothing"} beside ${legend}`);
+    };
+    const watch = new MutationObserver(look);
+    watch.observe(glance, { childList: true, subtree: true, characterData: true, attributes: true });
+    await user.click(screen.getByRole("radio", { name: "30d" }));
+    // At once the choice shows and the page steps back; it is still the page of the 14 days, with their name.
+    expect(screen.getByRole("radio", { name: "30d" })).toBeChecked();
     expect(glance).toHaveAttribute("aria-busy", "true");
-    answer({ data: [] });
-    await waitFor(() => expect(glance).not.toHaveAttribute("aria-busy"));
+    expect(metric("Requests")).toHaveTextContent("300");
+    // A slow answer isn't waited for with the old figures: placeholders take their place, and no line is drawn.
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests$/));
+    expect(chart()).toBe("plate");
+    expect(await screen.findByRole("list", { name: "Models" })).toHaveAttribute("aria-busy", "true");
+    act(answer);
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests900↑50%$/));
+    expect(await screen.findByText("Previous 30 days", { selector: "li > span" })).toBeInTheDocument();
+    watch.disconnect();
+    expect([...seen].sort()).toEqual(["300 beside Previous 14 days", "900 beside Previous 30 days", "nothing beside none"]);
+  });
+
+  it("goes straight from one period to the next when the answer is quick", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    const { answer } = longerPeriodWaits();
+    const { user } = await renderApp(projectPath());
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests300↑50%$/));
+    act(answer);
+    let bare = false;
+    const watch = new MutationObserver(() => (bare ||= metric("Requests").textContent === "Requests"));
+    watch.observe(metric("Requests"), { childList: true, subtree: true, characterData: true });
+    await user.click(screen.getByRole("radio", { name: "30d" }));
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests900↑50%$/));
+    watch.disconnect();
+    expect(bare).toBe(false);
+  });
+
+  it("draws its curve once, with the days before that set its scale, unless they take too long", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    let answer: () => void = () => undefined;
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
+      query.get("from") === "2026-09-18"
+        ? new Promise((resolve) => (answer = () => resolve({ data: [usageRow({ key: "2026-09-20", requests: 6_000 })] })))
+        : { data: [usageRow({ key: "2026-10-14", requests: 4_000 })] },
+    );
+    await renderApp(projectPath());
+    await waitFor(() => expect(metric("Requests")).toHaveTextContent(/^Requests4,000$/));
+    expect(chart()).toBe("plate");
+    // Two seconds are the most it waits.
+    await waitFor(() => expect(chart()).toBe("drawn"));
+    expect(screen.queryByText("Previous 14 days", { selector: "li > span" })).not.toBeInTheDocument();
+    act(() => answer());
+    expect(await screen.findByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+  });
+
+  it("counts and lists the keys the page behind opens on, not those switched off", async () => {
+    signedIn();
+    projectData({ keys: [apiKey(), apiKey({ id: "key_off", name: "old-batch", state: "disabled" })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    const { unmount } = await renderApp(projectPath());
+    expect(await screen.findByRole("heading", { name: "1 API key" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "API keys" })).not.toHaveTextContent("old-batch");
+    unmount();
+
+    queryClient.clear();
+    projectData({ keys: [apiKey({ state: "disabled" })] });
+    await renderApp(projectPath());
+    expect(await screen.findByText("No active API key")).toBeInTheDocument();
+    expect(screen.queryByText(/^No API key yet/)).not.toBeInTheDocument();
   });
 
   it("says that nothing was read, not that nothing was asked, where requests had no input tokens", async () => {
@@ -758,6 +850,7 @@ describe("the project overview", () => {
     const changes = await screen.findByRole("list", { name: "Recent changes" });
     const rows = await within(changes).findAllByRole("button", { name: /Key created/ });
     expect(rows).toHaveLength(2);
+    expect(requests("GET", "orgs/:org/projects/:project/audit-log").map((r) => r.query.get("limit"))).toEqual(["5"]);
     await user.click(rows[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("audit-log")));
     expect(router.state.location.searchStr).toBe("?event=evt_1");

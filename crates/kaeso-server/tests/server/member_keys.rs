@@ -394,6 +394,30 @@ async fn a_members_key_calls_only_what_both_people_may() {
     s.cleanup().await;
 }
 
+// What a newer release asks of the key can't be left out of it, but the list still shows it.
+#[tokio::test]
+async fn a_key_provision_with_an_unknown_field_is_listed_and_not_claimed() {
+    let s = TestServices::start().await;
+    let e = env(&s).await;
+    let made = e
+        .provision(&e.dev_id, json!({ "name": "ci" }), &e.owner.cookie)
+        .await
+        .expect_status(StatusCode::CREATED);
+    sqlx::query(r#"UPDATE key_provisions SET request = request || '{"tomorrow": 1}'"#)
+        .execute(&e.app.state.pg)
+        .await
+        .unwrap();
+    let list = e
+        .app
+        .get(&format!("{}/key-provisions", e.base), &e.owner.cookie)
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(list.body["data"][0]["name"], "ci", "{:?}", list.body);
+    let r = e.claim(made.body["id"].as_str().unwrap(), &e.dev).await;
+    assert_eq!(r.status, StatusCode::INTERNAL_SERVER_ERROR, "{:?}", r.body);
+    assert!(e.keys_of(&e.dev_id).await.is_empty());
+}
+
 #[tokio::test]
 async fn a_provisioned_key_shows_its_secret_only_to_its_member_once() {
     let s = TestServices::start().await;

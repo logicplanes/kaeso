@@ -1,11 +1,12 @@
-import { Suspense, lazy, useState } from "react";
+import { lazy, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DialogScope } from "@logicplanes/kaeso-ui";
 import { securityQuery } from "~/api/queries/orgs";
 import { useMembership, useOrgRights } from "~/auth/session";
-import { orgProjectsQuery } from "~/api/queries/projects";
+import { projectQuery } from "~/api/queries/projects";
 import { t } from "~/i18n";
 import { ShareTrigger } from "./share";
+import { Late } from "~/shell/late";
 
 const ShareDialog = lazy(() => import("./share-dialog"));
 
@@ -47,9 +48,9 @@ export function ShareButton({
   const [open, setOpen] = useState(false);
   const rights = useOrgRights(org);
   const policy = useQuery({ ...securityQuery(org), enabled: rights.has("usage.share") }).data?.shared_links;
-  const projects = useQuery({ ...orgProjectsQuery(org), enabled: target.scope === undefined }).data;
+  const project = useQuery({ ...projectQuery(org, target.project ?? ""), enabled: target.scope === undefined && !!target.project }).data;
   const orgName = useMembership(org)?.org_name;
-  const scope = target.scope ?? (target.project ? projects?.find((p) => p.id === target.project)?.name : orgName) ?? "";
+  const scope = target.scope ?? (target.project ? project?.name : orgName) ?? "";
   const reason = policy?.allow === "off" ? t("kaeso.share.off", "This organization doesn't allow shared links; ask one of its admins") : undefined;
   if (!rights.has("usage.share")) return null;
   return (
@@ -57,7 +58,7 @@ export function ShareButton({
       <ShareTrigger compact={compact} quiet={quiet} disabled={!!reason || !policy} disabledReason={reason} onClick={() => setOpen(true)} />
       <DialogScope open={open}>
         {open && policy && (
-          <Suspense fallback={null}>
+          <Late onFail={() => setOpen(false)}>
             <ShareDialog
               org={org}
               target={{ ...target, scope }}
@@ -65,7 +66,7 @@ export function ShareButton({
               maxDays={policy.max_days ?? null}
               onClose={() => setOpen(false)}
             />
-          </Suspense>
+          </Late>
         )}
       </DialogScope>
     </>

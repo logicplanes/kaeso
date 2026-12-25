@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { previousDays } from "./previous";
 import { daysBetween, PERIODS, shiftDay, utcDay, type PeriodId, type PeriodSearch } from "./period";
 
 function shiftMonths(day: string, months: number): string {
@@ -32,6 +33,6 @@ export function comparedWith(period: PeriodId | undefined, from: string, to: str
   if (period === "all" || period === "today" || (from === to && to === utcDay(now))) return undefined;
   const days = daysBetween(from, to).length;
   if (period === "6m" || period === "12m")
-    return t("format.period.vsPriorMonths", "{count, plural, one {vs. prior # month} other {vs. prior # months}}", { count: period === "6m" ? 6 : 12 });
-  return t("format.period.vsPriorDays", "{count, plural, one {vs. prior # day} other {vs. prior # days}}", { count: days });
+    return t("format.period.previousMonths", "{count, plural, one {Previous month} other {Previous # months}}", { count: period === "6m" ? 6 : 12 });
+  return previousDays(days);
 }

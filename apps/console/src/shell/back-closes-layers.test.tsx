@@ -82,4 +82,43 @@ describe("the back gesture on a phone", () => {
     act(() => window.history.back());
     await waitFor(() => expect(left).toHaveBeenCalledTimes(2));
   });
+
+  it("closes the menu there also where the page changes while the browser is on its way back to it", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    const { user } = await renderApp(projectPath("keys"));
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await screen.findByRole("menu");
+    await waitFor(() => expect((window.history.state as { held?: boolean } | null)?.held).toBe(true));
+    const entries = window.history.length;
+
+    // A browser takes the way forward a moment after it is asked to, and a new entry in between takes it away.
+    const forward = window.history.forward.bind(window.history);
+    vi.spyOn(window.history, "forward").mockImplementationOnce(() => {
+      document.body.append(document.createElement("i"));
+      setTimeout(forward, 20);
+    });
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(window.history).toHaveLength(entries);
+  });
+
+  it("still leads back from the next page where that page came before the browser was back", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    const { user, router } = await renderApp(projectPath("keys"));
+    await user.click(await screen.findByRole("button", { name: "More actions" }));
+    await screen.findByRole("menu");
+    await waitFor(() => expect((window.history.state as { held?: boolean } | null)?.held).toBe(true));
+
+    const forward = vi.spyOn(window.history, "forward").mockImplementationOnce(() => {});
+    act(() => window.history.back());
+    await waitFor(() => expect(forward).toHaveBeenCalled());
+    await act(() => router.navigate({ href: projectPath("limits") }));
+    expect(router.state.location.pathname).toBe(projectPath("limits"));
+    act(() => window.history.back());
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("keys")));
+  });
 });

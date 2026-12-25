@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { SettingsRow, Switch } from "@logicplanes/kaeso-ui";
+import { SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { orgResponseCacheQuery } from "~/api/queries/orgs";
 import { useApiMutation } from "~/auth/mutation";
@@ -7,6 +7,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function OrgResponseCacheRow({ org }: { org: string }) {
   const needs = useNeedsRight(org);
@@ -14,6 +15,7 @@ export function OrgResponseCacheRow({ org }: { org: string }) {
   const policy = useQuery(orgResponseCacheQuery(org));
   const save = useApiMutation({
     mutationFn: async (allowed: boolean) => data(await api.PATCH("/platform/v1/orgs/{org}/response-cache", { params: { path: { org } }, body: { allowed } })),
+    answers: orgResponseCacheQuery(org),
     invalidates: [
       ["orgs", org, "response-cache"],
       ["orgs", org, "projects"],
@@ -37,13 +39,12 @@ export function OrgResponseCacheRow({ org }: { org: string }) {
             : t("org.responseCache.forbiddenHint", "No project can use it, and stored replies are cleared.")
       }
       control={
-        <Switch
+        <SavedSwitch
           aria-label={t("org.responseCache.title", "Response cache")}
           checked={!!p?.allowed && !unavailable}
           disabled={!p || !!reason}
           {...(reason ? { disabledReason: reason } : {})}
-          loading={save.isPending}
-          onCheckedChange={(on) => save.mutate(on)}
+          save={(on) => save.mutateAsync(on)}
         />
       }
     />

@@ -8,7 +8,7 @@ use kaeso_core::id::{CatalogueModelId, OrgId, ProjectId};
 use kaeso_core::kpmr::{self, Lifecycle};
 use kaeso_mail::notices::{Fact, ModelChange};
 use kaeso_store::StoreError;
-use kaeso_store::pg::catalogue::{self, AliasRow, EntryRow, NewEntry};
+use kaeso_store::pg::catalogue::{self, AliasRow, EntryRow, NewEntry, ProjectAliases};
 use kaeso_store::pg::model_lifecycle::{self as store, Stage};
 use kaeso_store::pg::usage::{self, Filter, GroupBy, Model as UsageModel};
 use rust_decimal::Decimal;
@@ -57,7 +57,8 @@ pub struct Replacement {
     pub output_price: (Option<Decimal>, Option<Decimal>),
 }
 
-/// An alias whose route calls the model, with the paths of those steps.
+/// An alias whose route calls the model, with the paths of those steps; none when this release
+/// can't read the route.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AliasUse {
     pub alias_id: Uuid,
@@ -78,17 +79,29 @@ pub fn is_affected(model: &kpmr::Model) -> bool {
     model.is_deprecated() || model.lifecycle.is_some()
 }
 
-fn uses_of(aliases: &[AliasRow], id: Uuid) -> Vec<AliasUse> {
+fn uses_of(aliases: &ProjectAliases, id: Uuid) -> Vec<AliasUse> {
+    let model = CatalogueModelId::from_uuid(id);
+    let unreadable = aliases
+        .unreadable
+        .iter()
+        .filter(|a| a.models.contains(&model))
+        .map(|a| AliasUse {
+            alias_id: a.id,
+            name: a.name.clone(),
+            paths: Vec::new(),
+        });
     aliases
+        .readable
         .iter()
         .filter_map(|a| {
-            let paths = a.route.paths_of(CatalogueModelId::from_uuid(id));
+            let paths = a.route.paths_of(model);
             (!paths.is_empty()).then(|| AliasUse {
                 alias_id: a.id,
                 name: a.name.clone(),
                 paths,
             })
         })
+        .chain(unreadable)
         .collect()
 }
 
@@ -133,7 +146,7 @@ pub async fn affected_by_project(
     let entries = catalogue::list_of_projects(&state.pg, org, projects).await?;
     let mut out = BTreeMap::new();
     for of_project in entries.chunk_by(|a, b| a.project_id == b.project_id) {
-        let found = affected_of(state, of_project, &[])?;
+        let found = affected_of(state, of_project, &ProjectAliases::default())?;
         if let Some(first) = found.first() {
             out.insert(first.row.project_id, found);
         }
@@ -144,7 +157,7 @@ pub async fn affected_by_project(
 fn affected_of(
     state: &AppState,
     entries: &[EntryRow],
-    aliases: &[AliasRow],
+    aliases: &ProjectAliases,
 ) -> Result<Vec<Affected>, StoreError> {
     let loaded = state.kpmr.current();
     let snapshot = &loaded.snapshot;
@@ -238,16 +251,27 @@ pub struct Moved {
     pub aliases: Vec<(AliasRow, kaeso_core::catalogue::route::Step)>,
 }
 
-/// Moves every alias and route step that names the model to its replacement, adding the
-/// replacement to the catalogue first when the project doesn't have it.
-pub async fn apply(
+/// Refuses to change or remove a model an alias uses whose route this release can't read: it can't
+/// tell what the route would do without the model.
+pub fn check_readable(aliases: &ProjectAliases, model: Uuid) -> ApiResult<()> {
+    match aliases.unreadable_using(model) {
+        None => Ok(()),
+        Some(alias) => Err(ApiError::Conflict(format!(
+            "The alias `{}` uses this model, but this version of Kaeso can't read its route; update Kaeso first.",
+            alias.name
+        ))),
+    }
+}
+
+/// The project's catalogue model for the replacement, and whether it was added now.
+async fn replacement_in(
     tx: &mut sqlx::PgConnection,
     org: Uuid,
     project: Uuid,
     plan: &MovePlan,
     by: (&str, Option<Uuid>),
-) -> ApiResult<Moved> {
-    let (replacement, added) = match plan.to.entry {
+) -> ApiResult<(Uuid, bool)> {
+    Ok(match plan.to.entry {
         Some(id) => (id, false),
         None => {
             let id = CatalogueModelId::new().uuid();
@@ -275,17 +299,31 @@ pub async fn apply(
             }
             (id, true)
         }
-    };
+    })
+}
+
+/// Moves every alias and route step that names the model to its replacement, adding the
+/// replacement to the catalogue first when the project doesn't have it.
+pub async fn apply(
+    tx: &mut sqlx::PgConnection,
+    org: Uuid,
+    project: Uuid,
+    plan: &MovePlan,
+    by: (&str, Option<Uuid>),
+) -> ApiResult<Moved> {
+    let stored = catalogue::list_aliases(&mut *tx, project).await?;
+    check_readable(&stored, plan.from.row.id)?;
+    let (replacement, added) = replacement_in(tx, org, project, plan, by).await?;
     let from = CatalogueModelId::from_uuid(plan.from.row.id);
     let to = CatalogueModelId::from_uuid(replacement);
     let mut aliases = Vec::new();
-    for alias in catalogue::list_aliases(&mut *tx, project).await? {
+    for alias in stored.readable {
         if !alias.route.uses(from) {
             continue;
         }
         let mut route = alias.route.clone();
         route.replace(from, to);
-        if catalogue::update_alias(&mut *tx, project, alias.id, None, Some(&route))
+        if catalogue::update_alias(tx, project, alias.id, None, Some(&route))
             .await?
             .is_none()
         {
@@ -551,8 +589,9 @@ async fn one(
     if !s.move_on_shutdown && !s.serve_replacement {
         return Ok(());
     }
+    let mut claimed = state.pg.begin().await?;
     if !store::claim(
-        &state.pg,
+        &mut *claimed,
         project,
         provider,
         model,
@@ -564,6 +603,16 @@ async fn one(
     {
         return Ok(());
     }
+    if s.move_on_shutdown
+        && catalogue::list_aliases(&mut *claimed, project)
+            .await?
+            .unreadable_using(row.id)
+            .is_some()
+    {
+        // Not claimed after all, so the release that can read the route moves it.
+        return Ok(());
+    }
+    claimed.commit().await?;
     let Ok(plan) = find(state, project, row.id).await.and_then(plan) else {
         return Ok(());
     };
@@ -571,12 +620,12 @@ async fn one(
     let moved = if s.move_on_shutdown {
         apply(&mut tx, row.org_id, project, &plan, ("system", None)).await?
     } else if plan.to.entry.is_none() {
-        let mut only_add = plan.clone();
-        only_add.from.uses.clear();
-        let added = apply(&mut tx, row.org_id, project, &only_add, ("system", None)).await?;
+        let (replacement, added) =
+            replacement_in(&mut tx, row.org_id, project, &plan, ("system", None)).await?;
         Moved {
+            replacement,
+            added,
             aliases: Vec::new(),
-            ..added
         }
     } else {
         tx.commit().await?;

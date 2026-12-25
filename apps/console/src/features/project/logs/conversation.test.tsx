@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import Conversation from "./conversation";
 
 describe("Conversation", () => {
@@ -131,6 +131,8 @@ describe("Conversation", () => {
     );
     const assistant = screen.getByRole("region", { name: "Assistant" });
     expect(assistant).toHaveTextContent("Called lookup_order");
+    // The row's gap stands beside the sentence, not between its words.
+    expect(within(assistant).getByText("lookup_order").parentElement?.textContent).toBe("Called lookup_order");
     expect(assistant).toHaveTextContent("call_9");
     expect(assistant).toHaveTextContent("Called ping");
     expect(assistant).toHaveTextContent("The model refused.");

@@ -63,3 +63,16 @@
     display: none;
   }
 }
+
+/* The shape of a page a press opens (page-pending.tsx). Beside the sidebar it comes after a longer wait (router.tsx), so its bars come
+   with the name; in a small window the name comes first, and the bars a moment later. */
+@media (width >= 64rem) {
+  [data-bars-at-once] {
+    --k-skeleton-delay: 0ms;
+  }
+
+  /* On the way to another project the name comes after 100 ms (shown-place.tsx), and the bars when they come on any other way. */
+  [data-bars-later] {
+    --k-skeleton-delay: 350ms;
+  }
+}

@@ -29,4 +29,5 @@ pub mod secret;
 pub mod servers;
 pub mod sources;
 pub mod spikes;
+pub mod stored;
 pub mod text;

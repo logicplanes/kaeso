@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { SettingsRow, Switch } from "@logicplanes/kaeso-ui";
+import { SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { orgStoredResponsesQuery } from "~/api/queries/orgs";
 import { useApiMutation } from "~/auth/mutation";
@@ -7,6 +7,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function OrgStoredResponsesRow({ org }: { org: string }) {
   const needs = useNeedsRight(org);
@@ -14,6 +15,7 @@ export function OrgStoredResponsesRow({ org }: { org: string }) {
   const policy = useQuery(orgStoredResponsesQuery(org));
   const save = useApiMutation({
     mutationFn: async (allowed: boolean) => data(await api.PATCH("/platform/v1/orgs/{org}/stored-responses", { params: { path: { org } }, body: { allowed } })),
+    answers: orgStoredResponsesQuery(org),
     invalidates: [
       ["orgs", org, "stored-responses"],
       ["orgs", org, "projects"],
@@ -34,13 +36,12 @@ export function OrgStoredResponsesRow({ org }: { org: string }) {
           : t("org.storedResponses.forbiddenHint", "Apps must send each conversation whole.")
       }
       control={
-        <Switch
+        <SavedSwitch
           aria-label={t("org.storedResponses.title", "Stored responses")}
           checked={!!p?.allowed}
           disabled={!p || !!reason}
           {...(reason ? { disabledReason: reason } : {})}
-          loading={save.isPending}
-          onCheckedChange={(on) => save.mutate(on)}
+          save={(on) => save.mutateAsync(on)}
         />
       }
     />
