@@ -34,7 +34,7 @@ docker compose exec gateway kaeso-instance healthcheck --ready
 
 | 数据存储 | 不可用期间 | 恢复之后 |
 | --- | --- | --- |
-| PostgreSQL | 模型请求使用网关刚读取的密钥和限额，最多继续 30 秒。之后请求最多等待 PostgreSQL 10 秒，然后返回 503。控制台和 Platform API 返回 503 | 等待中的请求继续执行。期间统计的用量会写入，每个请求只计一次 |
+| PostgreSQL | 模型请求使用网关刚读取的密钥和限额，最多继续 30 秒。之后请求最多等待 PostgreSQL 10 秒，然后返回 503。控制台和 Platform API 返回 503 | 等待中的请求继续执行。期间统计的用量会写入并计入相应的预算，每个请求只计一次 |
 | Valkey | 受硬性预算约束的请求返回 503，Anthropic 格式为 529。其他请求照常通过，但不检查速率限制 | 预算计数器根据 PostgreSQL 重建，即使 Valkey 恢复时为空。速率窗口重新开始 |
 | ClickHouse | 请求照常进行。控制台不显示请求日志 | 在内存中等待的日志行会写入，每个请求只写一次。超出 [`KAESO_LOGS_BUFFER_SIZE`](configuration.md#请求日志) 时，最旧的行会丢失 |
 

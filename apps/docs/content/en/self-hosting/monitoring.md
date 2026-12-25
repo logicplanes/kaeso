@@ -34,7 +34,7 @@ The gateway starts, runs on and recovers without a restart, whichever store is m
 
 | Store | Meanwhile | Once it is back |
 | --- | --- | --- |
-| PostgreSQL | Model requests go on for up to 30 seconds with the keys and limits the gateway has just read. After that they wait up to 10 seconds for PostgreSQL, then get 503. The console and the Platform API answer 503 | Waiting requests go on. Usage counted meanwhile is written, each request once |
+| PostgreSQL | Model requests go on for up to 30 seconds with the keys and limits the gateway has just read. After that they wait up to 10 seconds for PostgreSQL, then get 503. The console and the Platform API answer 503 | Waiting requests go on. Usage counted meanwhile is written and counts in its budgets, each request once |
 | Valkey | Requests under a hard budget get 503, 529 in the Anthropic format. All others pass, without rate limits | Budget counters are rebuilt from PostgreSQL, also when Valkey comes back empty. Rate windows start over |
 | ClickHouse | Requests go on as usual. The console shows no request logs | Rows that waited in memory are written, each request once. Beyond [`KAESO_LOGS_BUFFER_SIZE`](configuration.md#request-logs), the oldest are lost |
 

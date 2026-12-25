@@ -661,8 +661,8 @@ async fn a_rolling_budget_says_when_a_request_that_fits_it_can_try_again() {
         &env.app.state,
         &caller(ids.0, ids.1, ids.2),
         kaeso_core::limits::Target::new(uuid::Uuid::nil(), "", ""),
-        &first.to_string(),
-        at,
+        None,
+        (&first.to_string(), at),
         kaeso_server::services::limits::Charge {
             tokens: 60,
             input: 60,
