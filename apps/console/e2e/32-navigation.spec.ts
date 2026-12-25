@@ -139,8 +139,7 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
       async () => {
         await page.keyboard.press("[");
         await nav(page).getByRole("link", { name: "Organization settings" }).hover();
-        await expect(page.locator("[data-panel-over]")).toBeVisible();
-        await link(`/settings/orgs/${org}/members`).click();
+        await page.locator(`[data-panel-over] a[href="/settings/orgs/${org}/members"]`).click();
       },
       heading(page, "Members"),
     ],

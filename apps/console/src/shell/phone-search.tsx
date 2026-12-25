@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from "react";
-import { PhoneNav, icons, type CommandGroup, type CommandItem } from "@logicplanes/kaeso-ui";
+import { PhoneNav, type CommandGroup, type CommandItem } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 import { usePaletteGroups } from "./palette-ui";
 
@@ -26,7 +26,7 @@ const has = (item: CommandItem, words: string[]) => {
 // stands there is found by name, too.
 function matching(groups: CommandGroup[], words: string[], onPlaces: () => void): (CommandGroup & { stays?: boolean })[] {
   return groups.flatMap((g) => {
-    const inner = g.items.flatMap((i) => (i.id === "switch:org" ? (i.children ?? []) : []));
+    const inner = g.items.flatMap((i) => i.children?.filter(() => i.id === "switch:org") ?? []);
     return [
       { ...g, items: g.items.filter((i) => i.onSelect && has(i, words)) },
       { label: g.label, stays: true, items: g.items.filter((i) => i.children && has(i, words)).map((i) => ({ ...i, onSelect: onPlaces })) },
@@ -62,9 +62,9 @@ export function PhoneSearch({ query, onFirst, onSaid, onPlaces }: PhoneSearchPro
   return (
     <>
       {found.map((g, i) => (
-        <PhoneNav.Group key={`${g.label ?? ""}:${i}`} label={g.label}>
+        <PhoneNav.Group key={`${String(g.label)}:${i}`} label={g.label}>
           {g.items.map((item) => (
-            <PhoneNav.Item key={item.id} icon={item.icon ?? icons.search} hint={item.hint} stays={!!g.stays} onClick={item.onSelect}>
+            <PhoneNav.Item key={item.id} icon={item.icon} hint={item.hint} stays={!!g.stays} onClick={item.onSelect}>
               {item.label}
             </PhoneNav.Item>
           ))}

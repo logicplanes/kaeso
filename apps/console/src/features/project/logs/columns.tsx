@@ -500,12 +500,12 @@ function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessa
         </Badge>
       )}
       {row.source === "observed" && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @cell-md:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
+        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
           {t("logs.source.observed", "Observed")}
         </Tag>
       )}
       {(row.source === "playground" || row.source === "eval" || row.source === "route") && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @cell-md:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
+        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
           {sourceLabel(row.source)}
         </Tag>
       )}

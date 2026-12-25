@@ -42,4 +42,17 @@ describe("the command palette before it has loaded", () => {
     await user.keyboard("ys");
     expect(input).toHaveValue("keys");
   });
+
+  it("has each letter in the field before the next one, which may land there already", async () => {
+    signedIn();
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    await screen.findByRole("navigation", { name: "Console" });
+    await user.keyboard("{Meta>}k{/Meta}");
+    const input = await screen.findByPlaceholderText<HTMLInputElement>(PLACEHOLDER);
+    // Both keys in one go, as fast typing sends them: React has no turn between them.
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", cancelable: true }));
+    expect(input).toHaveValue("k");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", cancelable: true }));
+    expect(input).toHaveValue("");
+  });
 });
