@@ -325,9 +325,13 @@ for (const locale of ["en-US", "de-DE", "zh-CN"] as const) {
     const bar = phone.locator("[data-page-bar]");
     const text = bar.getByText(LONG_NAME, { exact: true });
     await expect(text).toHaveCSS("text-overflow", "ellipsis");
-    expect(await text.evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth)).toBe(
-      true,
-    );
+    // Both in one look, and again until the bar is laid out: WebKit answers for the style before that, with a width of 0.
+    const cut = () =>
+      text.evaluate((el) => {
+        const { clientWidth, scrollWidth } = el as unknown as { clientWidth: number; scrollWidth: number };
+        return clientWidth > 0 && scrollWidth > clientWidth;
+      });
+    await expect.poll(cut, "the name is longer than its place").toBe(true);
     expect((await boxOf(bar)).height).toBe(48);
     expect(await phone.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
     await phone.context().close();
