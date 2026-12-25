@@ -69,7 +69,7 @@ Wählen Sie einen Schlüssel, um sein Sheet zu öffnen. Es zeigt, wem der Schlü
 Beim Rotieren ersetzt ein neuer Schlüssel mit demselben Namen, Inhaber, Zugriff, denselben Modellen und Limits den alten. Der alte Schlüssel funktioniert noch eine Schonfrist lang, die Sie wählen, damit Sie Ihre Apps ohne fehlgeschlagene Anfragen umstellen können. Rotieren Sie Schlüssel regelmäßig, oder sofort, wenn einer offengelegt sein könnte.
 
 1. Wählen Sie im Menü im Sheet des Schlüssels **Rotieren**.
-2. **Der alte Schlüssel endet**: Wählen Sie **Sofort**, **Nach 1 Stunde**, **Nach 24 Stunden** oder **Nach 7 Tagen**.
+2. **Der alte Schlüssel gilt nicht mehr**: Wählen Sie **Sofort**, **Nach 1 Stunde**, **Nach 24 Stunden** oder **Nach 7 Tagen**.
 3. **Der neue Schlüssel läuft ab**: Die Optionen sind dieselben wie beim Erstellen eines Schlüssels.
 
 **Schlüssel rotiert** zeigt dann den neuen Schlüssel einmal an, wie **Schlüssel erstellt**. Bis zum Ende der Schonfrist funktionieren beide Schlüssel, dann läuft der alte ab. Würde der alte Schlüssel früher ablaufen, behält er seinen eigenen Ablauf, und Kaeso schickt für ihn keine Ablauf-E-Mails.

@@ -12,6 +12,7 @@ import {
   SecretReveal,
   StepDialog,
   type StepDialogResult,
+  Text,
 } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
@@ -251,18 +252,16 @@ function AddGuardrailDialog({ org, onClose }: { org: string; onClose: () => void
                   id: "where",
                   title: t("org.guardrails.where", "Where does Kaeso ask?"),
                   description: t("org.guardrails.whereHint", "Kaeso posts each request there and signs it like a webhook."),
-                  blockedReason: where,
-                  content: <WhereFields draft={draft} set={set} error={create.error} />,
-                },
-                {
-                  id: "how",
-                  title: t("org.guardrails.how", "What does it check?"),
-                  description: t(
-                    "org.guardrails.howHint",
-                    "Every request with text; realtime sessions, transcriptions and media inside requests pass unchecked.",
+                  blockedReason: where ?? how,
+                  content: (
+                    <div className="flex flex-col gap-24">
+                      <WhereFields draft={draft} set={set} error={create.error} />
+                      <HowFields draft={draft} set={set} error={create.error} />
+                      <Text variant="small" tone="secondary">
+                        {t("org.guardrails.howHint", "Every request with text; realtime sessions, transcriptions and media inside requests pass unchecked.")}
+                      </Text>
+                    </div>
                   ),
-                  blockedReason: how,
-                  content: <HowFields draft={draft} set={set} error={create.error} />,
                 },
               ]),
         ]}

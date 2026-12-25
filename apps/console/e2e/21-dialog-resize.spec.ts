@@ -210,29 +210,21 @@ for (const viewport of [
       // A phone is a finger, too: a window this narrow with a mouse has its dialogs where every window has them.
       test.use({ colorScheme, hasTouch: viewport.name === "phone" });
 
-      test("adding a guardrail: each step at its own height, there and back, with the dialog's top edge (on a phone its foot) held throughout", async ({
-        page,
-      }) => {
+      test("deleting logs: each step at its own height, there and back, with the dialog's top edge (on a phone its foot) held throughout", async ({ page }) => {
         await signInAsOwner(page);
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         const org = /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
-        await page.goto(`/settings/orgs/${org}/guardrails`);
-        await page
-          .getByRole("main")
-          .getByRole("button", { name: /^Add guardrail$/ })
-          .first()
-          .click();
-        const dialog = page.getByRole("dialog", { name: "Add guardrail" });
-        await expect(dialog.getByRole("heading", { name: "How does it check?" })).toBeVisible();
+        await page.goto(`/settings/orgs/${org}/logging?tab=deletions`);
+        await page.getByRole("button", { name: "Delete logs" }).click();
+        const dialog = page.getByRole("dialog", { name: "Delete request logs" });
+        await dialog.getByRole("button", { description: /^Period$/ }).click();
+        await page.getByRole("option", { name: "Last 7 days" }).click();
         const heights = [(await anchoredAtNaturalSize(page, dialog)).height];
-        for (const heading of ["Where does Kaeso ask?", "What does it check?"]) {
+        for (const heading of ["From which projects?", "Type delete to confirm"]) {
           const motion = await record(page, () => footerButton(dialog, "Continue").click());
           await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
           if (moved(motion)) expectAnchoredAndSmooth(motion, await heldTop(page));
           heights.push((await anchoredAtNaturalSize(page, dialog)).height);
-          if (heights.length > 2) break;
-          await dialog.getByLabel("Name").fill("PII check");
-          await dialog.getByLabel("Address").fill("https://guardrail.example.com/check");
         }
         const back = await record(page, () => footerButton(dialog, "Back").click());
         const top = await heldTop(page);

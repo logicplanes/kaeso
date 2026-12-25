@@ -337,7 +337,7 @@ function CreateOrgDialog({ onClose }: { onClose: () => void }) {
         <Combobox
           label={t("instance.owner", "Owner")}
           optional
-          description={t("instance.createOrgHint", "You, if you leave it empty; with someone else you stay outside it.")}
+          description={t("instance.createOrgHint", "Leave it empty to own it yourself; with someone else you aren't a member.")}
           placeholder={t("instance.searchUsers", "Search users")}
           options={options}
           loading={users.isFetching}

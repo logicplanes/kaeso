@@ -235,7 +235,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
         open={revoking}
         onOpenChange={setRevoking}
         tone="danger"
-        title={t("account.revokeAgentConfirm", "Revoke agent?")}
+        title={t("account.revokeAgentConfirm", "Revoke access?")}
         description={tRich("account.revokeAgentConfirmHint", "{name} is signed out at once and can't act for you until you connect it again.", {
           name: <Named>{agent.name}</Named>,
         })}

@@ -113,8 +113,8 @@ export function OrgAgents({ org }: { org: string }) {
         open={closing.length > 0}
         onOpenChange={(o) => !o && setClosing([])}
         tone="danger"
-        title={t("org.agents.closeConfirm", "Close to this agent?")}
-        description={tRich("org.agents.closeConfirmHint", "{agent} stops acting here at once; its member can open the organization to it again.", {
+        title={t("org.agents.closeConfirm", "Close the organization to this agent?")}
+        description={tRich("org.agents.closeConfirmHint", "{agent} stops acting here at once; the member who connected it can open the organization again.", {
           agent: <Named>{closing.map((a) => a.name).join("")}</Named>,
         })}
         confirmLabel={t("org.agents.close", "Close access")}

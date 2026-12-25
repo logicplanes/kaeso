@@ -233,7 +233,7 @@
   "account.connectedAgents": "Verbundene Agenten",
   "account.noAgents": "Noch keine; Agenten sind die Kaeso CLI und MCP-Clients, die mit Ihren vergebenen Rechten für Sie handeln.",
   "account.revokeAgent": "Widerrufen",
-  "account.revokeAgentConfirm": "Agent widerrufen?",
+  "account.revokeAgentConfirm": "Zugriff widerrufen?",
   "account.revokeAgentConfirmHint": "{name} wird sofort abgemeldet und kann erst wieder für Sie handeln, wenn Sie ihn neu verbinden.",
   "account.saveAgentRights": "Rechte speichern",
   "account.connections.notConnected": "Nicht verbunden",

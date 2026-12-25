@@ -280,7 +280,7 @@
   "account.regenerateConfirm": "Regenerate recovery codes?",
   "account.regenerateConfirmHint": "Your current recovery codes stop working; you get ten new ones to store.",
   "account.revokeAgent": "Revoke",
-  "account.revokeAgentConfirm": "Revoke agent?",
+  "account.revokeAgentConfirm": "Revoke access?",
   "account.revokeAgentConfirmHint": "{name} is signed out at once and can't act for you until you connect it again.",
   "account.revokeAgentHint": "It's signed out at once and can't act for you any more.",
   "account.revokeAgentTitle": "Revoke agent",

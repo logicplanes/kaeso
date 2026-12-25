@@ -205,7 +205,7 @@ describe("the agents tab", () => {
     on("DELETE", "me/agents/:agent", noContent);
     const { user } = await renderApp(`/settings/account/agents/${AGENT}`);
     await user.click(await screen.findByRole("button", { name: "Revoke" }));
-    expect(await screen.findByText("Revoke agent?")).toBeInTheDocument();
+    expect(await screen.findByText("Revoke access?")).toBeInTheDocument();
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(requests("DELETE", "me/agents/:agent")).toHaveLength(1));
     await waitFor(() => expect(window.location.pathname).toBe("/settings/account/agents"));

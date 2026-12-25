@@ -393,7 +393,7 @@
   "logs.feedback.score": "Bewertung",
   "logs.feedback.number": "Zahl",
   "logs.feedback.numberLabel": "Bewertung von 0 bis 1",
-  "logs.feedback.nameHint": "Worum es bei der Bewertung geht, etwa Ton.",
+  "logs.feedback.nameHint": "Worum es bei der Bewertung geht, etwa Tonfall.",
   "logs.feedback.comment": "Kommentar",
   "logs.running.starting": "Startet",
   "logs.running.waiting": "Wartet auf den Anbieter",

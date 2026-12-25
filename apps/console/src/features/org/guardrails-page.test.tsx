@@ -105,7 +105,6 @@ describe("guardrails", () => {
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await retype(user, within(dialog).getByLabelText("Name"), "PII check");
     await fill(user, within(dialog).getByLabelText("Address"), "https://guardrail.example.com/check");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("checkbox", { name: /Replies/ }));
     await user.click(within(dialog).getByRole("radio", { name: /Hold and check/ }));
     await retype(user, within(dialog).getByLabelText("Timeout"), "50");
@@ -139,11 +138,10 @@ describe("guardrails", () => {
     await user.click(screen.getAllByRole("button", { name: "Add guardrail" })[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog", { name: "Add guardrail" });
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Give the guardrail a name");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add guardrail" }), "Give the guardrail a name");
     await retype(user, within(dialog).getByLabelText("Name"), "PII check");
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Enter its address");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add guardrail" }), "Enter its address");
     await fill(user, within(dialog).getByLabelText("Address"), "https://guardrail.example.com/check");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("checkbox", { name: /Requests/ }));
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add guardrail" }), "Choose what it checks");
     await user.keyboard("{Escape}");

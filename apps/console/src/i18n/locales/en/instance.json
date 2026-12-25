@@ -82,7 +82,7 @@
   "instance.contentMaxLabel": "Maximum content retention",
   "instance.copyOrgId": "Copy organization id",
   "instance.createOrg": "Create organization",
-  "instance.createOrgHint": "You, if you leave it empty; with someone else you stay outside it.",
+  "instance.createOrgHint": "Leave it empty to own it yourself; with someone else you aren't a member.",
   "instance.dataInUse": "Data in use",
   "instance.daysUnit": "days",
   "instance.deactivate": "Deactivate",

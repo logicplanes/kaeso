@@ -286,6 +286,7 @@ export function AddItemDialog({
       <div className="flex flex-col gap-24">
         <Textarea
           label={t("project.datasets.system", "System message")}
+          optional
           placeholder={t("project.datasets.systemPlaceholder", "Left out when an eval fills in a prompt")}
           value={system}
           onChange={(e) => setSystem(e.target.value)}
@@ -301,6 +302,7 @@ export function AddItemDialog({
         />
         <Textarea
           label={t("project.datasets.variables", "Prompt variables")}
+          optional
           description={t("project.datasets.variablesHint", "Values for the variables of a library prompt an eval fills in.")}
           placeholder={VARIABLES_EXAMPLE}
           value={variables}
