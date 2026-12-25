@@ -274,6 +274,7 @@
   "logs.inspector.costMeasured": "Aus der Länge des Audios, die Kaeso aus der Datei gelesen hat",
   "logs.inspector.costUnasked": "Kaeso konnte den Anbieter nicht fragen, wie der Auftrag endete",
   "logs.inspector.costUnknown": "Kein Preis für das, was sie erzeugt hat",
+  "logs.media.audioLength": "{duration} Audio",
   "logs.media.hint": "{label}: {units}",
   "logs.media.images": "{count, plural, one {# Bild} other {# Bilder}}",
   "logs.media.imagesSent": "{count, plural, one {# Bild} other {# Bilder}} gesendet",

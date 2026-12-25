@@ -272,9 +272,8 @@ describe("AppSidebar's rail and panel", () => {
       await hide();
       const settings = area("Settings");
       settings.addEventListener("click", (e) => e.preventDefault());
-      const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
-      Object.defineProperty(tap, "pointerType", { value: "touch" });
-      fireEvent(settings, tap);
+      fireEvent.pointerDown(settings, { pointerType: "touch" });
+      fireEvent.click(settings, { detail: 1 });
       expect(over()).toBe(true);
       leave("touch");
       wait(300);

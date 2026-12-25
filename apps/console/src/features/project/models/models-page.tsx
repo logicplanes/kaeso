@@ -95,6 +95,9 @@ function sorted(list: CatalogueModelView[], sort: ModelsSort): CatalogueModelVie
   return [...list].sort(by);
 }
 
+/** The name a model has beside its id; one without shows its id, in the ids' typeface. */
+const ownName = ({ model_id: id, effective: { display_name: name } }: CatalogueModelView) => (name && name !== id ? name : undefined);
+
 /** A model as the usage groups name it. */
 const usageKey = (m: CatalogueModelView) => `${m.provider}/${m.model_id}`;
 
@@ -178,19 +181,17 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
       items: items.map((m) => ({
         id: m.id,
         textValue: m.model_id,
-        title: phone ? (
-          (m.effective.display_name ?? m.model_id)
-        ) : (
+        title: (phone && ownName(m)) || (
           <ModelLabel
             provider={m.provider}
             providerName={catalog.name(m.provider)}
             model={m.model_id}
             mark={false}
             capabilities={capabilities(m.effective)}
-            {...(m.effective.display_name && m.effective.display_name !== m.model_id ? { name: m.effective.display_name } : {})}
+            name={ownName(m)}
           />
         ),
-        ...(phone && m.effective.display_name && m.effective.display_name !== m.model_id
+        ...(phone && ownName(m)
           ? {
               subtitle: (
                 <Text mono variant="caption" tone="secondary" truncate>
@@ -211,8 +212,12 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
         ),
         date: phone ? (
           <PhoneFact m={m} prices={prices} shutdown={retiringById.get(m.id)} sort={sort} />
-        ) : dated && m.effective.release_date ? (
-          monthLabel(m.effective.release_date)
+        ) : dated ? (
+          m.effective.release_date ? (
+            monthLabel(m.effective.release_date)
+          ) : (
+            "—"
+          )
         ) : undefined,
       })),
     };

@@ -78,11 +78,11 @@ async function open(size: Screen, onPress?: () => void) {
   return resize;
 }
 
-/** A finger's press: where it lands, then the click the browser makes of it. */
-function tap(el: Element) {
+/** A finger's press: where it lands, then the click the browser makes of it, which names its pointer in its own way. */
+function tap(el: Element, pointerType: string | undefined = "touch") {
   fireEvent.pointerDown(el, { pointerType: "touch" });
   const click = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
-  Object.defineProperty(click, "pointerType", { value: "touch" });
+  if (pointerType) Object.defineProperty(click, "pointerType", { value: pointerType });
   fireEvent(el, click);
 }
 
@@ -235,6 +235,48 @@ describe("the panel of a small window", () => {
     tap(area("Settings"));
     expect(followed).toBe(true);
     expect(went).toHaveBeenCalledOnce();
+    expect(panel()).toBe("hidden");
+  });
+
+  it.each([
+    ["a finger's, as Chromium does", "touch"],
+    ["a mouse's, as WebKit does", "mouse"],
+    ["nobody's, as a plain mouse event does", undefined],
+  ])("opens an area with a finger's first press where the browser calls its click %s", async (_name, pointerType) => {
+    await open({ width: 820, height: 1180, touch: true });
+    let left = false;
+    document.addEventListener("click", (e) => (left = !e.defaultPrevented), { once: true });
+    tap(area("Settings"), pointerType);
+    expect(panel()).toBe("over");
+    expect(left).toBe(false);
+  });
+
+  it("takes no key, script or mouse for a finger that pressed before", async () => {
+    await open({ width: 820, height: 1180, touch: true });
+    const settings = area("Settings");
+    const follows = () => {
+      let followed = false;
+      document.addEventListener("click", (e) => ((followed = !e.defaultPrevented), e.preventDefault()), { once: true });
+      return () => followed;
+    };
+    // After a tap that opened the panel and was put away again.
+    tap(settings);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    let followed = follows();
+    fireEvent.click(settings, { detail: 0 });
+    expect(followed()).toBe(true);
+    expect(panel()).toBe("hidden");
+    // After a press that became no click, as when it scrolls the rail.
+    fireEvent.pointerDown(settings, { pointerType: "touch" });
+    followed = follows();
+    fireEvent.click(settings, { detail: 0 });
+    expect(followed()).toBe(true);
+    // A mouse beside the touch screen.
+    fireEvent.pointerDown(settings, { pointerType: "touch" });
+    fireEvent.pointerDown(settings, { pointerType: "mouse" });
+    followed = follows();
+    fireEvent.click(settings, { detail: 1 });
+    expect(followed()).toBe(true);
     expect(panel()).toBe("hidden");
   });
 

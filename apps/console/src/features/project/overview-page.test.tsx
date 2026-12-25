@@ -529,6 +529,7 @@ describe("the project overview", () => {
     await user.click(await screen.findByRole("menuitemradio", { name: "Last 30 days" }));
     expect(await screen.findByRole("button", { name: "30d, Days shown" })).toBeInTheDocument();
     expect(router.state.location.searchStr).toContain("30");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   });
 
   it("on a phone, writes figures in the millions short instead of cutting them", async () => {

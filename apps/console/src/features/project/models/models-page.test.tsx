@@ -83,7 +83,7 @@ describe("ModelsPage", () => {
       "Claude Sonnet 4.5claude-sonnet-4-5Overridden 1fast+2200K$3 / $15Sep 2025",
       "OpenAI2",
       "GPT-5gpt-5——Aug 2025",
-      "text-embedding-3Custom—$0.13",
+      "text-embedding-3Custom—$0.13—",
     ]);
     expect(screen.getByRole("tab", { name: /Catalogue/ })).toHaveTextContent("4");
     expect(await screen.findByRole("tab", { name: /Aliases/ })).toHaveTextContent("1");
@@ -109,7 +109,7 @@ describe("ModelsPage", () => {
     await renderApp(projectPath("models"));
 
     await screen.findByText("claude-opus-4-1");
-    expect(cells()).toEqual(["Anthropic2", "claude-opus-4-1200K$3 / $15", "claude-sonnet-4-5200K— / $5"]);
+    expect(cells()).toEqual(["Anthropic2", "claude-opus-4-1200K$3 / $15—", "claude-sonnet-4-5200K— / $5—"]);
   });
 
   it("explains each price with its cache prices", async () => {
@@ -398,6 +398,23 @@ describe("ModelsPage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows a model without a name of its own in the ids' typeface, on a phone and in its sheet too", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    const nameless = catalogueModel({ id: "cm_tts", model_id: "tts-1", effective: { ...catalogueModel().effective, display_name: null } });
+    modelsApi({ models: [catalogueModel(), nameless] });
+    on("GET", "orgs/:org/projects/:project/models/:model", nameless);
+    const { user } = await renderApp(projectPath("models"));
+
+    const id = await screen.findByText("tts-1");
+    expect(id).toHaveClass("mono");
+    expect(screen.getByText("Claude Sonnet 4.5")).not.toHaveClass("mono");
+    await user.click(id);
+    const heading = within(await screen.findByRole("dialog")).findByRole("heading", { name: "tts-1" });
+    expect((await heading).querySelector(".mono")).toHaveTextContent("tts-1");
+  });
+
   it("keeps the release column for a model without a release date, so the rows line up", async () => {
     signedIn();
     projectData();
@@ -412,7 +429,7 @@ describe("ModelsPage", () => {
     const undated = await screen.findByRole("gridcell", { name: /tts-1/ });
     const dated = screen.getByRole("gridcell", { name: /claude-sonnet-4-5/ });
     expect(undated.lastElementChild?.className).toBe(dated.lastElementChild?.className);
-    expect(undated.lastElementChild).toHaveTextContent(/^$/);
+    expect(undated.lastElementChild).toHaveTextContent(/^—$/);
     expect(dated.lastElementChild).toHaveTextContent("Sep 2025");
   });
 
