@@ -21,7 +21,6 @@ import {
   SourceBadge,
   Status,
   StepDialog,
-  Switch,
   Text,
   icons,
 } from "@logicplanes/kaeso-ui";
@@ -48,6 +47,7 @@ import { toast } from "~/shell/toast";
 import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
 import { KEY_PLACEHOLDER, setupSnippets, sourceKeyQuestion } from "./setup";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const sourcesKey = (org: string, project: string) => ["orgs", org, "projects", project, "sources"];
 
@@ -79,6 +79,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
           body,
         }),
       ),
+    answers: sourceQuery(org, project, sourceId),
     invalidates: [sourcesKey(org, project)],
     onSuccess: (s, body) => {
       if (body.name) setName(null);
@@ -286,13 +287,12 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
               title={t("project.sources.matchMembers", "Match members by email")}
               description={t("project.sources.matchMembersRow", "An event with a member's email counts for them.")}
               control={
-                <Switch
+                <SavedSwitch
                   aria-label={t("project.sources.matchMembers", "Match members by email")}
                   checked={s.match_members}
                   disabled={!!readOnly}
                   {...(readOnly ? { disabledReason: readOnly } : {})}
-                  loading={update.isPending && update.variables?.match_members !== undefined}
-                  onCheckedChange={(v) => update.mutate({ match_members: v })}
+                  save={(v) => update.mutateAsync({ match_members: v })}
                 />
               }
             />
@@ -300,13 +300,12 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
               title={t("project.sources.content", "Keep prompts and replies")}
               description={t("project.sources.contentRow", "Only where the project keeps content too.")}
               control={
-                <Switch
+                <SavedSwitch
                   aria-label={t("project.sources.content", "Keep prompts and replies")}
                   checked={s.content}
                   disabled={!!readOnly}
                   {...(readOnly ? { disabledReason: readOnly } : {})}
-                  loading={update.isPending && update.variables?.content !== undefined}
-                  onCheckedChange={(v) => update.mutate({ content: v })}
+                  save={(v) => update.mutateAsync({ content: v })}
                 />
               }
             />
@@ -314,13 +313,12 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
               title={t("project.sources.enabled", "Accept its events")}
               description={t("project.sources.enabledRow", "Off refuses what it sends until turned on again.")}
               control={
-                <Switch
+                <SavedSwitch
                   aria-label={t("project.sources.enabled", "Accept its events")}
                   checked={!s.disabled_at}
                   disabled={!!readOnly}
                   {...(readOnly ? { disabledReason: readOnly } : {})}
-                  loading={update.isPending && update.variables?.disabled !== undefined}
-                  onCheckedChange={(v) => update.mutate({ disabled: !v })}
+                  save={(v) => update.mutateAsync({ disabled: !v })}
                 />
               }
             />

@@ -6,10 +6,11 @@
 
 use crate::common;
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 
 use axum::http::{Method, StatusCode};
+use common::statements::Statements;
 use common::v1::{Answer, Capture, Env, call, chat};
 use kaeso_core::clock::Clock;
 use kaeso_core::kpmr;
@@ -76,7 +77,7 @@ async fn retire(env: &Env, model: &str, deprecated: Date, shutdown: Date, replac
 
 // Publishes the built-in catalogue with each `(model, shutdown, replacement)` of OpenAI's
 // retired or retiring on `shutdown`, the rest of the chain's models current, as a KPMR sync would.
-async fn publish(env: &Env, chain: &[(&str, Date, Option<&str>)]) {
+pub(crate) async fn publish(env: &Env, chain: &[(&str, Date, Option<&str>)]) {
     let mut doc = common::kpmr::built_in();
     for (model, shutdown, replacement) in chain {
         let m = common::kpmr::model(&mut doc, "openai", model);
@@ -924,45 +925,6 @@ async fn retiring_models_counted_together_are_counted_as_each_alone() {
     }
 }
 
-// The statements about models and their usage that sqlx sends from this thread, which is where a
-// test's requests run. Whatever else it sends, such as a session's look-up or a cache's refresh in
-// the background, comes and goes between two requests that ask the same.
-#[derive(Clone, Default)]
-struct Statements(Arc<Mutex<Vec<String>>>);
-
-impl Statements {
-    fn taken(&self) -> Vec<String> {
-        std::mem::take(&mut *self.0.lock().unwrap())
-    }
-}
-
-impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Statements {
-    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
-        // sqlx puts a statement's first words in one field and, when there is more, all of it in
-        // another.
-        #[derive(Default)]
-        struct Text(String);
-        impl tracing::field::Visit for Text {
-            fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
-                if matches!(field.name(), "summary" | "db.statement") && value.len() > self.0.len()
-                {
-                    self.0 = value.trim().to_owned();
-                }
-            }
-            fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {}
-        }
-        if event.metadata().target() != "sqlx::query" {
-            return;
-        }
-        let mut text = Text::default();
-        event.record(&mut text);
-        let about = ["usage_daily", "catalogue_models"];
-        if about.iter().any(|table| text.0.contains(table)) {
-            self.0.lock().unwrap().push(text.0);
-        }
-    }
-}
-
 // Passes everything through to ClickHouse and counts the reads of the request log.
 async fn count_log_reads(
     listener: tokio::net::TcpListener,
@@ -1014,7 +976,7 @@ async fn more_retiring_models_or_projects_take_no_more_queries() {
     let env = common::v1::env(Some(Arc::new(Capture::default())), Some(&extra)).await;
     let clickhouse = env.app.state.clickhouse.as_ref().unwrap();
     clickhouse.migrate(&env.app.state.pg).await.unwrap();
-    let statements = Statements::default();
+    let statements = Statements::about(&["usage_daily", "catalogue_models"]);
     // With a single subscriber, a test on another thread could switch sqlx's events off for
     // every thread; a second one keeps them on.
     let _second = tracing::Dispatch::new(tracing_subscriber::registry());
@@ -1301,6 +1263,98 @@ async fn the_settings_are_off_by_default_audited_and_need_the_right_to_manage_mo
     assert_eq!(entry["after"]["move_on_shutdown"], true);
     let r = settings(&env, json!({ "move_on_shutdown": true, "later": true })).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+async fn alias_to(env: &Env, name: &str, model: &str) {
+    let id = model_id(env, model).await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/aliases", base(env)),
+            json!({ "name": name, "route": { "type": "model", "model": id } }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+}
+
+async fn set_route(env: &Env, statement: &'static str) {
+    sqlx::query(statement)
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_route_only_a_newer_release_can_read_is_not_moved_until_that_release_does() {
+    let env = env().await;
+    alias_to(&env, "plain", "gpt-4o").await;
+    alias_to(&env, "newer", "gpt-4o").await;
+    set_route(
+        &env,
+        r#"UPDATE aliases SET route = jsonb_build_object('type', 'tomorrow', 'step', route) WHERE name = 'newer'"#,
+    )
+    .await;
+    let s = settings(
+        &env,
+        json!({ "move_on_shutdown": true, "serve_replacement": false }),
+    )
+    .await;
+    assert_eq!(s.status, StatusCode::OK);
+    let start = today(&env);
+    retire(&env, "gpt-4o", start, start, "gpt-4o-mini").await;
+
+    let used = deprecation_of(&env, "gpt-4o").await;
+    assert_eq!(used["aliases"].as_array().unwrap().len(), 2, "{used}");
+    let gpt = model_id(&env, "gpt-4o").await;
+    let path = format!("{}/deprecations/{gpt}/move", base(&env));
+    for method in [Method::GET, Method::POST] {
+        let r = env
+            .app
+            .call(method, &path, None, Some(&env.owner.cookie))
+            .await;
+        assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+        assert_eq!(
+            r.body["error"]["message"],
+            "The alias `newer` uses this model, but this version of Kaeso can't read its route; update Kaeso first."
+        );
+    }
+    let idle = Ran::idle("0 announced, 0 warned, 0 moved, 0 replacements added");
+    assert_eq!(run_job(&env).await, idle);
+
+    // As the newer release reads it.
+    set_route(
+        &env,
+        "UPDATE aliases SET route = route->'step' WHERE name = 'newer'",
+    )
+    .await;
+    assert_eq!(
+        run_job(&env).await,
+        Ran::worked("0 announced, 0 warned, 1 moved, 0 replacements added")
+    );
+    assert_eq!(run_job(&env).await, idle);
+}
+
+#[tokio::test]
+async fn answering_with_the_replacement_adds_it_and_leaves_the_aliases_as_they_are() {
+    let env = env().await;
+    alias_to(&env, "main", "gpt-4o").await;
+    serve_replacement(&env, true).await;
+    let start = today(&env);
+    retire(&env, "gpt-4o", start, start, "gpt-4.1").await;
+    let ran = run_job(&env).await;
+    assert!(
+        ran.summary.ends_with("0 moved, 1 replacements added"),
+        "{ran:?}"
+    );
+    let route: Value = sqlx::query_scalar("SELECT route FROM aliases WHERE name = 'main'")
+        .fetch_one(&env.app.state.pg)
+        .await
+        .unwrap();
+    assert_eq!(route["model"], model_id(&env, "gpt-4o").await);
+    let r = ask(&env, "main").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-model"), Some("gpt-4.1"));
 }
 
 #[tokio::test]

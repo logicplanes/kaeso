@@ -236,7 +236,8 @@ describe("Instance › Updates", () => {
     signedIn({ session: whoAmI() });
     on("GET", "instance/updates", updates());
     on("GET", "instance/updates/jobs", page([]));
-    on("GET", "instance/feedback", instanceFeedback({ enabled: false, offered: false }));
+    let current = instanceFeedback({ enabled: false, offered: false });
+    on("GET", "instance/feedback", () => current);
     let answer: (value: unknown) => void = () => undefined;
     on("PATCH", "instance/feedback", () => new Promise((resolve) => (answer = resolve)));
     const { user } = await renderApp("/settings/instance/updates");
@@ -245,8 +246,11 @@ describe("Instance › Updates", () => {
     const toggle = within(section).getByRole("switch", { name: "Let people send feedback" });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
-    await waitFor(() => expect(within(section).getByRole("switch", { name: "Let people send feedback" })).toBeChecked());
-    answer(instanceFeedback());
+    await waitFor(() => expect(toggle).toHaveAttribute("data-saving", "on"));
+    expect(toggle, "nobody can send any yet").not.toBeChecked();
+    current = instanceFeedback();
+    answer(current);
+    await waitFor(() => expect(toggle).toBeChecked());
     await waitFor(() => expect(requests("PATCH", "instance/feedback").map((r) => r.body)).toEqual([{ enabled: true }]));
     expect(await notifications().findByText("People can send feedback again")).toBeInTheDocument();
   });

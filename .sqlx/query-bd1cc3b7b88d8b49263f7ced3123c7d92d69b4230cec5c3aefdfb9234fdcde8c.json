@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT route FROM aliases WHERE project_id = $1 AND id = $2 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "route",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "aliases",
+            "name": "route"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bd1cc3b7b88d8b49263f7ced3123c7d92d69b4230cec5c3aefdfb9234fdcde8c"
+}

@@ -1116,7 +1116,8 @@ describe("instance updates page", () => {
     signedIn();
     on("GET", "instance/updates", updates());
     history();
-    on("GET", "instance/usage-report", usageReport({ enabled: false, sending: false, next_at: null }));
+    let current = usageReport({ enabled: false, sending: false, next_at: null });
+    on("GET", "instance/usage-report", () => current);
     let answer: (value: unknown) => void = () => undefined;
     on("PATCH", "instance/usage-report", () => new Promise((resolve) => (answer = resolve)));
     const { user } = await renderApp(PATH);
@@ -1124,8 +1125,11 @@ describe("instance updates page", () => {
     const toggle = screen.getByRole("switch", { name: "Send the usage report" });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
-    await waitFor(() => expect(screen.getByRole("switch", { name: "Send the usage report" })).toBeChecked());
-    answer(usageReport({ last_sent_at: "2026-10-15T11:00:00Z" }));
+    await waitFor(() => expect(toggle).toHaveAttribute("data-saving", "on"));
+    expect(toggle, "nothing is sent yet").not.toBeChecked();
+    current = usageReport({ last_sent_at: "2026-10-15T11:00:00Z" });
+    answer(current);
+    await waitFor(() => expect(toggle).toBeChecked());
     await waitFor(() => expect(requests("PATCH", "instance/usage-report").map((r) => r.body)).toEqual([{ enabled: true }]));
     expect(await notifications().findByText("Kaeso sends the usage report once a day")).toBeInTheDocument();
   });

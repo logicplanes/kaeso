@@ -83,6 +83,19 @@ describe("sharing a page as a read-only link", () => {
     expect(await screen.findByRole("dialog", { name: "Share a read-only link" })).toBeInTheDocument();
   });
 
+  it("names the project in the title before the organization's list of projects is in", async () => {
+    signedIn();
+    projectData();
+    usageApi();
+    policy("anyone", null);
+    on("GET", "orgs/:org/projects", () => new Promise(() => {}));
+    const { user } = await renderApp(projectPath(`analytics?${PERIOD}`));
+
+    await user.click(await screen.findByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog", { name: "Share a read-only link" });
+    expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant usage");
+  });
+
   it("makes a live link to the project's analytics and shows its address once", async () => {
     signedIn();
     projectData();
@@ -233,14 +246,14 @@ describe("sharing from other pages", () => {
     expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "budget", project: "proj_checkout", days: 1, expires_in_days: 30 });
   });
 
-  it("leaves the name out of the title when it can't be read", async () => {
+  it("names the project in the title also when the organization's list of projects can't be read", async () => {
     signedIn();
     projectData();
     on("GET", "orgs/:org/projects/:project/limits", { data: [], has_more: false, next_cursor: null });
     on("GET", "orgs/:org/projects", apiError(503, "unavailable", "The gateway failed."));
     policy("members", 90);
     const { dialog } = await shareFrom(projectPath("limits"));
-    expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Budgets");
+    expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant budgets");
   });
 
   it("shares a project's summary of the period its overview shows, without names of members or keys to hide", async () => {

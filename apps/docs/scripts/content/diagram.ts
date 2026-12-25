@@ -94,8 +94,8 @@ export function diagramCss(theme: DiagramTheme): string {
   ].join("");
 }
 
-// A diagram is measured with Inter itself, so it doesn't name the font a page is drawn in until Inter arrives.
-export const DIAGRAM_FONT = font.sans.replace('"Inter Fallback", ', "");
+// A diagram is measured with Inter itself, so it doesn't name the fonts a page is drawn in until Inter arrives.
+export const DIAGRAM_FONT = font.sans.replace(/"Inter Fallback[^"]*", /g, "");
 
 export function mermaidConfig(theme: DiagramTheme): Record<string, unknown> {
   const { text, secondary, ground, raised, ring, edge, onInk } = inks(theme);

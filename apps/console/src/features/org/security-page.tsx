@@ -61,6 +61,7 @@ import {
   samlDraft,
   type Protocol,
 } from "./sso-saml";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
@@ -734,13 +735,16 @@ function Requirements({ org, security }: { org: string; security: SecurityView }
               : t("org.sso.connectFirstHint", "Connect an identity provider first.")
           }
           control={
-            <Switch
+            <SavedSwitch
               aria-label={t("org.sso.require", "Require single sign-on")}
               checked={security.require_sso}
               disabled={!!ssoReason}
               {...(ssoReason ? { disabledReason: ssoReason } : {})}
-              loading={requireSso.isPending}
-              onCheckedChange={(on) => (on ? setConfirming("sso") : requireSso.mutate(false))}
+              save={(on) => {
+                if (!on) return requireSso.mutateAsync(false);
+                setConfirming("sso");
+                return undefined;
+              }}
             />
           }
         />
@@ -748,13 +752,16 @@ function Requirements({ org, security }: { org: string; security: SecurityView }
           title={t("org.twoFactor.require", "Require two-factor authentication")}
           description={t("org.twoFactor.requireHint", "Needs a code at sign-in; single sign-on counts as one.")}
           control={
-            <Switch
+            <SavedSwitch
               aria-label={t("org.twoFactor.require", "Require two-factor authentication")}
               checked={security.require_2fa}
               disabled={!!tfaReason}
               {...(tfaReason ? { disabledReason: tfaReason } : {})}
-              loading={require2fa.isPending}
-              onCheckedChange={(on) => (on ? setConfirming("2fa") : require2fa.mutate(false))}
+              save={(on) => {
+                if (!on) return require2fa.mutateAsync(false);
+                setConfirming("2fa");
+                return undefined;
+              }}
             />
           }
         />
@@ -773,6 +780,7 @@ function useRequireSso(org: string, onDone?: () => void) {
   return useApiMutation({
     mutationFn: async (on: boolean) =>
       data(await api.PUT("/platform/v1/orgs/{org}/security/require-sso", { params: { path: { org } }, body: { enabled: on } })),
+    answers: securityQuery(org),
     invalidates: [securityQuery(org).queryKey, orgViewKey(org), ["session"]],
     onSuccess: (s) => {
       onDone?.();
@@ -786,6 +794,7 @@ function useRequire2fa(org: string, onDone?: () => void) {
   return useApiMutation({
     mutationFn: async (on: boolean) =>
       data(await api.PUT("/platform/v1/orgs/{org}/security/require-2fa", { params: { path: { org } }, body: { enabled: on } })),
+    answers: securityQuery(org),
     invalidates: [securityQuery(org).queryKey, orgViewKey(org), ["session"]],
     onSuccess: (s) => {
       onDone?.();
@@ -877,6 +886,7 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
   const save = useApiMutation({
     mutationFn: async (next: number | null) =>
       data(await api.PUT("/platform/v1/orgs/{org}/security/key-policy", { params: { path: { org } }, body: { max_key_lifetime_days: next } })),
+    answers: securityQuery(org),
     invalidates: [securityQuery(org).queryKey, orgViewKey(org)],
     onSuccess: () => toast.success(t("org.keyLifetime.saved", "Key lifetime saved")),
   });
@@ -898,15 +908,14 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
               })
         }
         control={
-          <Switch
+          <SavedSwitch
             aria-label={t("org.keyLifetime.noLimit", "Unlimited key lifetime")}
             checked={days === null}
             disabled={!canManage}
             {...(canManage ? {} : { disabledReason: needs("security.key_policy.manage") })}
-            loading={save.isPending}
-            onCheckedChange={(on) => {
+            save={(on) => {
               draft.reset();
-              save.mutate(on ? null : 90);
+              return save.mutateAsync(on ? null : 90);
             }}
           />
         }

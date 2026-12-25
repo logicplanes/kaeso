@@ -7,6 +7,7 @@ import { ORG, PROJECT, USER, signedIn, whoAmI, without } from "~/test/fixtures";
 import { alias, apiKey, catalogueModel, externalSource, me, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { logContent, logEntry, logRow, logsData, playgroundModel } from "~/test/fixtures/project-logs";
 import { notifications } from "~/test/fixtures/org";
+import { readRecent } from "~/shell/recent";
 import { apiError, on, page, requests } from "~/test/network";
 import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
@@ -116,6 +117,15 @@ describe("LogInspector", () => {
     const usage = section(dialog, "Usage");
     expect(usage).toHaveTextContent("Estimated");
     expect(usage).toHaveTextContent("The stream ended before the provider's final count; cost and limits use these numbers.");
+  });
+
+  it("remembers a request opened by a link with its project's name, before the organization's list of projects is in", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry()] });
+    on("GET", "orgs/:org/projects", () => new Promise(() => {}));
+    await renderApp(projectPath("logs?log=req_0001"));
+    await waitFor(() => expect(readRecent().find((r) => r.kind === "request")?.detail).toMatch(/^Checkout assistant, /));
   });
 
   it("names a replaced key as replaced", async () => {
