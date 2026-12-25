@@ -33,7 +33,7 @@ Kaeso 作为一个整体发布。网关、控制台、KPP 的 crate 和 UI 库�
 
 ## 变更日志
 
-`CHANGELOG.md` 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，拉取请求从不修改它。Release 工作流根据上一个版本以来合并的拉取请求写出每个版本的分节。每个拉取请求合并时的标题成为它的那一行，并附上拉取请求的链接，标签决定这一行放在哪里。
+`CHANGELOG.md` 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，拉取请求从不修改它。Release 工作流根据上一个已发布版本以来合并的拉取请求写出每个版本的分节。打了标签但从未发布的版本（[撤回版本](#撤回版本)）会把它的分节交给下一个版本，它的手动步骤也在那里生效。每个拉取请求合并时的标题成为它的那一行，并附上拉取请求的链接，标签决定这一行放在哪里。
 
 合并时的标题就是该拉取请求在 `prod` 上的 squash 提交的主题行，因此合并后再编辑拉取请求不会改变任何内容。对于以其他方式合并的拉取请求，则取合并那一刻的标题。GitHub 不再提供被封禁或被标记账号的拉取请求；这类拉取请求的条目只来自它的 squash 提交，没有标签，因此由标题的第一个词决定所在分节，也不归入任何主题。在 `[Unreleased]` 下写一行并链接它，即可把它放到合适的位置；没有这一行时，如果该拉取请求不是由 GitHub 以 squash 方式合并的，或其编号对应的是议题，发布会停止。
 
@@ -70,7 +70,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 ### 打标签前的审阅
 
-每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行（[Mac 版应用](#mac-版应用)的任务在 `release-macos` 中运行，[Windows 和 Linux 版应用](#windows-和-linux-版应用)的任务在 `release-desktop` 中运行），因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
+每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行（[Mac 版应用](#mac-版应用)的任务在 `release-macos` 中运行，[Windows 和 Linux 版应用](#windows-和-linux-版应用)的任务在 `release-desktop` 中运行），因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志和网关内置的 [MCP 视图](#mcp-视图)，为文档和展示站点中自上次发布以来有改动的页面[标注日期](architecture/docs-site.md#日期)，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
 
 之后 **Tag** 等待您的批准，所以请先阅读摘要。如果其中有任何问题，请拒绝 **Tag**，在 `dev` 上修正原因，然后重新运行 Release。
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### 提交与证明
 
-运行从 `prod` 的提交开始。版本需要变化时，Tag 作业会在其上提交 `Release X.Y.Z`，并把这个提交标记为 `vX.Y.Z`。这个版本提交只修改 `CHANGELOG.md` 和 `node scripts/version.mjs files` 列出的文件。提交之前，Tag 作业会检查除 `CHANGELOG.md` 外的这些修改，与 `node scripts/version.mjs set` 在单独作业中写出的内容完全相同。
+运行从 `prod` 的提交开始。版本需要变化时，Tag 作业会在其上提交 `Release X.Y.Z`，并把这个提交标记为 `vX.Y.Z`。这个版本提交只修改 `CHANGELOG.md`、`apps/docs/lastmod.json` 和 `apps/showcase/lastmod.json` 中的页面日期、[MCP 视图](#mcp-视图)，以及 `node scripts/version.mjs files` 列出的文件。提交之前，Tag 作业会检查该视图与另一个作业构建的视图相同，并检查除 `CHANGELOG.md` 和页面日期外的其他修改，与 `node scripts/version.mjs set` 在单独作业中写出的内容完全相同。
 
 Tag 作业推送标签后，会把 `prod` 快进到版本提交；推送失败时，由您在第 5 步完成。它还会把 `claude-plugin` 快进到版本提交，失败时在摘要中给出相应命令。每个镜像、软件包和资产都从该标签构建。
 
@@ -189,6 +189,14 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 ```
 
 该命令会打印两行公钥，供写入 `release-keys.txt`。请通过拉取请求加入它们，并在下一个版本之前设置好机密；首批带有这些密钥的更新器会验证该版本。
+
+## MCP 视图
+
+`crates/kaeso-server/assets/mcp-stats.html` 是 Kaeso 的 MCP 服务器用来显示用量统计的页面，由 `apps/mcp-views` 和 UI 库构建成一份文档。网关原样内置它，因此 `cargo build` 不需要 Node.js。
+
+只有发布会写入它。对 UI 库的改动几乎都会产生不同的页面，如果每个拉取请求都带上自己的页面，它们之间就总会冲突。**Prepare** 用该发布的源代码构建这个页面，**Check the MCP view** 会独立地再构建一次。只有两者逐字节相同，**Tag** 才会继续，因此每次发布（包括预发布版本）的网关都内置由其自身源代码构建的页面。
+
+在两次发布之间，从 `dev` 构建的网关显示上一次发布的页面。CI 仍会为每个拉取请求构建并检查新页面，在 **TypeScript build** 的摘要中说明两者是否不同，并拒绝修改该文件的拉取请求。要在网关中试用您的页面，请运行 `pnpm --filter kaeso-mcp-views build` 和 `pnpm --filter kaeso-mcp-views embed`，并在提交前还原该文件。
 
 ## Mac 版应用
 
@@ -368,6 +376,34 @@ gh attestation verify kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz --repo logicpl
 
 4. 在 `prod` 上用热修复的版本号运行 Release 工作流。
 5. 像[制作一个版本](#制作一个版本)中那样把热修复合并回 `dev`。如果 `CHANGELOG.md` 冲突，保留 `dev` 在 `[Unreleased]` 下的内容，并把热修复的分节放在其下方。
+
+## 撤回版本
+
+如果启动发布后发现问题，请停止运行：取消它，或拒绝正在等待的作业。实例、各个应用和安装程序只从 GitHub release 得知一个版本，而它是一次运行最后发布的内容，所以在此之前停止的版本不会到达其中任何一个。已经公开的内容会保留，因为可能有人已经在用：绝不要删除或移动标签，也绝不要替换镜像或软件包。
+
+| 停止的时间 | 已经公开的内容 | 下一个版本号 |
+| --- | --- | --- |
+| **Tag** 运行之前 | 无 | 不变 |
+| **Tag** 之后 | 标签，以及 `prod` 和 `claude-plugin` 上的发布提交 | 下一个 |
+| 镜像、软件包或模板之后 | 还包括它们，并且 `latest` 指向它们：镜像（连同 `MAJOR.MINOR`）、npm，以及 Launch on AWS 按钮打开的模板 | 下一个 |
+| **GitHub release** 之后 | 全部内容，而且实例可能已在运行它。不要撤回，请[制作热修复](#制作热修复) | 下一个 |
+
+**Tag** 之后：
+
+1. 按照[制作一个版本](#制作一个版本)的第 5 步把标签合并到 `dev`。否则下一个版本会在 **Validate** 中停止。
+2. 在 `dev` 上修复问题，并尽快制作下一个版本，因为只有它会移动所有的 `latest`。如果需要超过一天，请把镜像和 npm 指回最后发布的版本，例如 0.2.0：
+
+   ```bash
+   for image in gateway console updater; do
+     docker buildx imagetools create -t "ghcr.io/logicplanes/kaeso-$image:latest" "ghcr.io/logicplanes/kaeso-$image:0.2.0"
+   done
+   npm dist-tag add @logicplanes/kaeso-tokens@0.2.0 latest
+   npm dist-tag add @logicplanes/kaeso-ui@0.2.0 latest
+   ```
+
+3. 如果问题在软件包本身，请提醒已经安装它的人：npm 上使用 `npm deprecate`，crates.io 上使用 `cargo yank`。
+
+其余的由下一个版本完成：它的说明包含自最后发布的版本以来的所有内容，被撤回版本带来的手动步骤也仍然有效。如果要公开说明某个版本已撤回，请为它的标签创建一个标记为预发布的 GitHub release，写一句原因，不附带文件。它仍然算作已撤回。
 
 ## 部署网站
 

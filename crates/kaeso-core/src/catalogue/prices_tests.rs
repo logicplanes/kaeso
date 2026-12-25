@@ -89,7 +89,11 @@ fn a_model_price_replaces_the_prices_it_names_and_turns_the_lists_long_prompt_pr
         "twice the negotiated input price"
     );
     assert_eq!(fields.input_image_price, None);
-    assert_eq!(fields.unit_prices, None);
+    assert_eq!(
+        fields.unit_prices,
+        listed().unit_prices,
+        "a web search is billed on top of the tokens"
+    );
     assert_eq!(fields.display_name.as_deref(), Some("Listed"));
     assert_eq!(fields.context_limit, Some(400_000));
     assert_eq!(
@@ -405,6 +409,52 @@ fn a_project_price_takes_only_prices_and_a_percentage_in_range() {
 #[test]
 fn a_batch_share_scales_as_before() {
     let half = crate::cost::at_share(&listed(), 50);
-    assert_eq!(half, listed().scaled(dec!(0.5)));
+    let mut scaled = listed().scaled(dec!(0.5));
+    scaled.unit_prices = listed().unit_prices;
+    assert_eq!(half, scaled, "all but the price of a web search");
     assert_eq!(half.input_price, Some(dec!(1.250)));
+}
+
+#[test]
+fn a_batch_pays_the_full_price_for_a_web_search() {
+    let mut prices = listed();
+    prices.unit_prices = Some(vec![search(dec!(0.01))]);
+    let half = crate::cost::at_share(&prices, 50);
+    assert_eq!(half.input_price, Some(dec!(1.250)));
+    assert_eq!(crate::cost::search_price(&half), Some(dec!(0.01)));
+    assert_eq!(
+        crate::cost::search_price(&prices.scaled(dec!(0.5))),
+        Some(dec!(0.005)),
+        "a project that pays half of KPMR's price pays half for a search too"
+    );
+}
+
+fn search(usd: rust_decimal::Decimal) -> crate::catalogue::UnitPrice {
+    serde_json::from_value(serde_json::json!({ "per": "search", "of": "input", "usd": usd }))
+        .unwrap()
+}
+
+#[test]
+fn a_projects_own_token_price_leaves_the_price_of_a_web_search() {
+    let mut kpmr = listed();
+    let image = serde_json::from_value(
+        serde_json::json!({ "per": "image", "of": "output", "usd": "0.04" }),
+    )
+    .unwrap();
+    kpmr.unit_prices = Some(vec![image, search(dec!(0.01))]);
+    let own = |prices: Fields| prices.over_kpmr(kpmr.clone()).unit_prices;
+    let input = Fields {
+        input_price: Some(dec!(1)),
+        ..Fields::default()
+    };
+    assert_eq!(own(input.clone()), Some(vec![search(dec!(0.01))]));
+    assert_eq!(
+        own(Fields {
+            unit_prices: Some(vec![search(dec!(0.002))]),
+            ..input.clone()
+        }),
+        Some(vec![search(dec!(0.002))])
+    );
+    kpmr.unit_prices = None;
+    assert_eq!(input.over_kpmr(kpmr).unit_prices, None);
 }

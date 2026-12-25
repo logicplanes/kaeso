@@ -639,9 +639,10 @@ impl ChatStreamDecoder {
         }
         let mut usage = None;
         if let Some(raw) = known.usage {
-            let (decoded, summed) =
+            let (mut decoded, summed) =
                 self.usage_so_far
                     .read(&raw, &self.model, self.finished, &self.origin)?;
+            crate::cost::note_tier(&mut decoded, env.get("service_tier").map(RawJson::get));
             if self.finished {
                 self.running_usage = None;
                 usage = Some(decoded);

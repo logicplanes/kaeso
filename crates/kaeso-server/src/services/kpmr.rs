@@ -17,6 +17,7 @@ use url::Url;
 
 use crate::config::KpmrInterval;
 use crate::platform::audit::Action;
+use crate::services::server_clock::ServerClock;
 use crate::state::AppState;
 use crate::telemetry::{shown, unsent};
 
@@ -690,7 +691,10 @@ async fn fetch_and_apply(
     let etag = known
         .filter(|s| s.source_url == url.as_str())
         .and_then(|s| s.etag.as_deref());
-    let body = match fetch(&url, etag).await.map_err(SyncError::Fetch)? {
+    let body = match fetch(&state.server_clock, &url, etag)
+        .await
+        .map_err(SyncError::Fetch)?
+    {
         Fetched::NotModified => return Ok(Synced::Unchanged),
         Fetched::Document(body) => body,
     };
@@ -800,12 +804,12 @@ fn catalogue_url(url: &Url) -> Url {
     with
 }
 
-async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, FetchError> {
+async fn fetch(clock: &ServerClock, url: &Url, etag: Option<&str>) -> Result<Fetched, FetchError> {
     let client = client(url)?;
-    match fetch_from(&client, url, &catalogue_url(url), etag).await {
+    match fetch_from(clock, &client, url, &catalogue_url(url), etag).await {
         Err(e) if e.refused_filter => {
             tracing::warn!(error = %e, "KPMR refused the provider filter; asking for every provider");
-            fetch_from(&client, url, url, etag).await
+            fetch_from(clock, &client, url, url, etag).await
         }
         fetched => fetched,
     }
@@ -829,6 +833,7 @@ fn client(url: &Url) -> Result<reqwest::Client, FetchError> {
 }
 
 async fn fetch_from(
+    clock: &ServerClock,
     client: &reqwest::Client,
     url: &Url,
     asked: &Url,
@@ -842,11 +847,15 @@ async fn fetch_from(
         request = request.header(reqwest::header::IF_NONE_MATCH, etag);
     }
     let address = shown(url);
+    let asked_at = clock.now();
     let mut resp = request
         .send()
         .await
         .map_err(|e| FetchError::new(format!("{address}: {}", unsent(e))))?;
     let status = resp.status();
+    if status.is_success() || status == reqwest::StatusCode::NOT_MODIFIED {
+        clock.heard(url.host_str().unwrap_or_default(), asked_at, resp.headers());
+    }
     if status == reqwest::StatusCode::NOT_MODIFIED && etag.is_some() {
         return Ok(Fetched::NotModified);
     }
@@ -1057,6 +1066,11 @@ mod tests {
     use axum::routing::get;
 
     use super::*;
+
+    async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, FetchError> {
+        let clock = ServerClock::new(Arc::new(kaeso_core::clock::SystemClock));
+        super::fetch(&clock, url, etag).await
+    }
 
     fn url(s: &str) -> Url {
         Url::parse(s).unwrap()

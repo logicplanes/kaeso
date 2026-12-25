@@ -105,6 +105,9 @@ pub struct Usage {
     /// The audio tokens among `input_tokens`, for providers that count them apart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_audio_tokens: Option<u64>,
+    /// The audio tokens among `cache_read_tokens`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_read_audio_tokens: Option<u64>,
     /// The audio tokens among `output_tokens`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_audio_tokens: Option<u64>,
@@ -112,8 +115,28 @@ pub struct Usage {
     /// search and OpenAI's `web_search` tool.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub web_searches: Option<u64>,
+    /// The passes the provider ran besides the reply and bills as calls of their own, such as
+    /// Claude's compaction. Their tokens are among the counts above.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passes: Vec<Pass>,
+    /// What the provider names as a reason to bill the request at another rate than its list
+    /// price, in its own words, such as `flex` or `fast`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub billed_as: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub raw: Option<RawUsage>,
+}
+
+/// One pass of [`Usage::passes`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Pass {
+    pub input_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write_breakdown: Option<CacheWriteBreakdown>,
+    pub output_tokens: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -148,6 +171,48 @@ impl Usage {
             .map(|r| &r.value)
     }
 
+    /// Counts a pass the provider ran besides the reply.
+    pub fn add_pass(&mut self, pass: Pass) {
+        self.input_tokens = self.input_tokens.saturating_add(pass.input_tokens);
+        self.output_tokens = self.output_tokens.saturating_add(pass.output_tokens);
+        self.cache_read_tokens = self
+            .cache_read_tokens
+            .saturating_add(pass.cache_read_tokens);
+        self.cache_write_tokens = self
+            .cache_write_tokens
+            .saturating_add(pass.cache_write_tokens);
+        if let Some(p) = pass.cache_write_breakdown {
+            let b = self.cache_write_breakdown.get_or_insert_default();
+            b.ephemeral_5m = b.ephemeral_5m.saturating_add(p.ephemeral_5m);
+            b.ephemeral_1h = b.ephemeral_1h.saturating_add(p.ephemeral_1h);
+            b.ephemeral_12h = b.ephemeral_12h.saturating_add(p.ephemeral_12h);
+        }
+        self.passes.push(pass);
+    }
+
+    /// The reply's own usage, without its [`passes`](Usage::passes).
+    #[must_use]
+    pub fn without_passes(&self) -> Usage {
+        let mut own = self.clone();
+        for pass in own.passes.drain(..) {
+            own.input_tokens = own.input_tokens.saturating_sub(pass.input_tokens);
+            own.output_tokens = own.output_tokens.saturating_sub(pass.output_tokens);
+            own.cache_read_tokens = own.cache_read_tokens.saturating_sub(pass.cache_read_tokens);
+            own.cache_write_tokens = own
+                .cache_write_tokens
+                .saturating_sub(pass.cache_write_tokens);
+            if let (Some(b), Some(p)) = (
+                own.cache_write_breakdown.as_mut(),
+                pass.cache_write_breakdown,
+            ) {
+                b.ephemeral_5m = b.ephemeral_5m.saturating_sub(p.ephemeral_5m);
+                b.ephemeral_1h = b.ephemeral_1h.saturating_sub(p.ephemeral_1h);
+                b.ephemeral_12h = b.ephemeral_12h.saturating_sub(p.ephemeral_12h);
+            }
+        }
+        own
+    }
+
     pub fn total_input_tokens(&self) -> u64 {
         self.input_tokens
             .saturating_add(self.cache_read_tokens)
@@ -172,6 +237,19 @@ pub struct CacheWriteBreakdown {
 
 fn is_zero(n: &u64) -> bool {
     *n == 0
+}
+
+impl From<Pass> for Usage {
+    fn from(p: Pass) -> Usage {
+        Usage {
+            input_tokens: p.input_tokens,
+            cache_read_tokens: p.cache_read_tokens,
+            cache_write_tokens: p.cache_write_tokens,
+            cache_write_breakdown: p.cache_write_breakdown,
+            output_tokens: p.output_tokens,
+            ..Usage::default()
+        }
+    }
 }
 
 impl CacheWriteBreakdown {

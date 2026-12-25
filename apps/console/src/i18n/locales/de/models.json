@@ -439,6 +439,7 @@
   "models.unitPriceEstimate": "{price}, geschätzt",
   "models.field.inputImagePrice": "Preis für Bildeingabe",
   "models.field.outputImagePrice": "Preis für Bildausgabe",
+  "models.field.cacheReadAudioPrice": "Preis für gecachte Audioeingabe",
   "models.field.cacheReadImagePrice": "Preis für gecachte Bildeingabe",
   "models.field.unitPrices": "Preise pro Einheit",
   "models.unit.second": "Sekunde",

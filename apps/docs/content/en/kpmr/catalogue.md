@@ -197,6 +197,7 @@ Every key is present, and `null` until the provider announces it. `status` becom
 | `input_audio`, `output_audio` | Audio input and output tokens |
 | `input_image`, `output_image` | Image input and output tokens |
 | `cache_read_image` | Image input read from the cache |
+| `cache_read_audio` | Audio input read from the cache, where its price differs from `cache_read` |
 | `tiers` | Long-context prices, lowest `context_above` first, or empty ([long-context tiers](#long-context-tiers)) |
 | `above_200k` | An older form of the long-context prices, kept for older readers and often `null`. Read `tiers`, which has the exact threshold |
 | `per_unit` | Prices per image, second or other unit, for media models ([prices per unit](#prices-per-unit)) |

@@ -244,25 +244,37 @@ pub struct Session {
     pub output_format: Option<AudioFormat>,
     /// `session.instructions`.
     pub instructions: Option<String>,
+    /// `session.tools`, as JSON, when it names any.
+    pub tools: Option<String>,
+    /// `session.audio.input.transcription.model`: the model that transcribes what the app says,
+    /// billed apart from the session's own.
+    pub transcription_model: Option<String>,
 }
 
 impl Session {
     fn read(event: &Value) -> Session {
         let session = event.get("session");
         let field = |name: &str| session.and_then(|s| s.get(name)).and_then(Value::as_str);
-        let format = |side: &str| {
+        let audio = |side: &str, name: &str| {
             session
                 .and_then(|s| s.get("audio"))
                 .and_then(|a| a.get(side))
-                .and_then(|s| s.get("format"))
-                .and_then(AudioFormat::read)
+                .and_then(|s| s.get(name))
         };
+        let format = |side: &str| audio(side, "format").and_then(AudioFormat::read);
         Session {
             session_type: field("type").map(SessionType::read),
             model: field("model").map(str::to_owned),
             input_format: format("input"),
             output_format: format("output"),
             instructions: field("instructions").map(str::to_owned),
+            tools: session
+                .and_then(|s| s.get("tools"))
+                .filter(|t| t.as_array().is_some_and(|t| !t.is_empty()))
+                .map(Value::to_string),
+            transcription_model: audio("input", "transcription")
+                .and_then(|t| text_of(t.get("model")))
+                .map(str::to_owned),
         }
     }
 }
@@ -309,6 +321,44 @@ pub struct ResponseCreate {
     pub max_output_tokens: Option<u64>,
     /// `response.output_modalities`.
     pub output_modalities: Vec<String>,
+    /// `response.input` and `response.instructions`: what this response reads beside or instead of
+    /// the conversation.
+    pub input: Added,
+}
+
+/// What an app adds to the conversation, which a response takes as its input.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Added {
+    /// All text the model reads: messages, the names and arguments of calls, and their results.
+    pub texts: Vec<String>,
+    /// The bytes of audio once decoded.
+    pub audio_bytes: u64,
+    /// The images.
+    pub images: u64,
+}
+
+impl Added {
+    fn read<'a>(items: impl IntoIterator<Item = &'a Value>) -> Added {
+        let mut out = Added::default();
+        for item in items {
+            for name in ["name", "arguments", "output"] {
+                out.texts.extend(text_of(item.get(name)).map(str::to_owned));
+            }
+            let parts = item.get("content").and_then(Value::as_array);
+            for part in parts.into_iter().flatten() {
+                if let Some(audio) = text_of(part.get("audio")) {
+                    out.audio_bytes = out.audio_bytes.saturating_add(decoded_len(audio));
+                } else if let Some(text) = text_of(part.get("text")) {
+                    out.texts.push(text.to_owned());
+                }
+                if part.get("type").and_then(Value::as_str) == Some("input_image") {
+                    out.images = out.images.saturating_add(1);
+                }
+            }
+        }
+        out
+    }
 }
 
 /// One piece of text said in a session, for a request log that keeps content.
@@ -331,7 +381,7 @@ pub enum ClientEvent {
     ResponseCreate(ResponseCreate),
     /// `input_audio_buffer.append`, with the bytes of audio it carries once decoded.
     AudioAppend(AudioBytes),
-    /// `conversation.item.create`, with the text of a message item.
+    /// `conversation.item.create`, with the text of a message item; [`added`] reads the rest of it.
     ItemCreate(Vec<Said>),
     /// Any other event, named by its `type`.
     Other(String),
@@ -343,6 +393,49 @@ pub enum ClientEvent {
 pub struct AudioBytes {
     /// The bytes of audio once its base64 is decoded.
     pub bytes: u64,
+}
+
+/// A piece of a response's text as it is made.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Delta {
+    /// `response_id`.
+    pub response_id: String,
+    /// The text, transcript or call arguments.
+    pub text: String,
+}
+
+/// What `conversation.item.input_audio_transcription.completed` says a transcript took.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Transcribed {
+    /// The transcription model's tokens, for one billed by them.
+    pub usage: Usage,
+    /// The length of the audio in milliseconds, for a transcription model billed by it.
+    pub audio_ms: u64,
+}
+
+impl Transcribed {
+    // The SDK's `UsageTranscriptTextUsageTokens` and `UsageTranscriptTextUsageDuration`.
+    fn read(event: &Value) -> Transcribed {
+        let u = event.get("usage");
+        let mut usage = Usage::new(count(u, "input_tokens"), count(u, "output_tokens"));
+        usage.input_audio_tokens = Some(count(
+            u.and_then(|u| u.get("input_token_details")),
+            "audio_tokens",
+        ));
+        let seconds = u
+            .and_then(|u| u.get("seconds"))
+            .and_then(Value::as_f64)
+            .filter(|s| s.is_finite() && *s > 0.0);
+        Transcribed {
+            usage,
+            audio_ms: seconds.map_or(0, |s| {
+                u64::try_from(std::time::Duration::from_secs_f64(s.min(86_400.0)).as_millis())
+                    .unwrap_or(u64::MAX)
+            }),
+        }
+    }
 }
 
 /// OpenAI's `response.done`.
@@ -387,10 +480,22 @@ pub enum ServerEvent {
     ResponseDone(ResponseDone),
     /// `error`.
     Error(ErrorEvent),
-    /// `response.output_audio.delta`, with the bytes of audio it carries once decoded.
+    /// `response.created`, with the response's id.
+    ResponseCreated(String),
+    /// `response.output_audio.delta`, with the bytes of audio it carries once decoded;
+    /// [`response_id`] names its response.
     AudioDelta(AudioBytes),
-    /// `conversation.item.input_audio_transcription.completed`: what the app's audio said.
+    /// A piece of a response's text, transcript or call arguments.
+    TextDelta(Delta),
+    /// `conversation.item.input_audio_transcription.completed`: what the app's audio said;
+    /// [`transcribed`] reads what the transcript took.
     InputTranscript(Said),
+    /// `input_audio_buffer.speech_started`, with `audio_start_ms`.
+    SpeechStarted(u64),
+    /// `input_audio_buffer.speech_stopped`, with `audio_end_ms`.
+    SpeechStopped(u64),
+    /// `input_audio_buffer.committed`: the audio sent so far is part of the conversation.
+    InputCommitted,
     /// Any other event, named by its `type`.
     Other(String),
 }
@@ -470,6 +575,42 @@ fn carried(text: &str, pick: fn(Carried<'_>) -> Option<Cow<'_, str>>) -> AudioBy
     AudioBytes { bytes }
 }
 
+#[derive(Default, Deserialize)]
+struct Piece<'a> {
+    #[serde(borrow, default)]
+    response_id: Option<Cow<'a, str>>,
+    #[serde(borrow, default)]
+    delta: Option<Cow<'a, str>>,
+}
+
+fn delta(text: &str) -> Delta {
+    let piece = serde_json::from_str::<Piece<'_>>(text).unwrap_or_default();
+    Delta {
+        response_id: piece.response_id.unwrap_or_default().into_owned(),
+        text: piece.delta.unwrap_or_default().into_owned(),
+    }
+}
+
+/// The `response_id` of an event about a response, or an empty one.
+pub fn response_id(text: &str) -> String {
+    serde_json::from_str::<Piece<'_>>(text)
+        .ok()
+        .and_then(|p| p.response_id)
+        .unwrap_or_default()
+        .into_owned()
+}
+
+/// What a `conversation.item.create` adds to the conversation.
+pub fn added(text: &str) -> Added {
+    value(text).map_or_else(|_| Added::default(), |event| Added::read(event.get("item")))
+}
+
+/// What the transcript took that a `conversation.item.input_audio_transcription.completed`
+/// brings, for the transcription model's own price.
+pub fn transcribed(text: &str) -> Transcribed {
+    Transcribed::read(&value(text).unwrap_or(Value::Null))
+}
+
 fn text_of(v: Option<&Value>) -> Option<&str> {
     v.and_then(Value::as_str).filter(|s| !s.is_empty())
 }
@@ -506,6 +647,15 @@ pub fn read_client_event(text: &str) -> Result<ClientEvent, KppError> {
             let event = value(text)?;
             let response = event.get("response");
             let field = |name: &str| response.and_then(|r| r.get(name));
+            let mut input = Added::read(
+                field("input")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten(),
+            );
+            input
+                .texts
+                .extend(text_of(field("instructions")).map(str::to_owned));
             ClientEvent::ResponseCreate(ResponseCreate {
                 instructions: field("instructions")
                     .and_then(Value::as_str)
@@ -517,6 +667,7 @@ pub fn read_client_event(text: &str) -> Result<ClientEvent, KppError> {
                     .flatten()
                     .filter_map(|m| m.as_str().map(str::to_owned))
                     .collect(),
+                input,
             })
         }
         "input_audio_buffer.append" => ClientEvent::AudioAppend(carried(text, |c| c.audio)),
@@ -551,8 +702,19 @@ fn usage(u: &Value) -> Usage {
     usage.input_audio_tokens = Some(uncached("audio_tokens"));
     usage.input_image_tokens = Some(uncached("image_tokens"));
     usage.cache_read_image_tokens = Some(count(cached_by, "image_tokens").min(cached));
+    usage.cache_read_audio_tokens = Some(count(cached_by, "audio_tokens").min(cached));
     usage.output_audio_tokens = Some(count(output, "audio_tokens"));
     usage
+}
+
+/// The `response.cancel` that ends the response `id`, or the one the conversation is at.
+pub fn cancel_event(id: &str) -> String {
+    let event = if id.is_empty() {
+        serde_json::json!({ "type": "response.cancel" })
+    } else {
+        serde_json::json!({ "type": "response.cancel", "response_id": id })
+    };
+    event.to_string()
 }
 
 /// Reads one event OpenAI sends.
@@ -603,7 +765,25 @@ pub fn read_server_event(text: &str) -> Result<ServerEvent, KppError> {
                 event_id: field("event_id"),
             })
         }
+        "response.created" => ServerEvent::ResponseCreated(
+            value(text)?
+                .get("response")
+                .and_then(|r| text_of(r.get("id")))
+                .unwrap_or_default()
+                .to_owned(),
+        ),
         "response.output_audio.delta" => ServerEvent::AudioDelta(carried(text, |c| c.delta)),
+        "response.output_text.delta"
+        | "response.output_audio_transcript.delta"
+        | "response.function_call_arguments.delta"
+        | "response.mcp_call_arguments.delta" => ServerEvent::TextDelta(delta(text)),
+        "input_audio_buffer.speech_started" => {
+            ServerEvent::SpeechStarted(count(Some(&value(text)?), "audio_start_ms"))
+        }
+        "input_audio_buffer.speech_stopped" => {
+            ServerEvent::SpeechStopped(count(Some(&value(text)?), "audio_end_ms"))
+        }
+        "input_audio_buffer.committed" => ServerEvent::InputCommitted,
         "conversation.item.input_audio_transcription.completed" => {
             let event = value(text)?;
             ServerEvent::InputTranscript(Said {
