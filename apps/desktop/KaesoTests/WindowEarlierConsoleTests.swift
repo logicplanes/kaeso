@@ -104,7 +104,18 @@ final class WindowEarlierConsoleTests: XCTestCase {
         let page = harness.show(0, until: .publicPage)
         settle { true }
         assertThePageHasTheWholeWindow(page, "after the update")
-        XCTAssertEqual(PageMemory(defaults: suite.defaults)[id]?.rail, false, "the sign-in page doesn't make it forget")
+        XCTAssertEqual(PageMemory(defaults: suite.defaults)[id]?.rail, .absent, "the sign-in page doesn't make it forget")
+    }
+
+    // Seen only with its sidebar hidden, the console has still shown that it has no rail.
+    func testAConsoleOnlySeenWithItsSidebarHiddenHasNoRailEither() {
+        harness = WindowHarness(style: .translucent)
+        harness.html = { FakeConsole.html(title: $0.name).replacingOccurrences(of: "class=\"sidebar-motion\"", with: "class=\"sidebar-motion\" data-collapsed") }
+        let page = harness.show()
+        settle { page.sidebarCollapsed }
+        load(FakeConsole.html(title: "Sign in", console: false), page, until: .publicPage)
+        assertThePageHasTheWholeWindow(page, "signed out")
+        assertTheSignInHasNoCard("signed out")
     }
 
     func testOnceTheInstanceIsUpdatedItsSignInIsTheConsolesCard() {

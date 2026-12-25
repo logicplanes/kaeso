@@ -85,6 +85,8 @@ final class AppearanceSettings: ObservableObject {
 // "less" a veil of the window's color over it, toward "more" the material itself thins out, no further than text on it still reads over any picture.
 enum Translucency {
     static func veil(_ transparency: Double) -> Double { max(0, 0.5 - transparency) * 1.7 }
+    // How strongly the ground tints the glass that lies on the desktop alone.
+    static func groundTint(_ transparency: Double) -> Double { 0.9 - transparency * 0.6 }
     static func materialAlpha(_ transparency: Double) -> Double { transparency <= 0.5 ? 1 : 1 - (transparency - 0.5) * 0.6 }
 }
 

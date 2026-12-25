@@ -47,6 +47,7 @@ final class CSSColorTests: XCTestCase {
 final class TranslucencyTests: XCTestCase {
     func testTheMiddleShowsTheMaterialAsItIs() {
         XCTAssertEqual(Translucency.veil(0.5), 0)
+        XCTAssertEqual(Translucency.groundTint(0.5), 0.6, accuracy: 1e-9)
         XCTAssertEqual(Translucency.materialAlpha(0.5), 1)
     }
 

@@ -311,7 +311,8 @@ final class InstancePage: NSView {
     }
 
     private func handle(_ received: ScriptBridge.Received) {
-        guard let message = ShellMessage(received.body) else { return }
+        // A window the page opened runs the same script with the same handler; only the page itself speaks for this window.
+        guard received.webView === webView, let message = ShellMessage(received.body) else { return }
         if message.needsInstanceOrigin && !(received.isMainFrame && received.fromInstance(instance)) { return }
         switch message {
         case .drag:
@@ -463,6 +464,7 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
     @MainActor
     struct Received {
         let body: Any
+        let webView: WKWebView?
         let isMainFrame: Bool
         let origin: WKSecurityOrigin
 
@@ -472,7 +474,7 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
     var receive: ((Received) -> Void)?
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        receive?(Received(body: message.body, isMainFrame: message.frameInfo.isMainFrame, origin: message.frameInfo.securityOrigin))
+        receive?(Received(body: message.body, webView: message.webView, isMainFrame: message.frameInfo.isMainFrame, origin: message.frameInfo.securityOrigin))
     }
 }
 

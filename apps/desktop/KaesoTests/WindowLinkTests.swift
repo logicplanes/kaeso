@@ -13,6 +13,12 @@ final class WindowLinkTests: XCTestCase {
         XCTAssertTrue(BrowserLink.opens(link, clickedLink: true, commandKey: false, newWindow: true, chosenFromMenu: false))
     }
 
+    func testOnlyTheMiddleButtonOpensALinkInTheBrowser() {
+        for (button, opens) in [(0, false), (1, false), (2, true), (3, false), (4, true)] {
+            XCTAssertEqual(BrowserLink.opens(link, clickedLink: true, commandKey: false, button: button, newWindow: false, chosenFromMenu: false), opens, "\(button)")
+        }
+    }
+
     func testOpenLinkInBrowserFromTheContextMenu() {
         XCTAssertTrue(BrowserLink.opens(link, clickedLink: false, commandKey: false, newWindow: true, chosenFromMenu: true))
     }

@@ -2,12 +2,15 @@ import AppKit
 import WebKit
 
 enum BrowserLink {
-    // A link the person ⌘-clicks, or clicks while it asks for a new window, goes to their browser, as in any Mac app that shows
-    // web pages. Windows a page opens by script stay in the app: a provider's sign-in reports back to the page through them.
-    static func opens(_ url: URL?, clickedLink: Bool, commandKey: Bool, newWindow: Bool, chosenFromMenu: Bool) -> Bool {
+    // A link the person clicks with ⌘ or the middle button, or while it asks for a new window, goes to their browser, as in any
+    // Mac app that shows web pages. Windows a page opens by script stay in the app: a provider's sign-in reports back to the page through them.
+    static func opens(_ url: URL?, clickedLink: Bool, commandKey: Bool, button: Int = 0, newWindow: Bool, chosenFromMenu: Bool) -> Bool {
         guard let scheme = url?.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
-        return chosenFromMenu || clickedLink && (commandKey || newWindow)
+        return chosenFromMenu || clickedLink && (commandKey || middleButton.contains(button) || newWindow)
     }
+
+    // WebKit's number for it, and on some versions of macOS its bit.
+    private static let middleButton = [2, 4]
 }
 
 extension InstancePage {
@@ -15,7 +18,7 @@ extension InstancePage {
         let chosenFromMenu = newWindow && webView.opensNextWindowInBrowser
         if newWindow { webView.opensNextWindowInBrowser = false }
         guard let url = action.request.url,
-              BrowserLink.opens(url, clickedLink: action.navigationType == .linkActivated, commandKey: action.modifierFlags.contains(.command),
+              BrowserLink.opens(url, clickedLink: action.navigationType == .linkActivated, commandKey: action.modifierFlags.contains(.command), button: action.buttonNumber,
                                 newWindow: newWindow, chosenFromMenu: chosenFromMenu)
         else { return false }
         NSWorkspace.shared.open(url)

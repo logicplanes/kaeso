@@ -6,13 +6,15 @@ struct PageSnapshot: Codable, Equatable, Sendable {
     var console: Bool
     var sidebarWidth: Double
     var collapsed: Bool
-    // Of the instance's console when it last showed a sidebar, kept while a page without one shows.
-    var rail: Bool?
+    // Whether the instance's console had a rail when it last showed a sidebar; nil in a look an app from before the rail kept.
+    var rail: Rail?
     var panel: String?
     var theme: String?
 
-    // A look from before the app knew of rails shows a console from before them.
-    var withoutRail: Bool { rail.map { !$0 } ?? console }
+    enum Rail: String, Codable { case present, absent, unknown }
+
+    // The console an app from before the rail showed had none; a look it kept while signed out says nothing about it.
+    var withoutRail: Bool { rail == .absent || rail == nil && console }
 
     // The Mac may have changed between light and dark since the console drew this panel.
     var panelColor: NSColor? {

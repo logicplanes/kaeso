@@ -113,7 +113,7 @@ final class ShellMessageTests: XCTestCase {
     }
 
     func testOnlyTheInstanceMaySteerTheApp() {
-        XCTAssertFalse(ShellMessage.drag.needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.drag.needsInstanceOrigin)
         XCTAssertFalse(ShellMessage.theme("dark").needsInstanceOrigin)
         XCTAssertFalse(ShellMessage.theme(nil).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.frame(ShellFrame()).needsInstanceOrigin)

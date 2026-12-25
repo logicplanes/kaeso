@@ -24,7 +24,7 @@ struct ChromeLayout: Equatable, Sendable {
         return ShellGeometry(
             titlebar: (titlebar / zoom).rounded(),
             leading: (leading / zoom).rounded(),
-            rail: rail / zoom,
+            rail: Self.rail(rail, zoom: zoom) / zoom,
             inset: Card.inset / zoom,
             corner: Card.radius / zoom,
             history: history / zoom,
@@ -32,6 +32,9 @@ struct ChromeLayout: Equatable, Sendable {
             card: card
         )
     }
+
+    // The console's rail is 52 CSS pixels wide and never gets narrower, so a page zoomed far in widens it past the buttons' own room.
+    static func rail(_ width: CGFloat, zoom: CGFloat) -> CGFloat { max(width, 52 * zoom) }
 
     static func page(in bounds: NSRect, sidebar: CGFloat, inset: CGFloat = 0) -> NSRect {
         let x = min(sidebar, bounds.width)

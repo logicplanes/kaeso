@@ -94,11 +94,11 @@ enum ShellMessage: Equatable, Sendable {
         }
     }
 
-    // Only the instance's own pages may steer the app; any page, a sign-in included, may move the window or set its colors.
+    // Only the instance's own pages may steer the app or move its window; any page, a sign-in included, may set its colors.
     var needsInstanceOrigin: Bool {
         switch self {
-        case .drag, .theme: false
-        case .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .browserSignIn: true
+        case .theme: false
+        case .drag, .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .browserSignIn: true
         }
     }
 }
@@ -147,9 +147,11 @@ enum ShellScript {
           if (own) {
             // The library's own mark for a pointer's press: what a page focuses by itself draws no keyboard ring before a key is used.
             root.setAttribute("data-k-pointer", "");
+            // The library takes a Tab with a modifier for a shortcut, but ⌥Tab moves the focus from link to link.
+            window.addEventListener("keydown", (e) => e.key === "Tab" && root.removeAttribute("data-k-pointer"), true);
           }
           place(\(geometry.json));
-          // A popup runs its opener's script and never hears which window is in front.
+          // A popup runs its opener's script and hears that it is in front only once it has loaded.
           front(\(active) || !!window.opener);
           try {
             const sheet = new CSSStyleSheet();
@@ -190,10 +192,17 @@ enum ShellScript {
           const LAYER = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"],[aria-modal="true"]';
           // The title bar's line, and the window's ground wherever it shows: around the card and in the rail.
           const GROUND = 'html[data-shell-card],[data-app-frame="screen"]:has(.sidebar-motion [data-sidebar-rail]),.sidebar-motion [data-sidebar-rail],.sidebar-motion [data-sidebar-rail] *';
-          document.addEventListener("mousedown", (e) => {
+          // A press on a scroll bar goes to what it scrolls, beyond that element's own width or height.
+          const onScrollBar = (e, target) => {
+            const edge = target === root ? { left: 0, top: 0 } : target.getBoundingClientRect();
+            const beyond = (at, start, border, size) => size > 0 && at >= start + border + size;
+            return beyond(e.clientX, edge.left, target.clientLeft, target.clientWidth) || beyond(e.clientY, edge.top, target.clientTop, target.clientHeight);
+          };
+          // Another site's page has the window's own band above it.
+          if (own) document.addEventListener("mousedown", (e) => {
             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const target = e.target instanceof Element ? e.target : e.target && e.target.parentElement;
-            if (!target || (e.clientY >= band && !(own && target.matches(GROUND))) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
+            if (!target || (e.clientY >= band && !(wide() && target.matches(GROUND))) || onScrollBar(e, target) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
             post({ type: "drag" });
           }, true);
           // A page without a header of its own, such as a settings page, gets the title bar's line while it is scrolled under it,

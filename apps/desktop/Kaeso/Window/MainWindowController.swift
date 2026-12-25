@@ -41,6 +41,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private lazy var sidebarButton = TitlebarButton(icon: .sidebar18, label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
     private lazy var backButton = TitlebarButton(icon: .chevronLeft18, label: String(localized: "Back"), shortcut: "⌘[", target: self, action: #selector(goBack(_:)))
     private lazy var forwardButton = TitlebarButton(icon: .chevronRight18, label: String(localized: "Forward"), shortcut: "⌘]", target: self, action: #selector(goForward(_:)))
+    private var controlPlaces: [(leading: NSLayoutConstraint, center: NSLayoutConstraint)] = []
     private var addressCenter: NSLayoutConstraint!
     private var addressLeading: NSLayoutConstraint!
     private var addressMiddle: NSLayoutConstraint!
@@ -162,7 +163,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         root.addSubview(progress)
         root.addSubview(dragBand)
         root.addSubview(address)
-        for button in [sidebarButton, backButton, forwardButton] { root.addSubview(button) }
+        for button in [sidebarButton, backButton, forwardButton] {
+            root.addSubview(button)
+            controlPlaces.append((button.leadingAnchor.constraint(equalTo: root.leadingAnchor), button.centerYAnchor.constraint(equalTo: root.topAnchor)))
+        }
         // The toolbar lays the window out before the first placement; the find bar's own constraints need its width by then.
         findBar.setFrameSize(FindBar.size)
         root.addSubview(findBar)
@@ -179,7 +183,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         )
         stage.wantsLayer = true
         stage.layer?.cornerCurve = .continuous
-        NSLayoutConstraint.activate([
+        NSLayoutConstraint.activate(controlPlaces.flatMap { [$0.leading, $0.center] } + [
             stageEdges.leading, stageEdges.trailing, stageEdges.top, stageEdges.bottom,
             dragBand.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             dragBand.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -219,6 +223,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
                 .store(in: &subscriptions)
         }
         root.onLayout = { [weak self] in self?.placeAll() }
+        root.onAppearance = { [weak self] in self?.applyLook() }
         refresh()
     }
 
@@ -309,11 +314,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         guard isWide else { return nil }
         guard chromeInput.console else { return currentPage.map { withoutRail.contains($0.instance.id) } == true ? nil : (railWidth, true, true) }
         guard sidebarWidth > 0 else { return nil }
-        guard let page = currentPage, page.mode == .console else { return (sidebarWidth, currentSnapshot?.rail ?? false, currentSnapshot?.collapsed ?? false) }
+        guard let page = currentPage, page.mode == .console else { return (sidebarWidth, currentSnapshot?.rail == .present, currentSnapshot?.collapsed ?? false) }
         return (sidebarWidth, page.shellFrame.rail, page.shellFrame.collapsed)
     }
 
-    private var railWidth: CGFloat { titlebar.axis * 2 }
+    private var railWidth: CGFloat { ChromeLayout.rail(titlebar.axis * 2, zoom: chromeInput.zoom) }
 
     private var pageFrame: NSRect {
         ChromeLayout.page(in: root.bounds, sidebar: beside?.width ?? 0, inset: beside?.rail == true ? Card.inset : 0)
@@ -324,11 +329,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let input = chromeInput
         let next = ChromeLayout.make(zoom: input.zoom, titlebar: band)
         if next != layout { layout = next }
-        placeControls()
+        let controlsEnd = placeControls()
         if addressCenter.constant != band / 2 { addressCenter.constant = band / 2 }
         let middle = pageFrame.midX - root.bounds.midX
         if addressMiddle.constant != middle { addressMiddle.constant = middle }
-        let after = forwardButton.frame.maxX + Titlebar.pageGap
+        let after = controlsEnd + Titlebar.pageGap
         if addressLeading.constant != after { addressLeading.constant = after }
         if bandHeight.constant != band { bandHeight.constant = band }
         placeStage()
@@ -366,7 +371,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     // Beside a rail the sidebar button ends the panel's head, and back and forward lead the page's line; with the panel hidden all
     // three lead it. Without one, back and forward end where the sidebar's rows end; with the sidebar hidden, or in a narrow
     // window, all three follow the window's own buttons.
-    private func placeControls() {
+    private func placeControls() -> CGFloat {
         let size = Titlebar.buttonSize
         var start = controlsStart
         var history = start + size + Titlebar.sidebarGap
@@ -378,10 +383,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             let rowEnd = beside.width - (Titlebar.rowEnd + (style == .glass ? GlassPane.padding : 0)) * layout.zoom
             history = max(history, (rowEnd - 1.5 * size - Titlebar.buttonGap).rounded())
         }
-        for (button, x) in [(sidebarButton, start), (backButton, history), (forwardButton, history + size + Titlebar.buttonGap)] {
-            let frame = NSRect(x: x.rounded(), y: root.bounds.height - band / 2 - size / 2, width: size, height: size)
-            if button.frame != frame { button.frame = frame }
+        let starts = [start, history, history + size + Titlebar.buttonGap].map { $0.rounded() }
+        for (place, x) in zip(controlPlaces, starts) {
+            if place.leading.constant != x { place.leading.constant = x }
+            if place.center.constant != band / 2 { place.center.constant = band / 2 }
         }
+        return starts[2] + size
     }
 
     // The console and its public pages draw their card themselves (shell.css), so nothing resizes when one follows the other.
@@ -471,7 +478,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func geometry(for page: InstancePage) -> ShellGeometry {
-        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading, rail: railWidth, card: !withoutRail.contains(page.instance.id))
+        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading, rail: titlebar.axis * 2, card: !withoutRail.contains(page.instance.id))
     }
 
     private func placePages() {
@@ -495,20 +502,26 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func applyLook() {
         let style = style
         let amount = appearance.transparency
-        let panel = beside?.rail == true ? Self.ground : panelColor
-        // The desktop shows through the window's ground, a translucent one or the glass the rail lies on. A glass pane without a
-        // rail floats on the page's own ground, as the sidebars of macOS 26 do, and a narrow window is that ground alone.
+        let rail = beside?.rail == true
+        let panel = rail ? Self.ground : panelColor
+        // The desktop shows through the window's ground: through its material, or beside a rail through the glass, which has nothing
+        // else under it. A glass pane without a rail floats on the page's own ground, as the sidebars of macOS 26 do, and a narrow
+        // window is that ground alone.
         groundShows = beside != nil
         let through = style == .translucent && groundShows
         background.isHidden = !through
         background.alphaValue = Translucency.materialAlpha(amount)
         veil.color = panel
-        veil.amount = through ? Translucency.veil(amount) : 1
+        veil.amount = through ? Translucency.veil(amount) : style == .glass && rail ? 0 : 1
         if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView {
-            let look: NSGlassEffectView.Style = amount > 0.65 ? .clear : .regular
+            // Clear glass over the bare desktop would leave the rail's icons unreadable.
+            let look: NSGlassEffectView.Style = amount > 0.65 && !rail ? .clear : .regular
             if glass.style != look { glass.style = look }
-            // Less transparency tints the glass with the ground; a trace of it always stays, so a white card shows on glass over white.
-            glass.tintColor = panel.withAlphaComponent(max(beside?.rail == true ? 0.35 : 0, (0.35 - amount) * 1.6))
+            let tint = rail ? Translucency.groundTint(amount) : max(0, (0.35 - amount) * 1.6)
+            // withAlphaComponent(_:) resolves the color for the look in force, which is the app's and not always the window's.
+            root.effectiveAppearance.performAsCurrentDrawingAppearance {
+                glass.tintColor = (panel.usingColorSpace(.sRGB) ?? panel).withAlphaComponent(tint)
+            }
         }
     }
 
@@ -649,7 +662,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func makePage(_ instance: Instance) -> InstancePage {
         let zoom = Zoom.level(for: instance.id, in: defaults)
         if memory[instance.id]?.withoutRail == true { withoutRail.insert(instance.id) } else { withoutRail.remove(instance.id) }
-        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, rail: railWidth, card: !withoutRail.contains(instance.id))
+        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, rail: titlebar.axis * 2, card: !withoutRail.contains(instance.id))
         let state = appearance.shellState
         let choice = updates?.shellState
         let page = makeInstancePage(instance, geometry, state, choice, defaults, memory.takeRelaunch(for: instance.id))
@@ -724,11 +737,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         guard page.revealed, page.problem == nil, page.mode == .console || page.mode == .publicPage else { return }
         let frame = page.shellFrame
         let known = page === currentPage ? currentSnapshot : memory[page.instance.id]
-        // Only a sidebar tells; without one the instance keeps what is known of its console.
-        let rail = frame.rail || frame.sidebarWidth > 0 ? frame.rail : known.flatMap { $0.withoutRail ? false : $0.rail }
+        // Only a sidebar tells, shown or hidden; without one the instance keeps what is known of its console.
+        let rail: PageSnapshot.Rail = if frame.rail {
+            .present
+        } else if frame.collapsed || frame.sidebarWidth > 0 || known?.withoutRail == true {
+            .absent
+        } else {
+            known?.rail ?? .unknown
+        }
         let snapshot = PageSnapshot(console: page.mode == .console, sidebarWidth: frame.sidebarWidth, collapsed: frame.collapsed, rail: rail, panel: frame.panel, theme: page.theme)
         page.recovery.expectsConsole = snapshot.console
-        if snapshot.withoutRail { withoutRail.insert(page.instance.id) } else { withoutRail.remove(page.instance.id) }
+        if rail == .absent { withoutRail.insert(page.instance.id) } else { withoutRail.remove(page.instance.id) }
         if page === currentPage {
             guard currentSnapshot != snapshot else { return }
             currentSnapshot = snapshot
@@ -1035,10 +1054,16 @@ extension MenuState {
 @MainActor
 final class RootView: NSView {
     var onLayout: () -> Void = {}
+    var onAppearance: () -> Void = {}
 
     // The chrome's constraints change with the window's width; set during this pass, they still count for it.
     override func layout() {
         onLayout()
         super.layout()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        onAppearance()
     }
 }

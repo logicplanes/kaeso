@@ -180,17 +180,6 @@ final class ShellScriptTests: XCTestCase {
         }
     }
 
-    // The ground around the card and in the rail moves the window at any height, but only on the instance's own pages.
-    func testAPressOnTheWindowsGroundAsksForADragOnTheInstancesPagesAlone() throws {
-        let drags = "String(posted.filter(function (m) { return m.type === 'drag'; }).length)"
-        for (origin, wanted) in [("https://kaeso.example.com", "1"), ("https://login.example.org", "0")] {
-            let page = try ShellPage(origin: origin)
-            try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
-            try page.run("press({ clientY: 400, ground: true }); press({ clientY: 400 }); press({ clientY: 400, ground: true, interactive: true });")
-            XCTAssertEqual(page.string(drags), wanted, origin)
-        }
-    }
-
     // The card of a page without a sidebar is for the instance's own pages, and comes and goes with what the app knows of its console.
     func testOnlyTheInstancesPagesBecomeACard() throws {
         let marked = "String('data-shell-card' in attributes)"
@@ -326,7 +315,7 @@ final class ShellScriptTests: XCTestCase {
 
     func testAPressInTheTitlebarBandAsksForADrag() throws {
         let page = try ShellPage()
-        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
         let drags = "String(posted.filter(function (m) { return m.type === 'drag'; }).length)"
 
         try page.run("press({ clientY: 20 });")
@@ -337,6 +326,24 @@ final class ShellScriptTests: XCTestCase {
         try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 146)))
         try page.run("press({ clientY: 55 });")
         XCTAssertEqual(page.string(drags), "2")
+    }
+
+    func testAnotherSitesPageNeverAsksForADrag() throws {
+        let page = try ShellPage(origin: "https://login.example.org")
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+        try page.run("press({ clientY: 20 });")
+        XCTAssertEqual(page.string("String(posted.filter(function (m) { return m.type === 'drag'; }).length)"), "0")
+    }
+
+    // The library keeps its mark through a key with a modifier, but ⌥Tab moves the focus.
+    func testATabWithAnyModifierShowsTheFocusAndNoOtherKeyDoes() throws {
+        let page = try ShellPage()
+        let marked = "String('data-k-pointer' in attributes)"
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+        try page.run("listeners.keydown.forEach(function (fn) { fn({ key: 'k', metaKey: true }); });")
+        XCTAssertEqual(page.string(marked), "true")
+        try page.run("listeners.keydown.forEach(function (fn) { fn({ key: 'Tab', altKey: true }); });")
+        XCTAssertEqual(page.string(marked), "false")
     }
 }
 
@@ -376,6 +383,7 @@ private final class ShellPage {
         toggleAttribute: function (k, on) { if (on) attributes[k] = ""; else delete attributes[k]; },
         getAttribute: function (k) { return k in attributes ? attributes[k] : null; },
         hasAttribute: function (k) { return k in attributes; },
+        removeAttribute: function (k) { delete attributes[k]; },
         style: { setProperty: function (k, v) { properties[k] = v; } }
       },
       adoptedStyleSheets: [],
@@ -385,8 +393,9 @@ private final class ShellPage {
     function press(options) {
       var target = Object.create(Element.prototype);
       target.closest = function () { return options.interactive ? target : null; };
-      target.matches = function () { return !!options.ground; };
-      var event = { button: options.button || 0, clientY: options.clientY, metaKey: !!options.metaKey, ctrlKey: false, shiftKey: false, altKey: false, target: target };
+      target.matches = function () { return false; };
+      target.getBoundingClientRect = function () { return { left: 0, top: 0 }; };
+      var event = { button: options.button || 0, clientX: 0, clientY: options.clientY, metaKey: !!options.metaKey, ctrlKey: false, shiftKey: false, altKey: false, target: target };
       (documentListeners.mousedown || []).forEach(function (fn) { fn(event); });
     }
     """

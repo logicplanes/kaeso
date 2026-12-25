@@ -133,11 +133,11 @@ final class WindowHarness {
     }
 
     @discardableResult
-    func evaluate(_ script: String, in page: InstancePage? = nil) -> Any? {
-        let page = page ?? controller.currentPage!
+    func evaluate(_ script: String, in page: InstancePage? = nil, webView: WKWebView? = nil) -> Any? {
+        let webView = webView ?? (page ?? controller.currentPage!).webView
         var result: Any?
         var finished = false
-        page.webView.evaluateJavaScript(script) { value, _ in
+        webView.evaluateJavaScript(script) { value, _ in
             result = value
             finished = true
         }
@@ -145,7 +145,7 @@ final class WindowHarness {
         return result
     }
 
-    func string(_ script: String) -> String { evaluate(script) as? String ?? "" }
+    func string(_ script: String, in webView: WKWebView? = nil) -> String { evaluate(script, webView: webView) as? String ?? "" }
 
     // The view AppKit hands a click or the pointer to, found from the window's frame view as the window server's events are.
     func hit(_ point: NSPoint) -> NSView? {
