@@ -44,3 +44,9 @@ export const frames = ["src/router.tsx", "src/shell/route-pending.tsx"].flatMap(
     return { name: path.slice(path.lastIndexOf("/") + 1), file: `/${chunk.file}` };
   }),
 );
+
+/** The files of the translated languages: the texts every page needs, and each route's by its source file. */
+export const catalogs = JSON.parse(readFileSync(join(dist, ".vite/catalogs.json"), "utf8")) as Record<
+  "de" | "zh-CN",
+  { shell: string; routes: Record<string, string> }
+>;

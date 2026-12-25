@@ -14,7 +14,7 @@ struct PageSnapshot: Codable, Equatable, Sendable {
     enum Rail: String, Codable { case present, absent, unknown }
 
     // The console an app from before the rail showed had none; a look it kept while signed out says nothing about it.
-    var withoutRail: Bool { rail == .absent || rail == nil && console }
+    var knownRail: Rail { rail ?? (console ? .absent : .unknown) }
 
     // The Mac may have changed between light and dark since the console drew this panel.
     var panelColor: NSColor? {

@@ -1,0 +1,56 @@
+import { Suspense, type ReactNode } from "react";
+import { CatchBoundary } from "@tanstack/react-router";
+
+// The notice and its texts come with the shell's listeners, so a first load doesn't carry what hardly anyone sees. Until
+// they are there, a missing part is remembered.
+let missed = false;
+let notice = () => {
+  missed = true;
+};
+
+export const sayPartIsMissing = () => notice();
+
+export function onPartMissing(say: () => void) {
+  notice = say;
+  if (missed) say();
+  missed = false;
+}
+
+interface ContainedProps {
+  children: ReactNode;
+  /** What stands in the part's place once it has failed. */
+  failed?: ReactNode;
+  /** Says nothing: for a part nobody misses, or the notices themselves. */
+  quiet?: boolean;
+  onFail?: () => void;
+  /** Whether the part is asked for: each time it is, one that is missing says so again. */
+  asked?: boolean;
+}
+
+/**
+ * Keeps a part's failure in its own place. Without it, code that can't be loaded, as in a tab that was open during an update,
+ * takes the page or the whole console with it.
+ */
+export function Contained({ children, failed, quiet, onFail, asked }: ContainedProps) {
+  return (
+    <CatchBoundary
+      getResetKey={() => String(asked)}
+      errorComponent={() => failed}
+      onCatch={() => {
+        if (!quiet) notice();
+        onFail?.();
+      }}
+    >
+      {children}
+    </CatchBoundary>
+  );
+}
+
+/** A `Suspense` for a part whose code comes after its page's, which also keeps its failure to itself; `stays` keeps the fallback then. */
+export function Late({ children, fallback, stays, failed = stays && fallback, ...contained }: ContainedProps & { fallback?: ReactNode; stays?: boolean }) {
+  return (
+    <Contained failed={failed} {...contained}>
+      <Suspense fallback={fallback}>{children}</Suspense>
+    </Contained>
+  );
+}

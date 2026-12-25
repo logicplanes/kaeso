@@ -50,6 +50,25 @@ describe("LogInspector", () => {
     await waitFor(async () => expect(await sheet()).toHaveTextContent("/v1/messages · Streamed · req_0042"));
   });
 
+  it("heads a request with its model's name, or with the id of one without a name in the ids' typeface", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    const named = logEntry({ id: "req_named", provider: "anthropic", model: "claude-sonnet-4-5" });
+    logsData({
+      rows: [logRow()],
+      entries: [named, { ...named, id: "req_plain", model: "text-embedding-3" }, { ...named, id: "req_none", model: "", endpoint: "/v1/files" }],
+    });
+    const first = await renderApp(projectPath("logs?log=req_named"));
+    expect(await within(await sheet()).findByText("Claude Sonnet 4.5", { selector: "h2 *" })).not.toHaveClass("mono");
+    first.unmount();
+    const second = await renderApp(projectPath("logs?log=req_plain"));
+    expect(await within(await sheet()).findByText("text-embedding-3", { selector: "h2 *" })).toHaveClass("mono");
+    second.unmount();
+    // A request without a model is headed by its endpoint, which isn't an id.
+    await renderApp(projectPath("logs?log=req_none"));
+    expect(await within(await sheet()).findByText("/v1/files", { selector: "h2 *" })).not.toHaveClass("mono");
+  });
+
   it("sums up a failed streamed request from the playground", async () => {
     signedIn();
     projectData({ accounts: [serviceAccount()], models: [catalogueModel()] });
