@@ -44,6 +44,7 @@ import { useOrgPrices } from "~/kaeso/org-prices";
 import { useProviders } from "~/kaeso/providers";
 import { saveText } from "~/features/project/playground/export";
 import { toast } from "~/shell/toast";
+import { PhoneActions } from "~/kaeso/phone-actions";
 import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { CSV_PRICES, parsePricesCsv, pricesCsv, type ParsedPrices } from "./price-csv";
@@ -124,10 +125,14 @@ const fromKey = (k: string) => {
   return at < 0 ? { provider: k, model: null } : { provider: k.slice(0, at), model: k.slice(at + 1) || null };
 };
 
+const NEW_PRICE = {};
+
 export function PricesTab({
   org,
   project,
   canManage,
+  setting,
+  onSettingEnd,
   opened,
   onOpen,
   asked,
@@ -136,6 +141,9 @@ export function PricesTab({
   org: string;
   project: string;
   canManage: boolean;
+  /** The page's own button asked for a new price. */
+  setting: boolean;
+  onSettingEnd: () => void;
   opened: string | undefined;
   onOpen: (key: string | undefined) => void;
   asked: string | undefined;
@@ -147,7 +155,8 @@ export function PricesTab({
   const catalog = useProviders(org);
   const phone = usePhone();
   const [now] = useState(() => Date.now());
-  const [editing, setEditing] = useState<{ provider?: string; model?: string | null } | null>(() => (asked && canManage ? fromKey(asked) : null));
+  const [picked, setEditing] = useState<{ provider?: string; model?: string | null } | null>(() => (asked && canManage ? fromKey(asked) : null));
+  const editing = picked ?? (setting ? NEW_PRICE : null);
   // The dialog a link asked for opens once; the link's parameter goes, so going back doesn't open it again.
   useEffect(() => {
     if (asked) onAsked();
@@ -212,22 +221,33 @@ export function PricesTab({
   return (
     <>
       <Toolbar aria-label={t("models.prices.title", "Prices")}>
-        <Text variant="small" tone="secondary">
+        <Text variant="small" tone="secondary" className="min-w-0 flex-1 sm:flex-none">
           {t("models.prices.order", "Requests cost the project's price, else KPMR's.")}
         </Text>
-        <Toolbar.Spacer />
-        <Button size="sm" leadingIcon={icons.download} disabled={!rows.length} onClick={exportCsv}>
-          {t("models.prices.export", "Export CSV")}
-        </Button>
-        {canManage && (
-          <Button size="sm" leadingIcon={icons.upload} onClick={() => setImporting(true)}>
-            {t("models.prices.import", "Import CSV")}
-          </Button>
-        )}
-        {canManage && rows.length > 0 && (
-          <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
-            {t("models.prices.set", "Set price")}
-          </Button>
+        {!phone && <Toolbar.Spacer />}
+        {phone ? (
+          <PhoneActions
+            items={[
+              { label: t("models.prices.export", "Export CSV"), icon: icons.download, disabled: !rows.length, onClick: exportCsv },
+              ...(canManage ? [{ label: t("models.prices.import", "Import CSV"), icon: icons.upload, onClick: () => setImporting(true) }] : []),
+            ]}
+          />
+        ) : (
+          <>
+            <Button size="sm" leadingIcon={icons.download} disabled={!rows.length} onClick={exportCsv}>
+              {t("models.prices.export", "Export CSV")}
+            </Button>
+            {canManage && (
+              <Button size="sm" leadingIcon={icons.upload} onClick={() => setImporting(true)}>
+                {t("models.prices.import", "Import CSV")}
+              </Button>
+            )}
+            {canManage && rows.length > 0 && (
+              <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setEditing({})}>
+                {t("models.prices.set", "Set price")}
+              </Button>
+            )}
+          </>
         )}
       </Toolbar>
       {list.isError ? (
@@ -275,7 +295,17 @@ export function PricesTab({
       <DialogScope open={!!editing}>
         {/* It fills itself from the price in force, so it opens once the list and the catalogue are in. */}
         {editing && list.data && catalogue.data && (
-          <PriceDialog org={org} project={project} models={catalogue.data} rows={rows} start={editing} onClose={() => setEditing(null)} />
+          <PriceDialog
+            org={org}
+            project={project}
+            models={catalogue.data}
+            rows={rows}
+            start={editing}
+            onClose={() => {
+              setEditing(null);
+              onSettingEnd();
+            }}
+          />
         )}
       </DialogScope>
       <DialogScope open={importing}>{importing && <ImportDialog org={org} project={project} rows={rows} onClose={() => setImporting(false)} />}</DialogScope>

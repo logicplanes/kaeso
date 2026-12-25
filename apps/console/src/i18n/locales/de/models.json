@@ -49,7 +49,6 @@
   "models.cacheReadWrite": "Cache-Lesen {read}, Cache-Schreiben {write}",
   "models.cacheWrite": "Cache-Schreiben {write}",
   "models.contextHint": "Kontextfenster: {tokens} Token",
-  "models.contextOf": "{tokens} Kontext",
   "models.cap.pdf": "PDF-Eingabe",
   "models.cap.reasoning": "Reasoning",
   "models.cap.structuredOutput": "Strukturierte Ausgabe",
@@ -105,8 +104,6 @@
   "models.field.timeout": "Zeitlimit",
   "models.fieldReset": "{field} auf KPMR zurückgesetzt",
   "models.filter": "Modelle filtern",
-  "models.filters": "Filter",
-  "models.filtersCount": "Filter · {count}",
   "models.heading.model": "Modell",
   "models.heading.price": "Preis pro 1 Mio.",
   "models.inCatalogue": "Im Katalog",
@@ -798,5 +795,6 @@
   "models.source.project": "Projektpreis",
   "models.prices.keptHint": "Die über die API festgelegten Preise für lange Prompts und pro Einheit bleiben beim neuen Preis, in seiner Währung.",
   "models.prices.importUnchanged": "{count, plural, one {# Zeile wiederholt einen Preis des Projekts und bleibt, wie er ist.} other {# Zeilen wiederholen Preise des Projekts und bleiben, wie sie sind.}}",
-  "models.prices.followsTokens": "Sobald Sie einen Eingabe-, Ausgabe- oder Cache-Preis festlegen, folgen die leeren Reasoning-, Bild-, Audio-, Langprompt- und Einheitspreise Ihren Tokenpreisen statt denen von KPMR."
+  "models.prices.followsTokens": "Sobald Sie einen Eingabe-, Ausgabe- oder Cache-Preis festlegen, folgen die leeren Reasoning-, Bild-, Audio-, Langprompt- und Einheitspreise Ihren Tokenpreisen statt denen von KPMR.",
+  "models.retiring.showShort": "Anzeigen"
 }

@@ -5,7 +5,6 @@ import { AlertDialog, Banner, Button, Code, Empty, GrantSummary, Input, Section,
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
-import { fieldError } from "~/api/field-error";
 import type { AgentActivityView, AgentCatalogue, AgentView, Grantable } from "~/api/generated/types";
 import { agentActivityQuery, agentCatalogueQuery, agentQuery, grantableQuery } from "~/api/queries/agents";
 import { useApiMutation } from "~/auth/mutation";
@@ -16,7 +15,8 @@ import { t } from "~/i18n";
 import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
-import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
+import { EmptyRow, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
+import { RowsLoading, SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 
 export interface AgentSearch {
@@ -50,7 +50,12 @@ export function AgentPage({ agent, search }: { agent: string; search: AgentSearc
   if (!view.data || !cat.data || !grantable.data) {
     return (
       <SettingsPage title={view.data?.name ?? t("account.agent", "Agent")} context={t("account.agents", "Agents")}>
-        <SettingsLoading rows={4} />
+        <SettingsLoading
+          sections={[
+            { title: t("account.agentDetails", "Details"), rows: 1, lines: 1 },
+            { title: t("account.agentRights", "Rights"), rows: 4 },
+          ]}
+        />
       </SettingsPage>
     );
   }
@@ -65,17 +70,18 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
   const askedFor = rightLabels(cat, [search.add ?? ""]);
   const [requested] = useState(() => (search.add ? withRequested(cat, grantable, saved, search.add, search.org, search.project) : null));
   const [draft, setDraft] = useState<AgentDraft>(requested?.draft ?? saved);
-  const [name, setName] = useState(agent.name);
+  const draftName = useDraft(agent.name);
+  const name = draftName.value;
   const [confirming, setConfirming] = useState<string[] | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [customizing, setCustomizing] = useState(() => !!requested);
 
   const details = useApiMutation({
-    mutationFn: async () =>
+    mutationFn: async (next: string) =>
       data(
         await api.PATCH("/platform/v1/me/agents/{agent}", {
           params: { path: { agent: agent.id } },
-          body: { name: name.trim() },
+          body: { name: next },
         }),
       ),
     invalidates: AGENTS,
@@ -102,11 +108,6 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
   });
 
   const changedRights = JSON.stringify(toGrant(draft)) !== JSON.stringify(toGrant(saved));
-  const nameReason = !name.trim()
-    ? t("account.enterName", "Enter a name")
-    : name.trim() === agent.name
-      ? t("account.noChange", "No change to save")
-      : undefined;
   const stored = rights.isSuccess && JSON.stringify(toGrant(rights.variables)) === JSON.stringify(toGrant(draft));
   // A right the address asked for is filled in, not entered.
   const entered = JSON.stringify(toGrant(draft)) !== JSON.stringify(toGrant(requested?.draft ?? saved));
@@ -149,30 +150,20 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
         <SettingsGroup>
           <SettingsRow
             title={t("common.name", "Name")}
-            description={t("account.agentNameHint", "Shown in your agent list and the audit log.")}
             control={
-              <div className="flex min-w-0 items-start gap-8">
-                <div className="w-full min-w-0 sm:w-240">
-                  <Input
-                    aria-label={t("common.name", "Name")}
-                    size="sm"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && !nameReason && !details.isPending && void details.mutateAsync()}
-                    maxLength={100}
-                    error={fieldError(details.error, "name")}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  loading={details.isPending}
-                  disabled={!!nameReason}
-                  {...(nameReason ? { disabledReason: nameReason } : {})}
-                  onClick={() => void details.mutateAsync()}
-                >
-                  {t("common.save", "Save")}
-                </Button>
-              </div>
+              <SavedField
+                error={details.variables === name.trim() ? refusal(details.error) : undefined}
+                changed={draftName.changed}
+                reason={name.trim() ? undefined : t("account.enterName", "Enter a name")}
+                saving={details.isPending}
+                onSave={() => {
+                  draftName.edit(name.trim());
+                  if (name.trim() !== agent.name) details.mutate(name.trim());
+                }}
+                onReset={draftName.reset}
+              >
+                <Input aria-label={t("common.name", "Name")} size="sm" value={name} onChange={(e) => draftName.edit(e.target.value)} maxLength={100} />
+              </SavedField>
             }
           />
         </SettingsGroup>
@@ -272,9 +263,9 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
       {activity.isError ? (
         <LoadFailed query={activity} title={t("account.agentActivityFailed", "The activity couldn't load")} />
       ) : activity.isPending ? (
-        <SettingsLoading rows={3} />
+        <RowsLoading rows={3} />
       ) : calls.length === 0 ? (
-        <Empty icon={icons.tools} size="md" title={t("account.agentNoActivity", "No tool calls yet")} />
+        <EmptyRow>{t("account.agentNoActivity", "No tool calls yet")}</EmptyRow>
       ) : (
         <SettingsGroup>
           {calls.map((c) => {

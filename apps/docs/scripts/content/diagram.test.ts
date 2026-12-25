@@ -2,8 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { font, neutral } from "@logicplanes/kaeso-tokens";
+import { neutral } from "@logicplanes/kaeso-tokens";
 import {
+  DIAGRAM_FONT,
   DIAGRAM_RADIUS,
   diagramCss,
   diagramFile,
@@ -83,7 +84,7 @@ describe("the look", () => {
       theme: "base",
       layout: "layered",
       securityLevel: "strict",
-      fontFamily: font.sans,
+      fontFamily: DIAGRAM_FONT,
       fontSize: 14,
       flowchart: { minNodeWidth: 0 },
       state: { minNodeWidth: 0 },
@@ -97,6 +98,8 @@ describe("the look", () => {
     });
     expect(vars(dark)).toMatchObject({ primaryColor: neutral["bg-raised"].dark, primaryTextColor: neutral.text.dark, darkMode: true });
     expect(DIAGRAM_RADIUS).toBe(4);
+    // Drawn with Inter itself: another list would give each committed drawing a new name.
+    expect(DIAGRAM_FONT).toBe('"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif');
   });
 
   it("draws an accent node in ink and an outside node dashed, in each theme", () => {

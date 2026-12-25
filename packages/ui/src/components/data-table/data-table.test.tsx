@@ -204,7 +204,7 @@ describe("DataTable", () => {
       render(<DataTable aria-label="Costs" data={rows} columns={columns.map((c) => ({ ...c, meta: { ...c.meta, priority: 1 } }))} getRowId={(r) => r.id} />);
       const cell = within(screen.getByText("staging").closest<HTMLElement>("[role=row]")!).getAllByRole("cell").at(-1)!;
       const header = screen.getAllByRole("columnheader").at(-1)!;
-      expect(cell).toHaveClass("sticky", "row-rule");
+      expect(cell).toHaveClass("sticky", "row-rule-pinned");
       expect(cell.closest("[role=row]")).toHaveClass("row-rule");
       expect(header).toHaveClass("sticky", "right-0", "bg-panel", "rule-b");
       expect(header.className).not.toMatch(/rounded/);
@@ -259,6 +259,28 @@ describe("DataTable on the gutter", () => {
     );
     expect(container.firstElementChild).not.toHaveClass("px-gutter");
   });
+  it("is as wide as its place everywhere, and on a phone gives that up only inside content that pads itself", () => {
+    const table = <DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} />;
+    const { container, rerender } = render(table);
+    expect(container.firstElementChild).toHaveClass("w-full");
+    expect(container.firstElementChild).not.toHaveClass("max-sm:w-auto");
+    rerender(<GutterContent padded>{table}</GutterContent>);
+    expect(container.firstElementChild).toHaveClass("w-full", "max-sm:w-auto", "max-sm:-mx-16");
+  });
+
+  it("leaves the headings of a list on a phone to screen readers", () => {
+    render(
+      <DataTable
+        aria-label="Requests"
+        listOnPhone
+        data={[{ id: "a", model: "gpt-5" }]}
+        columns={[col.text({ id: "model", header: "Model" }, (r: { id: string; model: string }) => r.model)]}
+        getRowId={(r) => r.id}
+      />,
+    );
+    expect(document.querySelector(".sticky.top-0")).toHaveClass("max-sm:sr-only");
+  });
+
   it("starts its empty state and its load error on its own gutter, not 24px further in", () => {
     const { container, rerender } = render(
       <DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} empty={<Empty title="No requests in this range" />} />,

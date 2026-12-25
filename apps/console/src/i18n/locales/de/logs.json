@@ -146,6 +146,7 @@
   "logs.noMatchHint": "Entfernen Sie einen Filter oder erweitern Sie den Zeitraum.",
   "logs.off": "Anfrageprotokolle sind in dieser Installation ausgeschaltet",
   "logs.offHint": "Nutzung, Limits und Budgets zählen weiterhin jede Anfrage.",
+  "logs.keyNotId": "Das ist ein Schlüssel, keine ID",
   "logs.openById": "Anfrage per ID öffnen",
   "logs.param.audio": "Audioausgabe",
   "logs.param.modalities": "Ausgabearten",
@@ -506,5 +507,12 @@
   "logs.stop.bySomeone": "Jemand hat sie gestoppt",
   "logs.inspector.onlyGroup": "Nur Anfragen aus dieser Gruppe zeigen",
   "logs.inspector.searchCap": "Websuchen",
-  "logs.inspector.searchCapSet": "Von Kaeso wegen des Ausgabenbudgets auf {count, plural, one {# Suche} other {# Suchen}} begrenzt"
+  "logs.inspector.searchCapSet": "Von Kaeso wegen des Ausgabenbudgets auf {count, plural, one {# Suche} other {# Suchen}} begrenzt",
+  "logs.range.shortHour": "1 Stunde",
+  "logs.range.shortDay": "24 Stunden",
+  "logs.range.shortWeek": "7 Tage",
+  "logs.range.shortMonth": "30 Tage",
+  "logs.findFilter": "Filter suchen",
+  "logs.noSuchFilter": "Kein Filter mit diesem Namen",
+  "logs.addFilterSet": "Filter hinzufügen, {count} gesetzt"
 }

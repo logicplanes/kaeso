@@ -7,6 +7,7 @@ import { hoverReason, notifications } from "~/test/fixtures/org";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { logContent, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { leftOut } from "./from-logs-dialog";
 import { expectedText, itemTitle, uploadLine } from "./text";
@@ -125,6 +126,25 @@ describe("DatasetsPage", () => {
     expect(screen.getByRole("grid", { name: "Datasets" })).toHaveTextContent("1 item");
     await user.click(screen.getByRole("tab", { name: "All" }));
     await waitFor(() => expect(within(screen.getByRole("grid", { name: "Datasets" })).getAllByRole("gridcell")).toHaveLength(3));
+  });
+
+  it("on a phone, chooses active or archived from a menu under the page's own tabs", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    datasetsApi([dataset(), dataset({ id: "dset_old", name: "Old mail", archived_at: "2026-10-01T00:00:00Z" })]);
+    const { user } = await renderApp(projectPath("evals?tab=datasets"));
+    const cells = () => within(screen.getByRole("grid", { name: "Datasets" })).getAllByRole("gridcell");
+    await screen.findByRole("grid", { name: "Datasets" });
+    for (const [name, count] of [
+      ["All", 2],
+      ["Archived", 1],
+      ["Active", 1],
+    ] as const) {
+      await user.click(screen.getByRole("combobox", { name: "Datasets" }));
+      await user.click(await screen.findByRole("option", { name }));
+      await waitFor(() => expect(cells()).toHaveLength(count));
+    }
   });
 
   it("offers the first dataset, and says when none is archived", async () => {

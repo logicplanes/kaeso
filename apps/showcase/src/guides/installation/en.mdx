@@ -19,7 +19,7 @@ import routerLink from "~/guides/code/router-link.tsx.txt?raw";
 
 ## Styles
 
-With Tailwind CSS v4, import the library's Tailwind entry after Tailwind itself. It brings the tokens, the theme in which only token values exist, the fonts and the component styles, and tells Tailwind to scan the library.
+With Tailwind CSS v4, import the library's Tailwind entry after Tailwind itself. It brings the tokens, the theme in which only token values exist, the fonts and the component styles, and tells Tailwind to scan the library. Until Inter arrives, text is drawn in Arial or Liberation Sans scaled to Inter's widths (`Inter Fallback`), so nothing moves when it does; there is nothing more to download.
 
 <CodeView lang="css" code={`@import "tailwindcss";\n@import "@logicplanes/kaeso-ui/tailwind.css";`} />
 

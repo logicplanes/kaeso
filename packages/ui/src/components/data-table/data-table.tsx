@@ -80,6 +80,7 @@ export interface DataTableProps<T> {
   loadingMore?: boolean | undefined;
   onLoadMore?: (() => void) | undefined;
   stickyFirstColumn?: boolean | undefined;
+  listOnPhone?: boolean | undefined;
   virtualizeAbove?: number | undefined;
   "aria-label": string;
   className?: string | undefined;
@@ -190,6 +191,7 @@ function DataTableInner<T>(
     loadingMore,
     onLoadMore,
     stickyFirstColumn,
+    listOnPhone,
     // Below a page of 100 rows, so a full page is drawn by visible rows from the start and the next page loads into the
     // same rows instead of redrawing every row of the table.
     virtualizeAbove = 50,
@@ -348,7 +350,8 @@ function DataTableInner<T>(
     initialOffset: () => getScrollElement()?.scrollTop ?? 0,
   });
 
-  const cellPad = (i: number) => cn("flex min-w-0 items-center px-12", inset && i === 0 && "pl-20", inset && i === cols.length - 1 && "pr-20");
+  const cellPad = (i: number) =>
+    cn("flex min-w-0 items-center px-12", i === 0 && (inset ? "pl-20" : "max-sm:pl-16"), i === cols.length - 1 && (inset ? "pr-20" : "max-sm:pr-16"));
   const onRaised = inset || raised;
   const stickyCol = (i: number, header = false, on = false) =>
     ((stickyFirstColumn && i === 0) || (pinEnd && i === cols.length - 1)) &&
@@ -364,7 +367,7 @@ function DataTableInner<T>(
             ? "bg-raised group-hover/tr:bg-raised-hover group-active/tr:bg-raised-pressed"
             : "bg-panel group-hover/tr:bg-fill-1 group-active/tr:bg-fill-2",
       i === 0 ? "left-0" : "right-0",
-      !inset && !header && "row-rule",
+      !inset && !header && "row-rule-pinned",
     );
 
   const focusable = !!onRowClick || !!selectable;
@@ -755,7 +758,7 @@ function DataTableInner<T>(
         if (typeof ref === "function") ref(e);
         else if (ref) (ref as { current: HTMLDivElement | null }).current = e;
       }}
-      className={cn("relative w-full min-w-0", !inset && !padded && "px-gutter", className)}
+      className={cn("relative w-full min-w-0", !inset && (padded ? "max-sm:-mx-16 max-sm:w-auto" : "px-gutter max-sm:px-0"), className)}
     >
       <div
         role={focusable ? "grid" : "table"}
@@ -769,7 +772,7 @@ function DataTableInner<T>(
           ref={head}
           role="rowgroup"
           hidden={headless}
-          className={cn("sticky top-0 z-20 overflow-hidden", onRaised ? "bg-raised" : "bg-panel")}
+          className={cn("sticky top-0 z-20 overflow-hidden", onRaised ? "bg-raised" : "bg-panel", listOnPhone && "max-sm:sr-only")}
           {...(headTop ? { style: { top: headTop } } : {})}
           onKeyDown={onHeadKeyDown}
           onFocus={(e) => {
@@ -800,7 +803,7 @@ function DataTableInner<T>(
           {error ? (
             <div role="row">
               <div role={cellRole} aria-colspan={cols.length} className="block">
-                <div>
+                <div className={cn(!inset && "max-sm:px-16")}>
                   <GutterContent>
                     <Empty
                       size="compact"
@@ -849,7 +852,7 @@ function DataTableInner<T>(
                             ))}
                           </div>
                         )),
-                        empty ?? <Empty title={t("dataTable.noRows", "No rows")} />,
+                        <div className={cn(!inset && "max-sm:px-16")}>{empty ?? <Empty title={t("dataTable.noRows", "No rows")} />}</div>,
                       )
                     : (empty ?? <Empty size="compact" title={t("dataTable.noRows", "No rows")} />)}
                 </GutterContent>

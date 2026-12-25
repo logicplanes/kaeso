@@ -1,5 +1,6 @@
 import { userContent, type TurnFile } from "./attachments";
 import type { DecisionAnswer, DecisionQuestion, MediaItem, ResponseViewProps } from "@logicplanes/kaeso-ui/playground";
+import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { PlaygroundModel } from "~/api/queries/playground";
 import { t } from "~/i18n";
 
@@ -210,6 +211,14 @@ export function historyItems(turns: readonly Turn[]): InputItem[] {
   return items;
 }
 
+// Someone who can open the request log gets a link instead of the id in the message.
+// The gateway writes a time as machines read it.
+const TIME = /\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g;
+export const errorOf = (r: ResponseState, linked: boolean): string | undefined => {
+  const error = r.error?.replace(TIME, (at) => formatDate(at, { time: true }));
+  return error && r.requestId && !linked ? t("playground.errorWithRequest", "{error} Request {id}", { error, id: r.requestId }) : error;
+};
+
 /** What a reply shows; `linked` when its id is a link to the request log instead of text. */
 export function replyView(
   r: ResponseState,
@@ -220,9 +229,7 @@ export function replyView(
     reasoning: r.reasoning,
     status: r.status === "waiting" ? "pending" : r.status === "completed" ? "done" : r.status === "failed" ? "error" : r.status,
     ...(r.incompleteReason ? { incompleteReason: r.incompleteReason } : {}),
-    ...(r.error
-      ? { error: r.requestId && !linked ? t("playground.errorWithRequest", "{error} Request {id}", { error: r.error, id: r.requestId }) : r.error }
-      : {}),
+    ...(r.error ? { error: errorOf(r, linked) } : {}),
     ...(r.reasoning && r.firstTextAt !== null && r.firstTokenAt !== null ? { reasoningDuration: r.firstTextAt - r.firstTokenAt } : {}),
   };
 }

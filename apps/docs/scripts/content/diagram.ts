@@ -94,6 +94,9 @@ export function diagramCss(theme: DiagramTheme): string {
   ].join("");
 }
 
+// A diagram is measured with Inter itself, so it doesn't name the font a page is drawn in until Inter arrives.
+export const DIAGRAM_FONT = font.sans.replace('"Inter Fallback", ', "");
+
 export function mermaidConfig(theme: DiagramTheme): Record<string, unknown> {
   const { text, secondary, ground, raised, ring, edge, onInk } = inks(theme);
   return {
@@ -102,7 +105,7 @@ export function mermaidConfig(theme: DiagramTheme): Record<string, unknown> {
     theme: "base",
     layout: "layered",
     darkMode: theme === "dark",
-    fontFamily: font.sans,
+    fontFamily: DIAGRAM_FONT,
     fontSize: SIZE,
     markdownAutoWrap: false,
     flowchart: {
@@ -126,9 +129,9 @@ export function mermaidConfig(theme: DiagramTheme): Record<string, unknown> {
       boxMargin: 8,
       boxTextMargin: 6,
       noteMargin: 10,
-      actorFontFamily: font.sans,
-      noteFontFamily: font.sans,
-      messageFontFamily: font.sans,
+      actorFontFamily: DIAGRAM_FONT,
+      noteFontFamily: DIAGRAM_FONT,
+      messageFontFamily: DIAGRAM_FONT,
       actorFontSize: SIZE,
       actorFontWeight: 600,
       noteFontSize: 13,
@@ -139,7 +142,7 @@ export function mermaidConfig(theme: DiagramTheme): Record<string, unknown> {
     themeVariables: {
       darkMode: theme === "dark",
       background: ground,
-      fontFamily: font.sans,
+      fontFamily: DIAGRAM_FONT,
       fontSize: `${SIZE}px`,
       radius: DIAGRAM_RADIUS,
       textColor: text,

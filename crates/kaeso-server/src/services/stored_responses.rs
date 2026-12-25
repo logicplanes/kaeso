@@ -19,7 +19,7 @@ use crate::state::AppState;
 /// (https://developers.openai.com/api/docs/guides/migrate-to-responses).
 pub const RETENTION: Duration = Duration::days(30);
 
-const SETTING: &str = "Allow responses stored at the provider";
+const SETTING: &str = "Stored responses";
 
 pub fn id_hash(id: &str) -> Vec<u8> {
     Sha256::digest(id.as_bytes()).to_vec()

@@ -60,11 +60,11 @@ export function SharedLinksPage({ org }: { org: string }) {
       ),
       subtitle: [kindLabel(l.kind), periodLabel(l), project ?? t("org.shared.wholeOrg", "Whole organization"), party({ kind: "user", id: l.created_by })]
         .filter(Boolean)
-        .join(" · "),
+        .join("\u00a0· "),
       meta: (
         <Text variant="small" tone="secondary">
           {t("org.shared.views", "{count, plural, one {# view} other {# views}}", { count: l.views })}
-          {" · "}
+          {"\u00a0· "}
           {l.expires_at ? t("org.shared.expires", "Expires {date}", { date: formatDate(l.expires_at) }) : t("org.shared.neverExpires", "Never expires")}
         </Text>
       ),

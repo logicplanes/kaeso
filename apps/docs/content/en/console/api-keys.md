@@ -21,7 +21,7 @@ Give each app and script its own API key, and limit what it may call and spend. 
 > [!IMPORTANT]
 > Copy the key before you close the dialog. Kaeso keeps only a hash of it and can't show it again. If you haven't copied it, the console asks before it closes.
 
-The default expiry is 90 days, or the longest choice allowed. When the organization or the project sets a maximum key lifetime, longer choices and **Never** are hidden.
+The default expiry is 90 days, or the longest choice allowed. When the organization or the project sets a maximum key lifetime, longer choices and **Never** are hidden. On a phone, **Create now** in the first step makes the key at once, with this expiry and **Inference** alone.
 
 Creating a key needs these rights:
 
@@ -60,7 +60,7 @@ The member gets an email in both cases, without the secret. Setting up a key for
 
 The search field finds keys by name or by the part of the key the list shows, and **Sort** orders them by **Name**, **Last used** or **Expires soonest**. Press `/` to search. Your own keys under **Account** › **API keys** have the same search and sort.
 
-With the right to see usage, each key also shows its requests of the last 30 days, and with the right to see costs what they cost. These figures show on a phone and in a window at least 1,280 pixels wide; from 1,440 pixels a line of the last 14 days joins them.
+With the right to see usage, each key also shows its requests of the last 30 days, and with the right to see costs what they cost. These figures show in a window at least 1,280 pixels wide; from 1,440 pixels a line of the last 14 days joins them. On a phone each key shows its cost, or its requests without the right to see costs, and a key that expires within 14 days says so in place of its last use.
 
 Choose a key to open its sheet. It shows whom the key belongs to, its access, who created it and when, its expiry, its last use and its id. With the right **Manage limits**, you can change its **Models** and **Limits** there at any time. **See requests** opens the [request logs](request-logs.md) filtered to the key, and **History** the project's [audit log](organizations-and-projects.md#read-the-audit-log) filtered to it, each for someone who may read it.
 

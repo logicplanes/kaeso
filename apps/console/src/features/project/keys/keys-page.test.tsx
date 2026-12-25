@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { NOW, ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
-import { apiKey, listed, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
-import { on, requests } from "~/test/network";
+import { apiKey, listed, usageRow, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
+import { apiError, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const KEYS = "orgs/:org/projects/:project/keys";
@@ -48,6 +49,91 @@ describe("KeysPage", () => {
     expect(within(grid).getByRole("gridcell", { name: /old-key/ })).toHaveTextContent(/Expired/);
     expect(within(within(grid).getByRole("gridcell", { name: /nightly-batch/ })).getByRole("img", { name: "ci-deploy" })).toBeInTheDocument();
     expect(within(grid).getByRole("gridcell", { name: /nightly-batch/ })).not.toHaveTextContent("Disabled");
+  });
+
+  it("on a phone, says in place of the last use that a key stops within two weeks or has expired, and for whom", async () => {
+    asPhone();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    signedIn();
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+    projectData({
+      members: [projectMember()],
+      keys: [
+        apiKey({ last_used_at: "2026-10-15T11:00:00Z", expires_at: inDays(15) }),
+        apiKey({ id: "key_soon", name: "expiring-soon", expires_at: inDays(5), access: "both" }),
+        apiKey({ id: "key_new", name: "replaced", expires_at: inDays(20), replaced_by: "key_web" }),
+        apiKey({ id: "key_old", name: "old-key", state: "expired", expires_at: "2026-09-01T12:00:00Z" }),
+        apiKey({ id: "key_off", name: "switched-off", state: "disabled", expires_at: "2026-09-01T12:00:00Z" }),
+      ],
+    });
+    await renderApp(projectPath("keys?scope=all"));
+
+    const row = async (name: RegExp) => within(await screen.findByRole("gridcell", { name }));
+    expect((await row(/expiring-soon/)).getByText("Expires in 5 days")).toHaveClass("text-warning-text");
+    // The id and the owner need the line under the name; what the key may do is in its sheet.
+    expect((await row(/expiring-soon/)).queryByText(/Inference \+ platform/)).toBeNull();
+    expect((await row(/replaced/)).getByText(/^Replaced; stops/)).toHaveClass("text-warning-text");
+    expect((await row(/old-key/)).getByText("Expired")).toHaveClass("text-danger-text");
+    expect((await row(/checkout-web/)).queryByText(/Expires/)).toBeNull();
+    expect((await row(/checkout-web/)).getByText(/^Used/)).toBeInTheDocument();
+    expect((await row(/switched-off/)).queryByText("Expired")).toBeNull();
+    expect((await row(/checkout-web/)).getByText("Ada Okafor")).toBeInTheDocument();
+  });
+
+  it("on a phone, says once whose a key is, by name, and never by an id while the name is still loading", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey({ principal: { kind: "user", id: "usr_grace" } })] });
+    const grace = projectMember({ user: { ...projectMember().user, id: "usr_grace", name: "Grace Hopper" } });
+    let answer = () => {};
+    const late = new Promise<void>((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/projects/:project/members", () => late.then(() => ({ data: [grace], has_more: false, next_cursor: null })));
+    await renderApp(projectPath("keys"));
+    const row = (await screen.findByRole("gridcell", { name: /checkout-web/ })).closest<HTMLElement>('[role="row"]') ?? document.body;
+    expect(row).not.toHaveTextContent("usr_grace");
+    act(() => answer());
+    expect(await within(row).findByText("Grace Hopper")).toBeInTheDocument();
+    // The name stands where a wide row has the picture, whose letter would say it again.
+    expect(within(row).queryByText("G")).toBeNull();
+  });
+
+  it("on a phone, leaves the figures out when they can't load", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    on("GET", "orgs/:org/projects/:project/usage", apiError(400, "invalid_request", "No figures."));
+    await renderApp(projectPath("keys"));
+    const row = await screen.findByRole("row", { name: /checkout-web/ });
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/usage")).not.toHaveLength(0));
+    await waitFor(() => expect(row.querySelector(".animate-skeleton")).toBeNull());
+    expect(row).not.toHaveTextContent("$");
+  });
+
+  it("on a phone, counts a key's requests for someone who may not see costs", async () => {
+    asPhone();
+    signedIn({ projectRights: without("costs.view") });
+    projectData({ keys: [apiKey(), apiKey({ id: "key_idle", name: "idle" })], members: [projectMember()] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [usageRow({ key: "key_web", requests: 4321 })] });
+    await renderApp(projectPath("keys"));
+    expect(await within(await screen.findByRole("row", { name: /checkout-web/ })).findByText("4,321")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /idle/ })).getByText("0")).toBeInTheDocument();
+    expect(await screen.findByText("Requests, 30 days")).toBeInTheDocument();
+    expect(screen.queryByText("Cost, 30 days")).not.toBeInTheDocument();
+  });
+
+  it("on a phone, names the owner the keys are narrowed to under the bar, and a tap shows everyone's again", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    const { user, router } = await renderApp(projectPath("keys?owner=user:usr_ada&sort=used"));
+
+    const chip = await screen.findByRole("button", { name: "Remove the Owner filter" });
+    // The order isn't a filter: it hides no key.
+    expect(screen.getByRole("button", { name: "Filters, 1 set" })).toHaveTextContent("1");
+    await user.click(chip);
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("owner"));
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
   });
 
   it("shows an owner's picture on their keys, or their initial without one", async () => {

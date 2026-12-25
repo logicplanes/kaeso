@@ -186,6 +186,70 @@ describe("CommandList", () => {
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("select");
   });
 
+  it("leaves the highlight on the option it was moved to when more results arrive, and starts again for another search", () => {
+    const onSelect = vi.fn();
+    const list = (values: string[], query: string) => (
+      <CommandList
+        groups={[{ id: "found", items: values.map((v) => ({ value: v, label: v })) }]}
+        aria-label="Found"
+        query={query}
+        match={() => 1}
+        onSelect={onSelect}
+      />
+    );
+    const { rerender } = render(list(["north", "northern"], "no"));
+    const highlighted = () => document.getElementById(screen.getByRole("combobox").getAttribute("aria-activedescendant") ?? "")?.textContent;
+    rerender(list(["best", "north", "northern"], "no"));
+    expect(highlighted()).toBe("best");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    rerender(list(["best", "another", "north", "northern"], "no"));
+    expect(highlighted()).toBe("north");
+    rerender(list(["best", "another", "northern"], "no"));
+    expect(highlighted()).toBe("best");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    rerender(list(["best", "another", "northern", "north"], "nor"));
+    expect(highlighted()).toBe("best");
+  });
+
+  it("brings the highlighted option back into sight when more results push it down, unless the pointer chose it", () => {
+    const seen: string[] = [];
+    const scroll = vi.fn(function (this: HTMLElement) {
+      seen.push(this.textContent);
+    });
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scroll;
+    const list = (values: string[]) => (
+      <CommandList groups={[{ id: "found", items: values.map((v) => ({ value: v, label: v })) }]} aria-label="Found" query="n " match={() => 1} />
+    );
+    const { rerender } = render(list(["best", "north"]));
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    seen.length = 0;
+    rerender(list(["best", "a", "b", "c", "north"]));
+    expect(seen).toEqual(["north"]);
+    fireEvent.mouseMove(screen.getByRole("option", { name: "c" }));
+    rerender(list(["best", "a", "b", "more", "c", "north"]));
+    expect(seen).toEqual(["north"]);
+    HTMLElement.prototype.scrollIntoView = original;
+  });
+
+  it("keeps the highlight on the same one of two options with one value", () => {
+    const list = (first: string[]) => (
+      <CommandList
+        groups={[{ id: "found", items: [...first, "twin", "twin"].map((v) => ({ value: v, label: v })) }]}
+        aria-label="Found"
+        query="t"
+        match={() => 1}
+      />
+    );
+    const { rerender } = render(list(["best"]));
+    const at = () => screen.getAllByRole("option").findIndex((o) => o.id === screen.getByRole("combobox").getAttribute("aria-activedescendant"));
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    expect(at()).toBe(2);
+    rerender(list(["best", "new"]));
+    expect(at()).toBe(3);
+  });
+
   it("keeps one row for each option when two options share a value, also when a search hides the first", () => {
     const twice: CommandListGroup[] = [
       {
@@ -505,5 +569,27 @@ describe("CommandList figures", () => {
     );
     expect(screen.getByText("gpt-5-mini")).not.toHaveClass("tabular");
     expect(screen.getByText("200K")).toHaveClass("tabular");
+  });
+});
+
+describe("PickerPopover", () => {
+  it("stays open when a turned tablet makes a sheet of it, and a popover again", async () => {
+    const setViewport = (width: number) =>
+      (window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }).happyDOM.setViewport({ width, height: 800 });
+    setViewport(1024);
+    render(
+      <PickerPopover title="Choose a model" trigger={<button type="button">Model</button>}>
+        <CommandList groups={groups} aria-label="Models" />
+      </PickerPopover>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Model" }));
+    expect(await screen.findByRole("listbox", { name: "Models" })).toBeInTheDocument();
+    for (const width of [744, 1024]) {
+      act(() => setViewport(width));
+      expect(await screen.findByRole("dialog", { name: "Choose a model" })).toBeInTheDocument();
+      expect(screen.getByRole("listbox", { name: "Models" })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Model", hidden: true }));
+    await waitFor(() => expect(screen.queryByRole("listbox", { name: "Models" })).toBeNull());
   });
 });

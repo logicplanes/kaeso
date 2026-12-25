@@ -10,10 +10,15 @@ const STRETCH = 40;
 const RECENT = 100;
 const FRAME = 17;
 
-export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", onDismiss: () => void, enabled = true) {
+/** Drags `el` toward its edge and dismisses it there; with `handle`, only a drag that starts on it counts, so the rest scrolls. */
+export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right" | "bottom", onDismiss: () => void, enabled = true, handle?: string) {
   useEffect(() => {
     if (!el || !enabled) return;
     const toward = side === "left" ? -1 : 1;
+    const down = side === "bottom";
+    const along = (e: { clientX: number; clientY: number }) => (down ? e.clientY : e.clientX);
+    const across = (e: { clientX: number; clientY: number }) => (down ? e.clientX : e.clientY);
+    const move = (by: string) => `translate${down ? "Y" : "X"}(${by})`;
     let pointer: number | null = null;
     let startX = 0;
     let startY = 0;
@@ -27,7 +32,7 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
     };
     const samplesOf = (e: PointerEvent) => {
       const coalesced = e.getCoalescedEvents?.() ?? [];
-      for (const c of coalesced.length ? coalesced : [e]) sample(c.clientX, c.timeStamp);
+      for (const c of coalesced.length ? coalesced : [e]) sample(along(c), c.timeStamp);
     };
     const releaseSpeed = () => {
       const last = samples.at(-1);
@@ -46,28 +51,29 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
     };
     const place = (offset: number) => {
       const out = offset * toward > 0 ? offset : (offset * STRETCH) / (STRETCH + Math.abs(offset));
-      el.style.transform = `translateX(${out}px)`;
+      el.style.transform = move(`${out}px`);
     };
     const reset = () => {
       pointer = null;
       dragging = false;
       el.removeAttribute("data-swiping");
     };
-    const down = (e: PointerEvent) => {
+    const press = (e: PointerEvent) => {
+      if (handle && !(e.target instanceof Element && e.target.closest(handle))) return;
       if (pointer !== null || !e.isPrimary || e.pointerType === "mouse" || e.button !== 0) return;
       pointer = e.pointerId;
-      startX = e.clientX;
-      startY = e.clientY;
+      startX = along(e);
+      startY = across(e);
       dx = 0;
       samples = [];
-      sample(e.clientX, e.timeStamp);
+      sample(along(e), e.timeStamp);
     };
-    const move = (e: PointerEvent) => {
+    const drag = (e: PointerEvent) => {
       if (e.pointerId !== pointer) return;
-      dx = e.clientX - startX;
+      dx = along(e) - startX;
       samplesOf(e);
       if (!dragging) {
-        const dy = e.clientY - startY;
+        const dy = across(e) - startY;
         if (Math.abs(dy) > SLOP && Math.abs(dy) > Math.abs(dx)) return reset();
         if (Math.abs(dx) <= SLOP) return;
         dragging = true;
@@ -80,13 +86,17 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
       if (e.pointerId !== pointer) return;
       const swiped = dragging;
       const toEdge = dx * toward;
-      sample(e.clientX, e.timeStamp);
+      sample(along(e), e.timeStamp);
       const speed = releaseSpeed();
       reset();
       if (!swiped) return;
-      if (toEdge > 0 && (speed > DISMISS_VELOCITY || toEdge > el.offsetWidth * DISMISS_DISTANCE)) {
-        el.style.transform = `translateX(${toward * 100}%)`;
+      if (toEdge > 0 && (speed > DISMISS_VELOCITY || toEdge > (down ? el.offsetHeight : el.offsetWidth) * DISMISS_DISTANCE)) {
+        el.style.transform = move(`${toward * 100}%`);
         onDismiss();
+        // A layer that asks first, or can't close now, comes back.
+        requestAnimationFrame(() => {
+          if (el.isConnected && el.hasAttribute("data-open")) el.style.transform = "";
+        });
       } else {
         el.style.transform = "";
       }
@@ -96,15 +106,15 @@ export function useSwipeDismiss(el: HTMLElement | null, side: "left" | "right", 
       reset();
       el.style.transform = "";
     };
-    el.addEventListener("pointerdown", down);
-    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerdown", press);
+    el.addEventListener("pointermove", drag);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", cancel);
     return () => {
-      el.removeEventListener("pointerdown", down);
-      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerdown", press);
+      el.removeEventListener("pointermove", drag);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", cancel);
     };
-  }, [el, side, onDismiss, enabled]);
+  }, [el, side, onDismiss, enabled, handle]);
 }

@@ -55,6 +55,7 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
           aria-label={t("appFrame.navigation", "Navigation")}
           data-side="left"
           data-nav-sheet=""
+          {...(peek ? {} : { "data-phone-layer": "" })}
           initialFocus={peek ? false : () => popup.current?.querySelector<HTMLElement>('[aria-current="page"]') ?? true}
           {...(returnFocus ? { finalFocus: returnFocus } : {})}
           className={cn(

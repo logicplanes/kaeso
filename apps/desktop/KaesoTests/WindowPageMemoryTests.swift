@@ -10,6 +10,18 @@ final class WindowPageMemoryTests: XCTestCase {
         super.tearDown()
     }
 
+    // A look an earlier version remembered says nothing about a rail.
+    func testALookFromBeforeTheRailStillReads() throws {
+        let saved = Data(#"{"console":true,"sidebarWidth":248,"collapsed":false,"panel":"rgb(0, 0, 0)","theme":"dark"}"#.utf8)
+        let snapshot = try JSONDecoder().decode(PageSnapshot.self, from: saved)
+        XCTAssertEqual(snapshot, PageSnapshot(console: true, sidebarWidth: 248, collapsed: false, rail: nil, panel: "rgb(0, 0, 0)", theme: "dark"))
+        XCTAssertTrue(snapshot.withoutRail, "the console it shows had none")
+        let signedOut = try JSONDecoder().decode(PageSnapshot.self, from: Data(#"{"console":false,"sidebarWidth":0,"collapsed":false}"#.utf8))
+        XCTAssertFalse(signedOut.withoutRail, "a sign-in page tells nothing about the console")
+        let narrow = PageSnapshot(console: true, sidebarWidth: 0, collapsed: false, rail: .unknown)
+        XCTAssertFalse(try JSONDecoder().decode(PageSnapshot.self, from: JSONEncoder().encode(narrow)).withoutRail, "nor does a console that showed no sidebar yet")
+    }
+
     func testTheLastLookOfAnInstanceComesBack() {
         let id = UUID()
         let snapshot = PageSnapshot(console: true, sidebarWidth: 248, collapsed: false, panel: "rgb(255, 255, 255)", theme: "dark")
@@ -53,5 +65,22 @@ final class WindowPageMemoryTests: XCTestCase {
         let id = UUID()
         suite.defaults.set(Data("not json".utf8), forKey: "page.\(id.uuidString)")
         XCTAssertNil(PageMemory(defaults: suite.defaults)[id])
+    }
+
+    func testTheTabsAnEarlierVersionKeptAreForgottenWhenTheWindowIsMade() {
+        let kept = UUID()
+        let defaults = suite.defaults
+        let snapshot = PageSnapshot(console: true, sidebarWidth: 248, collapsed: false, panel: nil, theme: nil)
+        PageMemory(defaults: defaults).remember(snapshot, for: kept)
+        for id in [kept, UUID()] {
+            defaults.set(Data(#"{"tabs":[{"url":"/requests?user=ada","title":"Requests"}]}"#.utf8), forKey: "tabs.\(id.uuidString)")
+        }
+        defaults.set("kept", forKey: "tabs.choice")
+
+        let harness = WindowHarness(suite: suite)
+        harness.window.orderOut(nil)
+
+        XCTAssertEqual(defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("tabs.") }, ["tabs.choice"])
+        XCTAssertEqual(PageMemory(defaults: defaults)[kept], snapshot)
     }
 }

@@ -1,22 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Code, CopyButton, Empty, Section, SettingsGroup, SettingsRow, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
 import { agentDates, agentLabel } from "~/format/agent";
 import { agentCatalogueQuery, agentsQuery, grantableQuery } from "~/api/queries/agents";
 import { instanceOrigin } from "~/auth/addresses";
 import { ConnectClients, mcpUrl } from "~/features/account/connect-client";
 import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
+import { CopyRow, EmptyRow } from "~/kaeso/setting-controls";
 import { fromGrant, summary } from "~/kaeso/agent-grant";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
-
-function CopySnippet({ value, label }: { value: string; label: string }) {
-  return (
-    <span className="flex min-w-0 items-center gap-8">
-      <Code>{value}</Code>
-      <CopyButton value={value} label={label} size="xs" />
-    </span>
-  );
-}
 
 export function AgentsPage() {
   const login = `kaeso login ${instanceOrigin()}`;
@@ -32,15 +24,10 @@ export function AgentsPage() {
     >
       <Section spacing="settings">
         <SettingsGroup>
-          <SettingsRow
-            title={t("account.mcpServer", "MCP server")}
-            description={<CopySnippet value={mcpUrl()} label={t("account.copyMcpUrl", "Copy the MCP server address")} />}
-            control={<ConnectClients />}
-          />
-          <SettingsRow
-            title={t("account.cli", "Sign in with Kaeso CLI")}
-            description={<CopySnippet value={login} label={t("account.copyCliLogin", "Copy the CLI sign-in command")} />}
-          />
+          <CopyRow title={t("account.mcpServer", "MCP server")} value={mcpUrl()} label={t("account.copyMcpUrl", "Copy the MCP server address")}>
+            <ConnectClients />
+          </CopyRow>
+          <CopyRow title={t("account.cli", "Sign in with Kaeso CLI")} value={login} label={t("account.copyCliLogin", "Copy the CLI sign-in command")} />
         </SettingsGroup>
       </Section>
       {agents.isError ? (
@@ -48,11 +35,9 @@ export function AgentsPage() {
       ) : agents.isPending ? (
         <SettingsLoading rows={2} />
       ) : list.length === 0 ? (
-        <Empty
-          icon={icons.agent}
-          title={t("account.noAgents", "No agents yet")}
-          description={t("account.noAgentsHint", "Sign in from Kaeso CLI or connect an MCP client to see it here.")}
-        />
+        <Section spacing="settings">
+          <EmptyRow>{t("account.noAgents", "No agents yet; sign in from Kaeso CLI or connect an MCP client.")}</EmptyRow>
+        </Section>
       ) : (
         <Section spacing="settings">
           <SettingsGroup>

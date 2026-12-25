@@ -3,6 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
 import { hoverReason, notifications, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 /** The search field's own clear circle, which shares its name with the empty state's Clear search. */
 function fieldClear() {
@@ -154,6 +155,16 @@ describe("organization projects", () => {
     await user.click(fieldClear());
     expect(search).toHaveValue("");
     expect(await within(await list()).findByRole("gridcell", { name: /Support triage/ })).toBeInTheDocument();
+  });
+
+  it("on a phone, says when a project was archived, but not when it was created", async () => {
+    asPhone();
+    signedIn({ projects: [project(), project({ id: "proj_old", name: "Old pilot", archived_at: "2026-09-01T00:00:00Z" })] });
+    on("GET", "orgs/:org/usage", { data: [] });
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("tab", { name: "All" }));
+    expect(await within(await list()).findByText(/^Archived 1 Sep/)).toBeInTheDocument();
+    expect(within(await list()).queryByText(/^Created/)).not.toBeInTheDocument();
   });
 
   it("lists only the archived projects under Archived, after Active and before All", async () => {

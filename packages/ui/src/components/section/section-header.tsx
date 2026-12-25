@@ -18,3 +18,18 @@ export const SectionHeader = forwardRef<HTMLElement, { title: ReactNode; descrip
   },
 );
 SectionHeader.displayName = "SectionHeader";
+
+export const SettingsHeader = forwardRef<HTMLElement, { title: ReactNode; description: ReactNode; actions: ReactNode; rule?: boolean | undefined }>(
+  function SettingsHeader({ title, description, actions }, ref) {
+    return (
+      <header ref={ref} className="flex flex-col pb-12">
+        <div className="flex min-h-24 items-center justify-between gap-16">
+          {title && <h2 className="min-w-0 text-body-lg font-semibold text-balance text-fg">{title}</h2>}
+          {actions && <div className="-my-4 ml-auto flex shrink-0 items-center gap-4">{actions}</div>}
+        </div>
+        {description && <p className="text-small text-pretty text-fg-secondary">{description}</p>}
+      </header>
+    );
+  },
+);
+SettingsHeader.displayName = "SettingsHeader";

@@ -61,7 +61,7 @@ for (let i = 0; i < 2; i++) {
 ## Cache einschalten
 
 1. Öffnen Sie die **Einstellungen** des Projekts.
-2. Schalten Sie unter **Antwort-Cache** die Option **Antworten cachen** ein.
+2. Schalten Sie unter **Anfragen** den **Antwort-Cache** ein.
 3. Wählen Sie unter **Antworten behalten für**, wie lange eine Antwort im Cache bleibt: 5 Minuten bis 7 Tage. Der Standard ist 1 Stunde.
 
 Die Einstellungen des Projekts zu ändern erfordert das Recht **Projekt bearbeiten**. Eine neue Dauer gilt für Antworten, die ab dann gespeichert werden.
@@ -97,11 +97,11 @@ Das Anfrageprotokoll zeigt das Ergebnis jeder Anfrage unter **Antwort-Cache** ([
 
 ## Cache leeren
 
-Wählen Sie unter **Antwort-Cache** die Option **Cache leeren**. Gespeicherte Antworten werden sofort nicht mehr geliefert, auf jeder Instanz des Gateways. Auch das Ausschalten von **Antworten cachen** leert den Cache.
+Wählen Sie unter **Anfragen** neben **Cache leeren** die Option **Leeren**. Gespeicherte Antworten werden sofort nicht mehr geliefert, auf jeder Instanz des Gateways. Auch das Ausschalten von **Antwort-Cache** leert den Cache.
 
 ## Für die Organisation erlauben oder verbieten
 
-Ein Organisations-Admin entscheidet, ob Projekte den Cache überhaupt nutzen dürfen. Öffnen Sie **Organisationseinstellungen**, dann **Protokollierung**, und schalten Sie **Antwort-Cache erlauben** aus oder ein. Aus stoppt den Cache sofort in jedem Projekt und leert ihre Einträge. Wieder eingeschaltet, bleibt der eigene Schalter jedes Projekts, wie er war. Dafür brauchen Sie das Recht **Organisation bearbeiten**.
+Ein Organisations-Admin entscheidet, ob Projekte den Cache überhaupt nutzen dürfen. Öffnen Sie **Organisationseinstellungen**, dann **Protokollierung**, und schalten Sie **Antwort-Cache** aus oder ein. Aus stoppt den Cache sofort in jedem Projekt und leert ihre Einträge. Wieder eingeschaltet, bleibt der eigene Schalter jedes Projekts, wie er war. Dafür brauchen Sie das Recht **Organisation bearbeiten**.
 
 Betreiber können den Cache für die ganze Installation ausschalten oder ihn abstimmen, mit [den Einstellungen des Antwort-Caches](../self-hosting/configuration.md#antwort-cache).
 

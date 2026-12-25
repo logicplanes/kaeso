@@ -8,6 +8,7 @@ import { useField, useFieldControl, withField, type FieldWrapProps } from "../fi
 import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { MENU_ICON, MENU_ITEM, MENU_LABEL, MENU_POPUP, MENU_SEPARATOR } from "../menu/styles.js";
+import { PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
 import { anchorWidthStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useUiText } from "../../i18n/context.js";
 import { OptionCheckbox } from "./option-checkbox.js";
@@ -131,6 +132,9 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   const fc = useFieldControl(props);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const triggerWidth = useLayoutWidth(trigger);
+  const { ref: layer, phone, sheet } = usePopupLayer<HTMLDivElement>();
+  const layerTitle =
+    ariaLabel ?? (typeof label === "string" ? label : field?.labelId && phone ? document.getElementById(field.labelId)?.textContent : undefined);
   const setTrigger = useCallback(
     (el: HTMLButtonElement | null) => {
       trigger.current = el;
@@ -165,7 +169,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
       {...(open !== undefined ? { open } : {})}
       {...(onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {})}
       itemToStringLabel={(v: unknown) => textOf(String(v))}
-      modal={false}
+      modal={phone}
     >
       <BaseSelect.Trigger
         ref={setTrigger}
@@ -221,9 +225,16 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
             align="start"
             sideOffset={6}
             collisionPadding={8}
-            className="z-50 outline-none"
+            className={cn("z-50 outline-none", sheet && "max-sm:phone-sheet")}
           >
-            <BaseSelect.Popup data-select-popup="" className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden")} style={anchorWidthStyle(triggerWidth)}>
+            <BaseSelect.Popup
+              ref={layer}
+              data-phone-layer=""
+              data-select-popup=""
+              className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "max-sm:phone-sheet-popup max-sm:pt-0")}
+              style={anchorWidthStyle(triggerWidth)}
+            >
+              {phone && <PhoneLayerHead>{layerTitle}</PhoneLayerHead>}
               <BaseSelect.ScrollUpArrow className={cn(SCROLL_ARROW, "top-0 rounded-t-menu")}>
                 <Icon icon={icons.chevronUp} size="xs" />
               </BaseSelect.ScrollUpArrow>

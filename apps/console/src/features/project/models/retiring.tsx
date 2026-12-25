@@ -14,6 +14,7 @@ import { useRequestLogs } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { fullDayLabel } from "~/format/period";
 import { t } from "~/i18n";
+import { usePhone } from "~/shell/use-phone";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { allKeysQuery } from "~/api/queries/keys";
@@ -42,6 +43,21 @@ export function shutdownLabel(m: Pick<RetiringModelView, "lifecycle" | "days_lef
 }
 
 function SoonBanner({ count, onShow }: { count: number; onShow: () => void }) {
+  const phone = usePhone();
+  // One line on a phone: the tab it opens says the rest.
+  if (phone)
+    return (
+      <Banner
+        tone="warning"
+        className="mx-16 mb-8 w-auto"
+        title={t("models.retiring.bannerTitle", "{count, plural, one {# model shuts down soon} other {# models shut down soon}}", { count })}
+        actions={
+          <Button size="sm" variant="ghost" onClick={onShow}>
+            {t("models.retiring.showShort", "Show")}
+          </Button>
+        }
+      />
+    );
   return (
     <Banner
       tone="warning"
@@ -62,6 +78,7 @@ export function RetiringBanner({ org, project, onShow }: { org: string; project:
   const retiring = useQuery(retiringQuery(org, project));
   const [held] = useState(retiring.isPending);
   const soon = retiring.data?.soon ?? 0;
+  const phone = usePhone();
   if (!held) return soon > 0 ? <SoonBanner count={soon} onShow={onShow} /> : null;
   return (
     <div className="grid *:col-start-1 *:row-start-1">
@@ -72,6 +89,7 @@ export function RetiringBanner({ org, project, onShow }: { org: string; project:
         <SoonBanner count={soon} onShow={onShow} />
       ) : (
         <Banner
+          {...(phone ? { className: "mx-16 mb-8 w-auto" } : {})}
           title={
             retiring.isPending
               ? t("models.retiring.checking", "Checking which models shut down soon")
@@ -92,6 +110,7 @@ function priceChange(prices: Prices, from: string | null | undefined, to: string
 
 export function RetiringTab({ org, project, canManage }: { org: string; project: string; canManage: boolean }) {
   const retiring = useQuery(retiringQuery(org, project));
+  const phone = usePhone();
   const [open, setOpen] = useState<string | null>(null);
   const list = retiring.data?.data ?? [];
   const shown = list.find((m) => m.id === open);
@@ -104,6 +123,9 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
           aria-label={t("models.retiring.title", "Retiring")}
           loading={retiring.isPending}
           ghost={{ meta: 1 }}
+          {...(phone && list.some((m) => m.usage)
+            ? { headings: { title: common.model(), phone: t("kaeso.rowUsage.requestsPhone", "Requests, 30 days") } }
+            : {})}
           empty={
             <Empty
               title={t("models.retiring.empty", "No model of this project is retiring")}
@@ -122,7 +144,10 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
                   : t("models.retiring.noReplacement", "No replacement named")}
               </Text>
             ),
-            meta: (
+            // On a phone the requests that still need a move stand over the day they stop, in the badge's colour.
+            meta: phone ? (
+              m.usage && <Text tabular>{formatNumber(m.usage.requests)}</Text>
+            ) : (
               <span className="flex items-center gap-8">
                 {stateBadge(m)}
                 {m.usage && (
@@ -132,7 +157,19 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
                 )}
               </span>
             ),
-            ...(m.days_left === null || m.days_left === undefined ? {} : { date: countdown(m.days_left) }),
+            ...(m.days_left === null || m.days_left === undefined
+              ? phone
+                ? { date: stateBadge(m) }
+                : {}
+              : {
+                  date: phone ? (
+                    <Text variant="small" tone={m.days_left > 0 ? "warning" : "danger"}>
+                      {countdown(m.days_left)}
+                    </Text>
+                  ) : (
+                    countdown(m.days_left)
+                  ),
+                }),
           }))}
         />
       )}

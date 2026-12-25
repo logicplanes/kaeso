@@ -64,7 +64,7 @@ describe("sharing a page as a read-only link", () => {
 
   it("leaves the analytics header only Share's icon on a phone, and it still opens the dialog", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
+      matches: query === "(max-width: 639px)" || query === "(max-width: 1023px)",
       media: query,
       addEventListener() {},
       removeEventListener() {},
@@ -243,17 +243,21 @@ describe("sharing from other pages", () => {
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Budgets");
   });
 
-  it("shares a project's summary of the last 30 days without names of members or keys to hide", async () => {
+  it("shares a project's summary of the period its overview shows, without names of members or keys to hide", async () => {
     signedIn();
     projectData();
     on("GET", "orgs/:org/projects/:project/usage", { data: [] });
     on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [] });
     policy("members", 90);
-    const { dialog } = await shareFrom(projectPath(""));
+    const { user, dialog } = await shareFrom(`${projectPath("")}?period=7d&metric=cost`);
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant summary");
     expect(within(dialog).queryByRole("checkbox", { name: "Member names" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("checkbox", { name: "Key names" })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "The project's name" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.click(within(dialog).getByRole("button", { name: "Make link" }));
+    await within(dialog).findByText(URL);
+    expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "project_card", days: 7 });
   });
 
   it("shares one's own stats, named until member names are hidden", async () => {

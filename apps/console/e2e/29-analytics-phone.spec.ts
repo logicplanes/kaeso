@@ -125,6 +125,9 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
   await phone.getByRole("button", { description: "Period" }).tap();
   const picker = phone.getByRole("dialog", { name: "Choose a date range" });
   await expect(picker).toBeVisible();
+  // The days wait for Custom, so the presets stay within the thumb's reach.
+  await expect(picker.getByRole("textbox", { name: "Start date" })).toBeHidden();
+  await picker.getByRole("option", { name: "Custom" }).tap();
   for (const name of ["Start date", "End date"]) {
     const field = picker.getByRole("textbox", { name });
     expect(await field.evaluate((el) => (el as unknown as Measured).scrollWidth <= (el as unknown as Measured).clientWidth)).toBe(true);

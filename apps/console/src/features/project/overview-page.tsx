@@ -1,19 +1,34 @@
 import { useQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
-import { AppFrame, Button } from "@logicplanes/kaeso-ui";
+import { AppFrame, Dashboard } from "@logicplanes/kaeso-ui";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
+import { latestLogsQuery } from "~/api/queries/latest-logs";
 import { useProjectRights } from "~/auth/rights";
+import { useRequestLogs } from "~/auth/session";
 import { t } from "~/i18n";
-import { HomeMetrics } from "~/kaeso/overview/home-parts";
+import { GlancePending } from "~/kaeso/overview/glance-pending";
+import { useHome } from "~/kaeso/overview/home";
+import type { HomeSearch } from "~/kaeso/overview/home-search";
+import type { FiguresLayout } from "~/kaeso/overview/home-figures";
+import { HomeChart, PeriodSwitch } from "~/kaeso/overview/home-parts";
 import { ProjectHeader } from "~/shell/project-header";
 import { projectPath } from "~/shell/pages";
-import { Limit, ProjectGlance, ShareCard } from "./overview-parts";
+import { useBar } from "~/shell/use-phone";
+import { HomeFigures, Limit, ProjectGlance, ProjectStep, ShareCard } from "./overview-parts";
 
-export function OverviewPage({ org, project }: { org: string; project: string }) {
+export function OverviewPage({ org, project, search }: { org: string; project: string; search: HomeSearch }) {
   const rights = useProjectRights(org, project);
-  const base = projectPath(org, project);
+  const bar = useBar();
+  const home = useHome(
+    { org, project, canUsage: true, showCost: rights.has("costs.view"), ranks: rights.has("models.view"), analytics: `${projectPath(org, project)}/analytics` },
+    search,
+  );
   const limits = useQuery({ ...limitsQuery(org, project, { level: "project" }), enabled: rights.has("limits.view") });
   const spend = monthSpendBudget(limits.data);
+  const logsOn = useRequestLogs() && rights.has("logs.metadata.view");
+  // Without requests the newest ones are one sentence, as tall as a figure.
+  const none = useQuery({ ...latestLogsQuery(org, project), enabled: logsOn }).data?.length === 0;
+  const layout: FiguresLayout = home.showCost && none ? { side: "row" } : { side: "stack", below: home.showCost || none ? undefined : 120 };
   return (
     <>
       <ProjectHeader
@@ -22,35 +37,41 @@ export function OverviewPage({ org, project }: { org: string; project: string })
         page={t("project.overview.title", "Overview")}
         actions={
           <>
+            {bar && <PeriodSwitch home={home} />}
             <Suspense fallback={null}>
-              <ShareCard org={org} project={project} />
+              <ShareCard org={org} project={project} from={home.from} to={home.today} />
             </Suspense>
-            <Button size="sm" href={`${base}/analytics`}>
-              {t("project.home.openAnalytics", "Open analytics")}
-            </Button>
+            {!bar && <PeriodSwitch home={home} />}
           </>
         }
       />
-      <AppFrame.Body padding="page">
-        <div className="flex flex-col">
-          <HomeMetrics
-            org={org}
-            project={project}
-            canUsage
-            showCost={rights.has("costs.view")}
-            analytics={`${base}/analytics`}
-            monthExtra={
-              spend ? (
-                <Suspense fallback={null}>
-                  <Limit limit={spend} />
-                </Suspense>
-              ) : undefined
-            }
+      <AppFrame.Body padding="cards">
+        <Dashboard aria-label={t("project.home.label", "This project at a glance")} columns={3} surface="cards" busy={home.refreshing} headingLevel={2}>
+          <HomeChart
+            home={home}
+            unused={(text) => (
+              <ProjectStep org={org} project={project} never={home.never}>
+                {text}
+              </ProjectStep>
+            )}
           />
           <Suspense fallback={null}>
-            <ProjectGlance org={org} project={project} />
+            <HomeFigures
+              home={home}
+              layout={layout}
+              monthExtra={
+                spend && (
+                  <Suspense fallback={null}>
+                    <Limit limit={spend} href={`${projectPath(org, project)}/limits`} />
+                  </Suspense>
+                )
+              }
+            />
           </Suspense>
-        </div>
+          <Suspense fallback={<GlancePending className="@dashboard-3:col-span-2" />}>
+            <ProjectGlance org={org} project={project} home={home} narrow={layout.side === "row"} latest={spend && home.showCost ? 7 : 5} />
+          </Suspense>
+        </Dashboard>
       </AppFrame.Body>
     </>
   );

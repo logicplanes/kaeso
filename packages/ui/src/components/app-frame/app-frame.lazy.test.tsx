@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, waitFor, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFrame } from "./app-frame.js";
 import { Sidebar } from "../sidebar/sidebar.js";
@@ -45,14 +45,14 @@ function Console() {
 }
 
 describe("the phone navigation of an app frame", () => {
-  it("draws the page without the sheet's code, opens on a tap before the code arrives, and loads it once the page is idle", async () => {
+  it("asks for the sheet's code with the page in a small window, without holding it, and opens on a tap before the code arrives", async () => {
     (window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }).happyDOM.setViewport({ width: 390, height: 844 });
     const user = userEvent.setup();
     render(<Console />);
-    await act(() => lazyModulesSettled());
     expect(screen.getByText("Usage")).toBeInTheDocument();
-    expect(gate.asked).toBe(0);
-    expect(idle).toHaveLength(1);
+    // There the sheet is the way to every other page, and a phone that still draws isn't idle for seconds.
+    await waitFor(() => expect(gate.asked).toBe(1));
+    expect(idle).toHaveLength(0);
 
     const toggle = within(document.querySelector<HTMLElement>("[data-phone-bar]")!).getByRole("button", { name: "Open navigation" });
     await user.click(toggle);
@@ -64,8 +64,5 @@ describe("the phone navigation of an app frame", () => {
     await act(() => lazyModulesSettled());
     const sheet = await screen.findByRole("dialog", { name: "Navigation" });
     expect(within(sheet).getByRole("link", { name: "Request logs" })).toBeInTheDocument();
-
-    await act(async () => idle.forEach((run) => run()));
-    expect(gate.asked).toBe(1);
   });
 });

@@ -76,6 +76,7 @@ describe("a project page whose list couldn't load", () => {
     signedIn();
     projectData();
     overviewUsage();
+    on("GET", "orgs/:org/projects/:project/usage/span", { first_day: null, last_day: null });
     let answer: (rows: unknown) => void = () => {};
     on("GET", "orgs/:org/projects/:project/logs", () => new Promise((resolve) => (answer = resolve)));
     on("GET", "orgs/:org/projects/:project/keys", listed([]));

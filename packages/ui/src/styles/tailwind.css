@@ -8,4 +8,4 @@
 @source not "../utils/cn.ts";
 @source not "../**/*.test.{ts,tsx}";
 @source not "../**/docs.ts";
-@source inline("show-after-delay data-mark forced-line");
+@source inline("show-after-delay data-mark forced-line section-beside");
