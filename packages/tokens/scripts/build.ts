@@ -52,7 +52,7 @@ light.push("  color-scheme: light;");
 dark.push("  color-scheme: dark;");
 
 fixed.push("  --k-accent-hue: 250;");
-fixed.push(`  --k-font-sans: ${t.font.sans};`, `  --k-font-mono: ${t.font.mono};`, `  --k-font-features: ${t.font.features};`);
+fixed.push(`  --k-font-sans: ${t.font.sans};`, `  --k-font-mono: ${t.font.mono};`);
 for (const [name, s] of Object.entries(t.type)) {
   fixed.push(`  --k-text-${name}: ${s.size}px;`, `  --k-leading-${name}: ${s.lineHeight}px;`, `  --k-tracking-${name}: ${s.tracking}em;`);
 }
@@ -159,7 +159,6 @@ theme.push(
   "  --font-mono: var(--k-font-mono);",
   "  --default-font-family: var(--k-font-sans);",
   "  --default-mono-font-family: var(--k-font-mono);",
-  "  --default-font-feature-settings: var(--k-font-features);",
 );
 theme.push(
   "  --font-weight-*: initial;",

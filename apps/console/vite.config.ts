@@ -312,7 +312,11 @@ export default defineConfig({
           chunk.isDynamicEntry || chunk.name === "framework" || chunk.name === "ui" ? "assets/[name]-[hash:7].js" : "assets/[hash:7].js",
         codeSplitting: {
           groups: [
-            { name: "framework", test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]|[\\/]src[\\/](api|auth|format)[\\/]/, tags: ["$initial"] },
+            {
+              name: "framework",
+              test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]|[\\/]src[\\/]((api|auth|format)[\\/]|kaeso[\\/]key-sort\.ts)/,
+              tags: ["$initial"],
+            },
             {
               name: "ui",
               test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](cn|button|logo|text|section|input-group|field|use-phone)-[\w-]+\.js$|[\\/]src[\\/]shell[\\/](title\.ts|public-page\.tsx)$|[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](alert|close|search)\.js$/,
@@ -326,10 +330,16 @@ export default defineConfig({
               name: "dashboard",
               test: /[\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+|icons[\\/](trend|list))\.js$/,
             },
+            // Every signed-in page loads the frame, and dialogs that load late need parts of it: split, those cost each page 0.9 kB.
+            {
+              name: "frame",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](app-frame|page-header|sidebar-state|sidebar-context|when-idle)-[\w-]+\.js$/,
+              includeDependenciesRecursively: false,
+            },
             // Small helpers of Base UI that every signed-in page loads: a file of its own costs each about 0.1 kB, more than some hold.
             {
               name: "controls",
-              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](keyboard|move-focus)-[\w-]+|icons[\\/](menu|chevron-down|home|more|switcher))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
+              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](keyboard|move-focus)-[\w-]+|icons[\\/](menu|chevron-down|home|more|switcher|retry))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|stateAttributesMapping|TransitionStatusDataAttributes|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
               includeDependenciesRecursively: false,
             },
             // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.

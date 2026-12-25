@@ -38,13 +38,13 @@ import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { useSourceNames } from "../sources/names";
 import { COLUMNS, columnLabel, drawnColumns, logColumns, logsLayout, providerInModel, storeColumns, storedColumns, type ColumnId } from "./columns";
-import { ExportDialog } from "./export-dialog";
-import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { cacheLabel, outcomeLabel } from "./export";
 import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
 import { RunningAnnouncer } from "./running-cells";
-import { LogInspector } from "./log-inspector";
+import { lazyModule } from "@logicplanes/kaeso-ui/utils";
+import { Reach, onPress } from "~/shell/on-press";
+import { LogBody, LogInspector } from "./log-inspector";
 import { LogVolume } from "./volume";
 import { PhoneActions } from "~/kaeso/phone-actions";
 import { useGroupNames } from "./groups";
@@ -66,6 +66,15 @@ import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { patchSearch, type SearchPatch } from "~/search";
+
+const ExportDialog = onPress(
+  lazyModule(() => import("./export-dialog"), { base: () => import.meta.url }),
+  (m) => m.ExportDialog,
+);
+const FromLogsDialog = onPress(
+  lazyModule(() => import("../datasets/from-logs-dialog"), { base: () => import.meta.url }),
+  (m) => m.FromLogsDialog,
+);
 
 export type LogsSearch = LogFilters & {
   log?: string;
@@ -373,7 +382,8 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
 
   const spansDays = filters.from ? filters.from !== filters.to : filters.range !== "1h";
   const phone = usePhone();
-  const errors = useGatewayErrors();
+  // Its texts are many, so they come with the first request that failed.
+  const errors = useGatewayErrors(logged.some((r) => !!r.error_message));
   const layout = logsLayout(width, phone, spansDays, columns);
   const withProvider = providerInModel(layout, columns);
   // Built again only when what they show changes: opening a request or a live row arriving keeps the columns, so the
@@ -567,58 +577,60 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         page={t("logs.title", "Request logs")}
         path="logs"
         actions={
-          phone ? (
-            <>
-              <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />
-              <PhoneActions
-                items={[
-                  ...(canExport
-                    ? [
-                        {
-                          icon: icons.download,
-                          label: common.export(),
-                          disabled: nothingToExport,
-                          reason: t("logs.noMatch", "No requests match these filters"),
-                          onClick: () => void (showExportProgress() || setExporting(true)),
-                        },
-                      ]
-                    : []),
-                  ...(rights.has("datasets.logs.add")
-                    ? [
-                        {
-                          icon: icons.list,
-                          label: t("logs.addToDataset", "Add to dataset"),
-                          disabled: nothingToExport,
-                          reason: t("logs.noMatch", "No requests match these filters"),
-                          onClick: () => setCopying(true),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            </>
-          ) : (
-            <>
-              {canExport && (
-                <HeaderAction
-                  icon={icons.download}
-                  label={common.export()}
-                  disabled={nothingToExport}
-                  disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
-                  onClick={() => showExportProgress() || setExporting(true)}
+          <Reach opens={[...(canExport ? [ExportDialog] : []), ...(rights.has("datasets.logs.add") ? [FromLogsDialog] : [])]}>
+            {phone ? (
+              <>
+                <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />
+                <PhoneActions
+                  items={[
+                    ...(canExport
+                      ? [
+                          {
+                            icon: icons.download,
+                            label: common.export(),
+                            disabled: nothingToExport,
+                            reason: t("logs.noMatch", "No requests match these filters"),
+                            onClick: () => void (showExportProgress() || setExporting(true)),
+                          },
+                        ]
+                      : []),
+                    ...(rights.has("datasets.logs.add")
+                      ? [
+                          {
+                            icon: icons.list,
+                            label: t("logs.addToDataset", "Add to dataset"),
+                            disabled: nothingToExport,
+                            reason: t("logs.noMatch", "No requests match these filters"),
+                            onClick: () => setCopying(true),
+                          },
+                        ]
+                      : []),
+                  ]}
                 />
-              )}
-              {rights.has("datasets.logs.add") && (
-                <HeaderAction
-                  icon={icons.list}
-                  label={t("logs.addToDataset", "Add to dataset")}
-                  disabled={nothingToExport}
-                  disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
-                  onClick={() => setCopying(true)}
-                />
-              )}
-            </>
-          )
+              </>
+            ) : (
+              <>
+                {canExport && (
+                  <HeaderAction
+                    icon={icons.download}
+                    label={common.export()}
+                    disabled={nothingToExport}
+                    disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
+                    onClick={() => showExportProgress() || setExporting(true)}
+                  />
+                )}
+                {rights.has("datasets.logs.add") && (
+                  <HeaderAction
+                    icon={icons.list}
+                    label={t("logs.addToDataset", "Add to dataset")}
+                    disabled={nothingToExport}
+                    disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
+                    onClick={() => setCopying(true)}
+                  />
+                )}
+              </>
+            )}
+          </Reach>
         }
       />
       <DialogScope open={copying}>
@@ -640,7 +652,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           }}
           canContent={rights.has("logs.content.view")}
           open={exporting}
-          onOpenChange={setExporting}
+          onClose={() => setExporting(false)}
         />
       )}
       <LogsBody
@@ -839,18 +851,20 @@ function LogsBody({
           )}
           <RunningAnnouncer count={running.total} on={running.ready} />
           {above}
-          <DataTable
-            {...rest}
-            aria-label={common.requests()}
-            data={rows}
-            columns={columns}
-            getRowId={(r) => r.id}
-            error={rows.length === 0 ? error : undefined}
-            onRowClick={(r) => setSearch({ log: r.id })}
-            activeRowId={log}
-            listOnPhone
-            freshRowIds={fresh}
-          />
+          <Reach opens={[LogBody]}>
+            <DataTable
+              {...rest}
+              aria-label={common.requests()}
+              data={rows}
+              columns={columns}
+              getRowId={(r) => r.id}
+              error={rows.length === 0 ? error : undefined}
+              onRowClick={(r) => setSearch({ log: r.id })}
+              activeRowId={log}
+              listOnPhone
+              freshRowIds={fresh}
+            />
+          </Reach>
         </div>
       </AppFrame.Body>
       <LogInspector

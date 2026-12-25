@@ -39,6 +39,7 @@ export function serve(origin: string, signed: boolean): void {
   on("GET", "orgs/:org/members", page([]));
   on("GET", "orgs/:org/usage", { data: [usageRow()] });
   on("GET", "orgs/:org/projects/:project/audit-log", page([]));
+  on("GET", "orgs/:org/projects/:project/prices", page([]));
   on("GET", "orgs/:org/projects/:project/usage", { data: [usageRow()] });
   on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [] });
   modelsApi();

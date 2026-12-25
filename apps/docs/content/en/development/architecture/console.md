@@ -47,7 +47,7 @@ The console has no styles of its own, except for the still shape of a page that 
 
 ## Bundles
 
-The router splits routes (`autoCodeSplitting`), so a page's code loads with the page. The build rewrites imports from `@logicplanes/kaeso-ui` to the library's per-component entry points, and each `icons.name` to that icon's own import (`uiEntryImports` in `vite.config.ts`). A page then carries only the components and icons it draws.
+The router splits routes (`autoCodeSplitting`), so a page's code loads with the page. The build rewrites imports from `@logicplanes/kaeso-ui` to the library's per-component entry points, and each `icons.name` to that icon's own import (`uiEntryImports` in `vite.config.ts`). A page then carries only the components and icons it draws. What is closed when a page opens, a dialog, the content of a sheet or a hidden tab, isn't imported by the page: `onPress` and `onTab` in `src/shell/on-press.tsx` load it with the first press. `Reach` around the button or list fetches it before that: quietly once the page has nothing left to load, or as soon as a pointer, a finger or the focus is there.
 
 What the first paint doesn't need loads when it is used:
 

@@ -1126,7 +1126,6 @@
 @layer base {
   html {
     font-family: var(--k-font-sans);
-    font-feature-settings: var(--k-font-features);
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

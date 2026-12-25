@@ -47,7 +47,7 @@ Die Konsole hat keine eigenen Styles, abgesehen von der ruhenden Form einer Seit
 
 ## Bundles
 
-Der Router teilt die Routen auf (`autoCodeSplitting`), sodass der Code einer Seite mit der Seite lädt. Der Build schreibt Importe aus `@logicplanes/kaeso-ui` auf die Einstiegspunkte der einzelnen Komponenten um und jedes `icons.name` auf den Import genau dieses Icons (`uiEntryImports` in `vite.config.ts`). Eine Seite bringt dann nur die Komponenten und Icons mit, die sie zeichnet.
+Der Router teilt die Routen auf (`autoCodeSplitting`), sodass der Code einer Seite mit der Seite lädt. Der Build schreibt Importe aus `@logicplanes/kaeso-ui` auf die Einstiegspunkte der einzelnen Komponenten um und jedes `icons.name` auf den Import genau dieses Icons (`uiEntryImports` in `vite.config.ts`). Eine Seite bringt dann nur die Komponenten und Icons mit, die sie zeichnet. Was beim Öffnen einer Seite geschlossen ist, also ein Dialog, der Inhalt eines Sheets oder ein verborgener Tab, importiert die Seite nicht: `onPress` und `onTab` in `src/shell/on-press.tsx` laden es beim ersten Öffnen. `Reach` um die Schaltfläche oder Liste holt es schon vorher: still, sobald die Seite nichts mehr zu laden hat, oder wenn ein Zeiger, ein Finger oder der Fokus dort ist.
 
 Was das erste Zeichnen nicht braucht, lädt bei Gebrauch:
 

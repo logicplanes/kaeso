@@ -14,6 +14,7 @@ import { FeedbackHost } from "./feedback-host";
 import { LocaleSync } from "~/i18n/sync";
 import { t } from "~/i18n";
 import { Late, onPartMissing } from "~/shell/late";
+import { MISSING_PART } from "./missing-part";
 import { toast } from "./toast";
 
 export { openFeedback } from "./feedback-host";
@@ -181,7 +182,7 @@ function MissingPartNotice() {
     () =>
       onPartMissing(() =>
         toast.warning(t("shell.late.title", "Part of the console couldn't load"), {
-          id: "late-part",
+          id: MISSING_PART,
           description: t("shell.late.description", "Kaeso may have been updated since you opened it."),
           timeout: 0,
           action: { label: t("shell.late.reload", "Reload"), onClick: () => window.location.reload() },

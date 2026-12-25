@@ -321,7 +321,6 @@ export const weight = {
 export const font = {
   sans: '"Inter Variable", Inter, "Inter Fallback", "Inter Fallback Roboto", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
   mono: '"Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
-  features: '"cv11", "ss01", "ss03"',
 } as const;
 
 export const control = {
