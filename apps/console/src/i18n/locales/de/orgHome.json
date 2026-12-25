@@ -413,5 +413,6 @@
   "orgHome.mcp.change.waiting": "Wartet auf Prüfung",
   "orgHome.costUnknown": "Kosten unbekannt",
   "orgHome.assign": "Zuweisen",
+  "orgHome.projectNameExample": "Checkout-Assistent",
   "orgHome.costIn30Days": "{cost} in 30 Tagen"
 }

@@ -47,7 +47,14 @@ export function CreateProjectDialog({ org, onClose }: { org: string; onClose: ()
         </>
       }
     >
-      <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
+      <Input
+        label={t("common.name", "Name")}
+        placeholder={t("orgHome.projectNameExample", "Checkout assistant")}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={100}
+        autoFocus
+      />
     </Dialog>
   );
 }

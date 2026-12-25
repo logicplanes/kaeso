@@ -282,10 +282,9 @@ describe("AliasesTab", () => {
     await user.click(screen.getByRole("button", { name: "Actions for three" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const two = await screen.findByRole("alertdialog", { name: "Delete alias?" });
-    expect(
-      within(two).getByText(/^Requests that send .+ are refused, unless a model has the same name\.$/),
-      "two others left with the spelling share it, so neither gets the requests",
-    ).toBeInTheDocument();
+    expect(two, "two others left with the spelling share it, so neither gets the requests").toHaveTextContent(
+      "Requests that send three are refused, unless a model has the same name.",
+    );
   });
 
   it("shows aliases read-only without Manage models", async () => {

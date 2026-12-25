@@ -114,7 +114,7 @@
   "account.customizeAgentHint": "Nothing changes until you save the rights.",
   "account.deleteAccount": "Delete account",
   "account.deleteConfirm": "Delete your account?",
-  "account.deleteConfirmHint": "You leave {count, plural, =0 {every organization} one {# organization} other {# organizations}}, your keys are archived, and history shows “Deleted user”.",
+  "account.deleteConfirmHint": "You leave {count, plural, =0 {every organization} one {# organization} other {# organizations}}, your keys are archived, and history shows “Deleted user”.",
   "account.deleteHint": "You leave every organization; this can't be undone.",
   "account.delivery.daily": "Daily",
   "account.delivery.now": "Now",

@@ -207,6 +207,7 @@ function ChangeEmailDialog({
       <div className="flex flex-col gap-16">
         <Input
           label={t("account.newEmail", "New email")}
+          placeholder={t("org.invite.emailExample", "name@example.com")}
           type="email"
           autoComplete="email"
           value={next}
@@ -264,7 +265,7 @@ function DeleteAccountDialog({ email, open, onOpenChange }: { email: string; ope
       title={t("account.deleteConfirm", "Delete your account?")}
       description={t(
         "account.deleteConfirmHint",
-        "You leave {count, plural, =0 {every organization} one {# organization} other {# organizations}}, your keys are archived, and history shows “Deleted user”.",
+        "You leave {count, plural, =0 {every organization} one {# organization} other {# organizations}}, your keys are archived, and history shows “Deleted user”.",
         { count: orgs },
       )}
       confirmLabel={t("account.deleteAccount", "Delete account")}

@@ -378,6 +378,7 @@
   "orgHome.project": "Project",
   "orgHome.projectCreated": "{name} created",
   "orgHome.projectName": "Project name",
+  "orgHome.projectNameExample": "Checkout assistant",
   "orgHome.projectNameNeeded": "Give the project a name",
   "orgHome.projectTrend": "{project}: requests per day, the last 14 days",
   "orgHome.projectsAndUnassigned": "{projects}, and every unassigned project",

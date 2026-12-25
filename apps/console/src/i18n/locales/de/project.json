@@ -62,7 +62,7 @@
   "project.members.notFound": "Dieses Mitglied existiert nicht oder wurde entfernt.",
   "project.members.peerRule": "{name} hat hier Rechte, die Ihnen fehlen; daher sind keine Änderungen möglich",
   "project.members.remove": "Aus Projekt entfernen",
-  "project.members.removeHint": "Die Schlüssel von {name} im Projekt enden sofort und werden archiviert; {name} bleibt in der Organisation.",
+  "project.members.removeHint": "Die Schlüssel von {name} hier enden sofort und werden archiviert; {name} bleibt in der Organisation.",
   "project.members.removeTitle": "Aus dem Projekt entfernen?",
   "project.members.removed": "{name} aus dem Projekt entfernt",
   "project.members.rightsLabel": "Rechte von {name} in diesem Projekt",
