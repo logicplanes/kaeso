@@ -21,6 +21,7 @@ export function serve(origin: string, signed: boolean): void {
   resetNetwork();
   unanswered.clear();
   on("GET", "auth/methods", methods());
+  on("POST", "auth/methods", methods());
   if (!signed) return signedOut();
   signedIn();
   on("GET", "instance/settings", instanceSettings());

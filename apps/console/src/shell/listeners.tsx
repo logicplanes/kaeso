@@ -48,10 +48,16 @@ function BackScroll() {
       places.delete(key);
       places.set(key, body.scrollTop);
     });
-    const arrive = router.subscribe("onRendered", ({ toLocation, pathChanged }) => {
-      const place = traversal && pathChanged ? places.get(keyOf(toLocation.state)) : undefined;
+    const arrived = (key: string) => {
+      const place = places.get(key);
+      places.delete(key);
       if (place) stop = takePlace(place);
+    };
+    const arrive = router.subscribe("onRendered", ({ toLocation, pathChanged }) => {
+      if (traversal && pathChanged) arrived(keyOf(toLocation.state));
     });
+    // Right after a reload, someone may have gone back before this was loaded.
+    if (!pageBody()?.scrollTop) arrived(keyOf(router.state.location.state));
     const actions = router.history.subscribe(({ action }) => {
       traversal = action.type !== "PUSH" && action.type !== "REPLACE";
     });

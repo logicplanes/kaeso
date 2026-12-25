@@ -156,9 +156,12 @@ test.describe("back on the first page of a visit", () => {
     return tab;
   };
   const back = (tab: Page) => tab.evaluate("void history.back()");
+  /** The entry that back takes instead of the page's own; the code for it arrives after the page. */
+  const holds = (tab: Page) => expect.poll(() => tab.evaluate("history.state?.held")).toBe(true);
   const menu = async (tab: Page) => {
     await bar(tab).getByRole("button", { name: "Open navigation" }).tap();
     await expect(layer(tab)).toHaveCount(1);
+    await holds(tab);
   };
 
   test("closes the layer, as often as one opens and after the page has changed its address, and then leaves", async ({ browser, answers }) => {
@@ -189,6 +192,7 @@ test.describe("back on the first page of a visit", () => {
     const tab = await keys(browser, answers);
     await bar(tab).getByRole("button", { name: "Create key" }).tap();
     const dialog = tab.getByRole("dialog", { name: /Create key/ });
+    await holds(tab);
     await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
     await dialog.getByRole("button", { name: "Continue" }).tap();
     await dialog.getByRole("combobox", { name: "Expires" }).tap();
@@ -255,8 +259,8 @@ test("a dialog of pages keeps one height on a phone while its rows change", asyn
   const height = () => number(dialog, "offsetHeight");
   await expect.poll(height).toBeGreaterThan(400);
   const before = await height();
-  await dialog.getByRole("combobox").or(dialog.getByRole("searchbox")).first().fill("nothing has this name");
-  await expect(dialog.getByText("nothing has this name")).toBeVisible();
+  await dialog.locator("input:visible").first().fill("nothing has this name");
+  await expect(dialog.getByText("Try another name, or include deprecated models.")).toBeVisible();
   expect(await height()).toBe(before);
   await tab.context().close();
 });
@@ -268,6 +272,6 @@ test("the browser reads the console as an app of its own, without the browser's 
   const read = (await session.send("Page.getAppManifest")) as { url: string; errors: unknown[]; manifest?: Record<string, unknown> };
   expect(read.errors).toEqual([]);
   expect(read.url).toBe(`${ORIGIN}/site.webmanifest`);
-  expect(read.manifest).toMatchObject({ display: "kStandalone", shortName: "Kaeso", startUrl: `${ORIGIN}/` });
+  expect(read.manifest).toMatchObject({ display: "kStandalone", name: "Kaeso", startUrl: `${ORIGIN}/` });
   await tab.context().close();
 });
