@@ -880,6 +880,31 @@ describe("LogsPage", () => {
     expect(chips.map((c) => c.getAttribute("aria-label"))).toEqual(["Filter: Status", "Filter: Key"]);
   });
 
+  it("keeps the rows' names and the focus while a filter just added loads its list", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    logsData({ rows: [logRow()] });
+    let answer = () => {};
+    on("GET", "orgs/:org/projects/:project/keys", ({ query }: { query: URLSearchParams }) =>
+      query.has("ids") ? page([apiKey()]) : new Promise((resolve) => (answer = () => resolve(page([apiKey()])))),
+    );
+    const { user } = await renderApp(projectPath("logs"));
+    const row = await screen.findByRole("row", { name: /checkout-web/ });
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Key" }));
+    const chip = await screen.findByRole("group", { name: "Filter: Key" });
+    expect(chip).toHaveTextContent("Loading");
+    expect(row).toHaveTextContent("checkout-web");
+    const byId = screen.getByRole("searchbox", { name: "Open a request by id" });
+    await user.click(byId);
+    await user.keyboard("req_");
+    answer();
+    await waitFor(() => expect(screen.getByRole("group", { name: "Filter: Key" })).toHaveTextContent("any"));
+    await user.keyboard("1");
+    expect(byId).toHaveFocus();
+    expect(byId).toHaveValue("req_1");
+  });
+
   it("names requests and the key filter by an identity provider token entry", async () => {
     signedIn();
     projectData({ keys: [apiKey()] });

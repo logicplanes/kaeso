@@ -62,6 +62,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::ProjectMembersAdd), routes!(members::add)))
         .routes(s.route(Access::Project(R::ProjectMembersRightsUpdate), routes!(members::update)))
         .routes(s.route(Access::Project(R::ProjectMembersRemove), routes!(members::remove)))
+        .routes(s.route(Access::Org(OrgRight::OrgView), routes!(service_accounts::list_in_org)))
         .routes(s.route(Access::Project(R::ServiceAccountsView), routes!(service_accounts::list)))
         .routes(s.route(Access::Project(R::ServiceAccountsCreate), routes!(service_accounts::create)))
         .routes(s.route(Access::Project(R::ServiceAccountsView), routes!(service_accounts::get)))

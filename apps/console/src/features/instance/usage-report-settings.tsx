@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CodeBlock, Link, Section, SettingsGroup, SettingsRow, Status, Switch } from "@logicplanes/kaeso-ui";
+import { CodeBlock, Link, Section, SettingsGroup, SettingsRow, Skeleton, Status, Switch } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { UsageReportView } from "~/api/generated/types";
@@ -67,7 +67,19 @@ export function UsageReportSettings() {
       {report.isError && !r ? (
         <LoadFailed query={report} title={t("instance.usageReport.failed", "The usage report couldn't load")} />
       ) : !r ? (
-        <RowsLoading rows={2} />
+        <div className="flex flex-col gap-16">
+          <RowsLoading
+            rows={[
+              {
+                title: t("instance.usageReport.send", "Send the usage report"),
+                hint: t("instance.usageReport.onHint", "Once a day, after a release check; never names, addresses or content."),
+                control: "switch",
+              },
+              { title: t("instance.usageReport.lastSent", "Last sent"), control: "value" },
+            ]}
+          />
+          <Skeleton shape="chart" />
+        </div>
       ) : (
         <UsageReportRows r={r} />
       )}

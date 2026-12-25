@@ -211,7 +211,8 @@ pub async fn members_list(
 ) -> ApiResult<Json<List<MemberView>>> {
     let o = org(&state, &id).await?;
     let page = page.page()?;
-    let rows = members::list_org(&state.pg, o.id, page.after, page.fetch(), None, None).await?;
+    let rows =
+        members::list_org(&state.pg, o.id, page.after, page.fetch(), None, None, None).await?;
     let list = List::from_rows(&page, rows, |m| m.id, |m| m);
     let domains = crate::platform::orgs::members::domains(&state, o.id).await?;
     Ok(Json(List {

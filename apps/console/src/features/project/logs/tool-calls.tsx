@@ -109,7 +109,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
   const phone = usePhone();
   const rights = useProjectRights(org, project);
   const [exporting, setExporting] = useState(false);
-  const { keyName, keyOptions, memberOptions } = usePartyFilters(org, project);
+  const { keyName, memberName, keyChoices, memberChoices } = usePartyFilters(org, project);
   const sources = useSourceNames(org, project);
   const tools = useQuery(projectToolsQuery(org, project));
   const servers = useQuery(projectServersQuery(org, project));
@@ -133,9 +133,9 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
     const value = search[SEARCH_OF[id]] as string | undefined;
     switch (id) {
       case "key":
-        return { id, label: t("logs.filter.key", "Key"), value, values: keyOptions, valueLabel: keyName, searchable: true };
+        return { id, label: t("logs.filter.key", "Key"), value, withValues: keyChoices, valueLabel: keyName, searchable: true };
       case "member":
-        return { id, label: t("logs.filter.member", "Member"), value, values: memberOptions, searchable: true };
+        return { id, label: t("logs.filter.member", "Member"), value, withValues: memberChoices, valueLabel: memberName, searchable: true };
       case "source":
         return {
           id,
@@ -266,7 +266,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
           filters={filters}
           names={{
             key: filters.key && keyName(filters.key),
-            member: memberOptions.find((m) => m.value === filters.member)?.label,
+            member: filters.member && memberName(filters.member),
             server: filters.server && serverName(filters.server),
             source: filters.source_id && sources.name(filters.source_id),
           }}

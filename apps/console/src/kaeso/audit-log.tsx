@@ -43,6 +43,7 @@ import { dayKey, inZone, yearOf } from "~/format/zone";
 import { cellWidth } from "~/format/text-width";
 import { PhoneFilters, type PhoneFilter } from "~/kaeso/phone-filters";
 import { usePhone } from "~/shell/use-phone";
+import { NameOnItsWay } from "./by-id";
 import { phoneLines } from "./two-lines";
 
 const dateTag = () => (locale() === "en" ? "en-GB" : locale());
@@ -163,8 +164,8 @@ export function AuditLog({
           const label = partyLabel(v);
           return (
             <span className="flex min-w-0 items-center gap-8">
-              {v.kind === "user" && <Avatar name={label.name} src={label.avatarUrl} size={20} decorative />}
-              <span className="truncate">{partyText(label)}</span>
+              {v.kind === "user" && !label.waits && <Avatar name={label.name} src={label.avatarUrl} size={20} decorative />}
+              {label.waits ? <NameOnItsWay /> : <span className="truncate">{partyText(label)}</span>}
             </span>
           );
         },
@@ -437,8 +438,8 @@ function AgentActor({ agent, label }: { agent: NonNullable<ActorView["agent"]>; 
   return (
     <Tooltip content={text}>
       <span className="flex min-w-0 items-center gap-8">
-        <Avatar name={label.name} src={label.avatarUrl} agent={shown} size={20} />
-        <span className="truncate">{partyText(label)}</span>
+        {!label.waits && <Avatar name={label.name} src={label.avatarUrl} agent={shown} size={20} />}
+        {label.waits ? <NameOnItsWay /> : <span className="truncate">{partyText(label)}</span>}
       </span>
     </Tooltip>
   );

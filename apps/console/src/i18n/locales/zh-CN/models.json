@@ -504,6 +504,8 @@
   "models.retiring.announced": "已宣布停用",
   "models.retiring.shutsDownOn": "{date} 停用",
   "models.retiring.bannerTitle": "{count, plural, other {# 个模型即将停用}}",
+  "models.retiring.checking": "正在检查哪些模型即将停用",
+  "models.retiring.noneSoon": "没有模型即将停用",
   "models.retiring.show": "查看即将停用的模型",
   "models.retiring.bannerHint": "服务商将在 {days} 天内停用它们；请将应用和别名切换到替代模型。",
   "models.retiring.priceChange": "{from} → {to}",

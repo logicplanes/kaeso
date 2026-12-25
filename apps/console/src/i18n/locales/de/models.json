@@ -504,6 +504,8 @@
   "models.retiring.announced": "Abschaltung angekündigt",
   "models.retiring.shutsDownOn": "Abschaltung am {date}",
   "models.retiring.bannerTitle": "{count, plural, one {# Modell wird bald abgeschaltet} other {# Modelle werden bald abgeschaltet}}",
+  "models.retiring.checking": "Es wird geprüft, welche Modelle bald abgeschaltet werden",
+  "models.retiring.noneSoon": "Kein Modell wird bald abgeschaltet",
   "models.retiring.show": "Auslaufende Modelle zeigen",
   "models.retiring.bannerHint": "Ihre Anbieter schalten sie innerhalb von {days} Tagen ab; stellen Sie Apps und Aliase auf die Nachfolger um.",
   "models.retiring.priceChange": "{from} → {to}",

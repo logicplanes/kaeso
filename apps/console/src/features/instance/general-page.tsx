@@ -37,14 +37,55 @@ export function InstanceGeneralPage() {
       ) : !s || awaitingFirst(agentPolicy) || awaitingFirst(agentCatalogue) ? (
         <SettingsLoading
           sections={[
-            { title: t("instance.accounts", "Accounts"), rows: 3, fields: true },
+            {
+              title: t("instance.accounts", "Accounts"),
+              rows: [
+                {
+                  title: t("instance.accountCreation", "Account creation"),
+                  hint: t("instance.accountCreationHint", "Invited people can always create their account."),
+                  control: "select",
+                },
+                {
+                  title: t("instance.orgCreation", "Organization creation"),
+                  hint: t("instance.orgCreationHint", "Instance admins can always create organizations."),
+                  control: "field",
+                },
+                {
+                  title: t("instance.adminSso.label", "Single sign-on for instance admins"),
+                  hint: t("instance.adminSso.noneHint", "Instance admins sign in another way to manage it."),
+                  control: "select",
+                },
+              ],
+            },
             {
               title: t("instance.signInPage", "Sign-in page"),
               description: t("instance.setInConfig", "Set in the gateway's configuration."),
-              rows: 3,
-              lines: 1,
+              rows: [
+                { title: t("instance.password", "Password"), control: "value" },
+                { title: t("instance.signInLink", "Sign-in link"), control: "value" },
+                {
+                  title: t("instance.searchEnginesIndex", "Open to search engines"),
+                  hint: t("instance.searchEnginesHint", "KAESO_SEARCH_ENGINES, for the gateway and the console."),
+                  control: "value",
+                },
+              ],
             },
-            { title: t("instance.timeAndCurrencies", "Time zone and currencies"), rows: 3 },
+            {
+              title: t("instance.timeAndCurrencies", "Time zone and currencies"),
+              rows: [
+                {
+                  title: t("instance.timeZone", "Time zone"),
+                  hint: t("instance.timeZoneNow", "For everyone on this install; it is {clock} there.", { clock: "00:00" }),
+                  control: "field",
+                },
+                {
+                  title: t("instance.fetchRates", "Fetch exchange rates"),
+                  hint: t("instance.fetchRatesHint", "Off keeps the rates Kaeso has; without any, only USD."),
+                  control: "switch",
+                },
+                { title: t("instance.latestRates", "Latest rates"), control: "value" },
+              ],
+            },
           ]}
         />
       ) : (

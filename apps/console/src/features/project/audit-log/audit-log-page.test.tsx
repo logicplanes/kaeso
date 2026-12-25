@@ -44,6 +44,24 @@ describe("project audit log", () => {
     expect(within(row("198.51.100.2")).queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("shows no id in an actor's place while their name is on its way, also behind an agent", async () => {
+    signedIn();
+    projectData({});
+    on(
+      "GET",
+      "orgs/:org/projects/:project/audit-log",
+      paged([
+        auditEvent({ id: "evt_1", actor: { kind: "user", id: "usr_grace" } }),
+        auditEvent({ id: "evt_2", actor: { kind: "user", id: "usr_alan", agent: { id: "agent_1", name: "Release helper" } } }),
+      ]),
+    );
+    on("GET", "orgs/:org/projects/:project/members", () => new Promise(() => {}));
+    await renderApp(projectPath("audit-log"));
+    const table = await screen.findByRole("grid", { name: /audit/i });
+    await waitFor(() => expect(within(table).getAllByText("Loading").length).toBeGreaterThan(1));
+    expect(table).not.toHaveTextContent(/usr_(grace|alan)/);
+  });
+
   it("names the project itself and its prompts, instead of showing their ids", async () => {
     signedIn();
     projectData({ members: [projectMember()] });

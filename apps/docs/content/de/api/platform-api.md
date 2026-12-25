@@ -135,6 +135,8 @@ Eine Liste nimmt `limit`, von 1 bis 100 mit dem Standard 20, und `after`, den `n
 
 Auf der letzten Seite ist `next_cursor` `null`.
 
+Um zu benennen, was Nutzung, Protokolle und Audit-Ereignisse nur als ID angeben, fragen Sie genau danach: `keys`, `members` und `service-accounts` eines Projekts und `members` einer Organisation nehmen `ids`, 1 bis 100 durch Kommas getrennte IDs, und liefern sie auf einer Seite. `GET orgs/{org}/service-accounts?ids=…` findet Dienstkonten in jedem Projekt der Organisation. IDs, die Sie nicht sehen dürfen oder die nicht in der Liste sind, fehlen ohne Fehlermeldung, archivierte Schlüssel und Dienstkonten ebenso, außer mit `include_archived=true`.
+
 ### Revisionen
 
 Katalogmodelle, Limits und eigene Anbieter tragen eine `revision`, die mit jeder Änderung steigt. Lesen, Erstellen oder Ändern antwortet mit `ETag: "<revision>"`. Senden Sie dieses Tag mit `PATCH` oder `DELETE` in `If-Match` zurück, um nur die gelesene Revision zu ändern. Hat sich der Eintrag inzwischen geändert, antwortet Kaeso mit `412 conflict`; ohne `If-Match` gilt die Änderung für die aktuelle Revision.
