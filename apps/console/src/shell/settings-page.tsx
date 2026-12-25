@@ -32,7 +32,7 @@ export function SettingsPage({
 const CONTROLS = {
   field: "h-32 w-240",
   number: "h-32 w-240 sm:w-160",
-  select: "h-32 w-120 sm:w-160",
+  select: "h-32 w-240 sm:w-160",
   button: "h-32 w-64",
   switch: "h-20 w-36",
   value: "h-20 w-64",

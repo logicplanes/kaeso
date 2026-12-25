@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { useMutation, useQueryClient, type InvalidateQueryFilters, type UseMutationOptions } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type DataTag, type InvalidateQueryFilters, type QueryKey, type UseMutationOptions } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { toast } from "~/shell/toast";
 import { toastApiError } from "~/api/toast-error";
@@ -11,6 +11,8 @@ import { sessionEnded, signInAgain } from "./session-end";
 
 export interface ApiMutationOptions<TData, TVars> extends Omit<UseMutationOptions<TData, ApiError, TVars>, "mutationFn" | "onError"> {
   mutationFn: (vars: TVars) => Promise<TData>;
+  /** The query whose data the answer is, so the page shows the change before any message says it is made. */
+  answers?: { queryKey: DataTag<QueryKey, TData, Error> } | undefined;
   invalidates?: Invalidation[] | ((vars: TVars) => Invalidation[]) | undefined;
   onError?: ((error: ApiError, vars: TVars) => void) | undefined;
 }
@@ -35,7 +37,7 @@ const errorToastId = (scope: string, vars: unknown) => {
   }
 };
 
-export function useApiMutation<TData, TVars = void>({ mutationFn, invalidates, onSuccess, onError, ...rest }: ApiMutationOptions<TData, TVars>) {
+export function useApiMutation<TData, TVars = void>({ mutationFn, answers, invalidates, onSuccess, onError, ...rest }: ApiMutationOptions<TData, TVars>) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const scope = useId();
@@ -46,6 +48,7 @@ export function useApiMutation<TData, TVars = void>({ mutationFn, invalidates, o
     mutationFn: (vars) => withSignInAgain(() => mutationFn(vars)),
     onSuccess: async (data, vars, ctx, mctx) => {
       toast.dismiss(errorToastId(scope, vars));
+      if (answers) queryClient.setQueryData<TData>(answers.queryKey, data);
       for (const filters of [...filtersFor(vars), { queryKey: ["audit-log"] }]) void queryClient.invalidateQueries(filters);
       await onSuccess?.(data, vars, ctx, mctx);
     },

@@ -18,6 +18,8 @@ export const docs = {
       name: "The field name the value is sent under in a form.",
       onCheckedChange: "Called with the new state when it is checked or unchecked.",
       readOnly: "Shows the value without letting people change it.",
+      saving:
+        "The state that is being saved, while `checked` still says what is set. The thumb goes there at once and the track turns grey, neither on nor off, until `checked` follows; without it again, the thumb goes back. It ignores clicks meanwhile, and a spinner shows once saving takes 300ms.",
       size: "The switch's size.",
     },
   },

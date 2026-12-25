@@ -261,7 +261,7 @@ fn summaries(scorers: &[Scorer], scores: &[&Value]) -> Vec<ScorerSummary> {
                 name: s.name().to_owned(),
                 scored,
                 passed,
-                mean: (scored > 0).then(|| sum / scored as f64),
+                mean: (scored > 0).then_some(sum / scored as f64),
             }
         })
         .collect()

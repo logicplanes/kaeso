@@ -9,6 +9,10 @@ use uuid::Uuid;
 
 use crate::state::AppState;
 
+/// How many projects' models are read at a time where an answer covers an organization, so that
+/// those of a large one aren't all held at once.
+pub const PROJECTS_AT_ONCE: usize = 100;
+
 pub async fn project_models(
     state: &AppState,
     project: Uuid,

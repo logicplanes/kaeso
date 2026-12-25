@@ -106,7 +106,7 @@ fn file_table(
             "the gateway's configuration file {path} ({CONFIG_VAR}) can't be read from the install's folder ({why}), so the update can't check its settings before it switches"
         )
     };
-    let text = match mounted(config, gateway, &path).map_err(&unreadable)? {
+    let text = match mounted(config, gateway, &path).map_err(unreadable)? {
         Mounted::Content(text) => text,
         Mounted::File(file) => {
             read(&file).map_err(|e| unreadable(format!("{}: {e}", file.display())))?

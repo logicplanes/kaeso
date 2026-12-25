@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Switch } from "@logicplanes/kaeso-ui";
 import { Matrix, StateSection } from "~/lib/states";
 
@@ -13,6 +14,7 @@ export const meta = {
 export const examples = [
   { id: "basic", title: "Basic", fn: "Basic" },
   { id: "sizes", title: "Sizes", fn: "Sizes" },
+  { id: "saving", title: "Saving a change", fn: "Saving" },
   { id: "reason", title: "Disabled, with the reason", fn: "Reason" },
 ];
 export function Basic() {
@@ -26,6 +28,18 @@ export function Sizes() {
       <Switch size="lg" aria-label="Large" defaultChecked />
     </div>
   );
+}
+export function Saving() {
+  const [on, setOn] = useState(false);
+  const [saving, setSaving] = useState<boolean>();
+  const save = (next: boolean) => {
+    setSaving(next);
+    setTimeout(() => {
+      setOn(next);
+      setSaving(undefined);
+    }, 1500);
+  };
+  return <Switch label="Send budget alerts" description="Saved when it is pressed." checked={on} saving={saving} onCheckedChange={save} className="w-400" />;
 }
 export function Reason() {
   return (
@@ -50,6 +64,8 @@ export function States() {
           { label: "Focus", props: { "data-force": "focus" } },
           { label: "Pressed", props: { "data-force": "pressed" } },
           { label: "Loading", props: { loading: true } },
+          { label: "Saving on", props: { saving: true } },
+          { label: "Saving off", props: { saving: false } },
           { label: "Disabled", props: { disabled: true } },
         ]}
         render={(r, p) => <Switch aria-label={r.label} defaultChecked={r.label === "on"} {...p} />}

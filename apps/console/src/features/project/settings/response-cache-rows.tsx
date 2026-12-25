@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button, Select, SettingsRow, Switch } from "@logicplanes/kaeso-ui";
+import { Button, Select, SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectResponseCacheQuery } from "~/api/queries/project-settings";
 import { useApiMutation } from "~/auth/mutation";
@@ -7,6 +7,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const TTLS = [300, 900, 3600, 21600, 86400, 604800] as const;
 
@@ -25,6 +26,7 @@ export function ResponseCacheRows({ org, project, canChange, archived }: { org: 
   const save = useApiMutation({
     mutationFn: async (body: { enabled?: boolean; ttl_seconds?: number }) =>
       data(await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/response-cache", { ...path, body })),
+    answers: query,
     invalidates: [query.queryKey],
     onSuccess: (s, body) =>
       toast.success(
@@ -66,13 +68,12 @@ export function ResponseCacheRows({ org, project, canChange, archived }: { org: 
               : t("project.responseCache.orgOffHint", "Off for the organization; it can't be turned on here.")
         }
         control={
-          <Switch
+          <SavedSwitch
             aria-label={t("project.responseCache.title", "Response cache")}
             checked={!!s?.effective}
             disabled={!s || !!locked}
             {...(locked ? { disabledReason: locked } : {})}
-            loading={save.isPending && save.variables?.enabled !== undefined}
-            onCheckedChange={(on) => save.mutate({ enabled: on })}
+            save={(on) => save.mutateAsync({ enabled: on })}
           />
         }
       />
