@@ -248,8 +248,12 @@ function DataTableInner<T>(
     ];
   }, [userColumns, selectable, t, format]);
 
+  // A row keeps the values it once read from its columns until the data is new. Columns can change alone, for example
+  // when the names behind the ids they show arrive, so new columns count as new data.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const current = useMemo(() => [...data], [data, userColumns]);
   const table = useReactTable({
-    data,
+    data: current,
     columns,
     state: { sorting, rowSelection },
     onSortingChange: (u) => {
