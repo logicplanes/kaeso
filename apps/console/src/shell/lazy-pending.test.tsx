@@ -23,7 +23,7 @@ describe("a pending component loaded on demand", () => {
     expect(screen.queryByText("Opening")).not.toBeInTheDocument();
   });
 
-  it("preloads its code for the router, which then shows it", async () => {
+  it("stands at once when its code was preloaded, with no moment in which nothing is there", async () => {
     const load = vi.fn(() => Promise.resolve(Waiting));
     const Pending = lazyPending(load);
     await expect(Pending.preload()).resolves.toBeUndefined();
@@ -33,6 +33,7 @@ describe("a pending component loaded on demand", () => {
         <Pending />
       </Suspense>,
     );
-    expect(await screen.findByText("Loading your session")).toBeInTheDocument();
+    expect(screen.getByText("Loading your session")).toBeInTheDocument();
+    expect(screen.queryByText("Opening")).not.toBeInTheDocument();
   });
 });

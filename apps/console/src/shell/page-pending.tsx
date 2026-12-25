@@ -11,13 +11,15 @@ export function PagePending() {
   if (settings)
     return (
       <AppFrame.Settings title={name ?? <Skeleton shape="line" className="my-8 w-240" />}>
-        <SettingsLoading />
+        <div className="contents" data-bars-at-once="">
+          <SettingsLoading />
+        </div>
       </AppFrame.Settings>
     );
   return (
     <>
       <PageHeader start={<AppFrame.MenuButton />} title={name} place={"\u00a0"} />
-      <AppFrame.Body padding="list">
+      <AppFrame.Body padding="list" data-bars-at-once="">
         <List aria-label={t("shell.loading", "Loading")} items={[]} loading />
       </AppFrame.Body>
     </>
