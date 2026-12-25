@@ -14,16 +14,16 @@ test.describe("overlays on a 320px screen", () => {
     const create = (await dialog.getByRole("button", { name: "Create key" }).boundingBox())!;
     await expect(dialog.getByRole("button", { name: "Create key" }).locator("[data-shortcut]")).toBeHidden();
     expect(cancel.y).toBe(create.y);
-    expect(cancel.x).toBeCloseTo(box.x + 16, 0);
-    expect(create.x + create.width).toBeCloseTo(box.x + box.width - 16, 0);
+    expect(cancel.x).toBeCloseTo(box.x + 20, 0);
+    expect(create.x + create.width).toBeCloseTo(box.x + box.width - 20, 0);
   });
 
-  test("a popover comes from the foot of the screen, over its whole width", async ({ page }) => {
+  test("a popover floats at the foot of the screen, 8px from its edges", async ({ page }) => {
     await open(page, "/components/popover/examples");
     await page.locator("#ex-form").getByRole("button", { name: "Rename" }).click();
     const popover = async () => await page.getByRole("dialog", { name: "Rename key" }).boundingBox();
-    await expect.poll(popover).toMatchObject({ x: 0, width: 320 });
-    await expect.poll(async () => ((b) => b && b.y + b.height)(await popover())).toBeCloseTo(568, 0);
+    await expect.poll(popover).toMatchObject({ x: 8, width: 304 });
+    await expect.poll(async () => ((b) => b && b.y + b.height)(await popover())).toBeCloseTo(560, 0);
   });
 });
 
@@ -52,7 +52,7 @@ test("a single-line tooltip too long for the screen wraps inside it", async ({ p
   expect(box.height).toBeGreaterThan(28);
 });
 
-test("a layer dialog's title keeps its place when the second layer opens", async ({ page }) => {
+test("a layer dialog's title keeps its line when the second layer opens, behind the way back", async ({ page }) => {
   await open(page, "/components/layer-dialog/examples");
   await page.getByRole("button", { name: "Add model" }).first().click();
   const dialog = page.getByRole("dialog");
@@ -65,7 +65,8 @@ test("a layer dialog's title keeps its place when the second layer opens", async
   await expect(title).toHaveText("Add a custom model");
   await settled();
   const after = (await title.boundingBox())!;
-  expect(after.x).toBe(before.x);
+  const back = (await dialog.getByRole("button", { name: "Back" }).boundingBox())!;
+  expect(after.x).toBeGreaterThanOrEqual(back.x + back.width);
   expect(after.y).toBe(before.y);
   await dialog.getByRole("button", { name: "Back" }).click();
   await expect(title).toHaveText("Add model");

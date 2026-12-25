@@ -97,7 +97,7 @@ async function geometry(dialog: Locator) {
     return {
       height: r.height,
       width: r.width,
-      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight)),
+      natural: Math.min(content, parseFloat(getComputedStyle(box).maxHeight), innerWidth < phone ? Infinity : innerHeight - r.top - 24),
       cx: r.left + r.width / 2 - innerWidth / 2,
       cy: r.top + r.height / 2 - innerHeight / 2,
       top: r.top,
@@ -109,27 +109,19 @@ async function geometry(dialog: Locator) {
   }, PHONE);
 }
 
-async function centredAtNaturalSize(dialog: Locator) {
-  const g = await geometry(dialog);
-  expect(Math.abs(g.phone ? g.bottom : g.cy)).toBeLessThanOrEqual(1);
-  expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
-  expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
-  expect(g.inline).toBe("");
-  await expect(dialog).not.toHaveAttribute("data-resizing");
-  return g;
-}
-
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? PHONE) < PHONE;
-const anchorTop = (page: Page) => page.evaluate(() => Math.max(16, innerHeight * 0.12));
+// The line on which every dialog's head stands, and how far a phone's sheet floats over the screen's foot.
+const anchorTop = (page: Page) => page.evaluate(() => innerHeight * 0.16);
+const FLOAT = 8;
 
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   const g = await geometry(dialog);
   if (g.phone) {
-    expect(Math.abs(g.bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.bottom - FLOAT)).toBeLessThanOrEqual(1);
     expect(g.top).toBeGreaterThanOrEqual(23);
   } else {
     expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);
-    expect(g.bottom).toBeGreaterThanOrEqual(15);
+    expect(g.bottom).toBeGreaterThanOrEqual(23);
   }
   expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
@@ -143,16 +135,7 @@ async function expectAnchoredThroughout(page: Page, samples: Sample[]) {
   const phone = isPhone(page);
   expect(samples.length).toBeGreaterThan(3);
   for (const s of samples) {
-    expect(Math.abs(phone ? s.bottom : s.top - top)).toBeLessThanOrEqual(1);
-    expect(Math.abs(s.cx)).toBeLessThanOrEqual(1);
-  }
-}
-
-function expectCentredThroughout(page: Page, samples: Sample[]) {
-  const phone = isPhone(page);
-  expect(samples.length).toBeGreaterThan(3);
-  for (const s of samples) {
-    expect(Math.abs(phone ? s.bottom : s.cy)).toBeLessThanOrEqual(1);
+    expect(Math.abs(phone ? s.bottom - FLOAT : s.top - top)).toBeLessThanOrEqual(1);
     expect(Math.abs(s.cx)).toBeLessThanOrEqual(1);
   }
 }
@@ -211,10 +194,6 @@ for (const viewport of [
             button("Continue").click();
             for (let i = 0; i < 4; i++) await frame();
             button("Back").click();
-            for (let i = 0; i < 2; i++) await frame();
-            button("Continue").click();
-            for (let i = 0; i < 3; i++) await frame();
-            button("Back").click();
           }),
         );
         await expectAnchoredThroughout(page, samples);
@@ -241,7 +220,7 @@ for (const viewport of [
         await anchoredAtNaturalSize(page, dialog);
       });
 
-      test("the result arriving while a step change still animates widens the dialog from where it is, without errors", async ({ page }) => {
+      test("a second quick press on the main button is no answer to the step that is still arriving", async ({ page }) => {
         const dialog = await openExample(page, "result");
         await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
         const samples = await record(page, () =>
@@ -254,9 +233,9 @@ for (const viewport of [
           }),
         );
         await expectAnchoredThroughout(page, samples);
+        await expect(dialog, "the last step is there to be read").toHaveAccessibleName("Create key");
+        await press(dialog, "Create key");
         await expect(dialog).toHaveAccessibleName("Key created");
-        const after = await anchoredAtNaturalSize(page, dialog);
-        if (viewport.width > 760) expect(after.width).toBe(720);
       });
 
       test("the result of the last step takes the steps' place in the same dialog, wider, from the same edge", async ({ page }) => {
@@ -275,58 +254,56 @@ for (const viewport of [
         await expect(dialog.getByRole("button", { name: "Done" })).toBeFocused();
       });
 
-      test("a dialog whose content grows and shrinks, an error and revealed fields, stays centered, or on a phone at the foot, at its content's height", async ({ page }) => {
+      test("a dialog whose content grows and shrinks, an error and revealed fields, keeps its line, or on a phone its foot, at its content's height", async ({ page }) => {
         const dialog = await openExample(page, "changing");
-        const first = await centredAtNaturalSize(dialog);
+        const first = await anchoredAtNaturalSize(page, dialog);
         const error = await record(page, () => press(dialog, "Send invitation"));
-        expectCentredThroughout(page, error);
+        await expectAnchoredThroughout(page, error);
         await expect(dialog.getByText("Enter a full address, like ana@northwind.example")).toBeVisible();
-        const withError = await centredAtNaturalSize(dialog);
+        const withError = await anchoredAtNaturalSize(page, dialog);
         expect(withError.height).toBeGreaterThanOrEqual(first.height);
         const reveal = await record(page, () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
-        expectCentredThroughout(page, reveal);
+        await expectAnchoredThroughout(page, reveal);
         expectSmooth(reveal, "h");
-        const revealed = await centredAtNaturalSize(dialog);
+        const revealed = await anchoredAtNaturalSize(page, dialog);
         expect(revealed.height).toBeGreaterThan(withError.height + 40);
         await dialog.getByRole("textbox", { name: "Email address" }).fill("ana@northwind.example");
         const hide = await record(page, () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
-        expectCentredThroughout(page, hide);
+        await expectAnchoredThroughout(page, hide);
         expectSmooth(hide, "h");
-        const last = await centredAtNaturalSize(dialog);
+        const last = await anchoredAtNaturalSize(page, dialog);
         expect(last.height).toBeLessThan(withError.height + 1);
       });
     });
   }
 }
 
-interface Held {
-  moved: number;
+interface Ride {
+  apart: number;
   frames: number;
 }
 
-// In every frame while the box resizes after the action: how far the footer button is from where it ends up.
-async function footerDuring(page: Page, dialog: Locator, button: string, act: () => Promise<unknown>): Promise<Held> {
-  await dialog.evaluate((box, name) => {
-    const w = window as unknown as { held: { x: number; y: number; resizing: boolean }[]; holding: boolean };
-    w.held = [];
-    w.holding = true;
+// In every frame while the box resizes after the action: how far the foot gets from the edge it stands on.
+async function footDuring(page: Page, dialog: Locator, act: () => Promise<unknown>): Promise<Ride> {
+  await dialog.evaluate((box) => {
+    const w = window as unknown as { gaps: { gap: number; resizing: boolean }[]; riding: boolean };
+    w.gaps = [];
+    w.riding = true;
     const sample = () => {
-      if (!w.holding) return;
-      const b = [...box.querySelectorAll<HTMLElement>("[data-dialog-footer] button")].find((x) => x.innerText.trim() === name);
-      const r = b?.getBoundingClientRect();
-      if (r) w.held.push({ x: r.x, y: r.y, resizing: box.hasAttribute("data-resizing") });
+      if (!w.riding) return;
+      const foot = box.querySelector("[data-dialog-footer]")?.getBoundingClientRect();
+      if (foot) w.gaps.push({ gap: Math.abs(box.getBoundingClientRect().bottom - foot.bottom), resizing: box.hasAttribute("data-resizing") });
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
-  }, button);
+  });
   await act();
   await still(page);
   return page.evaluate(() => {
-    const w = window as unknown as { held: { x: number; y: number; resizing: boolean }[]; holding: boolean };
-    w.holding = false;
-    const end = w.held.at(-1) ?? { x: 0, y: 0 };
-    const resizing = w.held.filter((s) => s.resizing);
-    return { moved: Math.max(0, ...resizing.map((s) => Math.hypot(s.x - end.x, s.y - end.y))), frames: resizing.length };
+    const w = window as unknown as { gaps: { gap: number; resizing: boolean }[]; riding: boolean };
+    w.riding = false;
+    const resizing = w.gaps.filter((s) => s.resizing);
+    return { apart: Math.max(0, ...resizing.map((s) => s.gap)), frames: resizing.length };
   });
 }
 
@@ -337,20 +314,20 @@ for (const viewport of [
   test.describe(viewport.name, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height }, hasTouch: viewport.name === "phone" });
 
-    test("the result's footer is where it ends up while the dialog grows into the result", async ({ page }) => {
+    test("the result's footer stands on the dialog's edge in every frame while the dialog grows into the result", async ({ page }) => {
       const dialog = await openExample(page, "result");
       await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
       await record(page, () => press(dialog, "Continue"));
-      const held = await footerDuring(page, dialog, "Done", () => press(dialog, "Create key"));
-      expect(held.frames).toBeGreaterThan(3);
-      expect(held.moved).toBeLessThanOrEqual(0.5);
+      const ride = await footDuring(page, dialog, () => press(dialog, "Create key"));
+      expect(ride.frames).toBeGreaterThan(3);
+      expect(ride.apart).toBeLessThanOrEqual(1);
     });
 
-    test("a centered dialog's footer is where it ends up while the dialog grows around revealed fields", async ({ page }) => {
+    test("a dialog's footer stands on its edge in every frame while the dialog grows around revealed fields", async ({ page }) => {
       const dialog = await openExample(page, "changing");
-      const held = await footerDuring(page, dialog, "Send invitation", () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
-      expect(held.frames).toBeGreaterThan(3);
-      expect(held.moved).toBeLessThanOrEqual(0.5);
+      const ride = await footDuring(page, dialog, () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
+      expect(ride.frames).toBeGreaterThan(3);
+      expect(ride.apart).toBeLessThanOrEqual(1);
     });
 
     test("Continue focused and clicked while the dialog still grows into a taller step stays put and moves on", async ({ page }) => {
@@ -369,28 +346,28 @@ for (const viewport of [
       await expect(dialog.getByRole("heading", { name: "Which models does it cover?" })).toBeVisible();
     });
 
-    test("Done pressed as soon as it shows, while the dialog still grows, closes the dialog", async ({ page }) => {
+    test("Done pressed while the dialog still grows stands still under the press and closes the dialog", async ({ page }) => {
       const dialog = await openExample(page, "result");
       await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
       await record(page, () => press(dialog, "Continue"));
-      const point = await dialog.evaluate(async (box) => {
-        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-        const button = (name: string) => [...box.querySelectorAll<HTMLElement>("[data-dialog-footer] button")].find((b) => b.innerText.trim() === name);
-        button("Create key")?.click();
-        for (;;) {
-          await frame();
-          const done = button("Done");
-          const r = done?.getBoundingClientRect();
-          const at = r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-          if (done && at && done.contains(document.elementFromPoint(at.x, at.y))) return box.hasAttribute("data-resizing") ? at : null;
-        }
+      // Slow enough that the pointer meets the button on its way, however busy the machine is.
+      await page.evaluate(() => document.documentElement.style.setProperty("--k-duration-dialog", "20s"));
+      await press(dialog, "Create key");
+      const done = dialog.getByRole("button", { name: "Done" });
+      const at = () => done.evaluate((b) => b.getBoundingClientRect().y);
+      const point = await done.evaluate((b) => {
+        const r = b.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       });
-      expect(point, "Done could be pressed only after the dialog had stopped growing").not.toBeNull();
-      await page.mouse.move(point!.x, point!.y);
+      await expect(dialog).toHaveAttribute("data-resizing");
+      await page.mouse.move(point.x, point.y);
       await page.mouse.down();
+      const pressed = await at();
       await page.evaluate(async () => {
-        for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+        for (let i = 0; i < 12; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
       });
+      expect(await at(), "it doesn't slide away from under the press").toBe(pressed);
+      await expect(dialog).toHaveAttribute("data-resizing");
       await page.mouse.up();
       await expect(dialog).toBeHidden();
     });
