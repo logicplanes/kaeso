@@ -118,6 +118,22 @@ pub fn charged(usage: &Usage) -> Option<Amount> {
     Amount::parse(&add(&cost, &upstream)?)
 }
 
+// Tiers a reply names whose price Kaeso knows without them: the list price, the batch price a
+// batch's results are costed at, and `scale`, which was paid for in advance. `auto` only repeats
+// what the request asked.
+const LIST_PRICE_TIERS: &[&str] = &["auto", "batch", "default", "on_demand", "scale", "standard"];
+
+/// Notes the `service_tier`, as JSON, that an OpenAI-format reply says it was served and billed
+/// at; anything but a string, such as the `null` some providers send, says nothing.
+pub(crate) fn note_tier(usage: &mut Usage, tier: Option<&str>) {
+    if let Some(tier) = tier
+        .and_then(|json| serde_json::from_str::<String>(json).ok())
+        .filter(|t| !t.is_empty() && !LIST_PRICE_TIERS.contains(&t.as_str()))
+    {
+        usage.billed_as.push(tier);
+    }
+}
+
 // A JSON number as the plain decimal it stands for, without an exponent. `serde_json` holds a
 // fraction as a double and writes the shortest decimal that reads back as it, which is the one
 // the provider wrote when that had at most 17 significant digits.

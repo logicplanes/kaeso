@@ -1,7 +1,7 @@
 use kaeso_kpp::{
     Block, DecideRequest, DecisionInput, DialectId, Extras, GenerateRequest, HEADER_PREFIX,
     Instructions, KppError, Message, Opaque, OpaqueKind, Origin, OutputSpec, QuestionKind, RawJson,
-    ReasoningBlock, ReasoningEffort, Request, Role, Source, ToolChoice, ToolDef,
+    ReasoningBlock, ReasoningEffort, Request, Role, Source, StopReason, ToolChoice, ToolDef,
 };
 use serde_json::Value;
 
@@ -1105,6 +1105,35 @@ pub fn reply_policy(origin: Option<&Origin>, target: DialectId) -> ReplyPolicy {
         Some(o) if o.is(target) => ReplyPolicy::Keep,
         Some(_) => ReplyPolicy::Omit,
         None => ReplyPolicy::Keep,
+    }
+}
+
+/// Whether another format's stop reason says that the model's output broke off or didn't fit its
+/// schema, so that an app must neither use the text nor run the tool calls: Claude's
+/// `schema_enforcement_failed`, Gemini's malformed or missing pieces, and Converse's.
+pub(crate) fn stopped_broken(reason: &str) -> bool {
+    matches!(
+        reason,
+        "schema_enforcement_failed"
+            | "MALFORMED_FUNCTION_CALL"
+            | "MALFORMED_RESPONSE"
+            | "UNEXPECTED_TOOL_CALL"
+            | "TOO_MANY_TOOL_CALLS"
+            | "MISSING_THOUGHT_SIGNATURE"
+            | "malformed_tool_use"
+            | "malformed_model_output"
+    )
+}
+
+/// The stop reason of another format's reply for an app whose format says with it that tools are
+/// to be run or that the model refused. OpenAI's formats say both in the message: Chat
+/// Completions ends a call the app forced with `stop`, and a refusal too. `refused` means text:
+/// some providers send an empty `refusal` with every reply.
+pub(crate) fn stop_told_by_blocks(stop: &StopReason, calls: bool, refused: bool) -> StopReason {
+    match stop {
+        StopReason::EndTurn if calls => StopReason::ToolUse,
+        StopReason::EndTurn if refused => StopReason::Refusal,
+        other => other.clone(),
     }
 }
 

@@ -156,6 +156,7 @@ fn usage_of(raw: &RawJson, origin: &Origin) -> Result<Usage, KppError> {
     usage.input_image_tokens = image.map(|n| n.saturating_sub(cached_image.unwrap_or(0)));
     usage.input_audio_tokens = audio.map(|n| n.saturating_sub(cached_audio.unwrap_or(0)));
     usage.cache_read_image_tokens = cached_image;
+    usage.cache_read_audio_tokens = cached_audio;
     usage.reasoning_tokens = u.total_thought_tokens;
     usage.raw = raw
         .to_value()
@@ -366,7 +367,11 @@ fn usage_value(u: &Usage) -> Value {
         .input_image_tokens
         .unwrap_or(0)
         .saturating_add(cached_image);
-    let audio = u.input_audio_tokens.unwrap_or(0);
+    let cached_audio = u.cache_read_audio_tokens.unwrap_or(0);
+    let audio = u
+        .input_audio_tokens
+        .unwrap_or(0)
+        .saturating_add(cached_audio);
     let mut modalities = vec![json!({
         "modality": "text",
         "tokens": total.saturating_sub(image).saturating_sub(audio),
@@ -387,11 +392,15 @@ fn usage_value(u: &Usage) -> Value {
         && let Value::Object(map) = &mut v
     {
         map.insert("total_cached_tokens".into(), u.cache_read_tokens.into());
-        if cached_image > 0 {
-            let cached_image = cached_image.min(u.cache_read_tokens);
-            let mut cached =
-                vec![json!({"modality": "text", "tokens": u.cache_read_tokens - cached_image})];
-            cached.push(json!({"modality": "image", "tokens": cached_image}));
+        if cached_image > 0 || cached_audio > 0 {
+            let image = cached_image.min(u.cache_read_tokens);
+            let audio = cached_audio.min(u.cache_read_tokens - image);
+            let text = u.cache_read_tokens - image - audio;
+            let cached: Vec<Value> = [("text", text), ("image", image), ("audio", audio)]
+                .into_iter()
+                .filter(|(_, tokens)| *tokens > 0)
+                .map(|(modality, tokens)| json!({"modality": modality, "tokens": tokens}))
+                .collect();
             map.insert("cached_tokens_by_modality".into(), Value::Array(cached));
         }
     }

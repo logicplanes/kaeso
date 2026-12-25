@@ -26,7 +26,7 @@ Anthropic 对其思考块签名，OpenAI 对其推理 item 加密，Gemini 则�
 | 只有预算 | 拒绝预算的 Claude Opus 4.7 及更新版本 | 自适应思考，推理强度取该预算对应的级别（见下表），除非请求已指定推理强度；推理强度为 `none` 时关闭思考 |
 | Anthropic 预算 | OpenAI | 取自下表的推理强度 |
 | Anthropic `thinking: {type: "disabled"}` | OpenAI | 推理强度 `none` |
-| 推理强度 `minimal` 到 `high` | Gemini | 对应级别的 `thinkingLevel`；`xhigh` 和 `max` 变为 `HIGH` |
+| 推理强度 `minimal` 到 `high` | Gemini | 对应级别的 `thinkingLevel`；`xhigh` 和 `max` 对支持它的模型变为 `XHIGH`，对其他模型变为 `HIGH` |
 | 只有预算 | Gemini | 对应预算的 `thinkingBudget`，Gemini 3 会把它映射到最接近的级别 |
 | 推理强度 `none`，或关闭思考 | Gemini | `thinkingBudget: 0` |
 | 没有推理强度的自适应思考 | Gemini | `thinkingBudget: -1`，即动态思考 |

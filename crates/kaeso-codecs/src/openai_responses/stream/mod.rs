@@ -125,6 +125,7 @@ pub(super) struct Engine {
     terminated: bool,
     namespaces: Namespaces,
     searches: Vec<Search>,
+    cut_call: bool,
     exclude_reasoning: bool,
     pricer: Option<crate::cost::Pricer>,
     seals: bool,
@@ -173,6 +174,7 @@ impl Engine {
             terminated: false,
             namespaces,
             searches: Vec::new(),
+            cut_call: false,
             exclude_reasoning: false,
             pricer: None,
             seals: true,
@@ -513,7 +515,10 @@ impl Engine {
                 Ok(())
             }
             StreamEvent::BlockDelta(d) => self.delta(d, em),
-            StreamEvent::BlockStop(s) => self.stop_block(s.index, "", em),
+            StreamEvent::BlockStop(s) => {
+                self.cut_call = crate::anthropic_messages::left_open(&s.extras);
+                self.stop_block(s.index, "", em)
+            }
             StreamEvent::ResponseDelta(d) => {
                 if let Some(stop) = &d.stop {
                     self.stop = Some(stop.clone());
@@ -789,6 +794,11 @@ impl Engine {
                 name,
                 mut args,
             } => {
+                let status = if self.cut_call {
+                    "incomplete"
+                } else {
+                    "completed"
+                };
                 if self.namespaces.is_freeform(&name) {
                     // The arguments are a JSON object around the input, so the input is sent
                     // whole once the call is complete.
@@ -815,7 +825,7 @@ impl Engine {
                     )?;
                     let item =
                         self.namespaces
-                            .call_item(&call_id, &name, &args, Some((&id, "completed")));
+                            .call_item(&call_id, &name, &args, Some((&id, status)));
                     return self.item_done(em, prefix, output_index, item);
                 }
                 if !self.native && args.trim().is_empty() {
@@ -837,9 +847,9 @@ impl Engine {
                         .with("output_index", int(output_index))
                         .with("arguments", Node::str(&args)),
                 )?;
-                let item =
-                    self.namespaces
-                        .call_item(&call_id, &name, &args, Some((&id, "completed")));
+                let item = self
+                    .namespaces
+                    .call_item(&call_id, &name, &args, Some((&id, status)));
                 self.item_done(em, prefix, output_index, item)?;
             }
             Blk::Reasoning {

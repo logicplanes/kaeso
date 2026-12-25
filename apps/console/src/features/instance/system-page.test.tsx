@@ -66,7 +66,7 @@ describe("instance system page", () => {
       }),
     );
     await renderApp(PATH);
-    const heading = await screen.findByRole("heading", { name: "Settings to check", level: 2 });
+    const heading = await screen.findByRole("heading", { name: "What to check", level: 2 });
     const section = within(heading.closest("section") ?? document.body);
     expect(section.getAllByText("Warning")).toHaveLength(8);
     for (const [setting, words] of [
@@ -84,13 +84,50 @@ describe("instance system page", () => {
     }
   });
 
+  it("names what is wrong with the server and the stores, and what to do", async () => {
+    signedIn();
+    const wrong = (problem: SettingProblem, setting: string, found: string | null = null) => ({ problem, setting, found, limit: null });
+    on(
+      "GET",
+      "instance/system",
+      system({
+        settings_to_check: [
+          wrong("postgres_disk_full", "KAESO_POSTGRES_URL"),
+          wrong("clickhouse_disk_full", "KAESO_CLICKHOUSE_URL"),
+          wrong("clickhouse_password_refused", "KAESO_CLICKHOUSE_URL"),
+          wrong("clock_wrong", "clock", "600"),
+        ],
+      }),
+    );
+    await renderApp(PATH);
+    const heading = await screen.findByRole("heading", { name: "What to check", level: 2 });
+    const section = within(heading.closest("section") ?? document.body);
+    expect(section.getAllByText("Problem")).toHaveLength(4);
+    for (const [title, words] of [
+      ["PostgreSQL", "Its disk was full within the last 10 minutes."],
+      ["ClickHouse", "Its disk is full, so request logs wait in the gateway's memory"],
+      ["KAESO_CLICKHOUSE_URL", "ClickHouse refuses this user or password"],
+      ["Server clock", "The clock of the gateway's server is 10 min fast."],
+    ] as const) {
+      const said = section.getByText((text) => text.startsWith(words));
+      expect(said.parentElement).toHaveTextContent(title);
+    }
+  });
+
+  it("says when the server's clock is slow", async () => {
+    signedIn();
+    on("GET", "instance/system", system({ settings_to_check: [{ problem: "clock_wrong", setting: "clock", found: "-150", limit: null }] }));
+    await renderApp(PATH);
+    expect(await screen.findByText(/^The clock of the gateway's server is 2 min 30 s slow\./)).toBeInTheDocument();
+  });
+
   it("says nothing about settings when there is nothing to check", async () => {
     signedIn();
     const { settings_to_check: _, ...before } = system();
     on("GET", "instance/system", before);
     await renderApp(PATH);
     expect(await screen.findByText("Ready")).toBeInTheDocument();
-    expect(screen.queryByText("Settings to check")).not.toBeInTheDocument();
+    expect(screen.queryByText("What to check")).not.toBeInTheDocument();
   });
 
   it("shows the model data from KPMR and how it stays current", async () => {

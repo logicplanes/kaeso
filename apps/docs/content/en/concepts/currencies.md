@@ -55,9 +55,20 @@ A project can pay prices of its own instead of KPMR's: a negotiated discount or 
 - **From a start time**: now, or a day up to five years ahead, such as the first day of a contract. A scheduled price can be cancelled until it starts.
 - **With a note**, such as "Contract 2027".
 
-The order is **project price › KPMR's catalogue**. A price the project sets without long-prompt, image, audio, reasoning or unit prices turns KPMR's off, so a negotiated price holds for every prompt. OpenRouter's reported cost and the costs providers report for video jobs are KPMR's price for those requests: a percentage applies to them, and a project's own token prices don't replace them.
+The order is **project price › KPMR's catalogue**. A price the project sets without long-prompt, image, audio, reasoning or unit prices turns KPMR's off, so a negotiated price holds for every prompt. Only KPMR's price per web search stays, because providers bill searches on top of the tokens. OpenRouter's reported cost and the costs providers report for video jobs are KPMR's price for those requests: a percentage applies to them, and a project's own token prices don't replace them.
 
 Everything that costs a request uses the project's price: the `kaeso-cost` header and `usage.cost`, the request log and its exports, analytics, spend budgets with what running requests hold ([how limits work](limits.md)), budget alerts, the `best: cheapest` route step, the Playground, evals, and batches at the provider's batch share of it. A model KPMR can't price is priced once the project prices it, so a spend budget admits it.
+
+Some replies say that the provider bills them at another rate than its price list. Kaeso then multiplies the price the project pays, except for web searches:
+
+| The reply says | Kaeso costs it at |
+| --- | --- |
+| Anthropic's `speed: "fast"` ([fast mode](https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing)) | 2 times the price |
+| Anthropic's `inference_geo: "us"` ([data residency](https://platform.claude.com/docs/en/about-claude/pricing#data-residency-pricing)) | 1.1 times the price |
+| OpenAI's `service_tier: "flex"` ([flex processing](https://developers.openai.com/api/docs/guides/flex-processing)) | Half the price |
+| Any other OpenAI `service_tier` with prices of its own, such as `fast` or `priority`, or Anthropic's advisor tool, which another model answers | The list price, marked **Unknown**: the provider bills more, and KPMR lists no price for it |
+
+A compaction by Claude counts as a call of its own, at the price for its own prompt's length.
 
 History stays as it was. A request costs the price in force when Kaeso admitted it, also when the price changes while it runs, and nothing already logged is costed again. The request log keeps, for each request, where its price came from (`kpmr`, `project`, `provider` or `source`), the project's price version and the token prices it was costed at. KPMR's price changes never change a project's price; **Prices** shows when KPMR's price moved since the project's was set.
 
@@ -69,7 +80,7 @@ A spend budget is set and shown in the organization's currency and kept in it. K
 
 ## On the Platform API
 
-`GET /platform/v1/orgs/{org}` returns `currency`, and `PATCH` sets it. The usage and timeline endpoints, the request log and shared links give each `cost` in US dollars and `converted_cost` in the organization's `currency`. A spend budget's `amount` and `used` are in its `currency`, and the request log's `min_cost` filter takes an amount in the organization's currency. `GET /platform/v1/me/exchange-rates` lists the rates ([Platform API](../api/platform-api.md)).
+`GET /platform/v1/orgs/{org}` returns `currency`, and `PATCH` sets it. The usage and timeline endpoints, the request log and shared links give each `cost` in US dollars and `converted_cost` in the organization's `currency`. A spend budget's `amount` and `used` are in its `currency`, and the request log's `min_cost` filter takes an amount in the organization's currency. `GET /platform/v1/me/exchange-rates` lists the rates ([Platform API](../api/platform-api.md)). The request log keeps a cost to 12 decimal places of a dollar and usage to 9, and a budget rounds each request up to the ninth, so their sums can differ by a billionth of a dollar a request.
 
 ## Next steps
 

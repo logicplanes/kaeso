@@ -158,6 +158,7 @@ order: 7
 | `output[]` 其他类型（`web_search_call` 等） | `Block::Unknown` | |
 | `usage`（`ResponseUsage`） | `usage` 类型化 | 按[用量](cross-format.md#用量)中的约定：`input_tokens` = 线路中的 `input_tokens` − `cached_tokens` − `cache_write_tokens`，因为线路中的 `input_tokens` 包含缓存读取和缓存写入；`cache_read_tokens` = `cached_tokens`；`cache_write_tokens`；`output_tokens`（包含推理）；`reasoning_tokens`；原对象存于 `raw`。编码时写出类型化字段，并叠加来自本方言的 `raw`。`null`：形式标记。Kaeso 无法读取的用量对象（例如某个计数不是非负整数）是 `ProviderError`（在流中是 `Error` 事件），而不是零用量，因此付费的回复绝不会被记录为免费。 |
 | `output` 和 `response.completed` 中带 `search` 操作且已完成的 `web_search_call` 项 | `usage.web_searches` | OpenAI 按次计费的搜索；打开页面或在页面内查找不计费。 |
+| 回复中有单独价格的 `service_tier`，例如 `flex` 或 `priority` | `usage.billed_as`，此外仍保留在 extras 中 | `default`、`auto`、`standard`、`on_demand`、`batch` 和 `scale` 不产生任何内容。 |
 | `usage.cost`、`cost_partial`、`cost_currency`、`cost_in_currency` | 服务商写入时保留在 `usage.raw`；编码时来自 `EncodeCtx::pricer` | 请求的费用，也写入 `response.completed` 的用量（见[用量中的费用](cross-format.md#用量中的费用)）。 |
 | `object`、`created_at`、`completed_at`、`error: null`、回显的请求参数（`instructions`、`tools`、`tool_choice`、`text`、`reasoning`、`temperature`、`top_p`、`store`、`truncation`、`metadata`、`service_tier` 等）、未知键 | 回复的 extras（覆盖项） | 形式标记 `native` 标记从本方言解码的回复。 |
 
@@ -165,7 +166,7 @@ order: 7
 
 - `object: "response"`、`created_at`（`EncodeCtx::created_at`）、`background: false`、`completed_at`（完成时为同一时间，否则为 `null`）以及 `error: null`。
 - 回显的请求参数取自应用的请求（`EncodeCtx::request`，按本编解码器发送时的方式编码），未设置的使用 OpenAI 的默认值：`instructions`、`max_output_tokens`、`max_tool_calls`、`prompt_cache_key`、`safety_identifier` 和 `user` 为 `null`，`parallel_tool_calls: true`，`reasoning: {effort, summary}`（未设置的为 `null`），`temperature: 1.0`，`top_p: 1.0`，`top_logprobs: 0`，`text: {format: {type: text}}`，`tool_choice: "auto"`，`tools: []`，`truncation: "disabled"`，`metadata: {}`。`previous_response_id: null`、`service_tier: "default"` 和 `store: false`（Kaeso 不存储任何内容）总会写出。
-- 拒绝（`Refusal`，即 Anthropic 的 `stop_reason: refusal`）报告为 `incomplete`，原因是 `content_filter`，与 Chat Completions 用 `finish_reason: content_filter` 报告的方式一致。没有对应项的停止原因（`StopSequence`、`PauseTurn`、`Other`）报告为 `completed`。这会丢失信息：Anthropic 的 `pause_turn` 要求应用继续，而 Responses 应用无从得知。回复为 `incomplete` 时，消息 item 也是 `incomplete`。
+- 拒绝（`Refusal`，即 Anthropic 的 `stop_reason: refusal`）报告为 `incomplete`，原因是 `content_filter`，与 Chat Completions 用 `finish_reason: content_filter` 报告的方式一致。[损坏的输出](cross-format.md#回复)报告为 `incomplete`，原因是 `max_output_tokens`。其他没有对应项的停止原因（`StopSequence`、`PauseTurn`、`Other`）报告为 `completed`。这会丢失信息：Anthropic 的 `pause_turn` 要求应用继续，而 Responses 应用无从得知。回复为 `incomplete` 时，消息 item 也是 `incomplete`；如果回复的最后一个块是来自其他方言的调用，该调用也是如此，因为回复可能正是在其中中断的。在流中，只有 Claude [未关闭](anthropic-messages.md#未关闭的块)的调用才是 `incomplete`。
 - 其他方言的推理变为一个 ID 为 `rs_kaeso_…` 的推理 item（参见[推理数据块](reasoning.md#推理数据块)）。其推理文本作为一个 `summary_text`，后接其摘要，`encrypted_content` 则是原始块的推理数据块。无论应用是否在 `include` 中请求，推理数据块都会发送。Kaeso 不存储任何内容，而各 SDK 的 agent 循环会把输出 item 原样发回。
 - 来自 OpenAI 以外服务商（例如 xAI）的推理保留其 item，`encrypted_content` 换成推理数据块（[封存的推理](reasoning.md#封存的推理)）。
 - 本方言无法呈现的回复数据会被省略（参见[回复](cross-format.md#回复)）：外来的 `Unknown` 块、外来的引用和 extras、图像、文档和工具结果。
@@ -230,7 +231,7 @@ order: 7
 - 每个 `BlockStop` 处的 `.done` 事件和 `content_part.done`；参数始终为空白的函数调用（例如 Claude 对无参数工具的调用）会先收到一个内容为 `{}` 的 `function_call_arguments.delta`，因此其参数为 `"{}"`（[工具调用参数](cross-format.md#工具调用参数)）；
 - 下一个非文本块开始或回复结束时，消息的 `output_item.done`；
 - 摘要前后的 `reasoning_summary_*` 部分事件，以及推理文本前后的 `content_part.*` 和 `reasoning_text.*`；
-- 最后是 `response.completed`（`MaxTokens`、`ContentFilter` 和 `Refusal` 时为 `response.incomplete`），带有所有输出 item 和用量。
+- 最后是 `response.completed`（`MaxTokens`、`ContentFilter`、`Refusal` 和[损坏的输出](cross-format.md#回复)时为 `response.incomplete`），带有所有输出 item 和用量。
 
 `sequence_number` 从 0 开始计数。item ID 是生成的（`msg_kaeso_…`、`fc_kaeso_…`、`ctc_kaeso_…`、`rs_kaeso_…`、`ws_kaeso_…`，由回复 ID 和输出索引得出）。不会生成 `obfuscation`。没有 `ResponseStart` 的流会得到一个，其 ID 为 `resp_kaeso_<created_at>`，取自 `EncodeCtx::created_at`。
 

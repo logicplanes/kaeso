@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { ALLOWED, apply, check, gitRepo, glob, isVersion, owned, requirement, strays } from "./version.mjs";
+import { ALLOWED, apply, check, gitRepo, glob, owned, requirement, strays } from "./version.mjs";
+import { isVersion } from "./semver.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 

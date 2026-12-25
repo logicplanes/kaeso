@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 const SECRET: &str = "AIzaSyTestGoogleCredential000000000000";
 const FLASH: &str = "gemini-3.5-flash";
 const OLD_FLASH: &str = "gemini-2.5-flash-lite";
+const GEMINI_4: &str = "gemini-4-hydrogen";
 const EMBEDDING: &str = "gemini-embedding-2";
 const IMAGE_MODEL: &str = "gemini-3.1-flash-image";
 const TTS: &str = "gemini-3.8-flash-lite-tts";
@@ -22,7 +23,7 @@ fn error(name: &str) -> String {
 }
 
 async fn env() -> Env {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(Some(std::sync::Arc::default()), None).await;
     let org = &env.owner.org_id;
     let r = env
         .app
@@ -33,7 +34,7 @@ async fn env() -> Env {
         )
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
-    for model in [FLASH, OLD_FLASH, EMBEDDING, IMAGE_MODEL, TTS] {
+    for model in [FLASH, OLD_FLASH, GEMINI_4, EMBEDDING, IMAGE_MODEL, TTS] {
         let r = env
             .app
             .post(
@@ -351,6 +352,73 @@ async fn an_effort_reaches_a_gemini_3_model_as_a_level_and_is_left_out_for_a_gem
         sent["generationConfig"]["thinkingConfig"]["thinkingBudget"],
         2048
     );
+}
+
+#[tokio::test]
+async fn a_gemini_stream_that_breaks_off_is_logged_with_geminis_count_or_an_estimate() {
+    let env = env().await;
+    let last = "counts-on-the-last-chunk";
+    for (name, events, counted) in [
+        ("recorded-stream-text", 2, Some((13, 19))),
+        (last, 1, None),
+        (last, 2, None),
+        // Nothing arrived, so there is nothing to count or to estimate.
+        ("recorded-stream-text", 0, Some((0, 0))),
+    ] {
+        for cut in ["", " [mock:cut]"] {
+            let text = format!("Count {} [mock:events={events}]{cut}", fixture(name));
+            for (path, anthropic, mut body) in [
+                ("/v1/chat/completions", false, chat(FLASH, &text)),
+                ("/v1/messages", true, messages(FLASH, &text)),
+            ] {
+                let case = format!("{name}, {events} events{cut}, {path}");
+                body["stream"] = json!(true);
+                let r = call(&env, path, Some(&env.key), anthropic, Some(body)).await;
+                let id = r.header("kaeso-request-id").unwrap().to_owned();
+                let o = env.capture.recorded(&id).await;
+                assert_eq!(o.status, 502, "{case}: {}", r.text());
+                assert!(r.text().contains("error"), "{case}: {}", r.text());
+                let u = o.usage.clone().unwrap_or_default();
+                match counted {
+                    Some(count) => {
+                        assert!(!o.usage_estimated, "{case}: {u:?}");
+                        assert_eq!((u.input_tokens, u.output_tokens), count, "{case}");
+                    }
+                    None => {
+                        assert!(o.usage_estimated, "{case}: {u:?}");
+                        assert!(u.input_tokens > 0, "{case}: {u:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn xhigh_reaches_a_gemini_4_model_and_is_told_as_high_for_one_without_it() {
+    let env = env().await;
+    for (model, level, adapted) in [
+        (GEMINI_4, "XHIGH", None),
+        (FLASH, "HIGH", Some("reasoning_effort")),
+    ] {
+        let mut ask = chat(model, &format!("Hi {}", fixture("recorded-text-simple")));
+        ask["reasoning_effort"] = json!("xhigh");
+        let r = call(
+            &env,
+            "/v1/chat/completions",
+            Some(&env.key),
+            false,
+            Some(ask),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        let sent = sent_to_google(&env, &format!("/v1beta/models/{model}:generateContent"));
+        assert_eq!(
+            sent["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+            level
+        );
+        assert_eq!(r.header("kaeso-adapted"), adapted, "{model}");
+    }
 }
 
 #[tokio::test]

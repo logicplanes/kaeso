@@ -20,8 +20,9 @@ pub enum StoreError {
     Corrupt(String),
 }
 
-// 25006: the server takes no writes, as a standby, until a writable one is reached.
-const UNAVAILABLE_CODES: &[&str] = &["57P01", "57P02", "57P03", "53300", "25006"];
+// 25006: the server takes no writes, as a standby, until a writable one is reached. 53100: its
+// disk is full, until someone makes room.
+const UNAVAILABLE_CODES: &[&str] = &["57P01", "57P02", "57P03", "53300", "25006", "53100"];
 
 const CONFLICT_CODES: &[&str] = &["40001", "40P01"];
 
@@ -45,6 +46,31 @@ impl StoreError {
         };
         db.code()
             .is_some_and(|code| CONFLICT_CODES.contains(&code.as_ref()))
+    }
+
+    /// PostgreSQL's disk is full; reading and what needs no more room still work.
+    pub fn is_postgres_disk_full(&self) -> bool {
+        matches!(self, StoreError::Postgres(e) if crate::pg::pool::disk_full(e))
+    }
+
+    /// PostgreSQL refuses the user or the password of `KAESO_POSTGRES_URL`.
+    pub fn is_postgres_password_refused(&self) -> bool {
+        matches!(self, StoreError::Postgres(sqlx::Error::Database(db))
+            if db.code().is_some_and(|code| crate::pg::PASSWORD_REFUSED.contains(&code.as_ref())))
+    }
+
+    pub fn is_clickhouse_disk_full(&self) -> bool {
+        self.clickhouse_says(crate::clickhouse::says_disk_full)
+    }
+
+    /// ClickHouse refuses the user or the password of `KAESO_CLICKHOUSE_URL`.
+    pub fn is_clickhouse_password_refused(&self) -> bool {
+        self.clickhouse_says(crate::clickhouse::says_password_refused)
+    }
+
+    fn clickhouse_says(&self, says: fn(&str) -> bool) -> bool {
+        matches!(self, StoreError::ClickHouse(::clickhouse::error::Error::BadResponse(message))
+            if says(message))
     }
 
     pub fn is_unavailable(&self) -> bool {
@@ -117,6 +143,31 @@ mod tests {
         assert!(!StoreError::ClickHouse(Error::BadResponse("Code: 62".into())).is_unavailable());
         assert!(!StoreError::ClickHouse(Error::NotEnoughData).is_unavailable());
         assert!(!StoreError::ClickHouseMigrate("x".into()).is_unavailable());
+    }
+
+    #[test]
+    fn clickhouse_says_that_its_disk_is_full_or_the_password_wrong() {
+        use ::clickhouse::error::Error;
+        let said = |message: &str| StoreError::ClickHouse(Error::BadResponse(message.into()));
+        for full in [
+            "Code: 243. DB::Exception: Cannot reserve 1.00 MiB, not enough space. (NOT_ENOUGH_SPACE) (version 26.3.1.1)",
+            "Code: 75. DB::ErrnoException: Cannot write to file: /var/lib/clickhouse/x, errno: 28, strerror: No space left on device. (CANNOT_WRITE_TO_FILE_DESCRIPTOR)",
+        ] {
+            assert!(said(full).is_clickhouse_disk_full(), "{full}");
+            assert!(!said(full).is_clickhouse_password_refused(), "{full}");
+        }
+        let wrong = "Code: 516. DB::Exception: kaeso: Authentication failed: password is incorrect, or there is no user with such name. (AUTHENTICATION_FAILED)";
+        assert!(said(wrong).is_clickhouse_password_refused());
+        assert!(!said(wrong).is_clickhouse_disk_full());
+        for other in [
+            "Code: 62. DB::Exception: Syntax error: 'No space left on device'. (SYNTAX_ERROR)",
+            "Code: 5160. DB::Exception: x",
+            "403 Forbidden",
+        ] {
+            assert!(!said(other).is_clickhouse_disk_full(), "{other}");
+            assert!(!said(other).is_clickhouse_password_refused(), "{other}");
+        }
+        assert!(!StoreError::ClickHouse(Error::TimedOut).is_clickhouse_disk_full());
     }
 
     #[test]

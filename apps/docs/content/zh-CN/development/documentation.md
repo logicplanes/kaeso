@@ -598,5 +598,5 @@ pnpm demo
 - [ ] 快速开始和指南以两到四个链接的“下一步”结尾，概览页则每个页面一个链接；每个链接配一句话。
 - [ ] 每一句陈述都与 `dev` 上的代码一致，版本号写作 `\{{version}}`。
 - [ ] 德语和中文页面表达相同的内容，行文自然，标题、提示块和代码都相同。
-- [ ] `pnpm --filter kaeso-docs lastmod` 已为您修改的页面标注日期，站点地图会把它告诉搜索引擎，并且 `pnpm --filter kaeso-docs check:content` 通过。
+- [ ] `pnpm --filter kaeso-docs check:content` 通过。下一次发布会为站点地图[标注页面日期](architecture/docs-site.md#日期)，因此请不要改动 `lastmod.json`。
 - [ ] 您已在站点上以浅色和深色、桌面宽度和 375 px 宽度阅读过该页面。

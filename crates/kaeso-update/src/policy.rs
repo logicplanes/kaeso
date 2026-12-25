@@ -22,8 +22,8 @@ impl Channel {
         Channel::ALL.into_iter().find(|c| c.as_str() == s)
     }
 
-    pub fn offers(self, version: &Version) -> bool {
-        self == Channel::Prerelease || version.pre.is_empty()
+    pub fn offers(self, release: &impl Release) -> bool {
+        self == Channel::Prerelease || !release.prerelease()
     }
 }
 
@@ -84,7 +84,7 @@ pub fn plan<'a, R: Release>(
 ) -> Option<Plan<'a, R>> {
     let mut newer: Vec<&R> = releases
         .iter()
-        .filter(|r| r.version() > running && (channel == Channel::Prerelease || !r.prerelease()))
+        .filter(|r| r.version() > running && channel.offers(*r))
         .collect();
     newer.sort_by(|a, b| b.version().cmp(a.version()));
     let target = *newer.first()?;
@@ -183,9 +183,10 @@ mod tests {
             assert_eq!(Channel::parse(c.as_str()), Some(c));
         }
         assert_eq!(Channel::parse("beta"), None);
-        assert!(!Channel::Stable.offers(&v("40.3.0-rc.1")));
-        assert!(Channel::Stable.offers(&v("40.3.0")));
-        assert!(Channel::Prerelease.offers(&v("40.3.0-rc.1")));
+        assert!(!Channel::Stable.offers(&r("40.3.0-rc.1")));
+        assert!(Channel::Stable.offers(&r("40.3.0")));
+        assert!(!Channel::Stable.offers(&Flagged(r("40.3.0"))));
+        assert!(Channel::Prerelease.offers(&r("40.3.0-rc.1")));
     }
 
     #[test]

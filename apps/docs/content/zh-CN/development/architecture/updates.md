@@ -47,7 +47,7 @@ flowchart TD
 
 `services/updates.rs` 和 `update_check` 任务负责查找新版本。该任务每分钟询问一次下一次检查是否到期（`update_settings.next_check_at`）。
 
-- **列表。** 一次检查带着 `If-None-Match` 获取 `releases_url?per_page=50`，并沿着下一页链接继续，最多十页，因为版本源不按版本顺序列出版本。列表有变化时，在一个事务中替换 `update_releases`。ETag 只对读取该列表的版本有效（`update_settings.etag_version`）：另一个版本的第一次检查不带它请求，从而补上更早版本无法读取的内容，例如较新风格的配图。
+- **列表。** 一次检查带着 `If-None-Match` 获取 `releases_url?per_page=50`，并沿着下一页链接继续，最多十页，因为版本源不按版本顺序列出版本。它与 `v1/releases.json` 一样，会略过草稿以及名称以 `(withdrawn)` 结尾的预发布版本。列表有变化时，在一个事务中替换 `update_releases`。ETag 只对读取该列表的版本有效（`update_settings.etag_version`）：另一个版本的第一次检查不带它请求，从而补上更早版本无法读取的内容，例如较新风格的配图。
 - **清单。** 对每个比当前运行版本更新的版本，检查会获取并保存它的 `release.json`，或者保存无法获取的原因。每次检查最多获取十二份，同时获取四份，从最新的开始。清单只从 `https://github.com/logicplanes/kaeso/releases/download/` 获取，使用镜像时则从 `updates.releases_url` 的源获取，而且客户端从不跟随从 HTTPS 到 HTTP 的重定向。
 - **时间。** `update_check` 任务每分钟运行一次，下一次检查在 5 分钟后，再加上一分钟内的随机时间，使各个实例不会同时请求。失败后至少隔 15 分钟，如果更新源的 `Retry-After` 或 GitHub 的 `x-ratelimit-reset` 要求更晚则更晚。但间隔从不超过一小时（`MAX_WAIT`），这是 GitHub 每小时速率限制最长会要求的时间。在此之前，`update_settings.blocked_until` 会推迟该任务的检查。实例管理员通过 `instance/updates/check` 发起的检查最多只在上次检查后等待一分钟。这样更新源无法阻止它，反复调用也不会频繁请求更新源。旧版本保存的等待时间同样最多算一小时。发生 panic 的任务算作失败，并在下一轮再次运行。
 - **自动更新。** 当 `update_settings.mode` 为默认的 `automatic` 时，同一个任务用 `kaeso_update::schedule` 计算更新窗口；为 `manual` 时它不启动任何更新，只有 `apply` 会安装版本。窗口是实例 IANA 时区中的那个整点，通过 `jiff` 及其内置的时区数据计算，因此夏令时会让它移动。在窗口的那一小时内，如果上次成功检查已超过一小时且下一次检查已到期，任务会检查新版本。如果到目标版本的上一个任务以 `rolled_back`、`rollback_failed` 或 `needs_attention` 结束，任务会跳过该版本。否则它像 `apply` 一样启动计划的目标版本，设置 `update_jobs.automatic`，且不关联用户，并在同一个事务中于 `update_settings.auto_window_at` 占用该窗口，因此一个窗口最多启动一次更新。在此之前，该小时内的每次运行都会重试。更改方式或窗口，以及在自动更新时更改时区，会把 `auto_window_at` 设为当前时间，因此更改永远不会立即启动更新。

@@ -15,11 +15,12 @@ on:
 
 permissions: {}
 
-# A newer push to a pull request or to dev replaces the run before it: each pull request passed CI before
-# it merged, and the Release workflow runs every job again, so only dev's latest commit needs a full run.
+# A newer push to a pull request replaces the run before it. A run on dev goes to its end, and of the pushes that come
+# meanwhile the newest waits and runs next: so some commit of dev is always tested whole, and the caches that pull
+# requests read are written.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/dev' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -36,20 +37,27 @@ jobs:
       contents: read
       pull-requests: read # the pull request's changed files
     outputs:
-      rust: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.rust == 'true' || steps.filter.outputs.workflows == 'true' }}
-      advisories: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.advisories == 'true' || steps.filter.outputs.workflows == 'true' }}
-      kpp: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.kpp == 'true' || steps.filter.outputs.workflows == 'true' }}
-      fuzz: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.fuzz == 'true' || steps.filter.outputs.workflows == 'true' }}
-      node: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.node == 'true' || steps.filter.outputs.workflows == 'true' }}
-      console: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.console == 'true' || steps.filter.outputs.workflows == 'true' }}
-      docs: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.docs == 'true' || steps.filter.outputs.workflows == 'true' }}
-      showcase: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.showcase == 'true' || steps.filter.outputs.workflows == 'true' }}
+      rust: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.rust == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      gateway: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.gateway == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      dependencies: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.dependencies == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      advisories: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.advisories == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      kpp: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.kpp == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      fuzz: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.fuzz == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      conformance: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.conformance == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      sdk: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.sdk == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      node: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.node == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      ui: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.ui == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      console: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.console == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      docs: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.docs == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      showcase: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.showcase == 'true' || steps.filter.outputs.pipeline == 'true' }}
       desktop: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop == 'true' }}
-      desktop-windows-linux: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop-windows-linux == 'true' || steps.filter.outputs.workflows == 'true' }}
+      desktop-windows-linux: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop-windows-linux == 'true' || steps.filter.outputs.pipeline == 'true' }}
       cli: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.cli == 'true' }}
-      deploy: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' || steps.filter.outputs.workflows == 'true' }}
-      repository: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' || steps.filter.outputs.workflows == 'true' }}
-      workflows: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' }}
+      cli-targets: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.cli-targets == 'true' }}
+      deploy: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      repository: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      workflows: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' || steps.filter.outputs.pipeline == 'true' }}
+      written-by-a-release: ${{ steps.filter.outputs.written-by-a-release == 'true' && steps.filter.outputs.release-workflow != 'true' }}
     steps:
       # A merge group has no list of changed files to ask for, so the filter compares its commits: with dev, not with the
       # group before it, whose own failure the queue can be set to overlook.
@@ -69,31 +77,60 @@ jobs:
               - pnpm-lock.yaml
               - '**/requirements.txt'
               - '**/osv-scanner.toml'
-            rust:
+            # What the gateway, the updater and the mock provider are built from and tested with: every crate but those only the
+            # kaeso command is built from.
+            gateway: &gateway
               - Cargo.toml
               - Cargo.lock
               - rust-toolchain.toml
-              - rustfmt.toml
-              - clippy.toml
-              - deny.toml
               - .cargo/**
               - .config/**
               - .sqlx/**
               - openapi.json
-              - crates/**
-              - apps/docs/content/*/concepts/supported-providers.md
-              # The command's tests check the API paths its reference names.
-              - apps/docs/content/*/cli/**
-              - fuzz/**
-              - e2e/**
+              - crates/!(kaeso-cli|kaeso-instances|kaeso-setup)/**/*
               - deploy/compose.dev.yaml
+              # Read by the gateway's tests.
               - deploy/compose.yaml
+              - deploy/kaeso.example.toml
+              - deploy/console/edge.Caddyfile
+              - apps/console/src/api/gateway-errors.ts
+              - apps/console/src/i18n/locales/en/errors.json
+              - apps/console/src/test/fixtures/providers.json
+            rust:
+              - *gateway
+              - rustfmt.toml
+              - clippy.toml
+              - deny.toml
+              - crates/*
+              - crates/kaeso-cli/**
+              - crates/kaeso-instances/**
+              - crates/kaeso-setup/**
+              - fuzz/**
+            dependencies:
+              - Cargo.lock
+              - Cargo.toml
+              - crates/*/Cargo.toml
+              - deny.toml
+              - crates/*/deny.toml
+              - rust-toolchain.toml
+              - .cargo/**
+            # What the two published crates are built and tested from.
             kpp:
+              - Cargo.toml
               - Cargo.lock
               - rust-toolchain.toml
+              - .cargo/**
               - crates/kaeso-kpp/**
               - crates/kaeso-codecs/**
-              - fuzz/**
+              - apps/docs/content/*/development/kpp/cross-format.md
+            conformance:
+              - crates/kpp-conformance/**
+              - e2e/*
+              - e2e/conformance/**
+            sdk:
+              - e2e/*
+              - e2e/sdk/**
+              - e2e/mcp/**
             fuzz:
               - Cargo.lock
               - rust-toolchain.toml
@@ -101,6 +138,7 @@ jobs:
               - crates/kaeso-codecs/**
               - crates/kaeso-mcp/**
               - fuzz/**
+              - .github/workflows/fuzz.yml
             node:
               - package.json
               - pnpm-lock.yaml
@@ -119,7 +157,6 @@ jobs:
               - .cargo/audit.toml
               - apps/desktop-windows-linux/src-tauri/deny.toml
               - apps/desktop-windows-linux/src-tauri/osv-scanner.toml
-              - deploy/console/caddy/osv-scanner.toml
               # scripts/locked-builds.test.mjs reads every command that installs or builds.
               - .github/workflows/**
               - .github/actions/**
@@ -131,15 +168,25 @@ jobs:
               - plugins/**
               - .claude-plugin/**
               - .cursor-plugin/**
-              - crates/kaeso-server/assets/mcp-stats.html
               # scripts/product-names.test.mjs reads every Markdown file and the emails.
               - '**/*.md'
               - crates/kaeso-mail/src/templates.rs
-              # The UI library's mark tests read the shipped catalogue and the inference servers.
-              - crates/kaeso-core/data/kpmr.json
-              - crates/kaeso-core/src/servers.rs
               # scripts/console-headers.test.mjs pins the console's headers.
               - deploy/console/Caddyfile
+            ui:
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - .node-version
+              - tsconfig.base.json
+              - packages/**
+              # Its tests merge every class list the apps use.
+              - apps/console/src/**
+              - apps/docs/src/**
+              - apps/showcase/src/**
+              # The mark tests read the shipped catalogue and the inference servers.
+              - crates/kaeso-core/data/kpmr.json
+              - crates/kaeso-core/src/servers.rs
             # The console's, the docs site's, the showcase's and the app for Mac's own suites run only when they or what they build on changed.
             console:
               - package.json
@@ -152,6 +199,10 @@ jobs:
               - apps/console/**
               # The end-to-end dev server sends the Trusted Types rules of the console's Caddyfile.
               - deploy/console/Caddyfile
+              # Read by the console's tests.
+              - crates/kaeso-server/src/platform/audit.rs
+              - crates/kaeso-server/tests/server/fixtures/sources/**
+              - crates/kaeso-core/src/notifications/snapshots/**
             docs:
               - package.json
               - pnpm-lock.yaml
@@ -174,19 +225,19 @@ jobs:
               - scripts/check-site.mjs
               - scripts/lastmod.mjs
               - apps/showcase/**
-            # desktop and cli take Macs, which are scarce at GitHub, so they name the workflows they are defined in instead of
+            # desktop and cli take Macs, which are scarce at GitHub, so they name the workflow that holds their steps instead of
             # running for a change to any.
             desktop:
               - apps/desktop/**
               - LICENSE
               - NOTICE.md
-              - .github/workflows/ci.yml
-            # The app's page is built with the UI library, its instance list is the kaeso-instances crate, and its packages are named by scripts/desktop-update.mjs.
+              - .github/workflows/app-for-mac.yml
+            # Its instance list is the kaeso-instances crate, and its packages are named by scripts/desktop-update.mjs. Its page is
+            # built with the UI library, which TypeScript build and TypeScript test do for a change to packages/.
             desktop-windows-linux:
               - apps/desktop-windows-linux/**
               - crates/kaeso-instances/**
               - Cargo.toml
-              - packages/**
               - package.json
               - pnpm-lock.yaml
               - pnpm-workspace.yaml
@@ -200,6 +251,7 @@ jobs:
               - crates/kaeso-notices/**
               - scripts/desktop-update.mjs
               - scripts/notices.mjs
+              - scripts/semver.mjs
             # What the kaeso command and its downloads are built from: the crates kaeso-cli depends on, and kaeso-notices, which
             # writes the licences packed with it. Its tests also read the documentation, the console and kaeso-core's lists of
             # rights; whether those agree is the same on every system, and Test gateway checks it on Linux.
@@ -218,14 +270,34 @@ jobs:
               - crates/kaeso-notices/**
               - scripts/cli-release.mjs
               - scripts/notices.mjs
-              - scripts/version.mjs
+              - scripts/semver.mjs
+              - .github/workflows/ci.yml
+              - .github/workflows/cli.yml
+            # What can break the command on one processor and not on another of the same system: its dependencies, its build
+            # and what packs and installs it. No crate of Kaeso has code for one processor.
+            cli-targets:
+              - Cargo.toml
+              - Cargo.lock
+              - rust-toolchain.toml
+              - .cargo/**
+              - crates/*/Cargo.toml
+              - crates/*/build.rs
+              - crates/kaeso-cli/packaging/**
+              - scripts/cli-release.mjs
+              - scripts/notices.mjs
+              - scripts/semver.mjs
               - .github/workflows/ci.yml
               - .github/workflows/cli.yml
             # The platform templates are read by the install test, the version check and prettier.
             deploy:
               - deploy/**
+              - e2e/*
               - e2e/install/**
               - e2e/kubernetes/**
+              # The install tests run it, and compare the others with what the console's Caddyfile lets search engines read.
+              - crates/kaeso-cli/packaging/install.sh
+              - apps/console/public/**
+              - apps/console/vite.config.ts
               - render.yaml
               - .do/**
               - .railway/**
@@ -240,15 +312,27 @@ jobs:
               - .editorconfig
               - .gitattributes
               - .gitignore
-            workflows:
-              - .github/workflows/**
+            # Files the Release workflow writes, where pull requests would only conflict with each other. A change to how it
+            # writes them may bring them along.
+            written-by-a-release:
+              - apps/docs/lastmod.json
+              - apps/showcase/lastmod.json
+              - crates/kaeso-server/assets/mcp-stats.html
+            release-workflow:
+              - .github/workflows/release.yml
+            # What CI's own jobs are made of, so a change runs all of them but those on Macs.
+            pipeline:
+              - .github/workflows/ci.yml
               - .github/actions/**
               - .github/scripts/**
+            workflows:
+              - .github/workflows/**
               # zizmor reads Dependabot's configuration too.
               - .github/dependabot.yml
       - name: Areas
         env:
           RUST: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.rust == 'true' }}
+          GATEWAY: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.gateway == 'true' }}
           KPP: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.kpp == 'true' }}
           NODE: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.node == 'true' }}
           CONSOLE: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.console == 'true' }}
@@ -258,12 +342,13 @@ jobs:
           DESKTOP_WINDOWS_LINUX: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop-windows-linux == 'true' }}
           DEPLOY: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' }}
           REPOSITORY: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' }}
-          WORKFLOWS: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' }}
+          WORKFLOWS: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.pipeline == 'true' }}
         run: |
           {
             echo "| Area | Changed |"
             echo "| --- | --- |"
             echo "| Rust | $RUST |"
+            echo "| Gateway | $GATEWAY |"
             echo "| KPP | $KPP |"
             echo "| TypeScript | $NODE |"
             echo "| Console | $CONSOLE |"
@@ -287,7 +372,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: No pull request changes a file that only a release writes
+        if: needs.changes.outputs.written-by-a-release == 'true'
+        run: |
+          echo "::error::Take apps/docs/lastmod.json, apps/showcase/lastmod.json and crates/kaeso-server/assets/mcp-stats.html from dev: only a release writes them."
+          exit 1
       - name: Comments hold no to-do notes
+        if: ${{ !cancelled() }}
         run: |
           if git grep -nIP '(//|/\*|\*|#|--|<!--)\s*(TODO|FIXME|XXX|HACK)\b' -- ':!CHANGELOG.md' ':!*.lock' ':!pnpm-lock.yaml'; then
             echo "::error::Open an issue instead of leaving a TODO, FIXME, XXX or HACK note in a comment."
@@ -372,6 +463,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/stack-ports
       - name: Pull PostgreSQL while the toolchain installs
         run: nohup docker compose -f deploy/compose.dev.yaml pull --quiet postgres > "$RUNNER_TEMP/pull.log" 2>&1 &
       - run: rustup toolchain install
@@ -409,7 +501,7 @@ jobs:
   test-kpp:
     name: Test KPP
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.kpp == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -460,7 +552,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - run: cargo test --locked -p kaeso-cli -p kaeso-instances -p kaeso-setup
 
-  # Every archive the Release workflow publishes, built, installed and upgraded the same way.
+  # The archives the Release workflow publishes, built, installed and upgraded the same way: one for each system, and
+  # those for its other processors when something changed that can break only them.
   cli-downloads:
     name: CLI downloads
     needs: changes
@@ -469,11 +562,13 @@ jobs:
       contents: read
       actions: read # lists the run's artifacts
     uses: ./.github/workflows/cli.yml
+    with:
+      archives: ${{ inputs.all && 'all' || needs.changes.outputs.cli-targets == 'true' && 'all-but-arm-mac' || 'one-per-system' }}
 
   msrv:
     name: Minimum Rust version (${{ matrix.crate }})
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.kpp == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -509,7 +604,7 @@ jobs:
   published-crates:
     name: Published crates
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.kpp == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -568,30 +663,32 @@ jobs:
     uses: ./.github/workflows/fuzz.yml
     with:
       seconds: 30
-      shards: 4
+      shards: 2
 
   test-gateway:
-    name: Test gateway (${{ matrix.shard }}/4)
+    name: Test gateway (${{ matrix.shard }}/2)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.gateway == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     env:
       SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/stack-ports
       - name: Pull the development stack while the toolchain installs
         run: nohup docker compose -f deploy/compose.dev.yaml pull --quiet > "$RUNNER_TEMP/pull.log" 2>&1 &
       - run: rustup toolchain install
-      # The four shards build the same thing; one cache writer keeps them from racing.
+      # Each shard builds the same thing for longer than its share of the tests takes with more of them, and waits for a
+      # machine of its own. One cache writer keeps them from racing.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' && matrix.shard == 1 }}
@@ -600,7 +697,7 @@ jobs:
           tool: cargo-llvm-cov,cargo-nextest
       - run: docker compose -f deploy/compose.dev.yaml up -d --wait
       - name: This shard's tests, with coverage
-        run: cargo llvm-cov nextest --locked --no-report --no-fail-fast --workspace --exclude kaeso-kpp --exclude kaeso-codecs --exclude kpp-conformance --exclude xtask --all-features --partition "hash:$SHARD/4"
+        run: cargo llvm-cov nextest --locked --no-report --no-fail-fast --workspace --exclude kaeso-kpp --exclude kaeso-codecs --exclude kpp-conformance --exclude xtask --all-features --partition "hash:$SHARD/2"
       - name: This shard's coverage report
         run: cargo llvm-cov report --lcov --output-path "$RUNNER_TEMP/lcov-$SHARD.info" --ignore-filename-regex "$(node scripts/lcov.mjs ignore)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -612,7 +709,7 @@ jobs:
   coverage-gateway:
     name: Test gateway (coverage)
     needs: [changes, test-gateway]
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.gateway == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -629,7 +726,7 @@ jobs:
           pattern: lcov-gateway-*
           merge-multiple: true
           path: ${{ runner.temp }}/lcov
-      - name: The four shards together cover the gateway's lines as far as cargo coverage-gateway requires
+      - name: The shards together cover the gateway's lines as far as cargo coverage-gateway requires
         run: |
           set -o pipefail
           node scripts/lcov.mjs check "$RUNNER_TEMP"/lcov/lcov-*.info | tee "$RUNNER_TEMP/summary.txt"
@@ -655,21 +752,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
+          filter: kaeso
       - name: Every file states the version only where the release sets it
         run: node scripts/version.mjs check
+      # They read crates and workflows, whose changes don't start the TypeScript tests or the install test.
+      - name: CI's areas, the settings reference, the wordmark and the release's names and rights
+        if: ${{ !cancelled() }}
+        run: node --test scripts/ci-jobs.test.mjs scripts/settings-reference.test.mjs scripts/stack-ports.test.mjs scripts/wordmark.test.mjs
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/python
+      - if: ${{ !cancelled() }}
+        run: pytest -q e2e/install/test_release_images.py e2e/install/test_stable_names.py
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - run: cargo test --locked -p xtask -p kpp-conformance
+      # Test gateway runs them, on the same system, when the gateway changed; on dev they run here too, for the cache. They
+      # also read the documentation, the console and the README: the command's help names their paths and pages, and the
+      # emails and the providers page their words.
+      - name: The kaeso command, the providers page and the emails' names of rights
+        if: ${{ !cancelled() && (needs.changes.outputs.gateway != 'true' || github.event_name == 'push') }}
+        run: |
+          cargo test --locked -p kaeso-cli -p kaeso-instances -p kaeso-setup
+          cargo test --locked -p kaeso-core --test supported_providers
+          cargo test --locked -p kaeso-mail --lib right_names::
 
   rust-dependencies:
     name: Rust dependencies
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.dependencies == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -706,7 +820,7 @@ jobs:
   sdk-conformance:
     name: SDK conformance
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.kpp == 'true' || needs.changes.outputs.conformance == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -725,7 +839,7 @@ jobs:
   sdk-e2e:
     name: SDK end-to-end and OpenAPI document
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.gateway == 'true' || needs.changes.outputs.sdk == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -734,6 +848,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/stack-ports
       - name: Pull the development stack while the toolchain installs
         run: nohup docker compose -f deploy/compose.dev.yaml pull --quiet > "$RUNNER_TEMP/pull.log" 2>&1 &
       - run: rustup toolchain install
@@ -764,7 +879,7 @@ jobs:
   image-gateway:
     name: Images (gateway)
     needs: changes
-    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
+    if: needs.changes.outputs.gateway == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -777,7 +892,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      # A pull request takes the image that dev built from exactly these files. It is only tested: a release builds its
+      # images without any cache.
+      - id: files
+        if: env.PROFILE == 'pr'
+        run: |
+          hash="$(node .github/scripts/image-files.mjs gateway)"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - id: built
+        if: env.PROFILE == 'pr'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/images/gateway.tar
+          key: image-gateway-pr-${{ steps.files.outputs.hash }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+        if: steps.built.outputs.cache-hit != 'true'
       - run: mkdir -p "$RUNNER_TEMP/images"
       - id: version
         name: Version of the gateway
@@ -785,6 +914,7 @@ jobs:
           set -euo pipefail
           echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-instance") | .version')" >> "$GITHUB_OUTPUT"
       - name: Gateway image
+        if: steps.built.outputs.cache-hit != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
@@ -808,7 +938,7 @@ jobs:
   image-mock:
     name: Images (mock provider)
     needs: changes
-    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
+    if: needs.changes.outputs.gateway == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -821,9 +951,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      # A pull request takes the image that dev built from exactly these files. It is only tested: a release builds its
+      # images without any cache.
+      - id: files
+        if: env.PROFILE == 'pr'
+        run: |
+          hash="$(node .github/scripts/image-files.mjs gateway)"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - id: built
+        if: env.PROFILE == 'pr'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/images/mock.tar
+          key: image-mock-pr-${{ steps.files.outputs.hash }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+        if: steps.built.outputs.cache-hit != 'true'
       - run: mkdir -p "$RUNNER_TEMP/images"
       - name: Mock provider image
+        if: steps.built.outputs.cache-hit != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
@@ -847,7 +992,7 @@ jobs:
   image-updater:
     name: Images (updater)
     needs: changes
-    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
+    if: needs.changes.outputs.gateway == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -860,7 +1005,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      # A pull request takes the image that dev built from exactly these files. It is only tested: a release builds its
+      # images without any cache.
+      - id: files
+        if: env.PROFILE == 'pr'
+        run: |
+          hash="$(node .github/scripts/image-files.mjs updater)"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - id: built
+        if: env.PROFILE == 'pr'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/images/updater.tar
+          key: image-updater-pr-${{ steps.files.outputs.hash }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+        if: steps.built.outputs.cache-hit != 'true'
       - run: mkdir -p "$RUNNER_TEMP/images"
       - id: version
         name: Version of the gateway
@@ -868,6 +1027,7 @@ jobs:
           set -euo pipefail
           echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-instance") | .version')" >> "$GITHUB_OUTPUT"
       - name: Updater image
+        if: steps.built.outputs.cache-hit != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
@@ -890,7 +1050,7 @@ jobs:
   image-console:
     name: Images (console)
     needs: changes
-    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
+    if: needs.changes.outputs.gateway == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -934,7 +1094,8 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  # Pull requests read dev's caches, so dev builds the Rust images once more the way pull requests build them.
+  # Pull requests read dev's caches, so dev builds the Rust images once more the way pull requests build them, unless it
+  # did from the same files.
   image-pull-request-cache:
     name: Images (pull request cache)
     needs: changes
@@ -949,43 +1110,83 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - id: files
+        run: |
+          set -euo pipefail
+          gateway="$(node .github/scripts/image-files.mjs gateway)"
+          updater="$(node .github/scripts/image-files.mjs updater)"
+          version="$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-instance") | .version')"
+          {
+            echo "gateway=$gateway"
+            echo "updater=$updater"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+      - id: gateway
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/images/gateway.tar
+          key: image-gateway-pr-${{ steps.files.outputs.gateway }}
+          lookup-only: true
+      - id: mock
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/images/mock.tar
+          key: image-mock-pr-${{ steps.files.outputs.gateway }}
+          lookup-only: true
+      - id: updater
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/images/updater.tar
+          key: image-updater-pr-${{ steps.files.outputs.updater }}
+          lookup-only: true
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - run: mkdir -p "$RUNNER_TEMP/images"
       - name: Gateway image
+        if: steps.gateway.outputs.cache-hit != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
           file: deploy/gateway.Dockerfile
           target: gateway
-          build-args: PROFILE=pr
-          outputs: type=cacheonly
+          build-args: |
+            VERSION=${{ steps.files.outputs.version }}
+            PROFILE=pr
+          tags: kaeso-gateway:ci
+          outputs: type=docker,dest=${{ runner.temp }}/images/gateway.tar
           cache-from: type=gha,scope=ci-gateway-pr
           cache-to: type=gha,mode=max,scope=ci-gateway-pr
       - name: Mock provider image
+        if: steps.mock.outputs.cache-hit != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
           file: deploy/gateway.Dockerfile
           target: mock
           build-args: PROFILE=pr
-          outputs: type=cacheonly
+          tags: kaeso-mock:ci
+          outputs: type=docker,dest=${{ runner.temp }}/images/mock.tar
           cache-from: |
             type=gha,scope=ci-gateway-pr
             type=gha,scope=ci-mock-pr
           cache-to: type=gha,mode=max,scope=ci-mock-pr
       - name: Updater image
+        if: steps.updater.outputs.cache-hit != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
           file: deploy/updater.Dockerfile
-          build-args: PROFILE=pr
-          outputs: type=cacheonly
+          build-args: |
+            VERSION=${{ steps.files.outputs.version }}
+            PROFILE=pr
+          tags: kaeso-updater:ci
+          outputs: type=docker,dest=${{ runner.temp }}/images/updater.tar
           cache-from: type=gha,scope=ci-updater-pr
           cache-to: type=gha,mode=max,scope=ci-updater-pr
 
   install:
     name: Install test
     needs: [changes, image-gateway, image-mock, image-updater, image-console]
-    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
+    if: needs.changes.outputs.gateway == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -1027,7 +1228,7 @@ jobs:
   kubernetes:
     name: Kubernetes test
     needs: [changes, image-gateway, image-mock, image-console]
-    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
+    if: needs.changes.outputs.gateway == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -1065,6 +1266,12 @@ jobs:
           chmod +x "$bin/kind" "$bin/kubectl"
           echo "$bin" >> "$GITHUB_PATH"
       - uses: ./.github/actions/python
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/kaeso/kubernetes-schemas
+          key: kubernetes-schemas-${{ hashFiles('e2e/kubernetes/schemas.py') }}
+      - name: The schemas kubeconform checks the chart with
+        run: python e2e/kubernetes/schemas.py
       - name: The chart lints and renders as the tests expect
         run: pytest -q e2e/kubernetes/test_chart.py
       - name: A kind cluster with the images of this change
@@ -1102,7 +1309,7 @@ jobs:
         run: pnpm typecheck
 
   node-test:
-    name: TypeScript test (tokens, docs, showcase, scripts, mcp-views)
+    name: TypeScript test (tokens, docs, showcase, scripts, mcp-views, desktop)
     needs: changes
     if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-24.04
@@ -1126,6 +1333,8 @@ jobs:
         run: node --test 'scripts/*.test.mjs'
       - if: ${{ !cancelled() }}
         run: pnpm --filter kaeso-mcp-views test
+      - if: ${{ !cancelled() }}
+        run: pnpm --filter kaeso-desktop test
       - name: Coverage summary
         if: always()
         run: |
@@ -1144,7 +1353,7 @@ jobs:
   node-test-ui:
     name: TypeScript test (ui)
     needs: changes
-    if: needs.changes.outputs.node == 'true'
+    if: needs.changes.outputs.ui == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -1171,7 +1380,7 @@ jobs:
           fi
 
   node-test-console:
-    name: TypeScript test (console ${{ matrix.shard }}/6)
+    name: TypeScript test (console ${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.console == 'true'
     runs-on: ubuntu-24.04
@@ -1181,7 +1390,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3]
     env:
       SHARD: ${{ matrix.shard }}
     steps:
@@ -1192,8 +1401,8 @@ jobs:
         with:
           libraries: true
       - run: pnpm --filter kaeso-console generate
-      - name: A sixth of the tests, recording their coverage for TypeScript test (console coverage)
-        run: pnpm --filter kaeso-console exec vitest run --coverage --coverage.thresholds=false --shard="$SHARD/6" --reporter=default --reporter=blob --outputFile.blob="$RUNNER_TEMP/vitest/blob-$SHARD.json"
+      - name: A third of the tests, recording their coverage for TypeScript test (console coverage)
+        run: pnpm --filter kaeso-console exec vitest run --coverage --coverage.thresholds=false --shard="$SHARD/3" --reporter=default --reporter=blob --outputFile.blob="$RUNNER_TEMP/vitest/blob-$SHARD.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: vitest-console-${{ matrix.shard }}
@@ -1219,7 +1428,7 @@ jobs:
           pattern: vitest-console-*
           merge-multiple: true
           path: ${{ runner.temp }}/vitest
-      - name: Every test of the six shards passed, and their coverage meets the console's thresholds
+      - name: Every test of the shards passed, and their coverage meets the console's thresholds
         run: pnpm --filter kaeso-console exec vitest run --merge-reports="$RUNNER_TEMP/vitest" --coverage
       - name: Coverage summary
         if: always()
@@ -1248,8 +1457,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/node
       - run: pnpm build
-      - name: The gateway ships the MCP view this checkout builds
-        run: git diff --exit-code -- crates/kaeso-server/assets/mcp-stats.html
       - run: pnpm licenses:check
       - run: pnpm release:check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -1269,7 +1476,7 @@ jobs:
   e2e-console:
     name: End-to-end console (${{ matrix.part }}/5)
     needs: [changes, image-gateway]
-    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
+    if: needs.changes.outputs.gateway == 'true' || needs.changes.outputs.console == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -1333,6 +1540,13 @@ jobs:
         run: |
           read -ra specs <<< "$SPECS"
           pnpm --filter kaeso-console exec playwright test "${specs[@]}" --reporter=list,blob
+      # The suites above run the development server; what people load is the build, in many files. This part has WebKit already.
+      - name: Build the console
+        if: needs.changes.outputs.console == 'true' && contains(steps.specs.outputs.specs, '32-navigation')
+        run: pnpm --filter kaeso-console exec vite build
+      - name: First loads of the build
+        if: needs.changes.outputs.console == 'true' && contains(steps.specs.outputs.specs, '32-navigation')
+        run: pnpm --filter kaeso-console first-load
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -1410,18 +1624,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, a11y]
-        shards: [5]
-        shard: [1, 2, 3, 4, 5]
         include:
-          - project: chromium
-            browser: chromium
-          - project: a11y
-            browser: chromium
-          - project: webkit
-            browser: webkit
-            shards: 1
-            shard: 1
+          - { project: chromium, browser: chromium, shard: 1, shards: 3 }
+          - { project: chromium, browser: chromium, shard: 2, shards: 3 }
+          - { project: chromium, browser: chromium, shard: 3, shards: 3 }
+          - { project: a11y, browser: chromium, shard: 1, shards: 2 }
+          - { project: a11y, browser: chromium, shard: 2, shards: 2 }
+          - { project: webkit, browser: webkit, shard: 1, shards: 1 }
     env:
       PROJECT: ${{ matrix.project }}
     steps:
@@ -1485,60 +1694,11 @@ jobs:
   desktop:
     name: App for Mac
     needs: changes
-    if: needs.changes.outputs.desktop == 'true'
-    # The newest macOS image. The app needs the macOS 26 SDK or later, for Liquid Glass and its Icon Composer icon.
-    runs-on: xcode-27
-    timeout-minutes: 30
+    # On dev the Arm Macs workflow runs it, so a run of CI there never waits for a machine that may not come for hours.
+    if: needs.changes.outputs.desktop == 'true' && github.event_name != 'push'
     permissions:
       contents: read
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      XCODEGEN_VERSION: 2.46.0
-      XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
-    defaults:
-      run:
-        working-directory: apps/desktop
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: The Xcode project is generated, never committed
-        run: |
-          if [ -n "$(git ls-files Kaeso.xcodeproj)" ]; then
-            echo "::error::Remove apps/desktop/Kaeso.xcodeproj from the repository: xcodegen generate writes it from project.yml."
-            exit 1
-          fi
-      - name: Build numbers grow with every release
-        run: scripts/build-number.test.sh
-      - name: XcodeGen
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/xcodegen.zip"
-          curl -fsSL --retry 3 -o "$archive" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
-          echo "$XCODEGEN_SHA256  $archive" | shasum -a 256 -c -
-          unzip -q "$archive" -d "$RUNNER_TEMP"
-          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
-      - name: Unit tests, signed ad hoc
-        env:
-          # xcodebuild hands this to the app the tests run in, without its prefix; nobody uses the runner's screen, so the
-          # tests may take it into full screen.
-          TEST_RUNNER_KAESO_FULL_SCREEN_TESTS: "1"
-        run: |
-          xcodebuild test \
-            -project Kaeso.xcodeproj \
-            -scheme Kaeso \
-            -destination "platform=macOS,arch=arm64" \
-            -derivedDataPath "$RUNNER_TEMP/derived" \
-            -resultBundlePath "$RUNNER_TEMP/Kaeso.xcresult" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY=-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: failure()
-        with:
-          name: xcresult-desktop
-          path: ${{ runner.temp }}/Kaeso.xcresult
-          if-no-files-found: ignore
-          retention-days: 7
+    uses: ./.github/workflows/app-for-mac.yml
 
   desktop-linux:
     name: App for Linux
@@ -1571,7 +1731,6 @@ jobs:
           tool: cargo-deny
       - name: Every dependency has an allowed licence and no known advisory
         run: cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check
-      - run: pnpm --filter kaeso-desktop test
       - name: The app's page is built before the Rust side embeds it
         run: pnpm --filter kaeso-desktop build
       - run: cargo clippy --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
