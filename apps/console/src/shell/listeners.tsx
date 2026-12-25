@@ -1,3 +1,4 @@
+import { withLateTexts } from "~/shell/late-texts";
 import { lazy, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
@@ -193,7 +194,7 @@ function MissingPartNotice() {
   return null;
 }
 
-const UsageReportNotice = lazy(() => import("./usage-report-notice"));
+const UsageReportNotice = lazy(() => withLateTexts(import("./usage-report-notice")));
 
 // Here rather than beside What's new, so the shell's first load doesn't carry it; it waits until What's new has nothing
 // to show, so an upgraded install shows one dialog at a time.

@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "~/api/client";
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import { useWhatsNewAsked } from "./whats-new-request";
+import { withLateTexts } from "~/shell/late-texts";
 import { Late } from "~/shell/late";
 
-const WhatsNew = lazy(() => import("./whats-new-dialog"));
+const WhatsNew = lazy(() => withLateTexts(import("./whats-new-dialog")));
 
 export function WhatsNewHost() {
   const news = useQuery(whatsNewQuery);

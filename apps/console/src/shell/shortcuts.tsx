@@ -6,6 +6,7 @@ import { takeEarlyKeys } from "./early-keys";
 import { useGoKeys } from "./go-keys";
 import { isPaletteOpen } from "./palette-store";
 import { onShortcutSheet, openShortcutSheet } from "./shortcuts-store";
+import { withLateTexts } from "~/shell/late-texts";
 import { Late } from "~/shell/late";
 
 const AREA_OF: Record<string, Area | undefined> = { Digit1: "home", Digit2: "project", Digit3: "settings" };
@@ -80,7 +81,7 @@ export function ShortcutsHost() {
   return <ShortcutSheetHost />;
 }
 
-const ShortcutSheet = lazy(() => import("./shortcut-sheet"));
+const ShortcutSheet = lazy(() => withLateTexts(import("./shortcut-sheet")));
 
 function ShortcutSheetHost() {
   const [open, setOpen] = useState(false);

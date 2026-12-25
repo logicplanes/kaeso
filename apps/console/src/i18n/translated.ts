@@ -9,11 +9,12 @@ interface Language {
   messages: Record<string, string>;
   routes: Map<string, Promise<boolean>>;
   errors: Promise<boolean> | undefined;
+  late: Promise<boolean> | undefined;
 }
 
 const languages = new Map<Locale, Language>();
-// Once an error needed its texts, a change of language brings them along.
-let errorsUsed = false;
+// Once an error, or a late window of the frame, needed its texts, a change of language brings them along.
+const used = { errors: false, late: false };
 const following = new WeakSet<AnyRoute>();
 const followed = new WeakSet<AnyRouter>();
 
@@ -35,26 +36,31 @@ function routeTexts(of: Locale, id: string): Promise<boolean> | undefined {
 }
 
 // Merged into its language's messages as a route's texts are; whether they are in.
-function errorsOf(language: Language): Promise<boolean> {
-  language.errors ??= language.catalog.errors().then(
+function partOf(language: Language, part: "errors" | "late"): Promise<boolean> {
+  language[part] ??= language.catalog[part]().then(
     (texts) => {
       Object.assign(language.messages, texts.default);
       return true;
     },
     () => {
-      language.errors = undefined;
+      language[part] = undefined;
       return false;
     },
   );
-  return language.errors;
+  return language[part];
+}
+
+async function partTexts(part: "errors" | "late"): Promise<boolean> {
+  used[part] = true;
+  const language = languages.get(locale());
+  return language ? partOf(language, part) : false;
 }
 
 /** Loads the texts of the gateway's errors, which only an error needs, in the console's language; whether they are in. */
-export async function errorTexts(): Promise<boolean> {
-  errorsUsed = true;
-  const language = languages.get(locale());
-  return language ? errorsOf(language) : false;
-}
+export const errorTexts = (): Promise<boolean> => partTexts("errors");
+
+/** Loads the texts of the frame's windows that open late, in the console's language; whether they are in. */
+export const lateTexts = (): Promise<boolean> => partTexts("late");
 
 /** A gateway message in the console's language, or as the gateway wrote it when the translations can't load. */
 export async function gatewayMessage(message: string): Promise<string> {
@@ -127,10 +133,10 @@ async function pageTexts(next: Locale, router: AnyRouter | undefined): Promise<v
 async function withRoutes(next: Locale, catalog: Catalog, router: AnyRouter | undefined): Promise<Record<string, string>> {
   let language = languages.get(next);
   if (!language) {
-    language = { catalog, messages: { ...catalog.shell }, routes: new Map(), errors: undefined };
+    language = { catalog, messages: { ...catalog.shell }, routes: new Map(), errors: undefined, late: undefined };
     languages.set(next, language);
   }
-  await Promise.all([errorsUsed && errorsOf(language), pageTexts(next, router)]);
+  await Promise.all([used.errors && partOf(language, "errors"), used.late && partOf(language, "late"), pageTexts(next, router)]);
   return language.messages;
 }
 
