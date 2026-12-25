@@ -38,7 +38,8 @@ function BackScroll() {
   const router = useRouter();
   useEffect(() => {
     const keyOf = (state: { __TSR_key?: string; key?: string }) => state.__TSR_key ?? state.key ?? "";
-    let traversal = false;
+    // True until the history says otherwise: a move from before this was loaded wasn't heard, and only an entry left before has a place.
+    let traversal = true;
     let stop = () => {};
     const leave = router.subscribe("onBeforeNavigate", ({ fromLocation, hrefChanged }) => {
       stop();
