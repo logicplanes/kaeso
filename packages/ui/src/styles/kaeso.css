@@ -2814,20 +2814,18 @@
   }
 }
 
-/* The app sidebar's measures, each in this one place. Internal, for the app for Mac alone, which sets them on <html> for the room
-   of its window's buttons: the rail's width, and the height and the room at the right of the panel's first line,
-   [data-sidebar-head]. It also finds what dims the page by [data-backdrop], as well as by .fixed.bg-overlay. */
+/* The rail's width, in this one place. Internal, for the app for Mac alone, which sets it on <html> for the room of its window's
+   buttons. It also finds the panel's first line by [data-sidebar-head], and what dims the page by [data-backdrop], as well as by
+   .fixed.bg-overlay. */
 :root {
   --k-rail-width: 52px;
-  --k-panel-head-height: 52px;
-  --k-panel-head-end: 8px;
 }
 @utility app-rail {
   width: var(--k-rail-width);
 }
 @utility app-panel-head {
-  height: var(--k-panel-head-height);
-  padding-inline: 8px var(--k-panel-head-end);
+  height: 52px;
+  padding-inline: 8px;
 }
 /* Beside a rail the page keeps its place while the panel is hidden, and the button that brings the panel back stands with its
    picture, not its box, on the edge of the page's content. */
