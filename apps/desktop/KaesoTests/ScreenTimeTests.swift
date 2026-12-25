@@ -22,8 +22,16 @@ final class TestsWithoutScreenTime: NSObject {
 
 @MainActor
 final class ScreenTimeTests: XCTestCase {
-    func testTheTestsWebViewsNeverAskScreenTime() async {
-        let harness = WindowHarness()
+    private var harness: WindowHarness!
+
+    override func tearDown() async throws {
+        await harness?.tearDown()
+        harness = nil
+    }
+
+    // Not async: such a test holds the main queue, and WebKit's process can't start until the test is over.
+    func testTheTestsWebViewsNeverAskScreenTime() {
+        harness = WindowHarness()
         let before = TestsWithoutScreenTime.kept
         harness.show()
         XCTAssertGreaterThan(TestsWithoutScreenTime.kept, before, """
@@ -33,6 +41,5 @@ final class ScreenTimeTests: XCTestCase {
         If WebKit has fixed bug 303024 for views that are freed too, remove this file and NSPrincipalClass from project.yml instead. \
         If the name is still right, check that project.yml still names TestsWithoutScreenTime as the test bundle's principal class.
         """)
-        await harness.tearDown()
     }
 }

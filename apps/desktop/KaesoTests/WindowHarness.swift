@@ -127,8 +127,7 @@ final class WindowHarness {
         return page
     }
 
-    // Ends as soon as it is done. A busy CI machine has needed six seconds just to start WebKit's process for a page.
-    func settle(seconds: TimeInterval = 20, _ done: () -> Bool) {
+    func settle(seconds: TimeInterval = 5, _ done: () -> Bool) {
         let deadline = Date.now.addingTimeInterval(seconds)
         while !done(), Date.now < deadline {
             RunLoop.main.run(until: .now.addingTimeInterval(0.01))
