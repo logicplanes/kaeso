@@ -4,7 +4,7 @@ description: Schützen Sie Ihr Konto, melden Sie andere Browser ab und wählen S
 order: 24
 ---
 
-Ihr Konto finden Sie unter **Konto** im Menü am Fuß der Seitenleiste. Es hat diese Seiten:
+Ihr Konto finden Sie unter **Konto** im Menü Ihres Bildes, unten in der Seitenleiste, oder auf einem Smartphone unten im Menü. Es hat diese Seiten:
 
 | Seite | Inhalt |
 | --- | --- |
