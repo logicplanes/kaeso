@@ -208,6 +208,14 @@ describe("ServiceAccountsPage", () => {
     expect(within(dialog).queryByText("A name can't be longer than 100 characters.")).not.toBeInTheDocument();
   });
 
+  it("lists the accounts without a button to create one for someone who may only see them", async () => {
+    signedIn({ projectRights: without("service_accounts.create") });
+    projectData({ accounts: [serviceAccount()] });
+    await renderApp(projectPath("service-accounts"));
+    expect(await screen.findByRole("grid", { name: "Service accounts" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create service account" })).not.toBeInTheDocument();
+  });
+
   it("offers no creating without the right", async () => {
     signedIn({ projectRights: without("service_accounts.create", "keys.all.view") });
     projectData();

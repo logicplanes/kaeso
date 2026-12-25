@@ -88,12 +88,11 @@ export function GuardrailsPage({ org }: { org: string }) {
                 {t("org.guardrails.test", "Test")}
               </Menu.Item>
             )}
-            {g.kind === "http" &&
-              (canManage ? (
-                <Menu.Item icon={icons.key} onClick={() => rotate.mutate(g)}>
-                  {t("org.guardrails.newSecret", "New secret")}
-                </Menu.Item>
-              ) : null)}
+            {g.kind === "http" && (
+              <Menu.Item icon={icons.key} onClick={() => rotate.mutate(g)}>
+                {t("org.guardrails.newSecret", "New secret")}
+              </Menu.Item>
+            )}
             {canManage && (
               <Menu.Item
                 icon={icons.delete}

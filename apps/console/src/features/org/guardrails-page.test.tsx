@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { ADMIN_ORG_RIGHTS, ORG, PROJECT, asAdmin, signedIn } from "~/test/fixtures";
 import { fill, hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
@@ -128,6 +128,17 @@ describe("guardrails", () => {
     const confirm = await screen.findByRole("alertdialog", { name: "Did you copy the secret?" });
     await user.click(within(confirm).getByRole("button", { name: "Close without copying" }));
     expect(screen.queryByRole("dialog", { name: "Add guardrail" })).not.toBeInTheDocument();
+  });
+
+  it("closes the form without adding anything", async () => {
+    signedIn();
+    on("GET", LIST, paged([]));
+    const { user } = await renderApp(PATH);
+    await user.click((await screen.findAllByRole("button", { name: "Add guardrail" }))[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: /Add guardrail/ });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(requests("POST", LIST)).toHaveLength(0);
   });
 
   it("asks for a name, an address and what to check before it adds one", async () => {
