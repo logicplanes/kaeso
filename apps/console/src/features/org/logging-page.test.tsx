@@ -222,6 +222,24 @@ describe("log settings", () => {
     );
   });
 
+  it("takes back one unsaved retention with Escape and keeps the other", async () => {
+    signedIn();
+    on("GET", "orgs/:org/logs/settings", logSettings());
+    const { user } = await renderApp(PATH);
+    const metadata = await screen.findByRole("spinbutton", { name: "Metadata retention" });
+    const content = screen.getByRole("spinbutton", { name: "Content retention" });
+    await user.clear(content);
+    await user.type(content, "14");
+    await user.clear(metadata);
+    await user.type(metadata, "60");
+    await user.keyboard("{Escape}");
+    expect(metadata).toHaveValue("90");
+    expect(screen.queryByRole("button", { name: "Save metadata retention" })).not.toBeInTheDocument();
+    expect(content).toHaveValue("14");
+    expect(screen.getByRole("button", { name: "Save content retention" })).toBeInTheDocument();
+    expect(requests("PATCH", "orgs/:org/logs/settings")).toHaveLength(0);
+  });
+
   it("locks the settings for people who can't manage them", async () => {
     withRights(["org.view"], { role: "admin" });
     on("GET", "orgs/:org/logs/settings", logSettings());
