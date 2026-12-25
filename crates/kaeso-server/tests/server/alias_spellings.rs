@@ -88,7 +88,7 @@ async fn saved_before(env: &Env, name: &str, model: &str) {
     kaeso_server::services::catalogue::forget(&env.app.state, common::uuid(&env.project)).await;
 }
 
-pub async fn key_for(env: &Env, model: &str) -> String {
+pub(crate) async fn key_for(env: &Env, model: &str) -> String {
     env.app
         .post(
             &format!("{}/keys", base(env)),
@@ -136,7 +136,7 @@ async fn gemini(env: &Env, path: &str, body: Value) -> Answer {
     }
 }
 
-pub async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
+pub(crate) async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
     let line = json!({ "custom_id": "a", "method": "POST", "url": "/v1/chat/completions", "body": chat(model, "Hi") })
         .to_string()
         + "\n";
@@ -164,7 +164,7 @@ pub async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
     }
 }
 
-pub async fn play(env: &Env, model: &str) -> Answer {
+pub(crate) async fn play(env: &Env, model: &str) -> Answer {
     let req = Request::builder()
         .method(Method::POST)
         .uri(format!("/platform/v1{}/playground/responses", base(env)))
