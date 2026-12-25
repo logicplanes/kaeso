@@ -45,16 +45,6 @@ describe("the sidebar in a project", () => {
     expect(within(nav).getByRole("group", { name: "Checkout assistant" })).toContainElement(within(nav).getByRole("link", { name: "Overview" }));
   });
 
-  it("says in a phone's bar which project the page is in, and nothing more on an organization's page", async () => {
-    signedIn();
-    on("GET", "orgs/:org/projects/:project/limits", page([]));
-    const { router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
-    const bar = await waitFor(() => document.querySelector<HTMLElement>("[data-phone-bar]") ?? Promise.reject(new Error("no bar")));
-    expect(await within(bar).findByText("Checkout assistant")).toBeInTheDocument();
-    await act(() => router.navigate({ to: "/orgs/$org/projects", params: { org: ORG } }));
-    await waitFor(() => expect(within(bar).queryByText("Checkout assistant")).not.toBeInTheDocument());
-  });
-
   it("groups the project's pages: what it does first, then what the gateway serves, then its administration", async () => {
     signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "project.members.view") });
     on("GET", "orgs/:org/projects/:project/limits", page([]));

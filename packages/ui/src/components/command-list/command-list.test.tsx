@@ -571,3 +571,25 @@ describe("CommandList figures", () => {
     expect(screen.getByText("200K")).toHaveClass("tabular");
   });
 });
+
+describe("PickerPopover", () => {
+  it("stays open when a turned tablet makes a sheet of it, and a popover again", async () => {
+    const setViewport = (width: number) =>
+      (window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }).happyDOM.setViewport({ width, height: 800 });
+    setViewport(1024);
+    render(
+      <PickerPopover title="Choose a model" trigger={<button type="button">Model</button>}>
+        <CommandList groups={groups} aria-label="Models" />
+      </PickerPopover>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Model" }));
+    expect(await screen.findByRole("listbox", { name: "Models" })).toBeInTheDocument();
+    for (const width of [744, 1024]) {
+      act(() => setViewport(width));
+      expect(await screen.findByRole("dialog", { name: "Choose a model" })).toBeInTheDocument();
+      expect(screen.getByRole("listbox", { name: "Models" })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Model", hidden: true }));
+    await waitFor(() => expect(screen.queryByRole("listbox", { name: "Models" })).toBeNull());
+  });
+});

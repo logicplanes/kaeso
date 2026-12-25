@@ -1,7 +1,8 @@
 import { use } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { asPhone } from "~/test/phone";
 import { lazyPending } from "./lazy-pending";
 import { RoutePending } from "./route-pending";
 
@@ -31,6 +32,17 @@ async function open(frame: () => Promise<View>) {
 it("shows a frame before there is a match, then the page", async () => {
   expect(await open(() => Promise.resolve(RoutePending))).toContain("Opening Kaeso…");
   expect(screen.getByRole("heading", { name: "Limits" })).toBeInTheDocument();
+});
+
+it("leaves a small window the shape that stands there already, and only says that the console opens", async () => {
+  asPhone();
+  document.documentElement.dataset["boot"] = "list";
+  onTestFinished(() => document.documentElement.removeAttribute("data-boot"));
+  let said: string | null = null;
+  const shown = open(() => Promise.resolve(RoutePending));
+  await waitFor(() => expect((said = screen.getByRole("status").textContent)).toBe("Opening Kaeso…"));
+  expect(screen.getByRole("status")).toHaveClass("sr-only");
+  expect(await shown).toBe(said);
 });
 
 it.each<[string, () => Promise<View>]>([

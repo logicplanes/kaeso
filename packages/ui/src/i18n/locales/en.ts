@@ -352,6 +352,7 @@ const en: Readonly<Record<string, string>> = {
   "parameterPopover.close": "Close parameters",
   "parameterPopover.parameters": "Parameters",
   "pickerPopover.close": "Close",
+  "popover.close": "Close",
   "probabilityBar.above": ">{percent}",
   "probabilityBar.below": "<{percent}",
   "probabilityBar.chosen": "{percent}, chosen",

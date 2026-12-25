@@ -22,6 +22,9 @@ import { useLinkComponent } from "../../utils/link-provider.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { Kbd } from "../kbd/kbd.js";
 import { icons } from "../../icons/vocabulary.js";
+import { usePhone } from "../../hooks/use-phone.js";
+import { openerName, PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
+import { usePhoneSheets } from "../../theme/theme-provider.js";
 import { anchorWidthStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { MENU_DANGER, MENU_HINT, MENU_ICON, MENU_ITEM, MENU_LABEL, MENU_POPUP, MENU_SEPARATOR } from "./styles.js";
 
@@ -58,12 +61,14 @@ const TriggerContext = createContext<RefObject<HTMLElement | null> | null>(null)
 
 function Root({ open, defaultOpen, onOpenChange, modal = false, children }: MenuProps) {
   const trigger = useRef<HTMLElement | null>(null);
+  const phone = usePhone();
+  const sheet = usePhoneSheets();
   return (
     <BaseMenu.Root
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       {...(onOpenChange ? { onOpenChange: (o: boolean, details: BaseMenu.Root.ChangeEventDetails) => onOpenChange(o, details.reason) } : {})}
-      modal={modal}
+      modal={modal || (phone && sheet)}
     >
       <TriggerContext.Provider value={trigger}>{children}</TriggerContext.Provider>
     </BaseMenu.Root>
@@ -90,16 +95,18 @@ export interface MenuContentProps {
   sideOffset?: number | undefined;
   width?: keyof typeof KAESO_MENU_VARIANTS.width | undefined;
   className?: string | undefined;
+  title?: string | undefined;
   header?: ReactNode | undefined;
   footer?: ReactNode | undefined;
 }
 
-function framed(header: ReactNode, footer: ReactNode) {
+function framed(header: ReactNode, footer: ReactNode, head: ReactNode) {
   return function framedMenuPopup(props: HTMLAttributes<HTMLDivElement> & { ref?: Ref<HTMLDivElement> | undefined }) {
     const { role, id, "aria-labelledby": labelledBy, "aria-orientation": orientation, children, className, ...rest } = props;
     return (
       <div {...rest} className={cn(className, "overflow-hidden p-0")}>
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-menu p-6 scrollbar-quiet">
+        <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-menu p-6 scrollbar-quiet", !!head && "pt-0")}>
+          {head}
           {header && <div className="-mx-6 mb-6 px-16 pt-6 pb-10 hairline-b-strong">{header}</div>}
           <div role={role} id={id} aria-labelledby={labelledBy} aria-orientation={orientation} className="flex flex-col">
             {children}
@@ -112,13 +119,17 @@ function framed(header: ReactNode, footer: ReactNode) {
 }
 
 const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: number | undefined }>(function MenuPopup(
-  { children, side = "bottom", align = "start", sideOffset = 6, alignOffset = 0, width = "auto", className, header, footer },
+  { children, side = "bottom", align = "start", sideOffset = 6, alignOffset = 0, width = "auto", className, title, header, footer },
   ref,
 ) {
   const trigger = useContext(TriggerContext);
   const anchored = width === "trigger" || width === "row";
   const triggerWidth = useLayoutWidth(trigger ?? NO_TRIGGER, anchored && !!trigger);
   const popup = useRef<HTMLDivElement | null>(null);
+  const layer = usePopupLayer<HTMLDivElement>();
+  const framing = !!(header || footer);
+  // What it is: its title, else the words of the button that opened it; a header of its own says it by itself.
+  const head = layer.phone && <PhoneLayerHead>{title ?? (!header && openerName(trigger?.current))}</PhoneLayerHead>;
   return (
     <BaseMenu.Portal container={usePortalContainer()}>
       <BaseMenu.Positioner
@@ -129,24 +140,27 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         collisionPadding={8}
-        className="z-50 outline-none"
+        className={cn("z-50 outline-none", layer.sheet && "max-sm:phone-sheet")}
       >
         <BaseMenu.Popup
           ref={(el) => {
             popup.current = el;
+            layer.ref(el);
             if (typeof ref === "function") ref(el);
             else if (ref) ref.current = el;
           }}
+          data-phone-layer=""
           finalFocus={() => {
             const at = document.activeElement;
             if (at && at !== document.body && !popup.current?.contains(at)) return false;
             return trigger?.current?.isConnected ? trigger.current : true;
           }}
           tabIndex={0}
-          className={cn(MENU_POPUP, KAESO_MENU_VARIANTS.width[width].classes, className)}
+          className={cn(MENU_POPUP, layer.sheet && "max-sm:phone-sheet-popup max-sm:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
           style={anchored ? anchorWidthStyle(triggerWidth) : undefined}
-          {...(header || footer ? { render: framed(header, footer) } : {})}
+          {...(framing ? { render: framed(header, footer, head) } : {})}
         >
+          {!framing && head}
           {children}
         </BaseMenu.Popup>
       </BaseMenu.Positioner>
@@ -535,29 +549,40 @@ const ContextTrigger = forwardRef<HTMLDivElement, { children: ReactNode; classNa
 );
 ContextTrigger.displayName = "ContextMenu.Trigger";
 const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" | "align" | "sideOffset">>(function ContextMenuContent(
-  { children, className, header, footer, width = "auto" },
+  { children, className, title, header, footer, width = "auto" },
   ref,
 ) {
   const opener = useContext(TriggerContext);
   const popup = useRef<HTMLDivElement | null>(null);
+  const layer = usePopupLayer<HTMLDivElement>();
+  const framing = !!(header || footer);
+  const head = layer.phone && <PhoneLayerHead>{title}</PhoneLayerHead>;
   return (
     <BaseContextMenu.Portal container={usePortalContainer()}>
-      <BaseContextMenu.Positioner positionMethod="fixed" collisionBoundary={pageBoundary()} collisionPadding={8} className="z-50 outline-none">
+      <BaseContextMenu.Positioner
+        positionMethod="fixed"
+        collisionBoundary={pageBoundary()}
+        collisionPadding={8}
+        className={cn("z-50 outline-none", layer.sheet && "max-sm:phone-sheet")}
+      >
         <BaseContextMenu.Popup
           ref={(el: HTMLDivElement | null) => {
             popup.current = el;
+            layer.ref(el);
             if (typeof ref === "function") ref(el);
             else if (ref) ref.current = el;
           }}
+          data-phone-layer=""
           finalFocus={() => {
             const at = document.activeElement;
             if (at && at !== document.body && !popup.current?.contains(at)) return false;
             return opener?.current?.isConnected ? opener.current : true;
           }}
           tabIndex={0}
-          className={cn(MENU_POPUP, KAESO_MENU_VARIANTS.width[width].classes, className)}
-          {...(header || footer ? { render: framed(header, footer) } : {})}
+          className={cn(MENU_POPUP, layer.sheet && "max-sm:phone-sheet-popup max-sm:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
+          {...(framing ? { render: framed(header, footer, head) } : {})}
         >
+          {!framing && head}
           {children}
         </BaseContextMenu.Popup>
       </BaseContextMenu.Positioner>

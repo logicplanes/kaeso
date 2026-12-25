@@ -509,22 +509,27 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         </AppFrame.Body>
       ) : (
         <>
-          {canView && searchable && (
-            <FilterRow>
-              <div className="w-240">
-                <Input
-                  type="search"
-                  size="sm"
-                  aria-label={t("orgHome.searchProviderKeys", "Search provider keys")}
-                  placeholder={t("orgHome.providerKeyOrProject", "Provider, key or project")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onClear={() => setQuery("")}
-                />
-              </div>
-            </FilterRow>
-          )}
-          <AppFrame.Body padding="list">
+          <AppFrame.Body
+            padding="list"
+            top={
+              canView &&
+              searchable && (
+                <FilterRow>
+                  <div className="min-w-0 max-sm:flex-1 sm:w-240">
+                    <Input
+                      type="search"
+                      size="sm"
+                      aria-label={t("orgHome.searchProviderKeys", "Search provider keys")}
+                      placeholder={t("orgHome.providerKeyOrProject", "Provider, key or project")}
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      onClear={() => setQuery("")}
+                    />
+                  </div>
+                </FilterRow>
+              )
+            }
+          >
             {!canView ? (
               <Empty
                 icon={icons.provider}

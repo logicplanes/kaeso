@@ -11,6 +11,14 @@ const PEOPLE = [
 ];
 
 describe("Combobox", () => {
+  it("keeps the room above its first choice on a phone, where only a menu's own head takes it", async () => {
+    render(<Combobox aria-label="Member" options={PEOPLE} />);
+    await userEvent.click(screen.getByRole("combobox", { name: "Member" }));
+    const popup = (await screen.findByRole("option", { name: "Ada Okafor" })).closest<HTMLElement>(".min-w-anchor");
+    expect(popup).toHaveClass("p-6");
+    expect(popup?.className).not.toMatch(/\bpt-0\b/);
+  });
+
   it("never opens wider than the room the screen leaves it, so a long option can't push it past a phone's edge", async () => {
     render(<Combobox aria-label="Member" options={PEOPLE} />);
     await userEvent.click(screen.getByRole("combobox", { name: "Member" }));

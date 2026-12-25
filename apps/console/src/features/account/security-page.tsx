@@ -40,6 +40,7 @@ export function SecurityPage() {
     <SettingsPage
       title={t("account.security", "Security")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.securityHint", "How you sign in: your password, a second factor and single sign-on.")}
     >
       {me.isError ? (

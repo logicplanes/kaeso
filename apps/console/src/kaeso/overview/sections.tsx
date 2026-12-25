@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   BarChart,
@@ -5,7 +6,6 @@ import {
   CellInset,
   Dashboard,
   DashboardCell,
-  Legend,
   RankList,
   Readout,
   Text,
@@ -20,10 +20,10 @@ import { errorKindLabel } from "~/format/labels";
 import { dayFormat, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
-import { DayContext, hourLabel, logsRange, MetricChart, rank, useOpenRow } from "./parts";
+import { ChartLine, DayContext, hourLabel, logsRange, MetricChart, rank, useOpenRow, type ChartView } from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
-import { cacheHit, formatRate, formatShare, METRICS, metricTotal, PREVIOUS } from "./metrics";
+import { cacheHit, formatRate, formatShare, METRICS, metricTotal } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 const monthName = dayFormat({ month: "long" });
@@ -34,6 +34,7 @@ const LEAD_HEIGHT = 240;
 const BUSY_HOUR = 10;
 
 function FailedCell({ o }: { o: Overview }) {
+  const [view, setView] = useState<ChartView>("chart");
   const title = t("kaeso.overview.failed", "Failed requests");
   const withYear = spansYears(o.from, o.to, o.g);
   return (
@@ -53,8 +54,10 @@ function FailedCell({ o }: { o: Overview }) {
       />
       <CellInset grow>
         <div className="mt-auto flex flex-col">
-          <div className="mt-16">
+          <ChartLine o={o} compared={false} view={view} onView={setView} />
+          <div className="mt-8">
             <BarChart
+              view={view}
               aria-label={t("kaeso.overview.failedPerBucket", "Failed requests over the period")}
               categories={o.points.map((p) => (o.step ? hourLabel(p.t) : bucketLabel(utcDay(p.t), o.g, withYear)))}
               dates={o.points.map((p) => p.t)}
@@ -184,26 +187,18 @@ export function Reliability({ o }: { o: Overview }) {
 }
 
 function CostCell({ o }: { o: Overview }) {
+  const [view, setView] = useState<ChartView>("chart");
   const cost = metricTotal("cost", o.rows);
   return (
     <DashboardCell className="col-span-full" title={METRICS.cost.label()}>
       <Readout value={o.lost ? "—" : METRICS.cost.format(cost, o.money)} loading={o.loading} />
       <CellInset grow>
-        {o.prevRows && (!o.context || o.step) && (
-          <div className="mt-8">
-            <Legend
-              items={[
-                { id: "now", label: t("kaeso.overview.thisPeriod", "This period"), color: METRICS.cost.color },
-                { id: "before", label: o.compareLabel, color: PREVIOUS, dashed: true },
-              ]}
-            />
-          </div>
-        )}
-        <div className="mt-16">
+        <ChartLine o={o} context={!!o.context && !o.step} compared={!o.context || !!o.step} view={view} onView={setView} />
+        <div className="mt-8">
           {o.context && !o.step ? (
-            <DayContext o={o} context={o.context} metric="cost" height={LEAD_HEIGHT} />
+            <DayContext o={o} context={o.context} metric="cost" height={LEAD_HEIGHT} view={view} />
           ) : (
-            <MetricChart o={o} id="cost" height={LEAD_HEIGHT} />
+            <MetricChart o={o} id="cost" height={LEAD_HEIGHT} view={view} />
           )}
         </div>
       </CellInset>
@@ -212,6 +207,7 @@ function CostCell({ o }: { o: Overview }) {
 }
 
 function CacheCell({ o }: { o: Overview }) {
+  const [view, setView] = useState<ChartView>("chart");
   const hit = cacheHit(o.rows);
   const read = o.rows.reduce((a, r) => a + r.cache_read_tokens, 0);
   return (
@@ -223,11 +219,12 @@ function CacheCell({ o }: { o: Overview }) {
       />
       <CellInset grow>
         <div className="mt-auto flex flex-col">
-          <div className="mt-16">
+          <ChartLine o={o} context={!!o.context && !o.step} compared={false} view={view} onView={setView} />
+          <div className="mt-8">
             {o.context && !o.step ? (
-              <DayContext o={o} context={o.context} metric="cache" height={132} />
+              <DayContext o={o} context={o.context} metric="cache" height={132} view={view} />
             ) : (
-              <MetricChart o={o} id="cache" height={132} previous={false} />
+              <MetricChart o={o} id="cache" height={132} previous={false} view={view} />
             )}
           </div>
         </div>

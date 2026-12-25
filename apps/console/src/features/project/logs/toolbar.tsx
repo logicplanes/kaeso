@@ -3,12 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Button,
   DateRangePicker,
+  Empty,
   Field,
   FilterChip,
   type FilterChipChoice,
   type FilterChipProps,
   Input,
+  List,
   Menu,
+  Popover,
   Select,
   Text,
   icons,
@@ -21,6 +24,7 @@ import { useProjectRights } from "~/auth/rights";
 import { dayKey } from "~/format/zone";
 import { pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
+import { usePhone } from "~/shell/use-phone";
 import { holdsKey } from "~/format/key-secret";
 import { keyLabel, useKeysById, usePartyName } from "../keys/party";
 import { scrollParentOf } from "./live";
@@ -32,6 +36,14 @@ export const ranges = (): { value: LogRange; label: string }[] => [
   { value: "30d", label: t("logs.range.month", "Last 30 days") },
 ];
 
+/** What a phone's bar has room for beside the switch and two buttons. */
+const shortRanges = (): { value: LogRange; label: string }[] => [
+  { value: "1h", label: t("logs.range.shortHour", "1 hour") },
+  { value: "24h", label: t("logs.range.shortDay", "24 hours") },
+  { value: "7d", label: t("logs.range.shortWeek", "7 days") },
+  { value: "30d", label: t("logs.range.shortMonth", "30 days") },
+];
+
 export interface RangeSearch {
   range?: LogRange | undefined;
   from?: string | undefined;
@@ -40,20 +52,21 @@ export interface RangeSearch {
 }
 
 export function RangeControls({ value, onChange }: { value: RangeSearch; onChange: (next: Required<RangeSearch>) => void }) {
+  const phone = usePhone();
   return (
     <>
       <div className="shrink-0">
         <Select
           aria-label={t("logs.timeRange", "Time range")}
           size="sm"
-          icon={icons.calendar}
+          {...(phone ? { appearance: "header" as const } : { icon: icons.calendar })}
           value={value.from ? "custom" : (value.range ?? "24h")}
           onValueChange={(v) =>
             v === "custom"
               ? onChange({ from: dayKey(new Date()), to: dayKey(new Date()), range: undefined, utc: undefined })
               : onChange({ range: ranges().find((r) => r.value === v && v !== "24h")?.value, from: undefined, to: undefined, utc: undefined })
           }
-          options={[...ranges(), { value: "custom", label: t("logs.range.custom", "Custom range") }]}
+          options={[...(phone ? shortRanges() : ranges()), { value: "custom", label: t("logs.range.custom", "Custom range") }]}
         />
       </div>
       {value.from && value.to && (
@@ -113,80 +126,132 @@ export function FilterBar({
   const [added, setAdded] = useState<string[]>([]);
   const present = filters.filter((f) => f.value !== undefined || adding === f.id);
   const active = [...present.filter((f) => !added.includes(f.id)), ...added.flatMap((id) => present.filter((f) => f.id === id))];
+  const rest = filters.filter((f) => !active.includes(f));
   const add = (f: FilterDef) => {
     setAdded((a) => [...a.filter((x) => x !== f.id), f.id]);
     if (f.flag) onChange(f.id, "true");
     else setAdding(f.id);
   };
+  const chips = active.map((f) => {
+    const id = f.id;
+    if (f.flag)
+      return (
+        <FilterChip
+          key={id}
+          property={f.label}
+          operator={t("logs.filter.is", "is")}
+          value={t("logs.filter.yes", "yes")}
+          onRemove={() => onChange(id, undefined)}
+        />
+      );
+    const picked = { current: false };
+    const chip = (groups = f.groups, values = f.values, loading = false) => (
+      <FilterChip
+        key={id}
+        property={f.label}
+        operator={f.operator ?? t("logs.filter.is", "is")}
+        value={
+          f.value
+            ? (f.valueLabel?.(f.value) ?? values?.find((c) => c.value === f.value)?.label ?? f.value)
+            : loading
+              ? t("shell.loading", "Loading")
+              : t("logs.filter.any", "any")
+        }
+        {...(groups ? { groups, width: f.width } : { values, searchable: !!f.searchable, width: f.width })}
+        {...(f.freeText ? { freeText: f.freeText } : {})}
+        selected={f.value ? [f.value] : []}
+        defaultValuesOpen={adding === id && !typesElsewhere()}
+        onValuesOpenChange={(open) => {
+          if (!open && !picked.current && adding === id) setAdding(null);
+        }}
+        onSelectedChange={(v) => {
+          picked.current = true;
+          setAdding(null);
+          onChange(id, v[0]);
+        }}
+        onRemove={() => {
+          setAdding(null);
+          onChange(id, undefined);
+        }}
+      />
+    );
+    if (f.withValues) return <Fragment key={id}>{f.withValues((values, loading) => chip(undefined, values, loading))}</Fragment>;
+    return f.withGroups ? <Fragment key={id}>{f.withGroups(chip)}</Fragment> : chip();
+  });
   return (
     <>
-      {active.map((f) => {
-        const id = f.id;
-        if (f.flag)
-          return (
-            <FilterChip
-              key={id}
-              property={f.label}
-              operator={t("logs.filter.is", "is")}
-              value={t("logs.filter.yes", "yes")}
-              onRemove={() => onChange(id, undefined)}
-            />
-          );
-        const picked = { current: false };
-        const chip = (groups = f.groups, values = f.values, loading = false) => (
-          <FilterChip
-            key={id}
-            property={f.label}
-            operator={f.operator ?? t("logs.filter.is", "is")}
-            value={
-              f.value
-                ? (f.valueLabel?.(f.value) ?? values?.find((c) => c.value === f.value)?.label ?? f.value)
-                : loading
-                  ? t("shell.loading", "Loading")
-                  : t("logs.filter.any", "any")
-            }
-            {...(groups ? { groups, width: f.width } : { values, searchable: !!f.searchable, width: f.width })}
-            {...(f.freeText ? { freeText: f.freeText } : {})}
-            selected={f.value ? [f.value] : []}
-            defaultValuesOpen={adding === id && !typesElsewhere()}
-            onValuesOpenChange={(open) => {
-              if (!open && !picked.current && adding === id) setAdding(null);
-            }}
-            onSelectedChange={(v) => {
-              picked.current = true;
-              setAdding(null);
-              onChange(id, v[0]);
-            }}
-            onRemove={() => {
-              setAdding(null);
-              onChange(id, undefined);
-            }}
-          />
-        );
-        if (f.withValues) return <Fragment key={id}>{f.withValues((values, loading) => chip(undefined, values, loading))}</Fragment>;
-        return f.withGroups ? <Fragment key={id}>{f.withGroups(chip)}</Fragment> : chip();
-      })}
-      <Menu>
-        <Menu.Trigger>
-          {compact ? (
-            <Button variant="ghost" icon={icons.add} size="sm" aria-label={t("logs.addFilter", "Add filter")} />
-          ) : (
+      {/* A phone's bar keeps its one line: the filters set stand on lines of their own under it. */}
+      {compact ? chips.length > 0 && <div className="order-last flex min-w-0 basis-full flex-wrap gap-8">{chips}</div> : chips}
+      {compact ? (
+        <PhoneAddFilter filters={rest} set={active.length} onAdd={add} />
+      ) : (
+        <Menu>
+          <Menu.Trigger>
             <Button variant="ghost" size="sm" leadingIcon={icons.add}>
               {t("logs.addFilter", "Add filter")}
             </Button>
-          )}
-        </Menu.Trigger>
-        <Menu.Content>
-          {filters
-            .filter((f) => !active.includes(f))
-            .map((f) => (
+          </Menu.Trigger>
+          <Menu.Content>
+            {rest.map((f) => (
               <Menu.Item key={f.id} onClick={() => add(f)}>
                 {f.label}
               </Menu.Item>
             ))}
-        </Menu.Content>
-      </Menu>
+          </Menu.Content>
+        </Menu>
+      )}
     </>
+  );
+}
+
+/** The log can be narrowed in more ways than a phone shows at once, so its list has a search on top. */
+function PhoneAddFilter({ filters, set, onAdd }: { filters: FilterDef[]; set: number; onAdd: (f: FilterDef) => void }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const label = t("logs.addFilter", "Add filter");
+  const q = query.trim().toLowerCase();
+  const shown = filters.filter((f) => f.label.toLowerCase().includes(q));
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (o) setQuery("");
+      }}
+    >
+      <Popover.Trigger>
+        {set ? (
+          <Button variant="ghost" leadingIcon={icons.filter} size="sm" aria-label={t("logs.addFilterSet", "Add filter, {count} set", { count: set })}>
+            {String(set)}
+          </Button>
+        ) : (
+          <Button variant="ghost" icon={icons.filter} size="sm" aria-label={label} />
+        )}
+      </Popover.Trigger>
+      <Popover.Content title={label}>
+        <div className="flex flex-col gap-8">
+          <Input
+            type="search"
+            aria-label={t("logs.findFilter", "Find a filter")}
+            placeholder={t("logs.findFilter", "Find a filter")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onClear={() => setQuery("")}
+          />
+          <List
+            aria-label={label}
+            items={shown.map((f) => ({ id: f.id, title: f.label }))}
+            onOpen={(item) => {
+              setOpen(false);
+              const picked = filters.find((f) => f.id === item.id);
+              if (picked) onAdd(picked);
+            }}
+            ghost={false}
+            empty={<Empty size="sm" title={t("logs.noSuchFilter", "No filter by that name")} />}
+          />
+        </div>
+      </Popover.Content>
+    </Popover>
   );
 }
 

@@ -1,21 +1,19 @@
 import {
-  createContext,
   forwardRef,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type HTMLAttributes,
   type ReactNode,
   type RefObject,
 } from "react";
 import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { cn } from "../../utils/cn.js";
+import { usePhone } from "../../hooks/use-phone.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button, buttonClasses } from "../button/button.js";
 import { useSidebar, BrandWordmark, PhoneBarLead } from "../sidebar/sidebar.js";
@@ -23,7 +21,10 @@ import { PortalContainer } from "../../utils/portal-context.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { whenIdle } from "../../utils/when-idle.js";
 import { useUiText } from "../../i18n/context.js";
+import { watchKeyboard } from "../../utils/keyboard.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
+import { PageHeader } from "../page-header/page-header.js";
+import { createTops, FrameCtx, useAppFrame, useWide } from "./frame-context.js";
 
 export const KAESO_APP_FRAME_VARIANTS = {
   fill: {
@@ -32,13 +33,6 @@ export const KAESO_APP_FRAME_VARIANTS = {
   },
 } as const;
 export const KAESO_APP_FRAME_DEFAULT_VARIANTS = { fill: "screen" } as const;
-
-const Ctx = createContext<{ openNav: () => void; embedded: boolean; sheetReady: RefObject<boolean> }>({
-  openNav: () => undefined,
-  embedded: false,
-  sheetReady: { current: false },
-});
-export const useAppFrame = () => useContext(Ctx);
 
 export interface AppFrameProps {
   sidebar: ReactNode;
@@ -57,19 +51,6 @@ export interface AppFrameProps {
   className?: string | undefined;
 }
 
-const WIDE = "(min-width: 1024px)";
-const watchWide = (change: () => void) => {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
-const useWide = () =>
-  useSyncExternalStore(
-    watchWide,
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
-
 const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneLead, phoneActions, band, bandStart = 0, className },
   ref,
@@ -81,17 +62,34 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   const sheetReady = useRef(false);
   const mainId = `k-main-${useId().replace(/[^\w-]/g, "")}`;
   const Main = fill === "screen" ? "main" : "div";
-  const frame = useMemo(() => ({ openNav: () => setNavOpen(true), embedded: fill === "parent", sheetReady }), [fill]);
+  useEffect(() => (wide || fill === "parent" ? undefined : watchKeyboard()), [wide, fill]);
+  const [tops] = useState(createTops);
+  const left = useRef(0);
+  const frame = useMemo(
+    () => ({
+      openNav: () => setNavOpen(true),
+      closeNav: () => setNavOpen(false),
+      toggle,
+      navOpen,
+      embedded: fill === "parent",
+      sheetReady,
+      tops,
+      left,
+    }),
+    [fill, navOpen, tops],
+  );
   const sheet = (
-    <FrameSheet navOpen={navOpen} setNavOpen={setNavOpen} toggle={toggle} ready={sheetReady}>
+    <FrameSheet wide={wide} navOpen={navOpen} setNavOpen={setNavOpen} toggle={toggle} ready={sheetReady}>
       {sidebar}
     </FrameSheet>
   );
   return (
-    <Ctx.Provider value={frame}>
+    <FrameCtx.Provider value={frame}>
       <div
         ref={ref}
         data-app-frame={fill}
+        // What only the frame's bar can show keeps that bar on every page.
+        {...(phoneLead || phoneActions ? { "data-keeps-bar": "" } : {})}
         className={cn(
           "relative isolate flex w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row lg:bg-chrome",
           KAESO_APP_FRAME_VARIANTS.fill[fill].classes,
@@ -99,7 +97,8 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         )}
       >
         <SkipLink target={mainId} />
-        <div className="hidden h-full lg:flex">{sidebar}</div>
+        {/* In a small window the sheet draws it when asked, so a phone neither renders nor loads what it would hide. */}
+        {wide && <div className="hidden h-full lg:flex">{sidebar}</div>}
         <PhoneBar
           banner={fill === "screen"}
           wordmark={wordmark}
@@ -130,7 +129,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         {corner && <div className={cn(fill === "parent" ? "absolute" : "fixed", "right-16 bottom-16 z-10 flex items-center gap-8")}>{corner}</div>}
         {fill === "parent" ? <PortalContainer className="contents">{sheet}</PortalContainer> : sheet}
       </div>
-    </Ctx.Provider>
+    </FrameCtx.Provider>
   );
 });
 Root.displayName = "AppFrame";
@@ -247,9 +246,15 @@ function PhoneBar({
           <span className="flex items-center">{controls}</span>
         </div>
       ) : (
-        <div className={cn("mt-8 flex h-52 items-center gap-8 px-gutter", lead || wordmark ? "justify-between" : "justify-end")}>
-          {lead ? <PhoneBarLead>{lead}</PhoneBarLead> : wordmark && <BrandWordmark href={href} label={label} />}
-          <span className="flex shrink-0 items-center">{controls}</span>
+        <div className="phone-bar-line">
+          {lead ? (
+            <span>
+              <PhoneBarLead>{lead}</PhoneBarLead>
+            </span>
+          ) : (
+            wordmark && <BrandWordmark href={href} label={label} />
+          )}
+          <span>{controls}</span>
         </div>
       )}
     </Bar>
@@ -263,12 +268,14 @@ const PEEK_LEAVE = 160;
 const navSheet = lazyModule(() => import("./nav-sheet.js"), { base: () => import.meta.url });
 
 function FrameSheet({
+  wide,
   navOpen,
   setNavOpen,
   toggle,
   ready,
   children,
 }: {
+  wide: boolean;
   navOpen: boolean;
   setNavOpen: (o: boolean) => void;
   toggle: RefObject<HTMLElement | null>;
@@ -277,7 +284,8 @@ function FrameSheet({
 }) {
   const { peeking, setPeeking } = useSidebar();
   const [idle, setIdle] = useState(false);
-  useEffect(() => whenIdle(() => setIdle(true)), []);
+  // In a small window the sheet is the way to every other page, and a phone that still draws isn't idle for seconds.
+  useEffect(() => (wide ? whenIdle(() => setIdle(true)) : setIdle(true)), [wide]);
   const dismiss = useCallback(() => {
     setNavOpen(false);
     setPeeking(false);
@@ -287,6 +295,9 @@ function FrameSheet({
     dismiss();
   })?.NavSheet;
   const pending = (navOpen || peeking) && !NavSheet;
+  // Known until it has closed, since only then the focus goes back: to the button that opened it, and nowhere after a peek.
+  const [asked, setAsked] = useState(false);
+  if ((navOpen || peeking) && asked !== navOpen) setAsked(navOpen);
   useLayoutEffect(() => {
     ready.current = !!NavSheet;
   });
@@ -296,7 +307,7 @@ function FrameSheet({
     <NavSheet
       open={navOpen || peeking}
       peek={peeking && !navOpen}
-      {...(navOpen ? { returnFocus: toggle } : {})}
+      {...(asked ? { returnFocus: toggle } : {})}
       onOpenChange={(o) => {
         if (!o) dismiss();
       }}
@@ -327,21 +338,39 @@ function usePendingDismiss(pending: boolean, toggle: RefObject<HTMLElement | nul
   }, [pending, toggle, dismiss]);
 }
 
+/** How long the next page may take to bring its own menu button. */
+const HANDOVER = 10_000;
+
 const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function AppFrameMenuButton({ className }, ref) {
-  const { openNav, sheetReady } = useAppFrame();
+  const { openNav, closeNav, toggle, navOpen, sheetReady, left } = useAppFrame();
+  const wide = useWide();
+  const own = useRef<HTMLButtonElement | null>(null);
+  const refs = useMemo(() => mergeRefs(own, ref), [ref]);
+  // A page takes its button with it. When a link in the navigation was followed, the next page's button is where the focus
+  // goes as the navigation closes, or takes it over if the first one had it back already.
+  useLayoutEffect(() => {
+    const el = own.current;
+    if (!el) return;
+    if (toggle.current && !toggle.current.isConnected) toggle.current = el;
+    if (left.current && performance.now() - left.current < HANDOVER && el.ownerDocument.activeElement === el.ownerDocument.body)
+      el.focus({ preventScroll: true });
+    left.current = 0;
+    return () => {
+      if (el.ownerDocument.activeElement === el) left.current = performance.now();
+    };
+  }, [toggle, left]);
   const { collapsed, setCollapsed, peeking, setPeeking, shortcut } = useSidebar();
   const intent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(intent.current), []);
   const t = useUiText();
-  const wide = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
   return (
     <Button
       variant="ghost"
       size="sm"
-      ref={ref}
+      ref={refs}
       onPointerEnter={() => {
         clearTimeout(intent.current);
-        if (collapsed && wide() && !peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
+        if (collapsed && wide && !peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
       }}
       onPointerLeave={(e) => {
         clearTimeout(intent.current);
@@ -351,16 +380,23 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
           if (!doc.querySelector("[data-nav-sheet]")?.matches(":hover")) setPeeking(false);
         }, PEEK_LEAVE);
       }}
-      icon={icons.sidebar}
+      icon={wide ? icons.sidebar : icons.menu}
       data-sidebar-expand=""
-      aria-label={collapsed ? t("appFrame.expandSidebar", "Expand sidebar") : t("appFrame.openNavigation", "Open navigation")}
-      shortcut={collapsed && shortcut ? ["["] : undefined}
+      aria-label={wide && collapsed ? t("appFrame.expandSidebar", "Expand sidebar") : t("appFrame.openNavigation", "Open navigation")}
+      {...(wide ? {} : { "aria-haspopup": "dialog" as const, "aria-expanded": navOpen, tooltip: false })}
+      shortcut={wide && collapsed && shortcut ? ["["] : undefined}
       onClick={(e) => {
         clearTimeout(intent.current);
-        if (collapsed && wide()) setCollapsed(false, { animate: e.detail > 0 });
-        else openNav();
+        if (collapsed && wide) setCollapsed(false, { animate: e.detail > 0 });
+        // Pressed again while the navigation's code is on its way, it takes the press back.
+        else if (navOpen) closeNav();
+        else {
+          toggle.current = e.currentTarget;
+          openNav();
+        }
       }}
-      className={cn("hidden", collapsed && "lg:inline-flex", className)}
+      // In the bar its picture, not its box, stands on the gutter.
+      className={cn("max-lg:-ml-8 lg:hidden", collapsed && "lg:inline-flex", className)}
     />
   );
 });
@@ -369,21 +405,32 @@ MenuButton.displayName = "AppFrame.MenuButton";
 export const KAESO_APP_FRAME_BODY_VARIANTS = {
   padding: {
     none: { classes: "", description: "Edge to edge: lists and tables that bring their own row insets (default)" },
-    list: { classes: "pt-8 pb-24", description: "A list or table under the header: 8px above the first row; rows bring their own side insets" },
+    list: {
+      classes: "pt-8 pb-24 [--k-body-top:8px]",
+      description: "A list or table under the header: 8px above the first row; rows bring their own side insets",
+    },
     page: {
-      classes: "px-gutter pt-16 pb-48",
+      classes: "px-gutter pt-16 pb-48 [--k-body-top:16px]",
       description: "A content page (overviews, charts, sections): the gutter at its sides, 16px under the header, 48px at the end",
     },
-    cards: { classes: "px-gutter pt-4 pb-48", description: "Cards under the header, such as an overview's: as `page`, but the first card starts 4px under it" },
+    cards: {
+      classes: "px-gutter pt-4 pb-48 [--k-body-top:4px]",
+      description: "Cards under the header, such as an overview's: as `page`, but the first card starts 4px under it",
+    },
   },
 } as const;
 export const KAESO_APP_FRAME_BODY_DEFAULT_VARIANTS = { padding: "none" } as const;
 
 export interface AppFrameBodyProps extends HTMLAttributes<HTMLDivElement> {
   padding?: keyof typeof KAESO_APP_FRAME_BODY_VARIANTS.padding | undefined;
+  top?: ReactNode | undefined;
 }
 
-const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody({ className, padding = "none", children, ...props }, ref) {
+const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody({ className, padding = "none", top, children, ...props }, ref) {
+  const wide = useWide();
+  const { tops } = useAppFrame();
+  const slot = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => (slot.current ? tops.body(slot.current) : undefined), [tops, wide]);
   const own = useRef<HTMLDivElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
   useEffect(() => {
@@ -404,42 +451,74 @@ const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody
       band?.removeAttribute("data-k-content-under");
     };
   }, []);
-  return (
+  const body = (
     <div
       ref={refs}
       data-frame-body=""
       className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet", KAESO_APP_FRAME_BODY_VARIANTS.padding[padding].classes, className)}
       {...props}
     >
+      {!wide && (
+        <div className="phone-top">
+          <div ref={slot} />
+          {top && <div className="phone-top-bar">{top}</div>}
+        </div>
+      )}
       <GutterContent padded={padding === "page" || padding === "cards"}>{children}</GutterContent>
     </div>
+  );
+  // The body keeps its place among its siblings at every width and whether or not there is a top, so neither a turned
+  // tablet nor a toolbar that appears draws the page anew and loses what was typed in it.
+  return (
+    <>
+      {wide ? top : null}
+      {body}
+    </>
   );
 });
 Body.displayName = "AppFrame.Body";
 
 export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   title: ReactNode;
+  place?: ReactNode | undefined;
   description?: ReactNode | undefined;
   actions?: ReactNode | undefined;
 }
 
-const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings({ title, description, actions, className, children, ...props }, ref) {
-  return (
+const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings(
+  { title, place, description, actions, className, children, ...props },
+  ref,
+) {
+  const phone = usePhone();
+  const wide = useWide();
+  const about = description && <p className="basis-full text-body text-fg-secondary lg:text-body-lg lg:font-regular">{description}</p>;
+  const page = (
     <Body ref={ref} className="relative">
-      <MenuButton className="absolute top-10 left-gutter z-10" />
-      <div className={cn("settings-column w-full px-gutter pt-16 pb-96 lg:pt-56", className)} {...props}>
-        <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
-          <h1 className="min-w-0 grow text-title-lg font-semibold text-fg text-balance sm:flex-1">{title}</h1>
-          {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
-          {description && <p className="basis-full text-body-lg font-regular text-fg-secondary">{description}</p>}
-        </header>
-        <div className="mt-24">
-          <InsetContent>
+      {wide && <MenuButton className="absolute top-10 left-gutter z-10" />}
+      <div className={cn("settings-column w-full px-gutter pt-8 pb-96 lg:pt-56", className)} {...props}>
+        {wide ? (
+          <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
+            <h1 className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</h1>
+            {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
+            {about}
+          </header>
+        ) : (
+          about
+        )}
+        <div className={wide ? "mt-24" : about ? "mt-8" : "-mt-16"}>
+          {/* On a phone a list runs from edge to edge here too; a settings' rows keep their card. */}
+          <InsetContent inset={!phone}>
             <GutterContent>{children}</GutterContent>
           </InsetContent>
         </div>
       </div>
     </Body>
+  );
+  return (
+    <>
+      {wide ? null : <PageHeader start={<MenuButton />} title={title} place={place} actions={actions} />}
+      {page}
+    </>
   );
 });
 Settings.displayName = "AppFrame.Settings";

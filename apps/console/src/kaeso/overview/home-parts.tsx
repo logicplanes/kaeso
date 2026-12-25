@@ -5,9 +5,10 @@ import { partialBuckets } from "~/format/buckets";
 import { dayLabel, shiftDay, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { totals } from "~/kaeso/usage-panels";
-import { usePhone } from "~/shell/use-phone";
+import { useBar, usePhone } from "~/shell/use-phone";
 import type { Home } from "./home";
 import { WINDOWS, type HomeMetric, type Window } from "./home-search";
+import { periodButton } from "./period-button";
 import { formatWith, METRICS, metricTotal, PREVIOUS } from "./metrics";
 
 // The chart draws only once its numbers arrive, so its code loads beside the data instead of with the page.
@@ -18,7 +19,17 @@ const CHART_HEIGHT = 220;
 // A count in full while it is short enough to read at a glance.
 const short = (n: number) => (n < 100_000 ? formatNumber(n) : formatTokens(n));
 
+const PeriodMenu = lazy(() => import("./period-menu").then((m) => ({ default: m.PeriodMenu })));
+
 export function PeriodSwitch({ home }: { home: Home }) {
+  // Held here, so a press before the menu's code is in, or as it arrives, opens it all the same.
+  const [open, setOpen] = useState(false);
+  if (useBar())
+    return (
+      <Suspense fallback={periodButton(home, () => setOpen(true))}>
+        <PeriodMenu home={home} open={open} onOpenChange={setOpen} />
+      </Suspense>
+    );
   return (
     <Segmented
       aria-label={t("kaeso.home.window", "Days shown")}

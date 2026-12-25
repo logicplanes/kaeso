@@ -115,6 +115,7 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
     <SettingsPage
       title={t("account.apiKeys", "API keys")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.apiKeysHint", "Your own keys in every project; each opens in its project.")}
     >
       <WaitingKeys />

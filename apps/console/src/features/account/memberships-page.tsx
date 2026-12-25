@@ -24,6 +24,7 @@ export function MembershipsPage() {
     <SettingsPage
       title={t("account.memberships", "Memberships")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.membershipsHint", "Your organizations, your rights in them, and their projects you belong to.")}
     >
       {memberships.length === 0 && <Text tone="secondary">{t("account.noMemberships", "You don't belong to an organization.")}</Text>}

@@ -14,6 +14,7 @@ import {
   Status,
   Switch,
   Text,
+  Select,
   Toolbar,
   type ListGroup,
 } from "@logicplanes/kaeso-ui";
@@ -30,6 +31,7 @@ import { t } from "~/i18n";
 import { HINTS, hintLabel, hintsOf, projectServerWord } from "~/kaeso/mcp-servers";
 import type { SearchPatch } from "~/search";
 import { toast } from "~/shell/toast";
+import { PhoneFilters } from "~/kaeso/phone-filters";
 import { usePhone } from "~/shell/use-phone";
 import type { ToolState, ToolsSearch } from "./tools-page";
 
@@ -205,49 +207,113 @@ export function ToolsTab({
   const filtering = !none && !!(query || search.server || search.state || search.hint);
   return (
     <>
-      {!none && (
-        <Toolbar aria-label={t("project.tools.filter", "Filter tools")}>
-          <div className="w-full sm:w-240">
-            <Input
-              type="search"
-              size="sm"
-              aria-label={t("project.tools.search", "Search tools")}
-              placeholder={t("project.tools.searchPlaceholder", "Tool or description")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onClear={() => setQuery("")}
-            />
-          </div>
-          <FilterChip
-            property={t("project.tools.server", "Server")}
-            operator={t("logs.filter.is", "is")}
-            value={search.server ? serverName(search.server) : t("logs.filter.any", "any")}
-            values={(servers.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
-            selected={search.server ? [search.server] : []}
-            onSelectedChange={(v) => setSearch({ server: v[0] })}
-            {...(search.server ? { onRemove: () => setSearch({ server: undefined }) } : {})}
-          />
-          <FilterChip
-            property={t("project.tools.state", "State")}
-            operator={t("logs.filter.is", "is")}
-            value={search.state ? stateWord(search.state).label : t("logs.filter.any", "any")}
-            values={STATES.map((s) => ({ value: s, label: stateWord(s).label }))}
-            selected={search.state ? [search.state] : []}
-            onSelectedChange={(v) => setSearch({ state: STATES.find((s) => s === v[0]) })}
-            {...(search.state ? { onRemove: () => setSearch({ state: undefined }) } : {})}
-          />
-          <FilterChip
-            property={t("project.tools.hint", "Hint")}
-            operator={t("logs.filter.is", "is")}
-            value={search.hint ? hintLabel(search.hint) : t("logs.filter.any", "any")}
-            values={HINTS.map((h) => ({ value: h, label: hintLabel(h) }))}
-            selected={search.hint ? [search.hint] : []}
-            onSelectedChange={(v) => setSearch({ hint: HINTS.find((h) => h === v[0]) })}
-            {...(search.hint ? { onRemove: () => setSearch({ hint: undefined }) } : {})}
-          />
-        </Toolbar>
-      )}
-      <AppFrame.Body padding="list">
+      <AppFrame.Body
+        padding="list"
+        top={
+          !none && (
+            <Toolbar aria-label={t("project.tools.filter", "Filter tools")}>
+              <div className="min-w-0 max-sm:flex-1 sm:w-240">
+                <Input
+                  type="search"
+                  size="sm"
+                  aria-label={t("project.tools.search", "Search tools")}
+                  placeholder={t("project.tools.searchPlaceholder", "Tool or description")}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onClear={() => setQuery("")}
+                />
+              </div>
+              {phone ? (
+                <PhoneFilters
+                  set={[
+                    ...(search.server
+                      ? [
+                          {
+                            id: "server",
+                            label: t("project.tools.server", "Server"),
+                            value: serverName(search.server),
+                            onRemove: () => setSearch({ server: undefined }),
+                          },
+                        ]
+                      : []),
+                    ...(search.state
+                      ? [
+                          {
+                            id: "state",
+                            label: t("project.tools.state", "State"),
+                            value: stateWord(search.state).label,
+                            onRemove: () => setSearch({ state: undefined }),
+                          },
+                        ]
+                      : []),
+                    ...(search.hint
+                      ? [{ id: "hint", label: t("project.tools.hint", "Hint"), value: hintLabel(search.hint), onRemove: () => setSearch({ hint: undefined }) }]
+                      : []),
+                  ]}
+                >
+                  <Select
+                    fullWidth
+                    aria-label={t("project.tools.server", "Server")}
+                    value={search.server ?? "any"}
+                    onValueChange={(v) => setSearch({ server: v === "any" ? undefined : v })}
+                    options={[
+                      { value: "any", label: t("project.tools.everyServer", "Every server") },
+                      ...(servers.data ?? []).map((s) => ({ value: s.id, label: s.name })),
+                    ]}
+                  />
+                  <Select
+                    fullWidth
+                    aria-label={t("project.tools.state", "State")}
+                    value={search.state ?? "any"}
+                    onValueChange={(v) => setSearch({ state: STATES.find((s) => s === v) })}
+                    options={[
+                      { value: "any", label: t("project.tools.anyState", "Any state") },
+                      ...STATES.map((s) => ({ value: s, label: stateWord(s).label })),
+                    ]}
+                  />
+                  <Select
+                    fullWidth
+                    aria-label={t("project.tools.hint", "Hint")}
+                    value={search.hint ?? "any"}
+                    onValueChange={(v) => setSearch({ hint: HINTS.find((h) => h === v) })}
+                    options={[{ value: "any", label: t("project.tools.anyHint", "Any hint") }, ...HINTS.map((h) => ({ value: h, label: hintLabel(h) }))]}
+                  />
+                </PhoneFilters>
+              ) : (
+                <>
+                  <FilterChip
+                    property={t("project.tools.server", "Server")}
+                    operator={t("logs.filter.is", "is")}
+                    value={search.server ? serverName(search.server) : t("logs.filter.any", "any")}
+                    values={(servers.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
+                    selected={search.server ? [search.server] : []}
+                    onSelectedChange={(v) => setSearch({ server: v[0] })}
+                    {...(search.server ? { onRemove: () => setSearch({ server: undefined }) } : {})}
+                  />
+                  <FilterChip
+                    property={t("project.tools.state", "State")}
+                    operator={t("logs.filter.is", "is")}
+                    value={search.state ? stateWord(search.state).label : t("logs.filter.any", "any")}
+                    values={STATES.map((s) => ({ value: s, label: stateWord(s).label }))}
+                    selected={search.state ? [search.state] : []}
+                    onSelectedChange={(v) => setSearch({ state: STATES.find((s) => s === v[0]) })}
+                    {...(search.state ? { onRemove: () => setSearch({ state: undefined }) } : {})}
+                  />
+                  <FilterChip
+                    property={t("project.tools.hint", "Hint")}
+                    operator={t("logs.filter.is", "is")}
+                    value={search.hint ? hintLabel(search.hint) : t("logs.filter.any", "any")}
+                    values={HINTS.map((h) => ({ value: h, label: hintLabel(h) }))}
+                    selected={search.hint ? [search.hint] : []}
+                    onSelectedChange={(v) => setSearch({ hint: HINTS.find((h) => h === v[0]) })}
+                    {...(search.hint ? { onRemove: () => setSearch({ hint: undefined }) } : {})}
+                  />
+                </>
+              )}
+            </Toolbar>
+          )
+        }
+      >
         {held > 0 && (
           <Banner tone="warning" title={t("project.tools.heldTitle", "{count, plural, one {# tool waits} other {# tools wait}} for review", { count: held })}>
             {t("project.tools.heldHint", "The portal offers a changed tool again once an admin approves the change.")}

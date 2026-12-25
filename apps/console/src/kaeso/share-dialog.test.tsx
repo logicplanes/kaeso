@@ -64,7 +64,7 @@ describe("sharing a page as a read-only link", () => {
 
   it("leaves the analytics header only Share's icon on a phone, and it still opens the dialog", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
+      matches: query === "(max-width: 639px)" || query === "(max-width: 1023px)",
       media: query,
       addEventListener() {},
       removeEventListener() {},

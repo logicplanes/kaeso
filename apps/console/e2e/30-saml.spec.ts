@@ -5,7 +5,10 @@ test("an identity provider is connected over SAML, and a new person signs in thr
   await signInAsOwner(page);
   const org = /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
   await page.goto(`/settings/orgs/${org}/security`);
-  await page.getByRole("button", { name: /Connect an identity provider|Edit/ }).first().click();
+  await page
+    .getByRole("button", { name: /Connect an identity provider|Edit/ })
+    .first()
+    .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   const editing = (await page.getByRole("dialog", { name: "Edit single sign-on" }).count()) > 0;

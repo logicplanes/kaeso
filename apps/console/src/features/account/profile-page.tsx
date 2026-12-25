@@ -24,6 +24,7 @@ export function ProfilePage() {
     <SettingsPage
       title={t("account.profile", "Profile")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.profileHint", "Your name, picture and email address, as the people you work with see them.")}
     >
       {me.isError ? (

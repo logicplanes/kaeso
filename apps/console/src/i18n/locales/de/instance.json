@@ -547,5 +547,6 @@
   "instance.signInPage": "Anmeldeseite",
   "instance.timeAndCurrencies": "Zeitzone und Währungen",
   "instance.sendTestEmailHint": "An Sie oder an eine Adresse, die Sie eingeben.",
-  "instance.sendTestEmailShort": "Senden"
+  "instance.sendTestEmailShort": "Senden",
+  "instance.memberCount": "{count, plural, one {# Mitglied} other {# Mitglieder}}"
 }

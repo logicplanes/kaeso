@@ -6,6 +6,7 @@ import { bisector, max as d3max, min as d3min } from "d3-array";
 import { cn } from "../../utils/cn.js";
 import { dateFormatter, formatTimeZone } from "../../format/index.js";
 import { useUtcWhileHydrating } from "../../hooks/use-utc-while-hydrating.js";
+import { usePhone } from "../../hooks/use-phone.js";
 import { useLocale, useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import {
@@ -23,6 +24,7 @@ import {
   useChartKeys,
   useChartPointer,
   CHART_TOUCH,
+  INSIDE_TOP,
   PLOT,
   useSize,
   useTweened,
@@ -70,7 +72,7 @@ export interface TimeseriesChartProps extends ChartState {
   tickAt?: "time" | "points" | undefined;
   timeZone?: string | undefined;
   shares?: boolean | undefined;
-  /** `inside` writes the values on their lines and lets the plot take the whole width, for a chart as wide as a phone. */
+  /** `inside` writes the values on their lines and lets the plot take the whole width: the default on a phone, `beside` elsewhere. */
   axis?: "beside" | "inside" | undefined;
   /** Shows the chart or its table as the page says, in place of the chart's own View as table. */
   view?: "chart" | "table" | undefined;
@@ -96,8 +98,6 @@ function tickFormat(locale: string, span: number, timeZone: string | undefined, 
   };
 }
 
-// A value written on its line stands above it, the highest one too.
-const INSIDE_TOP = 22;
 const INSIDE_DATES = 3;
 // The page's colour around the letters, so a value reads where the line passes under it.
 const GROUND = { stroke: "var(--k-bg-panel)", strokeWidth: 6, strokeLinejoin: "round", paintOrder: "stroke" } as const;
@@ -159,7 +159,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
     tickAt = "time",
     timeZone,
     shares = true,
-    axis: axisAt = "beside",
+    axis: axisAt,
     view,
     partial,
     className,
@@ -171,6 +171,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const t = useUiText();
   const { formatNumber, formatPercent, formatTokens } = useFormatters();
   const locale = useLocale();
+  const phone = usePhone();
   const utcWhileHydrating = useUtcWhileHydrating();
   const format = formatValue ?? ((v: number) => formatNumber(v));
   const [box, size] = useSize<HTMLDivElement>();
@@ -185,7 +186,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const allHidden = series.length > 0 && visible.length === 0;
   const empty = state.empty ?? (allHidden || times.length === 0 || !hasPoints(flatValues));
   const stacked = kind === "stacked";
-  const inside = axisAt === "inside";
+  const inside = (axisAt ?? (phone ? "inside" : "beside")) === "inside";
   const top = inside ? INSIDE_TOP : PLOT.top;
   const stackSums = (sign: number) =>
     times.map((_, ti) => visible.reduce((a, s) => a + (Number.isFinite(s.points[ti]?.v) && (s.points[ti]?.v ?? 0) * sign > 0 ? s.points[ti]!.v : 0), 0));

@@ -182,6 +182,7 @@
   "instance.logsOffValue": "Off",
   "instance.mail": "Mail",
   "instance.managedBy": "Managed by",
+  "instance.memberCount": "{count, plural, one {# member} other {# members}}",
   "instance.metadataAboveMax": "The default metadata retention is above its maximum",
   "instance.metadataDefault": "Metadata, by default",
   "instance.metadataDefaultLabel": "Default metadata retention",

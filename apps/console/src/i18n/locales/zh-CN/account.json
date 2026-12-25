@@ -149,7 +149,7 @@
   "account.securityFailed": "无法加载您的安全设置",
   "account.securityHint": "您的登录方式：密码、第二重验证和单点登录。",
   "account.sendConfirmation": "发送确认链接",
-  "account.sessionDetail": "{address} · {signedIn}登录 · {used}使用",
+  "account.sessionDetail": "{address} · {signedIn}登录 · {used}使用",
   "account.sessionEnded": "会话已结束",
   "account.sessions": "会话",
   "account.sessionsFailed": "无法加载您的会话",

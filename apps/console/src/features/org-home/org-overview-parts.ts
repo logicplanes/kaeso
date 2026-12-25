@@ -17,3 +17,6 @@ export const OrgGlance = lazy(() => glance().then((m) => ({ default: m.OrgGlance
 export function preloadOrgOverview(): void {
   void Promise.allSettled([ReleaseBanner.preload(), RetiringProjects.preload(), CostByProject.preload(), HomeFigures.preload(), glance()]);
 }
+
+// Its page's code is here long before its loader runs on a first visit, so the parts are asked for with it.
+preloadOrgOverview();

@@ -46,6 +46,7 @@ import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output }
 import { RunningAnnouncer } from "./running-cells";
 import { LogInspector } from "./log-inspector";
 import { LogVolume } from "./volume";
+import { PhoneActions } from "~/kaeso/phone-actions";
 import { useGroupNames } from "./groups";
 import { KindSwitch } from "./tool-calls";
 import {
@@ -566,28 +567,58 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         page={t("logs.title", "Request logs")}
         path="logs"
         actions={
-          <>
-            {canExport && (
-              <HeaderAction
-                phone={phone}
-                icon={icons.download}
-                label={common.export()}
-                disabled={nothingToExport}
-                disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
-                onClick={() => showExportProgress() || setExporting(true)}
+          phone ? (
+            <>
+              <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />
+              <PhoneActions
+                items={[
+                  ...(canExport
+                    ? [
+                        {
+                          icon: icons.download,
+                          label: common.export(),
+                          disabled: nothingToExport,
+                          reason: t("logs.noMatch", "No requests match these filters"),
+                          onClick: () => void (showExportProgress() || setExporting(true)),
+                        },
+                      ]
+                    : []),
+                  ...(rights.has("datasets.logs.add")
+                    ? [
+                        {
+                          icon: icons.list,
+                          label: t("logs.addToDataset", "Add to dataset"),
+                          disabled: nothingToExport,
+                          reason: t("logs.noMatch", "No requests match these filters"),
+                          onClick: () => setCopying(true),
+                        },
+                      ]
+                    : []),
+                ]}
               />
-            )}
-            {rights.has("datasets.logs.add") && (
-              <HeaderAction
-                phone={phone}
-                icon={icons.list}
-                label={t("logs.addToDataset", "Add to dataset")}
-                disabled={nothingToExport}
-                disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
-                onClick={() => setCopying(true)}
-              />
-            )}
-          </>
+            </>
+          ) : (
+            <>
+              {canExport && (
+                <HeaderAction
+                  icon={icons.download}
+                  label={common.export()}
+                  disabled={nothingToExport}
+                  disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
+                  onClick={() => showExportProgress() || setExporting(true)}
+                />
+              )}
+              {rights.has("datasets.logs.add") && (
+                <HeaderAction
+                  icon={icons.list}
+                  label={t("logs.addToDataset", "Add to dataset")}
+                  disabled={nothingToExport}
+                  disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
+                  onClick={() => setCopying(true)}
+                />
+              )}
+            </>
+          )
         }
       />
       <DialogScope open={copying}>
@@ -612,31 +643,6 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           onOpenChange={setExporting}
         />
       )}
-      <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")} overflow="scroll">
-        <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
-        <RangeControls value={filters} onChange={setSearch} />
-        <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-        <Toolbar.Spacer />
-        <IdSearch
-          label={t("logs.openById", "Open a request by id")}
-          placeholder={t("logs.column.requestId", "Request id")}
-          onOpen={(id) => setSearch({ log: id })}
-        />
-        <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />
-        <DisplayOptions
-          rows={phone ? [] : [densityRow(density, setDensity)]}
-          properties={{
-            value: columns,
-            onChange: (v) => {
-              const next = v as ColumnId[];
-              setColumns(next);
-              storeColumns(next);
-            },
-            options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
-            hidden: squeezed,
-          }}
-        />
-      </Toolbar>
       <LogsBody
         org={org}
         project={project}
@@ -651,6 +657,35 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         columnsFor={columnsFor}
         keyName={keyName}
         setSearch={setSearch}
+        toolbar={
+          <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")}>
+            <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
+            {phone && <Toolbar.Spacer />}
+            <RangeControls value={filters} onChange={setSearch} />
+            <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
+            {!phone && <Toolbar.Spacer />}
+            <IdSearch
+              label={t("logs.openById", "Open a request by id")}
+              placeholder={t("logs.column.requestId", "Request id")}
+              onOpen={(id) => setSearch({ log: id })}
+            />
+            {!phone && <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />}
+            <DisplayOptions
+              trigger={phone ? "ghost" : "secondary"}
+              rows={phone ? [] : [densityRow(density, setDensity)]}
+              properties={{
+                value: columns,
+                onChange: (v) => {
+                  const next = v as ColumnId[];
+                  setColumns(next);
+                  storeColumns(next);
+                },
+                options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
+                hidden: squeezed,
+              }}
+            />
+          </Toolbar>
+        }
         above={
           <>
             <LogVolume org={org} project={project} filters={filters} live={!!live} onFailed={() => setSearch({ failed: true, log: undefined })} />
@@ -666,12 +701,13 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               </div>
             )}
             {filters.failed === true && (
-              <div className="mx-16 my-12">
+              <div className="mx-16 my-12 max-sm:my-0">
                 <CommonErrors
                   org={org}
                   project={project}
                   filters={filters}
                   providerName={catalog.name}
+                  listed={!logs.isPending}
                   onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
                 />
               </div>
@@ -712,14 +748,12 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
 }
 
 function HeaderAction({
-  phone,
   icon,
   label,
   disabled,
   disabledReason,
   onClick,
 }: {
-  phone: boolean;
   icon: IconData;
   label: string;
   disabled: boolean;
@@ -727,11 +761,7 @@ function HeaderAction({
   onClick: () => void;
 }) {
   const reason = disabledReason ? { disabledReason } : {};
-  // Beside a phone's title the two labels fit in Inter but not in the fallback font drawn before it, so the header would jump
-  // when Inter arrives; as icons they fit in any font and language.
-  return phone ? (
-    <Button size="sm" icon={icon} aria-label={label} disabled={disabled} {...reason} onClick={onClick} />
-  ) : (
+  return (
     <Button size="sm" leadingIcon={icon} disabled={disabled} {...reason} onClick={onClick}>
       {label}
     </Button>
@@ -760,6 +790,7 @@ function LogsBody({
   columnsFor,
   keyName,
   setSearch,
+  toolbar,
   above,
   table,
 }: {
@@ -776,6 +807,7 @@ function LogsBody({
   columnsFor: (output: ReadonlyMap<string, Output>) => LogColumn[];
   keyName: (id: string) => string;
   setSearch: (patch: SearchPatch<LogsSearch>) => void;
+  toolbar: ReactNode;
   above: ReactNode;
   table: TableProps;
 }) {
@@ -796,7 +828,7 @@ function LogsBody({
   const { error, ...rest } = table;
   return (
     <>
-      <AppFrame.Body padding="none">
+      <AppFrame.Body padding="none" top={toolbar}>
         <div ref={scroller} className="flex min-h-0 flex-col">
           {waiting > 0 && (
             <div className="my-8 flex justify-center">
@@ -816,6 +848,7 @@ function LogsBody({
             error={rows.length === 0 ? error : undefined}
             onRowClick={(r) => setSearch({ log: r.id })}
             activeRowId={log}
+            listOnPhone
             freshRowIds={fresh}
           />
         </div>

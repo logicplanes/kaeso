@@ -14,3 +14,6 @@ export const ProjectGlance = lazy(() => glance().then((m) => ({ default: m.Proje
 export function preloadProjectOverview(): void {
   void Promise.allSettled([ShareCard.preload(), Limit.preload(), HomeFigures.preload(), glance()]);
 }
+
+// Its page's code is here long before its loader runs on a first visit, so the parts are asked for with it.
+preloadProjectOverview();

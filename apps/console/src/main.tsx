@@ -14,8 +14,19 @@ import "./styles.css";
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 
+// The shape index.html shows gives way to the first page that has its name, before it is painted, and in any case to the
+// first one the router has drawn.
+const drawn = () => {
+  watch.disconnect();
+  document.documentElement.removeAttribute("data-boot");
+  document.getElementById("boot")?.remove();
+};
+const watch = new MutationObserver(() => void (root.querySelector("h1") && drawn()));
+watch.observe(root, { childList: true, subtree: true });
+
 const router = createAppRouter();
 translateRoutes(router);
+router.subscribe("onRendered", drawn);
 void loadPageChunks(router, window.location.pathname);
 
 void load(resolve(storedChoice())).then((initial) => {

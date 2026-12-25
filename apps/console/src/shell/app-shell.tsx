@@ -4,12 +4,13 @@ import { AppFrame, Sidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
 import { SsoErrorHost } from "~/auth/sso-error-host";
 import { t } from "~/i18n";
-import { AppSidebar, PlaceLead } from "./app-sidebar";
+import { AppSidebar } from "./app-sidebar";
 import { CommandPaletteHost } from "./palette";
 import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
 import "./early-keys";
 import { ViewAsHost } from "./view-as-host";
+import { later } from "./use-phone";
 import { WhatsNewHost } from "./whats-new-host";
 import { loadSettingsSidebar, loadedSettingsSidebar } from "./settings-sidebar-load";
 
@@ -28,14 +29,14 @@ function SettingsSidebarSlot() {
 export function AppShell() {
   const settings = useLocation({ select: (l) => l.pathname.startsWith("/settings") });
   useEffect(() => {
-    const timer = setTimeout(() => void loadSettingsSidebar(), 1500);
+    const timer = setTimeout(() => void loadSettingsSidebar(), later());
     return () => clearTimeout(timer);
   }, []);
   return (
     <TooltipProvider>
       <CreateActionProvider>
         <Sidebar.Provider storageKey="kaeso:sidebar">
-          <AppFrame sidebar={settings ? <SettingsSidebarSlot /> : <AppSidebar />} wordmark={false} phoneLead={<PlaceLead settings={settings} />}>
+          <AppFrame sidebar={settings ? <SettingsSidebarSlot /> : <AppSidebar />} wordmark={false}>
             <ViewAsHost />
             <Outlet />
           </AppFrame>

@@ -26,7 +26,7 @@ import {
   type ListGroup,
   type ListItemData,
 } from "@logicplanes/kaeso-ui";
-import { dateFormatter, formatDate } from "@logicplanes/kaeso-ui/format";
+import { dateFormatter, formatDate, formatDateRange } from "@logicplanes/kaeso-ui/format";
 import { modelLabel } from "~/format/agent";
 import { isApiError } from "~/api/errors";
 import type { ActorView, AuditEventView } from "~/api/generated/types";
@@ -41,6 +41,7 @@ import { showExportProgress, startExport } from "~/shell/export-job";
 import { patchSearch, type SearchPatch } from "~/search";
 import { dayKey, inZone, yearOf } from "~/format/zone";
 import { cellWidth } from "~/format/text-width";
+import { PhoneFilters, type PhoneFilter } from "~/kaeso/phone-filters";
 import { usePhone } from "~/shell/use-phone";
 import { NameOnItsWay } from "./by-id";
 import { phoneLines } from "./two-lines";
@@ -225,69 +226,111 @@ export function AuditLog({
     <Empty title={t("kaeso.audit.empty", "No events yet")} description={t("kaeso.audit.emptyHint", "Every change is recorded here.")} />
   );
 
+  const targetField = !about && (
+    <div className={FILTER_FIELD}>
+      <Input
+        type="search"
+        aria-label={t("kaeso.audit.targetId", "Target id")}
+        size="sm"
+        placeholder={t("kaeso.audit.targetId", "Target id")}
+        value={target}
+        onChange={(e) => setTarget(e.target.value)}
+        onClear={() => {
+          setTarget("");
+          set({ target: undefined, event: undefined });
+        }}
+        onKeyDown={(e) => e.key === "Enter" && set({ target: target.trim() || undefined, event: undefined })}
+        onBlur={() => target.trim() !== (filters.target ?? "") && set({ target: target.trim() || undefined, event: undefined })}
+      />
+    </div>
+  );
+  const without = (patch: SearchPatch<AuditSearch>) => () => set({ ...patch, event: undefined });
+  const { actor, action, from, to } = filters;
+  const filtersSet: PhoneFilter[] = [
+    ...(actor
+      ? [
+          {
+            id: "actor",
+            label: t("kaeso.audit.actor", "Actor"),
+            value: actors.find((a) => a.id === actor)?.name ?? partyText(partyLabel({ kind: "user", id: actor })),
+            onRemove: without({ actor: undefined }),
+          },
+        ]
+      : []),
+    ...(action && !about
+      ? [{ id: "action", label: t("kaeso.audit.action", "Action"), value: auditActionLabel(action), onRemove: without({ action: undefined }) }]
+      : []),
+    ...(filters.by_agents ? [{ id: "agents", label: t("kaeso.audit.byAgents", "Agents"), onRemove: without({ by_agents: undefined }) }] : []),
+    ...(from && to
+      ? [
+          {
+            id: "days",
+            label: t("kaeso.audit.days", "Days"),
+            value: formatDateRange(pickerDate(from), pickerDate(to)),
+            onRemove: without({ from: undefined, to: undefined }),
+          },
+        ]
+      : []),
+  ];
+  const others = (
+    <>
+      <div className={phone ? "min-w-0" : FILTER_FIELD}>
+        <Combobox
+          aria-label={t("kaeso.audit.actor", "Actor")}
+          size="sm"
+          placeholder={t("kaeso.audit.anyActor", "Any actor")}
+          options={actors.map((a) => ({
+            value: a.id,
+            label: a.name,
+            description: a.email ?? undefined,
+            leading: <Avatar name={a.name} src={a.avatar_url ?? undefined} size={20} decorative />,
+          }))}
+          value={filters.actor ?? null}
+          onInputValueChange={onActorSearch}
+          searchDelay={250}
+          loading={actorsLoading}
+          onValueChange={(v: string | null) => set({ actor: v ?? undefined, event: undefined })}
+        />
+      </div>
+      {!about && (
+        <div className={phone ? "min-w-0" : FILTER_FIELD}>
+          <Combobox
+            aria-label={t("kaeso.audit.action", "Action")}
+            size="sm"
+            placeholder={t("kaeso.audit.anyAction", "Any action")}
+            options={auditActionOptions()}
+            value={filters.action ?? null}
+            onValueChange={(v: string | null) => set({ action: v ?? undefined, event: undefined })}
+          />
+        </div>
+      )}
+      {!phone && targetField}
+      <Button variant="selector" size="sm" pressed={!!filters.by_agents} onPressedChange={(on) => set({ by_agents: on || undefined, event: undefined })}>
+        {t("kaeso.audit.byAgents", "Agents")}
+      </Button>
+      <DateRangePicker
+        size="sm"
+        {...(phone ? { className: "*:flex-1" } : {})}
+        aria-label={t("kaeso.audit.days", "Days")}
+        placeholder={t("kaeso.audit.anyDay", "Any day")}
+        value={filters.from && filters.to ? { from: pickerDate(filters.from), to: pickerDate(filters.to) } : null}
+        onValueChange={(r) => set({ from: r?.from ? pickedDay(r.from) : undefined, to: r?.to ? pickedDay(r.to) : undefined, event: undefined })}
+        presets={DAY_PRESETS}
+        disabledDays={(d) => afterToday(d)}
+      />
+    </>
+  );
   return (
     <>
       <FilterRow filtersLabel={t("kaeso.audit.filters", "Filter the audit log")}>
-        <div className={FILTER_FIELD}>
-          <Combobox
-            aria-label={t("kaeso.audit.actor", "Actor")}
-            size="sm"
-            placeholder={t("kaeso.audit.anyActor", "Any actor")}
-            options={actors.map((a) => ({
-              value: a.id,
-              label: a.name,
-              description: a.email ?? undefined,
-              leading: <Avatar name={a.name} src={a.avatar_url ?? undefined} size={20} decorative />,
-            }))}
-            value={filters.actor ?? null}
-            onInputValueChange={onActorSearch}
-            searchDelay={250}
-            loading={actorsLoading}
-            onValueChange={(v: string | null) => set({ actor: v ?? undefined, event: undefined })}
-          />
-        </div>
-        {!about && (
-          <div className={FILTER_FIELD}>
-            <Combobox
-              aria-label={t("kaeso.audit.action", "Action")}
-              size="sm"
-              placeholder={t("kaeso.audit.anyAction", "Any action")}
-              options={auditActionOptions()}
-              value={filters.action ?? null}
-              onValueChange={(v: string | null) => set({ action: v ?? undefined, event: undefined })}
-            />
-          </div>
+        {phone ? (
+          <>
+            {targetField}
+            <PhoneFilters set={filtersSet}>{others}</PhoneFilters>
+          </>
+        ) : (
+          others
         )}
-        {!about && (
-          <div className={FILTER_FIELD}>
-            <Input
-              type="search"
-              aria-label={t("kaeso.audit.targetId", "Target id")}
-              size="sm"
-              placeholder={t("kaeso.audit.targetId", "Target id")}
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              onClear={() => {
-                setTarget("");
-                set({ target: undefined, event: undefined });
-              }}
-              onKeyDown={(e) => e.key === "Enter" && set({ target: target.trim() || undefined, event: undefined })}
-              onBlur={() => target.trim() !== (filters.target ?? "") && set({ target: target.trim() || undefined, event: undefined })}
-            />
-          </div>
-        )}
-        <Button variant="selector" size="sm" pressed={!!filters.by_agents} onPressedChange={(on) => set({ by_agents: on || undefined, event: undefined })}>
-          {t("kaeso.audit.byAgents", "Agents")}
-        </Button>
-        <DateRangePicker
-          size="sm"
-          aria-label={t("kaeso.audit.days", "Days")}
-          placeholder={t("kaeso.audit.anyDay", "Any day")}
-          value={filters.from && filters.to ? { from: pickerDate(filters.from), to: pickerDate(filters.to) } : null}
-          onValueChange={(r) => set({ from: r?.from ? pickedDay(r.from) : undefined, to: r?.to ? pickedDay(r.to) : undefined, event: undefined })}
-          presets={DAY_PRESETS}
-          disabledDays={(d) => afterToday(d)}
-        />
       </FilterRow>
       {phone && !failed ? (
         <>

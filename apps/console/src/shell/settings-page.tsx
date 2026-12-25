@@ -1,23 +1,28 @@
 import type { ReactNode } from "react";
 import { AppFrame, SettingsGroup, SettingsRow, Section, Skeleton } from "@logicplanes/kaeso-ui";
 import { usePageTitle } from "./title";
+import { useBar } from "./use-phone";
 
 export function SettingsPage({
   title,
   context,
   description,
+  plain = false,
   actions,
   children,
 }: {
   title: string;
   context?: string | undefined;
   description?: ReactNode;
+  /** The name says it all, so a small window leaves the description out. */
+  plain?: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   usePageTitle(title, context);
+  const bar = useBar();
   return (
-    <AppFrame.Settings title={title} {...(description ? { description } : {})} {...(actions ? { actions } : {})}>
+    <AppFrame.Settings title={title} place={context} {...(description && !(plain && bar) ? { description } : {})} {...(actions ? { actions } : {})}>
       {children}
     </AppFrame.Settings>
   );

@@ -139,7 +139,7 @@ export const DashboardCell = forwardRef<
             ) : (
               <Heading className="min-w-0 py-2 text-body font-medium wrap-break-word text-fg">{title}</Heading>
             ))}
-          {actions && <div className="flex h-24 shrink-0 items-center gap-4">{actions}</div>}
+          {actions && <div className="flex h-24 shrink-0 items-center gap-4 max-sm:phone-ends-flush">{actions}</div>}
         </header>
       )}
       <div className={cn("flex min-w-0 flex-1 flex-col", (title || actions) && "mt-6")}>

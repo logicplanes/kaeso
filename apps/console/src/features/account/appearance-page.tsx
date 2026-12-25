@@ -38,6 +38,7 @@ export function AppearancePage() {
     <SettingsPage
       title={t("account.appearance", "Appearance")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.appearanceHint", "The console's theme in this browser, and its language.")}
     >
       <Section spacing="settings">

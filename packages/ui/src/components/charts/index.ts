@@ -2,6 +2,7 @@ export {
   KAESO_CHARTS_DEFAULT_VARIANTS,
   KAESO_CHARTS_VARIANTS,
   TOKEN_KIND_ORDER,
+  Swatch,
   VIZ,
   axisLabelIndexes,
   seriesColors,
