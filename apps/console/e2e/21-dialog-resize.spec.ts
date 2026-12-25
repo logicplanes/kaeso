@@ -114,6 +114,8 @@ const FLOAT = 8;
 const onPhone = (page: Page) => page.evaluate<boolean>(`matchMedia("(pointer: coarse) and (max-width: 639px)").matches`);
 
 async function atTheFoot(dialog: Locator) {
+  // It has come up from below only then.
+  await still(dialog.page());
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
   expect(Math.abs(g.bottom - FLOAT)).toBeLessThanOrEqual(1);

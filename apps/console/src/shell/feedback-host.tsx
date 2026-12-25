@@ -1,8 +1,7 @@
 import { lazy, useEffect, useState } from "react";
-import { withLateTexts } from "~/shell/late-texts";
 import { Late } from "~/shell/late";
 
-const FeedbackDialog = lazy(() => withLateTexts(import("./feedback-dialog")));
+const FeedbackDialog = lazy(() => import("./late-windows").then((late) => late.feedbackDialog()));
 
 let show: (() => void) | null = null;
 let asked = false;

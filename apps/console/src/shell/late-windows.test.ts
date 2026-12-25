@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { apply, load, t } from "~/i18n";
-import { withLateTexts } from "./late-texts";
+import { withLateTexts } from "./late-windows";
 
 const german = vi.hoisted(() => ({ reachable: true, asked: 0 }));
 
