@@ -2461,7 +2461,11 @@
   max-width: calc(100vw - 32px);
 }
 @utility sheet-limits-x {
-  max-width: calc(100vw - 16px);
+  max-width: calc(100vw - var(--k-sheet-start, 8px) - 8px);
+}
+/* Beside a rail a sheet takes the page's whole width at most. */
+@utility sheet-beside-rail {
+  --k-sheet-start: var(--k-rail-width);
 }
 @utility sheet-inspector {
   max-width: max(400px, 50vw);

@@ -10,6 +10,8 @@ import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
 import { useUiText } from "../../i18n/context.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
+import { usePhone } from "../../hooks/use-phone.js";
+import { useSidebar } from "../sidebar/sidebar-state.js";
 import { useScrolledUnder } from "../../hooks/use-scrolled-under.js";
 
 export const KAESO_SHEET_VARIANTS = {
@@ -112,6 +114,8 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
     side !== "bottom" && KAESO_SHEET_VARIANTS.size[size].classes,
   );
   const focus = useRestoreFocus(open, () => modal);
+  const { railed } = useSidebar();
+  const phone = usePhone();
   const container = usePortalContainer();
   const settled = useScopedDialog(inline ? false : open);
   if (inline)
@@ -138,7 +142,13 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
           data-phone-layer=""
           initialFocus={focus.initialFocus}
           finalFocus={focus.finalFocus}
-          className={cn("fixed z-40 sheet-motion", box, KAESO_SHEET_VARIANTS.side[side].classes, !modal && side !== "bottom" && "sheet-inspector")}
+          className={cn(
+            "fixed z-40 sheet-motion",
+            railed && !phone && "sheet-beside-rail",
+            box,
+            KAESO_SHEET_VARIANTS.side[side].classes,
+            !modal && side !== "bottom" && "sheet-inspector",
+          )}
         >
           <InsetContent inset={false}>
             <OverNonModalSheet value={!modal}>

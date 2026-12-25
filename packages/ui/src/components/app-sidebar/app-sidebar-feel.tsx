@@ -14,6 +14,8 @@ const LEAVE = 160;
 const SNAP = SIDEBAR_MIN - 72;
 // A menu or list opened from the sidebar stands elsewhere in the page; while one is open, its panel stays.
 const OPENED = "[aria-haspopup][aria-expanded=true]";
+// A dialog over the page and this panel: a key or a press is for the topmost of them alone.
+const COVERED = "[data-backdrop]";
 
 /** Moves the panel and the page from the widths the panel had to the ones it has. */
 export function slide(column: HTMLElement, panel: HTMLElement, from: number, to: number, hidden: boolean, width: number) {
@@ -34,6 +36,7 @@ export interface FeelProps {
 export function Feel({ nav, panel, area, hidden, follow }: FeelProps) {
   const { peeking } = useSidebar();
   usePeek(nav, area, hidden);
+  usePageLeft(nav);
   useArrival(panel, hidden && peeking);
   return hidden ? null : <Edge follow={follow} />;
 }
@@ -102,7 +105,7 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
       e.stopPropagation();
     };
     const onPress = (e: globalThis.PointerEvent) => {
-      if (root.contains(e.target as Element) || root.querySelector(OPENED)) return;
+      if (root.contains(e.target as Element) || root.querySelector(OPENED) || doc.querySelector(COVERED)) return;
       // A finger that puts the panel away means only that, not what lies under it; a drag that follows brings no click.
       if (open.current && hidden && e.pointerType === "touch") {
         doc.addEventListener("click", swallow, { capture: true, once: true });
@@ -120,7 +123,7 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
       leaving = setTimeout(() => setPeeking(false));
     };
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape" || !open.current || root.querySelector(OPENED)) return;
+      if (e.key !== "Escape" || !open.current || root.querySelector(OPENED) || doc.querySelector(COVERED)) return;
       // Asked for from the page, it gives the focus back there.
       if (stays.current) return setCollapsed(true);
       toRail();
@@ -144,6 +147,18 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
       doc.removeEventListener("keydown", onKey, true);
     };
   }, [nav, hidden, held, peek, setPeeking, setCollapsed]);
+}
+
+/** A panel someone opened over the page goes with the page, also when the next one is chosen elsewhere, as in the palette. */
+function usePageLeft(nav: RefObject<HTMLElement | null>) {
+  const { held, setPeeking } = useSidebar();
+  const page = useRef<string | null>(null);
+  useEffect(() => {
+    const now = nav.current?.querySelector("[data-sidebar-panel] [aria-current=page]")?.getAttribute("href");
+    if (!now) return;
+    if (held && page.current && page.current !== now) setPeeking(false);
+    page.current = now;
+  });
 }
 
 function useArrival(panel: RefObject<HTMLElement | null>, over: boolean) {

@@ -306,12 +306,48 @@ test("every window with a mouse has the sidebar's rail, and the panel comes over
   await expect(panel).toHaveAttribute("data-panel-over");
   await page.keyboard.press("Escape");
   await expect(button).toBeFocused();
+  // One press, one layer: the palette over the panel goes first.
+  await button.click();
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog");
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await page.keyboard.press("Escape");
+  await expect(panel).not.toHaveAttribute("data-panel-over");
   await button.click();
   await panel.getByRole("link", { name: "Providers" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Providers" })).toBeVisible();
   await expect(panel).not.toHaveAttribute("data-panel-over");
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(panel).not.toHaveAttribute("data-panel-hidden");
+});
+
+test("in a small window with a mouse, a dialog stands in the middle and a sheet comes from the right and leaves the rail free", async ({ page }) => {
+  await signInAsOwner(page);
+  const project = `/orgs/${orgOf(page)}/projects/${await projectWithRequests(page, orgOf(page))}`;
+  for (const width of [900, 700, 600, 480]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${project}/keys?create=true`);
+    const dialog = page.getByRole("dialog", { name: "Create key" });
+    await expect(dialog).toBeVisible();
+    await settled(page);
+    const box = await boxOf(dialog);
+    expect(Math.abs(box.x + box.width / 2 - width / 2), `the dialog at ${width}px is centred`).toBeLessThanOrEqual(1);
+    expect(box.x, `the dialog at ${width}px has a margin`).toBeGreaterThanOrEqual(8);
+    expect(box.y + box.height, `the dialog at ${width}px isn't at the foot`).toBeLessThan(780);
+    await expect(dialog.locator("[data-layer-handle]:visible")).toHaveCount(0);
+
+    await page.goto(`${project}/logs`);
+    await page.locator("main [role=grid] [role=row]").last().click();
+    const sheet = page.locator("[data-side=right][role=dialog]");
+    await expect(sheet).toBeVisible();
+    await settled(page);
+    const [at, rail] = [await boxOf(sheet), await boxOf(page.locator("[data-sidebar-rail]"))];
+    expect(at.x, `the sheet at ${width}px starts beside the rail`).toBeGreaterThanOrEqual(rail.x + rail.width);
+    expect(at.x + at.width).toBe(width - 8);
+  }
 });
 
 test("on a tablet held upright, the first press on an area shows its pages, the next one opens it, and one beside them only closes them", async ({ page }) => {

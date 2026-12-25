@@ -159,7 +159,7 @@ export function SidebarState({
       if (e.key !== "[" || e.defaultPrevented || e.repeat || e.metaKey || (e.ctrlKey && !e.altKey)) return;
       const t = e.target;
       if (t instanceof HTMLElement && (t.isContentEditable || t.closest(TYPING))) return;
-      if (document.querySelector('[aria-modal="true"]') || (railed ? isPhone() : !window.matchMedia("(min-width: 1024px)").matches)) return;
+      if (document.querySelector('[aria-modal="true"], [data-backdrop]') || (railed ? isPhone() : !window.matchMedia("(min-width: 1024px)").matches)) return;
       setCollapsed(overlaid ? held : !collapsed, { animate: false });
     };
     window.addEventListener("keydown", onKey);

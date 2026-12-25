@@ -21,7 +21,7 @@ await import("./app-sidebar-feel.js");
 
 const STORED = "kaeso:console:collapsed";
 
-function Console({ onPress }: { onPress?: () => void }) {
+function Console({ onPress, page = "#overview" }: { onPress?: () => void; page?: string }) {
   return (
     <AppSidebar.Provider storageKey="console" hideBelow={1080}>
       <AppFrame
@@ -40,8 +40,11 @@ function Console({ onPress }: { onPress?: () => void }) {
                 <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{area === "home" ? "Northwind Labs" : "Its settings"}</AppSidebar.Title>
                 <AppSidebar.Content>
                   <AppSidebar.Section>
-                    <AppSidebar.Item href="#overview" active>
+                    <AppSidebar.Item href="#overview" active={page === "#overview"}>
                       Overview
+                    </AppSidebar.Item>
+                    <AppSidebar.Item href="#keys" active={page === "#keys"}>
+                      Keys
                     </AppSidebar.Item>
                   </AppSidebar.Section>
                 </AppSidebar.Content>
@@ -173,6 +176,33 @@ describe("the panel of a small window", () => {
 
     fireEvent.keyDown(window, { key: "[" });
     fireEvent.click(within(screen.getByRole("navigation", { name: "Console" })).getByRole("link", { name: "Overview" }), { detail: 1 });
+    await waitFor(() => expect(panel()).toBe("hidden"));
+  });
+
+  it("leaves a key and a press to a dialog that lies over it, one layer at a time", async () => {
+    await open({ width: 700 });
+    fireEvent.keyDown(window, { key: "[" });
+    const ground = document.createElement("div");
+    ground.setAttribute("data-backdrop", "");
+    document.body.append(ground);
+    fireEvent.keyDown(ground, { key: "Escape" });
+    fireEvent.pointerDown(ground, { pointerType: "mouse" });
+    fireEvent.keyDown(ground, { key: "[" });
+    expect(panel()).toBe("over");
+    ground.remove();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(panel()).toBe("hidden");
+  });
+
+  it("goes with the page when the next one is chosen elsewhere, as in the palette", async () => {
+    screenOf({ width: 700 });
+    const { rerender } = render(<Console page="#overview" />);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    await act(() => lazyModulesSettled());
+    fireEvent.keyDown(window, { key: "[" });
+    rerender(<Console page="#overview" />);
+    expect(panel()).toBe("over");
+    rerender(<Console page="#keys" />);
     await waitFor(() => expect(panel()).toBe("hidden"));
   });
 

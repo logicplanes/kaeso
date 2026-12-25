@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { Sheet } from "./sheet.js";
 import { AlertDialog, Dialog } from "../dialog/dialog.js";
+import { AppSidebar } from "../app-sidebar/app-sidebar.js";
 import { Button } from "../button/button.js";
+import { phone, screenOf } from "../../../test/phone.js";
 
 function MembersPage() {
   const [member, setMember] = useState<string | null>(null);
@@ -218,6 +222,33 @@ describe("Sheet", () => {
     );
     const sheet = await screen.findByRole("dialog", { name: "Request" });
     expect(sheet).toHaveClass("top-8", "right-8", "bottom-8", "foot:phone-whole");
+  });
+});
+
+describe("Sheet beside an app's rail", () => {
+  const open = () =>
+    render(
+      <AppSidebar.Provider>
+        <Sheet open modal={false} title="Request" onOpenChange={() => {}}>
+          <p>Overview</p>
+        </Sheet>
+      </AppSidebar.Provider>,
+    );
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([1440, 700, 480])("leaves the rail free in a window of %dpx", async (width) => {
+    screenOf({ width });
+    open();
+    expect(await screen.findByRole("dialog", { name: "Request" })).toHaveClass("sheet-beside-rail", "sheet-limits-x");
+    const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
+    expect(css).toMatch(/@utility sheet-beside-rail \{\s+--k-sheet-start: var\(--k-rail-width\);/);
+    expect(css).toMatch(/@utility sheet-limits-x \{\s+max-width: calc\(100vw - var\(--k-sheet-start, 8px\) - 8px\);/);
+  });
+
+  it("has a phone's screen to itself, which has no rail", async () => {
+    phone();
+    open();
+    expect(await screen.findByRole("dialog", { name: "Request" })).not.toHaveClass("sheet-beside-rail");
   });
 });
 
