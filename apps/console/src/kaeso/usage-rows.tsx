@@ -285,8 +285,8 @@ export function UsageTable({
             t("kaeso.usage.rows", "{count, plural, one {# row} other {# rows}}", { count: rows.length })
           )}
         </Text>
-        {/* Its words end where the table's numbers do. */}
-        <span className="-mx-12">
+        {/* Its words end where the table's numbers do: a phone's table has no inset. */}
+        <span className={phone ? "-mx-12" : undefined}>
           <Tooltip content={t("kaeso.usage.csvAll", "Every row with every column, also those without room here")}>
             <Button size="sm" variant="ghost" leadingIcon={icons.download} disabled={p.loading || rows.length === 0} onClick={() => void download()}>
               {t("project.overview.downloadCsv", "Download CSV")}
