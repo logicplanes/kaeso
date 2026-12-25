@@ -152,6 +152,21 @@ describe("platform keys", () => {
     expect(requests("POST", "orgs/:org/platform-keys/opk_terraform/enable")).toHaveLength(1);
   });
 
+  it("undoes enabling a key from the toast", async () => {
+    signedIn();
+    on("GET", "orgs/:org/platform-keys", paged([platformKey({ state: "disabled" })]));
+    on("POST", "orgs/:org/platform-keys/:key/enable", platformKey());
+    on("POST", "orgs/:org/platform-keys/:key/disable", platformKey({ state: "disabled" }));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("tab", { name: "All" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for Terraform" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Enable" }));
+    await notifications().findByText("Terraform enabled");
+    await user.click(notifications().getByRole("button", { name: "Undo" }));
+    expect(await notifications().findByText("Terraform disabled")).toBeInTheDocument();
+    expect(requests("POST", "orgs/:org/platform-keys/opk_terraform/disable")).toHaveLength(1);
+  });
+
   it("offers only archiving for an expired key", async () => {
     signedIn();
     on("GET", "orgs/:org/platform-keys", paged([platformKey({ state: "expired", expires_at: fromNow(-DAY) })]));

@@ -59,11 +59,16 @@ describe("instance users list", () => {
   it("on a phone, says someone in two lines, and only a state that isn't as usual", async () => {
     asPhone();
     signedIn();
-    users([{ ...ADA, avatar_url: "/avatars/ada.webp", last_signed_in_at: null }, { ...GRACE, email: null } as unknown as InstanceUserView, LINUS]);
+    users([
+      { ...ADA, avatar_url: "/avatars/ada.webp", last_signed_in_at: null },
+      { ...GRACE, email: null, last_signed_in_at: new Date(Date.now() - 3 * 3_600_000).toISOString() } as unknown as InstanceUserView,
+      LINUS,
+    ]);
     await renderApp(PATH);
     const row = async (name: RegExp) => await screen.findByRole("row", { name });
     expect(await row(/Ada Okafor/)).toHaveTextContent(/owner@example\.com.*Admin.*Never/);
     expect(await row(/Grace Hopper/)).not.toHaveTextContent("Active");
+    expect(await row(/Grace Hopper/)).toHaveTextContent(/3 .*ago/);
     expect(await row(/Linus Park/)).toHaveTextContent("Deactivated");
   });
 

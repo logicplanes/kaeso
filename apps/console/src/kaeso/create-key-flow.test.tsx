@@ -484,7 +484,9 @@ describe("CreateKeyDialog", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
     await narrow(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    expect(within(dialog).getByRole("combobox", { name: "What it limits" })).toHaveFocus();
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    expect(within(dialog).getAllByRole("combobox", { name: "What it limits" })[1]).toHaveFocus();
     const [first, second] = within(dialog).getAllByRole("spinbutton", { name: "Amount" }) as [HTMLElement, HTMLElement];
     await user.type(first, "5");
     await user.type(second, "7");

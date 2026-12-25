@@ -364,7 +364,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                       onClick={() => {
                         flushSync(() => setLimits([...keptLimits, newLimit()]));
                         lastLimit.current?.scrollIntoView({ block: "start" });
-                        (lastLimit.current?.querySelector<HTMLElement>("[role=combobox]") ?? lastLimit.current?.querySelector<HTMLElement>("button"))?.focus({
+                        lastLimit.current?.querySelector<HTMLElement>("[role=combobox]")?.focus({
                           preventScroll: true,
                         });
                       }}

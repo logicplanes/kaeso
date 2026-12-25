@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ALL_ORG_RIGHTS, ORG, USER, signedIn, withRights } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ORG, USER, signedIn, withRights, without } from "~/test/fixtures";
 import { hoverReason } from "~/test/fixtures/org";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
@@ -249,6 +249,19 @@ describe("sharing from other pages", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create link" }));
     await within(dialog).findByText(URL);
     expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "budget", project: "proj_checkout", days: 1, expires_in_days: 30 });
+  });
+
+  it("offers no costs to someone who can't see them, and shares none", async () => {
+    signedIn({ projectRights: without("costs.view") });
+    projectData();
+    on("GET", "orgs/:org/projects/:project/limits", { data: [], has_more: false, next_cursor: null });
+    policy("members", 90);
+    const { user, dialog } = await shareFrom(projectPath("limits"));
+    expect(within(dialog).getByRole("checkbox", { name: "Key names" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("checkbox", { name: "Costs" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Create link" }));
+    await within(dialog).findByText(URL);
+    expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "budget", show_costs: false });
   });
 
   it("names the project in the title also when the organization's list of projects can't be read", async () => {

@@ -219,6 +219,21 @@ describe("KeySheet", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
+  it("says before archiving a key whether something still uses it", async () => {
+    signedIn();
+    const used = apiKey({ last_used_at: new Date(Date.now() - 2 * 3_600_000).toISOString() });
+    projectData({ keys: [used] });
+    keyApi(used);
+    const { user } = await renderApp(projectPath("keys?key=key_web"));
+
+    await sheet();
+    await user.click(await screen.findByRole("button", { name: "Key actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
+    expect(confirm).toHaveTextContent(/checkout-web was used 2 .*ago; apps that use it stop working at once\. This can't be undone; its history stays\./);
+    expect(confirm).not.toHaveTextContent("never used");
+  });
+
   it("renames a key, through the person's own endpoint for their own key", async () => {
     signedIn();
     projectData({ keys: [apiKey()] });

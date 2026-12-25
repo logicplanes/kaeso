@@ -461,6 +461,16 @@ describe("security requirements", () => {
     expect(requests("PUT", "orgs/:org/security/require-2fa").map((r) => r.body)).toEqual([{ enabled: true }]);
   });
 
+  it("says that requiring two-factor closes the organization to the admin alone when nobody else is without it", async () => {
+    signedIn();
+    serveSecurity(security());
+    without2fa([{ id: USER, name: "Ada Okafor", email: "owner@example.com" }]);
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("switch", { name: "Require two-factor authentication" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Require two-factor authentication?" });
+    expect(await within(confirm).findByText("Only you don't use it yet: the organization closes to you until you set it up.")).toBeInTheDocument();
+  });
+
   it("closes the two-factor confirmation when it's dismissed or refused", async () => {
     signedIn();
     serveSecurity(security());

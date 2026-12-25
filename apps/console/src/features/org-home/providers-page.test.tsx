@@ -580,7 +580,17 @@ describe("organization providers", () => {
     const dialog = await screen.findByRole("dialog", { name: "Edit provider key" });
     await user.hover(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Change the name, the account or the gateway first")).toBeInTheDocument();
-    await user.clear(within(dialog).getByRole("textbox", { name: "Gateway (optional)" }));
+    const gateway = within(dialog).getByRole("textbox", { name: "Gateway (optional)" });
+    await user.clear(gateway);
+    await user.type(gateway, "prod eu");
+    await user.hover(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("A gateway ID has only letters, digits, hyphens and underscores")).toBeInTheDocument();
+    await user.clear(gateway);
+    const account = within(dialog).getByRole("textbox", { name: "Account ID" });
+    await user.type(account, "0");
+    await user.hover(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Give the 32-character account ID")).toBeInTheDocument();
+    await user.type(account, "{Backspace}");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("Cloudflare now calls 0123456789abcdef0123456789abcdef via default")).toBeInTheDocument();
     expect(requests("PATCH", "orgs/:org/credentials/:credential").map((r) => [r.params.credential, r.body])).toEqual([
