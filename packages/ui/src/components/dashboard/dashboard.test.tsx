@@ -101,10 +101,10 @@ describe("MetricTabs, with their figures", () => {
   });
   it("gives the last of an odd number a phone's row to itself, and leaves an even number two by two", () => {
     const { unmount } = show();
-    expect(screen.getAllByRole("tab").map((tab) => tab.classList.contains("@max-[640px]:col-span-2"))).toEqual([false, false, true]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.classList.contains("@max-figures:col-span-2"))).toEqual([false, false, true]);
     unmount();
     show({ items: tabs.slice(0, 2) });
-    expect(screen.getAllByRole("tab").some((tab) => tab.classList.contains("@max-[640px]:col-span-2"))).toBe(false);
+    expect(screen.getAllByRole("tab").some((tab) => tab.classList.contains("@max-figures:col-span-2"))).toBe(false);
   });
 });
 

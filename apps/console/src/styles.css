@@ -46,7 +46,10 @@
     }
   }
   #boot .boot-figures {
-    @apply grid grid-cols-2 gap-x-8 gap-y-16 px-12 pt-12 min-[748px]:grid-cols-4;
+    @apply grid grid-cols-2 gap-x-8 gap-y-16 px-12 pt-12;
+    @media (width >= 748px) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
     & > span {
       @apply h-40 w-96 bg-fill-1;
     }

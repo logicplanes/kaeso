@@ -121,7 +121,7 @@ export function SidebarState({
   const tight = useNarrow(DOCKS_FROM);
   const overlaid = tight && railed;
   const collapsed = overlaid || (chosen ?? narrow);
-  const [peeked, setPeeked] = useState<{ area: string | undefined; held?: boolean } | null>(null);
+  const [peeked, setPeeked] = useState<{ area: string | undefined; held?: boolean | undefined } | null>(null);
   // Beside the page again, or hidden there as the person left it.
   if (!overlaid && peeked?.held) setPeeked(null);
   const held = !!peeked?.held;
