@@ -22,6 +22,8 @@ use crate::wire::Ext;
 /// its finish reason and its final usage, which the events carry.
 pub(crate) const CHUNK: &str = "chunk";
 const SAME_PART: &str = "same_part";
+const EMPTY_TEXT: &str = "empty_text";
+const SO_FAR: &str = "so_far";
 
 // The Python google-genai SDK reads non-`data: ` lines as JSON error bodies, so an SSE comment
 // breaks it. The Go (`google.golang.org/genai`, `scan` + `iterateResponseStream`) and JS
@@ -50,6 +52,7 @@ pub(crate) struct Decoder {
     seed: String,
     generated: usize,
     audio_media: String,
+    usage_so_far: Option<Raw>,
 }
 
 // A part that is only audio bytes, as Gemini's speech models stream them (a chunk of 16-bit PCM
@@ -72,6 +75,24 @@ fn audio_only(raw: &Raw) -> Option<(String, String)> {
     }
 }
 
+// Gemini Enterprise Agent Platform counts tokens on a stream's last chunk only: the
+// `usageMetadata` of the others holds `trafficType`, or the cached tokens beside it, and a
+// request must not be logged with that as its count.
+fn counts_output(usage: &Raw) -> bool {
+    ["\"candidatesTokenCount\"", "\"thoughtsTokenCount\""]
+        .iter()
+        .any(|count| usage.get().contains(count))
+}
+
+fn is_empty_text(parts: &Value) -> bool {
+    match parts.as_array().map(Vec::as_slice) {
+        Some([Value::Object(part)]) => {
+            part.len() == 1 && part.get("text").and_then(Value::as_str) == Some("")
+        }
+        _ => false,
+    }
+}
+
 impl Decoder {
     pub(crate) fn new(ctx: &EgressCtx) -> Self {
         Decoder {
@@ -87,6 +108,7 @@ impl Decoder {
             seed: String::new(),
             generated: 0,
             audio_media: String::new(),
+            usage_so_far: None,
         }
     }
 
@@ -98,6 +120,27 @@ impl Decoder {
         if let Some((index, _)) = self.open.take() {
             out.push(StreamEvent::BlockStop(BlockStop::new(index)));
         }
+    }
+
+    // Google AI Studio counts the reply's tokens so far on every chunk, and a reply that breaks
+    // off keeps the newest count for the request log.
+    fn report_usage_so_far(&mut self, out: &mut Vec<StreamEvent>) {
+        let Some(raw) = self.usage_so_far.take() else {
+            return;
+        };
+        if let Ok(usage) = super::response::decode_usage(&raw, &self.origin)
+            && usage.output_tokens > 0
+        {
+            let mut d = ResponseDelta::new(None, Some(usage));
+            d.extras = self.extras().with_form(SO_FAR, true.into());
+            out.push(StreamEvent::ResponseDelta(d));
+        }
+    }
+
+    fn fail(&mut self, err: KppError, out: &mut Vec<StreamEvent>) {
+        self.report_usage_so_far(out);
+        out.push(StreamEvent::Error(err.with_origin(self.origin.clone())));
+        self.failed = true;
     }
 
     fn start(&mut self, header: BlockHeader, extras: Extras, out: &mut Vec<StreamEvent>) -> u32 {
@@ -162,6 +205,18 @@ impl Decoder {
             out.push(StreamEvent::BlockStop(BlockStop::new(index)));
             return Ok(());
         }
+        // Empty text that only carries a signature is the signature's block and no text of its own.
+        let only_signature = matches!(
+            blocks.as_slice(),
+            [Block::Reasoning(r), Block::Text(t)]
+                if t.text.is_empty()
+                    && t.extras.fields.is_empty()
+                    && t.extras.form.is_empty()
+                    && carried_signature(r, &self.origin).is_some()
+        );
+        if only_signature {
+            blocks.pop();
+        }
         for block in blocks {
             match block {
                 Block::Text(t) => {
@@ -180,7 +235,11 @@ impl Decoder {
                     self.close(out);
                     let mut header = ReasoningHeader::new(self.origin.clone());
                     header.opaque = r.opaque;
-                    let index = self.start(BlockHeader::Reasoning(header), self.extras(), out);
+                    let mut extras = self.extras();
+                    if only_signature {
+                        extras.form.insert(EMPTY_TEXT.into(), true.into());
+                    }
+                    let index = self.start(BlockHeader::Reasoning(header), extras, out);
                     out.push(StreamEvent::BlockStop(BlockStop::new(index)));
                 }
                 Block::Reasoning(r) => {
@@ -243,31 +302,23 @@ impl Decoder {
             let mut err = decode_error(code.unwrap_or(0), &HeaderList::new(), ev.data.as_bytes());
             err.status = code;
             self.close(out);
-            out.push(StreamEvent::Error(err));
-            self.failed = true;
+            self.fail(err, out);
             return;
         }
-        let w: Ext<ResponseW> = match Ext::from_text(&ev.data) {
+        let mut w: Ext<ResponseW> = match Ext::from_text(&ev.data) {
             Ok(w) => w,
             Err(e) => {
-                out.push(StreamEvent::Error(
-                    provider_error(crate::wire::without_position(&e))
-                        .with_origin(self.origin.clone()),
-                ));
-                self.failed = true;
+                self.fail(provider_error(crate::wire::without_position(&e)), out);
                 return;
             }
         };
         if let Some(n) = w.candidates.as_ref().map(Vec::len)
             && n > 1
         {
-            out.push(StreamEvent::Error(
-                crate::codec::several_choices(
-                    "The provider streamed several candidates for one request; Kaeso carries one.",
-                )
-                .with_origin(self.origin.clone()),
-            ));
-            self.failed = true;
+            let err = crate::codec::several_choices(
+                "The provider streamed several candidates for one request; Kaeso carries one.",
+            );
+            self.fail(err, out);
             return;
         }
         let mut env = value;
@@ -276,11 +327,17 @@ impl Decoder {
             .and_then(|c| c.get_mut(0))
             .and_then(Value::as_object_mut);
         let mut had_parts = false;
+        let mut says_nothing = false;
         let mut finish = None;
         if let Some(c) = candidate {
             finish = c.remove("finishReason");
             if let Some(content) = c.get_mut("content").and_then(Value::as_object_mut) {
-                had_parts = content.remove("parts").is_some();
+                // Gemini often ends a stream with a part of empty text. It opens no text block, so
+                // other formats get no empty message; the chunk keeps it for Gemini apps.
+                says_nothing = finish.as_ref().is_some_and(Value::is_string)
+                    && !matches!(self.open, Some((_, Open::Text)))
+                    && content.get("parts").is_some_and(is_empty_text);
+                had_parts = !says_nothing && content.remove("parts").is_some();
             }
         }
         let finish = finish.and_then(|f| f.as_str().map(str::to_owned));
@@ -310,20 +367,25 @@ impl Decoder {
             .as_ref()
             .and_then(|c| c.first())
             .and_then(|c| c.content.as_ref())
+            .filter(|_| !says_nothing)
             .map(|c| c.parts.clone())
             .unwrap_or_default();
         for raw in &parts {
             let before = out.len();
             if let Err(e) = self.part(raw, out) {
-                out.push(StreamEvent::Error(e.with_origin(self.origin.clone())));
-                self.failed = true;
+                self.fail(e, out);
                 return;
             }
             self.saw_calls |= out.iter().skip(before).any(|e| {
                 matches!(e, StreamEvent::BlockStart(s) if matches!(s.block, BlockHeader::ToolCall(_)))
             });
         }
+        if finish.is_none() && !blocked && !self.finished {
+            let counted = w.known.usage_metadata.take().filter(counts_output);
+            self.usage_so_far = counted.or(self.usage_so_far.take());
+        }
         if finish.is_some() || blocked {
+            self.usage_so_far = None;
             self.close(out);
             let mut extras = self.extras();
             let stop = match &finish {
@@ -334,8 +396,7 @@ impl Decoder {
                 Some(Ok(raw)) => match super::response::decode_usage(&raw, &self.origin) {
                     Ok(u) => Some(u),
                     Err(e) => {
-                        out.push(StreamEvent::Error(e.with_origin(self.origin.clone())));
-                        self.failed = true;
+                        self.fail(e, out);
                         return;
                     }
                 },
@@ -416,10 +477,7 @@ impl StreamDecoder for Decoder {
         let items = match self.parser.feed(bytes) {
             Ok(items) => items,
             Err(e) => {
-                out.push(StreamEvent::Error(
-                    KppError::from(e).with_origin(self.origin.clone()),
-                ));
-                self.failed = true;
+                self.fail(KppError::from(e), &mut out);
                 return out;
             }
         };
@@ -445,10 +503,7 @@ impl StreamDecoder for Decoder {
             }
             Err(e) => {
                 self.close(&mut out);
-                out.push(StreamEvent::Error(
-                    KppError::from(e).with_origin(self.origin.clone()),
-                ));
-                self.failed = true;
+                self.fail(KppError::from(e), &mut out);
                 return out;
             }
         }
@@ -456,14 +511,11 @@ impl StreamDecoder for Decoder {
             return out;
         }
         self.close(&mut out);
-        if self.started && !self.finished {
-            out.push(StreamEvent::Error(
-                KppError::provider(
-                    "The provider's stream ended before the reply had a finish reason.",
-                )
-                .with_origin(self.origin.clone()),
-            ));
-            self.failed = true;
+        if !self.finished {
+            let err = KppError::provider(
+                "The provider's stream ended before the reply had a finish reason.",
+            );
+            self.fail(err, &mut out);
             return out;
         }
         let mut stop = ResponseStop::new();
@@ -475,7 +527,10 @@ impl StreamDecoder for Decoder {
 
     fn flush(&mut self) -> Vec<StreamEvent> {
         let mut out = Vec::new();
-        self.close(&mut out);
+        if !self.failed {
+            self.close(&mut out);
+            self.report_usage_so_far(&mut out);
+        }
         self.failed = true;
         out
     }
@@ -508,6 +563,7 @@ pub(crate) struct Encoder {
     pending: Option<String>,
     kinds: HashMap<u32, Kind>,
     tools: HashMap<u32, (String, String, String, Extras)>,
+    refused: bool,
     pacer: Pacer,
     finished: bool,
     done: bool,
@@ -523,6 +579,7 @@ impl Encoder {
             pending: None,
             kinds: HashMap::new(),
             tools: HashMap::new(),
+            refused: false,
             pacer: Pacer::default(),
             finished: false,
             done: false,
@@ -661,7 +718,12 @@ impl Encoder {
                         } else if let Some(sig) = h.opaque.iter().find(|o| {
                             o.kind == OpaqueKind::GeminiThoughtSignature && o.origin.is(D)
                         }) {
-                            self.pending = Some(sig.data.clone());
+                            if s.extras.form_flag(D, EMPTY_TEXT) {
+                                let part = json!({"text": "", "thoughtSignature": sig.data});
+                                self.push(part, out)?;
+                            } else {
+                                self.pending = Some(sig.data.clone());
+                            }
                             Kind::Other
                         } else {
                             Kind::Thought
@@ -692,6 +754,7 @@ impl Encoder {
                 self.kinds.insert(s.index, kind);
             }
             StreamEvent::BlockDelta(d) => {
+                self.refused |= matches!(&d.delta, Delta::Refusal(text) if !text.is_empty());
                 let kind = self.kinds.get(&d.index).cloned().unwrap_or(Kind::Hidden);
                 match (&kind, &d.delta) {
                     (Kind::Text, Delta::Text(t) | Delta::Refusal(t)) => {
@@ -760,9 +823,12 @@ impl Encoder {
                     self.push(part, out)?;
                 }
             }
+            // The app has this count already, from the chunk that brought it.
+            StreamEvent::ResponseDelta(d) if d.extras.form_flag(D, SO_FAR) => {}
             StreamEvent::ResponseDelta(d) => {
                 if let Some(stop) = &d.stop {
-                    self.chunk().finish = Some(finish_reason(stop, &d.extras));
+                    let stop = crate::cross::stop_told_by_blocks(stop, false, self.refused);
+                    self.chunk().finish = Some(finish_reason(&stop, &d.extras));
                 }
                 if let Some(u) = &d.usage {
                     // Usage before the finish is a count so far that only a broken reply ends

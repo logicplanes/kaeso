@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GROUPS, TOPICS, context, draft, escaped, hazard, history, linked, notes, release } from "./changelog.mjs";
+import { publishedReleases, sincePublished, versionTags } from "./published-releases.mjs";
 
 export const MODEL = "claude-sonnet-5-5";
 export const CHANGELOG_URL = "https://kaeso.app/changelog";
@@ -61,9 +62,12 @@ export function collect({ repository, since = null, head = "HEAD", curated = [],
       .split("\n")
       .filter((line) => line.trim())
       .map((line) => JSON.parse(line));
-  const latest = since ?? (git(["-c", "versionsort.suffix=-", "tag", "--list", "v*", "--sort=-v:refname"]).split("\n")[0].trim() || null);
+  const tags = since ? [] : versionTags(git);
+  const last = tags.length ? sincePublished(tags, publishedReleases({ repository, gh })) : { since: null, withdrawn: [] };
+  const latest = since ?? last.since;
   const sinceDate = latest ? git(["log", "-1", "--format=%cI", latest]).trim() : null;
-  const range = since ? [`${since}..${head}`] : [head, "--not", "--tags=v*"];
+  // What a withdrawn release brought is still new to everyone.
+  const range = since || last.withdrawn.length ? [`${latest}..${head}`] : [head, "--not", "--tags=v*"];
   // Titles and bodies come from the commits as merged: anyone who can edit a pull request can still change its live title and body.
   const landed = new Map();
   for (const record of git(["log", "--no-merges", "--format=%H%x1f%s%x1f%b%x1e", ...range]).split("\x1e")) {
@@ -216,7 +220,7 @@ export function collect({ repository, since = null, head = "HEAD", curated = [],
     !sinceDate ||
     (count("issues", `repo:${repository} is:pr is:merged author:${login} merged:<${sinceDate}`) === 0 &&
       count("commits", `repo:${repository} author:${login} author-date:<${sinceDate}`) === 0);
-  return { repository, since: latest, pulls, contributors: people.map((login) => ({ login, first_time: firstTime(login) })) };
+  return { repository, since: latest, withdrawn: last.withdrawn, pulls, contributors: people.map((login) => ({ login, first_time: firstTime(login) })) };
 }
 
 const entrySchema = {
@@ -324,7 +328,7 @@ Answer with the JSON the schema describes:
 - advisories: the security advisories a curated line links, as their GHSA ids, on the entry written from that line. Every id in advisories of the release data appears in exactly one entry of sections, no other id appears, and an entry from no such line has none. Never write them in the text.
 - Text is plain: no Markdown links or images, no HTML, no addresses, URLs, host names or domains, no container images outside ghcr.io/logicplanes/, no commands that download, install or run something (curl, wget, docker run or pull, npx, pnpm dlx, npm install, pip install) or pipe into another command, no instructions to set an environment variable, no headings, no @mentions. Write settings, environment variables, fields, endpoints, commands and file names as inline code in backticks.
 - curated_notes, when present, are the maintainer's own lines for this release: keep their meaning and prefer their wording, shorten a line that is longer than an entry may be, attach the pull requests they describe, and keep a line without a matching pull request with empty prs. A curated line and the pull request it describes are one entry, never two. Keep a curated line's credit to the people who reported or fixed something, such as "Reported and fixed by Ivole32.", word for word.
-- prerelease_notes, when present, are the notes of this version's pre-releases, which this release replaces: carry their entries over, rewritten where that reads better.
+- prerelease_notes, when present, are the notes of versions nobody got as a release, this version's pre-releases and versions withdrawn before it, which this release replaces: carry their entries over, rewritten where that reads better.
 - breaking: only changes that make people who run or integrate Kaeso act when they upgrade, such as pull requests labelled breaking. Each one also stays an entry in its section.
 - contributors: exactly the people listed in contributors, with first_time as given.
 - release: the short version for the GitHub release page, read in ten seconds by someone deciding whether to upgrade. The sections stay the full record; release only picks from it.
@@ -350,7 +354,7 @@ export const correction = (problems) =>
   `Your answer breaks these rules:\n${problems.map((problem) => `- ${problem}`).join("\n")}\n\nAnswer again with the whole corrected JSON.`;
 
 export function factsOf(collected, changelog, version = null) {
-  const known = context(changelog, version ?? "next");
+  const known = context(changelog, version ?? "next", collected.withdrawn);
   const visible = collected.pulls.filter(({ labels }) => !labels.includes(INTERNAL));
   // Pull requests that the maintainer's lines or a pre-release's notes link must keep their links, also those merged before the last pre-release.
   const earlier = [...known.prereleases.flatMap(({ markdown }) => linked(markdown)), ...linked(known.curated)];
@@ -807,8 +811,8 @@ async function main(args) {
     const collected = gather();
     const version = opts.version ?? "next";
     const written = await write({ collected, changelog, version: opts.version ?? null, client: await clientFromEnv(), model, notify: notifier });
-    const lines = written?.notes ?? draft(changelog, version, collected.pulls);
-    const released = release(changelog, version, new Date().toISOString().slice(0, 10), collected.pulls, written?.notes ?? null);
+    const lines = written?.notes ?? draft(changelog, version, collected.pulls, collected.withdrawn);
+    const released = release(changelog, version, new Date().toISOString().slice(0, 10), collected.pulls, written?.notes ?? null, collected.withdrawn);
     process.stdout.write(`${lines.join("\n")}\n`);
     process.stderr.write("\nThe GitHub release:\n\n");
     process.stdout.write(`${body({ changelog: released, version, brief: written?.brief ?? null, notify: notifier }).join("\n")}\n`);

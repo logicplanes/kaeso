@@ -45,6 +45,7 @@ How the console reads data, checks rights, loads its code and shows errors is in
 | `stack/`        | The mock provider, the mock MCP server, the mock identity provider, the mock ChatGPT and Grok sign-in, the mock release feed and updater, and the master key the local stack uses |
 | `public/`       | The favicons and the web app manifest                                                                                                                                             |
 | `e2e/`          | Playwright suites against a stack of their own                                                                                                                                    |
+| `first-load/`   | First loads of the built console without a gateway, with its files arriving in every order that matters                                                                           |
 
 ## Checks
 
@@ -58,6 +59,7 @@ pnpm --filter kaeso-console i18n
 pnpm --filter kaeso-console build
 pnpm --filter kaeso-console licenses:check
 pnpm --filter kaeso-console e2e
+pnpm --filter kaeso-console first-load
 ```
 
 `test` runs Vitest with coverage thresholds. `build` fails when a route's JavaScript exceeds its budget (`scripts/budget.mjs`); `licenses:check` then checks the licence of every package in the bundle. `e2e` starts the console's own stack on other ports (console 3100, gateway 28080), so it never touches the development data; `KAESO_GATEWAY_IMAGE` runs it against a prebuilt gateway image. The container image is `deploy/console.Dockerfile` with `deploy/console/Caddyfile`; `docker build -f deploy/console.Dockerfile .` builds it. Then take pictures before and after with `pnpm shots` and look at every one at full size ([pictures](../../AGENTS.md#pictures)).

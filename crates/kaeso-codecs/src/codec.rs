@@ -105,6 +105,11 @@ pub trait Codec: sealed::Sealed {
         Err(no_video_jobs(Self::DIALECT))
     }
 
+    /// Whether the provider bills a job that ended: a completed one, unless it bills others too.
+    fn video_billed(job: &VideoJob) -> bool {
+        job.status == kaeso_kpp::VideoStatus::Completed
+    }
+
     /// What the provider says a finished video job cost, in US dollars, read from its answer
     /// to [`decode_video_poll`](Self::decode_video_poll); `None` when it says nothing.
     fn video_cost(_job: &VideoJob) -> Option<crate::Amount> {
@@ -279,6 +284,9 @@ pub struct EgressCtx {
     /// [`EgressCtx::thinking_binding`].
     pub thinking_unbound: bool,
     pub reasoning: Option<bool>,
+    /// Whether the model takes the reasoning effort `xhigh`. Gemini's models before Gemini 4 have
+    /// no thinking level above `HIGH` and refuse `XHIGH`, so they get `HIGH` unless this is set.
+    pub xhigh_effort: bool,
     pub tool_namespaces: Option<bool>,
     pub chat_profile: ChatProfile,
     pub responses_profile: ResponsesProfile,
@@ -366,6 +374,7 @@ impl EgressCtx {
             thinking_binding: None,
             thinking_unbound: false,
             reasoning: None,
+            xhigh_effort: false,
             tool_namespaces: None,
             chat_profile: ChatProfile::OPENAI,
             responses_profile: ResponsesProfile::OPENAI,
@@ -413,6 +422,13 @@ impl EgressCtx {
     #[must_use]
     pub fn with_reasoning(mut self, reasons: bool) -> Self {
         self.reasoning = Some(reasons);
+        self
+    }
+
+    /// Sends a Gemini model the effort `xhigh`, which it takes ([`EgressCtx::xhigh_effort`]).
+    #[must_use]
+    pub fn with_xhigh_effort(mut self, supported: bool) -> Self {
+        self.xhigh_effort = supported;
         self
     }
 

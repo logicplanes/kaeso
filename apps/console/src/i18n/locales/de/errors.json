@@ -1295,5 +1295,7 @@
   "errors.sessions.notHeld": "Diese Sitzung ist weder gestoppt noch gebremst.",
   "errors.groupFilter": "`group` muss eine Gruppen-ID sein.",
   "errors.searchCapArchived": "Das Projekt ist archiviert; sein Suchlimit lässt sich nicht ändern.",
-  "errors.searchCapRange": "`searches` beträgt 0 bis 50."
+  "errors.searchCapRange": "`searches` beträgt 0 bis 50.",
+  "errors.databaseDiskFull": "Die Datenbank von Kaeso hat keinen Platz mehr auf ihrer Festplatte; bitten Sie einen Administrator, Platz zu schaffen.",
+  "errors.codeServerClock": "Dieser Code ist ungültig; die Uhr dieses Servers geht falsch. Bitten Sie einen Administrator, sie zu stellen."
 }

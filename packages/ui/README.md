@@ -15,7 +15,7 @@ With Tailwind CSS v4:
 @import "@logicplanes/kaeso-ui/tailwind.css";
 ```
 
-Without Tailwind, import the prebuilt stylesheet once: `import "@logicplanes/kaeso-ui/styles.css";`
+Without Tailwind, import the prebuilt stylesheet once: `import "@logicplanes/kaeso-ui/styles.css";` It holds the classes the library itself uses; layout classes of your own need Tailwind or your own styles.
 
 ```tsx
 import { ThemeProvider, TooltipProvider, Toaster, Button } from "@logicplanes/kaeso-ui";

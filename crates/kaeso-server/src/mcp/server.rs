@@ -45,7 +45,8 @@ const LISTEN_KEEPALIVE: std::time::Duration = std::time::Duration::from_secs(25)
 const INSTRUCTIONS: &str = "Kaeso is a self-hosted AI gateway. These tools read and change it \
     for the user who connected you, with the rights they gave you; you see only tools you can use \
     now. Ids look like `org_…` and `proj_…`; list organizations with `get_me_memberships` \
-    first. Every Kaeso tool takes `agent_model`, the model family you are, or `unknown`. A call that \
+    first. Every Kaeso tool takes `agent_model`, the model family you are, or `unknown`; \
+    Kaeso shows it next to what you do. A call that \
     fails with `insufficient_rights` names a link where the user can grant the right; ask them to \
     open it. Your list starts with the core tools: organizations and projects, usage, the request \
     log and the requests running now (`get_project_logs_running`), and a project's models, aliases \

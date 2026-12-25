@@ -326,7 +326,12 @@ pub fn reply_fingerprint(blocks: &[Block]) -> Option<u64> {
             Block::Text(t) => said.text(i, &t.text),
             Block::ToolCall(c) => {
                 said.call(i, &c.name);
-                said.arguments(i, c.arguments.get());
+                // A whole reply keeps arguments that broke off as a JSON string of their text, while
+                // a stream brings the text itself.
+                match c.arguments.parse::<String>() {
+                    Ok(cut) => said.arguments(i, &cut),
+                    Err(_) => said.arguments(i, c.arguments.get()),
+                }
             }
             _ => {}
         }
