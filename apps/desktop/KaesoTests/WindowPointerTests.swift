@@ -87,17 +87,17 @@ final class WindowPointerTests: XCTestCase {
         harness = WindowHarness(style: .translucent)
         let page = harness.show()
         let button = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:)))
-        XCTAssertFalse(page.sidebarCollapsed)
+        XCTAssertFalse(page.shellFrame.collapsed)
         XCTAssertEqual(button.accessibilityLabel(), String(localized: "Hide Sidebar"))
 
         harness.click(at: harness.center(of: button))
-        harness.settle { page.sidebarCollapsed }
-        XCTAssertTrue(page.sidebarCollapsed)
+        harness.settle { page.shellFrame.collapsed }
+        XCTAssertTrue(page.shellFrame.collapsed)
         XCTAssertEqual(button.accessibilityLabel(), String(localized: "Show Sidebar"))
 
         harness.click(at: harness.center(of: button))
-        harness.settle { !page.sidebarCollapsed }
-        XCTAssertFalse(page.sidebarCollapsed)
+        harness.settle { !page.shellFrame.collapsed }
+        XCTAssertFalse(page.shellFrame.collapsed)
     }
 
     // A page loaded from a string keeps no history in WebKit, so the test gives the buttons their state and their target.

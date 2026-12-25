@@ -5,13 +5,13 @@ description: Nutzen Sie die Konsole in einem eigenen Mac-Fenster, wechseln Sie z
 order: 26
 ---
 
-Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit eigener Seitenleiste, eigenen Menüs und Tastenkürzeln. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit ⇧⌘O zwischen ihnen.
+Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit eigenen Menüs und Tastenkürzeln. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit ⇧⌘O zwischen ihnen.
 
-![Die Kaeso-App für den Mac zeigt die Übersicht einer Organisation, mit den Fensterknöpfen im Kopf der Seitenleiste der Konsole](images/mac-app-console.webp "Die App für den Mac: die Konsole in einem eigenen Fenster, mit den Fensterknöpfen im Kopf der Seitenleiste.")
+![Die Kaeso-App für den Mac zeigt die Übersicht einer Organisation, mit den Fensterknöpfen über der schmalen Leiste der Konsole](images/mac-app-console.webp "Die App für den Mac: die Konsole in einem eigenen Fenster, mit den Fensterknöpfen über der schmalen Leiste.")
 
 ## Bevor Sie beginnen
 
-- Ein Mac mit macOS 14 Sonoma oder neuer. Die Seitenleiste in Liquid Glass braucht macOS 26 Tahoe oder neuer.
+- Ein Mac mit macOS 14 Sonoma oder neuer. Das Aussehen in Liquid Glass braucht macOS 26 Tahoe oder neuer.
 - Die Adresse einer Kaeso-Installation, etwa `kaeso.example.com`. Ohne eine probieren Sie die Demo aus.
 
 ## App installieren
@@ -57,7 +57,7 @@ Am Fuß der Auswahl fügt **Demo ausprobieren** die schreibgeschützte Demo von 
 
 ## Zwischen Instanzen wechseln
 
-Drücken Sie ⇧⌘O oder wählen Sie **Wechseln** im Kontomenü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie den Zeilenschalter. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
+Drücken Sie ⇧⌘O oder wählen Sie **Wechseln** im Menü Ihres Bildes, unten in der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie den Zeilenschalter. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
 
 ![Die Instanzauswahl über der Konsole mit der Instanz Example, ihrer Adresse und der Markierung Aktuell](images/mac-app-instance-selector.webp "Die Auswahl listet Ihre Instanzen; die, von der Sie kommen, ist mit Aktuell markiert.")
 
@@ -111,7 +111,9 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 
 ## Konsole in der App nutzen
 
-Oben im Fenster steht alles auf einer Linie: die Fensterknöpfe, der Knopf für die Seitenleiste, Zurück und Vor und der Titel der Seite mit ihren Knöpfen. Ziehen Sie an einer leeren Stelle der Linie, um das Fenster zu bewegen, oder doppelklicken Sie darauf, um es zu zoomen. Solange die Seitenleiste ausgeblendet ist, folgt der Titel der Seite auf Zurück und Vor, und im Vollbild behalten die Knöpfe ihren Platz. Eine Einstellungsseite zeigt ihren Namen auf der Linie, sobald Sie an ihrem Titel vorbeigescrollt haben.
+Oben im Fenster steht alles auf einer Linie: die Fensterknöpfe über der schmalen Leiste, der Name der Organisation oder des Projekts, in dem Sie sind, der Knopf für die Seitenleiste, Zurück und Vor und der Titel der Seite mit ihren Knöpfen. Ziehen Sie an einer leeren Stelle der Linie oder der schmalen Leiste, um das Fenster zu bewegen, oder doppelklicken Sie darauf, um es zu zoomen. Eine Einstellungsseite zeigt ihren Namen auf der Linie, sobald Sie an ihrem Titel vorbeigescrollt haben.
+
+Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die schmale Leiste stehen; der Knopf, Zurück und Vor und der Titel rücken dann an sie heran. In einem Fenster unter 960 Pixeln ist neben dem Inhalt kein Platz für die Seiten: Der Knopf blendet sie über dem Inhalt ein, und ein zweiter Klick auf ihn oder auf eine der Seiten blendet sie wieder aus. Ist das Fenster wieder breiter, sind sie so, wie Sie sie gelassen haben. Im Vollbild behält alles außer den Fensterknöpfen seinen Platz.
 
 Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
 
@@ -127,8 +129,8 @@ Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Li
 
 In der App hat **Konto** › **Darstellung** zwei weitere Zeilen, die Browser nicht zeigen:
 
-- **Seitenleiste**: **Durchscheinend** lässt den Schreibtisch durch die Seitenleiste scheinen, wie im Finder. **Liquid Glass**, ab macOS 26, lässt die Seitenleiste als Glasfläche neben der Seite schweben. **Deckend** verwendet die eigenen Farben der Konsole.
-- **Transparenz**: wie viel vom Schreibtisch durch die Seitenleiste scheint, von 0 bis 100 %, anfangs 50 %. **Deckend** zeigt nichts davon.
+- **Seitenleiste**: wie die schmale Leiste und der Rand des Fensters aussehen, die den Inhalt einrahmen. **Durchscheinend** lässt den Schreibtisch hindurchscheinen, wie durch die Seitenleiste im Finder. **Liquid Glass**, ab macOS 26, macht aus ihnen eine einzige Glasfläche. **Deckend** verwendet die eigenen Farben der Konsole.
+- **Transparenz**: wie viel vom Schreibtisch hindurchscheint, von 0 bis 100 %, anfangs 50 %. **Deckend** zeigt nichts davon.
 
 ![Die Seite Darstellung in der App mit den Zeilen für Design, Sprache, Seitenleiste und Transparenz](images/mac-app-appearance.webp "Darstellung in der App: Seitenleiste und Transparenz sind die zwei Zeilen, die Browser nicht zeigen.")
 
