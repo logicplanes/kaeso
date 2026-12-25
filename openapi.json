@@ -14792,12 +14792,12 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "How many items to return, 1 to 100. Default 20.",
+            "description": "How many items to return, 1 to 1000. Default 20.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "maximum": 100,
+              "maximum": 1000,
               "minimum": 1
             },
             "example": 20
@@ -15923,12 +15923,12 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "How many items to return, 1 to 100. Default 20.",
+            "description": "How many items to return, 1 to 1000. Default 20.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "maximum": 100,
+              "maximum": 1000,
               "minimum": 1
             },
             "example": 20
@@ -20555,12 +20555,12 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "How many items to return, 1 to 100. Default 20.",
+            "description": "How many items to return, 1 to 1000. Default 20.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "maximum": 100,
+              "maximum": 1000,
               "minimum": 1
             },
             "example": 20
@@ -26334,12 +26334,12 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "How many items to return, 1 to 100. Default 20.",
+            "description": "How many items to return, 1 to 1000. Default 20.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "maximum": 100,
+              "maximum": 1000,
               "minimum": 1
             },
             "example": 20
@@ -31883,12 +31883,12 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "How many items to return, 1 to 100. Default 20.",
+            "description": "How many items to return, 1 to 1000. Default 20.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "maximum": 100,
+              "maximum": 1000,
               "minimum": 1
             },
             "example": 20
