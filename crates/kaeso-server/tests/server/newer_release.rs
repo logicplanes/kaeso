@@ -143,7 +143,7 @@ async fn a_project_whose_prices_and_overrides_hold_unknown_fields_works_and_an_u
 }
 
 #[tokio::test]
-async fn an_alias_with_an_unknown_rule_is_left_out_and_every_other_model_and_alias_works() {
+async fn an_alias_with_an_unknown_rule_refuses_requests_and_every_other_model_and_alias_works() {
     let env = env().await;
     let gpt = model_id(&env, "gpt-4o").await;
     let step = json!({ "type": "model", "model": gpt });
@@ -177,7 +177,7 @@ async fn an_alias_with_an_unknown_rule_is_left_out_and_every_other_model_and_ali
         assert_eq!(r.status, StatusCode::OK, "{model}: {}", r.text());
     }
     let r = ask(&env, "ruled").await;
-    assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
+    assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE, "{}", r.text());
     let list = env
         .app
         .get(&format!("{}/aliases", base(&env)), &env.owner.cookie)
@@ -201,6 +201,146 @@ async fn an_alias_with_an_unknown_rule_is_left_out_and_every_other_model_and_ali
         (&json!(1), &json!(60)),
         "{route}"
     );
+}
+
+const UNREADABLE: &str = "This version of Kaeso can't read the alias `gpt-4o`, which a newer one saved; update Kaeso to use it.";
+
+// An alias with a model's name, whose rule sends some requests to another model. Without the
+// alias they would all reach the model it hides.
+async fn hiding(env: &Env) -> (String, String) {
+    let hidden = model_id(env, "gpt-4o").await;
+    let private = model_id(env, "claude-haiku-4-5").await;
+    let step = |id: &str| json!({ "type": "model", "model": id });
+    let r = send(
+        env,
+        Method::POST,
+        &format!("{}/aliases", base(env)),
+        json!({ "name": "gpt-4o", "route": {
+            "type": "condition", "match": "all",
+            "rules": [{ "field": "input_tokens", "op": "at_least", "value": 1 }],
+            "then": step(&private), "else": step(&hidden),
+        } }),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    sql(
+        env,
+        r#"UPDATE aliases SET route = jsonb_set(route, '{rules,0}', '{"field": "tomorrow"}')"#,
+    )
+    .await;
+    (r.body["id"].as_str().unwrap().to_owned(), private)
+}
+
+fn named(list: &Value) -> Vec<&str> {
+    list["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["id"].as_str().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_request_never_passes_an_unreadable_alias_to_the_model_whose_name_it_has() {
+    let env = env().await;
+    hiding(&env).await;
+    let sent = env.mock.last().is_some();
+    for name in ["gpt-4o", "GPT 4o", "Gpt_4o"] {
+        let r = ask(&env, name).await;
+        assert_eq!(
+            r.status,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "{name}: {}",
+            r.text()
+        );
+        assert_eq!(r.json()["error"]["message"], UNREADABLE, "{name}");
+    }
+    let r = call(&env, "/v1/models/gpt-4o", Some(&env.key), false, None).await;
+    assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE, "{}", r.text());
+    let r = crate::alias_spellings::upload_batch(&env, &env.key, "gpt-4o").await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    assert!(r.text().contains("can't read the alias"), "{}", r.text());
+    let r = crate::alias_spellings::play(&env, "gpt-4o").await;
+    assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE, "{}", r.text());
+    assert!(r.text().contains("can't read the alias"), "{}", r.text());
+    let other = crate::alias_spellings::key_for(&env, &model_id(&env, "gpt-4o-mini").await).await;
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&other),
+        false,
+        Some(chat("gpt-4o", "Hello")),
+    )
+    .await;
+    assert_eq!(
+        r.status,
+        StatusCode::NOT_FOUND,
+        "a key that may use none of its models doesn't learn of the alias: {}",
+        r.text()
+    );
+    assert_eq!(env.mock.last().is_some(), sent, "nothing reached a model");
+
+    let r = ask(&env, "openai/gpt-4o").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let list = call(&env, "/v1/models", Some(&env.key), false, None)
+        .await
+        .json();
+    let names = named(&list);
+    assert!(names.contains(&"openai/gpt-4o"), "{names:?}");
+    assert!(!names.contains(&"gpt-4o"), "{names:?}");
+}
+
+#[tokio::test]
+async fn an_unreadable_alias_keeps_its_name_and_the_models_it_uses() {
+    let env = env().await;
+    let (alias, private) = hiding(&env).await;
+    let aliases = format!("{}/aliases", base(&env));
+    let step = json!({ "type": "model", "model": private });
+    let taken = send(
+        &env,
+        Method::POST,
+        &aliases,
+        json!({ "name": "GPT_4o", "route": step }),
+    )
+    .await;
+    assert_eq!(taken.status, StatusCode::BAD_REQUEST, "{:?}", taken.body);
+    let taken = send(
+        &env,
+        Method::POST,
+        &aliases,
+        json!({ "name": "gpt-4o", "route": step }),
+    )
+    .await;
+    assert_eq!(taken.status, StatusCode::CONFLICT, "{:?}", taken.body);
+    let one = env
+        .app
+        .get(&format!("{aliases}/{alias}"), &env.owner.cookie)
+        .await;
+    assert_eq!(one.status, StatusCode::CONFLICT, "{:?}", one.body);
+    assert_eq!(one.body["error"]["message"], UNREADABLE);
+
+    let model = format!("{}/models/{private}", base(&env));
+    let shown = env.app.get(&model, &env.owner.cookie).await;
+    assert_eq!(shown.body["aliases"], json!(["gpt-4o"]));
+    let r = env
+        .app
+        .call(Method::DELETE, &model, None, Some(&env.owner.cookie))
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"]["message"],
+        "The alias `gpt-4o` uses this model, but this version of Kaeso can't read its route; update Kaeso first."
+    );
+    let unused = model_id(&env, "gpt-4o-mini").await;
+    env.app
+        .call(
+            Method::DELETE,
+            &format!("{}/models/{unused}", base(&env)),
+            None,
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::NO_CONTENT);
 }
 
 #[tokio::test]

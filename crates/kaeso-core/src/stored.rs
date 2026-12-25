@@ -5,14 +5,17 @@
 //! field out of what it reads, and [`keeping`] keeps it in what is written back. What narrows
 //! where something applies is never left out alone, since it would then apply more widely: a unit
 //! price with a condition this release doesn't know is left out whole, and a route with such a
-//! rule can't be read.
+//! rule can't be read: its alias keeps its name and answers no request.
 
 use std::cell::Cell;
+use std::collections::BTreeSet;
 
 use serde::de::value::StringDeserializer;
 use serde::de::{DeserializeOwned, DeserializeSeed, Error as _, IntoDeserializer, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, de};
 use serde_json::{Error, Map, Value};
+
+use crate::id::CatalogueModelId;
 
 thread_local! {
     static READING: Cell<bool> = const { Cell::new(false) };
@@ -44,6 +47,16 @@ pub fn read<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
 /// Whether [`read`] is reading on this thread, for a type that refuses unknown fields itself.
 pub fn reading() -> bool {
     READING.get()
+}
+
+/// Every model stored JSON names, also where this release can't read it.
+pub fn models_named(value: &Value) -> BTreeSet<CatalogueModelId> {
+    match value {
+        Value::String(s) => s.parse().into_iter().collect(),
+        Value::Array(items) => items.iter().flat_map(models_named).collect(),
+        Value::Object(fields) => fields.values().flat_map(models_named).collect(),
+        Value::Null | Value::Bool(_) | Value::Number(_) => BTreeSet::new(),
+    }
 }
 
 /// For a variant of a tagged enum, whose content serde reads past [`read`].
@@ -378,6 +391,17 @@ mod tests {
         whole["unless"] = json!([]);
         assert!(read::<Step>(whole).is_err());
         assert!(read::<Step>(json!({ "type": "tomorrow" })).is_err());
+    }
+
+    #[test]
+    fn the_models_of_an_unreadable_route_are_found_wherever_it_names_them() {
+        let id = |n: u128| CatalogueModelId::from_uuid(uuid::Uuid::from_u128(n));
+        let route = json!({
+            "type": "tomorrow", "name": "model", "after": 3,
+            "steps": [{ "type": "model", "model": id(1) }, { "unless": { "models": [id(2), id(1)] } }],
+        });
+        assert_eq!(models_named(&route), BTreeSet::from([id(1), id(2)]));
+        assert!(models_named(&json!({ "type": "tomorrow" })).is_empty());
     }
 
     #[test]

@@ -6,7 +6,7 @@ use axum::body::{Body as HttpBody, Bytes};
 use axum::extract::State;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
-use kaeso_core::catalogue::resolve::Resolved;
+use kaeso_core::catalogue::resolve::{ResolveError, Resolved};
 use kaeso_core::id::{
     DatasetId, DatasetItemId, EvalCandidateId, EvalRunId, OrgId, ProjectId, PromptId, RequestId,
     ServiceAccountId, UserId,
@@ -411,11 +411,12 @@ async fn check(
         ));
     }
     let models = crate::services::catalogue::project_models(state, project).await?;
-    let unknown = |param: String| {
-        ApiError::invalid(
+    let unknown = |name: &str, param: String| match models.catalogue.resolve(name) {
+        Err(e @ ResolveError::Unreadable { .. }) => ApiError::invalid(&param, e.to_string()),
+        _ => ApiError::invalid(
             &param,
             "The project's catalogue holds no model of this name.",
-        )
+        ),
     };
     let mut out = Checked {
         candidates: Vec::new(),
@@ -433,7 +434,7 @@ async fn check(
         }
         out.priced.push(
             priced(state, &models, model)
-                .ok_or_else(|| unknown(format!("candidates[{i}].model")))?,
+                .ok_or_else(|| unknown(model, format!("candidates[{i}].model")))?,
         );
         let (prompt_id, prompt_name, prompt_version) = match &c.prompt {
             None if c.prompt_version.is_some() => {
@@ -499,7 +500,7 @@ async fn check(
         if let Scorer::Judge { model, .. } = &s {
             out.judges.push(
                 priced(state, &models, model.trim())
-                    .ok_or_else(|| unknown(format!("scorers[{i}].model")))?,
+                    .ok_or_else(|| unknown(model.trim(), format!("scorers[{i}].model")))?,
             );
         }
         out.scorers.push(s);

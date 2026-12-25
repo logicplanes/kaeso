@@ -1,9 +1,10 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kaeso_core::catalogue::prices::PriceVersion;
-use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue};
+use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, UnreadableAlias};
 use kaeso_core::catalogue::route::Step;
 use kaeso_core::catalogue::{Availability, Entry, Fields};
+use kaeso_core::id::CatalogueModelId;
 use kaeso_core::kpmr;
 use kaeso_core::providers::OrgProviders;
 use kaeso_core::stored;
@@ -546,17 +547,65 @@ struct StoredAlias {
 }
 
 impl StoredAlias {
-    fn read(self) -> Result<AliasRow, StoreError> {
-        let route = stored::read(self.route)
-            .map_err(|e| StoreError::Corrupt(format!("route of alias {}: {e}", self.id)))?;
-        Ok(AliasRow {
-            id: self.id,
-            project_id: self.project_id,
-            name: self.name,
-            route,
-            created_at: self.created_at,
-            updated_at: self.updated_at,
-        })
+    fn read(self) -> Result<AliasRow, UnreadableAlias> {
+        match stored::read(self.route.clone()) {
+            Ok(route) => Ok(AliasRow {
+                id: self.id,
+                project_id: self.project_id,
+                name: self.name,
+                route,
+                created_at: self.created_at,
+                updated_at: self.updated_at,
+            }),
+            Err(e) => {
+                tracing::warn!(error = %e, project_id = %self.project_id, alias = %self.id, "cannot read an alias's route; requests that name it are refused");
+                Err(UnreadableAlias {
+                    models: stored::models_named(&self.route),
+                    id: self.id,
+                    name: self.name,
+                })
+            }
+        }
+    }
+}
+
+/// A project's aliases. Whoever asks what uses a model has to count those this release can't read
+/// too, because a newer one stored a step or a rule it doesn't know.
+#[derive(Clone, Debug, Default)]
+pub struct ProjectAliases {
+    pub readable: Vec<AliasRow>,
+    pub unreadable: Vec<UnreadableAlias>,
+}
+
+impl ProjectAliases {
+    /// The names of the aliases that use each model.
+    pub fn by_model(&self) -> HashMap<Uuid, Vec<String>> {
+        let mut out: HashMap<Uuid, Vec<String>> = HashMap::new();
+        let readable = self.readable.iter().map(|a| (&a.name, a.route.models()));
+        let unreadable = self.unreadable.iter().map(|a| (&a.name, a.models.clone()));
+        for (name, models) in readable.chain(unreadable) {
+            for model in models {
+                out.entry(model.uuid()).or_default().push(name.clone());
+            }
+        }
+        out
+    }
+
+    /// The names of the aliases that use one model.
+    pub fn using(&self, model: Uuid) -> Vec<String> {
+        let model = CatalogueModelId::from_uuid(model);
+        let readable = self.readable.iter().filter(|a| a.route.uses(model));
+        let unreadable = self.unreadable.iter().filter(|a| a.models.contains(&model));
+        readable
+            .map(|a| a.name.clone())
+            .chain(unreadable.map(|a| a.name.clone()))
+            .collect()
+    }
+
+    /// An alias this release can't read whose route names the model.
+    pub fn unreadable_using(&self, model: Uuid) -> Option<&UnreadableAlias> {
+        let model = CatalogueModelId::from_uuid(model);
+        self.unreadable.iter().find(|a| a.models.contains(&model))
     }
 }
 
@@ -632,12 +681,10 @@ pub async fn list_of_projects(
     .await?)
 }
 
-/// The project's aliases. One whose route this release can't read, because a newer one stored a
-/// step or a rule it doesn't know, is left out, so the project's other models go on working.
 pub async fn list_aliases(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
-) -> Result<Vec<AliasRow>, StoreError> {
+) -> Result<ProjectAliases, StoreError> {
     let stored = sqlx::query_as!(
         StoredAlias,
         "SELECT id, project_id, name, route, created_at, updated_at FROM aliases \
@@ -646,23 +693,22 @@ pub async fn list_aliases(
     )
     .fetch_all(db)
     .await?;
-    Ok(stored
-        .into_iter()
-        .filter_map(|alias| {
-            alias
-                .read()
-                .inspect_err(|e| tracing::warn!(error = %e, %project_id, "an alias is left out"))
-                .ok()
-        })
-        .collect())
+    let mut out = ProjectAliases::default();
+    for alias in stored {
+        match alias.read() {
+            Ok(row) => out.readable.push(row),
+            Err(unreadable) => out.unreadable.push(unreadable),
+        }
+    }
+    Ok(out)
 }
 
 pub async fn get_alias(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
     id: Uuid,
-) -> Result<Option<AliasRow>, StoreError> {
-    sqlx::query_as!(
+) -> Result<Option<Result<AliasRow, UnreadableAlias>>, StoreError> {
+    Ok(sqlx::query_as!(
         StoredAlias,
         "SELECT id, project_id, name, route, created_at, updated_at FROM aliases \
          WHERE project_id = $1 AND id = $2",
@@ -671,8 +717,7 @@ pub async fn get_alias(
     )
     .fetch_optional(db)
     .await?
-    .map(StoredAlias::read)
-    .transpose()
+    .map(StoredAlias::read))
 }
 
 // Writes only what changes: a name or route read earlier could undo another change made since. A
@@ -941,6 +986,8 @@ pub struct ProjectModels {
 struct Stored {
     entries: Vec<Entry>,
     aliases: Vec<Alias>,
+    #[serde(default)]
+    unreadable: Vec<UnreadableAlias>,
     users: BTreeMap<Uuid, BTreeSet<Uuid>>,
     service_accounts: BTreeMap<Uuid, BTreeSet<Uuid>>,
     keys: BTreeMap<Uuid, BTreeSet<Uuid>>,
@@ -959,7 +1006,7 @@ struct Stored {
 impl From<Stored> for ProjectModels {
     fn from(s: Stored) -> ProjectModels {
         ProjectModels {
-            catalogue: Catalogue::new(s.entries, s.aliases),
+            catalogue: Catalogue::new(s.entries, s.aliases).with_unreadable(s.unreadable),
             providers: s.providers,
             users: s.users,
             service_accounts: s.service_accounts,
@@ -974,9 +1021,10 @@ impl From<Stored> for ProjectModels {
 
 impl Serialize for ProjectModels {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut out = serializer.serialize_struct("ProjectModels", 10)?;
+        let mut out = serializer.serialize_struct("ProjectModels", 11)?;
         out.serialize_field("entries", self.catalogue.entries())?;
         out.serialize_field("aliases", self.catalogue.aliases())?;
+        out.serialize_field("unreadable", self.catalogue.unreadable())?;
         out.serialize_field("users", &self.users)?;
         out.serialize_field("service_accounts", &self.service_accounts)?;
         out.serialize_field("keys", &self.keys)?;
@@ -1008,8 +1056,9 @@ pub async fn project_models(
             Ok(entry)
         })
         .collect::<Result<Vec<_>, StoreError>>()?;
-    let aliases = list_aliases(&mut *db, project_id)
-        .await?
+    let stored = list_aliases(&mut *db, project_id).await?;
+    let aliases = stored
+        .readable
         .into_iter()
         .map(|a| Alias {
             id: a.id,
@@ -1030,7 +1079,7 @@ pub async fn project_models(
         .await?
         .serve_replacement;
     let mut out = ProjectModels {
-        catalogue: Catalogue::new(entries, aliases),
+        catalogue: Catalogue::new(entries, aliases).with_unreadable(stored.unreadable),
         providers: OrgProviders::new(providers),
         retries: u8::try_from(retries).unwrap_or(0),
         serve_replacement,
@@ -1182,7 +1231,12 @@ mod tests {
                     name: "fast".into(),
                     route: Step::model(kaeso_core::id::CatalogueModelId::from_uuid(gpt.id)),
                 }],
-            ),
+            )
+            .with_unreadable(vec![UnreadableAlias {
+                id: Uuid::now_v7(),
+                name: "newer".into(),
+                models: BTreeSet::from([CatalogueModelId::from_uuid(gpt.id)]),
+            }]),
             users: BTreeMap::from([(user, BTreeSet::from([gpt.id]))]),
             retries: 2,
             ..ProjectModels::default()
@@ -1207,6 +1261,7 @@ mod tests {
                 "retries",
                 "serve_replacement",
                 "service_accounts",
+                "unreadable",
                 "users"
             ]
         );
@@ -1218,6 +1273,7 @@ mod tests {
             back.catalogue.resolve("fast"),
             Ok(kaeso_core::catalogue::resolve::Resolved::Alias(a)) if a.route.primary() == Some(kaeso_core::id::CatalogueModelId::from_uuid(gpt.id))
         ));
+        assert!(back.catalogue.resolve("newer").is_err());
         assert_eq!(
             back.catalogue.resolve_model("openai/gpt-4o").unwrap().0,
             &gpt

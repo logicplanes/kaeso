@@ -256,9 +256,7 @@ pub async fn create(
         .await?;
     tx.commit().await?;
     service::forget(&state, project.id).await;
-    let row = catalogue::get_alias(&state.pg, project.id, id.uuid())
-        .await?
-        .ok_or_else(|| ApiError::not_found("alias"))?;
+    let row = stored_alias(&state, project.id, id.uuid()).await?;
     Ok((StatusCode::CREATED, Json(one(&state, row).await?)))
 }
 
@@ -276,8 +274,8 @@ pub async fn list(
     Path(_p): Path<(String, String)>,
 ) -> ApiResult<Json<List<AliasView>>> {
     let project = ctx.project()?.project.id;
-    let rows = catalogue::list_aliases(&state.pg, project).await?;
-    let names: Vec<(uuid::Uuid, String)> = rows.iter().map(|r| (r.id, r.name.clone())).collect();
+    let rows = catalogue::list_aliases(&state.pg, project).await?.readable;
+    let names = catalogue::alias_names(&state.pg, project).await?;
     Ok(Json(List::complete(
         views(&state, project, rows, &names).await?,
     )))
@@ -285,9 +283,18 @@ pub async fn list(
 
 async fn alias_row(state: &AppState, ctx: &Ctx, id: &str) -> ApiResult<AliasRow> {
     let id: AliasId = id.parse().map_err(|_| ApiError::not_found("alias"))?;
-    catalogue::get_alias(&state.pg, ctx.project()?.project.id, id.uuid())
+    stored_alias(state, ctx.project()?.project.id, id.uuid()).await
+}
+
+async fn stored_alias(
+    state: &AppState,
+    project: uuid::Uuid,
+    id: uuid::Uuid,
+) -> ApiResult<AliasRow> {
+    catalogue::get_alias(&state.pg, project, id)
         .await?
-        .ok_or_else(|| ApiError::not_found("alias"))
+        .ok_or_else(|| ApiError::not_found("alias"))?
+        .map_err(|unreadable| ApiError::Conflict(unreadable.refused().to_string()))
 }
 
 #[utoipa::path(
@@ -373,9 +380,7 @@ pub async fn update(
         .await?;
     tx.commit().await?;
     service::forget(&state, row.project_id).await;
-    let row = catalogue::get_alias(&state.pg, row.project_id, row.id)
-        .await?
-        .ok_or_else(|| ApiError::not_found("alias"))?;
+    let row = stored_alias(&state, row.project_id, row.id).await?;
     Ok(Json(one(&state, row).await?))
 }
 

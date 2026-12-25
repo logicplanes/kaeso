@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -574,6 +575,8 @@ pub enum Stage {
     Catalogue,
     UnknownModel(String),
     AmbiguousModel(String),
+    /// An alias whose route only a newer release can read.
+    UnreadableAlias,
     ModelAccess(String),
     Setup,
     CustomProvidersOff,
@@ -1408,6 +1411,20 @@ pub(super) fn usable(alias: &Alias, access: &Access<'_>) -> bool {
     alias.route.models().iter().any(|m| access.allows(m.uuid()))
 }
 
+// Refused rather than answered by the model whose name the alias may hide. A key that may use none
+// of its models isn't told of the alias, as with any other.
+pub(super) fn unreadable(
+    model: &str,
+    refused: &ResolveError,
+    models: &BTreeSet<CatalogueModelId>,
+    access: &Access<'_>,
+) -> KppError {
+    if !models.is_empty() && !models.iter().any(|m| access.allows(m.uuid())) {
+        return no_such_model(model);
+    }
+    error(ErrorKind::ProviderError, 503, refused.to_string()).with_param("model")
+}
+
 // Only aliases with a model the key may use are named, as `/v1/models` lists only those.
 pub(super) fn spelled_like(
     model: &str,
@@ -1913,6 +1930,15 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                         &models.access(caller.key_id, caller.user_id, caller.service_account_id),
                     ),
                     Stage::UnknownModel(name.clone()),
+                ),
+                ResolveError::Unreadable { models: uses, .. } => Failure::new(
+                    unreadable(
+                        req.model(),
+                        &e,
+                        uses,
+                        &models.access(caller.key_id, caller.user_id, caller.service_account_id),
+                    ),
+                    Stage::UnreadableAlias,
                 ),
             })?,
     };
@@ -4467,6 +4493,7 @@ fn classify(f: &Failure) -> Next {
         | Stage::Catalogue
         | Stage::UnknownModel(_)
         | Stage::AmbiguousModel(_)
+        | Stage::UnreadableAlias
         | Stage::ModelAccess(_)
         | Stage::Reply
         | Stage::Guardrail

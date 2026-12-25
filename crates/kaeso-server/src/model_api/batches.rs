@@ -19,7 +19,7 @@ use futures::StreamExt;
 use kaeso_codecs::multipart::{FormField, FormLimits, FormWriter, form_boundary, read_form};
 use kaeso_codecs::{HeaderList, dispatch};
 use kaeso_core::catalogue::Fields;
-use kaeso_core::catalogue::resolve::Resolved;
+use kaeso_core::catalogue::resolve::{ResolveError, Resolved};
 use kaeso_core::id::{BatchFileId, BatchId, OrgId, ProjectId, RequestId};
 use kaeso_core::provider::AuthMethod;
 use kaeso_core::providers::ProviderRef;
@@ -930,6 +930,10 @@ async fn resolve(
                 n,
                 format!("`{model}` is an alias; a batch names one model."),
             ));
+        }
+        Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
+            let refused = super::pipeline::unreadable(model, e, models, &access);
+            return Err(at_line(n, refused.message));
         }
         Err(_) => return Err(unknown()),
     };

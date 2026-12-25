@@ -200,8 +200,9 @@ Preise, Modell-Overrides, Alias-Routen, Guardrail-Regeln, der Agent-Schutz und d
 
 - **Lesen Sie sie mit `kaeso_core::stored::read`,** nicht mit `serde_json::from_value`. Es lässt die Felder weg, die dieses Release nicht kennt, während derselbe Typ sie in der API ablehnt (`deny_unknown_fields`).
 - **Schreiben Sie sie mit `stored::keeping` zurück,** das diese Felder in dem behält, was ein Update ändert.
-- **Was einschränkt, wofür etwas gilt, wird nie allein weggelassen.** Ein Stückpreis mit einer unbekannten Bedingung fällt ganz weg, also sind die Kosten dafür unbekannt. Eine Route mit einer unbekannten Regel lässt sich nicht lesen, und ihr Alias fällt weg.
-- **Benennen Sie einen Cache in Valkey um** (`Caches::new`), wenn ein Typ darin ein Feld bekommt: Ein älteres Release schreibt seine Einträge ohne das Feld.
+- **Was einschränkt, wofür etwas gilt, wird nie allein weggelassen.** Ein Stückpreis mit einer unbekannten Bedingung fällt ganz weg, also sind die Kosten dafür unbekannt. Dasselbe gilt für ein Feld, das eine Preisstufe einschränkt: Ergänzen Sie dann `known_items` an `price_tiers`, denn heute wird ein unbekanntes Feld einer Stufe weggelassen.
+- **Eine Route mit einer unbekannten Regel oder einem unbekannten Schritt lässt sich nicht lesen, aber ihr Alias behält seinen Namen.** `Catalogue::resolve` lehnt ihn ab, damit keine Anfrage am Alias vorbei ein gleichnamiges Modell erreicht. Wer wissen will, welche Aliasse ein Modell nutzen, fragt `ProjectAliases`; es findet die Modelle einer nicht lesbaren Route über die IDs in ihrem JSON.
+- **Benennen Sie einen Cache in Valkey um** (`Caches::new`), wenn ein Typ darin ein Feld, eine Regel oder einen Schritt bekommt: Ein älteres Release schreibt seine Einträge ohne sie.
 - **Manches JSON wird ganz gelesen oder gar nicht:** die Anfrage eines bereitgestellten Schlüssels, die Scorer, mit denen eine Eval läuft, und der Nutzungs-Spool, der eine eigene Version hat.
 
 ## Fehlermeldungen

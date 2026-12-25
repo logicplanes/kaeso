@@ -88,7 +88,7 @@ async fn saved_before(env: &Env, name: &str, model: &str) {
     kaeso_server::services::catalogue::forget(&env.app.state, common::uuid(&env.project)).await;
 }
 
-async fn key_for(env: &Env, model: &str) -> String {
+pub async fn key_for(env: &Env, model: &str) -> String {
     env.app
         .post(
             &format!("{}/keys", base(env)),
@@ -136,7 +136,7 @@ async fn gemini(env: &Env, path: &str, body: Value) -> Answer {
     }
 }
 
-async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
+pub async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
     let line = json!({ "custom_id": "a", "method": "POST", "url": "/v1/chat/completions", "body": chat(model, "Hi") })
         .to_string()
         + "\n";
@@ -164,7 +164,7 @@ async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
     }
 }
 
-async fn play(env: &Env, model: &str) -> Answer {
+pub async fn play(env: &Env, model: &str) -> Answer {
     let req = Request::builder()
         .method(Method::POST)
         .uri(format!("/platform/v1{}/playground/responses", base(env)))
@@ -571,6 +571,7 @@ async fn a_change_writes_only_the_fields_it_names() {
     let read = || async {
         kaeso_store::pg::catalogue::get_alias(&env.app.state.pg, project, alias_id)
             .await
+            .unwrap()
             .unwrap()
             .unwrap()
     };

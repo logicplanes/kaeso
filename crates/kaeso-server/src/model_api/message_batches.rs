@@ -21,7 +21,7 @@ use kaeso_codecs::anthropic_messages::batches::{
     self as wire, BatchList, BatchOutcome, DeletedBatch, EncodedLine, MessageBatch,
 };
 use kaeso_codecs::{EgressCtx, EncodeCtx, EncodedRequest, dispatch};
-use kaeso_core::catalogue::resolve::Resolved;
+use kaeso_core::catalogue::resolve::{ResolveError, Resolved};
 use kaeso_core::catalogue::{Effective, Fields, capability};
 use kaeso_core::id::{OrgId, ProjectId, RequestId};
 use kaeso_core::provider::AuthMethod;
@@ -234,6 +234,9 @@ async fn resolve(
                 param,
                 format!("`{model}` is an alias; a batch names one model."),
             ));
+        }
+        Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
+            return Err(pipeline::unreadable(model, e, models, &access).with_param(param));
         }
         Err(_) => return Err(unknown()),
     };
