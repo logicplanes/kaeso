@@ -10,7 +10,7 @@ import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { areaKeys, placeOf, type Area } from "./areas";
-import { readLast } from "./last";
+import { lastProject, readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
 import { ORG_AREA_PAGES, ORG_SETTINGS_RIGHTS, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
@@ -54,8 +54,7 @@ export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNo
   const area = gone ? "home" : place.area;
   // Only what the console has already read: the rail never asks for the list itself.
   const listed = useQuery({ ...orgProjectsQuery(org ?? ""), enabled: false }).data;
-  const last = readLast();
-  const remembered = gone ? undefined : (place.project ?? (last?.org === org ? last?.project : undefined));
+  const remembered = gone ? undefined : (place.project ?? lastProject(org));
   const known = place.project || !listed || listed.some((p) => p.id === remembered) ? remembered : undefined;
   const project = known ?? listed?.[0]?.id;
   if (inSheet)
