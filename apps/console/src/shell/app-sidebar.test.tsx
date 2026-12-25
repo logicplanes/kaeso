@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   ALL_PROJECT_RIGHTS,
   ORG,
@@ -7,49 +7,54 @@ import {
   PROJECT,
   membership,
   myMembership,
+  myRights,
   project,
   signedIn,
   signedOut,
   user as person,
   whoAmI,
 } from "~/test/fixtures";
-import { notifications } from "~/test/fixtures/org";
+import { credential, notifications } from "~/test/fixtures/org";
+import { available, key } from "~/test/fixtures/instance-account";
+import { limit } from "~/test/fixtures/project";
 import { apiError, noContent, on, page, requests } from "~/test/network";
+import { defined } from "~/test/defined";
+import { onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
+import { writeLast } from "./last";
+import { queryClient } from "~/query";
 import { setViewAs } from "~/auth/view-as";
 import { atFixtureTime } from "~/test/clock";
 import { expectDisabledBecause } from "~/test/disabled";
 
 atFixtureTime();
 
+afterEach(() => vi.restoreAllMocks());
+
+const projectsGroup = async () => within(await screen.findByRole("navigation", { name: "Console" })).findByRole("group", { name: "Projects" });
+
 const sidebar = () => screen.getByRole("navigation", { name: "Console" });
+const railOf = (nav: HTMLElement) => defined(nav.querySelector<HTMLElement>("[data-sidebar-rail]"));
+const panelOf = (nav: HTMLElement) => defined(nav.querySelector<HTMLElement>("[data-sidebar-panel]"));
+const names = (part: HTMLElement) =>
+  within(part)
+    .getAllByRole("link")
+    .map((link) => link.textContent);
 
 describe("the sidebar in a project", () => {
-  it("lists the project's pages the person holds rights for and links back to the organization's projects", async () => {
+  it("lists the project's pages the person holds rights for under its name", async () => {
     signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "keys.all.view" && r !== "project.audit_log.view") });
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
     await within(nav).findByRole("link", { name: "Limits" });
-    expect(within(nav).getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
     expect(within(nav).getByRole("link", { name: "Request logs" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}/logs`);
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
     expect(within(nav).getByRole("link", { name: "Limits" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
-    expect(within(nav).getByRole("link", { name: "All projects" })).not.toHaveAttribute("aria-current");
     expect(within(nav).queryByRole("link", { name: "API keys" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
-    expect(within(nav).getByRole("group", { name: "Checkout assistant" })).toContainElement(within(nav).getByRole("link", { name: "Overview" }));
-  });
-
-  it("says in a phone's bar which project the page is in, and nothing more on an organization's page", async () => {
-    signedIn();
-    on("GET", "orgs/:org/projects/:project/limits", page([]));
-    const { router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
-    const bar = await waitFor(() => document.querySelector<HTMLElement>("[data-phone-bar]") ?? Promise.reject(new Error("no bar")));
-    expect(await within(bar).findByText("Checkout assistant")).toBeInTheDocument();
-    await act(() => router.navigate({ to: "/orgs/$org/projects", params: { org: ORG } }));
-    await waitFor(() => expect(within(bar).queryByText("Checkout assistant")).not.toBeInTheDocument());
+    expect(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" })).toBeInTheDocument();
   });
 
   it("groups the project's pages: what it does first, then what the gateway serves, then its administration", async () => {
@@ -57,16 +62,9 @@ describe("the sidebar in a project", () => {
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    const names = (group: HTMLElement) =>
-      within(group)
-        .getAllByRole("link")
-        .map((link) => link.textContent);
     expect(names(await within(nav).findByRole("group", { name: "Gateway" }))).toEqual(["API keys", "Models", "Prompts", "Tools", "Sources", "Limits"]);
     expect(names(within(nav).getByRole("group", { name: "Administration" }))).toEqual(["Service accounts", "Audit log", "Settings"]);
-    const all = within(nav)
-      .getAllByRole("link")
-      .map((link) => link.textContent);
-    expect(all.slice(0, 6)).toEqual(["All projects", "Overview", "Analytics", "Request logs", "Playground", "Evals"]);
+    expect(names(panelOf(nav)).slice(0, 5)).toEqual(["Overview", "Analytics", "Request logs", "Playground", "Evals"]);
   });
 
   it("leaves out the heading of a group none of whose pages the person may see", async () => {
@@ -84,18 +82,9 @@ describe("the sidebar in a project", () => {
     await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
     const gateway = await within(nav).findByRole("group", { name: "Gateway" });
-    expect(
-      within(gateway)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["Limits"]);
+    expect(names(gateway)).toEqual(["Limits"]);
     expect(within(nav).getByRole("group", { name: "Administration" })).toHaveTextContent("Settings");
-    expect(
-      within(nav)
-        .getAllByRole("link")
-        .map((link) => link.textContent)
-        .slice(0, 2),
-    ).toEqual(["All projects", "Limits"]);
+    expect(names(panelOf(nav))).toEqual(["Limits", "Settings"]);
   });
 
   it("names an organization the person isn't in plainly, then leaves it", async () => {
@@ -111,7 +100,7 @@ describe("the sidebar in a project", () => {
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     const { router } = await renderApp(`/orgs/org_other/projects/${PROJECT}/limits`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    expect(await within(nav).findByRole("link", { name: "All projects" })).toHaveAttribute("href", "/orgs/org_other/projects");
+    expect(await within(nav).findByRole("link", { name: "Home" })).toHaveAttribute("href", "/orgs/org_other");
     release();
     expect(await notifications().findByText("That organization doesn't exist or you can't access it")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}`));
@@ -156,7 +145,7 @@ describe("the sidebar in a project", () => {
     on("GET", "orgs/:org/projects/:project", project());
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
-    expect(await within(sidebar()).findByRole("group", { name: "Checkout assistant" })).toBeInTheDocument();
+    expect(await within(sidebar()).findByRole("button", { name: "Checkout assistant" })).toBeInTheDocument();
   });
 });
 
@@ -167,29 +156,22 @@ describe("the sidebar in an organization", () => {
     await renderApp(`/orgs/${ORG}/projects`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("href", `/orgs/${ORG}`);
-    expect(within(nav).getAllByRole("link", { name: "Projects" })[0]).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    expect(await within(nav).findByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    expect(within(nav).getByRole("link", { name: "All projects" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).queryByRole("link", { name: "Providers" })).not.toBeInTheDocument();
     expect(await within(nav).findByRole("link", { name: "Support triage" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${OTHER_PROJECT}`);
     expect(within(nav).getByRole("link", { name: "Checkout assistant" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
   });
 
-  it("links the organization's members, limits, audit log and settings the person may see", async () => {
-    const rights = membership().rights.filter((r) => r !== "audit_log.view");
-    signedIn({ session: whoAmI({ memberships: [membership({ rights })] }) });
+  it("leads to the organization's settings, and hides the way there from a person who may open none", async () => {
+    signedIn({ session: whoAmI({ memberships: [membership({ rights: [] })], user: { ...whoAmI().user, is_instance_admin: false } }), projects: [] });
     await renderApp(`/orgs/${ORG}`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    expect(within(nav).getByText("Administration")).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Members" })).toHaveAttribute("href", `/settings/orgs/${ORG}/members`);
-    expect(within(nav).getByRole("link", { name: "Limits" })).toHaveAttribute("href", `/settings/orgs/${ORG}/limits`);
-    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
-    expect(within(nav).queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
-  });
-
-  it("leaves out the administration heading for a person who may open none of its pages", async () => {
-    signedIn({ session: whoAmI({ memberships: [membership({ rights: [] })] }) });
-    await renderApp(`/orgs/${ORG}`);
-    const nav = await screen.findByRole("navigation", { name: "Console" });
-    expect(within(nav).queryByText("Administration")).not.toBeInTheDocument();
+    expect(names(railOf(nav))[0]).toBe("Home");
+    await waitFor(() => expect(within(railOf(nav)).queryByRole("link", { name: "Project" })).not.toBeInTheDocument());
+    expect(within(nav).queryByRole("link", { name: "Organization settings" })).not.toBeInTheDocument();
+    await waitFor(() => expect(within(nav).queryByRole("status")).not.toBeInTheDocument());
+    expect(within(nav).queryByText("Projects")).not.toBeInTheDocument();
   });
 
   it("lists projects past the first page", async () => {
@@ -201,6 +183,89 @@ describe("the sidebar in an organization", () => {
     const nav = await screen.findByRole("navigation", { name: "Console" });
     expect(await within(nav).findByRole("link", { name: "Late project" })).toHaveAttribute("href", `/orgs/${ORG}/projects/proj_late`);
     expect(within(nav).getByRole("link", { name: "Checkout assistant" })).toBeInTheDocument();
+  });
+
+  it("lists the projects opened last of very many and a way to all of them", async () => {
+    signedIn({ projects: Array.from({ length: 1200 }, (_, i) => project({ id: `proj_${i}`, name: `Team ${9999 - i}` })) });
+    writeLast({ org: ORG, project: "proj_499" });
+    writeLast({ org: "org_globex", project: "proj_elsewhere" });
+    writeLast({ org: ORG, project: "proj_1099" });
+    await renderApp(`/orgs/${ORG}`);
+    const group = await projectsGroup();
+    expect(await within(group).findByRole("link", { name: "All 1,200 projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    const shown = within(group).getAllByRole("link", { name: /^Team/ });
+    expect(shown.map((p) => p.textContent)).toEqual(["TTeam 8900", "TTeam 9500", "TTeam 8800", "TTeam 8801", "TTeam 8802"]);
+    expect(window.localStorage.getItem("kaeso:sidebar-projects")).toBe("5");
+  });
+
+  it.each([
+    [20, 20, false],
+    [21, 5, true],
+  ])("of %i projects lists %i", async (all, shown, link) => {
+    signedIn({ projects: Array.from({ length: all }, (_, i) => project({ id: `proj_${i}`, name: `Team ${i}` })) });
+    await renderApp(`/orgs/${ORG}`);
+    const group = await projectsGroup();
+    await within(group).findByRole("link", { name: "Team 0" });
+    expect(within(group).getAllByRole("link", { name: /^Team/ })).toHaveLength(shown);
+    expect(within(group).queryByRole("link", { name: /^All \d/ }) !== null).toBe(link);
+  });
+
+  it("lists projects by name in a preview, and remembers none it opens", async () => {
+    signedIn({ projects: Array.from({ length: 30 }, (_, i) => project({ id: `proj_${i}`, name: `Team ${i}` })) });
+    writeLast({ org: ORG, project: "proj_17" });
+    setViewAs({
+      org: ORG,
+      kind: "role",
+      id: "role_1",
+      name: "Reader",
+      role: { id: "role_1", kind: "custom", name: "Reader" },
+      rights: ["org.view", "projects.view.all"],
+      everyProject: ["project.view"],
+      projects: new Map(),
+    });
+    onTestFinished(() => setViewAs(null));
+    writeLast({ org: ORG, project: "proj_9" });
+    await renderApp(`/orgs/${ORG}`);
+    const group = await projectsGroup();
+    await within(group).findByRole("link", { name: "Team 0" });
+    expect(
+      within(group)
+        .getAllByRole("link", { name: /^Team/ })
+        .map((a) => a.textContent),
+    ).toEqual(["TTeam 0", "TTeam 1", "TTeam 2", "TTeam 3", "TTeam 4"]);
+    expect(window.localStorage.getItem("kaeso:recent-projects")).toBe('["proj_17"]');
+  });
+
+  it("leads a role that may open one page of the settings alone to it, and a preview not to the instance", async () => {
+    signedIn({ session: whoAmI({ memberships: [membership({ rights: ["org.view", "webhooks.view"] })] }) });
+    setViewAs({
+      org: ORG,
+      kind: "role",
+      id: "role_1",
+      name: "Hooks",
+      role: { id: "role_1", kind: "custom", name: "Hooks" },
+      rights: ["webhooks.view"],
+      everyProject: ["project.view"],
+      projects: new Map(),
+    });
+    onTestFinished(() => setViewAs(null));
+    await renderApp("/settings/account/profile");
+    const rail = within(defined(document.querySelector<HTMLElement>("[data-sidebar-rail]")));
+    expect(await rail.findByRole("link", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/webhooks`);
+    expect(rail.queryByRole("link", { name: "Instance" })).not.toBeInTheDocument();
+  });
+
+  it("holds the rows the projects took last time while they load, so nothing below them moves", async () => {
+    signedIn({ projects: Array.from({ length: 6 }, (_, i) => project({ id: `proj_${i}`, name: `Team ${i}` })) });
+    const first = await renderApp(`/settings/orgs/${ORG}/general`);
+    await act(() => first.router.navigate({ to: "/orgs/$org", params: { org: ORG } }));
+    await screen.findByRole("link", { name: "Team 5" });
+    first.unmount();
+    queryClient.clear();
+    on("GET", "orgs/:org/projects", () => new Promise(() => {}));
+    await renderApp(`/orgs/${ORG}`);
+    const group = await projectsGroup();
+    expect(within(group).getByRole("status").children).toHaveLength(6);
   });
 
   it("opens the command palette from the search button", async () => {
@@ -261,41 +326,438 @@ describe("the organization switcher", () => {
     });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     const switcher = await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
-      name: "Northwind Labs Deletion on 20 Oct",
+      name: "Northwind Labs: Deletion on 20 Oct",
       description: "Switch or open settings",
     });
-    expect(switcher).toHaveTextContent("Deletion on 20 Oct");
     await user.click(switcher);
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitemradio", { name: /Northwind Labs/ })).toHaveTextContent("Deletion on 20 Oct");
     expect(within(menu).queryByRole("menuitem", { name: "Create organization" })).not.toBeInTheDocument();
   });
 
-  it("leaves out the organization list for a person in one organization who can't create more", async () => {
+  it("is only the organization's picture for a person in one organization who can't create more", async () => {
     signedIn({ session: whoAmI({ can_create_orgs: false, user: { ...whoAmI().user, is_instance_admin: false } }) });
-    const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(
-      await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
-        name: "Northwind Labs",
-        description: "Switch or open settings",
-      }),
-    );
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).queryByRole("menuitemradio")).not.toBeInTheDocument();
-    expect(within(menu).queryByRole("menuitem", { name: "Create organization" })).not.toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: "Organization settings" })).toBeInTheDocument();
+    await renderApp(`/orgs/${ORG}/projects`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(within(railOf(nav)).queryByRole("button", { name: "Northwind Labs" })).not.toBeInTheDocument();
+    expect(within(railOf(nav)).getByRole("img", { name: "Northwind Labs" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
   });
 });
 
-describe("the collapse button", () => {
-  it("sits in the sidebar's head, above the pages and the account", async () => {
+describe("the rail", () => {
+  it("leads to the organization, the project people were in last and the organization's settings, and marks where they are", async () => {
     signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { router } = await renderApp(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`);
+    const rail = railOf(await screen.findByRole("navigation", { name: "Console" }));
+    const area = (name: string) => within(rail).getByRole("link", { name });
+    expect(area("Project")).toHaveAttribute("aria-current");
+    await act(() => router.navigate({ to: "/orgs/$org", params: { org: ORG } }));
+    await waitFor(() => expect(area("Home")).toHaveAttribute("aria-current"));
+    expect(area("Project")).toHaveAttribute("href", `/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`);
+    expect(area("Project")).not.toHaveAttribute("aria-current");
+    expect(area("Organization settings")).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
+    expect(within(rail).getByRole("link", { name: /^Documentation/ })).toHaveAttribute("href", "https://docs.kaeso.app/");
+  });
+
+  it("leads to the first project's making while there is none, and to the first one while none was opened", async () => {
+    signedIn({ projects: [] });
     await renderApp(`/orgs/${ORG}/projects`);
-    const collapse = await screen.findByRole("button", { name: "Collapse sidebar" });
-    const account = await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" });
-    const search = screen.getByRole("button", { name: "Search" });
-    expect(collapse.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(collapse.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const rail = railOf(await screen.findByRole("navigation", { name: "Console" }));
+    await waitFor(() => expect(within(rail).getByRole("link", { name: "Project" })).toHaveAttribute("href", `/orgs/${ORG}/projects?create=true`));
+    // Only one area is ever marked, on the projects' own page too.
+    expect(rail.querySelectorAll("[aria-current]")).toHaveLength(1);
+    on("GET", "orgs/:org/projects", page([project()]));
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(within(rail).getByRole("link", { name: "Project" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`));
+  });
+
+  it("leaves the project's area out while there is none and the person may not make one", async () => {
+    signedIn({ projects: [], session: whoAmI({ memberships: [membership({ rights: ["org.view"] })] }) });
+    await renderApp(`/orgs/${ORG}/projects`);
+    const rail = railOf(await screen.findByRole("navigation", { name: "Console" }));
+    await waitFor(() => expect(within(rail).queryByRole("link", { name: "Project" })).not.toBeInTheDocument());
+    expect(within(rail).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current");
+  });
+
+  it("says nothing when what the marks ask for can't be read", async () => {
+    signedIn();
+    on("GET", "me/keys", apiError(500, "server_error", "The store is away."));
+    await renderApp(`/orgs/${ORG}/projects/${PROJECT}/prompts`);
+    await waitFor(() => expect(requests("GET", "me/keys").length).toBeGreaterThan(0), { timeout: 4000 });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(notifications().queryByText(/The store is away/)).not.toBeInTheDocument();
+  });
+
+  it("opens each area where the person left it, and the project last used", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { router } = await renderApp(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`);
+    const rail = railOf(await screen.findByRole("navigation", { name: "Console" }));
+    const area = (name: string) => within(rail).getByRole("link", { name });
+    await act(() => router.navigate({ to: "/settings/orgs/$org/members", params: { org: ORG } }));
+    await act(() => router.navigate({ to: "/orgs/$org/projects", params: { org: ORG } }));
+    await waitFor(() => expect(area("Home")).toHaveAttribute("aria-current"));
+    expect(area("Project")).toHaveAttribute("href", `/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`);
+    expect(area("Organization settings")).toHaveAttribute("href", `/settings/orgs/${ORG}/members`);
+    await act(() => router.history.back());
+    await waitFor(() => expect(area("Organization settings")).toHaveAttribute("aria-current"));
+    expect(area("Home")).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+  });
+
+  it("opens the areas with Option and a number, and hides the panel of the one people are in", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    signedIn();
+    const { user, router } = await renderApp(`/orgs/${ORG}`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await within(nav).findByRole("link", { name: "Checkout assistant" });
+    const press = (n: number) => act(() => window.dispatchEvent(new KeyboardEvent("keydown", { altKey: true, code: `Digit${n}`, key: "¡", cancelable: true })));
+    await user.keyboard("{Escape}");
+    press(2);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}`));
+    press(1);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}`));
+    press(1);
+    expect(panelOf(nav)).toHaveAttribute("data-panel-hidden");
+    // Held down, or typed into a field, where Option and a number write a character.
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { altKey: true, code: "Digit1", key: "¡", repeat: true })));
+    expect(panelOf(nav)).toHaveAttribute("data-panel-hidden");
+    // From the rail itself the focus goes along to the area.
+    const rail = within(defined(document.querySelector<HTMLElement>("[data-sidebar-rail]")));
+    act(() => rail.getByRole("link", { name: "Home" }).focus());
+    press(2);
+    await waitFor(() => expect(rail.getByRole("link", { name: "Project" })).toHaveFocus());
+    press(1);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}`));
+    const field = document.createElement("input");
+    document.body.append(field);
+    act(() => field.dispatchEvent(new KeyboardEvent("keydown", { altKey: true, code: "Digit1", key: "¡", bubbles: true })));
+    expect(panelOf(nav)).toHaveAttribute("data-panel-hidden");
+    field.remove();
+    press(1);
+    expect(panelOf(nav)).not.toHaveAttribute("data-panel-hidden");
+  });
+
+  it("shows and hides the panel over a small window's page with Option and the number of the current area", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    onScreen({ width: 700 });
+    signedIn();
+    await renderApp(`/orgs/${ORG}`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const press = (repeat = false) =>
+      act(() => window.dispatchEvent(new KeyboardEvent("keydown", { altKey: true, code: "Digit1", key: "¡", cancelable: true, repeat })));
+    expect(panelOf(nav)).toHaveAttribute("data-panel-hidden");
+    press();
+    expect(panelOf(nav)).toHaveAttribute("data-panel-over");
+    press(true);
+    expect(panelOf(nav)).toHaveAttribute("data-panel-over");
+    press();
+    expect(panelOf(nav)).not.toHaveAttribute("data-panel-over");
+    // What was chosen for a wider window stays.
+    expect(window.localStorage.getItem("kaeso:kaeso:sidebar:collapsed")).toBe("false");
+  });
+});
+
+describe("what each area was left on", () => {
+  const AREAS = "kaeso:areas";
+  const kept = () => JSON.parse(window.localStorage.getItem(AREAS) ?? "{}") as Record<string, Record<string, unknown>>;
+  const rail = async () => railOf(await screen.findByRole("navigation", { name: "Console" }));
+
+  it("keeps the names of the console's own pages, never an address or something opened on a page", async () => {
+    signedIn();
+    const { router } = await renderApp(`/orgs/${ORG}/analytics`);
+    await waitFor(() => expect(kept()[ORG]).toMatchObject({ home: "analytics" }));
+    await act(() => router.navigate({ href: `/orgs/${ORG}/nonsense` }));
+    await act(() => router.navigate({ href: "/settings/instance/orgs/org_acme" }));
+    await waitFor(() => expect(kept()[ORG]).toMatchObject({ home: "analytics", settings: "instance/orgs" }));
+    expect(window.localStorage.getItem(AREAS)).not.toContain("org_acme");
+  });
+
+  it("leads only to pages the person may open today", async () => {
+    signedIn({
+      session: whoAmI({ user: person({ is_instance_admin: false }), can_administer_instance: false, memberships: [membership({ rights: ["org.view"] })] }),
+    });
+    window.localStorage.setItem(AREAS, JSON.stringify({ [ORG]: { home: "providers", settings: "instance/users" } }));
+    await renderApp(`/orgs/${ORG}/projects`);
+    const areas = await rail();
+    await waitFor(() => expect(kept()[ORG]).toMatchObject({ home: "projects" }));
+    expect(within(areas).getByRole("link", { name: "Home" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    expect(within(areas).getByRole("link", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
+  });
+
+  it.each(["5", '"x"', "[]", "null", `{"${ORG}":5}`, `{"${ORG}":{"home":5,"project":{},"settings":["a"],"projects":{"a":1}}}`])(
+    "reads %s as nothing",
+    async (value) => {
+      signedIn();
+      window.localStorage.setItem(AREAS, value);
+      await renderApp(`/orgs/${ORG}`);
+      const areas = await rail();
+      await waitFor(() => expect(kept()[ORG]).toMatchObject({ home: "" }));
+      expect(within(areas).getByRole("link", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
+    },
+  );
+
+  it("keeps nothing once the session has ended by itself", async () => {
+    signedIn();
+    const { router } = await renderApp(`/orgs/${ORG}`);
+    await waitFor(() => expect(kept()[ORG]).toBeDefined());
+    on("GET", "orgs/:org/projects", apiError(401, "authentication", "Sign in to continue."));
+    signedOut();
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
+    expect(window.localStorage.getItem(AREAS)).toBeNull();
+  });
+});
+
+describe("what the sidebar says needs the person", () => {
+  const soon = () => new Date(Date.now() + 3 * 86_400_000).toISOString();
+
+  it("marks a project's limits and keys with a reason, asked once after the page", async () => {
+    signedIn();
+    on(
+      "GET",
+      "orgs/:org/projects/:project/limits",
+      page([limit({ amount: "100", used: "93" }), limit({ id: "lim_rate", kind: "request_rate", amount: "10", used: "10" })]),
+    );
+    on("GET", "me/keys", page([key({ project_id: PROJECT, state: "active", expires_at: soon() })]));
+    await renderApp(`/orgs/${ORG}/projects/${PROJECT}/prompts`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const limits = await within(nav).findByRole("link", { name: "Limits: a budget is over 90% used" }, { timeout: 4000 });
+    expect(limits).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}/limits?sort=used`);
+    expect(await within(nav).findByRole("link", { name: "API keys: one of your keys expires within 7 days" })).toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/projects/:project/limits")).toHaveLength(1);
+    expect(requests("GET", "me/keys")).toHaveLength(1);
+  });
+
+  it("marks nothing while nothing is wrong, and never asks for what the person may not open", async () => {
+    signedIn({ projectRights: ["prompts.view", "limits.view"] });
+    on("GET", "orgs/:org/projects/:project/limits", page([limit({ amount: "100", used: "50" })]));
+    await renderApp(`/orgs/${ORG}/projects/${PROJECT}/prompts`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/limits")).toHaveLength(1), { timeout: 4000 });
+    expect(within(nav).getByRole("link", { name: "Limits" })).toBeInTheDocument();
+    expect(requests("GET", "me/keys")).toHaveLength(0);
+  });
+
+  it("marks the settings when a new version waits for an instance admin, and the providers when a key needs a new sign-in", async () => {
+    signedIn();
+    on("GET", "instance/updates", available({ can_apply: false }));
+    on("GET", "orgs/:org/credentials", page([credential({ auth_error: "signed_out" })]));
+    await renderApp(`/orgs/${ORG}/projects`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(await within(nav).findByRole("link", { name: "Organization settings: a new version is ready" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await within(nav).findByRole("link", { name: "Providers: a provider account is signed out" })).toBeInTheDocument();
+  });
+});
+
+describe("pinning in the sidebar", () => {
+  it("keeps a pinned project first, for this person", async () => {
+    signedIn();
+    const { user } = await renderApp(`/orgs/${ORG}`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const projects = () => [...within(nav).getByRole("group", { name: "Projects" }).querySelectorAll("a .truncate")].map((el) => el.textContent);
+    await waitFor(() => expect(projects()).toEqual(["Checkout assistant", "Support triage", "All projects"]));
+    await user.click(await within(nav).findByRole("button", { name: "More for Support triage" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pin to the top" }));
+    await waitFor(() => expect(projects()).toEqual(["Support triage", "Checkout assistant", "All projects"]));
+    expect(window.localStorage.getItem("kaeso:pins")).not.toContain("Support triage");
+    await user.click(within(nav).getByRole("button", { name: "More for Support triage" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Unpin" }));
+    await waitFor(() => expect(projects()[0]).toBe("Checkout assistant"));
+  });
+
+  it("pins, copies and removes what was opened last", async () => {
+    signedIn();
+    const entry = (id: string) => ({ kind: "key", id, label: id, href: `/orgs/${ORG}/projects/${PROJECT}/keys?key=${id}` });
+    window.localStorage.setItem("kaeso:recent", JSON.stringify(["one", "two", "three", "four", "five", "six"].map(entry)));
+    const { user } = await renderApp(`/orgs/${ORG}`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const recent = () => names(within(nav).getByRole("group", { name: "Recent" }));
+    await waitFor(() => expect(recent()).toEqual(["one", "two", "three", "four", "five"]));
+    await user.click(within(nav).getByRole("button", { name: "More for three" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pin to the top" }));
+    await waitFor(() => expect(recent()).toEqual(["three", "one", "two", "four", "five", "six"]));
+    await user.click(within(nav).getByRole("button", { name: "More for one" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove from Recent" }));
+    await waitFor(() => expect(recent()).toEqual(["three", "two", "four", "five", "six"]));
+    await user.click(within(nav).getByRole("button", { name: "More for two" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Copy link" }));
+    expect(await notifications().findByText("Link copied")).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toContain("/keys?key=two");
+  });
+});
+
+describe("creating from the sidebar", () => {
+  it("offers what the person may create in the project's gateway, each straight to its form", async () => {
+    signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "prompts.manage" && r !== "sources.manage") });
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await user.click(await within(nav).findByRole("button", { name: "Create" }));
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Create key", "Add models", "Create alias", "Add limit"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Create alias" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models/aliases/new`));
+  });
+
+  it("opens the form of the page people are on instead of the page again", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await user.click(await within(nav).findByRole("button", { name: "Create" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Add limit" }));
+    expect(await screen.findByRole("dialog", { name: "Add limit" })).toBeInTheDocument();
+  });
+
+  it("adds a project's limit from the organization's limits, which are added under the same name", async () => {
+    signedIn();
+    window.localStorage.setItem("kaeso:last", JSON.stringify({ org: ORG, project: PROJECT }));
+    on("GET", "orgs/:org/limits", page([]));
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/settings/orgs/${ORG}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Settings" });
+    await screen.findByRole("separator");
+    await user.hover(within(nav).getByRole("link", { name: "Project" }));
+    expect(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" })).toBeInTheDocument();
+    await user.click(await within(nav).findByRole("button", { name: "Create" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Add limit" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/limits`));
+  });
+
+  it("goes straight there with its name when there is one thing to create, and shows nothing without any", async () => {
+    signedIn({ projectRights: ["limits.view", "keys.all.view", "keys.own.create"] });
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await user.click(await within(nav).findByRole("button", { name: "Create key" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/keys`));
+    signedIn({ projectRights: ["limits.view"] });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(within(nav).queryByRole("button", { name: /^Create/ })).not.toBeInTheDocument());
+  });
+
+  it("creates a project from the heading of the projects, only for people who may", async () => {
+    signedIn();
+    const { user, router } = await renderApp(`/orgs/${ORG}`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await user.click(await within(nav).findByRole("button", { name: "Create project" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects`));
+    expect(await screen.findByRole("dialog", { name: "Create project" })).toBeInTheDocument();
+  });
+});
+
+describe("the project's name", () => {
+  it("switches project on the same page from a list with a search, the last used first", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const name = await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" });
+    await user.click(name);
+    await user.type(await screen.findByRole("combobox", { name: "Search projects" }), "supp{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
+    await user.click(await within(nav).findByRole("button", { name: "Support triage" }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("option").map((o) => o.querySelector(".truncate")?.textContent)).toEqual([
+        "Support triage",
+        "Checkout assistant",
+        "All projects",
+      ]),
+    );
+    await user.click(screen.getByRole("option", { name: "All projects" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects`));
+  });
+
+  it("shows no page of another project before its rights are known", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await within(nav).findByRole("link", { name: "Playground" });
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/projects/:project/my-rights", async () => {
+      await held;
+      return myRights(["limits.view"], OTHER_PROJECT);
+    });
+    void router.navigate({ to: "/orgs/$org/projects/$project/limits", params: { org: ORG, project: OTHER_PROJECT } });
+    await waitFor(() => expect(within(nav).queryByRole("link", { name: "Playground" })).not.toBeInTheDocument());
+    answer();
+    expect(await within(nav).findByRole("link", { name: "Limits" })).toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Playground" })).not.toBeInTheDocument();
+  });
+
+  it("switches project all the same when its rights can't be asked for, and leaves saying so to the page", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" }));
+    let asked = 0;
+    on("GET", "orgs/:org/projects/:project/my-rights", () => (asked++ ? myRights(ALL_PROJECT_RIGHTS, OTHER_PROJECT) : apiError(409, "conflict", "Not now")));
+    await user.type(await screen.findByRole("combobox", { name: "Search projects" }), "supp{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
+    expect(asked).toBeGreaterThan(0);
+  });
+
+  it("asks for the other project beside the rights in it, since its page waits for both", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" }));
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/projects/:project/my-rights", async () => {
+      await held;
+      return myRights(ALL_PROJECT_RIGHTS, OTHER_PROJECT);
+    });
+    const asked = () => requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}`).length;
+    const before = asked();
+    await user.type(await screen.findByRole("combobox", { name: "Search projects" }), "supp{Enter}");
+    await waitFor(() => expect(asked()).toBe(before + 1));
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    answer();
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
+    expect(asked()).toBe(before + 1);
+  });
+
+  it("stays where the person went while the other project's rights were on their way", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" }));
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/projects/:project/my-rights", async () => {
+      await held;
+      return myRights(ALL_PROJECT_RIGHTS, OTHER_PROJECT);
+    });
+    await user.type(await screen.findByRole("combobox", { name: "Search projects" }), "supp{Enter}");
+    await user.click(within(nav).getByRole("link", { name: "Home" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}`));
+    answer();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}`);
+  });
+
+  it("opens the other project's overview where the person may not open the same page", async () => {
+    signedIn();
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const name = await within(nav).findByRole("button", { name: "Checkout assistant" });
+    signedIn({ projectRights: ["usage.view"] });
+    await user.click(name);
+    await user.click(await screen.findByRole("option", { name: "Support triage" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
   });
 });
 
@@ -478,6 +940,29 @@ describe("the account switcher", () => {
     const nav = await screen.findByRole("navigation", { name: "Console" });
     expect(within(nav).getByRole("link", { name: "checkout-web" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}/keys?key=key_web`);
     expect(within(nav).queryByRole("link", { name: "GPT-6 Sol" })).not.toBeInTheDocument();
+  });
+
+  it("leaves Recent out until something was opened", async () => {
+    signedIn();
+    await renderApp(`/orgs/${ORG}/projects`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await within(nav).findByRole("link", { name: "Checkout assistant" });
+    expect(within(nav).queryByText("Recent")).not.toBeInTheDocument();
+  });
+
+  it("shows under Recent only what the person may still open", async () => {
+    const entry = (kind: string, page: string, label: string) => ({ kind, id: label, label, href: `/orgs/${ORG}/projects/${PROJECT}/${page}` });
+    window.localStorage.setItem("kaeso:recent", JSON.stringify([entry("key", "keys?key=1", "checkout-web"), entry("model", "models?model=2", "GPT-6 Sol")]));
+    signedIn({
+      session: whoAmI({ memberships: [membership({ rights: ["org.view"], project_rights: [] })] }),
+      projectRights: ["limits.view", "models.view"],
+    });
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const recent = await within(sidebar()).findByRole("group", { name: "Recent" });
+    expect(names(recent)).toEqual(["GPT-6 Sol"]);
+    await act(() => router.navigate({ to: "/orgs/$org", params: { org: ORG } }));
+    expect(names(await within(sidebar()).findByRole("group", { name: "Recent" }))).toEqual(["GPT-6 Sol"]);
   });
 
   it("leaves Recent out while viewing as someone else, whose rights its links may not pass", async () => {

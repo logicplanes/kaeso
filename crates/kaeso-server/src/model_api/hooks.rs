@@ -296,6 +296,8 @@ pub struct Outcome {
     /// The allowance `request_body` left when it was written as the log keeps it while the
     /// request was decoded; `None` when the record still writes it.
     pub request_logged: Option<crate::services::log_media::Keep>,
+    /// The parts `request_body` was cut into at the same time.
+    pub request_cuts: crate::services::log_parts::Cuts,
     pub reply: Option<Response>,
     pub cancelled: bool,
     pub stream_progress: Option<StreamProgress>,
@@ -364,6 +366,9 @@ pub struct Outcome {
     pub tool_calls: u32,
     /// The session whose limits admitted the request; its charge counts there.
     pub limit_session: Option<kaeso_core::limits::SessionKey>,
+    /// The limits as they stood when the request began, which it is charged under when they
+    /// can't be read at its end.
+    pub limits: Option<std::sync::Arc<crate::services::limits::Applying>>,
     /// The repository and branch the client app works in.
     pub workspace: Option<Box<super::client_session::Workspace>>,
     /// The request's session is watched by its project's agent protection.

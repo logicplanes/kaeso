@@ -61,7 +61,7 @@ for (let i = 0; i < 2; i++) {
 ## Turn the cache on
 
 1. Open the project's **Settings**.
-2. Under **Response cache**, turn on **Cache replies**.
+2. Under **Requests**, turn on **Response cache**.
 3. In **Keep replies for**, choose how long a reply stays in the cache: from 5 minutes to 7 days. The default is 1 hour.
 
 Changing the project's settings needs the **Edit project** right. A new length applies to replies stored from then on.
@@ -97,11 +97,11 @@ The request log shows each request's result under **Response cache** ([request l
 
 ## Clear the cache
 
-Under **Response cache**, select **Clear cache**. Stored replies stop being served at once, on every gateway instance. Turning **Cache replies** off clears the cache too.
+Under **Requests**, choose **Clear** beside **Clear cache**. Stored replies stop being served at once, on every gateway instance. Turning **Response cache** off clears the cache too.
 
 ## Allow or forbid it for the organization
 
-An organization admin decides whether projects may use the cache at all. Open **Organization settings**, then **Logging**, and turn **Allow the response cache** off or on. Off stops the cache in every project at once and clears their entries. Turning it back on leaves each project's own switch as it was. This needs the **Edit organization** right.
+An organization admin decides whether projects may use the cache at all. Open **Organization settings**, then **Logging**, and turn **Response cache** off or on. Off stops the cache in every project at once and clears their entries. Turning it back on leaves each project's own switch as it was. This needs the **Edit organization** right.
 
 Operators can turn the cache off for the whole install, or tune it, with [the response cache settings](../self-hosting/configuration.md#response-cache).
 

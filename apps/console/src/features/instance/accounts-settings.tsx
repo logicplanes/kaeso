@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Dialog, DialogScope, Select, SettingsGroup, SettingsRow, Section, TagInput } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { AccountCreation, OrgCreation, SettingsView, SettingsUpdate } from "~/api/generated/types";
@@ -88,7 +88,8 @@ function useSaveSettings(onSaved?: () => void) {
   });
 }
 
-export function AccountsSettings({ settings }: { settings: SettingsView }) {
+/** Who can join and create organizations. */
+export function AccountsSettings({ settings, children }: { settings: SettingsView; children?: ReactNode }) {
   const [pending, setPending] = useState<Pending>(null);
   const [editing, setEditing] = useState(false);
   const save = useSaveSettings();
@@ -103,11 +104,7 @@ export function AccountsSettings({ settings }: { settings: SettingsView }) {
   };
   const usesDomains = settings.account_creation === "allowed_domains" || settings.org_creation === "allowed_domains";
   return (
-    <Section
-      spacing="settings"
-      title={t("instance.accounts", "Accounts")}
-      description={t("instance.accountsHint", "Who can create an account, and who can create organizations.")}
-    >
+    <Section spacing="settings" title={t("instance.accounts", "Accounts")}>
       <SettingsGroup>
         <SettingsRow
           title={t("instance.accountCreation", "Account creation")}
@@ -154,6 +151,7 @@ export function AccountsSettings({ settings }: { settings: SettingsView }) {
             </div>
           }
         />
+        {children}
       </SettingsGroup>
       <DialogScope open={editing}>
         <DomainsDialog

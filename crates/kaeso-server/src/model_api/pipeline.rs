@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -51,6 +52,7 @@ use crate::services::cooldowns;
 use crate::services::credentials::{self, ResolveError as CredentialError};
 use crate::services::guardrails::rules::LogMasks;
 use crate::services::log_media::Keep;
+use crate::services::log_parts;
 use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
 use crate::services::unbound_thinking;
@@ -337,8 +339,9 @@ impl Recording {
         self.state.in_flight.finish(async move {
             if let Some(logging) = logging {
                 match logging.await.and_then(|logged| logged) {
-                    Ok((body, left)) => {
-                        o.request_body = Some(body);
+                    Ok((read, left)) => {
+                        o.request_body = Some(read.text);
+                        o.request_cuts = read.split.into();
                         o.request_logged = Some(left);
                     }
                     Err(e) => {
@@ -517,6 +520,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         upstream_request_id: None,
         request_body: None,
         request_logged: None,
+        request_cuts: log_parts::Cuts::Unread,
         reply: None,
         cancelled: false,
         stream_progress: None,
@@ -557,6 +561,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         client_session: None,
         tool_calls: 0,
         limit_session: None,
+        limits: None,
         workspace: None,
         watch_session: false,
         agent_signals: crate::services::agent_protection::Signals::default(),
@@ -571,6 +576,8 @@ pub enum Stage {
     Catalogue,
     UnknownModel(String),
     AmbiguousModel(String),
+    /// An alias whose route only a newer release can read.
+    UnreadableAlias,
     ModelAccess(String),
     Setup,
     CustomProvidersOff,
@@ -1256,20 +1263,20 @@ pub(crate) fn in_place<T>(bytes: usize, work: impl FnOnce() -> T) -> T {
     }
 }
 
-type LoggedEarly = tokio::task::JoinHandle<Result<(Bytes, Keep), tokio::task::JoinError>>;
+type LoggedEarly = tokio::task::JoinHandle<Result<(log_parts::Read, Keep), tokio::task::JoinError>>;
 
 // A large body is written as the log keeps it on a blocking thread while the request is
 // decoded, so the raw body is let go once both are done instead of being held for the whole
 // call. The allowance it leaves goes with it, so the record writes only the reply.
-fn logged_early(body: Bytes, keep_media: bool) -> LoggedEarly {
+fn logged_early(body: Bytes, ingress: DialectId, keep_media: bool) -> LoggedEarly {
     let write = move || {
         let mut keep = if keep_media {
             Keep::media()
         } else {
             Keep::nothing()
         };
-        let logged = crate::services::log_media::shared_body(body, &mut keep);
-        (logged, keep)
+        let read = log_parts::read(body, log_parts::history_keys(ingress), Some(&mut keep));
+        (read, keep)
     };
     tokio::spawn(crate::off_thread::compute(write))
 }
@@ -1403,6 +1410,21 @@ fn no_such_model(model: &str) -> KppError {
 
 pub(super) fn usable(alias: &Alias, access: &Access<'_>) -> bool {
     alias.route.models().iter().any(|m| access.allows(m.uuid()))
+}
+
+// Refused rather than answered by the model whose name the alias may hide. A key that may use none
+// of its models isn't told of the alias, as with any other.
+pub(super) fn unreadable_alias(
+    model: &str,
+    refused: &ResolveError,
+    models: &BTreeSet<CatalogueModelId>,
+    access: &Access<'_>,
+) -> KppError {
+    if !models.is_empty() && !models.iter().any(|m| access.allows(m.uuid())) {
+        return no_such_model(model);
+    }
+    // The kind apps try again after: in a rolling update another gateway may read the alias.
+    error(ErrorKind::Overloaded, 503, refused.to_string()).with_param("model")
 }
 
 // Only aliases with a model the key may use are named, as `/v1/models` lists only those.
@@ -1696,7 +1718,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             if decoded.len() < OFF_THREAD_BYTES {
                 rec.outcome().request_body = Some(decoded.clone());
             } else {
-                rec.logging = Some(logged_early(decoded.clone(), keep_media));
+                rec.logging = Some(logged_early(decoded.clone(), ingress, keep_media));
             }
         }
         let request_bytes = decoded.len();
@@ -1911,6 +1933,15 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                     ),
                     Stage::UnknownModel(name.clone()),
                 ),
+                ResolveError::Unreadable { models: uses, .. } => Failure::new(
+                    unreadable_alias(
+                        req.model(),
+                        &e,
+                        uses,
+                        &models.access(caller.key_id, caller.user_id, caller.service_account_id),
+                    ),
+                    Stage::UnreadableAlias,
+                ),
             })?,
     };
     if let Resolved::Model(entry, _) = &target
@@ -1964,6 +1995,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     if let (Some(_), Request::Speech(r)) = (&guards, &req) {
         rec.outcome().media = Some(super::media::units_of_speech(r));
     }
+    rec.outcome().limits.clone_from(&pre.limits);
     let sh = Shared {
         ingress,
         kind,
@@ -1981,7 +2013,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         timeout,
         guards: guards.as_ref(),
         restored_text,
-        limits: pre.limits.as_ref(),
+        limits: pre.limits.as_deref(),
         responses: &pre.responses,
         protection: pre
             .protection
@@ -2021,7 +2053,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
 struct Preloaded {
     kept: crate::services::logs::Kept,
     models: Option<Arc<ProjectModels>>,
-    limits: Option<crate::services::limits::Applying>,
+    limits: Option<Arc<crate::services::limits::Applying>>,
     responses: response_cache::Settings,
     // Read only for a request in an agent session, the only kind its rules brake.
     protection: Option<Arc<kaeso_core::agent_protection::Protection>>,
@@ -2047,7 +2079,7 @@ async fn preload(
         Preloaded {
             kept,
             models: models.ok(),
-            limits: limits.ok(),
+            limits: limits.ok().map(Arc::new),
             responses,
             protection,
         }
@@ -4464,6 +4496,7 @@ fn classify(f: &Failure) -> Next {
         | Stage::Catalogue
         | Stage::UnknownModel(_)
         | Stage::AmbiguousModel(_)
+        | Stage::UnreadableAlias
         | Stage::ModelAccess(_)
         | Stage::Reply
         | Stage::Guardrail

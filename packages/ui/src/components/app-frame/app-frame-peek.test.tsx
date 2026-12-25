@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { AppFrame, PEEK_DELAY } from "./app-frame.js";
 import { PageHeader } from "../page-header/page-header.js";
-import { Sidebar, useSidebar } from "../sidebar/sidebar.js";
+import { Sidebar } from "../sidebar/sidebar.js";
+import { useSidebar } from "../sidebar/sidebar-state.js";
 
 function wideScreen(wide: boolean) {
   vi.spyOn(window, "matchMedia").mockImplementation(
@@ -91,9 +92,8 @@ describe("AppFrame on a wide screen with the sidebar collapsed", () => {
     render(<Shell fill="parent" />);
     expect(screen.queryByRole("main")).toBeNull();
     expect(screen.getByText("Help")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Collapse now" }));
     const header = screen.getByRole("heading", { level: 2, name: "Usage" }).closest("header")!;
-    await userEvent.click(within(header).getByRole("button", { name: "Expand sidebar" }));
+    await userEvent.click(within(header).getByRole("button", { name: "Open navigation" }));
     const sheet = await screen.findByRole("dialog", { name: "Navigation" });
     fireEvent.pointerLeave(sheet);
     await userEvent.click(within(sheet).getByRole("link", { name: "Request logs" }));
@@ -166,8 +166,7 @@ describe("AppFrame's peek and sheet", () => {
   it("opens an embedded frame's peek inside the frame, not over the host page", async () => {
     wideScreen(false);
     render(<Shell fill="parent" />);
-    await userEvent.click(screen.getByRole("button", { name: "Collapse now" }));
-    await userEvent.click(within(screen.getByRole("heading", { level: 2 }).closest("header")!).getByRole("button", { name: "Expand sidebar" }));
+    await userEvent.click(within(screen.getByRole("heading", { level: 2 }).closest("header")!).getByRole("button", { name: "Open navigation" }));
     const sheet = await screen.findByRole("dialog", { name: "Navigation" });
     expect(sheet.closest('[data-app-frame="parent"]')).not.toBeNull();
     await waitFor(() => expect(sheet).toHaveClass("absolute"));

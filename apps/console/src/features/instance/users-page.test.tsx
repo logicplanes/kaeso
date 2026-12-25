@@ -6,6 +6,7 @@ import { instanceUser } from "~/test/fixtures/instance-account";
 import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { atFixtureTime } from "~/test/clock";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 /** The search field's own clear circle, which shares its name with the empty state's Clear search. */
 function fieldClear() {
@@ -53,6 +54,17 @@ describe("instance users list", () => {
     expect(within(table()).getAllByText("Active")).toHaveLength(2);
     expect(within(table()).getAllByText("15 Oct 2026")).toHaveLength(3);
     expect(userQueries()[0]).toEqual({ limit: "100" });
+  });
+
+  it("on a phone, says someone in two lines, and only a state that isn't as usual", async () => {
+    asPhone();
+    signedIn();
+    users([{ ...ADA, avatar_url: "/avatars/ada.webp", last_signed_in_at: null }, { ...GRACE, email: null } as unknown as InstanceUserView, LINUS]);
+    await renderApp(PATH);
+    const row = async (name: RegExp) => await screen.findByRole("row", { name });
+    expect(await row(/Ada Okafor/)).toHaveTextContent(/owner@example\.com.*Admin.*Never/);
+    expect(await row(/Grace Hopper/)).not.toHaveTextContent("Active");
+    expect(await row(/Linus Park/)).toHaveTextContent("Deactivated");
   });
 
   it("says whether each user has two-factor authentication", async () => {

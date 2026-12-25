@@ -16,6 +16,7 @@ import {
   Skeleton,
   Text,
   TimeseriesChart,
+  icons,
 } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { moneyIn, type Money } from "~/format/currency";
@@ -28,7 +29,7 @@ import { dialectLabel, limitKindLabel, windowLabel } from "~/format/labels";
 import { limitAmount, limitUse } from "~/format/limit-use";
 import { locale, t } from "~/i18n";
 import { LimitFigure } from "~/kaeso/limit-figure";
-import { METRICS, metricTotal, type MetricId, PREVIOUS } from "~/kaeso/overview/metrics";
+import { METRICS, formatTotal, type MetricId, PREVIOUS } from "~/kaeso/overview/metrics";
 import { useMinute } from "~/kaeso/overview/timeline";
 import { PublicPage } from "~/shell/public-page";
 import { usePageTitle } from "~/shell/title";
@@ -187,6 +188,7 @@ function Usage({ v }: { v: SharedView }) {
   const ids: MetricId[] = ["requests", "tokens", ...(v.costs ? (["cost"] as const) : []), "errors", "cache"];
   const initial = ids.includes(v.metric as MetricId) ? (v.metric as MetricId) : "requests";
   const [metric, setMetric] = useState<MetricId>(initial);
+  const [view, setView] = useState<"chart" | "table">("chart");
   const m = METRICS[metric];
   const days = dayList(v.from, v.to);
   const point = (list: UsageRow[], day: string) => list.find((r) => r.key === day);
@@ -194,34 +196,48 @@ function Usage({ v }: { v: SharedView }) {
   const breakdowns = v.kind === "project_card" ? v.breakdowns.map((b) => ({ ...b, rows: b.rows.slice(0, 5) })) : v.breakdowns;
   return (
     <>
-      <Dashboard aria-label={t("kaeso.share.usage", "Usage in the period")} columns={2} headingLevel={2}>
-        <MetricTabs
-          aria-label={t("kaeso.share.metric", "Metric to chart")}
-          controls="shared-chart"
-          value={metric}
-          onValueChange={(id) => setMetric(id as MetricId)}
-          items={ids.map((id) => {
-            return {
-              id,
-              label: METRICS[id].label(),
-              value: METRICS[id].format(metricTotal(id, rows), money),
-            };
-          })}
-        />
-        <DashboardCell className="@dashboard-2:col-span-2" title={m.label()}>
-          <CellInset>
-            <Legend
-              items={[
-                { id: "now", label: t("kaeso.share.thisPeriod", "This period"), color: m.color },
-                { id: "before", label: t("kaeso.share.before", "The days before"), color: PREVIOUS, dashed: true },
-              ]}
+      <Dashboard aria-label={t("kaeso.share.usage", "Usage in the period")} columns={2} surface="cards" headingLevel={2}>
+        <DashboardCell
+          className="@dashboard-2:col-span-2"
+          lead={
+            <MetricTabs
+              figures
+              aria-label={t("kaeso.share.metric", "Metric to chart")}
+              controls="shared-chart"
+              value={metric}
+              onValueChange={(id) => setMetric(id as MetricId)}
+              items={ids.map((id) => {
+                return {
+                  id,
+                  label: METRICS[id].label(),
+                  value: formatTotal(id, rows, money),
+                };
+              })}
             />
-            <div id="shared-chart" className="mt-16">
+          }
+          title={t("kaeso.home.byDay", "Per day, UTC")}
+          actions={
+            <>
+              <Legend items={[{ id: "before", label: t("kaeso.share.before", "The days before"), color: PREVIOUS, dashed: true }]} />
+              <Button
+                size="sm"
+                variant="quiet"
+                icon={view === "chart" ? icons.list : icons.chart}
+                aria-label={view === "chart" ? t("kaeso.home.viewTable", "View as table") : t("kaeso.home.viewChart", "View as chart")}
+                disabled={rows.length === 0}
+                onClick={() => setView(view === "chart" ? "table" : "chart")}
+              />
+            </>
+          }
+        >
+          <CellInset>
+            <div id="shared-chart" className="mt-8">
               <TimeseriesChart
                 aria-label={m.label()}
                 kind="area"
                 height={280}
                 hideLegend
+                view={view}
                 shares={false}
                 formatValue={(value) => m.format(value, money)}
                 timeZone="UTC"
@@ -250,7 +266,7 @@ function Usage({ v }: { v: SharedView }) {
         </DashboardCell>
       </Dashboard>
       {breakdowns.length > 0 && (
-        <Dashboard aria-label={t("kaeso.share.breakdowns", "Where the usage went")} columns={2}>
+        <Dashboard aria-label={t("kaeso.share.breakdowns", "Where the usage went")} columns={2} surface="cards">
           {breakdowns.map((b, i) => (
             <Breakdown key={b.by} b={b} metric={metric} money={money} wide={rowAlone(i, breakdowns.length)} />
           ))}

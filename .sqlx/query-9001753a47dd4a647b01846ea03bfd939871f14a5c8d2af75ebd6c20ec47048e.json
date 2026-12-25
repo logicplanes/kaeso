@@ -1,0 +1,99 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH counted AS (SELECT * FROM unnest($3::text[], $4::text[], $5::date[]) AS c (provider, model_id, since)), calls AS (SELECT u.provider, u.model_id, u.day, u.user_id, u.requests, CASE WHEN u.source_id IS NULL THEN u.api_key_id END AS key_id, CASE WHEN u.user_id IS NULL THEN u.service_account_id END AS account_id FROM usage_daily u JOIN counted c ON c.provider = u.provider AND c.model_id = u.model_id AND u.day >= c.since WHERE u.org_id = $1 AND u.project_id = $2 AND u.day >= $6 AND u.day <= $7) SELECT provider AS \"provider!\", model_id AS \"model_id!\", day AS \"day?\", key_id AS \"key?\", user_id AS \"user?\", account_id AS \"service_account?\", sum(requests)::bigint AS \"requests!\", coalesce(sum(requests) FILTER (WHERE calls.day >= $8), 0)::bigint AS \"recent!\" FROM calls GROUP BY provider, model_id, GROUPING SETS ((day), (key_id), (user_id, account_id)) ORDER BY day",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "provider!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "usage_daily",
+            "name": "provider"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "model_id!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "usage_daily",
+            "name": "model_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "day?",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "usage_daily",
+            "name": "day"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "key?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "user?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "usage_daily",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "service_account?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "requests!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "recent!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "DateArray",
+        "Date",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "9001753a47dd4a647b01846ea03bfd939871f14a5c8d2af75ebd6c20ec47048e"
+}

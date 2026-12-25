@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { open } from "./support";
 
 test.describe("overlays on a 320px screen", () => {
-  test.use({ viewport: { width: 320, height: 568 } });
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true });
 
   test("a dialog's footer buttons share one row inside the dialog", async ({ page }) => {
     await open(page, "/components/dialog/examples");
@@ -14,17 +14,31 @@ test.describe("overlays on a 320px screen", () => {
     const create = (await dialog.getByRole("button", { name: "Create key" }).boundingBox())!;
     await expect(dialog.getByRole("button", { name: "Create key" }).locator("[data-shortcut]")).toBeHidden();
     expect(cancel.y).toBe(create.y);
-    expect(cancel.x).toBeCloseTo(box.x + 24, 0);
-    expect(create.x + create.width).toBeCloseTo(box.x + box.width - 24, 0);
+    expect(cancel.x).toBeCloseTo(box.x + 16, 0);
+    expect(create.x + create.width).toBeCloseTo(box.x + box.width - 16, 0);
   });
 
-  test("a popover stays on the screen", async ({ page }) => {
+  test("a popover comes from the foot of the screen, over its whole width", async ({ page }) => {
     await open(page, "/components/popover/examples");
     await page.locator("#ex-form").getByRole("button", { name: "Rename" }).click();
-    const popover = (await page.getByRole("dialog", { name: "Rename key" }).boundingBox())!;
-    expect(popover.x).toBeGreaterThanOrEqual(8);
-    expect(popover.x + popover.width).toBeLessThanOrEqual(312);
+    const popover = async () => await page.getByRole("dialog", { name: "Rename key" }).boundingBox();
+    await expect.poll(popover).toMatchObject({ x: 0, width: 320 });
+    await expect.poll(async () => ((b) => b && b.y + b.height)(await popover())).toBeCloseTo(568, 0);
   });
+});
+
+test("a popover stays beside its button in a small window with a mouse, and inside it", async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 700 });
+  await open(page, "/components/popover/examples");
+  const button = page.locator("#ex-form").getByRole("button", { name: "Rename" });
+  await button.click();
+  const popover = page.getByRole("dialog", { name: "Rename key" });
+  await expect(popover).toBeVisible();
+  const [at, box] = [(await button.boundingBox())!, (await popover.boundingBox())!];
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(480);
+  expect(box.width).toBeLessThan(480);
+  expect(Math.min(Math.abs(box.y - (at.y + at.height)), Math.abs(at.y - (box.y + box.height)))).toBeLessThanOrEqual(12);
 });
 
 test("a single-line tooltip too long for the screen wraps inside it", async ({ page }) => {

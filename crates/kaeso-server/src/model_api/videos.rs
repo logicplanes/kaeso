@@ -1205,10 +1205,7 @@ async fn settle(state: &AppState, mut row: VideoRow, job: VideoJob) -> Result<Vi
             .map_err(failed_store)?;
     } else {
         let units = units_of_job(&row, &job);
-        let prices = row
-            .prices
-            .as_ref()
-            .and_then(|p| serde_json::from_value::<Fields>(p.clone()).ok());
+        let prices = crate::services::catalogue::stored_prices(row.prices.as_ref());
         let usage = job.usage.clone().unwrap_or_default();
         let (prices, reported) = billed_by(&row, &job, prices, &usage, &units);
         let origin = crate::services::catalogue::stored_origin(row.price_origin.as_ref());

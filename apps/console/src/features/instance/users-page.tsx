@@ -20,7 +20,6 @@ import {
   Sheet,
   Skeleton,
   Status,
-  Switch,
   Tabs,
   Text,
   col,
@@ -42,6 +41,7 @@ import { InstanceInvitesPanel } from "./invites-panel";
 import { InstancePage } from "./instance-page";
 import { locale, t, type Locale } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const STATES = ["active", "deactivated", "deleted"] as const;
 type UserState = (typeof STATES)[number];
@@ -67,45 +67,51 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
   const phone = usePhone();
   const columns = useMemo(
     () =>
-      [
-        col.custom(
-          { id: "name", header: t("common.name", "Name"), size: 216, priority: 1, grow: true },
-          (u: InstanceUserView) => u.name,
-          (_v, u) => (
-            <span className="flex min-w-0 items-center gap-8">
-              <Avatar name={u.name} {...(u.avatar_url ? { src: u.avatar_url } : {})} size={20} decorative />
-              <span className="truncate">{u.name}</span>
-              {u.is_instance_admin && <Badge>{phone ? t("instance.admin", "Admin") : t("instance.instanceAdmin", "Instance admin")}</Badge>}
-            </span>
-          ),
-        ),
-        col.text({ id: "email", header: t("common.email", "Email"), size: 192, priority: 2 }, (u: InstanceUserView) => u.email ?? ""),
-        col.text({ id: "managedBy", header: t("instance.managedBy", "Managed by"), size: 144, priority: 3 }, (u: InstanceUserView) => u.managed_by?.name ?? ""),
-        col.custom(
-          { id: "state", header: t("instance.state", "State"), size: 104, priority: 1 },
-          (u: InstanceUserView) => u.state,
-          (v: string) => (STATE_DOT[v] ? <Status tone={STATE_DOT[v]}>{userStateLabel(v)}</Status> : <Text>{userStateLabel(v)}</Text>),
-        ),
-        col.text({ id: "twoFactor", header: t("instance.twoFactor", "Two-factor"), size: 104, priority: 4 }, (u: InstanceUserView) =>
-          u.totp_enabled ? t("common.on", "On") : t("common.off", "Off"),
-        ),
-        col.custom(
-          { id: "signedIn", header: t("instance.lastSignIn", "Last sign-in"), size: SIGNED_IN_WIDTH[lang], priority: 2 },
-          (u: InstanceUserView) => u.last_signed_in_at ?? "",
-          (v: string) => (v ? <time dateTime={v}>{formatRelative(v)}</time> : <Text tone="tertiary">{t("common.never", "Never")}</Text>),
-        ),
-        col.custom(
-          { id: "created", header: t("common.created", "Created"), size: CREATED_WIDTH[lang], priority: 3 },
-          (u: InstanceUserView) => u.created_at,
-          (v: string) => <time dateTime={v}>{formatDate(v)}</time>,
-        ),
-      ].map((c) => ({ ...c, enableSorting: false })),
+      phone
+        ? phoneColumns()
+        : [
+            col.custom(
+              { id: "name", header: t("common.name", "Name"), size: 216, priority: 1, grow: true },
+              (u: InstanceUserView) => u.name,
+              (_v, u) => (
+                <span className="flex min-w-0 items-center gap-8">
+                  <Avatar name={u.name} {...(u.avatar_url ? { src: u.avatar_url } : {})} size={20} decorative />
+                  <span className="truncate">{u.name}</span>
+                  {u.is_instance_admin && <Badge>{t("instance.instanceAdmin", "Instance admin")}</Badge>}
+                </span>
+              ),
+            ),
+            col.text({ id: "email", header: t("common.email", "Email"), size: 192, priority: 2 }, (u: InstanceUserView) => u.email ?? ""),
+            col.text(
+              { id: "managedBy", header: t("instance.managedBy", "Managed by"), size: 144, priority: 3 },
+              (u: InstanceUserView) => u.managed_by?.name ?? "",
+            ),
+            col.custom(
+              { id: "state", header: t("instance.state", "State"), size: 104, priority: 1 },
+              (u: InstanceUserView) => u.state,
+              (v: string) => (STATE_DOT[v] ? <Status tone={STATE_DOT[v]}>{userStateLabel(v)}</Status> : <Text>{userStateLabel(v)}</Text>),
+            ),
+            col.text({ id: "twoFactor", header: t("instance.twoFactor", "Two-factor"), size: 104, priority: 4 }, (u: InstanceUserView) =>
+              u.totp_enabled ? t("common.on", "On") : t("common.off", "Off"),
+            ),
+            col.custom(
+              { id: "signedIn", header: t("instance.lastSignIn", "Last sign-in"), size: SIGNED_IN_WIDTH[lang], priority: 2 },
+              (u: InstanceUserView) => u.last_signed_in_at ?? "",
+              (v: string) => (v ? <time dateTime={v}>{formatRelative(v)}</time> : <Text tone="tertiary">{t("common.never", "Never")}</Text>),
+            ),
+            col.custom(
+              { id: "created", header: t("common.created", "Created"), size: CREATED_WIDTH[lang], priority: 3 },
+              (u: InstanceUserView) => u.created_at,
+              (v: string) => <time dateTime={v}>{formatDate(v)}</time>,
+            ),
+          ].map((c) => ({ ...c, enableSorting: false })),
     [lang, phone],
   );
 
   return (
     <InstancePage
       title={t("instance.users", "Users")}
+      plain
       description={t("instance.usersHint", "Everyone with an account on this install.")}
       actions={
         <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setInviting(true)}>
@@ -157,6 +163,8 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
             aria-label={t("instance.users", "Users")}
             data={rows}
             columns={columns}
+            listOnPhone
+            density={phone ? "comfortable" : "default"}
             getRowId={(u) => u.id}
             loading={users.isPending}
             error={users.isError && rows.length === 0 ? t("instance.usersFailed", "Users couldn't load") : undefined}
@@ -203,6 +211,42 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
       )}
     </InstancePage>
   );
+}
+
+/** A phone's row: the person over their address, and at its end what is not as usual over when they last signed in. */
+function phoneColumns() {
+  return [
+    col.custom(
+      { id: "name", header: t("common.name", "Name"), size: 216, priority: 1, grow: true },
+      (u: InstanceUserView) => u.name,
+      (_v, u) => (
+        <span className="flex w-full min-w-0 items-center gap-12">
+          <Avatar name={u.name} {...(u.avatar_url ? { src: u.avatar_url } : {})} size={32} decorative />
+          <span className="flex min-w-0 flex-1 flex-col gap-2">
+            <Text weight="medium" truncate>
+              {u.name}
+            </Text>
+            <Text variant="small" tone="secondary" truncate>
+              {u.email ?? ""}
+            </Text>
+          </span>
+        </span>
+      ),
+    ),
+    col.custom(
+      { id: "state", header: t("instance.state", "State"), size: 120, priority: 1 },
+      (u: InstanceUserView) => u.state,
+      (_v, u) => (
+        <span className="flex min-w-0 flex-col items-end gap-2">
+          {u.state !== "active" ? <Text variant="small">{userStateLabel(u.state)}</Text> : u.is_instance_admin && <Badge>{t("instance.admin", "Admin")}</Badge>}
+          <Text variant="small" tone="secondary" truncate>
+            {u.last_signed_in_at ? formatRelative(u.last_signed_in_at) : t("common.never", "Never")}
+          </Text>
+        </span>
+      ),
+      { align: "end" as const },
+    ),
+  ].map((c) => ({ ...c, enableSorting: false }));
 }
 
 function noUsersIn(state: UserState): string {
@@ -279,6 +323,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
   });
   const admin = useApiMutation({
     mutationFn: async (on: boolean) => data(await api.PUT("/platform/v1/instance/users/{user}/instance-admin", { ...path, body: { is_instance_admin: on } })),
+    answers: instanceUserQuery(userId),
     invalidates: [...invalidates, ["session"]],
     onSuccess: (u) =>
       toast.success(
@@ -322,12 +367,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
               title={t("instance.instanceAdmin", "Instance admin")}
               description={t("instance.instanceAdminHint", "Manages the install; holds no rights inside organizations.")}
               control={
-                <Switch
-                  aria-label={t("instance.instanceAdmin", "Instance admin")}
-                  checked={u.is_instance_admin}
-                  loading={admin.isPending}
-                  onCheckedChange={(on) => !admin.isPending && admin.mutate(on)}
-                />
+                <SavedSwitch aria-label={t("instance.instanceAdmin", "Instance admin")} checked={u.is_instance_admin} save={(on) => admin.mutateAsync(on)} />
               }
             />
             {u.state === "active" ? (

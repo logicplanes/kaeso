@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Section, SettingsGroup, SettingsRow, Switch } from "@logicplanes/kaeso-ui";
+import { Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { ModelLifecycleSettings } from "~/api/generated/types";
 import { modelLifecycleQuery } from "~/api/queries/project-settings";
@@ -7,6 +7,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function ModelLifecycleSection({ org, project, canChange, archived }: { org: string; project: string; canChange: boolean; archived: boolean }) {
   const needs = useNeedsRight(org, project);
@@ -15,45 +16,39 @@ export function ModelLifecycleSection({ org, project, canChange, archived }: { o
   const save = useApiMutation({
     mutationFn: async (body: ModelLifecycleSettings) =>
       data(await api.PUT("/platform/v1/orgs/{org}/projects/{project}/model-lifecycle", { params: { path: { org, project } }, body })),
+    answers: query,
     invalidates: [query.queryKey],
     onSuccess: () => toast.success(t("project.lifecycle.saved", "Model retirement settings saved")),
   });
   const s = settings.data;
   const locked = !canChange ? needs("models.manage") : archived ? t("project.settings.archivedReadOnly", "An archived project can't change") : undefined;
-  const row = (key: keyof ModelLifecycleSettings, title: string, on: string, off: string) => (
+  const row = (key: keyof ModelLifecycleSettings, title: string, description: string) => (
     <SettingsRow
       title={title}
-      description={s ? (s[key] ? on : off) : undefined}
+      description={description}
       control={
-        <Switch
+        <SavedSwitch
           aria-label={title}
           checked={!!s?.[key]}
           disabled={!s || !!locked}
           {...(locked ? { disabledReason: locked } : {})}
-          loading={save.isPending && save.variables?.[key] !== s?.[key]}
-          onCheckedChange={(v) => s && save.mutate({ ...s, [key]: v })}
+          save={(v) => (s ? save.mutateAsync({ ...s, ...(save.isPending ? save.variables : {}), [key]: v }) : undefined)}
         />
       }
     />
   );
   return (
-    <Section
-      spacing="settings"
-      title={t("project.lifecycle.title", "Model retirement")}
-      description={t("project.lifecycle.hint", "What happens when a provider shuts down a model this project uses.")}
-    >
+    <Section spacing="settings" title={t("project.lifecycle.title", "Model retirement")}>
       <SettingsGroup>
         {row(
           "move_on_shutdown",
           t("project.lifecycle.move", "Move aliases on shutdown"),
-          t("project.lifecycle.moveOn", "On the shutdown day, aliases move to the replacement."),
-          t("project.lifecycle.moveOff", "Aliases keep the model; move them yourself."),
+          t("project.lifecycle.moveHint", "They move to the replacement; off, they keep the model."),
         )}
         {row(
           "serve_replacement",
           t("project.lifecycle.serve", "Answer retired models with the replacement"),
-          t("project.lifecycle.serveOn", "Apps that name a retired model get its replacement."),
-          t("project.lifecycle.serveOff", "Requests to a retired model fail with 410."),
+          t("project.lifecycle.serveHint", "Off, requests to a retired model fail with 410."),
         )}
       </SettingsGroup>
     </Section>

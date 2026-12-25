@@ -16,9 +16,11 @@ WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
+# Checks the lockfile against pnpm's supply-chain rules, such as the least age of a release, which takes the registry.
 RUN pnpm fetch --frozen-lockfile
 COPY . .
-RUN pnpm install --offline --frozen-lockfile --filter kaeso-console...
+# The same lockfile again: pnpm doesn't take over the check made before the workspace's projects were there.
+RUN pnpm install --offline --frozen-lockfile --trust-lockfile --filter kaeso-console...
 RUN pnpm --filter kaeso-console... build \
   && rm -rf apps/console/dist/.vite \
   && find apps/console/dist -name '*.map' -delete \

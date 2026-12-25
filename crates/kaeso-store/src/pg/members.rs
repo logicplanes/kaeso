@@ -144,6 +144,7 @@ pub async fn list_org(
     limit: i64,
     preset: Option<&str>,
     role: Option<Uuid>,
+    user_ids: Option<&[Uuid]>,
 ) -> Result<Vec<OrgMember>, StoreError> {
     Ok(sqlx::query_as!(
         OrgMember,
@@ -151,12 +152,13 @@ pub async fn list_org(
          m.created_at, u.avatar FROM org_memberships m JOIN users u ON u.id = m.user_id \
          LEFT JOIN org_roles r ON r.id = m.role_id \
          WHERE m.org_id = $1 AND ($2::uuid IS NULL OR m.id > $2) AND ($4::text IS NULL OR m.preset = $4) \
-         AND ($5::uuid IS NULL OR m.role_id = $5) ORDER BY m.id LIMIT $3",
+         AND ($5::uuid IS NULL OR m.role_id = $5) AND ($6::uuid[] IS NULL OR m.user_id = ANY($6)) ORDER BY m.id LIMIT $3",
         org_id,
         after,
         limit,
         preset,
-        role
+        role,
+        user_ids
     )
     .fetch_all(db)
     .await?)
@@ -420,6 +422,7 @@ pub async fn get_project(
 pub async fn list_project(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
+    user_ids: Option<&[Uuid]>,
     after: Option<Uuid>,
     limit: i64,
 ) -> Result<Vec<ProjectMember>, StoreError> {
@@ -427,10 +430,11 @@ pub async fn list_project(
         ProjectMember,
         "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, '{}'::text[] AS \"group_project_rights!\", r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar \
          FROM project_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN org_roles r ON r.id = m.role_id \
-         WHERE m.project_id = $1 AND ($2::uuid IS NULL OR m.id > $2) ORDER BY m.id LIMIT $3",
+         WHERE m.project_id = $1 AND ($2::uuid IS NULL OR m.id > $2) AND ($4::uuid[] IS NULL OR m.user_id = ANY($4)) ORDER BY m.id LIMIT $3",
         project_id,
         after,
-        limit
+        limit,
+        user_ids
     )
     .fetch_all(db)
     .await?)

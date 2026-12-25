@@ -64,6 +64,25 @@ describe("the bridge the app injects into an instance's page", () => {
     expect(messages().at(-1)).toEqual(["shell_post", { type: "theme", value: null }]);
   });
 
+  it.each([
+    ["beside a page of a small window", "sidebar", 700, "panel"],
+    ["on a phone's screen", "phone", 600, "menu"],
+    ["of an older console in a wide window", null, 1024, "panel"],
+    ["of an older console in a small one", null, 1023, "menu"],
+  ])("shows and hides the sidebar %s", (_where, nav, width, pressed) => {
+    const page = new Window({ url: "https://kaeso.example.com/", width });
+    page.document.body.innerHTML = `
+      <div data-app-frame="screen"${nav ? ` data-frame-nav="${nav}"` : ""}>
+        <nav data-sidebar-root=""><button data-sidebar-collapse="" id="panel"></button></nav>
+        <header data-phone-bar=""><button aria-haspopup="dialog" id="menu"></button></header>
+      </div>`;
+    const clicks: string[] = [];
+    for (const button of page.document.querySelectorAll("button")) button.addEventListener("click", () => clicks.push(button.id));
+    inject(page);
+    page.dispatchEvent(new page.CustomEvent("kaeso:shell", { detail: { type: "toggle-sidebar" } }));
+    expect(clicks).toEqual([pressed]);
+  });
+
   it("is defined once, however often the script runs", () => {
     const page = freshPage();
     const shell = inject(page);

@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { signedIn, without } from "~/test/fixtures";
 import { apiKey, catalogueModel, modelsApi, projectData, projectPath, usageRow } from "~/test/fixtures/project";
@@ -41,7 +41,7 @@ describe("what a key or a model did", () => {
     expect(requests("GET", USAGE).map((r) => r.query.get("key"))).toContain("key_web");
   });
 
-  it("writes them under a model on a phone, without asking for its days", async () => {
+  it("writes a model's cost at the end of its row on a phone, without asking for its days", async () => {
     windowOf(390);
     signedIn();
     projectData();
@@ -49,8 +49,7 @@ describe("what a key or a model did", () => {
     answers("anthropic/claude-sonnet-4-5");
     await renderApp(projectPath("models"));
 
-    expect(await screen.findByText("1,200 requests in 30 days")).toBeInTheDocument();
-    expect(screen.getByRole("gridcell", { name: /claude-sonnet-4-5/ })).toHaveTextContent("$4.32");
+    expect(within(await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ })).getByText("$4.32")).toBeInTheDocument();
     expect(requests("GET", USAGE).map((r) => r.query.get("group_by"))).not.toContain("day");
   });
 
@@ -116,13 +115,13 @@ describe("what a key or a model did", () => {
     await renderApp(projectPath("models"));
     const phoneRow = await screen.findByRole("gridcell", { name: /claude-sonnet-latest/ });
     await waitFor(() => expect(requests("GET", USAGE).at(-1)?.query.get("group_by")).toBe("model"));
-    expect(phoneRow).not.toHaveTextContent("in 30 days");
+    expect(phoneRow).not.toHaveTextContent("$0.00");
     cleanup();
     queryClient.clear();
 
     answers("anthropic/claude-sonnet-latest");
     await renderApp(projectPath("models"));
-    expect(await screen.findByText("1,200 requests in 30 days")).toBeInTheDocument();
+    expect(await screen.findByText("$4.32")).toBeInTheDocument();
   });
 
   it("leaves the cost out without the right to see it, and everything without the right to see usage", async () => {
@@ -189,8 +188,7 @@ describe("what a key or a model did", () => {
     projectData({ keys: [apiKey()] });
     answers("key_other");
     await renderApp(projectPath("keys"));
-    expect(await screen.findByText("No requests in 30 days")).toBeInTheDocument();
-    expect(screen.getByRole("gridcell", { name: /checkout-web/ })).toHaveTextContent("$0.00");
+    expect(await screen.findByText("$0.00")).toBeInTheDocument();
   });
 
   it("holds the figures' room in a wide window until they arrive, and dims a key without any", async () => {

@@ -406,6 +406,7 @@ const messages = (): Rule[] => [
   rule("errors.fieldNoNul", (v) => t("errors.fieldNoNul", "`{name}` must be text without a NUL character.", v)),
   rule("errors.fieldDate", (v) => t("errors.fieldDate", "`{name}` must be a date, YYYY-MM-DD.", v)),
   rule("errors.fieldFormat", (v) => t("errors.fieldFormat", "`{name}` must be a format, such as `openai_responses`.", v)),
+  rule("errors.ids", (v) => t("errors.ids", "`{param}` must be 1 to 100 ids starting with `{prefix}`, separated by commas.", v)),
   rule("errors.fieldLength100", (v) => t("errors.fieldLength100", "`{name}` must be 1 to 100 characters.", v)),
   rule("errors.fieldPositive", (v) => t("errors.fieldPositive", "`{name}` must be positive.", v)),
   rule("errors.limitParamRange", (v) => t("errors.limitParamRange", "`limit` must be between 1 and {max}.", v)),
@@ -993,6 +994,12 @@ const messages = (): Rule[] => [
   rule("errors.aliasTaken", (v) => t("errors.aliasTaken", "The alias `{name}` exists in this project.", v)),
   rule("errors.aliasSpelledLike", (v) =>
     t("errors.aliasSpelledLike", "The alias `{other}` differs from this name only in case, `_` or `-`; choose another name.", v),
+  ),
+  rule("errors.aliasUnreadable", (v) =>
+    t("errors.aliasUnreadable", "This version of Kaeso can't read the alias `{alias}`, which a newer one saved; update Kaeso to use it.", v),
+  ),
+  rule("errors.aliasUnreadableUses", (v) =>
+    t("errors.aliasUnreadableUses", "The alias `{alias}` uses this model, but this version of Kaeso can't read its route; update Kaeso first.", v),
   ),
   rule("errors.aliasOnlyWithRoute", () => t("errors.aliasOnlyWithRoute", "Send `alias` only with `route`.")),
   rule("errors.routeModel", () => t("errors.routeModel", "This model is not in the project's catalogue.")),

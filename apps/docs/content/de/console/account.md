@@ -4,7 +4,7 @@ description: Schützen Sie Ihr Konto, melden Sie andere Browser ab und wählen S
 order: 24
 ---
 
-Ihr Konto finden Sie unter **Konto** im Menü am Fuß der Seitenleiste. Es hat diese Seiten:
+Ihr Konto finden Sie unter **Konto** im Menü Ihres Bildes, unten in der Seitenleiste, oder auf einem Smartphone unten im Menü. Es hat diese Seiten:
 
 | Seite | Inhalt |
 | --- | --- |
@@ -21,15 +21,15 @@ Ihr Konto finden Sie unter **Konto** im Menü am Fuß der Seitenleiste. Es hat d
 
 ## E-Mail-Adresse ändern
 
-Wählen Sie unter **Profil** die Option **E-Mail ändern** und geben Sie die neue Adresse ein, bei eingeschalteter Zwei-Faktor-Authentifizierung auch einen Code aus Ihrer Authenticator-App oder einen Wiederherstellungscode. Kaeso schickt einen Bestätigungslink an die neue Adresse und einen Link zum Abbrechen der Änderung an die alte. Die Änderung gilt, sobald Sie den Bestätigungslink öffnen. Melden Sie den Browser ab, der die Änderung angefordert hat, melden Sie sich überall ab oder setzen Sie Ihr Passwort zurück, ist die Änderung ebenfalls abgebrochen.
+Wählen Sie unter **Profil** neben **E-Mail** die Option **Ändern** und geben Sie die neue Adresse ein, bei eingeschalteter Zwei-Faktor-Authentifizierung auch einen Code aus Ihrer Authenticator-App oder einen Wiederherstellungscode. Kaeso schickt einen Bestätigungslink an die neue Adresse und einen Link zum Abbrechen der Änderung an die alte. Die Änderung gilt, sobald Sie den Bestätigungslink öffnen. Melden Sie den Browser ab, der die Änderung angefordert hat, melden Sie sich überall ab oder setzen Sie Ihr Passwort zurück, ist die Änderung ebenfalls abgebrochen.
 
 Die Bestätigung meldet alle anderen Sitzungen Ihres Kontos ab. Der Browser, der den Link öffnet, bleibt angemeldet; öffnen Sie ihn dort, wo Sie nicht angemeldet sind, bleibt der Browser angemeldet, der die Änderung angefordert hat.
 
-Verwaltet eine Organisation Ihr Konto, gehört Ihre Adresse ihrem Identitätsanbieter, und **Profil** zeigt kein **E-Mail ändern**. Ändert der Anbieter Ihre Adresse innerhalb der bestätigten Domains der Organisation, ändert Ihre nächste Anmeldung über ihn sie auch in Kaeso ([verwaltete Konten](../self-hosting/single-sign-on-accounts.md#verwaltete-konten)).
+Verwaltet eine Organisation Ihr Konto, gehört Ihre Adresse ihrem Identitätsanbieter, und **Profil** zeigt daneben kein **Ändern**. Ändert der Anbieter Ihre Adresse innerhalb der bestätigten Domains der Organisation, ändert Ihre nächste Anmeldung über ihn sie auch in Kaeso ([verwaltete Konten](../self-hosting/single-sign-on-accounts.md#verwaltete-konten)).
 
 ## Passwort ändern
 
-Unter **Sicherheit** setzt **Passwort ändern** ein neues Passwort und meldet Ihre anderen Sitzungen ab. Melden Sie sich nur mit Links oder Single Sign-on an, haben Sie kein Passwort, und **Passwort festlegen** fügt eines hinzu.
+Unter **Sicherheit** setzt **Ändern** neben **Passwort** ein neues Passwort und meldet Ihre anderen Sitzungen ab. Melden Sie sich nur mit Links oder Single Sign-on an, haben Sie kein Passwort, und **Festlegen** fügt eines hinzu.
 
 Ihre Agenten arbeiten danach weiter. Wählen Sie **Auch meine Agenten trennen**, wenn jemand anderes einen mit Ihrem Konto verbunden haben könnte, etwa wenn Sie das Passwort ändern, weil es bekannt wurde; Kaeso widerruft dann jeden Agenten, den Sie autorisiert haben, und Sie verbinden Ihre neu.
 
@@ -39,7 +39,7 @@ Die Zwei-Faktor-Authentifizierung fragt bei jeder Anmeldung mit Passwort und mit
 
 Ein Anmeldelink zeigt zuerst das Konto, bei dem er anmeldet. Wählen Sie **Anmelden** nur, wenn Sie den Link selbst angefordert haben. Ist dieser Browser bei einem anderen Konto angemeldet, ersetzt die Anmeldung diese Sitzung hier.
 
-1. Wählen Sie unter **Sicherheit** die Option **Einrichten**.
+1. Wählen Sie unter **Sicherheit** neben **Zwei-Faktor-Authentifizierung** die Option **Einrichten**.
 2. Scannen Sie den QR-Code mit Ihrer Authenticator-App, oder geben Sie den Einrichtungsschlüssel ein.
 3. Geben Sie den 6-stelligen Code aus der App ein und wählen Sie **Einschalten**.
 4. Bewahren Sie die 10 Wiederherstellungscodes auf, die die Konsole einmal zeigt: Kopieren Sie sie oder wählen Sie **.txt herunterladen**. Jeder Code meldet Sie einmal an, statt eines Codes aus der App.

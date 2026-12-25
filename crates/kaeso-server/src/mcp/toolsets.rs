@@ -158,6 +158,7 @@ const ROUTES: &[(&str, &[&str])] = &[
             "project_key",
             "project_member_key_provisions",
             "project_service_accounts",
+            "org_service_accounts",
             "project_service_account",
             "project_sources",
             "project_source",

@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
@@ -640,6 +641,43 @@ pub(crate) async fn rights_in(
         Err(ApiError::NotFound(_) | ApiError::AddressNotAllowed(_)) => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// Those of `projects` in which the caller holds `right`, as a request to each would decide.
+pub(crate) async fn projects_with(
+    state: &AppState,
+    ctx: &Ctx,
+    right: ProjectRight,
+    projects: BTreeSet<uuid::Uuid>,
+) -> ApiResult<BTreeSet<uuid::Uuid>> {
+    // An agent's rights also depend on each project's networks, so only `rights_in` decides for it.
+    if ctx.agent().is_none() {
+        let scope = ctx.org()?;
+        if scope.every_project.contains(right) {
+            return Ok(projects);
+        }
+        // A person's other rights come from their memberships: one query instead of several per project.
+        if let (Some(me), Some(grant)) = (ctx.acting_user(), scope.grant.as_ref()) {
+            let mut held = BTreeSet::new();
+            for p in members::projects_in_org(&state.pg, me.uuid(), scope.org.id).await? {
+                let own = super::grants::project_from_store(&p.grant())?;
+                if projects.contains(&p.project_id)
+                    && effective_project_rights(Some(grant), Some(&own)).contains(right)
+                {
+                    held.insert(p.project_id);
+                }
+            }
+            return Ok(held);
+        }
+    }
+    let mut held = BTreeSet::new();
+    for project in projects {
+        let rights = rights_in(state, ctx, ProjectId::from_uuid(project)).await?;
+        if rights.is_some_and(|r| r.contains(right)) {
+            held.insert(project);
+        }
+    }
+    Ok(held)
 }
 
 async fn instance_admin(state: &AppState, session: &SessionRow) -> ApiResult<()> {

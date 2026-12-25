@@ -20,7 +20,6 @@ import {
   Sheet,
   Skeleton,
   Status,
-  Switch,
   Text,
   icons,
 } from "@logicplanes/kaeso-ui";
@@ -44,6 +43,7 @@ import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
 import { useMcpSignIn } from "~/kaeso/mcp-sign-in";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const SERVERS = (org: string) => ["orgs", org, "mcp-servers"];
 
@@ -102,6 +102,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
           body: { auto_approve_tool_changes: on },
         }),
       ),
+    answers: mcpServerQuery(org, serverId),
     invalidates: [SERVERS(org), projectToolViews(org)],
     onSuccess: (s) => {
       setConfirmingAuto(false);
@@ -263,14 +264,17 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
       </Section>
       <Section title={t("orgHome.mcp.toolChanges", "Tool changes")} spacing="none">
         <div className="flex flex-col gap-16">
-          <Switch
+          <SavedSwitch
             label={t("orgHome.mcp.autoApprove", "Auto-approve tool changes")}
             description={t("orgHome.mcp.autoApproveHint", "Offers a changed tool at once; off holds it for review.")}
             checked={s.auto_approve_tool_changes}
-            loading={setAutoApprove.isPending}
             disabled={!canManage}
             {...(canManage ? {} : { disabledReason: needs("mcp_servers.manage") })}
-            onCheckedChange={(on) => (on && heldCount > 0 ? setConfirmingAuto(true) : setAutoApprove.mutate({ on, server: s }))}
+            save={(on) => {
+              if (!on || heldCount === 0) return setAutoApprove.mutateAsync({ on, server: s });
+              setConfirmingAuto(true);
+              return undefined;
+            }}
           />
           <List
             aria-label={t("orgHome.mcp.toolChanges", "Tool changes")}

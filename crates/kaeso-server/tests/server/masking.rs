@@ -111,6 +111,19 @@ async fn a_provider_key_in_a_prompt_reaches_the_provider_and_the_log_as_a_placeh
     assert!(!logged.contains(KEY), "{logged}");
 }
 
+// So long a body is read for the log while the request is still decoded, before it is masked.
+#[tokio::test]
+async fn the_log_of_a_long_request_keeps_no_masked_value() {
+    let env = env().await;
+    rules(&env, json!({ "detectors": { "secrets": "mask" } })).await;
+    let long = "words of a long conversation ".repeat(12_000);
+    let a = ask(&env, &format!("{long} my key is {KEY}, {long}")).await;
+    assert_eq!(a.status, StatusCode::OK, "{}", a.text());
+    let logged = entry(&env, &a).await["content"]["request"].to_string();
+    assert!(logged.contains(&format!("{long} my key is [API_KEY_1], {long}")));
+    assert!(!logged.contains(KEY));
+}
+
 #[tokio::test]
 async fn a_request_with_more_values_than_a_guardrail_keeps_is_refused_and_logged_without_content() {
     let env = env().await;

@@ -1,6 +1,7 @@
 import { forwardRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useCompact } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
-import { useInset } from "../../utils/inset.js";
+import { useGutterPadded, useInset } from "../../utils/inset.js";
 import { arrowFocus } from "../../utils/arrow-focus.js";
 import { useUiText } from "../../i18n/context.js";
 
@@ -30,8 +31,11 @@ export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function Fil
   ref,
 ) {
   const inset = useInset();
+  const phone = useCompact();
+  // On a phone a settings page's lists and their controls run to its edges, so its own padding is theirs.
+  const padded = useGutterPadded() && phone;
   const t = useUiText();
-  const size = sizeProp ?? (inset ? "inset" : "md");
+  const size = sizeProp ?? (inset || padded ? "inset" : "md");
   return (
     <div
       ref={ref}
@@ -44,7 +48,7 @@ export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function Fil
           role="toolbar"
           aria-label={filtersLabel ?? t("filterRow.filters", "Filters")}
           aria-orientation="horizontal"
-          className="flex max-w-full min-w-0 flex-wrap items-center gap-8 max-sm:w-full"
+          className="phone-controls-soft flex max-w-full min-w-0 flex-wrap items-center gap-8 max-sm:w-full"
           onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => arrowFocus(e, { byItem: true })}
         >
           {children}

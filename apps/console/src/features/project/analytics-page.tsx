@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { lazy } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useProjectRights } from "~/auth/rights";
 import { AppFrame, Tabs } from "@logicplanes/kaeso-ui";
@@ -21,6 +21,8 @@ import { shiftDay } from "~/format/period";
 import { t } from "~/i18n";
 import { PeriodPicker } from "~/kaeso/period-picker";
 import { Share } from "~/kaeso/share";
+import { Late } from "~/shell/late";
+import { MissingPart } from "~/shell/missing-part";
 
 const loadParts = () => import("./analytics-breakdown");
 const Breakdown = lazy(() => loadParts().then((m) => ({ default: m.Breakdown })));
@@ -35,6 +37,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
   const span = useQuery(usageSpanQuery(org, project));
   const routes = useQuery({ ...projectUsageQuery(org, project, o.from, o.to, "route"), enabled: by === "route" });
   const sources = useQuery({ ...projectUsageQuery(org, project, o.from, o.to, "source"), enabled: by === "source" });
+  const members = useQuery({ ...projectUsageQuery(org, project, o.from, o.to, "member"), enabled: by === "member" });
   const timelineBy = isTimelineBy(by) ? by : "client";
   const hourly = useQuery({
     ...timelineQuery(org, project, `${o.from}T00:00:00Z`, `${shiftDay(o.to, 1)}T00:00:00Z`, "hour", { group_by: timelineBy }),
@@ -67,7 +70,17 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
     </Tabs>
   );
   const table =
-    by === "day" ? o.daily : by === "route" ? routes : isTimelineBy(by) ? hourly : by === "source" ? sources : (o.grouped[by as Dimension] ?? o.daily);
+    by === "day"
+      ? o.daily
+      : by === "route"
+        ? routes
+        : isTimelineBy(by)
+          ? hourly
+          : by === "source"
+            ? sources
+            : by === "member"
+              ? members
+              : (o.grouped[by as Dimension] ?? o.daily);
 
   return (
     <>
@@ -92,7 +105,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
             // them, the cell grew and moved what's under it when they came.
             !o.spendPending && <Efficiency o={o} />
           ) : view === "breakdown" ? (
-            <Suspense fallback={null}>
+            <Late quiet failed={<MissingPart />}>
               <Breakdown
                 o={o}
                 {...(search.metric ? { initial: search.metric } : {})}
@@ -112,9 +125,9 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
                 onRetry={() => void table.refetch()}
                 onByChange={(next) => setSearch({ by: next })}
               />
-            </Suspense>
+            </Late>
           ) : view && DIM[view] ? (
-            <DimensionView o={o} dim={DIM[view]} />
+            <DimensionView key={view} o={o} dim={DIM[view]} metric={search.metric} />
           ) : (
             <ControlRoom o={o} {...(search.metric ? { initial: search.metric } : {})} />
           )}

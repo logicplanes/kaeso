@@ -11,7 +11,7 @@ use axum::response::Response;
 use bytes::Bytes;
 use kaeso_codecs::elevenlabs::realtime::{self as rt, RealtimeApi};
 use kaeso_core::catalogue::Effective;
-use kaeso_core::catalogue::resolve::Resolved;
+use kaeso_core::catalogue::resolve::{ResolveError, Resolved};
 use kaeso_core::cost::MediaUnits;
 use kaeso_core::id::RequestId;
 use kaeso_core::limits::WorstCase;
@@ -260,6 +260,11 @@ impl Opening {
                     "model_id",
                 ));
             }
+            Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
+                let refused =
+                    crate::model_api::pipeline::unreadable_alias(&self.model, e, models, &access);
+                return Err(refused.with_param("model_id"));
+            }
             Err(_) => return Err(not_found()),
         };
         if !access.allows(entry.id) {
@@ -348,6 +353,7 @@ impl Opening {
         let format = self.audio_format();
         let mut outcome = self.entry(&caller, entry_id, &eff);
         outcome.credential_id = Some(credential_id);
+        outcome.limits = crate::services::limits::known_to(&self.state, &caller).await;
         Ok(Session {
             relay: Speaking {
                 api: self.api,

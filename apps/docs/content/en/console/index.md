@@ -10,11 +10,19 @@ The guides follow the order a new team needs them: providers, models and keys fi
 
 ## Find your way around the console
 
-The sidebar shows the organization's pages, or a project's when you work in one. The menu at its top switches organization and opens **Organization settings**, also in a project, where **All projects** under **Search** leads back and the project's name heads its pages. Under an organization's projects, **Administration** leads to its members, limits, audit log and settings. **Search** under it opens the command palette.
+The sidebar has two parts. The narrow rail leads to the console's areas: **Home** for the organization, **Project** for the project you were in last, and **Organization settings**. Each opens where you left it. The organization's picture at the top switches organization, and **Search** under it opens the command palette. At the foot are the documentation and your picture, whose menu opens your **Account** and, for instance admins, **Instance**.
 
-On the organization's pages, **Recent** under the projects lists the keys, models, members, service accounts and requests you opened last in it. A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings.
+The panel beside it lists the pages of the area you are in; rest the pointer on another area to see its pages without leaving yours. **Home** holds the organization's own pages and its projects. With more than 20 projects, it lists the five you opened last in this browser, and all of them behind **All projects**. A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings. The project's name above them switches to another project and keeps the page. The **+** beside a heading creates what belongs under it.
 
-The menu at its foot opens your **Account** and, for instance admins, **Instance**. What the sidebar lists depends on your [rights](members-and-roles.md).
+**Recent** lists the keys, models, members, service accounts and requests you opened last. The menu behind a project's or an entry's **…**, or a right click, pins it to the top or copies its link.
+
+A small mark beside a page says that something there needs you, and its tooltip says what: a budget over 90% used, one of your keys about to expire, a provider account that is signed out, or a new version for instance admins.
+
+Click the area you are in, or press `[`, to hide the panel or show it again; while it is hidden, resting on an area brings its pages over the page. Drag the panel's edge to resize it, and double-click it for the usual width. ⌥1 to ⌥3, or Alt+1 to Alt+3, open the areas, except in a browser on Linux, where those keys change its tabs. In a window under 1,080 pixels the panel starts hidden, and under 960 it only ever opens over the page: with the button before the page's name, `[` or a click on the area you are in. Choose a page, click beside it or press Escape, and it goes. On a tablet, tap an area to see its pages and tap it again to open it. What the sidebar lists depends on your [rights](members-and-roles.md).
+
+On a phone, the button at the top left opens the same pages as a menu that fills the screen. The areas stand at its foot, with **Help** and your **Account**, and the field at the top finds what the command palette finds. Press the project's name to see what you opened last, your other projects and your organizations. Swipe to the left, or go back, to close the menu.
+
+A page's main button at the top is round there and shows only its picture, such as **+** for **Create key**. Several others stand behind **…**.
 
 Press ⌘K, or Ctrl+K, to search pages, keys, models and members, to create things, or to switch organization or project. Paste a request's id, `req_…` from its `kaeso-request-id` header, to open it in the current project's request log.
 

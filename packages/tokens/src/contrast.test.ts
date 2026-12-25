@@ -49,7 +49,7 @@ function ratio(foreground: string, background: string): number {
   return contrast(fg, bg);
 }
 
-const surfaces = ["bg-panel", "bg-chrome", "bg-raised", "fill-1", "fill-2"] as const;
+const surfaces = ["bg-panel", "bg-chrome", "bg-side", "bg-raised", "fill-1", "fill-2"] as const;
 const neutralRules: readonly (readonly [keyof typeof neutral, keyof typeof neutral, number])[] = [
   ...(["text", "text-secondary"] as const).flatMap((fg) => surfaces.map((bg) => [fg, bg, 4.5] as const)),
   ...surfaces.map((bg) => ["text-tertiary", bg, 4.5] as const),

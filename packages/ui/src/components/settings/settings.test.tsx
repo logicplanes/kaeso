@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import userEvent from "@testing-library/user-event";
 import { SettingsGroup, SettingsRow } from "./settings.js";
 import { Section } from "../section/section.js";
 import { Switch } from "../switch/switch.js";
 import { Button } from "../button/button.js";
+import { Combobox } from "../combobox/combobox.js";
+import { Select } from "../select/select.js";
 import { icons } from "../../icons/vocabulary.js";
 
 describe("Settings", () => {
@@ -57,6 +61,23 @@ describe("Settings", () => {
     expect(screen.getByText("3 active").parentElement).not.toHaveAttribute("data-row-control");
   });
 
+  it("gives a field a line of its own on a phone, whether one types in it or chooses from a list", () => {
+    const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+    const rule = css.slice(css.indexOf("@utility row-field {"), css.indexOf("@utility grid-cols-row-actions"));
+    const fields = /&:has\(([\s\S]*?)\) \{\s*flex: 1 0 100%;/.exec(rule)?.[1] ?? "none";
+    render(
+      <SettingsGroup aria-label="Currency and time zone">
+        <SettingsRow title="Currency" control={<Select aria-label="Currency" size="sm" value="USD" options={[{ value: "USD", label: "USD" }]} />} />
+        <SettingsRow title="Time zone" control={<Combobox aria-label="Time zone" size="sm" value="UTC" options={[{ value: "UTC", label: "UTC" }]} />} />
+        <SettingsRow title="Exchange rates" control={<Button size="sm">Read again</Button>} />
+      </SettingsGroup>,
+    );
+    const slot = (role: string, name: string) => screen.getByRole(role, { name }).closest("[data-row-control]");
+    expect(slot("combobox", "Currency")?.querySelector(fields)).not.toBeNull();
+    expect(slot("combobox", "Time zone")?.querySelector(fields)).not.toBeNull();
+    expect(slot("button", "Read again")?.querySelector(fields)).toBeNull();
+  });
+
   it("keeps a switch at the row's end on a phone, where a field takes a line of its own", () => {
     render(
       <SettingsGroup aria-label="Time">
@@ -93,7 +114,7 @@ describe("Settings", () => {
 });
 
 describe("Settings rows", () => {
-  it("are exactly 64px with a description: no gap between title and description lines", () => {
+  it("are exactly 60px with a description: no gap between title and description lines", () => {
     render(
       <SettingsGroup aria-label="Account">
         <SettingsRow title="Email" description="owner@example.com" href="/settings/email" />
@@ -102,7 +123,7 @@ describe("Settings rows", () => {
     );
     const title = screen.getByText("Email");
     expect(title.parentElement).not.toHaveClass("gap-2");
-    expect(screen.getByRole("link", { name: /Email/ })).toHaveClass("min-h-64", "py-12");
+    expect(screen.getByRole("link", { name: /Email/ })).toHaveClass("min-h-60", "py-10");
   });
 
   it("divides rows by a hairline across the whole plate, as checkbox and radio cards in a group are, and hovers in the raised tone", () => {
@@ -124,15 +145,24 @@ describe("Settings rows", () => {
     expect(screen.getByRole("group", { name: "Account" })).toHaveAttribute("data-framed");
   });
 
-  it("gives a settings section the same header as Section: wrapping, actions on the title's line", () => {
+  it("opens a form across the row under its title", () => {
     render(
-      <Section spacing="settings" title="Members" description="People in the organization." actions={<button type="button">Invite</button>}>
-        <p>Rows</p>
-      </Section>,
+      <SettingsRow title="Allowed networks">
+        <textarea aria-label="Networks" />
+      </SettingsRow>,
     );
-    const header = screen.getByRole("heading", { name: "Members" }).closest("header")!;
-    expect(header).toHaveClass("mb-16", "flex-wrap", "pb-12", "rule-b");
-    expect(screen.getByRole("button", { name: "Invite" }).parentElement).toHaveClass("shrink-0");
+    expect(screen.getByRole("textbox", { name: "Networks" }).parentElement).toHaveClass("basis-full");
+  });
+
+  it("rings a field as quietly as the buttons beside it, and leaves a switch its own ring", () => {
+    render(
+      <SettingsGroup aria-label="Project">
+        <SettingsRow title="Name" control={<input aria-label="Name" />} />
+        <SettingsRow title="Cost in replies" control={<Switch aria-label="Cost in replies" />} />
+      </SettingsGroup>,
+    );
+    expect(screen.getByRole("textbox", { name: "Name" }).closest("[data-row-control]")).toHaveClass("controls-quiet");
+    expect(screen.getByRole("switch", { name: "Cost in replies" }).closest("[data-row-control]")).not.toHaveClass("controls-quiet");
   });
 
   it("breaks a long id or address in a description instead of widening the row", () => {

@@ -333,7 +333,7 @@ OIDC-Anfragen und das Lesen von SAML-Metadaten an private und Loopback-Adressen 
 
 ### Rechtliche Seiten
 
-Setzen Sie diese Einstellungen, wenn Ihre Installation öffentlich ist und das Recht am Ort des Betriebs ein Impressum oder eine Datenschutzerklärung verlangt. Die Konsole verlinkt jede gesetzte Seite auf ihren Anmeldeseiten und im Menü am Fuß der Seitenleiste, in einem neuen Tab. Ohne sie verlinkt sie keine.
+Setzen Sie diese Einstellungen, wenn Ihre Installation öffentlich ist und das Recht am Ort des Betriebs ein Impressum oder eine Datenschutzerklärung verlangt. Die Konsole verlinkt jede gesetzte Seite auf ihren Anmeldeseiten und im Kontomenü, in einem neuen Tab. Ohne sie verlinkt sie keine.
 
 #### `KAESO_LEGAL_IMPRINT_URL`
 

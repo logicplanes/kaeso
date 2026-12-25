@@ -28,7 +28,7 @@ flowchart LR
 - **美元汇率。** 每美元汇率是同一天的交叉汇率：欧洲央行该货币的汇率除以其美元汇率，保留 12 位小数。
 - **保留的汇率。** 获取失败时，Kaeso 保留已有汇率，控制台显示其日期。欧洲央行不再列出的货币保留其最后一个汇率。
 
-实例管理员可在[实例管理](../console/instance-administration.md#更改实例设置)的**汇率**中关闭获取；已获取的汇率保留。运维人员可用 `exchange_rates.url` 指向镜像（[配置](../self-hosting/configuration.md#汇率)）。
+实例管理员可在[实例管理](../console/instance-administration.md#更改实例设置)的**获取汇率**中关闭获取；已获取的汇率保留。运维人员可用 `exchange_rates.url` 指向镜像（[配置](../self-hosting/configuration.md#汇率)）。
 
 ## 支出
 

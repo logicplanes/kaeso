@@ -1,14 +1,14 @@
 import { Children, forwardRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
 import { NavWordmark } from "../logo/nav-wordmark.js";
-import { SectionHeader } from "./section-header.js";
+import { SectionHeader, SettingsHeader } from "./section-header.js";
 
 export const KAESO_SECTION_VARIANTS = {
   spacing: {
     default: { classes: "mt-48 first:mt-0", description: "48px between sections (default)" },
     settings: {
-      classes: "mt-48 first:mt-40",
-      description: "A section of a settings page: 40px under the header, 48px between sections, its heading beside its rows where the page is wide enough",
+      classes: "mt-40 first:mt-32",
+      description: "A section of a settings page: 40px between sections, its heading close above its rows without a rule and its actions on the heading's line",
     },
     none: { classes: "", description: "No outer spacing" },
   },
@@ -30,12 +30,11 @@ export const Section = forwardRef<HTMLElement, SectionProps>(function Section(
   { title, description, actions, rule, spacing = "default", children, className },
   ref,
 ) {
-  const headed = !!(title || actions);
-  const beside = headed && spacing === "settings";
+  const Header = spacing === "settings" ? SettingsHeader : SectionHeader;
   return (
-    <section ref={ref} className={cn(KAESO_SECTION_VARIANTS.spacing[spacing].classes, beside && "section-beside", className)}>
-      {headed && <SectionHeader title={title} description={description} actions={actions} rule={rule} />}
-      {beside ? <div className="min-w-0">{children}</div> : children}
+    <section ref={ref} className={cn(KAESO_SECTION_VARIANTS.spacing[spacing].classes, className)}>
+      {(title || actions) && <Header title={title} description={description} actions={actions} rule={rule} />}
+      {children}
     </section>
   );
 });

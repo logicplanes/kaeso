@@ -8,8 +8,9 @@ import { isCompactRowControl } from "../../utils/row-control.js";
 
 export const KAESO_SETTINGS_VARIANTS = {
   row: {
-    default: { classes: "min-h-64 py-12", description: "Title and description: at least 64px" },
-    single: { classes: "min-h-56 py-10", description: "One line: 56px" },
+    default: { classes: "min-h-60 py-10", description: "Title and description: at least 60px" },
+    single: { classes: "min-h-48 py-8", description: "One line: 48px" },
+    open: { classes: "pt-12 pb-20", description: "Opened: a form or a list across the row under its title" },
   },
 } as const;
 export const KAESO_SETTINGS_DEFAULT_VARIANTS = { row: "default" } as const;
@@ -39,12 +40,13 @@ export interface SettingsRowProps {
   onClick?: ((e: MouseEvent<HTMLElement>) => void) | undefined;
   id?: string | undefined;
   danger?: boolean | undefined;
+  children?: ReactNode | undefined;
   className?: string | undefined;
   "data-force"?: string | undefined;
 }
 
 export const SettingsRow = forwardRef<HTMLDivElement, SettingsRowProps>(function SettingsRow(
-  { title, description, icon, control, value, href, onClick, id, danger, className, "data-force": force },
+  { title, description, icon, control, value, href, onClick, id, danger, children, className, "data-force": force },
   ref,
 ) {
   const LinkComp = useLinkComponent();
@@ -59,13 +61,13 @@ export const SettingsRow = forwardRef<HTMLDivElement, SettingsRowProps>(function
         </span>
       )}
       <span className="flex min-w-0 flex-1 basis-160 flex-col">
-        <span id={id ? `${id}-title` : undefined} className={cn("text-body-lg font-medium", danger ? "text-danger-text" : "text-fg")}>
+        <span id={id ? `${id}-title` : undefined} className={cn("text-body font-medium", danger ? "text-danger-text" : "text-fg")}>
           {title}
         </span>
         {description && <span className="text-small text-fg-secondary text-pretty wrap-anywhere">{description}</span>}
       </span>
       {control && (
-        <span data-row-control="" className={cn("flex max-w-full shrink-0 items-center", !compact && "row-field")}>
+        <span data-row-control="" className={cn("flex max-w-full shrink-0 items-center", !compact && "row-field controls-quiet")}>
           {control}
         </span>
       )}
@@ -75,11 +77,12 @@ export const SettingsRow = forwardRef<HTMLDivElement, SettingsRowProps>(function
           {navigates && <Icon icon={icons.chevronRight} size="sm" className="text-fg-tertiary" />}
         </span>
       )}
+      {children && <div className="basis-full">{children}</div>}
     </>
   );
   const classes = cn(
     "@container relative flex w-full flex-wrap items-center gap-x-16 gap-y-8 px-20 text-left",
-    description ? KAESO_SETTINGS_VARIANTS.row.default.classes : KAESO_SETTINGS_VARIANTS.row.single.classes,
+    KAESO_SETTINGS_VARIANTS.row[children ? "open" : description ? "default" : "single"].classes,
     "not-first:hairline-t",
     navigates && "cursor-pointer transition-control hover:bg-raised-hover active:bg-raised-pressed focus-ring-inset first:rounded-t-group last:rounded-b-group",
     className,

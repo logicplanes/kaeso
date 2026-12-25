@@ -45,7 +45,7 @@ docker compose exec gateway kaeso-instance setup-link
 
 Kaeso ruft Anbieter mit den Anbieter-Schlüsseln Ihrer Organisation auf:
 
-1. Öffnen Sie in der Seitenleiste **Anbieter**, und wählen Sie **Anbieter-Schlüssel hinzufügen**.
+1. Öffnen Sie in der Seitenleiste oder auf einem Smartphone im Menü **Anbieter**, und wählen Sie **Anbieter-Schlüssel hinzufügen**.
 2. Wählen Sie den Anbieter, und fügen Sie seinen Schlüssel ein.
 3. Benennen Sie ihn, etwa `Production`, und wählen Sie **Schlüssel hinzufügen**.
 

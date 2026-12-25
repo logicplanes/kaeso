@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
+import { Late } from "~/shell/late";
 
 const FeedbackDialog = lazy(() => import("./feedback-dialog"));
 
@@ -27,8 +28,8 @@ export function FeedbackHost() {
   }, []);
   if (open === null) return null;
   return (
-    <Suspense fallback={null}>
+    <Late asked={open} onFail={() => setOpen(false)}>
       <FeedbackDialog open={open} onClose={() => setOpen(false)} />
-    </Suspense>
+    </Late>
   );
 }

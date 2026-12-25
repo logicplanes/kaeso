@@ -309,6 +309,27 @@ async fn a_row_counts_toward_the_buffer_what_it_holds_not_the_history_written_be
     reads_back(&env, &last, &body).await;
 }
 
+// A body this long is read for the log while the request is decoded.
+#[tokio::test]
+async fn a_long_request_and_its_next_turn_come_back_byte_for_byte() {
+    let env = env().await;
+    let (first, next) = (
+        Format::Anthropic.body(400, 9),
+        Format::Anthropic.body(401, 9),
+    );
+    assert!(first.len() > 256 * 1024);
+    let mut parts = 401;
+    for body in [&first, &next, &next] {
+        let id = send(&env, Format::Anthropic, body).await;
+        flush(&env).await;
+        let s = stored_one(&env, &id).await;
+        assert_eq!(s.request_parts, parts, "the system prompt and each message");
+        assert_eq!(part_rows(&env).await.len(), parts as usize);
+        reads_back(&env, &id, body).await;
+        parts = 402;
+    }
+}
+
 #[tokio::test]
 async fn every_named_format_stores_long_history_once_and_reads_it_back_byte_for_byte() {
     let env = env().await;

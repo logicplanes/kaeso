@@ -83,6 +83,7 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
           <LoadFailed query={prompts} title={t("project.prompts.listFailed", "The prompts couldn't load")} size="md" />
         ) : (
           <List
+            stackOnPhone
             aria-label={t("project.prompts.title", "Prompts")}
             items={items}
             loading={prompts.isPending}

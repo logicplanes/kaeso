@@ -6,6 +6,7 @@ import type { UsageRow } from "~/api/generated/types";
 import { exchangeRates, myMembership, providers, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, catalogueModel, externalSource, listed, projectData, projectMember, projectPath, serviceAccount, usageRow } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
+import { chosenFigure } from "~/test/charted";
 import { renderApp } from "~/test/render";
 
 function drawingOf(id: string): string {
@@ -181,23 +182,23 @@ describe("AnalyticsPage", () => {
     on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
     on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
       const by = query.get("group_by") ?? "day";
-      if (query.get("from") !== "2026-10-01") return { data: by === "model" ? [usageRow({ key: "openai/gpt-5.4-mini", requests: 20 })] : [] };
+      if (query.get("from") !== "2026-10-01") return { data: by === "model" ? [usageRow({ key: "openai/gpt-5.4-mini", requests: 100, errors: 5 })] : [] };
       return { data: rows[by] ?? [] };
     });
     const { user, router } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model`));
     const table = await breakdown();
     const items = async (name: string) => within(await screen.findByRole("list", { name })).findAllByRole("listitem");
 
-    await waitFor(async () => expect((await items("Requests by model"))[1]).toHaveTextContent(/gpt-5\.4-mini.*25%.*100%.*40$/));
+    await waitFor(async () => expect((await items("Requests by model"))[1]).toHaveTextContent(/gpt-5\.4-mini.*25%↓60%40$/));
     expect((await items("Requests by model"))[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%New120$/);
     expect(bodyRows(table)[0]).toHaveTextContent("Claude Sonnet 4.5");
 
-    await user.click(screen.getByRole("tab", { name: "Cost" }));
+    await user.click(screen.getByRole("tab", { name: /^Cost(?! and)/ }));
     expect(screen.getByText("$9.50")).toBeInTheDocument();
     expect((await items("Cost by model"))[0]).toHaveTextContent("gpt-5.4-mini");
     expect(bodyRows(table)[0]).toHaveTextContent("gpt-5.4-mini");
 
-    await user.click(screen.getByRole("tab", { name: "Error rate" }));
+    await user.click(screen.getByRole("tab", { name: /^Error rate/ }));
     const failed = await items("Failed requests by model");
     expect(failed).toHaveLength(1);
     await user.click(within(failed[0] as HTMLElement).getByRole("button"));
@@ -215,8 +216,8 @@ describe("AnalyticsPage", () => {
     });
     const { user } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&metric=tokens`));
     await breakdown();
-    expect(await screen.findByRole("heading", { name: "Tokens per day, UTC" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Tokens" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("figure", { name: "Tokens" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Tokens/ })).toHaveAttribute("aria-selected", "true");
 
     await user.click(screen.getByRole("radio", { name: "By route" }));
     await waitFor(() => expect(screen.getByRole("list", { name: "Tokens by route" })).toHaveTextContent("Chat → Messages"));
@@ -247,7 +248,7 @@ describe("AnalyticsPage", () => {
     await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=route&metric=cost`));
     await waitFor(() => expect(screen.getByRole("list", { name: "Requests by route" })).toHaveTextContent("Images"));
     expect(screen.getByRole("list", { name: "Requests by route" })).toHaveTextContent("new_format");
-    expect(screen.queryByRole("tab", { name: "Cost" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^Cost(?! and)/ })).not.toBeInTheDocument();
   });
 
   it("groups from a menu on a phone, where six segments would scroll out of sight", async () => {
@@ -939,7 +940,7 @@ describe("AnalyticsPage", () => {
     );
     const { user } = await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    const requestsChart = (await screen.findByRole("heading", { name: "Requests per day, UTC" })).closest("section") as HTMLElement;
+    const requestsChart = (await screen.findByRole("heading", { name: "Per day, UTC" })).closest("section") as HTMLElement;
     expect(await within(requestsChart).findByText("Couldn't load this chart")).toBeInTheDocument();
     failing = false;
     await user.click(within(requestsChart).getByRole("button", { name: "Try again" }));
@@ -991,8 +992,8 @@ describe("AnalyticsPage", () => {
     });
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
-    await waitFor(() => expect(document.querySelector("[data-metric-headline]")).toHaveTextContent(/€2\.95/));
+    fireEvent.click(await screen.findByRole("tab", { name: /^Cost(?! and)/ }));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/€2\.95/));
     expect(screen.getByText("In EUR at each day's ECB rate; the latest is of 13 Nov 2026.")).toBeInTheDocument();
     const table = await breakdown();
     await waitFor(() => expect(within(table).getByText("€1.15")).toBeInTheDocument());
@@ -1018,8 +1019,8 @@ describe("AnalyticsPage", () => {
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
     expect(await screen.findByText("In GBP at each day's ECB rate; before 5 Oct 2026 at the rate of 13 Nov 2026.")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
-    await waitFor(() => expect(document.querySelector("[data-metric-headline]")).toHaveTextContent(/£0\.94/));
+    fireEvent.click(await screen.findByRole("tab", { name: /^Cost(?! and)/ }));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/£0\.94/));
   });
 
   it("shows plain dollars without a note about rates in an organization that counts in US dollars", async () => {
@@ -1028,8 +1029,8 @@ describe("AnalyticsPage", () => {
     usage({ day: [usageRow({ cost: "1.25" })] });
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    fireEvent.click(await screen.findByRole("tab", { name: "Cost" }));
-    await waitFor(() => expect(document.querySelector("[data-metric-headline]")).toHaveTextContent(/\$1\.25/));
+    fireEvent.click(await screen.findByRole("tab", { name: /^Cost(?! and)/ }));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/\$1\.25/));
     expect(screen.queryByText(/ECB rate/)).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Currency" })).not.toBeInTheDocument();
   });
@@ -1065,20 +1066,20 @@ describe("the analytics views", () => {
       return query.get("from") === "2026-10-01"
         ? {
             data: [
-              usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 30, errors: 3, cost: "3" }),
-              usageRow({ key: "openai/gpt-5.4-mini", requests: 10, cost: "1" }),
+              usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 300, errors: 30, cost: "3" }),
+              usageRow({ key: "openai/gpt-5.4-mini", requests: 100, cost: "1" }),
             ],
           }
-        : { data: [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 20 }), usageRow({ key: "openai/gpt-5.4-mini", requests: 20 })] };
+        : { data: [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 200 }), usageRow({ key: "openai/gpt-5.4-mini", requests: 200 })] };
     });
     const { user, router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
 
     expect(await screen.findByRole("tab", { name: "Models", selected: true })).toBeInTheDocument();
     const table = await screen.findByRole("grid", { name: "Models in the period" });
     await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
-    expect(bodyRows(table)[0]).toHaveTextContent(/Claude Sonnet 4\.5.*30.*↑50%.*75%.*10%/);
-    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/Claude Sonnet 4\.5.*↑50%.*\+10/);
-    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/gpt-5\.4-mini.*↓50%.*−10/);
+    expect(bodyRows(table)[0]).toHaveTextContent(/Claude Sonnet 4\.5.*300.*↑50%.*75%.*10%/);
+    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/Claude Sonnet 4\.5.*↑50%.*\+100/);
+    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/gpt-5\.4-mini.*↓50%.*−100/);
 
     await user.click(bodyRows(table)[1] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
@@ -1118,8 +1119,9 @@ describe("the analytics views", () => {
     };
     const rows = await movers();
     expect(rows[0]).toHaveTextContent(/Claude Sonnet 4\.5.*↓100%.*−5,000/);
-    expect(rows[1]).toHaveTextContent(/tools-only.*↓100%.*−50/);
-    expect(rows[2]).toHaveTextContent(/gpt-5\.4-mini.*↑20%.*\+2/);
+    // Too few before for a percentage; how many they were still says it.
+    expect(rows[1]).toHaveTextContent(/tools-only−50$/);
+    expect(rows[2]).toHaveTextContent(/gpt-5\.4-mini\+2$/);
 
     // It called tools in this period, but its requests are all in the days before.
     await user.click(rows[1] as HTMLElement);
@@ -1164,7 +1166,7 @@ describe("the analytics views", () => {
     const names = async () => bodyRows(await breakdown()).map((r) => /few-tokens|many-tokens|middle/.exec(r.textContent ?? "")?.[0]);
     await waitFor(async () => expect(await names()).toEqual(["few-tokens", "middle", "many-tokens"]));
     await user.click(within(within(await breakdown()).getByRole("columnheader", { name: /Requests/ })).getByRole("button"));
-    await user.click(screen.getByRole("tab", { name: "Tokens" }));
+    await user.click(screen.getByRole("tab", { name: /^Tokens/ }));
     await waitFor(async () => expect(await names()).toEqual(["many-tokens", "middle", "few-tokens"]));
   });
 

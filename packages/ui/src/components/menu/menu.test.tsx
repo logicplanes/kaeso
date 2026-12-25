@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Menu } from "./menu.js";
 import { icons } from "../../icons/vocabulary.js";
 
@@ -49,6 +50,23 @@ describe("Menu", () => {
     expect(screen.getByRole("menuitem", { name: "Delete key" }).querySelector("[data-menu-glyph]")).not.toBeNull();
     const spacer = screen.getByRole("menuitem", { name: "Archive key" }).firstElementChild;
     expect(spacer).toHaveClass("hidden", "size-16", "group-has-data-menu-glyph/menu:block");
+  });
+});
+
+describe("Menu.LinkItem", () => {
+  it("closes the menu it is in, which may stay on the page the link leads to", async () => {
+    render(
+      <Menu defaultOpen>
+        <Menu.Trigger>
+          <button type="button">Northwind Labs</button>
+        </Menu.Trigger>
+        <Menu.Content>
+          <Menu.LinkItem href="#settings">Organization settings</Menu.LinkItem>
+        </Menu.Content>
+      </Menu>,
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Organization settings" }));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 });
 

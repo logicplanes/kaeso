@@ -30,6 +30,7 @@ export const RankList = forwardRef<
     items: RankItem[];
     loading?: boolean | undefined;
     rows?: number | undefined;
+    fill?: boolean | undefined;
     empty?: ReactNode | undefined;
     error?: ReactNode | undefined;
     onRetry?: (() => void) | undefined;
@@ -37,7 +38,7 @@ export const RankList = forwardRef<
     "aria-label": string;
     className?: string | undefined;
   }
->(function RankList({ items, loading, rows = 5, empty, error, onRetry, onOpen, "aria-label": ariaLabel, className }, ref) {
+>(function RankList({ items, loading, rows = 5, fill, empty, error, onRetry, onOpen, "aria-label": ariaLabel, className }, ref) {
   const t = useUiText();
   const list = useRef<HTMLOListElement | null>(null);
   const tops = useRef(new Map<string, number>());
@@ -72,7 +73,7 @@ export const RankList = forwardRef<
     return (
       <ol ref={ref} aria-label={ariaLabel} aria-busy className={cn("flex flex-col gap-2", className)}>
         {Array.from({ length: rows }, (_, i) => (
-          <li key={i} className={cn("flex h-36 items-center justify-between gap-12 px-12", onOpen && "coarse:h-44")}>
+          <li key={i} className={cn("flex h-36 items-center justify-between gap-12 px-12 foot:h-44 foot:px-0", onOpen && "coarse:h-44")}>
             <Skeleton shape="line" className={SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]} />
             <Skeleton shape="line" className="w-48" />
           </li>
@@ -98,7 +99,7 @@ export const RankList = forwardRef<
     );
   // A list that loads keeps the room of its rows whatever it holds, so emptying or a short list moves nothing under it.
   const spare = (shown: number) =>
-    loading !== undefined && shown < rows ? (
+    loading !== undefined && !fill && shown < rows ? (
       <div aria-hidden className="mt-2 flex flex-col gap-2">
         {Array.from({ length: rows - shown }, (_, i) => (
           <div key={i} className={cn("h-36", onOpen && "coarse:h-44")} />
@@ -146,40 +147,34 @@ export const RankList = forwardRef<
         else if (ref) ref.current = el;
       }}
       aria-label={ariaLabel}
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex flex-col gap-2", fill && "flex-1", className)}
       style={{ "--k-rank-note": snug(56, "secondary"), "--k-rank-value": snug(64, "value") } as CSSProperties}
     >
       {items.map((item) => {
         const body = (
           <>
             {item.share !== undefined && max > 0 && (
-              <span aria-hidden className="absolute inset-0 -z-1 overflow-hidden rounded-cell">
-                <span
-                  className="width-motion block h-full rounded-cell bg-fill-2"
-                  style={{ width: `${item.share > 0 ? Math.max(1, (item.share / max) * 100) : 0}%` }}
-                />
+              <span aria-hidden className="rank-share -z-1">
+                <span className="width-motion" style={{ width: `${item.share > 0 ? Math.max(1, (item.share / max) * 100) : 0}%` }} />
               </span>
             )}
             <span className="relative flex min-w-0 flex-1 items-center gap-8 text-body text-fg">{item.label}</span>
             {item.secondary !== undefined && (
               <span
-                className={cn(
-                  "relative min-w-56 shrink-0 text-right text-small text-fg-tertiary tabular max-sm:min-w-(--k-rank-note)",
-                  changes && "max-sm:hidden",
-                )}
+                className={cn("relative min-w-56 shrink-0 text-right text-small text-fg-tertiary tabular foot:min-w-(--k-rank-note)", changes && "foot:hidden")}
               >
                 {item.secondary}
               </span>
             )}
             {changes && (
               <span className="relative min-w-48 shrink-0 text-right text-small text-fg-tertiary tabular">
-                {typeof item.change === "object" ? <Delta value={item.change.value} better={item.change.better ?? "up"} /> : item.change}
+                {typeof item.change === "object" ? <Delta {...item.change} /> : item.change}
               </span>
             )}
             {item.value !== undefined && (
               <SwapValue
                 text={textOf(item.value)}
-                className="relative min-w-64 shrink-0 justify-end text-right text-body font-medium text-fg tabular max-sm:min-w-(--k-rank-value)"
+                className="relative min-w-64 shrink-0 justify-end text-right text-body font-medium text-fg tabular foot:min-w-(--k-rank-value)"
               >
                 {item.value}
               </SwapValue>
@@ -187,9 +182,13 @@ export const RankList = forwardRef<
           </>
         );
         // The plate lies under the row's own outline, or a full one hides the ring of the row the keyboard is on.
-        const row = cn("relative isolate flex h-36 w-full min-w-0 items-center gap-12 rounded-cell px-12 max-sm:gap-8", onOpen && "coarse:h-44");
+        const row = cn(
+          "relative isolate flex w-full min-w-0 items-center gap-12 rounded-cell-lg px-12 foot:gap-8 foot:px-0",
+          fill ? "h-full foot:min-h-44" : "h-36 foot:h-44",
+          onOpen && (fill ? "coarse:min-h-44" : "coarse:h-44"),
+        );
         return (
-          <li key={item.id} data-id={item.id} className={cn(arrived.current.has(item.id) && "value-swap-in")}>
+          <li key={item.id} data-id={item.id} className={cn(fill && "flex max-h-56 min-h-36 flex-1", arrived.current.has(item.id) && "value-swap-in")}>
             {onOpen && item.opens !== false ? (
               <button
                 type="button"

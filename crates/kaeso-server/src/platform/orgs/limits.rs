@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use axum::Json;
 use axum::extract::State;
@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use kaeso_core::decimal_input::LimitAmount;
 use kaeso_core::id::{GroupId, LimitId, OrgId, ProjectId};
 use kaeso_core::limits::{self, Kind, Limit, NamedModel, Period, Scope, Subject};
-use kaeso_core::rights::{ProjectRight, effective_project_rights};
+use kaeso_core::rights::ProjectRight;
 use kaeso_store::pg::limits as store;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use crate::platform::access::Ctx;
+use crate::platform::access::{Ctx, projects_with};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
@@ -27,6 +27,7 @@ use crate::platform::projects::limits::{
 };
 use crate::services::exchange_rates::{self as rates, Money};
 use crate::services::limits as engine;
+use crate::services::{catalogue, custom_providers};
 use crate::state::AppState;
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -137,8 +138,8 @@ pub(crate) async fn view(
         None
     } else {
         let part = match group {
-            Some(_) => store::used_of_group(&state.pg, &l, l.since(now), true).await,
-            None => store::used_of_org(&state.pg, row.org_id, &l, l.since(now), true).await,
+            Some(_) => store::observed_of_group(&state.pg, &l, l.since(now)).await,
+            None => store::observed_of_org(&state.pg, row.org_id, &l, l.since(now)).await,
         };
         match part {
             Ok(part) => {
@@ -795,36 +796,15 @@ pub async fn preview(
 
 // The limit's model list mustn't show a model from a catalogue the caller couldn't open, so each
 // project's own access decides, as it would for a request to that project.
-async fn catalogues_readable(state: &AppState, ctx: &Ctx) -> ApiResult<Vec<Uuid>> {
-    let scope = ctx.org()?;
-    if scope.every_project.contains(ProjectRight::ModelsView) {
-        return Ok(kaeso_store::pg::projects::ids_of_org(&state.pg, scope.org.id).await?);
-    }
-    // A member reads only where a membership adds the right; one query instead of one per project.
-    if ctx.agent().is_none()
-        && let (Some(me), Some(grant)) = (ctx.acting_user(), scope.grant.as_ref())
-    {
-        let mut readable = Vec::new();
-        for p in
-            kaeso_store::pg::members::projects_in_org(&state.pg, me.uuid(), scope.org.id).await?
-        {
-            let held = crate::platform::grants::project_from_store(&p.grant())?;
-            if effective_project_rights(Some(grant), Some(&held)).contains(ProjectRight::ModelsView)
-            {
-                readable.push(p.project_id);
-            }
-        }
-        return Ok(readable);
-    }
-    let mut readable = Vec::new();
-    for project in kaeso_store::pg::projects::ids_of_org(&state.pg, scope.org.id).await? {
-        let rights =
-            crate::platform::access::rights_in(state, ctx, ProjectId::from_uuid(project)).await?;
-        if rights.is_some_and(|r| r.contains(ProjectRight::ModelsView)) {
-            readable.push(project);
-        }
-    }
-    Ok(readable)
+async fn catalogues_readable(state: &AppState, ctx: &Ctx) -> ApiResult<BTreeSet<Uuid>> {
+    let all = kaeso_store::pg::projects::ids_of_org(&state.pg, ctx.org()?.org.id).await?;
+    projects_with(
+        state,
+        ctx,
+        ProjectRight::ModelsView,
+        all.into_iter().collect(),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -841,13 +821,19 @@ pub async fn models(
     ctx: Ctx,
     Path(_org): Path<String>,
 ) -> ApiResult<Json<List<OrgLimitModel>>> {
+    let org = ctx.org()?.org.id;
     let snapshot = state.kpmr.current();
+    let providers = custom_providers::of_org(&state, &state.pg, org).await?;
+    let readable: Vec<Uuid> = catalogues_readable(&state, &ctx)
+        .await?
+        .into_iter()
+        .collect();
+    // A model several projects list has the name the first of them gives it.
     let mut found: BTreeMap<(String, String), OrgLimitModel> = BTreeMap::new();
-    for project in catalogues_readable(&state, &ctx).await? {
-        let listed = crate::services::catalogue::project_models(&state, project).await?;
-        for entry in listed.catalogue.entries() {
-            let Some(eff) = crate::services::catalogue::effective(&state, entry, &listed.providers)
-            else {
+    for projects in readable.chunks(catalogue::PROJECTS_AT_ONCE) {
+        for row in kaeso_store::pg::catalogue::list_of_projects(&state.pg, org, projects).await? {
+            let entry = row.entry()?;
+            let Some(eff) = catalogue::effective(&state, &entry, &providers) else {
                 continue;
             };
             let provider = eff.provider.id().to_owned();

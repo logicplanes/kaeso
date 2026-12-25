@@ -11,7 +11,7 @@ packages:
     url: https://github.com/sparkle-project/Sparkle
     # Pinned exactly: scripts/appcast.sh signs updates with sign_update from the same release, and
     # Kaeso/Resources/Licenses/Sparkle-LICENSE.txt is this release's LICENSE.
-    exactVersion: 2.10.1
+    exactVersion: 2.11.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -74,6 +74,8 @@ targets:
 schemes:
   Kaeso:
     build:
+      # Each target's own architecture settings count; XcodeGen's default follows the run destination instead.
+      buildArchitectures: useTargetSettings
       targets:
         Kaeso: all
         KaesoTests: [test]

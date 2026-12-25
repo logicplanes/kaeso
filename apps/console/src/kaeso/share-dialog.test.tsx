@@ -4,6 +4,7 @@ import { ALL_ORG_RIGHTS, ORG, USER, signedIn, withRights } from "~/test/fixtures
 import { hoverReason } from "~/test/fixtures/org";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
+import { asPhone, onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { member, membersData } from "~/test/fixtures/org";
 import { lastDays } from "./share";
@@ -63,14 +64,7 @@ describe("sharing a page as a read-only link", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("leaves the analytics header only Share's icon on a phone, and it still opens the dialog", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-      addListener() {},
-      removeListener() {},
-    }));
+    asPhone();
     signedIn();
     projectData();
     usageApi();
@@ -81,6 +75,35 @@ describe("sharing a page as a read-only link", () => {
     expect(share).not.toHaveTextContent("Share");
     await user.click(share);
     expect(await screen.findByRole("dialog", { name: "Share a read-only link" })).toBeInTheDocument();
+  });
+
+  it.each([
+    [600, ""],
+    [700, "Share"],
+  ])("says %dpx wide with a mouse as much as leaves the page its name", async (width, words) => {
+    onScreen({ width });
+    signedIn();
+    projectData();
+    policy("anyone", null);
+    const { user } = await renderApp(projectPath("limits"));
+    const share = await screen.findByRole("button", { name: "Share" });
+    expect(share.textContent).toBe(words);
+    await waitFor(() => expect(share).toBeEnabled());
+    await user.click(await screen.findByRole("button", { name: "Share" }));
+    expect(await screen.findByRole("dialog", { name: "Share a read-only link" })).toBeInTheDocument();
+  });
+
+  it("names the project in the title before the organization's list of projects is in", async () => {
+    signedIn();
+    projectData();
+    usageApi();
+    policy("anyone", null);
+    on("GET", "orgs/:org/projects", () => new Promise(() => {}));
+    const { user } = await renderApp(projectPath(`analytics?${PERIOD}`));
+
+    await user.click(await screen.findByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog", { name: "Share a read-only link" });
+    expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant usage");
   });
 
   it("makes a live link to the project's analytics and shows its address once", async () => {
@@ -233,27 +256,31 @@ describe("sharing from other pages", () => {
     expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "budget", project: "proj_checkout", days: 1, expires_in_days: 30 });
   });
 
-  it("leaves the name out of the title when it can't be read", async () => {
+  it("names the project in the title also when the organization's list of projects can't be read", async () => {
     signedIn();
     projectData();
     on("GET", "orgs/:org/projects/:project/limits", { data: [], has_more: false, next_cursor: null });
     on("GET", "orgs/:org/projects", apiError(503, "unavailable", "The gateway failed."));
     policy("members", 90);
     const { dialog } = await shareFrom(projectPath("limits"));
-    expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Budgets");
+    expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant budgets");
   });
 
-  it("shares a project's summary of the last 30 days without names of members or keys to hide", async () => {
+  it("shares a project's summary of the period its overview shows, without names of members or keys to hide", async () => {
     signedIn();
     projectData();
     on("GET", "orgs/:org/projects/:project/usage", { data: [] });
     on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [] });
     policy("members", 90);
-    const { dialog } = await shareFrom(projectPath(""));
+    const { user, dialog } = await shareFrom(`${projectPath("")}?period=7d&metric=cost`);
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant summary");
     expect(within(dialog).queryByRole("checkbox", { name: "Member names" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("checkbox", { name: "Key names" })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "The project's name" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.click(within(dialog).getByRole("button", { name: "Make link" }));
+    await within(dialog).findByText(URL);
+    expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "project_card", days: 7 });
   });
 
   it("shares one's own stats, named until member names are hidden", async () => {

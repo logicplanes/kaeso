@@ -138,36 +138,40 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
           ) : null
         }
       />
-      {!bare && (
-        <FilterRow>
-          <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
-            <Input
-              type="search"
-              size="sm"
-              aria-label={t("orgHome.searchProjects", "Search projects")}
-              placeholder={t("orgHome.projectName", "Project name")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onClear={() => setQuery("")}
-            />
-          </div>
-          {seesUsage && (
-            <Select
-              aria-label={t("orgHome.sort", "Sort")}
-              size="sm"
-              icon={icons.sort}
-              value={sort ?? "name"}
-              onValueChange={setSort}
-              options={[
-                { value: "name", label: t("orgHome.sortName", "Name") },
-                { value: "requests", label: t("orgHome.sortRequests", "Most requests") },
-                ...(seesCost ? [{ value: "cost", label: t("orgHome.sortCost", "Highest cost") }] : []),
-              ]}
-            />
-          )}
-        </FilterRow>
-      )}
-      <AppFrame.Body padding="list">
+      <AppFrame.Body
+        padding="list"
+        top={
+          !bare && (
+            <FilterRow>
+              <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
+                <Input
+                  type="search"
+                  size="sm"
+                  aria-label={t("orgHome.searchProjects", "Search projects")}
+                  placeholder={t("orgHome.projectName", "Project name")}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onClear={() => setQuery("")}
+                />
+              </div>
+              {seesUsage && (
+                <Select
+                  aria-label={t("orgHome.sort", "Sort")}
+                  size="sm"
+                  icon={icons.sort}
+                  value={sort ?? "name"}
+                  onValueChange={setSort}
+                  options={[
+                    { value: "name", label: t("orgHome.sortName", "Name") },
+                    { value: "requests", label: t("orgHome.sortRequests", "Most requests") },
+                    ...(seesCost ? [{ value: "cost", label: t("orgHome.sortCost", "Highest cost") }] : []),
+                  ]}
+                />
+              )}
+            </FilterRow>
+          )
+        }
+      >
         {projects.isError && all.length === 0 ? (
           <LoadFailed query={projects} title={t("orgHome.projectsFailed", "The projects couldn't load")} />
         ) : (
@@ -218,13 +222,15 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
                     {showsFigures && figures(p.id, p.name, i)}
                   </>
                 ) : undefined,
-              date: (
-                <span className={phone ? undefined : "inline-block min-w-140 text-right"}>
-                  {p.archived_at
-                    ? t("orgHome.archivedOn", "Archived {date}", { date: formatDate(p.archived_at) })
-                    : t("orgHome.createdOn", "Created {date}", { date: formatDate(p.created_at) })}
-                </span>
-              ),
+              // A phone's row has no room for a date nobody acts on beside the requests.
+              date:
+                phone && !p.archived_at ? undefined : (
+                  <span className={phone ? undefined : "inline-block min-w-140 text-right"}>
+                    {p.archived_at
+                      ? t("orgHome.archivedOn", "Archived {date}", { date: formatDate(p.archived_at) })
+                      : t("orgHome.createdOn", "Created {date}", { date: formatDate(p.created_at) })}
+                  </span>
+                ),
             }))}
             onOpen={(item) => void navigate({ href: projectPath(org, item.id) })}
           />

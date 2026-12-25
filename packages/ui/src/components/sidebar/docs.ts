@@ -15,6 +15,7 @@ export const docs = {
     props: {
       children: "The app frame, and everything else that reads or changes the sidebar's state.",
       defaultRail: "Starts as a rail of icons instead of the full sidebar, until the person widens it.",
+      hideBelow: "Hides the sidebar in windows narrower than this many pixels, until the person hides or shows it themselves.",
       shortcut: "Lets the [ key collapse and open the sidebar on screens 1024px and wider, except while typing or in a dialog. On by default.",
       storageKey: "Remembers the rail, width, collapsed state and open groups in local storage under this key, so they survive a reload.",
     },

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Button, DialogScope, SettingsGroup, SettingsRow, Section, Switch, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { MyMembership } from "~/api/generated/types";
@@ -11,6 +11,7 @@ import { projectPath } from "~/shell/pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function MembershipsPage() {
   const memberships = useMemberships();
@@ -24,6 +25,7 @@ export function MembershipsPage() {
     <SettingsPage
       title={t("account.memberships", "Memberships")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.membershipsHint", "Your organizations, your rights in them, and their projects you belong to.")}
     >
       {memberships.length === 0 && <Text tone="secondary">{t("account.noMemberships", "You don't belong to an organization.")}</Text>}
@@ -48,7 +50,13 @@ export function MembershipsPage() {
               />
             )}
             {m.projects.length === 0 ? (
-              <SettingsRow title={t("account.noProjects", "No projects")} description={t("account.noProjectsHint", "You belong to none of its projects.")} />
+              <SettingsRow
+                title={
+                  <Text tone="secondary" weight="regular">
+                    {t("account.noProjectsHint", "You belong to none of its projects.")}
+                  </Text>
+                }
+              />
             ) : (
               m.projects.map((p) => (
                 <SettingsRow
@@ -143,12 +151,7 @@ function OrgEmails({ membership: m }: { membership: MyMembership }) {
       title={t("account.emailMeAboutOrg", "Email me about this organization")}
       description={t("account.emailMeAboutOrgHint", "Security emails arrive either way.")}
       control={
-        <Switch
-          aria-label={t("account.emailMeAboutOrg", "Email me about this organization")}
-          checked={!muted}
-          disabled={mute.isPending}
-          onCheckedChange={(on) => mute.mutate(!on)}
-        />
+        <SavedSwitch aria-label={t("account.emailMeAboutOrg", "Email me about this organization")} checked={!muted} save={(on) => mute.mutateAsync(!on)} />
       }
     />
   );

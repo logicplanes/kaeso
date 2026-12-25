@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Avatar, Sidebar, Text } from "@logicplanes/kaeso-ui";
+import { AppSidebar, Avatar } from "@logicplanes/kaeso-ui";
 import { useSession } from "~/auth/session";
 import { locale, t } from "~/i18n";
 import { dateFormatter } from "@logicplanes/kaeso-ui/format";
@@ -15,6 +15,7 @@ export function deletionCaption(iso: string | null | undefined, now = new Date()
   return t("shell.deletion.on", "Deletion on {day}", { day: date });
 }
 
+/** The organization and its menu, a picture in the rail. */
 export function OrgSwitcher({ org }: { org: string }) {
   const session = useSession();
   const current = session.memberships.find((m) => m.org_id === org);
@@ -23,22 +24,24 @@ export function OrgSwitcher({ org }: { org: string }) {
   const menus = useSidebarMenus();
   useEffect(() => preloadPictures(session.memberships.map((m) => m.org_avatar_url)), [session.memberships]);
 
+  // With one organization and no right to create another the menu would only repeat the rail's settings.
+  const switches = session.memberships.length > 1 || session.can_create_orgs;
   return (
     <OpensWhenReady ready={!!menus}>
-      <Sidebar.Switcher
-        side="bottom"
-        avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={20} decorative />}
+      <AppSidebar.RailSwitcher
+        avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={24} decorative />}
         label={name}
         {...(caption ? { caption, captionTone: "danger" as const } : {})}
         aria-label={t("shell.orgSwitcher.description", "Switch or open settings")}
+        switches
       >
-        {menus && <menus.OrgMenu org={org} onCreate={openCreateOrg} />}
-      </Sidebar.Switcher>
+        {switches ? menus ? <menus.OrgMenu org={org} onCreate={openCreateOrg} /> : null : undefined}
+      </AppSidebar.RailSwitcher>
     </OpensWhenReady>
   );
 }
 
-export function AccountSwitcher() {
+export function AccountSwitcher({ active }: { active: boolean }) {
   const session = useSession();
   const picture = session.user.avatar_url ? { src: session.user.avatar_url } : {};
   const menus = useSidebarMenus();
@@ -46,26 +49,16 @@ export function AccountSwitcher() {
 
   return (
     <OpensWhenReady ready={!!menus}>
-      <Sidebar.Switcher
-        avatar={<Avatar name={session.user.name} {...picture} size={20} decorative />}
+      <AppSidebar.RailSwitcher
+        at="bottom"
+        active={active}
+        avatar={<Avatar name={session.user.name} {...picture} size={24} decorative />}
         label={session.user.name}
         aria-label={t("shell.orgSwitcher.personDescription", "Account and sign out")}
-        header={
-          <div className="flex min-w-0 items-center gap-10">
-            <Avatar name={session.user.name} {...picture} size={32} decorative />
-            <div className="flex min-w-0 flex-col">
-              <Text weight="medium" truncate>
-                {session.user.name}
-              </Text>
-              <Text variant="small" tone="secondary" truncate>
-                {session.user.email}
-              </Text>
-            </div>
-          </div>
-        }
+        header={menus && <menus.AccountHead />}
       >
-        {menus && <menus.AccountMenu onCreate={openCreateOrg} />}
-      </Sidebar.Switcher>
+        {menus ? <menus.AccountMenu onCreate={openCreateOrg} /> : null}
+      </AppSidebar.RailSwitcher>
     </OpensWhenReady>
   );
 }

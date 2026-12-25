@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -17,6 +17,7 @@ import {
   Section,
   StepDialog,
   Switch,
+  Text,
 } from "@logicplanes/kaeso-ui";
 import { SettingsLoading } from "~/shell/settings-page";
 import { api, data } from "~/api/client";
@@ -28,6 +29,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
+import { CopyRow, CopyValue, HintAndReason, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
 import { useCatalogue } from "~/kaeso/catalogue";
@@ -59,19 +61,20 @@ import {
   samlDraft,
   type Protocol,
 } from "./sso-saml";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
-const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
-void Promise.allSettled([AllowedNetworksSection.preload()]);
+const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks").then((m) => m.AllowedNetworks));
+void Promise.allSettled([AllowedNetworks.preload()]);
 
 const INVITE_ONLY = "invite-only";
 const looksLikeDomain = (s: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s);
 
 export function OrgSecurityPage({ org }: { org: string }) {
   const security = useQuery(securityQuery(org));
-  // Provisioning's base URL row only has its control once the SCIM status is in; on a phone the control takes a line of its
-  // own, so drawn without it everything under it dropped when it came. The page waits for both; they load side by side.
+  // Provisioning's base URL is a row only once the SCIM status is in, so drawn without it everything under it dropped when
+  // it came. The page waits for both; they load side by side.
   const scim = useQuery(scimQuery(org));
   const s = security.data;
   return (
@@ -86,15 +89,84 @@ export function OrgSecurityPage({ org }: { org: string }) {
       {security.isError && !s ? (
         <LoadFailed query={security} title={t("org.security.loadFailed", "The security settings couldn't load")} />
       ) : !s || awaitingFirst(scim) ? (
-        <SettingsLoading rows={4} />
+        <SettingsLoading
+          sections={[
+            {
+              title: t("org.sso.title", "Single sign-on"),
+              rows: [
+                {
+                  title: t("org.sso.provider", "Identity provider"),
+                  hint: t("org.sso.notConnected", "Not connected; OpenID Connect and SAML work."),
+                  control: "button",
+                },
+              ],
+            },
+            {
+              title: t("org.scim.title", "Provisioning"),
+              rows: [
+                { title: t("org.scim.token", "Token"), hint: t("org.scim.noToken", "No token: the identity provider can't provision."), control: "button" },
+              ],
+            },
+            {
+              title: t("org.security.requirements", "Requirements"),
+              rows: [
+                {
+                  title: t("org.sso.require", "Require single sign-on"),
+                  hint: t("org.sso.connectFirstHint", "Connect an identity provider first."),
+                  control: "switch",
+                },
+                {
+                  title: t("org.twoFactor.require", "Require two-factor authentication"),
+                  hint: t("org.twoFactor.requireHint", "Needs a code at sign-in; single sign-on counts as one."),
+                  control: "switch",
+                },
+              ],
+            },
+            {
+              title: t("shell.page.apiKeys", "API keys"),
+              rows: [
+                {
+                  title: t("org.keyLifetime.noLimit", "Unlimited key lifetime"),
+                  hint: t("org.keyLifetime.never", "Keys may never expire."),
+                  control: "switch",
+                },
+                {
+                  title: t("kaeso.networks.title", "Allowed networks"),
+                  hint: t("org.networks.empty", "API keys work from every address; sign-ins aren't checked."),
+                  control: "button",
+                },
+              ],
+            },
+            {
+              title: t("org.sharedPolicy.title", "Shared links"),
+              description: t("org.sharedPolicy.description", "Read-only links to usage, member stats and budgets; never to request logs."),
+              rows: [
+                {
+                  title: t("org.sharedPolicy.allow", "Allow shared links"),
+                  hint: t("org.sharedPolicy.allowHint", "Tightening it applies to links made before, too."),
+                  control: "select",
+                },
+                {
+                  title: t("org.sharedPolicy.maxExpiry", "Longest expiry"),
+                  hint: t("org.sharedPolicy.maxExpiryHint", "Links made before keep their expiry."),
+                  control: "select",
+                },
+              ],
+            },
+          ]}
+        />
       ) : (
         <>
           <SingleSignOn org={org} security={s} />
           <Provisioning org={org} connected={!!s.sso} />
           {s.sso && <SsoGroups org={org} />}
           <Requirements org={org} security={s} />
-          <KeyPolicy org={org} days={s.max_key_lifetime_days ?? null} />
-          <OrgNetworks org={org} networks={s.allowed_networks} />
+          <Section spacing="settings" title={t("shell.page.apiKeys", "API keys")}>
+            <SettingsGroup>
+              <KeyPolicy org={org} days={s.max_key_lifetime_days ?? null} />
+              <OrgNetworks org={org} networks={s.allowed_networks} />
+            </SettingsGroup>
+          </Section>
           <SharedLinksPolicy org={org} policy={s.shared_links} />
           <OrgAgents org={org} />
         </>
@@ -119,20 +191,16 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
     },
   });
   return (
-    <Section
-      spacing="settings"
-      title={t("org.sso.title", "Single sign-on")}
-      description={t("org.sso.description", "Members sign in through your identity provider, over OpenID Connect or SAML.")}
-    >
+    <Section spacing="settings" title={t("org.sso.title", "Single sign-on")}>
       <SettingsGroup>
         {!sso ? (
           <SettingsRow
             title={t("org.sso.provider", "Identity provider")}
-            description={t("org.sso.notConnected", "Not connected.")}
+            description={t("org.sso.notConnected", "Not connected; OpenID Connect and SAML work.")}
             control={
               canManage ? (
-                <Button size="sm" variant="primary" onClick={() => setEditing(true)}>
-                  {t("org.sso.connect", "Connect an identity provider")}
+                <Button size="sm" aria-label={t("org.sso.connect", "Connect an identity provider")} onClick={() => setEditing(true)}>
+                  {t("org.sso.connectShort", "Connect")}
                 </Button>
               ) : null
             }
@@ -162,43 +230,47 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
                 </div>
               }
             />
-            {isSaml(sso) ? <SamlRows saml={sso.saml} /> : <SettingsRow title={t("org.sso.clientId", "Client id")} control={<Code>{sso.client_id}</Code>} />}
+            {isSaml(sso) ? (
+              <SamlRows saml={sso.saml} />
+            ) : (
+              <SettingsRow
+                title={t("org.sso.clientId", "Client id")}
+                control={<CopyValue value={sso.client_id} label={t("org.sso.copyClientId", "Copy client id")} />}
+              />
+            )}
             <SettingsRow
               title={t("org.sso.domains", "Email domains")}
               description={t("org.sso.domainsHint", "Verified domains' addresses sign in through the provider.")}
             />
-            {sso.domains.map((d) => (
-              <SettingsRow
-                key={d.domain}
-                title={
-                  <span className="flex min-w-0 items-center gap-8">
-                    <span className="truncate">{d.domain}</span>
-                    <Badge tone={d.verified ? "success" : "warning"}>
-                      {d.verified ? t("org.sso.verified", "Verified") : t("org.sso.unverified", "Unverified")}
-                    </Badge>
-                  </span>
-                }
-                description={
-                  d.verified
-                    ? t("org.sso.domainVerified", "Its addresses sign in through the provider.")
-                    : tRich("org.sso.domainUnverified", "Add this TXT record at {name}, then verify.", {
-                        name: <Code className="text-nowrap">{d.record_name}</Code>,
-                      })
-                }
-                control={
-                  d.verified ? undefined : (
-                    <div className="flex min-w-0 items-center gap-8">
-                      <CopyButton display="inline" value={d.record_value} label={t("org.sso.copyRecord", "Copy TXT value")} />
-                      {canManage && (
-                        <Button size="sm" loading={verify.isPending} onClick={() => verify.mutate()}>
-                          {t("org.sso.verify", "Verify")}
-                        </Button>
-                      )}
-                    </div>
-                  )
-                }
-              />
-            ))}
+            {sso.domains.map((d) => {
+              const domain = (
+                <span className="flex min-w-0 items-center gap-8">
+                  <span className="truncate">{d.domain}</span>
+                  <Badge tone={d.verified ? "success" : "warning"}>
+                    {d.verified ? t("org.sso.verified", "Verified") : t("org.sso.unverified", "Unverified")}
+                  </Badge>
+                </span>
+              );
+              if (d.verified)
+                return <SettingsRow key={d.domain} title={domain} description={t("org.sso.domainVerified", "Its addresses sign in through the provider.")} />;
+              return (
+                <CopyRow
+                  key={d.domain}
+                  title={domain}
+                  hint={tRich("org.sso.domainUnverified", "Add this TXT record at {name}, then verify.", {
+                    name: <Code className="text-nowrap">{d.record_name}</Code>,
+                  })}
+                  value={d.record_value}
+                  label={t("org.sso.copyRecord", "Copy TXT value")}
+                >
+                  {canManage && (
+                    <Button size="sm" loading={verify.isPending} onClick={() => verify.mutate()}>
+                      {t("org.sso.verify", "Verify")}
+                    </Button>
+                  )}
+                </CopyRow>
+              );
+            })}
             <SettingsRow
               title={t("org.sso.newMembers", "New members from SSO")}
               description={
@@ -232,20 +304,25 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
               <SamlAddresses acsUrl={security.saml_acs_url} entityId={security.saml_entity_id} />
             ) : (
               <>
-                <SettingsRow
+                <CopyRow
                   title={t("org.sso.redirectUrl", "Redirect URL")}
-                  description={
+                  hint={
                     sso.own_redirect
                       ? t("org.sso.registerRedirect", "Register it at the provider as the sign-in callback.")
                       : t("org.sso.sharedRedirect", "Every organization shares it; switch to your own.")
                   }
-                  control={<Address value={sso.redirect_url} label={t("org.sso.copyRedirect", "Copy redirect URL")} />}
+                  value={sso.redirect_url}
+                  label={t("org.sso.copyRedirect", "Copy redirect URL")}
                 />
                 {!sso.own_redirect && <OwnRedirect org={org} url={security.sso_redirect_url} canManage={canManage} />}
                 <SettingsRow
                   title={t("org.sso.keyId", "Key id")}
                   description={t("org.sso.keyIdHint", "The master key that encrypts the client secret.")}
-                  control={<Code>{sso.key_id}</Code>}
+                  control={
+                    <Text mono variant="caption" weight="regular" tone="secondary">
+                      {sso.key_id}
+                    </Text>
+                  }
                 />
               </>
             )}
@@ -282,29 +359,27 @@ function OwnRedirect({ org, url, canManage }: { org: string; url: string; canMan
     onSuccess: (r) => window.location.assign(r.authorization_url),
   });
   return (
-    <SettingsRow
+    <CopyRow
       title={t("org.sso.ownRedirect", "Your own redirect URL")}
-      description={t("org.sso.ownRedirectHint", "Add it at the provider, then switch to it.")}
-      control={
-        <Address value={url} label={t("org.sso.copyOwnRedirect", "Copy your own redirect URL")}>
-          {canManage && (
-            <Button size="sm" loading={move.isPending} onClick={() => move.mutate()}>
-              {t("org.sso.switchRedirect", "Switch")}
-            </Button>
-          )}
-        </Address>
-      }
-    />
+      hint={t("org.sso.ownRedirectHint", "Add it at the provider, then switch to it.")}
+      value={url}
+      label={t("org.sso.copyOwnRedirect", "Copy your own redirect URL")}
+    >
+      {canManage && (
+        <Button size="sm" loading={move.isPending} onClick={() => move.mutate()}>
+          {t("org.sso.switchRedirect", "Switch")}
+        </Button>
+      )}
+    </CopyRow>
   );
 }
 
 // An address people copy into their identity provider is shown whole, so it can be checked there character by character.
-function Address({ value, label, children }: { value: string; label: string; children?: ReactNode }) {
+function Address({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex min-w-0 items-center gap-8">
       <Code>{value}</Code>
       <CopyButton value={value} label={label} size="xs" />
-      {children}
     </div>
   );
 }
@@ -660,13 +735,16 @@ function Requirements({ org, security }: { org: string; security: SecurityView }
               : t("org.sso.connectFirstHint", "Connect an identity provider first.")
           }
           control={
-            <Switch
+            <SavedSwitch
               aria-label={t("org.sso.require", "Require single sign-on")}
               checked={security.require_sso}
               disabled={!!ssoReason}
               {...(ssoReason ? { disabledReason: ssoReason } : {})}
-              loading={requireSso.isPending}
-              onCheckedChange={(on) => (on ? setConfirming("sso") : requireSso.mutate(false))}
+              save={(on) => {
+                if (!on) return requireSso.mutateAsync(false);
+                setConfirming("sso");
+                return undefined;
+              }}
             />
           }
         />
@@ -674,13 +752,16 @@ function Requirements({ org, security }: { org: string; security: SecurityView }
           title={t("org.twoFactor.require", "Require two-factor authentication")}
           description={t("org.twoFactor.requireHint", "Needs a code at sign-in; single sign-on counts as one.")}
           control={
-            <Switch
+            <SavedSwitch
               aria-label={t("org.twoFactor.require", "Require two-factor authentication")}
               checked={security.require_2fa}
               disabled={!!tfaReason}
               {...(tfaReason ? { disabledReason: tfaReason } : {})}
-              loading={require2fa.isPending}
-              onCheckedChange={(on) => (on ? setConfirming("2fa") : require2fa.mutate(false))}
+              save={(on) => {
+                if (!on) return require2fa.mutateAsync(false);
+                setConfirming("2fa");
+                return undefined;
+              }}
             />
           }
         />
@@ -699,6 +780,7 @@ function useRequireSso(org: string, onDone?: () => void) {
   return useApiMutation({
     mutationFn: async (on: boolean) =>
       data(await api.PUT("/platform/v1/orgs/{org}/security/require-sso", { params: { path: { org } }, body: { enabled: on } })),
+    answers: securityQuery(org),
     invalidates: [securityQuery(org).queryKey, orgViewKey(org), ["session"]],
     onSuccess: (s) => {
       onDone?.();
@@ -712,6 +794,7 @@ function useRequire2fa(org: string, onDone?: () => void) {
   return useApiMutation({
     mutationFn: async (on: boolean) =>
       data(await api.PUT("/platform/v1/orgs/{org}/security/require-2fa", { params: { path: { org } }, body: { enabled: on } })),
+    answers: securityQuery(org),
     invalidates: [securityQuery(org).queryKey, orgViewKey(org), ["session"]],
     onSuccess: (s) => {
       onDone?.();
@@ -779,11 +862,11 @@ function Require2faDialog({ org, open, onOpenChange }: { org: string; open: bool
 function OrgNetworks({ org, networks }: { org: string; networks: string[] }) {
   const rights = useOrgRights(org);
   return (
-    <AllowedNetworksSection
-      spacing="settings"
+    <AllowedNetworks
+      as="row"
       networks={networks}
-      description={t("org.networks.description", "Where the organization's API keys work from; sign-ins aren't checked.")}
-      empty={t("org.networks.empty", "API keys work from every address.")}
+      note={t("org.networks.note", "For API keys; sign-ins aren't checked.")}
+      empty={t("org.networks.empty", "API keys work from every address; sign-ins aren't checked.")}
       hint={t("org.networks.hint", "One IPv4 or IPv6 network per line, such as 203.0.113.0/24; empty allows every address.")}
       canEdit={rights.has("security.allowed_networks.manage")}
       warnsOwnAddress
@@ -799,84 +882,81 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
   const needs = useNeedsRight(org);
   const rights = useOrgRights(org);
   const canManage = rights.has("security.key_policy.manage");
-  const [draft, setDraft] = useState(days === null ? "" : String(days));
+  const draft = useDraft(String(days ?? ""));
   const save = useApiMutation({
     mutationFn: async (next: number | null) =>
       data(await api.PUT("/platform/v1/orgs/{org}/security/key-policy", { params: { path: { org } }, body: { max_key_lifetime_days: next } })),
+    answers: securityQuery(org),
     invalidates: [securityQuery(org).queryKey, orgViewKey(org)],
-    onSuccess: (s) => {
-      setDraft(s.max_key_lifetime_days == null ? "" : String(s.max_key_lifetime_days));
-      toast.success(t("org.keyLifetime.saved", "Key lifetime saved"));
-    },
+    onSuccess: () => toast.success(t("org.keyLifetime.saved", "Key lifetime saved")),
   });
-  const value = Number(draft);
-  const problem = !draft
+  const value = Number(draft.value);
+  const problem = !draft.value
     ? t("org.keyLifetime.enterDays", "Enter a number of days")
     : !Number.isInteger(value) || value < 1
       ? t("org.wholeDays", "Enter whole days, at least 1")
-      : value === days
-        ? t("org.noChange", "No change to save")
-        : undefined;
+      : undefined;
   return (
-    <Section
-      spacing="settings"
-      title={t("org.keyLifetime.title", "Maximum key lifetime")}
-      description={t("org.keyLifetime.description", "Existing keys keep their expiry; new keys lose the “Never” option.")}
-    >
-      <SettingsGroup>
+    <>
+      <SettingsRow
+        title={t("org.keyLifetime.noLimit", "Unlimited key lifetime")}
+        description={
+          days === null
+            ? t("org.keyLifetime.never", "Keys may never expire.")
+            : t("org.keyLifetime.within", "New keys expire within {days}; projects can set less.", {
+                days: t("org.days", "{count, plural, one {# day} other {# days}}", { count: days }),
+              })
+        }
+        control={
+          <SavedSwitch
+            aria-label={t("org.keyLifetime.noLimit", "Unlimited key lifetime")}
+            checked={days === null}
+            disabled={!canManage}
+            {...(canManage ? {} : { disabledReason: needs("security.key_policy.manage") })}
+            save={(on) => {
+              draft.reset();
+              return save.mutateAsync(on ? null : 90);
+            }}
+          />
+        }
+      />
+      {days !== null && (
         <SettingsRow
-          title={t("org.keyLifetime.noLimit", "No limit")}
+          title={t("org.keyLifetime.max", "Maximum lifetime")}
           description={
-            days === null
-              ? t("org.keyLifetime.never", "Keys may never expire.")
-              : t("org.keyLifetime.within", "New keys expire within {days} at most.", {
-                  days: t("org.days", "{count, plural, one {# day} other {# days}}", { count: days }),
-                })
-          }
-          control={
-            <Switch
-              aria-label={t("org.keyLifetime.noLimit", "No limit")}
-              checked={days === null}
-              disabled={!canManage}
-              {...(canManage ? {} : { disabledReason: needs("security.key_policy.manage") })}
-              loading={save.isPending}
-              onCheckedChange={(on) => save.mutate(on ? null : 90)}
+            <HintAndReason
+              hint={t("org.keyLifetime.maxHint", "New keys only; existing keys keep their expiry.")}
+              reason={canManage ? undefined : needs("security.key_policy.manage")}
             />
           }
+          control={
+            <SavedField
+              number
+              changed={draft.changed}
+              reason={problem}
+              error={save.variables === value ? refusal(save.error) : undefined}
+              saving={save.isPending && draft.changed}
+              onSave={() => {
+                draft.edit(String(value));
+                if (value !== days) save.mutate(value);
+              }}
+              onReset={draft.reset}
+            >
+              <NumberInput
+                aria-label={t("org.keyLifetime.title", "Maximum key lifetime")}
+                size="sm"
+                integer
+                value={draft.value}
+                onValueChange={draft.edit}
+                min="1"
+                step="1"
+                unit={t("org.daysUnit", "days")}
+                disabled={!canManage}
+              />
+            </SavedField>
+          }
         />
-        {days !== null && (
-          <SettingsRow
-            title={t("org.keyLifetime.max", "Maximum lifetime")}
-            description={t("org.keyLifetime.maxHint", "Projects can set a shorter one.")}
-            control={
-              <div className="flex min-w-0 items-center gap-8">
-                <div className="w-160 min-w-0">
-                  <NumberInput
-                    aria-label={t("org.keyLifetime.title", "Maximum key lifetime")}
-                    size="sm"
-                    integer
-                    value={draft}
-                    onValueChange={setDraft}
-                    min="1"
-                    step="1"
-                    unit={t("org.daysUnit", "days")}
-                    disabled={!canManage}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  disabled={!canManage || !!problem}
-                  {...(problem && canManage ? { disabledReason: problem } : {})}
-                  loading={save.isPending}
-                  onClick={() => save.mutate(value)}
-                >
-                  {common.save()}
-                </Button>
-              </div>
-            }
-          />
-        )}
-      </SettingsGroup>
-    </Section>
+      )}
+    </>
   );
 }

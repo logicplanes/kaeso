@@ -9,7 +9,9 @@ const trustedTypes = served
   .map((directive) => directive.trim())
   .filter((directive) => /^(require-trusted-types-for|trusted-types)\b/.test(directive));
 if (trustedTypes.length !== 2) {
-  throw new Error(`deploy/console/Caddyfile: the console's policy must name require-trusted-types-for and trusted-types once each; found ${trustedTypes.join("; ") || "neither"}`);
+  throw new Error(
+    `deploy/console/Caddyfile: the console's policy must name require-trusted-types-for and trusted-types once each; found ${trustedTypes.join("; ") || "neither"}`,
+  );
 }
 
 export default mergeConfig(base, {

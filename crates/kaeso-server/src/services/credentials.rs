@@ -557,7 +557,7 @@ fn open(
         google = Some(std::sync::Arc::new(opened));
         (String::new(), None)
     } else if method == AuthMethod::AzureServicePrincipal {
-        let principal = kaeso_core::azure::ServicePrincipal::parse(&plain(keyring, row)?)
+        let principal = kaeso_core::azure::ServicePrincipal::stored(&plain(keyring, row)?)
             .map_err(|_| CryptoError::Malformed)?;
         azure = Some(std::sync::Arc::new(
             crate::services::azure_auth::Principal { principal, org },

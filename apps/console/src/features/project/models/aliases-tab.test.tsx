@@ -7,6 +7,7 @@ import { alias, catalogueModel, modelRoute, modelsApi, projectData, projectPath 
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { queryClient } from "~/query";
+import { asPhone } from "~/test/phone";
 
 const ALIASES = "orgs/:org/projects/:project/aliases";
 const PLAYGROUND_MODELS = ["orgs", ORG, "projects", PROJECT, "playground", "models"];
@@ -37,6 +38,16 @@ function setUp({ rights, list = aliases() }: { rights?: string[]; list?: ReturnT
 }
 
 describe("AliasesTab", () => {
+  it("on a phone, leads with the worst that is wrong and counts the rest, which a screen reader hears by name", async () => {
+    asPhone();
+    setUp({ list: [alias({ models: [{ catalogue_model_id: "cm_gone" }], shadows_model: true, spelled_like: ["Fast"] })] });
+    await renderApp(projectPath("models?tab=aliases"));
+    const row = within(await screen.findByRole("gridcell", { name: /^fast/ }));
+    expect(row.getByText("Model removed")).toBeInTheDocument();
+    expect(row.getByText("+2")).toHaveAttribute("aria-hidden", "true");
+    expect(row.getByText("Shadows a model, Name clash")).toHaveClass("sr-only");
+  });
+
   it("lists each alias with its route and warns when it shadows a model", async () => {
     setUp();
     const { user } = await renderApp(projectPath("models?tab=aliases"));

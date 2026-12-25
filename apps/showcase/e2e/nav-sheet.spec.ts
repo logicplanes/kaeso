@@ -24,7 +24,7 @@ async function holdSheet(page: Page) {
   return { release, asked };
 }
 
-const phoneBar = (page: Page) => page.locator("[data-phone-bar]").first();
+const phoneBar = (page: Page) => page.locator("[data-page-bar]").first();
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Navigation" });
 
 test.describe("phone width", () => {

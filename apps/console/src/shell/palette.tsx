@@ -1,4 +1,7 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { lazy, useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import { later } from "./use-phone";
+import { Late } from "~/shell/late";
 import { onPaletteOpen, setPaletteShown } from "./palette-store";
 
 const PaletteUI = lazy(() => import("./palette-ui"));
@@ -12,18 +15,23 @@ export function CommandPaletteHost() {
   useEffect(() => setPaletteShown(open), [open]);
   useEffect(() => {
     if (!open) return;
+    // In the field before the next key, which may land there already and would bring only what the field holds.
+    const type = (change: (q: string) => string) => flushSync(() => setQuery(change));
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typesIntoPalette(e.target)) return;
       if (e.key.length === 1) {
         e.preventDefault();
-        setQuery((q) => q + e.key);
+        e.stopPropagation();
+        type((q) => q + e.key);
       } else if (e.key === "Backspace") {
         e.preventDefault();
-        setQuery((q) => q.slice(0, -1));
+        e.stopPropagation();
+        type((q) => q.slice(0, -1));
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Before anything else hears it: the focus may still be in the sidebar, where a letter leads to the row it begins.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open]);
   const show = useCallback((o: boolean) => {
     if (o) {
@@ -34,7 +42,7 @@ export function CommandPaletteHost() {
   }, []);
   useEffect(() => onPaletteOpen(show), [show]);
   useEffect(() => {
-    const t = setTimeout(() => void import("./palette-ui"), 1500);
+    const t = setTimeout(() => void import("./palette-ui"), later());
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
@@ -49,8 +57,8 @@ export function CommandPaletteHost() {
   }, [open, show]);
   if (!loaded) return null;
   return (
-    <Suspense fallback={null}>
+    <Late asked={open} onFail={() => setOpen(false)}>
       <PaletteUI open={open} onOpenChange={show} query={query} onQueryChange={setQuery} />
-    </Suspense>
+    </Late>
   );
 }

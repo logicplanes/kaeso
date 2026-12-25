@@ -48,8 +48,8 @@ import { LastUsed } from "~/kaeso/last-used";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
-const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
-void Promise.allSettled([AllowedNetworksSection.preload()]);
+const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks").then((m) => m.AllowedNetworks));
+void Promise.allSettled([AllowedNetworks.preload()]);
 
 // Beyond its own right, creating, rotating or limiting a key needs every Admin right, which a custom role can hold too:
 // the API answers that in `can_mint_platform_keys`, so never decide it by the role's name.
@@ -178,6 +178,7 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
     >
       <FilterRow tabs={<ScopeTabs label={t("org.platformKeys.title", "Platform keys")} value={scope} onChange={setScope} />} />
       <List
+        stackOnPhone
         aria-label={t("org.platformKeys.title", "Platform keys")}
         items={items}
         loading={keys.isPending}
@@ -422,7 +423,8 @@ function PlatformKeyDetails({ org, k }: { org: string; k: OrgKeyView }) {
           { label: t("keys.id", "Id"), value: k.id, copy: k.id, mono: true },
         ]}
       />
-      <AllowedNetworksSection
+      <AllowedNetworks
+        as="section"
         networks={k.allowed_networks}
         empty={t("org.platformKeys.networksEmpty", "No list of its own; the organization's networks apply.")}
         hint={t("org.platformKeys.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}

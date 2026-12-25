@@ -15,8 +15,8 @@ export function useReleases() {
 
 export function ReadWhatsNew() {
   return (
-    <Button size="sm" onClick={() => showWhatsNew()}>
-      {t("kaeso.home.readWhatsNew", "Read what's new")}
+    <Button size="sm" variant="quiet" onClick={() => showWhatsNew()}>
+      {t("kaeso.home.whatsNew", "What's new")}
     </Button>
   );
 }

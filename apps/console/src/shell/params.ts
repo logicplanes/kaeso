@@ -1,3 +1,5 @@
+import { placeOf } from "./areas";
+import { useShown } from "./shown-place";
 import { useRouterState, type AnyRouteMatch } from "@tanstack/react-router";
 
 function param(matches: AnyRouteMatch[], name: "org" | "project"): string | undefined {
@@ -5,12 +7,10 @@ function param(matches: AnyRouteMatch[], name: "org" | "project"): string | unde
   return typeof value === "string" ? value : undefined;
 }
 
-/**
- * The organization and project of the page in front. The window's frame reads them from the router rather than from a route's
- * match, so it works where a window draws its tabs' pages under one frame that belongs to none of them.
- */
 export function useShellParams(): { org?: string | undefined; project?: string | undefined } {
   const org = useRouterState({ select: (s) => param(s.matches, "org") });
   const project = useRouterState({ select: (s) => param(s.matches, "project") });
-  return { org, project };
+  const { pathname, between } = useShown();
+  // The matches are still the last place's then.
+  return between ? placeOf(pathname) : { org, project };
 }

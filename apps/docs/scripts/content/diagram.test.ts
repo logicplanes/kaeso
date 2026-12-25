@@ -2,8 +2,21 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { font, neutral } from "@logicplanes/kaeso-tokens";
-import { DIAGRAM_RADIUS, diagramFile, diagramFiles, diagramKey, diagramText, mermaidConfig, mermaidVersion, svgLabels, svgSize } from "./diagram.ts";
+import { neutral } from "@logicplanes/kaeso-tokens";
+import {
+  DIAGRAM_FONT,
+  DIAGRAM_RADIUS,
+  diagramCss,
+  diagramFile,
+  diagramFiles,
+  diagramKey,
+  diagramText,
+  mermaidConfig,
+  mermaidVersion,
+  styledCode,
+  svgLabels,
+  svgSize,
+} from "./diagram.ts";
 
 let dir = "";
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
@@ -69,11 +82,9 @@ describe("the look", () => {
     const vars = (c: Record<string, unknown>) => c.themeVariables as Record<string, string>;
     expect(light).toMatchObject({
       theme: "base",
-      layout: "dagre",
-      look: "classic",
+      layout: "layered",
       securityLevel: "strict",
-      htmlLabels: false,
-      fontFamily: font.sans,
+      fontFamily: DIAGRAM_FONT,
       fontSize: 14,
       flowchart: { minNodeWidth: 0 },
       state: { minNodeWidth: 0 },
@@ -87,15 +98,29 @@ describe("the look", () => {
     });
     expect(vars(dark)).toMatchObject({ primaryColor: neutral["bg-raised"].dark, primaryTextColor: neutral.text.dark, darkMode: true });
     expect(DIAGRAM_RADIUS).toBe(4);
+    // Drawn with Inter itself: another list would give each committed drawing a new name.
+    expect(DIAGRAM_FONT).toBe('"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif');
   });
 
   it("draws an accent node in ink and an outside node dashed, in each theme", () => {
     for (const theme of ["light", "dark"] as const) {
-      const css = mermaidConfig(theme).themeCSS as string;
-      expect(css).toContain(`.node.accent rect`);
-      expect(css).toContain(`fill:${neutral.ink[theme]} !important;stroke:${neutral.ink[theme]} !important`);
-      expect(css).toContain(`.node.accent text,.node.accent tspan{fill:${neutral["on-ink"][theme]} !important`);
-      expect(css).toMatch(/\.node\.outside rect[^{]*\{[^}]*stroke-dasharray:4 3/);
+      const code = styledCode(`${FLOW}\n`, theme);
+      expect(code.startsWith(`${FLOW}\nclassDef accent `)).toBe(true);
+      expect(code).toContain(`classDef accent fill:${neutral.ink[theme]},stroke:${neutral.ink[theme]},color:${neutral["on-ink"][theme]}`);
+      expect(code).toMatch(/classDef outside [^\n]*stroke-dasharray:4 3/);
+      expect(diagramCss(theme)).toContain(`.cluster rect{fill:none;stroke:${neutral["line-strong"][theme]};stroke-dasharray:4 4;}`);
     }
+  });
+
+  it("adds those statements to flowcharts only", () => {
+    for (const code of [
+      "sequenceDiagram\n  accTitle: Keys\n  graph->>App: hi",
+      "stateDiagram-v2\n  accTitle: Steps\n  graph --> two",
+      "sequenceDiagram\n  accDescr {\n    flowchart of keys\n  }\n  A->>B: hi",
+      "---\nconfig:\n  flowchart:\n    curve: linear\n---\nsequenceDiagram\n  A->>B: hi",
+    ])
+      expect(styledCode(code, "light")).toBe(code);
+    for (const code of [`\n\n${FLOW}`, "graph LR\n  a --> b", `---\ntitle: Route\n---\n${FLOW}`, FLOW.replace(/\n/g, "\r\n")])
+      expect(styledCode(code, "light")).toContain("\nclassDef accent ");
   });
 });

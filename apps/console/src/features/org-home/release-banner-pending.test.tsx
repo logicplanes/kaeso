@@ -34,12 +34,12 @@ const preRelease = {
 };
 
 describe("the release banner's place while its code loads", () => {
-  it("is a slim row for a release, so the activity below doesn't drop when the banner arrives", async () => {
+  it("is a slim row for a release, so the figures below don't drop when the banner arrives", async () => {
     overview();
     await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
     expect(news).toHaveAttribute("aria-busy", "true");
-    expect(within(news).getByRole("button", { name: "Read what's new" })).toBeInTheDocument();
+    expect(within(news).getByRole("button", { name: "What's new" })).toBeInTheDocument();
     expect(news.querySelectorAll("p")).toHaveLength(1);
   });
 
@@ -49,7 +49,7 @@ describe("the release banner's place while its code loads", () => {
     await renderApp(`/orgs/${ORG}`);
     const news = screen.getByRole("group", { name: "News" });
     expect(news).toHaveAttribute("aria-busy", "true");
-    expect(within(news).getByRole("button", { name: "Read what's new" })).toBeInTheDocument();
+    expect(within(news).getByRole("button", { name: "What's new" })).toBeInTheDocument();
     // Only the kind beside the name: a slim row has no summary.
     expect(news.querySelectorAll("p")).toHaveLength(1);
   });
@@ -58,7 +58,7 @@ describe("the release banner's place while its code loads", () => {
     window.localStorage.setItem("kaeso:release-dismissed", "40.4.2");
     overview();
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("group", { name: "Activity" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^Requests/ })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
   });
 });

@@ -23,7 +23,7 @@ The row menu has **Edit**, **Test**, **New secret** and **Delete**. **New secret
 
 ## Choose the projects
 
-A guardrail checks nothing until a project uses it. Open the project's **Settings** and, under **Guardrails**, choose **Choose guardrails**. Tick the guardrails and put them in order: a request passes them from top to bottom, and each one sees the text the one before it left.
+A guardrail checks nothing until a project uses it. Open the project's **Settings** and, under **Guardrails**, select **Choose**, or the pencil once it uses some. Tick the guardrails and put them in order: a request passes them from top to bottom, and each one sees the text the one before it left.
 
 Only people with `guardrails.manage` in the organization choose them. A project's own admins see the list but can't take a guardrail off: it is the organization's policy.
 

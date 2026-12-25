@@ -13,7 +13,7 @@ export const KAESO_COLLAPSIBLE_VARIANTS = {
 export const KAESO_COLLAPSIBLE_DEFAULT_VARIANTS = { state: "closed" } as const;
 
 // A title that wraps keeps its count and chevron on its first line, so the row hangs from the top, not the middle.
-const TRIGGER = "min-h-40 items-start py-10 text-body font-medium text-fg hover:bg-fill-1 active:bg-fill-2 coarse:min-h-44 coarse:py-12";
+const TRIGGER = "min-h-40 items-start py-10 text-body font-medium text-fg hover:bg-fill-1 active:bg-fill-2 coarse:min-h-44 coarse:py-12 max-sm:px-0";
 
 function DisclosureText({ title, hint }: { title: ReactNode; hint: ReactNode | undefined }) {
   return (
@@ -53,7 +53,7 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function
         </span>
       </BaseCollapsible.Trigger>
       <BaseCollapsible.Panel className="collapse-motion">
-        <div className="px-12 pt-4 pb-12">{children}</div>
+        <div className="px-12 pt-4 pb-12 max-sm:px-0">{children}</div>
       </BaseCollapsible.Panel>
     </BaseCollapsible.Root>
   );

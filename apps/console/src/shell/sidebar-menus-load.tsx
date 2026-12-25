@@ -1,24 +1,31 @@
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useReducer, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
 
 type Menus = typeof import("./sidebar-menus");
-let loaded: Menus | undefined;
-let loading: Promise<Menus | undefined> | undefined;
 
-const loadSidebarMenus = () =>
-  (loading ??= import("./sidebar-menus").then(
-    (m) => (loaded = m),
-    () => (loading = undefined),
-  ));
+const module = lazyModule<Menus>(() => import("./sidebar-menus"), { base: () => import.meta.url });
+preload(module);
 
-void loadSidebarMenus();
-
-export function useSidebarMenus(): Menus | undefined {
-  const [menus, setMenus] = useState(() => loaded);
+/** The menus' code, and whether it couldn't be loaded; it is asked for again whenever `again` changes, such as with each opening. */
+export function useSidebarMenusAgain(again: boolean): { menus: Menus | undefined; failed: boolean } {
+  const [, loaded] = useReducer((n: number) => n + 1, 0);
+  const [failedFor, setFailedFor] = useState<boolean>();
+  const menus = module.current();
   useEffect(() => {
-    if (!menus) void loadSidebarMenus().then((m) => m && setMenus(m));
-  }, [menus]);
-  return menus;
+    if (menus) return;
+    let live = true;
+    module.load().then(
+      () => live && loaded(),
+      () => live && setFailedFor(again),
+    );
+    return () => {
+      live = false;
+    };
+  }, [menus, again]);
+  return { menus, failed: failedFor === again };
 }
+
+export const useSidebarMenus = (): Menus | undefined => useSidebarMenusAgain(false).menus;
 
 const OPENING_KEYS = new Set(["Enter", " ", "ArrowDown", "ArrowUp"]);
 

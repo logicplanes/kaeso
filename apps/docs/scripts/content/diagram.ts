@@ -9,7 +9,7 @@ export type DiagramTheme = (typeof DIAGRAM_THEMES)[number];
 export const DIAGRAM_LANG = "mermaid";
 export const DIAGRAM_ROLES: readonly string[] = ["accent", "outside"];
 export const DIAGRAM_COMMAND = "pnpm --filter kaeso-docs diagrams";
-const REVISION = 8;
+const REVISION = 9;
 
 export interface DiagramText {
   title?: string;
@@ -48,57 +48,75 @@ export function mermaidVersion(docsRoot: string): string {
   return existsSync(pkg) ? (JSON.parse(readFileSync(pkg, "utf8")) as { version: string }).version : "unknown";
 }
 
-export function mermaidConfig(theme: DiagramTheme): Record<string, unknown> {
+export const DIAGRAM_RADIUS = Number.parseInt(radius.item, 10);
+const SIZE = 14;
+const SMALL = 12;
+const FLOWCHART = /^\s*(?:---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n\s*)?(?:flowchart|graph)\b/;
+
+const inks = (theme: DiagramTheme) => {
   const c = (name: keyof typeof neutral) => neutral[name][theme];
-  const text = c("text");
-  const secondary = c("text-secondary");
-  const ground = c("fill-1");
-  const raised = c("bg-raised");
-  const ring = c("line-strong");
-  const edge = c("line-field");
-  const ink = c("ink");
-  const onInk = c("on-ink");
-  const size = 14;
-  const small = 12;
-  const shapes = (selector: string) => ["rect", "path", "polygon", "circle", "ellipse"].map((s) => `${selector} ${s}`).join(",");
-  const css = [
-    `${shapes(".node.accent")}{fill:${ink} !important;stroke:${ink} !important;}`,
-    `.node.accent text,.node.accent tspan{fill:${onInk} !important;font-weight:600;}`,
-    `${shapes(".node.outside")}{fill:${ground} !important;stroke:${ring} !important;stroke-dasharray:4 3;}`,
-    `.node.outside text,.node.outside tspan{fill:${secondary} !important;}`,
-    `.edgeLabel text,.edgeLabel tspan,.edgeLabels text,.edgeLabels tspan{fill:${secondary};font-size:${small}px;font-weight:500 !important;}`,
-    `.edgeLabel rect,.edgeLabel .label rect,.edgeLabels rect,.labelBkg{fill:${ground} !important;opacity:1 !important;}`,
-    `.cluster>rect{fill:none;stroke:${ring};stroke-dasharray:4 4;}`,
-    `.cluster-label text,.cluster-label tspan,.cluster text{fill:${secondary};font-size:${small}px;font-weight:500;}`,
-    `.messageText{fill:${text};}`,
+  return {
+    text: c("text"),
+    secondary: c("text-secondary"),
+    ground: c("fill-1"),
+    raised: c("bg-raised"),
+    ring: c("line-strong"),
+    edge: c("line-field"),
+    ink: c("ink"),
+    onInk: c("on-ink"),
+  };
+};
+
+// As Mermaid's own statements, not as styles afterwards: it sizes a label's box by the size it knows.
+export function styledCode(code: string, theme: DiagramTheme): string {
+  if (!FLOWCHART.test(code)) return code;
+  const { secondary, ground, ring, ink, onInk } = inks(theme);
+  return [
+    code.trimEnd(),
+    `classDef accent fill:${ink},stroke:${ink},color:${onInk}`,
+    `classDef outside fill:${ground},stroke:${ring},color:${secondary},stroke-dasharray:4 3`,
+    `linkStyle default color:${secondary},font-size:${SMALL}px`,
+  ].join("\n");
+}
+
+// For the page the diagrams are drawn in: Mermaid takes no style sheet, but keeps these class names for one.
+export function diagramCss(theme: DiagramTheme): string {
+  const { secondary, ground, ring, ink, onInk } = inks(theme);
+  return [
+    `.edgeLabel text{fill:${secondary};font-size:${SMALL}px;}`,
+    `.edgeLabel rect{fill:${ground};stroke:none;}`,
+    `.cluster rect{fill:none;stroke:${ring};stroke-dasharray:4 4;}`,
+    `.cluster-label{fill:${secondary};font-size:${SMALL}px;}`,
+    `.state-start,.end-state-inner,.fork-join{fill:${ink};stroke:${ink};}`,
+    `.state-end{stroke:${ink};}`,
+    `.sequenceNumberCircle{fill:${ink};}`,
     `.sequenceNumber{fill:${onInk};font-size:11px;font-weight:600;}`,
-    `marker[id$="sequencenumber"] circle{fill:${ink};stroke:none;}`,
-    `.noteText,.noteText tspan{fill:${text};font-size:13px;}`,
-    `.actor{stroke:${ring};}`,
   ].join("");
+}
+
+// A diagram is measured with Inter itself, so it doesn't name the fonts a page is drawn in until Inter arrives.
+export const DIAGRAM_FONT = font.sans.replace(/"Inter Fallback[^"]*", /g, "");
+
+export function mermaidConfig(theme: DiagramTheme): Record<string, unknown> {
+  const { text, secondary, ground, raised, ring, edge, onInk } = inks(theme);
   return {
     startOnLoad: false,
     securityLevel: "strict",
     theme: "base",
-    layout: "dagre",
-    look: "classic",
+    layout: "layered",
     darkMode: theme === "dark",
-    fontFamily: font.sans,
-    fontSize: size,
-    htmlLabels: false,
+    fontFamily: DIAGRAM_FONT,
+    fontSize: SIZE,
     markdownAutoWrap: false,
-    themeCSS: css,
     flowchart: {
-      htmlLabels: false,
       useMaxWidth: false,
       wrappingWidth: 240,
       minNodeWidth: 0,
-      curve: "basis",
+      curve: "rounded",
       padding: 16,
       nodeSpacing: 40,
       rankSpacing: 48,
       diagramPadding: 4,
-      subGraphTitleMargin: { top: 4, bottom: 12 },
     },
     sequence: {
       useMaxWidth: false,
@@ -111,22 +129,22 @@ export function mermaidConfig(theme: DiagramTheme): Record<string, unknown> {
       boxMargin: 8,
       boxTextMargin: 6,
       noteMargin: 10,
-      messageMargin: 36,
-      actorFontFamily: font.sans,
-      noteFontFamily: font.sans,
-      messageFontFamily: font.sans,
-      actorFontSize: size,
+      actorFontFamily: DIAGRAM_FONT,
+      noteFontFamily: DIAGRAM_FONT,
+      messageFontFamily: DIAGRAM_FONT,
+      actorFontSize: SIZE,
       actorFontWeight: 600,
       noteFontSize: 13,
-      messageFontSize: size,
+      messageFontSize: SIZE,
       wrap: false,
     },
-    state: { useMaxWidth: false, minNodeWidth: 0, padding: 12 },
+    state: { useMaxWidth: false, minNodeWidth: 0 },
     themeVariables: {
       darkMode: theme === "dark",
       background: ground,
-      fontFamily: font.sans,
-      fontSize: `${size}px`,
+      fontFamily: DIAGRAM_FONT,
+      fontSize: `${SIZE}px`,
+      radius: DIAGRAM_RADIUS,
       textColor: text,
       primaryColor: raised,
       primaryBorderColor: ring,
@@ -157,33 +175,27 @@ export function mermaidConfig(theme: DiagramTheme): Record<string, unknown> {
       loopTextColor: secondary,
       noteBkgColor: raised,
       noteBorderColor: ring,
-      noteTextColor: secondary,
+      noteTextColor: text,
       activationBkgColor: raised,
       activationBorderColor: ring,
       sequenceNumberColor: onInk,
       stateBkg: raised,
-      stateBorder: ring,
       stateLabelColor: text,
       compositeBackground: ground,
       compositeTitleBackground: ground,
       altBackground: ground,
       transitionColor: edge,
       transitionLabelColor: secondary,
-      specialStateColor: ink,
-      innerEndBackground: ink,
-      labelColor: text,
       errorBkgColor: ground,
       errorTextColor: text,
     },
   };
 }
 
-export const DIAGRAM_RADIUS = Number.parseInt(radius.item, 10);
-
 export function diagramKey(code: string, version: string): string {
-  const configs = DIAGRAM_THEMES.map(mermaidConfig);
+  const looks = DIAGRAM_THEMES.map((t) => [mermaidConfig(t), styledCode("flowchart", t), diagramCss(t)]);
   return createHash("sha256")
-    .update(JSON.stringify([REVISION, version, DIAGRAM_RADIUS, configs, code.replace(/\r\n?/g, "\n").trim()]))
+    .update(JSON.stringify([REVISION, version, DIAGRAM_RADIUS, looks, code.replace(/\r\n?/g, "\n").trim()]))
     .digest("hex")
     .slice(0, 16);
 }

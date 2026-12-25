@@ -6,7 +6,7 @@ order: 25
 
 Instanz-Admins betreiben die Installation. Der erste Benutzer, angelegt über den Einrichtungslink, ist einer und kann weitere zu Instanz-Admins machen. Instanz-Admin zu sein gibt keine Rechte in Organisationen: Sie sehen deren Metadaten, nie ihre Schlüssel, Protokolle oder Inhalte.
 
-Die Seiten finden Sie unter **Instanz** im Menü am Fuß der Seitenleiste.
+Die Seiten finden Sie unter **Instanz** im Menü Ihres Bildes, unten in der Seitenleiste. Auf einem Smartphone stehen sie im Menü unter **Einstellungen**.
 
 ## Benutzer verwalten
 
@@ -45,7 +45,7 @@ Unter **Allgemein**:
 | Erlaubte Domains | Die Domains für die beiden Einstellungen darüber. `*.example.com` umfasst Subdomains |
 | Single Sign-on für Instanz-Admins | **Keine** oder eine Organisation mit Single Sign-on, deren Anbieter ihre verwalteten Instanz-Admins zur Verwaltung der Instanz anmelden darf ([Instanz-Admins](../self-hosting/single-sign-on-accounts.md#instanz-admins)) |
 | Zeitzone | Die Zeitzone der Installation. Die Konsole zeigt jede Zeit darin, für alle, Anfrageprotokoll und Audit-Log filtern nach ihren Tagen, und das Update-Fenster richtet sich nach ihr. **Diese Zone verwenden** wechselt zu der Ihres Browsers |
-| Wechselkurse | Ob die Installation die Referenzkurse der EZB an jedem Arbeitstag holt, der Tag der neuesten und warum der letzte Abruf fehlschlug. Aus behält die vorhandenen Kurse ([Währungen](../concepts/currencies.md)) |
+| Wechselkurse holen | Ob die Installation die Referenzkurse der EZB an jedem Arbeitstag holt, der Tag der neuesten und warum der letzte Abruf fehlschlug. Aus behält die vorhandenen Kurse ([Währungen](../concepts/currencies.md)) |
 | Geteilte Links | **Geteilte Links erlauben** lässt Organisationen [Nutzung ablesen und teilen](share-usage.md); aus, funktioniert kein Link mehr. **Erstellt mit Kaeso** zeigt ein kleines Zeichen am Fuß geteilter Seiten |
 | Löschen von Organisationen | Ob sich Organisationen überhaupt löschen lassen, und die Schonfrist, 1 bis 90 Tage |
 
@@ -105,7 +105,7 @@ Der Verlauf listet jedes Update mit der Person, die es gestartet hat, oder **Aut
 
 **Feedback aus der Konsole** zeigt, ob Personen im Kontomenü Feedback senden können, den Fingerabdruck des Schlüssels, mit dem die Installation es signiert, und wann zuletzt Feedback hinausging. **Feedback erlauben** blendet **Feedback senden** für alle aus ([Feedback aus der Konsole](../self-hosting/feedback.md)).
 
-Nach einem Update sieht jeder, der die Konsole öffnet, einmal **Neu in Kaeso**. Der Dialog zeigt die neue Version auf ihrem eigenen Artwork, das sich nie ändert, mit ihren Verbesserungen, und **Nächstes** führt durch jedes verpasste Release, durch Vorabversionen nur, wenn die Installation sie bezieht. **Weiter zur Konsole**, Escape oder ein Klick daneben schließt den Dialog. **Neuigkeiten ansehen** unter **Updates** oder **Neu in Kaeso** unter **Info** am Ende der Einstellungen zeigt die Notizen der laufenden Version erneut.
+Nach einem Update sieht jeder, der die Konsole öffnet, einmal **Neu in Kaeso**. Der Dialog zeigt die neue Version auf ihrem eigenen Artwork, das sich nie ändert, mit ihren Verbesserungen, und **Nächstes** führt durch jedes verpasste Release, durch Vorabversionen nur, wenn die Installation sie bezieht. **Weiter zur Konsole**, Escape oder ein Klick daneben schließt den Dialog. **Neuigkeiten** unter **Updates** oder **Neu in Kaeso** unter **Info** am Ende der Einstellungen zeigt die Notizen der laufenden Version erneut.
 
 ## Audit-Log lesen
 

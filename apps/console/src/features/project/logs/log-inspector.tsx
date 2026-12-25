@@ -35,7 +35,7 @@ import { isApiError } from "~/api/errors";
 import type { LogClientSessionView, LogEntryView, RouteLabelView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
 import type { SearchPatch } from "~/search";
-import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
+import { keyByIdQuery, projectMemberByIdQuery, serviceAccountByIdQuery } from "~/api/queries/by-id";
 import { useModelApiOrigin } from "~/auth/addresses";
 import { dialectLabel, errorKindLabel } from "~/format/labels";
 import { useProviders } from "~/kaeso/providers";
@@ -44,7 +44,7 @@ import { curlCommand } from "./curl";
 import { describeUserAgent } from "~/format/user-agent";
 import { clientLabel } from "~/format/clients";
 import { playgroundModelsQuery } from "~/api/queries/playground";
-import { orgProjectsQuery } from "~/api/queries/projects";
+import { projectQuery } from "~/api/queries/projects";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { usePartyName } from "../keys/party";
 import { inputTokens, totalTokens } from "~/kaeso/tokens";
@@ -164,6 +164,7 @@ export function LogInspector({
   // The header is drawn from the list's row while the request loads, so it's final from the first frame: on a phone the
   // subtitle wraps beside the actions, and a different subtitle or set of actions would push the body down.
   const head = e ?? (summary?.id === logId ? summary : undefined);
+  const headName = head?.model && modelName(head.provider, head.model);
   const playground = rights.has("logs.content.view") && rights.has("playground.use");
   const toDataset = rights.has("datasets.logs.add");
   const readsContent = rights.has("logs.content.view");
@@ -171,6 +172,7 @@ export function LogInspector({
   // reaches only what apps send through the model API, so a Playground request can't stop a session.
   const stoppable = running && summary?.source === "api" && rights.has("sessions.stop") ? summary.client_session?.id : undefined;
   const [copying, setCopying] = useState(false);
+  const phone = usePhone();
   return (
     <>
       <Sheet
@@ -180,19 +182,19 @@ export function LogInspector({
         size="lg"
         title={
           head ? (
-            <span className="flex min-w-0 items-center gap-8">
+            <span className="flex min-w-0 items-center gap-8 max-sm:items-baseline">
               {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} className="shrink-0" />}
-              <span className="truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
+              <span className={`max-sm:min-w-0 sm:truncate ${headName && headName === head.model ? "mono" : ""}`}>{headName || head.endpoint}</span>
             </span>
           ) : (
             t("logs.inspector.title", "Request")
           )
         }
-        subtitle={head?.model ? `${head.endpoint} · ${logId}` : logId}
+        subtitle={[...(head?.model ? [head.endpoint] : []), ...(phone && head?.stream ? [t("logs.inspector.streamed", "Streamed")] : []), logId].join(" · ")}
         actions={
-          stoppable || head?.stream || playground || toDataset ? (
+          stoppable || (head?.stream && !phone) || playground || toDataset ? (
             <span className="flex items-center gap-8">
-              {head?.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
+              {head?.stream && !phone && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
               {stoppable && <SessionStop org={org} project={project} session={stoppable} />}
               {toDataset && (
                 <Button
@@ -307,7 +309,7 @@ function Body({
 }) {
   const rights = useProjectRights(org, project);
   const entry = useQuery(logEntryQuery(org, project, logId));
-  const projectName = useQuery(orgProjectsQuery(org)).data?.find((p) => p.id === project)?.name;
+  const projectName = useQuery(projectQuery(org, project)).data?.name;
   useRememberRecent(
     entry.data
       ? {
@@ -492,22 +494,22 @@ function Filtered({ children, label, onFilter }: { children: ReactNode; label: s
 
 // Where the inspector's values open: a model's sheet, an alias's route editor, a key's or a
 // sender's sheet. Nothing for a target that is gone or that the person may not open.
-function useTargets(org: string, project: string, e: LogEntryView, keyName: (id: string) => string) {
+function useTargets(org: string, project: string, e: LogEntryView) {
   const rights = useProjectRights(org, project);
   const catalogue = useQuery({ ...catalogueQuery(org, project), enabled: rights.has("models.view") });
   const aliases = useQuery({ ...aliasesQuery(org, project), enabled: !!e.alias && rights.has("models.view") });
   const user = e.principal_kind !== "service_account";
-  const members = useQuery({ ...projectMembersQuery(org, project), enabled: user && rights.has("project.members.view") });
-  const accounts = useQuery({ ...serviceAccountsQuery(org, project, true), enabled: !user && rights.has("service_accounts.view") });
+  const member = useQuery({ ...projectMemberByIdQuery(org, project, e.principal_id), enabled: user && rights.has("project.members.view") });
+  const account = useQuery({ ...serviceAccountByIdQuery(org, project, e.principal_id), enabled: !user && rights.has("service_accounts.view") });
+  const key = useQuery({ ...keyByIdQuery(org, project, e.key_id ?? ""), enabled: !!e.key_id && rights.has("keys.all.view") });
   const base = `/orgs/${org}/projects/${project}`;
   const model = catalogue.data?.find((m) => m.provider === e.provider && m.model_id === e.model);
   const alias = aliases.data?.find((a) => a.name === e.alias);
-  const sender = user ? members.data?.some((m) => m.user.id === e.principal_id) : accounts.data?.some((a) => a.id === e.principal_id);
+  const sender = !!(user ? member : account).data?.item;
   return {
     model: model && `${base}/models?model=${model.id}`,
     alias: alias && `${base}/models/aliases/${alias.id}`,
-    // The keys the log page lists, archived ones included, are the ones the person may open.
-    key: e.key_id && keyName(e.key_id) !== e.key_id ? `${base}/keys?key=${e.key_id}` : undefined,
+    key: key.data?.item ? `${base}/keys?key=${e.key_id}` : undefined,
     sender: sender ? (user ? `${base}/members?member=${e.principal_id}` : `${base}/service-accounts?account=${e.principal_id}`) : undefined,
     source: e.source_id && rights.has("sources.view") ? `${base}/sources?source=${e.source_id}` : undefined,
     prompt: e.prompt && rights.has("prompts.view") ? `${base}/prompts?prompt=${e.prompt.id}` : undefined,
@@ -554,7 +556,7 @@ function Overview({
 }) {
   const partyName = usePartyName(org, project);
   const modelName = useModelName(org, project);
-  const targets = useTargets(org, project, e, keyName);
+  const targets = useTargets(org, project, e);
   const sources = useSourceNames(org, project);
   const groupNames = useGroupNames(org);
   const only = (filter: InspectorFilter) => () => onFilter(filter);

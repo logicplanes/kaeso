@@ -1,18 +1,17 @@
+import { useCallback } from "react";
 import { useSourceNames } from "~/features/project/sources/names";
-import { useQuery, type QueryKey } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { UsageRow } from "~/api/generated/types";
-import { allKeysQuery } from "~/api/queries/keys";
 import { awaitingFirst } from "~/api/first-answer";
 import { limitsQuery } from "~/api/queries/limits";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
 import { catalogueQuery } from "~/api/queries/models";
-import { serviceAccountLookupQuery } from "~/api/queries/members";
-import { orgMembersQuery } from "~/api/queries/orgs";
+import { orgMemberByIdQuery } from "~/api/queries/by-id";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { projectServersQuery } from "~/api/queries/tools";
 import { orgUsageQuery, projectUsageQuery, timelineQuery, usageSpanQuery, type GroupBy, type TimelineStep } from "~/api/queries/usage";
 import { useProjectRights } from "~/auth/rights";
-import { everyProjectRights, useOrgRights, useRequestLogs, useSession } from "~/auth/session";
+import { useOrgRights, useRequestLogs, useSession } from "~/auth/session";
 import { analyticsGranularity } from "~/format/buckets";
 import { previousPeriod, shiftDay, utcDay, type PeriodSearch } from "~/format/period";
 import { comparedWith, resolvePeriod } from "~/format/presets";
@@ -20,38 +19,19 @@ import { t } from "~/i18n";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { useProviders } from "~/kaeso/providers";
 import { byBucket, totals } from "~/kaeso/usage-panels";
-import { keyLabel, serviceAccountName, usePartyName, usePartyNamesLoading } from "~/features/project/keys/party";
+import { keyLabel, serviceAccountName, useKeysById, usePartyLabel } from "~/features/project/keys/party";
+import { useOrgServiceAccounts } from "~/features/org/party";
+import { useById } from "~/kaeso/by-id";
+import { partyText } from "~/kaeso/party";
+import { keepWithin } from "./keep-within";
 import { forecast, forecastFrom, type Dimension } from "./metrics";
+import { useRowChanges, type Comparison, type RowChanges } from "./row-changes";
 import { fill, iso, useMinute } from "./timeline";
-
-/** Keeps the last period's rows on screen while the next period loads, but only for the same scope and grouping, so another project's numbers never show through. */
-function keepWithin(key: QueryKey, by: GroupBy) {
-  const scope = JSON.stringify(key.slice(0, -1));
-  return (previous: UsageRow[] | undefined, query: { queryKey: QueryKey } | undefined): UsageRow[] | undefined => {
-    if (!query) return undefined;
-    const last = query.queryKey.at(-1) as { groupBy?: string } | undefined;
-    return JSON.stringify(query.queryKey.slice(0, -1)) === scope && last?.groupBy === by ? previous : undefined;
-  };
-}
 
 const DAY_MS = 86_400_000;
 // The timeline answers by the hour for at most 62 days; a chart of hours stays readable for two.
 const HOURLY_DAYS = 62;
 const CHART_HOURS_DAYS = 2;
-
-/** An organization's service accounts by id, which only the projects they belong to can name. */
-export function useServiceAccounts(org: string, ids: readonly string[], enabled: boolean) {
-  const session = useSession();
-  const projects = useQuery({ ...orgProjectsQuery(org, true), enabled });
-  return useQuery({
-    ...serviceAccountLookupQuery(
-      org,
-      (projects.data ?? []).map((p) => ({ id: p.id, name: p.name })),
-      ids,
-    ),
-    enabled: enabled && !!projects.data && ids.length > 0 && everyProjectRights(session, org).has("service_accounts.view"),
-  });
-}
 
 export interface Scope {
   org: string;
@@ -69,7 +49,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
 
   const logsOn = useRequestLogs();
   const span = useQuery({ ...usageSpanQuery(org, project), enabled: canUsage });
-  const { from, to, period } = resolvePeriod(search, span.data?.first_day);
+  const first = span.data?.first_day;
+  const { from, to, period } = resolvePeriod(search, first);
   const money = useOrgMoney(org);
   const ready = canUsage && (period !== "all" || !span.isPending);
   const g = analyticsGranularity(from, to);
@@ -119,54 +100,67 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const contextFrom = shiftDay(to, -13);
   const context = useQuery({ ...usage(contextFrom, to, "day"), enabled: ready && single });
   const previous = useQuery({ ...usage(before.from, before.to, g), enabled: ready && !!compare });
-  const [first, second, third]: [Dimension, Dimension, Dimension] = project ? ["model", "key", "member"] : ["model", "project", "member"];
-  const byFirst = useQuery({ ...usage(from, to, first), enabled: ready });
+  const [main, second]: [Dimension, Dimension] = project ? ["model", "key"] : ["model", "project"];
+  const byFirst = useQuery({ ...usage(from, to, main), enabled: ready });
   const bySecond = useQuery({ ...usage(from, to, second), enabled: ready });
-  const byThird = useQuery({ ...usage(from, to, third), enabled: ready });
-  const grouped: Partial<Record<Dimension, typeof byFirst>> = { [first]: byFirst, [second]: bySecond, [third]: byThird };
-  const wasFirst = useQuery({ ...usage(before.from, before.to, first), enabled: ready && !!compare });
-  const wasSecond = useQuery({ ...usage(before.from, before.to, second), enabled: ready && !!compare });
-  const groupedBefore: Partial<Record<Dimension, typeof byFirst>> = compare ? { [first]: wasFirst, [second]: wasSecond } : {};
+  const grouped: Partial<Record<Dimension, typeof byFirst>> = { [main]: byFirst, [second]: bySecond };
+  // Weeks and months aren't cut at today, so they count whole.
+  const live = g === "day" && to === today;
+  const comparison: Comparison = {
+    org,
+    project,
+    from,
+    to,
+    before,
+    on: ready && !!compare,
+    live,
+    tooNew: span.isPending ? undefined : !!first && first >= before.from,
+  };
+  const firstChanges = useRowChanges(comparison, main, { stale: byFirst.isPlaceholderData });
+  const secondChanges = useRowChanges(comparison, second, { stale: bySecond.isPlaceholderData });
+  const changes: Partial<Record<Dimension, RowChanges>> = { [main]: firstChanges, [second]: secondChanges };
 
   const models = useQuery({ ...catalogueQuery(org, project ?? ""), enabled: !!project && can("models.view") });
-  const keys = useQuery({ ...allKeysQuery(org, project ?? "", { include_archived: true }), enabled: !!project && can("keys.all.view") });
+  const keys = useKeysById(org, project ?? "", !!project);
   const sources = useSourceNames(org, project ?? "");
   const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !project });
-  const orgMembers = useQuery({ ...orgMembersQuery(org), enabled: !project && orgRights.has("members.view") });
+  const orgMembers = useById(
+    useCallback((id: string) => orgMemberByIdQuery(org, id), [org]),
+    !project && orgRights.has("members.view"),
+  );
+  const accounts = useOrgServiceAccounts(org, !project);
   const limits = useQuery({ ...limitsQuery(org, project ?? "", { level: "project" }), enabled: !!project && can("limits.view") });
-  const accountIds = project ? [] : [...new Set((byThird.data ?? []).flatMap((r) => (r.key.startsWith("service_account:") ? [r.key.slice(16)] : [])))].sort();
-  const accounts = useServiceAccounts(org, accountIds, !project);
   const showErrors = !!project && logsOn && can("logs.metadata.view");
   const providers = useProviders(org);
-  const partyName = usePartyName(org, project ?? "");
-  // Member and service account names come from their own lists; the views wait for them, or labels change under the numbers.
-  const partyNamesLoading = usePartyNamesLoading(org, project ?? "");
+  const partyLabel = usePartyLabel(org, project ?? "");
 
   const modelName = (key: string, kpmrName?: string | null) => {
     const id = key.split("/").slice(1).join("/");
     if (!id) return t("project.overview.noModel", "No model");
     return models.data?.find((m) => m.model_id === id && key.startsWith(`${m.provider}/`))?.effective.display_name || kpmrName || id;
   };
-  const keyName = (id: string) => {
-    if (id === "playground") return t("project.overview.playground", "Playground");
-    if (id.startsWith("source:")) return sources.asKey(id.slice(7));
-    const key = keys.data?.find((k) => k.id === id);
-    return key ? keyLabel(key) : id;
+  // Keys and people are named by id as they are drawn: a grouping can list hundreds, and a page shows a few of them.
+  const keyLabelled = (id: string): { name: string; waits?: boolean | undefined } => {
+    if (id === "playground") return { name: t("project.overview.playground", "Playground") };
+    if (id.startsWith("source:")) return { name: sources.asKey(id.slice(7)) };
+    const key = keys.find(id);
+    return { name: key ? keyLabel(key) : id, waits: key === undefined };
   };
-  const memberName = (k: string) => {
+  const memberLabelled = (k: string): { name: string; waits?: boolean | undefined } => {
     const [kind, id = ""] = k.split(":");
     const sa = kind === "service_account";
-    if (!project) {
-      if (sa) {
-        const found = accounts.data?.find((a) => a.account.id === id);
-        return found ? serviceAccountName(found.account.name) : t("orgHome.serviceAccount", "Service account");
-      }
-      const m = orgMembers.data?.find((x) => x.user.id === id);
-      if (!m) return t("orgHome.formerMember", "Former member");
-      return m.user.id === session.user.id ? t("orgHome.nameYou", "{name} (you)", { name: m.user.name }) : m.user.name;
+    if (project) {
+      const party = partyLabel({ kind: sa ? "service_account" : "user", id });
+      return { name: sa ? serviceAccountName(party.name) : partyText(party), waits: party.waits };
     }
-    const name = partyName({ kind: sa ? "service_account" : "user", id });
-    return sa ? serviceAccountName(name) : name;
+    if (sa) {
+      const found = accounts.find(id);
+      return { name: found ? serviceAccountName(found.name) : t("orgHome.serviceAccount", "Service account"), waits: found === undefined };
+    }
+    if (id === session.user.id) return { name: t("orgHome.nameYou", "{name} (you)", { name: session.user.name }) };
+    const m = orgMembers.find(id);
+    const unknown = orgMembers.failed(id) ? t("orgHome.member", "Member") : t("orgHome.formerMember", "Former member");
+    return { name: m ? m.user.name : unknown, waits: m === undefined };
   };
   const projectOf = (id: string) => projects.data?.find((p) => p.id === id);
 
@@ -211,11 +205,16 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     prevDays: prevRowsByIndex,
     prevRows: compare && !(fineStep && expired(previous.data, finePrev, endMs - periodMs)) && prevDrawn ? prevRows : undefined,
     now: totals(rows),
+    /** What the figures are held against, once both periods are in. */
+    against:
+      compare && first && daily.data && previous.data && !daily.isPlaceholderData && !previous.isPlaceholderData
+        ? { days: byBucket(rows, from, to, g), earlier: prevRowsByIndex, from, to, before, live, first }
+        : undefined,
     /** The period's rows couldn't load: its figures are unknown, not zero. */
     lost: daily.isLoadingError,
     toolsTab: (servers?.length ?? 0) > 0 || totals(rows).toolCalls > 0,
     loading: daily.isPending || (!!compare && previous.isLoading),
-    refreshing: [daily, previous, byFirst, bySecond, byThird].some((q) => q.isPlaceholderData),
+    refreshing: [daily, previous, byFirst, bySecond].some((q) => q.isPlaceholderData),
     single,
     step: fineStep,
     points,
@@ -223,7 +222,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     pointsLoading: fineStep ? fine.isPending : daily.isPending,
     context: single ? { query: context, days: byBucket(context.data ?? [], contextFrom, to, "day") } : undefined,
     grouped,
-    groupedBefore,
+    changes,
+    comparison,
     hours: hourly && !fine.isError ? fine : undefined,
     /** Whether the hourly timeline covers the period: the request log is on and it spans at most 62 days. */
     hourly,
@@ -236,10 +236,10 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     providers,
     projects,
     modelName,
-    keyName,
-    memberName,
+    keyLabelled,
+    memberLabelled,
     projectOf,
-    namesLoading: models.isLoading || keys.isLoading || projects.isLoading || orgMembers.isLoading || accounts.isLoading || (!!project && partyNamesLoading),
+    namesLoading: models.isLoading || projects.isLoading,
     live: to === utcDay(new Date()),
     forecast: month.data ? forecast(month.data, monthFrom, today) : undefined,
     forecastLoading: showCost && month.isPending,

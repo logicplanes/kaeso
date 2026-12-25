@@ -5,6 +5,7 @@ import { setFormatTimeZone } from "../../format/index.js";
 import { DatePicker, DateRangePicker, type DateRange } from "./date-picker.js";
 import { describeInTimeZone, TIME_ZONES } from "../../../test/time-zone.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { phone, screenOf } from "../../../test/phone.js";
 
 await Promise.all([import("./date-popup.js"), import("./range-popup.js")]);
 
@@ -155,6 +156,30 @@ describe("DateRangePicker's popover", () => {
     expect([range.from.toDateString(), range.to.toDateString()]).toEqual([new Date(2026, 2, 2).toDateString(), new Date(2026, 3, 5).toDateString()]);
     expect(details).toEqual({ preset: null });
     expect(screen.getByRole("button", { description: "Period" })).toHaveAccessibleName("2 Mar – 5 Apr");
+  });
+
+  it("on a phone, keeps the days back until Custom is chosen, so the presets stay a tap away", async () => {
+    phone();
+    const presets = [{ label: "Last 7 days", range: () => ({ from: new Date(2026, 9, 9), to: new Date(2026, 9, 15) }) }];
+    render(<DateRangePicker aria-label="Period" value={presets[0]!.range()} presets={presets} preset="Last 7 days" />);
+    await open();
+    const days = () => screen.getByRole("textbox", { name: "Start date", hidden: true }).closest(".flex-col.p-12");
+    expect(days()).toHaveClass("hidden");
+    await userEvent.click(screen.getByRole("option", { name: "Custom" }));
+    expect(days()).not.toHaveClass("hidden");
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["from 640px with a finger", { width: 640, touch: true }],
+    ["in any window with a mouse", { width: 480 }],
+  ])("shows the days at once %s, also where one month is all that fits", async (_where, size) => {
+    screenOf(size);
+    const presets = [{ label: "Last 7 days", range: () => ({ from: new Date(2026, 9, 9), to: new Date(2026, 9, 15) }) }];
+    render(<DateRangePicker aria-label="Period" value={presets[0]!.range()} presets={presets} preset="Last 7 days" />);
+    await open();
+    expect(screen.getByRole("textbox", { name: "Start date" }).closest(".flex-col.p-12")).not.toHaveClass("hidden");
+    vi.restoreAllMocks();
   });
 
   it("refuses a typed day that is disabled, keeps the text and says why", async () => {

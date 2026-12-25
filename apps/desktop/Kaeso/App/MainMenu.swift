@@ -20,7 +20,7 @@ enum MainMenu {
         add(viewMenu(window), to: bar)
         add(historyMenu(window), to: bar)
         add(instances, to: bar)
-        add(windowMenu(window), to: bar)
+        add(windowMenu(), to: bar)
         add(helpMenu(app), to: bar)
         return bar
     }
@@ -52,11 +52,8 @@ enum MainMenu {
         let menu = NSMenu(title: String(localized: "File"))
         menu.addItem(item(String(localized: "Add Instance…"), #selector(AppDelegate.addInstance(_:)), "n", [.command, .shift], target: app))
         menu.addItem(item(String(localized: "Switch Instance…"), #selector(AppDelegate.showInstanceSelector(_:)), "o", [.command, .shift], target: app))
-        menu.addItem(item(String(localized: "New Tab"), #selector(MainWindowController.newTab(_:)), "t", target: window))
         menu.addItem(.separator())
-        menu.addItem(item(String(localized: "Close Tab"), #selector(MainWindowController.closeTab(_:)), "w", target: window))
-        menu.addItem(item(String(localized: "Close Window"), #selector(NSWindow.performClose(_:)), "w", [.command, .shift]))
-        menu.addItem(item(String(localized: "Reopen Last Closed Tab"), #selector(MainWindowController.reopenClosedTab(_:)), "t", [.command, .shift], target: window))
+        menu.addItem(item(String(localized: "Close Window"), #selector(NSWindow.performClose(_:)), "w"))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Print…"), #selector(MainWindowController.printPage(_:)), "p", target: window))
         return menu
@@ -136,21 +133,10 @@ enum MainMenu {
         return menu
     }
 
-    private static func windowMenu(_ window: AnyObject) -> NSMenu {
+    private static func windowMenu() -> NSMenu {
         let menu = NSMenu(title: String(localized: "Window"))
         menu.addItem(item(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"))
         menu.addItem(item(String(localized: "Zoom"), #selector(NSWindow.performZoom(_:))))
-        menu.addItem(.separator())
-        menu.addItem(item(String(localized: "Show Previous Tab"), #selector(MainWindowController.showPreviousTab(_:)), "\t", [.control, .shift], target: window))
-        menu.addItem(item(String(localized: "Show Next Tab"), #selector(MainWindowController.showNextTab(_:)), "\t", [.control], target: window))
-        // ⌘1 to ⌘8 show a tab by its place and ⌘9 the last one, as in Safari, without an item of their own in the menu.
-        for number in 1...9 {
-            let tab = item(String(localized: "Show Tab \(number)"), #selector(MainWindowController.showTab(_:)), "\(number)", target: window)
-            tab.tag = number
-            tab.isHidden = true
-            tab.allowsKeyEquivalentWhenHidden = true
-            menu.addItem(tab)
-        }
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Bring All to Front"), #selector(NSApplication.arrangeInFront(_:))))
         NSApp.windowsMenu = menu

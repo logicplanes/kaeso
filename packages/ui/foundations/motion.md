@@ -19,6 +19,7 @@ Quick, decelerating, from the trigger, never bouncing and never in the way. Moti
 | `--k-duration-overlay`, `--k-duration-close-overlay` | Menus, popovers and tooltips opening, closing                         |
 | `--k-duration-dialog`, `--k-duration-close-dialog`   | Dialogs opening, closing                                              |
 | `--k-duration-sheet`, `--k-duration-close-sheet`     | Sheets opening, closing; the sidebar sliding in and out               |
+| `--k-duration-screen`, `--k-duration-close-screen`   | A phone's navigation arriving over the whole screen, leaving          |
 | `--k-duration-toast-in`, `--k-duration-toast-out`    | A toast arriving, leaving                                             |
 | `--k-duration-indicator`                             | Tab and segment indicators, the switch thumb                          |
 | `--k-duration-disclosure`                            | A collapsible's content fading in                                     |

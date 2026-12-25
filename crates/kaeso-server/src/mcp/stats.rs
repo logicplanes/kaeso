@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use time::format_description::well_known::Rfc3339;
 use time::{Date, Duration, OffsetDateTime, Time};
 
+use super::tools::AGENT_MODEL_IS;
 use crate::services::agents::{MODELS, Usable};
 
 pub const TOOL: &str = "show_usage_stats";
@@ -116,7 +117,7 @@ pub fn listing() -> Value {
                 "group_by": { "type": "string", "enum": names(&Group::ALL), "description": "What the breakdown under the chart is by; `model` by default." },
                 "org": { "type": "string", "description": "The organization (`org_…`); needed when the user belongs to more than one." },
                 "project": { "type": "string", "description": "One project (`proj_…`) of the organization, instead of all of them." },
-                "agent_model": { "type": "string", "enum": MODELS, "description": "The model family you are; `unknown` if none of these fits. Kaeso shows it next to what you do." },
+                "agent_model": { "type": "string", "enum": MODELS, "description": AGENT_MODEL_IS },
             },
             "additionalProperties": false,
         },

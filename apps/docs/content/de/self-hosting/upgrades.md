@@ -154,15 +154,10 @@ Jedes Update endet mit einem von fünf Ergebnissen, je nachdem, wo es aufhört:
 flowchart TD
   accTitle: Wie ein Update endet
   accDescr: Der Updater prüft die Signaturen und lädt die Images herunter. Scheitert das, endet das Update mit Nicht eingespielt, und nichts ändert sich. Dann stellt er die Container um, und das neue Gateway migriert die Datenbanken. Ist es wieder erreichbar, endet das Update mit Aktualisiert. Scheitert es, startet der Updater die vorherige Version wieder und endet mit Zurückgesetzt, oder mit Zurücksetzen fehlgeschlagen, wenn diese nicht startet. Kann das neue Gateway die Datenbanken schon migriert haben, endet das Update stattdessen mit Prüfung nötig.
-  subgraph before [Noch nichts geändert]
-    check[Signaturen prüfen] --> download[Herunterladen]
-  end
-  subgraph after [Container umgestellt]
-    switch[Umstellen] --> migrate[Migrieren] --> online[Wieder erreichbar]
-  end
-  download --> switch
-  online --> updated[Aktualisiert]:::accent
-  before -. scheitert .-> notinstalled([Nicht eingespielt])
+  before[Signaturen prüfen,<br>dann herunterladen]
+  after[Container umstellen, migrieren,<br>wieder erreichbar]
+  before --> after --> updated[Aktualisiert]:::accent
+  before -. scheitert, nichts geändert .-> notinstalled([Nicht eingespielt])
   after -. scheitert .-> migrated[Kann das neue Gateway die<br>Datenbanken migriert haben?]
   migrated -. ja .-> attention([Prüfung nötig])
   migrated -. nein .-> restore[Vorherige Version<br>wieder starten]
@@ -278,6 +273,10 @@ So gehen Sie zu einem älteren Release zurück:
 
 Liegt keine Migration zwischen den beiden Releases, genügen die Schritte 3 und 4. Finden das Installationsskript und `kaeso up` eine ältere `compose.yaml` neben einem neueren Gateway, fragen sie die Datenbanken. Sie starten das ältere Release, wenn die Daten noch dazu passen, und machen sonst mit dem neueren weiter.
 
+Einstellungen, die das ältere Release nicht kennt, müssen vorher weg, denn mit einer unbekannten in seiner [Konfigurationsdatei](configuration.md#wie-das-gateway-einstellungen-liest) startet es nicht. Von 0.11.2 zu 0.11.1 entfernen Sie dort `idle_timeout` und in der Konsole jeden **Preis für gecachte Audioeingabe**, den ein Projekt gesetzt hat: Mit einem solchen Preis kann 0.11.1 die Modelle dieses Projekts nicht laden.
+
+Releases nach 0.11.2 lassen ein Feld, das ein neueres gespeichert hat und sie nicht kennen, weg und behalten es, wenn jemand den Rest ändert; nach dem nächsten Upgrade gilt es wieder. Ein Alias, dessen Route eine Regel oder einen Schritt hat, den sie nicht kennen, lehnt bis dahin Anfragen ab, auch wenn er wie ein Modell heißt, und fehlt in der Liste der Aliasse; die Modelle, die er nutzt, lassen sich nicht entfernen. Auch ein Projekt, dessen Guardrail einen Detektor hat, den sie nicht kennen, lehnt Anfragen ab, denn beides lässt sich nicht zum Teil anwenden. Ein bereitgestellter Schlüssel, der mehr verlangt, als sie kennen, lässt sich nicht abholen, und eine Eval mit einem solchen Scorer wartet.
+
 ## Upgrade auf 0.9.0
 
 Mit eingeschaltetem Updater installieren Sie dieses Release einmal von Hand. Es fügt `docker-filter` hinzu, den der Updater nie neu anlegt ([was der Updater darf](#was-der-updater-darf)). Der Updater wartet daher, und die Konsole zeigt den Befehl des Installers. Führen Sie ihn im Ordner der Installation aus:
@@ -285,6 +284,8 @@ Mit eingeschaltetem Updater installieren Sie dieses Release einmal von Hand. Es 
 ```bash
 curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
 ```
+
+Um direkt auf ein neueres Release zu gehen, nennen Sie stattdessen dieses. Lesen Sie dann, was sich in jedem Release dazwischen geändert hat, auf dieser Seite und in den Release Notes.
 
 - **Was sich ändert.** `docker-filter` bindet den Socket von Docker an Stelle von `docker-proxy` ein, der Docker jetzt nur noch über ihn erreicht. Er lehnt ab, was kein Dienst von Kaeso braucht: privilegierte Container, Capabilities über die Standardmenge von Docker hinaus, Geräte und Namespaces des Hosts, beschreibbare Mounts aus dem Ordner der Installation außer `compose.yaml`, Pulls ohne festen Digest, neue Netzwerke über einem anderen Adressbereich als `EDGE_SUBNET` und jeden Aufruf auf Container eines anderen Stacks.
 - **Capabilities.** `caddy-init`, `updater-init` und der Compose-Runner bekommen `DAC_OVERRIDE` an Stelle von `DAC_READ_SEARCH`, mit dem sich Dateien des Hosts über ein Handle öffnen lassen.

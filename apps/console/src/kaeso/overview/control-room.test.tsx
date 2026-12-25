@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { setViewAs } from "~/auth/view-as";
 import type { TimelineBucket, UsageRow } from "~/api/generated/types";
 import { atFixtureTime } from "~/test/clock";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, whoAmI, withRights, without } from "~/test/fixtures";
@@ -7,6 +8,8 @@ import { member, usageRow as orgRow } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, externalSource, limit, listed, projectData, projectPath, serviceAccount, usageRow } from "~/test/fixtures/project";
 import { PROJECT_SERVERS, projectServer } from "~/test/fixtures/mcp";
 import { apiError, on, page, requests } from "~/test/network";
+import { chosenFigure } from "~/test/charted";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const USAGE = "orgs/:org/projects/:project/usage";
@@ -46,7 +49,6 @@ function usage(path: string, now: Rows, before: Rows = {}, from = "2026-10-01"):
 
 const cell = (title: string | RegExp) => screen.getByRole("heading", { name: title }).closest("section") as HTMLElement;
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
-const headline = () => document.querySelector("[data-metric-headline]") as HTMLElement;
 const view = async (name: string) => fireEvent.click(await screen.findByRole("tab", { name }));
 
 const THIS_PERIOD: Rows = {
@@ -87,7 +89,7 @@ describe("the analytics control room", () => {
     usage(USAGE, { day: [usageRow({ key: "2026-10-13", requests: 40 })] });
     on("GET", `${USAGE}/timeline`, { data: [] });
     await renderApp(projectPath(`analytics?${PERIOD}`));
-    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
     expect(within(screen.getByRole("tablist", { name: "Metric to chart" })).getAllByRole("tab")).toHaveLength(4);
     expect(screen.queryByRole("tab", { name: /^Tool calls/ })).not.toBeInTheDocument();
   });
@@ -99,7 +101,7 @@ describe("the analytics control room", () => {
     on("GET", USAGE, () => new Promise(() => {}));
     on("GET", `${USAGE}/timeline`, () => new Promise(() => {}));
     await renderApp(projectPath(`analytics?${PERIOD}`));
-    const chart = cell("Requests per day, UTC");
+    const chart = cell("Per day, UTC");
     const placeholder = chart.querySelector("span[aria-hidden].inline-block");
     expect(placeholder).toBeInTheDocument();
     // Two lines' room on a phone, loading as loaded, so a note that wraps there doesn't push the chart down.
@@ -109,36 +111,35 @@ describe("the analytics control room", () => {
       within(chart)
         .getAllByRole("listitem")
         .map((i) => i.textContent),
-    ).toEqual(["This period", "vs. prior 14 days"]);
+    ).toEqual(["Previous 14 days"]);
   });
 
-  it("keeps the lines of the note, the legend and View as table when the period and the one before had no requests", async () => {
+  it("keeps the line of the note and the place of View as table when the period and the one before had no requests", async () => {
     signedIn();
     projectData({});
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage(USAGE, {});
     on("GET", `${USAGE}/timeline`, { data: [] });
     await renderApp(projectPath(`analytics?${PERIOD}`));
-    const chart = cell("Requests per day, UTC");
+    const chart = cell("Per day, UTC");
     await waitFor(() => expect(chart).toHaveTextContent("No requests in this period"));
     expect(within(chart).queryByText("This period", { selector: "li > span" })).toBeNull();
     expect(chart.querySelector(".line-clamp-2")?.textContent).toBe("\u00a0");
-    expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
-    expect(within(chart).queryByRole("button", { name: "View as table" })).toBeNull();
-    expect(chart.querySelector("figure span.ml-auto[aria-hidden]")).toHaveClass("h-28");
+    // Beside the chart's title, so nothing under it moves; it has nothing to show yet.
+    expect(within(chart).getByRole("button", { name: "View as table" })).toBeDisabled();
   });
 
-  it("keeps the legend's line on a period without a comparison, so the chart sits where it does for the others", async () => {
+  it("names no earlier period on one without a comparison, in a line that stays as high", async () => {
     signedIn();
     projectData({});
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage(USAGE, {});
     on("GET", `${USAGE}/timeline`, { data: [] });
     await renderApp(projectPath("analytics?period=all"));
-    const chart = (await screen.findByText(/^Requests per /)).closest("section") as HTMLElement;
+    const chart = (await screen.findByText(/^Per /)).closest("section") as HTMLElement;
     await waitFor(() => expect(chart).toHaveTextContent("No requests in this period"));
     expect(within(chart).queryByText(/^vs\. /, { selector: "li > span" })).toBeNull();
-    expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
+    expect(within(chart).getByRole("button", { name: "View as table" }).parentElement).toHaveClass("h-24");
   });
 
   it("leads with the totals and their change, charts the chosen one by the day and ranks what drives it", async () => {
@@ -149,17 +150,17 @@ describe("the analytics control room", () => {
     on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z")] });
     const { user, router } = await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    expect(await screen.findByRole("heading", { name: "Requests per day, UTC" })).toBeInTheDocument();
-    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+    expect(await screen.findByRole("heading", { name: "Per day, UTC" })).toBeInTheDocument();
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
     expect(requests("GET", `${USAGE}/timeline`).map((r) => r.query.get("step"))).toEqual(expect.arrayContaining(["hour"]));
-    const chart = cell("Requests per day, UTC");
+    const chart = cell("Per day, UTC");
     expect(chart).toHaveTextContent("3 per day on average; highest 40, 13 Oct");
     expect(within(chart).getByText("3 per day on average; highest 40, 13 Oct")).toHaveClass("line-clamp-2", "min-h-36");
     expect(
       within(chart)
         .getAllByRole("listitem")
         .map((i) => i.textContent),
-    ).toEqual(["This period", "vs. prior 14 days"]);
+    ).toEqual(["Previous 14 days"]);
     expect(chart).not.toHaveTextContent("Failed requests");
 
     const keys = within(cell("Keys by requests")).getByRole("list");
@@ -171,7 +172,7 @@ describe("the analytics control room", () => {
       ).toEqual([expect.stringContaining("checkout-web"), expect.stringContaining("Playground")]),
     );
     const models = within(cell("Models by requests")).getAllByRole("button");
-    expect(models[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%↑100%30$/);
+    expect(models[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%30$/);
     expect(models[1]).toHaveTextContent(/gpt-5\.4-mini.*20%New8$/);
     expect(models[2]).toHaveTextContent("No model");
     expect(within(cell("Models by requests")).getByRole("link", { name: "Show all 3" })).toHaveAttribute(
@@ -180,18 +181,18 @@ describe("the analytics control room", () => {
     );
 
     await user.click(tab(/^Tokens/));
-    expect(await screen.findByRole("heading", { name: "Tokens per day, UTC" })).toBeInTheDocument();
+    expect(await screen.findByRole("figure", { name: "Tokens" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Models by tokens" })).toBeInTheDocument();
 
     await user.click(tab(/^Cost(?! and)/));
     expect(await screen.findByRole("heading", { name: "Models by cost" })).toBeInTheDocument();
     expect(cell("Models by cost")).toHaveTextContent(/Claude Sonnet 4\.5.*75%.*\$1\.50/);
-    expect(headline()).toHaveTextContent(/^\$2\.00$/);
+    expect(chosenFigure()).toHaveTextContent(/^Cost.*\$2\.00$/);
 
     await user.click(tab(/^Error rate/));
-    expect(await screen.findByRole("heading", { name: "Error rate per day, UTC" })).toBeInTheDocument();
-    expect(cell("Error rate per day, UTC")).toHaveTextContent("Highest: 10%, 13 Oct");
-    expect(cell("Models by failed requests")).toHaveTextContent(/Claude Sonnet 4\.5.*10%.*↑200% worse.*3/);
+    expect(await screen.findByRole("figure", { name: "Error rate" })).toBeInTheDocument();
+    expect(cell("Per day, UTC")).toHaveTextContent("Highest: 10%, 13 Oct");
+    expect(cell("Models by failed requests")).toHaveTextContent(/Claude Sonnet 4\.5.*10%3gpt/);
 
     await user.click(tab(/^Tool calls/));
     expect(await screen.findByRole("heading", { name: "Models by tool calls" })).toBeInTheDocument();
@@ -199,6 +200,134 @@ describe("the analytics control room", () => {
     await user.click(within(cell("Models by tool calls")).getByRole("button", { name: /gpt-5\.4-mini/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
     expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&from=2026-10-01&to=2026-10-14&utc=true");
+  });
+
+  it("holds Analytics' figures against the period before as the overview does, with the requests that failed", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(
+      USAGE,
+      { day: [usageRow({ key: "2026-10-14", requests: 400, errors: 20, cost: "3" })] },
+      { day: [usageRow({ key: "2026-09-20", requests: 200, errors: 20, cost: "2" })] },
+    );
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    // The period is over, so its last day counts.
+    await waitFor(() => expect(tab(/^Requests/)).toHaveTextContent(/^Requests400↑100%$/));
+    expect(tab(/^Requests/)).toHaveAccessibleDescription("↑100%: 1 Oct to 14 Oct against 17 Sep to 30 Sep");
+    expect(tab(/^Cost(?! and)/)).toHaveTextContent(/^Cost\$3\.00↑50%$/);
+    expect(tab(/^Error rate/)).toHaveTextContent(/^Error rate20 failed5%↓5 pt better$/);
+    expect(screen.getByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+  });
+
+  describe("in a period up to today, which still runs", () => {
+    atFixtureTime();
+
+    // Today is a tenth of the period and stays out of every change: 1,100 on the whole days against 1,000, up by 10%.
+    const RUNNING = "from=2026-10-02&to=2026-10-15";
+    const row = (key: string, requests: number, errors: number, overrides: Partial<UsageRow> = {}) => usageRow({ key, requests, errors, ...overrides });
+    const answers = (by: string, keys: [string, string]) =>
+      on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+        const [from, to, group] = ["from", "to", "group_by"].map((name) => query.get(name));
+        const today = from === to;
+        const now = from === "2026-10-02";
+        if (group === "day")
+          return { data: now ? [row("2026-10-05", 1_100, 33), row("2026-10-15", 200, 100)] : [row("2026-09-20", 1_000, 20), row("2026-10-01", 500, 0)] };
+        if (group !== by) return { data: [] };
+        if (today) return { data: [row(keys[0], 200, 100)] };
+        // The days before end a day earlier too.
+        if (now) return { data: [row(keys[0], 1_300, 133)] };
+        return { data: to === "2026-09-30" ? [row(keys[0], 1_000, 20)] : [row(keys[0], 1_500, 20)] };
+      });
+    const asked = (by: string) =>
+      requests("GET", USAGE)
+        .filter((r) => r.query.get("group_by") === by)
+        .map((r) => `${r.query.get("from")} ${r.query.get("to")}`)
+        .sort();
+
+    it("gives a row the change of the figure above it, and asks for no more than today and the days before", async () => {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      answers("source", ["gateway", "gateway"]);
+      const { user } = await renderApp(projectPath(`analytics/breakdown?${RUNNING}&by=source`));
+      await waitFor(() => expect(tab(/^Requests/)).toHaveTextContent(/^Requests1,300↑10%$/));
+      await waitFor(() => expect(cell("Requests by source")).toHaveTextContent(/100%↑10%1,300$/));
+      expect(asked("source")).toEqual(["2026-09-18 2026-09-30", "2026-10-02 2026-10-15", "2026-10-15 2026-10-15"]);
+      // A rate's change is in points, beside the row as beside the figure: 3% of 1,100 after 2% of 1,000.
+      await user.click(tab(/^Error rate/));
+      expect(tab(/^Error rate/)).toHaveTextContent(/10\.2%↑1 pt worse$/);
+      expect(cell("Failed requests by source")).toHaveTextContent(/10\.2%↑1 pt worse133$/);
+    });
+
+    it("counts whole days in the rankings, in what changed the most and in the table too", async () => {
+      signedIn();
+      projectData({ models: [catalogueModel()] });
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      answers("model", ["openai/gpt-5.4-mini", ""]);
+      await renderApp(projectPath(`analytics/models?${RUNNING}`));
+      await waitFor(() => expect(cell("Changed the most")).toHaveTextContent(/gpt-5\.4-mini.*↑10%\+100$/));
+      expect(within(screen.getByRole("grid", { name: "Models in the period" })).getAllByRole("row")[1]).toHaveTextContent(/gpt-5\.4-mini.*1,300↑10%100%/);
+      await view("Overview");
+      await waitFor(() => expect(cell("Models by requests")).toHaveTextContent(/gpt-5\.4-mini.*100%↑10%1,300$/));
+    });
+  });
+
+  it("draws no value for a rate on a day without requests, instead of a fall to zero", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, { day: [usageRow({ key: "2026-10-12", requests: 40, errors: 4, input_tokens: 500, cache_read_tokens: 500, cache_write_tokens: 0 })] });
+    const { user } = await renderApp(projectPath(`analytics?${PERIOD}&metric=errors`));
+    const days = async (title: string) => {
+      const chart = await waitFor(() => cell(title));
+      await user.click(await within(chart).findByRole("button", { name: "View as table" }));
+      return (await within(chart).findAllByRole("row")).slice(-3).map((r) => within(r).getAllByRole("cell").at(-1)?.textContent);
+    };
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Error rate/));
+    await waitFor(() => expect(within(cell("Per day, UTC")).getByRole("button", { name: "View as table" })).toBeEnabled());
+    expect(await days("Per day, UTC")).toEqual(["10%", "–", "–"]);
+    await view("Cost and efficiency");
+    expect(await days("Cache hit")).toEqual(["50%", "–", "–"]);
+  });
+
+  it("holds nothing against days in which the project had only begun, in the rows as in the figures", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-20", last_day: "2026-10-14" });
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 400 })] }, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 200 })] });
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await waitFor(() => expect(cell("Changed the most")).toHaveTextContent("Too new to compare"));
+    expect(within(screen.getByRole("grid", { name: "Models in the period" })).getAllByRole("row")[1]).toHaveTextContent(/400—100%/);
+  });
+
+  it("says in Analytics too that a project is too new to compare", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-20", last_day: "2026-10-14" });
+    usage(USAGE, { day: [usageRow({ key: "2026-10-14", requests: 400 })] }, { day: [usageRow({ key: "2026-09-20", requests: 200 })] });
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    await waitFor(() => expect(tab(/^Requests/)).toHaveAccessibleDescription("Too new to compare"));
+    expect(tab(/^Requests/)).toHaveTextContent(/^Requests400$/);
+  });
+
+  it.each([
+    ["en", "Models by requests", "Show all 3"],
+    ["de", "Modelle nach Anfragen", "Alle 3 anzeigen"],
+    ["zh-CN", "按请求排列的模型", "显示全部 3 项"],
+  ] as const)("writes how many there are as one sentence in %s, with room for one more figure around it, not in it", async (locale, title, sentence) => {
+    signedIn({ session: whoAmI({ locale }) });
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD);
+    await renderApp(projectPath(`analytics?${PERIOD}`), { locale });
+    const link = await waitFor(() => within(cell(title)).getByRole("link", { name: sentence }));
+    // The room for a second figure is kept by a hidden sentence behind this one; in the sentence it stood between the words.
+    const words = link.querySelector("[aria-hidden]")?.previousElementSibling;
+    expect(words?.textContent).toBe(sentence);
+    expect(words?.children).toHaveLength(0);
   });
 
   it("names a model by the project's name for it, else by KPMR's, else by its id", async () => {
@@ -244,6 +373,35 @@ describe("the analytics control room", () => {
     });
   });
 
+  it("shows the chart's numbers as a table from the line over it, and keeps that when another figure is chosen", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()], keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD, BEFORE);
+    on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z")] });
+    const { user } = await renderApp(projectPath(`analytics?${PERIOD}`));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
+    await user.click(screen.getByRole("button", { name: "View as table" }));
+    expect(within(screen.getByRole("figure", { name: "Requests" })).getByRole("cell", { name: "13 Oct" })).toBeInTheDocument();
+    await user.click(tab(/^Tokens/));
+    expect(within(await screen.findByRole("figure", { name: "Tokens" })).getByRole("cell", { name: "13 Oct" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View as chart" }));
+    expect(screen.getByRole("group", { name: "Tokens" })).toBeInTheDocument();
+  });
+
+  it("on a phone, leads from the figures straight to the rankings, whose own titles say what they rank", async () => {
+    asPhone();
+    signedIn();
+    projectData({ models: [catalogueModel()], keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD, BEFORE);
+    on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z")] });
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    expect(await screen.findByRole("heading", { name: "Models by requests", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Top usage" })).toBeNull();
+    expect(screen.getByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+  });
+
   it("counts the requests the spend leaves out because no price covers them", async () => {
     signedIn();
     projectData({ models: [catalogueModel()], keys: [apiKey()] });
@@ -252,8 +410,8 @@ describe("the analytics control room", () => {
     on("GET", `${USAGE}/timeline`, () => ({ data: [bucket("2026-10-13T09:00:00Z")] }));
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    await view("Cost");
-    await waitFor(() => expect(headline()).toHaveTextContent(/\$2\.00.*3 requests unknown/));
+    fireEvent.click(await screen.findByRole("tab", { name: /^Cost(?! and)/ }));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/3 without a price.*\$2\.00/));
     await view("Cost and efficiency");
     expect(await waitFor(() => cell("Cost by model"))).toHaveTextContent("3 requests without a price aren't included.");
   });
@@ -287,8 +445,8 @@ describe("the analytics control room", () => {
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage(USAGE, THIS_PERIOD);
     const { user, router } = await renderApp(projectPath(`analytics?${PERIOD}&metric=tokens`));
-    expect(await screen.findByRole("heading", { name: "Tokens per day, UTC" })).toBeInTheDocument();
-    expect(within(cell("Tokens per day, UTC")).queryByText("vs. prior 14 days")).not.toBeInTheDocument();
+    expect(await screen.findByRole("figure", { name: "Tokens" })).toBeInTheDocument();
+    expect(within(cell("Per day, UTC")).queryByText("Previous 14 days")).not.toBeInTheDocument();
     const keys = within(cell("Keys by tokens")).getByRole("list");
     await user.click(await within(keys).findByRole("button", { name: /checkout-web/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?key=key_web&from=2026-10-01&to=2026-10-14&utc=true"));
@@ -358,6 +516,26 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe("?from=2026-10-12&to=2026-10-12&utc=true&min_duration_ms=8100"));
   });
 
+  it("writes the kinds' shares so that they add up", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD);
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) => ({
+      data:
+        query.get("group_by") === "error_kind"
+          ? Object.entries({ rate_limited: 3, provider_error: 3, timeout: 1, invalid_request: 1 }).map(([key, n]) =>
+              bucket("2026-10-13T09:00:00Z", { key, requests: n }),
+            )
+          : [],
+    }));
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    await view("Reliability");
+    const kinds = await within(await screen.findByRole("list", { name: "Failures by kind" })).findAllByRole("button");
+    const shares = kinds.map((b) => Number(/(\d+)%/.exec(b.textContent ?? "")?.[1]));
+    expect(shares).toEqual([38, 38, 12, 12]);
+  });
+
   it("keeps the slowest hour of a quiet period, and says how the cache and the tokens of a request did", async () => {
     signedIn();
     projectData();
@@ -387,8 +565,8 @@ describe("the analytics control room", () => {
       on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-15T10:00:00Z", { cost: null }), bucket("2026-10-15T11:00:00Z")] });
       await renderApp(projectPath("analytics?period=today"));
 
-      expect(await screen.findByRole("heading", { name: "Requests per hour, UTC" })).toBeInTheDocument();
-      await waitFor(() => expect(headline()).toHaveTextContent(/40.*So far today/));
+      expect(await screen.findByRole("heading", { name: "Per hour, UTC" })).toBeInTheDocument();
+      await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^RequestsSo far today40/));
       expect(new Set(requests("GET", `${USAGE}/timeline`).map((r) => r.query.get("step")))).toEqual(new Set(["hour"]));
       await view("Reliability");
       expect(await screen.findByRole("heading", { name: "Failed requests" })).toBeInTheDocument();
@@ -407,7 +585,11 @@ describe("the analytics control room", () => {
       );
       const { user } = await renderApp(projectPath("analytics?period=today"));
 
-      expect(await screen.findByRole("heading", { name: "Requests per day, the last 14 days, UTC" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Per day, the last 14 days, UTC" })).toBeInTheDocument();
+      // Two colours stand in this chart, so it names them.
+      await waitFor(() =>
+        expect(within(cell("Per day, the last 14 days, UTC")).getByRole("list", { name: "Legend" })).toHaveTextContent(/Earlier days.*15 Oct/),
+      );
       expect(requests("GET", `${USAGE}/timeline`)).toHaveLength(0);
       await view("Reliability");
       await waitFor(() => expect(cell("Failed requests by model")).toHaveTextContent(/gpt-5\.4-mini.*25%.*2/));
@@ -418,7 +600,7 @@ describe("the analytics control room", () => {
       expect(await screen.findByRole("heading", { name: "Cache hit" })).toBeInTheDocument();
       await view("Overview");
       await user.click(await screen.findByRole("tab", { name: /^Tokens/ }));
-      expect(await screen.findByRole("heading", { name: "Tokens per day, the last 14 days, UTC" })).toBeInTheDocument();
+      expect(await screen.findByRole("figure", { name: "Tokens" })).toBeInTheDocument();
     });
 
     it("charts days once the hourly log of the period has expired", async () => {
@@ -428,8 +610,8 @@ describe("the analytics control room", () => {
       usage(USAGE, { day: [usageRow({ key: "2026-06-01", requests: 40 }), usageRow({ key: "2026-06-02", requests: 30 })] }, {}, "2026-06-01");
       on("GET", `${USAGE}/timeline`, { data: [bucket("2026-06-02T10:00:00Z", { requests: 30 })] });
       await renderApp(projectPath("analytics?from=2026-06-01&to=2026-06-02"));
-      expect(await screen.findByRole("heading", { name: "Requests per day, UTC" })).toBeInTheDocument();
-      expect(headline()).toHaveTextContent(/^70$/);
+      expect(await screen.findByRole("heading", { name: "Per day, UTC" })).toBeInTheDocument();
+      expect(chosenFigure()).toHaveTextContent(/^Requests70/);
     });
 
     it("leaves the period before out once only its hourly log has expired", async () => {
@@ -441,8 +623,8 @@ describe("the analytics control room", () => {
         data: query.get("from")?.startsWith("2026-10-14") ? [bucket("2026-10-14T10:00:00Z")] : [],
       }));
       await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-14"));
-      const chart = await screen.findByRole("heading", { name: "Requests per hour, UTC" });
-      await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+      const chart = await screen.findByRole("heading", { name: "Per hour, UTC" });
+      await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
       await waitFor(() => expect(within(chart.closest("section") as HTMLElement).queryAllByRole("listitem")).toHaveLength(0));
     });
 
@@ -456,9 +638,9 @@ describe("the analytics control room", () => {
         data: query.get("from")?.startsWith("2026-10-14") ? [bucket("2026-10-14T10:00:00Z")] : [bucket("2026-10-12T10:00:00Z")],
       }));
       await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-15"));
-      const chart = await screen.findByRole("heading", { name: "Requests per hour, UTC" });
-      await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
-      expect(within(chart.closest("section") as HTMLElement).getAllByRole("listitem")).toHaveLength(2);
+      const chart = await screen.findByRole("heading", { name: "Per hour, UTC" });
+      await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
+      expect(within(chart.closest("section") as HTMLElement).getAllByRole("listitem")).toHaveLength(1);
     });
 
     it("says there were no requests when those of the period before came only later than now", async () => {
@@ -468,8 +650,8 @@ describe("the analytics control room", () => {
       usage(USAGE, {}, { day: [usageRow({ key: "2026-10-13", requests: 5 })] }, "2026-10-14");
       on("GET", `${USAGE}/timeline`, { data: [] });
       await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-15"));
-      await waitFor(() => expect(cell("Requests per hour, UTC")).toHaveTextContent("No requests in this period"));
-      expect(within(cell("Requests per hour, UTC")).queryAllByRole("listitem")).toHaveLength(0);
+      await waitFor(() => expect(cell("Per hour, UTC")).toHaveTextContent("No requests in this period"));
+      expect(within(cell("Per hour, UTC")).queryAllByRole("listitem")).toHaveLength(0);
     });
 
     it("says there were no requests when those of the period before fall in a week the chart has no place for", async () => {
@@ -478,7 +660,7 @@ describe("the analytics control room", () => {
       on("GET", "orgs/:org/projects/:project/logs", listed([]));
       usage(USAGE, {}, { week: [usageRow({ key: "2026-06-01", requests: 20 })] }, "2026-06-02");
       await renderApp(projectPath("analytics?from=2026-06-02&to=2026-09-09"));
-      await waitFor(() => expect(cell("Requests per week, UTC")).toHaveTextContent("No requests in this period"));
+      await waitFor(() => expect(cell("Per week, UTC")).toHaveTextContent("No requests in this period"));
     });
 
     it("draws the period before when this one had no requests", async () => {
@@ -488,9 +670,9 @@ describe("the analytics control room", () => {
       usage(USAGE, {}, BEFORE);
       on("GET", `${USAGE}/timeline`, { data: [] });
       await renderApp(projectPath(`analytics?${PERIOD}`));
-      await waitFor(() => expect(headline()).toHaveTextContent(/^0$/));
-      expect(cell("Requests per day, UTC")).toHaveTextContent("This period");
-      expect(cell("Requests per day, UTC")).not.toHaveTextContent("No requests in this period");
+      await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests0/));
+      expect(cell("Per day, UTC")).toHaveTextContent("This period");
+      expect(cell("Per day, UTC")).not.toHaveTextContent("No requests in this period");
     });
 
     it("falls back to days when the timeline can't load", async () => {
@@ -500,7 +682,7 @@ describe("the analytics control room", () => {
       usage(USAGE, { day: [usageRow({ key: "2026-10-14", requests: 40 })] }, {}, "2026-10-09");
       on("GET", `${USAGE}/timeline`, () => apiError(500, "api_error", "ClickHouse is down."));
       await renderApp(projectPath("analytics?period=7d"));
-      expect(await screen.findByRole("heading", { name: "Requests per day, UTC" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Per day, UTC" })).toBeInTheDocument();
       await view("Reliability");
       expect(await screen.findByRole("heading", { name: "Failed requests by model" })).toBeInTheDocument();
     });
@@ -518,7 +700,7 @@ describe("the analytics control room", () => {
       });
       await renderApp(projectPath("analytics?period=6m"));
 
-      expect(await screen.findByRole("heading", { name: "Requests per week, UTC" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Per week, UTC" })).toBeInTheDocument();
       expect(requests("GET", `${USAGE}/timeline`)).toHaveLength(0);
       await view("Cost and efficiency");
       const spend = (await screen.findByRole("heading", { name: "Forecast for October" })).closest("section") as HTMLElement;
@@ -589,6 +771,31 @@ describe("the analytics control room", () => {
     await router.navigate({ href: `/orgs/${ORG}/analytics?${PERIOD}` });
     await user.click(await within(await waitFor(() => cell("Projects by requests"))).findByRole("button", { name: /Checkout assistant/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}`));
+  });
+
+  it.each([
+    ["requests", ["Share of requests", "Share of cost", "Highest error rate"], "Checkout assistant"],
+    ["cost", ["Share of cost", "Share of requests", "Highest error rate"], "Support triage"],
+    ["tokens", ["Share of tokens", "Share of cost", "Highest error rate"], "Support triage"],
+    ["errors", ["Highest error rate", "Share of requests", "Share of cost"], "Support triage"],
+  ])("ranks the projects by the %s someone came with", async (metric, cards, first) => {
+    signedIn();
+    usage(ORG_USAGE, {
+      project: [
+        orgRow(PROJECT, { requests: 300, errors: 3, cost: "1", input_tokens: 10 }),
+        orgRow(OTHER_PROJECT, { requests: 100, errors: 9, cost: "4", input_tokens: 9_000 }),
+      ],
+    });
+    on("GET", `${ORG_USAGE}/timeline`, { data: [] });
+    await renderApp(`/orgs/${ORG}/analytics/projects?${PERIOD}&metric=${metric}`);
+    const table = await screen.findByRole("grid", { name: "Projects in the period" });
+    await waitFor(() => expect(within(table).getAllByRole("row")[1]).toHaveTextContent(first));
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent)
+        .slice(0, 3),
+    ).toEqual(cards);
   });
 
   it("lists an organization's failures by kind without links, since request logs belong to projects", async () => {
@@ -666,9 +873,7 @@ describe("the analytics views", () => {
   it("names each of the organization's service accounts, so two don't read alike", async () => {
     signedIn();
     on("GET", "orgs/:org/members", listed([member()]));
-    on("GET", "orgs/:org/projects/:project/service-accounts", ({ params }: { params: Record<string, string> }) =>
-      page(params.project === PROJECT ? [serviceAccount(), serviceAccount({ id: "sa_ci", name: "ci-runner" })] : []),
-    );
+    on("GET", "orgs/:org/service-accounts", page([serviceAccount(), serviceAccount({ id: "sa_ci", name: "ci-runner" })]));
     usage(ORG_USAGE, {
       member: [
         orgRow("service_account:sa_deploy", { requests: 9 }),
@@ -692,15 +897,61 @@ describe("the analytics views", () => {
     );
   });
 
+  it("sorts members by name, also those no row has shown yet", async () => {
+    signedIn();
+    const people = { usr_c: "Anna", usr_a: "Mila", usr_b: "Zoe" };
+    on("GET", "orgs/:org/members", page(Object.entries(people).map(([id, name]) => member({ user: { id, name } }))));
+    usage(ORG_USAGE, { member: [orgRow("user:usr_b", { requests: 9 }), orgRow("user:usr_a", { requests: 5 }), orgRow("user:usr_c", { requests: 1 })] });
+    await renderApp(`/orgs/${ORG}/analytics/members?${PERIOD}`);
+    const table = await screen.findByRole("table", { name: "Members in the period" });
+    const names = () =>
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => /Anna|Mila|Zoe/.exec(r.textContent)?.[0]);
+    await waitFor(() => expect(names()).toEqual(["Zoe", "Mila", "Anna"]));
+    fireEvent.click(within(table).getByRole("button", { name: /^Members/ }));
+    await waitFor(() => expect(names()).toEqual(["Anna", "Mila", "Zoe"]));
+  });
+
+  it("says who couldn't be looked up isn't known, not that they left", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", apiError(403, "permission_denied", "No."));
+    usage(ORG_USAGE, { member: [orgRow("user:usr_grace", { requests: 9 })] });
+    await renderApp(`/orgs/${ORG}/analytics/members?${PERIOD}`);
+    const table = await screen.findByRole("table", { name: "Members in the period" });
+    await waitFor(() => expect(within(table).getAllByRole("row")[1]).toHaveTextContent(/^Member/));
+    expect(table).not.toHaveTextContent("Former member");
+  });
+
+  it("names no service account a previewed role can't see", async () => {
+    signedIn();
+    on("GET", "orgs/:org/service-accounts", page([serviceAccount({ id: "sa_ci", name: "ci-runner", project_id: PROJECT })]));
+    usage(ORG_USAGE, { member: [orgRow("service_account:sa_ci", { requests: 9 })] });
+    setViewAs({
+      org: ORG,
+      kind: "role",
+      id: "role_usage",
+      name: "Usage",
+      role: { id: "role_usage", kind: "custom", name: "Usage" },
+      rights: ["org.view", "usage.org.view"],
+      everyProject: [],
+      projects: new Map(),
+    });
+    onTestFinished(() => setViewAs(null));
+    await renderApp(`/orgs/${ORG}/analytics/members?${PERIOD}`);
+    const table = await screen.findByRole("table", { name: "Members in the period" });
+    await waitFor(() => expect(within(table).getAllByRole("row")[1]).toHaveTextContent(/^Service account/));
+    expect(table).not.toHaveTextContent("ci-runner");
+  });
+
   it("names a service account that stopped among what changed the most", async () => {
     signedIn();
     on("GET", "orgs/:org/members", listed([member()]));
-    on("GET", "orgs/:org/projects/:project/service-accounts", ({ params }: { params: Record<string, string> }) =>
-      page(params.project === PROJECT ? [serviceAccount({ id: "sa_ci", name: "ci-runner" })] : []),
-    );
-    usage(ORG_USAGE, { member: [orgRow("user:usr_ada", { requests: 9 })] }, { member: [orgRow("service_account:sa_ci", { requests: 40 })] });
+    on("GET", "orgs/:org/service-accounts", page([serviceAccount({ id: "sa_ci", name: "ci-runner" })]));
+    usage(ORG_USAGE, { member: [orgRow("user:usr_ada", { requests: 9 })] }, { member: [orgRow("service_account:sa_ci", { requests: 400 })] });
     await renderApp(`/orgs/${ORG}/analytics/members?${PERIOD}`);
-    await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent(/ci-runner \(service account\).*↓100%.*−40/));
+    await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent(/ci-runner \(service account\).*↓100%.*−400/));
   });
 
   it("keeps a project's other cards while someone who stopped is looked up", async () => {
@@ -708,27 +959,29 @@ describe("the analytics views", () => {
     projectData();
     let answer = () => {};
     const answered = new Promise<void>((resolve) => (answer = resolve));
-    const asked: string[] = [];
-    on("GET", "orgs/:org/members/:user", async ({ params }: { params: Record<string, string> }) => {
-      asked.push(params.user ?? "");
+    const asked: string[][] = [];
+    on("GET", "orgs/:org/members", async ({ query }: { query: URLSearchParams }) => {
+      const ids = (query.get("ids") ?? "").split(",");
+      asked.push(ids);
       await answered;
-      return member({ user: { id: params.user ?? "", name: `Name of ${params.user}` } });
+      return page(ids.map((id) => member({ user: { id, name: `Name of ${id}` } })));
     });
     const strangers = Array.from({ length: 9 }, (_, i) => usageRow({ key: `user:usr_away${i}`, requests: 100 - i }));
     usage(USAGE, { member: [usageRow({ key: "user:usr_ada", requests: 9 })] }, { member: strangers });
     await renderApp(projectPath(`analytics/members?${PERIOD}`));
-    await waitFor(() => expect(asked).toHaveLength(5));
+    await waitFor(() => expect(asked).toEqual([["usr_away0", "usr_away1", "usr_away2", "usr_away3", "usr_away4"]]));
     expect(cell("Share of requests")).toHaveTextContent(/Ada Okafor \(you\)100%9/);
     expect(cell(/^Changed the most/)).not.toHaveTextContent("usr_away0");
     answer();
     await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent(/Name of usr_away0.*−100/));
-    expect(asked).toHaveLength(5);
+    expect(asked).toHaveLength(1);
   });
 
   it("says when an organization's view doesn't exist", async () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/analytics/routes`);
-    expect(await screen.findByText(/doesn't exist|not found/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Not found" })).toBeInTheDocument();
+    expect(screen.getByText("This page doesn't exist")).toBeInTheDocument();
   });
 
   it("tells people without the right that they can't see an organization's usage", async () => {
@@ -861,6 +1114,7 @@ describe("the analytics views", () => {
         .getAllByRole("button")
         .map((b) => /Checkout assistant|proj_[a-z]/.exec(b.textContent ?? "")?.[0]);
     expect(names("Share of requests")).toEqual(["Checkout assistant", "proj_a", "proj_b", "proj_c", "proj_d"]);
+    expect(screen.getByRole("heading", { name: "Changed the most" })).toBeInTheDocument();
     expect(names(/^Changed the most/)).toEqual(["proj_b", "Checkout assistant", "proj_a", "proj_c", "proj_d"]);
   });
 
@@ -891,6 +1145,44 @@ describe("the analytics views", () => {
     const { from, to } = router.state.location.search as { from?: string; to?: string };
     expect(from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(to).toBe(from);
+  });
+
+  it("opens what changed the most in this period while it still has requests", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 90 })] }, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 30 })] });
+    const { user, router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    const moved = await waitFor(() => cell(/^Changed the most/));
+    await user.click(await within(moved).findByRole("button", { name: /gpt-5\.4-mini/ }));
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&from=2026-10-01&to=2026-10-14&utc=true"));
+  });
+
+  it("puts the busier of two models first where they used as many tokens", async () => {
+    signedIn();
+    projectData();
+    usage(USAGE, {
+      model: [usageRow({ key: "openai/gpt-quiet", requests: 10, input_tokens: 700 }), usageRow({ key: "openai/gpt-busy", requests: 20, input_tokens: 700 })],
+    });
+    await renderApp(projectPath(`analytics/models?${PERIOD}&metric=tokens`));
+    const table = await screen.findByRole("grid", { name: "Models in the period" });
+    await waitFor(() => expect(within(table).getAllByRole("row")[1]).toHaveTextContent("gpt-busy"));
+    expect(within(table).getAllByRole("row")[2]).toHaveTextContent("gpt-quiet");
+  });
+
+  it("still shows the slowest hours when the kinds of failures couldn't load", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD);
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) =>
+      query.get("group_by") === "error_kind"
+        ? apiError(400, "invalid_request", "No.")
+        : { data: [bucket("2026-10-12T22:00:00Z", { requests: 12, duration_p95_ms: 8_100 })] },
+    );
+    await renderApp(projectPath(`analytics/reliability?${PERIOD}`));
+    const slowest = await screen.findByRole("list", { name: "Slowest hours, 95th percentile" });
+    expect(await within(slowest).findByRole("button", { name: /12 Oct/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Failures by kind" })).not.toBeInTheDocument());
   });
 
   it("opens a service account's requests from a project's members, in the period", async () => {
@@ -1041,6 +1333,7 @@ describe("the analytics views", () => {
     signedIn();
     projectData();
     await renderApp(projectPath("analytics/routes"));
-    expect(await screen.findByText(/doesn't exist|not found/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Not found" })).toBeInTheDocument();
+    expect(screen.getByText("This page doesn't exist")).toBeInTheDocument();
   });
 });

@@ -23,7 +23,7 @@ Das Menü einer Zeile bietet **Bearbeiten**, **Testen**, **Neues Secret** und **
 
 ## Die Projekte wählen
 
-Eine Guardrail prüft nichts, solange kein Projekt sie nutzt. Öffnen Sie die **Einstellungen** des Projekts und wählen Sie unter **Guardrails** die Option **Guardrails wählen**. Haken Sie die Guardrails an und bringen Sie sie in eine Reihenfolge: Eine Anfrage durchläuft sie von oben nach unten, und jede sieht den Text, den die vorige übrig ließ.
+Eine Guardrail prüft nichts, solange kein Projekt sie nutzt. Öffnen Sie die **Einstellungen** des Projekts und klicken Sie unter **Guardrails** auf **Wählen**, oder auf den Stift, sobald es welche nutzt. Haken Sie die Guardrails an und bringen Sie sie in eine Reihenfolge: Eine Anfrage durchläuft sie von oben nach unten, und jede sieht den Text, den die vorige übrig ließ.
 
 Nur Personen mit `guardrails.manage` in der Organisation wählen sie. Die Admins eines Projekts sehen die Liste, können aber keine Guardrail entfernen: Sie ist die Richtlinie der Organisation.
 

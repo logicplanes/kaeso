@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useState, type RefObject } from "react";
 import { observeResize } from "../utils/observe-resize.js";
 
 function layoutWidth(el: HTMLElement): number | null {
@@ -10,20 +10,14 @@ function layoutWidth(el: HTMLElement): number | null {
 
 export function useLayoutWidth(ref: RefObject<HTMLElement | null>, enabled = true): number | null {
   const [width, setWidth] = useState<number | null>(null);
-  const measured = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!enabled || !el) {
-      measured.current = null;
-      return;
-    }
+    if (!enabled || !el) return;
     const measure = () => {
       const next = layoutWidth(el);
       if (next !== null) setWidth(next);
     };
-    // Shown again after an <Activity> hid it, the element keeps its width and the observer checks it a frame later.
-    if (measured.current !== el) measure();
-    measured.current = el;
+    measure();
     return observeResize([el], measure);
   }, [ref, enabled]);
   return width;

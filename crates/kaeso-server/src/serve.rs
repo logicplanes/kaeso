@@ -322,8 +322,11 @@ pub fn spawn_usage_flusher(state: AppState, draining: CancellationToken, stop: C
                 () = draining.cancelled(), if !draining.is_cancelled() => {}
                 () = tokio::time::sleep(every) => {}
             }
-            if let Err(e) = crate::services::usage::flush(&state).await {
-                tracing::warn!(error = %e, retry_in = ?USAGE_FLUSH_INTERVAL, "cannot write usage; retrying");
+            match crate::services::usage::flush(&state).await {
+                Ok(_) => crate::services::limits::settle_owed(&state).await,
+                Err(e) => {
+                    tracing::warn!(error = %e, retry_in = ?USAGE_FLUSH_INTERVAL, "cannot write usage; retrying");
+                }
             }
         }
     });

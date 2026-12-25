@@ -4,7 +4,7 @@ description: Keep your account secure, sign out other browsers, and choose your 
 order: 24
 ---
 
-Your account is under **Account**, in the menu at the foot of the sidebar. It has these pages:
+Your account is under **Account**, in the menu of your picture at the foot of the sidebar, or on a phone at the foot of the menu. It has these pages:
 
 | Page | What it holds |
 | --- | --- |
@@ -21,15 +21,15 @@ Your account is under **Account**, in the menu at the foot of the sidebar. It ha
 
 ## Change your email address
 
-Under **Profile**, choose **Change email** and enter the new address, and with two-factor authentication on, a code from your authenticator app or a recovery code. Kaeso sends a confirmation link to the new address, and a link to cancel the change to the old one. The change takes effect when you open the confirmation link. Signing out the browser that asked for the change, signing out everywhere or resetting your password cancels it too.
+Under **Profile**, choose **Change** beside **Email** and enter the new address, and with two-factor authentication on, a code from your authenticator app or a recovery code. Kaeso sends a confirmation link to the new address, and a link to cancel the change to the old one. The change takes effect when you open the confirmation link. Signing out the browser that asked for the change, signing out everywhere or resetting your password cancels it too.
 
 Confirming the change signs out every other session of your account. The browser that opens the link stays signed in; when you open it where you aren't signed in, the browser that asked for the change stays.
 
-When an organization manages your account, its identity provider owns your address, and **Profile** shows no **Change email**. When the provider changes your address within the organization's verified domains, your next sign-in through it changes it in Kaeso too ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)).
+When an organization manages your account, its identity provider owns your address, and **Profile** shows no **Change** beside it. When the provider changes your address within the organization's verified domains, your next sign-in through it changes it in Kaeso too ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)).
 
 ## Change your password
 
-Under **Security**, **Change password** sets a new password and signs out your other sessions. If you sign in only with links or single sign-on, you have no password, and **Set password** adds one.
+Under **Security**, **Change** beside **Password** sets a new password and signs out your other sessions. If you sign in only with links or single sign-on, you have no password, and **Set** adds one.
 
 Your agents keep working after either. Tick **Also disconnect my agents** when someone else may have connected one to your account, such as when you change the password because it leaked; Kaeso then revokes every agent you authorized, and you connect yours again.
 
@@ -39,7 +39,7 @@ Two-factor authentication asks for a code from an authenticator app at every pas
 
 A sign-in link first shows the account it signs in to. Choose **Sign in** only if you asked for the link yourself. If this browser is signed in to another account, signing in replaces that session here.
 
-1. Under **Security**, choose **Set up**.
+1. Under **Security**, choose **Set up** beside **Two-factor authentication**.
 2. Scan the QR code with your authenticator app, or enter the setup key.
 3. Enter the 6-digit code the app shows, and choose **Turn on**.
 4. Store the 10 recovery codes the console shows once: copy them or choose **Download .txt**. Each code signs you in once instead of an app code.
