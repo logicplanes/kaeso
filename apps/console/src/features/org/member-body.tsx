@@ -52,7 +52,7 @@ export function MemberBody({ org, userId, onClose }: { org: string; userId: stri
   const roleBox = useRef<HTMLDivElement | null>(null);
   const refocus = useRef(false);
   const reset = () => {
-    refocus.current = roleBox.current?.contains(document.activeElement) ?? false;
+    refocus.current = !!roleBox.current?.contains(document.activeElement);
     setGrant(null);
   };
   useEffect(() => {

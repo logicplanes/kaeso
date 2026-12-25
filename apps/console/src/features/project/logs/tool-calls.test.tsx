@@ -193,6 +193,18 @@ describe("Tool calls in the request logs", () => {
     expect(within(table).getAllByRole("columnheader")).toHaveLength(2);
   });
 
+  it("on a phone, names the server of a call a source reported by the name it gave", async () => {
+    asPhone();
+    signedIn();
+    projectData({ members: [projectMember()], sources: [externalSource()] });
+    logsData();
+    calls([toolCall({ tool: "list_issues", server: null, server_name: "linear", source: "observed", source_id: "src_claude" }), toolCall({ id: "call_0002" })]);
+    await renderApp(projectPath("logs?kind=tools"));
+    const table = await screen.findByRole("grid", { name: "Tool calls" });
+    expect(await within(table).findByRole("row", { name: /list_issues/ })).toHaveTextContent(/ · linear/);
+    await waitFor(() => expect(within(table).getByRole("row", { name: /x__create_post/ })).toHaveTextContent(/ · X/));
+  });
+
   it("on a phone, keeps Live and Export in the bar", async () => {
     asPhone();
     signedIn();
