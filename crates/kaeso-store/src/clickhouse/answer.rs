@@ -19,6 +19,27 @@ const HELP: &str =
 // ClickHouse's `ACCESS_DENIED`. A wrong password is another code, 516.
 const ACCESS_DENIED: &str = "Code: 497.";
 
+const PASSWORD_REFUSED: [&str; 4] = [
+    "Code: 516.", // AUTHENTICATION_FAILED
+    "Code: 194.", // REQUIRED_PASSWORD
+    "Code: 193.", // WRONG_PASSWORD
+    "Code: 192.", // UNKNOWN_USER
+];
+const NOT_ENOUGH_SPACE: &str = "Code: 243.";
+// The system's ENOSPC, which ClickHouse passes on under the code of whatever it was doing.
+const NO_SPACE_LEFT: &str = "strerror: No space left on device";
+
+pub(crate) fn says_disk_full(message: &str) -> bool {
+    in_clickhouses_words(message)
+        && (message.starts_with(NOT_ENOUGH_SPACE) || message.contains(NO_SPACE_LEFT))
+}
+
+pub(crate) fn says_password_refused(message: &str) -> bool {
+    PASSWORD_REFUSED
+        .iter()
+        .any(|code| message.starts_with(code))
+}
+
 // What ClickHouse's own error texts start with, by the kind of exception:
 // https://github.com/ClickHouse/ClickHouse/blob/v26.3.79.6-lts/src/Common/Exception.cpp
 const CLICKHOUSE_SAYS: [&str; 4] = [

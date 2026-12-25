@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import * as prettier from "prettier";
 import { draft, generate, history, notes, releasable, release } from "./changelog.mjs";
 
@@ -724,6 +725,22 @@ test("a stable release folds the generated sections of its pre-releases with the
   assert.doesNotMatch(text, /rc\.1/);
 });
 
+test("a release takes over the section of the one withdrawn before it, link included, and needs nothing new of its own", () => {
+  let text = changelog([withUnreleased(""), first], ["Unreleased", "0.1.0"]);
+  text = release(text, "0.2.0", "2026-11-01", [pull(2, "Add batches", ["area: gateway"])]);
+  assert.equal(releasable(text, "0.2.1", [], ["0.2.0"]), true);
+  assert.equal(releasable(text, "0.2.1", []), false);
+  text = text.replace("- 2026-11-01\n", `- 2026-11-01\n\nBatches arrive.\n\n**Full changes:** [v0.1.0...v0.2.0](${repo}/compare/v0.1.0...v0.2.0)\n`);
+  // Collected since 0.1.0, the withdrawn release's own pull request comes again.
+  text = release(text, "0.2.1", "2026-11-02", [pull(2, "Add batches", ["area: gateway"]), pull(6, "Fix batch retries")], null, ["0.2.0"]);
+  assert.equal(
+    notes(text, "0.2.1"),
+    `Batches arrive.\n\n### Added\n\n#### Gateway\n\n- Add batches (${ref(2)})\n\n### Fixed\n\n- Fix batch retries (${ref(6)})`,
+  );
+  assert.doesNotMatch(text, /0\.2\.0/);
+  assert.equal(history(text).releases[0].compare, `${repo}/compare/v0.1.0...v0.2.1`);
+});
+
 test("a generated release is formatted as Prettier formats it", async () => {
   const real = readFileSync(join(root, "CHANGELOG.md"), "utf8").replace(/## \[Unreleased\]\n[\s\S]*?(?=## \[)/, "## [Unreleased]\n\n");
   const pulls = [
@@ -748,13 +765,13 @@ test("the draft command prints the section that the pull requests in a file make
   }
 });
 
-test("the Release workflow writes the changelog from the merged pull requests, and its Tag job accepts changes to CHANGELOG.md and the version's files only", () => {
+test("the Release workflow writes the changelog from the merged pull requests, and its Tag job accepts changes to CHANGELOG.md, the version's files, the pages' dates and the MCP view only", () => {
   const workflow = readFileSync(join(root, ".github", "workflows", "release.yml"), "utf8");
   const allowed = workflow
     .split("\n")
     .filter((line) => line.includes('> "$allowed"'))
     .map((line) => line.trim());
-  assert.deepEqual(allowed, ['{ node scripts/version.mjs files; echo CHANGELOG.md; } > "$allowed"']);
+  assert.deepEqual(allowed, [`{ node scripts/version.mjs files; printf '%s\\n' CHANGELOG.md "\${dates[@]}" "$view"; } > "$allowed"`]);
   assert.match(workflow, /git apply --summary "\$patch"/);
   assert.match(workflow, /node scripts\/changelog\.mjs check "\$version" "\$pulls"/);
   assert.match(workflow, /node scripts\/changelog\.mjs release "\$VERSION" "\$\(date -u \+%F\)" "\$RUNNER_TEMP\/pulls\/pulls\.json" "\$\{notes\[@\]\}"/);
@@ -799,6 +816,20 @@ test("Prepare shows the written section and the GitHub release in its summary, b
   assert.match(prepare, /continue-on-error: true\n {8}with:\n {10}name: release-brief/);
   assert.doesNotMatch(prepare, /\n {4}environment:/);
   const tag = workflow.slice(workflow.indexOf("\n  tag:"), workflow.indexOf("\n  sync:"));
-  assert.match(tag, /\n {4}needs: \[validate, prepare, versions, checks, gateway-profile\]\n/);
+  assert.match(tag, /\n {4}needs: \[validate, prepare, versions, mcp-view, checks, gateway-profile\]\n/);
   assert.match(tag, /\n {4}environment: release\n/);
+});
+
+test("Tag takes the MCP view only when Prepare and a job of its own built the same one, in every release", () => {
+  const { jobs } = parse(readFileSync(join(root, ".github", "workflows", "release.yml"), "utf8"));
+  const script = (id, text) => jobs[id].steps.find((step) => step.run?.includes(text));
+  const written = script("prepare", "kaeso-mcp-views embed");
+  assert.equal(written.if, undefined, "a prerelease's gateway holds its own page too");
+  assert.ok(jobs.prepare.steps.indexOf(written) < jobs.prepare.steps.indexOf(script("prepare", "git diff >")));
+  assert.ok(script("mcp-view", "pnpm --filter kaeso-mcp-views build"));
+  assert.ok(!jobs["mcp-view"].steps.some((step) => step.uses?.startsWith("actions/download-artifact")), "it takes nothing from Prepare");
+  const tag = script("tag", "git tag --annotate").run;
+  const compared = tag.indexOf('if ! cmp "$view" "$RUNNER_TEMP/mcp-view/index.html"');
+  assert.ok(compared > tag.indexOf('git apply --index "$patch"') && compared < tag.indexOf("git commit"));
+  assert.match(tag, /^view=crates\/kaeso-server\/assets\/mcp-stats\.html$/m);
 });

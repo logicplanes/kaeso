@@ -24,7 +24,8 @@ const markdown = [
   doc.importLine,
   "```",
   "",
-  ...page.examples.flatMap((e) => [`## ${e.title}`, "", ...(e.description ? [e.description, ""] : []), "```tsx", e.code, "```", ""]),
+  ...(doc.uses ? ["What the examples below use:", "", "```tsx", doc.uses, "```", ""] : []),
+  ...page.examples.flatMap((e) => [`## ${e.title}`, "", ...(e.description ? [e.description, ""] : []), "```tsx", doc.snippets[e.id] ?? e.code, "```", ""]),
 ].join("\n");
 ---
 

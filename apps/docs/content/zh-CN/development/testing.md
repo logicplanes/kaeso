@@ -98,6 +98,15 @@ KAESO_E2E_STACK=running pnpm --filter kaeso-console e2e
 
 各个 spec 前后依赖，从设置实例的 `01-public` 开始。CI 分五部分运行它们；除非 `.github/workflows/ci.yml` 中的 `PART_1`、`PART_2`、`PART_3` 或 `PART_4` 列出了新的 spec，它都会在第 5 部分运行。各部分的耗时应大致相同。自带数据的 spec 可以在任何部分运行，所以较长的 spec 会拆分成多个文件，并列在较短的部分中，例如手机宽度和布局偏移检查就按区域和宽度拆分。浏览器报告的任何错误（包括 `console.error`）都会让测试失败，所以 spec 从 `apps/console/e2e/support.ts` 导入 `test` 和 `expect`。每个 spec 都在 Chromium 中运行，导航 spec 还会在 Mac 应用所用的 WebKit 中运行，并在控制台为应用窗口绘制的标签页中再运行一次。
 
+端到端套件运行的是开发服务器，它没有构建把控制台拆分成的那些文件。首次加载套件在构建产物中为每一类页面各打开一个，使用 Chromium 和 WebKit、单元测试的数据，不需要网关，并让文件以每一种有影响的顺序到达：加载框架的文件在页面等待期间 React 的每一步到达，其他每个文件则最后到达。每次加载都必须以页面内容结束，并且不抛出任何错误：
+
+```bash
+pnpm --filter kaeso-console build
+pnpm --filter kaeso-console first-load
+```
+
+新的页面类型加到 `apps/console/first-load/pages.ts`，它向网关请求的数据加到 `apps/console/src/test/first-load.ts`。
+
 ### 文档站点
 
 单元测试和端到端套件使用 `apps/docs/e2e/fixtures/content` 中的 fixture 页面，从不使用真实页面，所以编辑文档永远不会让测试失败。`pnpm --filter kaeso-docs e2e` 针对 fixture 的生产构建运行 Playwright（包括 axe），覆盖每种语言和手机宽度。真实页面由 `pnpm --filter kaeso-docs check:content` 和构建检查。图示渲染器的测试在 Chromium 中绘制，因此 `pnpm test` 需要 Playwright 安装的 Chromium。
@@ -310,7 +319,7 @@ e2e/.venv/bin/pytest -q e2e/install
 e2e/.venv/bin/pytest -q e2e/kubernetes
 ```
 
-这个套件检查 `deploy/helm/kaeso` 中的 Helm chart。`test_chart.py` 用 `helm template` 渲染它，与它所对应的 Compose 安装进行比较，并用 `kubeconform` 检查每个清单；它需要 `helm`，其中那一项测试还需要 `kubeconform`。`test_kind.py` 在 `kubectl` 当前上下文的集群中安装带内置数据存储及其 NetworkPolicy 的 chart，例如已加载镜像的 [kind](https://kind.sigs.k8s.io) 集群。它获取设置链接，向模拟服务商发送一个由请求日志记录的请求，检查哪些 Pod 能访问数据存储，在实例持续提供服务的同时升级它，把 Valkey 切换为 release 之外的实例，并把内置的 ClickHouse 关闭后重新启用。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，PostgreSQL 和 ClickHouse 则位于 release 之外，迁移使用自己的服务账号。第三次安装在数据存储之前启动迁移，并使用首次启动被中断过的 ClickHouse 卷。只有设置 `KAESO_TEST_KIND=1` 时才运行。
+这个套件检查 `deploy/helm/kaeso` 中的 Helm chart。`test_chart.py` 用 `helm template` 渲染它，与它所对应的 Compose 安装进行比较，并用 `kubeconform` 检查每个清单；它需要 `helm`，其中那一项测试还需要 `kubeconform` 及其 schema；`python e2e/kubernetes/schemas.py` 会一次性下载这些 schema，每个都来自固定的提交。`test_kind.py` 在 `kubectl` 当前上下文的集群中安装带内置数据存储及其 NetworkPolicy 的 chart，例如已加载镜像的 [kind](https://kind.sigs.k8s.io) 集群。它获取设置链接，向模拟服务商发送一个由请求日志记录的请求，检查哪些 Pod 能访问数据存储，在实例持续提供服务的同时升级它，把 Valkey 切换为 release 之外的实例，并把内置的 ClickHouse 关闭后重新启用。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，PostgreSQL 和 ClickHouse 则位于 release 之外，迁移使用自己的服务账号。第三次安装在数据存储之前启动迁移，并使用首次启动被中断过的 ClickHouse 卷。只有设置 `KAESO_TEST_KIND=1` 时才运行。
 
 ## 模糊测试
 
@@ -380,7 +389,7 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | 作业 | 运行内容 |
 | --- | --- |
 | Changes | 判断拉取请求改动了哪些领域 |
-| Repository checks | 注释中没有 `TODO`、`FIXME`、`XXX` 或 `HACK` 备注，Markdown 代码块中没有注释；工作流有改动时运行 `actionlint` 和 `zizmor`；`deploy/` 有改动时对两个 Compose 文件运行 `docker compose config` |
+| Repository checks | 拉取请求没有改动[只由发布写入](releasing.md#mcp-视图)的文件；注释中没有 `TODO`、`FIXME`、`XXX` 或 `HACK` 备注，Markdown 代码块中没有注释；工作流有改动时运行 `actionlint` 和 `zizmor`；`deploy/` 有改动时对两个 Compose 文件运行 `docker compose config` |
 | Rust checks | 对工作区和 `fuzz/` 运行 `cargo fmt` 和 `cargo clippy`，对模糊测试目标运行 `cargo check`，然后执行 PostgreSQL 迁移并运行 `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` 以及 `kaeso-kpp` 和 `kaeso-codecs` 的文档测试，在其中之一有改动时运行 |
 | Test CLI | 在 macOS（Intel Mac）和 Windows 上运行 `cargo test -p kaeso-cli`；Linux 上随网关的测试一起运行，网关没有改动时则在 **Repository tooling** 中运行 |
@@ -398,8 +407,8 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | Kubernetes test | 在 kind 集群上用网关、模拟服务商和控制台的镜像运行 `pytest -q e2e/kubernetes` |
 | TypeScript checks | 先运行 `pnpm knip`，再同时运行 `pnpm format:check`、`pnpm lint` 和 `pnpm i18n`，最后运行 `pnpm typecheck` |
 | TypeScript test | `pnpm test`：UI 库在一个作业中，令牌、文档站点、展示站点、脚本、MCP 视图以及 Windows 和 Linux 版应用的页面在另一个作业中，控制台分三个分片，其覆盖率由另一个作业合并并检查 |
-| TypeScript build | `pnpm build`、`pnpm licenses:check` 和 `pnpm release:check` |
-| End-to-end console、docs 和 showcase | 每个包的 `e2e`；控制台分五部分，展示站点分多个分片，其无障碍检查使用单独的分片，其 WebKit 测试在单独的一个作业中运行 |
+| TypeScript build | `pnpm build`、`pnpm licenses:check` 和 `pnpm release:check`；其摘要说明网关内置的 [MCP 视图](releasing.md#mcp-视图)是否就是这些源代码构建出的视图 |
+| End-to-end console、docs 和 showcase | 每个包的 `e2e`；控制台分五部分，其中一部分还会构建控制台并运行其首次加载套件，展示站点分多个分片，其无障碍检查使用单独的分片，其 WebKit 测试在单独的一个作业中运行 |
 | App for Mac | 在最新的 macOS 镜像上使用 Xcode 27：检查 Xcode 项目没有被提交，用 XcodeGen 生成项目，并以临时签名运行[应用的测试](#mac-版应用) |
 | App for Linux、App for Windows | [应用的检查](#windows-和-linux-版应用)，然后构建软件包：Linux 上是 deb、rpm 和 AppImage，并且安装后的 deb 必须能启动；Windows 上是安装程序。软件包即产物 `desktop-linux` 和 `desktop-windows` |
 

@@ -524,7 +524,7 @@
   "instance.updates.checksHint": "Kaeso 每 5 分钟检查一次新版本。",
   "instance.updates.checksOffHint": "已在配置中关闭；“立即检查”仍会检查一次。",
   "instance.updates.tryAgain": "没有任何更改；“立即更新”会再次尝试。",
-  "instance.check.title": "需要检查的设置",
+  "instance.check.title": "需要检查的事项",
   "instance.check.proxyNotTrusted": "请求来自 {value}，它代他人转发请求，但未列在此设置中，因此允许的网络和按地址的限额看到的是它，而不是调用方。如果它是您的代理，请添加它的地址。",
   "instance.check.everyProxyTrusted": "{value} 涵盖所有地址，因此调用方可以任意指定 Kaeso 看到的地址，绕过允许的网络和按地址的限额。请只列出您的代理所在的网络。",
   "instance.check.everyNetworkAllowed": "{value} 涵盖所有地址，包括您的私有网络。请只列出需要的网络。",
@@ -533,7 +533,7 @@
   "instance.check.senderIsLocalhost": "邮件从 {value} 发出，大多数邮件服务器会拒收。请使用您的邮件服务器有权代发的地址。",
   "instance.check.smtpPasswordWithoutTls": "SMTP 密码以未加密方式发送到 {value}。请使用 starttls 或 tls。",
   "instance.check.signInLinksNotSent": "密码登录已关闭，登录链接只写入网关日志，因此只有使用单点登录的人才能登录。请设置 SMTP 服务器。",
-  "instance.check.hint": "这些设置有效，但网关的配置或其存储中很可能有误。",
+  "instance.check.hint": "设置、服务器或存储中的问题，以及看起来有误的地方。",
   "instance.check.mark": "警告",
   "instance.signInPage": "登录页面",
   "instance.timeAndCurrencies": "时区和货币",
@@ -541,5 +541,12 @@
   "instance.searchEnginesHint": "KAESO_SEARCH_ENGINES，用于网关和控制台。",
   "instance.sendTestEmailHint": "发送给您，或您输入的地址。",
   "instance.sendTestEmailShort": "发送",
-  "instance.memberCount": "{count, plural, other {# 个成员}}"
+  "instance.memberCount": "{count, plural, other {# 个成员}}",
+  "instance.check.wrong": "问题",
+  "instance.check.clock": "服务器时钟",
+  "instance.check.clockFast": "网关所在服务器的时钟快了 {time}。身份验证器应用的验证码和单点登录可能失败，日志和用量中的时间也不正确。请开启服务器的时间同步 (NTP)。",
+  "instance.check.clockSlow": "网关所在服务器的时钟慢了 {time}。身份验证器应用的验证码和单点登录可能失败，日志和用量中的时间也不正确。请开启服务器的时间同步 (NTP)。",
+  "instance.check.postgresDiskFull": "它的磁盘在过去 10 分钟内写满过。这时无法保存新条目，PostgreSQL 也可能停止运行。请腾出空间或扩大磁盘；Kaeso 无需重启。",
+  "instance.check.clickhouseDiskFull": "它的磁盘已满，因此请求日志在网关内存中等待，网关停止时就会丢失。请腾出空间或扩大磁盘；Kaeso 无需重启。",
+  "instance.check.clickhousePasswordRefused": "ClickHouse 拒绝此用户或密码，因此不会写入请求日志。请填入 ClickHouse 现有的密码并重启网关，或在 ClickHouse 中修改密码。"
 }

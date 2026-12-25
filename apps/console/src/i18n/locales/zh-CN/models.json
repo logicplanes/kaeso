@@ -436,6 +436,7 @@
   "models.unitPriceEstimate": "{price}（估算）",
   "models.field.inputImagePrice": "图片输入价格",
   "models.field.outputImagePrice": "图片输出价格",
+  "models.field.cacheReadAudioPrice": "音频缓存读取价格",
   "models.field.cacheReadImagePrice": "图片缓存读取价格",
   "models.field.unitPrices": "按单位计价",
   "models.unit.second": "秒",

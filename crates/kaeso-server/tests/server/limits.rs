@@ -2560,7 +2560,8 @@ async fn a_cancelled_request_is_charged_its_input_and_frees_its_reservation() {
     let env = common::v1::env(None, None).await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let mut gate = env.mock.gate();
-    let held = capped(&format!("Held {}", gate.marker()), 500);
+    let text = format!("Held {}", gate.marker());
+    let held = capped(&text, 500);
     let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "token_budget", "period": "day", "amount": worst(&held) + 100 })).await;
     let mut sent = Box::pin(call(&env, "/v1/messages", Some(&secret), true, Some(held)));
     tokio::select! {
@@ -2580,14 +2581,9 @@ async fn a_cancelled_request_is_charged_its_input_and_frees_its_reservation() {
     })
     .await;
     env.app.state.in_flight.settled().await;
-    let upstream = env
-        .mock
-        .received()
-        .into_iter()
-        .rev()
-        .find(|r| r.path == "/v1/messages")
-        .unwrap();
-    let input = kaeso_core::estimate::tokens_of_bytes(upstream.body.len() as u64);
+    let asked = kaeso_kpp::GenerateRequest::new("claude-haiku-4-5")
+        .with_message(kaeso_kpp::Message::user(text.as_str()));
+    let input = kaeso_core::estimate::input_tokens(&asked).unwrap();
     used(&env, lim["id"].as_str().unwrap(), &input.to_string()).await;
     gate.open();
     assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);

@@ -107,6 +107,7 @@
   "models.emptyHint": "Apps may call only the models listed here, each with its provider and price.",
   "models.enterIdFirst": "Enter the model id first.",
   "models.field.adaptiveThinking": "Adaptive thinking",
+  "models.field.cacheReadAudioPrice": "Audio cache read price",
   "models.field.cacheReadImagePrice": "Image cache read price",
   "models.field.cacheReadPrice": "Cache read price",
   "models.field.cacheWrite1hPrice": "1-hour cache write price",

@@ -1212,7 +1212,13 @@ async fn settle(state: &AppState, mut row: VideoRow, job: VideoJob) -> Result<Vi
         let usage = job.usage.clone().unwrap_or_default();
         let (prices, reported) = billed_by(&row, &job, prices, &usage, &units);
         let origin = crate::services::catalogue::stored_origin(row.price_origin.as_ref());
-        let cost = (job.status == VideoStatus::Completed)
+        let billed = row
+            .dialect
+            .parse()
+            .map_or(job.status == VideoStatus::Completed, |d| {
+                dispatch::video_billed(d, &job)
+            });
+        let cost = billed
             .then(|| {
                 prices
                     .as_ref()
@@ -1234,7 +1240,7 @@ async fn settle(state: &AppState, mut row: VideoRow, job: VideoJob) -> Result<Vi
         .await
         .map_err(failed_store)?;
         if won {
-            if job.status == VideoStatus::Completed {
+            if billed {
                 record_completion(state, &row, &job, units.clone(), prices, reported).await;
             }
             super::media::release_hold(state, row.request_id).await;
@@ -1349,6 +1355,15 @@ async fn record_completion(
     o.usage = job.usage.clone();
     o.media = Some(units);
     o.video = Some(VideoCall::Completed);
+    // One the provider made and withheld costs what a finished one does.
+    if let Some(e) = job
+        .error
+        .as_ref()
+        .filter(|_| job.status == VideoStatus::Failed)
+    {
+        o.error_kind = Some(ErrorKind::ContentFiltered.as_str().to_owned());
+        o.error_message = Some(kaeso_core::secret::redact_tokens(&e.message));
+    }
     state.sink.finish(state, o).await;
 }
 

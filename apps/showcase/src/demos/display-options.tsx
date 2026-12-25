@@ -1,5 +1,5 @@
 import { DisplayOptions } from "@logicplanes/kaeso-ui";
-import { useLogDisplayOptions } from "~/lib/display-options";
+import { useLogDisplayOptions } from "~/fixtures/display-options";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
