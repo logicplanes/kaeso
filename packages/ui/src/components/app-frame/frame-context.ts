@@ -1,14 +1,6 @@
-import { createContext, useContext, useSyncExternalStore, type RefObject } from "react";
-import { usePhone } from "../../hooks/use-phone.js";
+import { createContext, useContext, type RefObject } from "react";
+import { useMediaQuery, usePhone } from "../../hooks/use-phone.js";
 import { useSidebar } from "../sidebar/sidebar-state.js";
-
-const WIDE = "(min-width: 1024px)";
-
-const watchWide = (change: () => void) => {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
 
 /**
  * Whether the sidebar stands beside the page; without it the page's header is the bar that opens it. An app whose sidebar has a
@@ -17,11 +9,7 @@ const watchWide = (change: () => void) => {
 export function useWide(): boolean {
   const { railed } = useSidebar();
   const phone = usePhone();
-  const wide = useSyncExternalStore(
-    watchWide,
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
+  const wide = useMediaQuery("(min-width: 1024px)", true);
   return railed ? !phone : wide;
 }
 

@@ -161,13 +161,10 @@ export function startedColumn<T extends { started_at: string }>(spansDays: boole
   const stacked = layout === "phone" && spansDays;
   const zone = timeZone ? { timeZone } : {};
   const format = (iso: string, parts: Intl.DateTimeFormatOptions) => dateFormatter({ ...parts, hourCycle: "h23", ...zone }, locale())(iso);
+  const clock = (iso: string) => format(iso, { hour: "2-digit", minute: "2-digit", ...(layout === "narrow" && spansDays ? {} : { second: "2-digit" }) });
+  // Joined here: Safari's English says "25 Dec at 09:41", and the column would cut the minutes.
   const time = (iso: string) =>
-    format(iso, {
-      ...(spansDays ? { day: "numeric", month: "short" } : {}),
-      hour: "2-digit",
-      minute: "2-digit",
-      ...(layout === "narrow" && spansDays ? {} : { second: "2-digit" }),
-    });
+    spansDays ? `${format(iso, { day: "numeric", month: "short" })}${locale() === "zh-CN" ? " " : ", "}${clock(iso)}` : clock(iso);
   return col.custom(
     {
       id: "time",

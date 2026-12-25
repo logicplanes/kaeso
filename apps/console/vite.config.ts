@@ -315,7 +315,7 @@ export default defineConfig({
             { name: "framework", test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]|[\\/]src[\\/](api|auth|format)[\\/]/, tags: ["$initial"] },
             {
               name: "ui",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](cn|button|logo|text|section|input-group|field|use-phone)-[\w-]+\.js$|[\\/]src[\\/]shell[\\/](title\.ts|public-page\.tsx)$|[\\/]core-free-icons[\\/]dist[\\/]esm[\\/](Search01Icon|ArrowUpRight01Icon|Cancel01Icon)\.js$/,
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](cn|button|logo|text|section|input-group|field|use-phone)-[\w-]+\.js$|[\\/]src[\\/]shell[\\/](title\.ts|public-page\.tsx)$|[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](alert|close|search)\.js$/,
             },
             { name: "gates", test: /[\\/]src[\\/](auth[\\/](route-gates|recent-sign-in-store)|shell[\\/](last|place)|api[\\/]queries[\\/]projects)\.ts$/ },
             // The browser sign-in and the app's bridge load together everywhere but on the Desktop page; split, they cost sign-in 0.2 kB.
@@ -329,13 +329,13 @@ export default defineConfig({
             // Small helpers of Base UI that every signed-in page loads: a file of its own costs each about 0.1 kB, more than some hold.
             {
               name: "controls",
-              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](keyboard)-[\w-]+|icons[\\/](menu|chevron-down))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled)|react[\\/](internals[\\/](serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
+              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](keyboard)-[\w-]+|icons[\\/](menu|chevron-down|more|switcher|home))\.js$)|[\\/]@base-ui[\\/](utils[\\/](useTimeout|useOnMount|isElementDisabled|visuallyHidden|useControlled)|react[\\/](internals[\\/](useBaseUiId|serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
               includeDependenciesRecursively: false,
             },
             // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.
             {
               name: "shell",
-              test: /[\\/]src[\\/](shell[\\/](org-header|project-header|use-phone|lazy-ready|create-action|whats-new-request|view-as-host|recent|palette-store|params|project-pages|early-keys)|api[\\/](in-time|queries[\\/](providers|credentials|whats-new|limits))|kaeso[\\/](provider-marks|org-money|tokens|usage-panels)|format[\\/](period|zone|buckets))\.tsx?$/,
+              test: /[\\/]src[\\/](shell[\\/](areas|org-header|project-header|use-phone|lazy-ready|create-action|whats-new-request|view-as-host|recent|palette-store|params|project-pages|early-keys)|api[\\/](in-time|queries[\\/](providers|credentials|whats-new|limits))|kaeso[\\/](provider-marks|org-money|tokens|usage-panels)|format[\\/](collate|docs|period|zone|buckets))\.tsx?$/,
               includeDependenciesRecursively: false,
             },
             // What every sheet on a phone shares, without what it imports. Split, each lazy part names two small files in place of

@@ -32,7 +32,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
   return (
     <header
       ref={ref}
-      {...(start ? { "data-page-bar": "" } : {})}
+      data-page-bar={start ? "" : undefined}
       className={cn("flex shrink-0 items-center", KAESO_PAGE_HEADER_VARIANTS.size.md.classes, className)}
     >
       {start}

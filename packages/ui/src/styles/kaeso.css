@@ -692,9 +692,11 @@
 
 /* A page's header: one 52px line. Under 1024px it is the page's one bar, 48px: the title over the place it belongs to. */
 @utility page-head {
-  @apply min-h-48 flex-wrap gap-8 beside:h-52 beside:flex-nowrap beside:gap-12;
+  @apply h-52 min-h-48 gap-12;
   @variant bar {
-    row-gap: 0;
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0 8px;
     /* One line of 48px whatever it holds; only tabs that no body takes in stand in a second. */
     & > :not(:has(> .phone-tabs), .tabs-room) {
       min-height: 48px;
@@ -712,12 +714,10 @@
 
 /* While the keyboard is open over the frame, the frame stands in what is left of the screen (utils/keyboard.ts). */
 :root[data-k-keyboard] [data-app-frame="screen"] {
-  @variant bar {
-    height: var(--k-view-height);
-    translate: 0 var(--k-view-top);
-    & > [data-sidebar-follows] {
-      padding-bottom: 0;
-    }
+  height: var(--k-view-height);
+  translate: 0 var(--k-view-top);
+  & > [data-sidebar-follows] {
+    padding-bottom: 0;
   }
 }
 
@@ -730,7 +730,7 @@
     & > [data-phone-bar]:not(:has([data-frame-band])) {
       display: none;
     }
-    @variant bar {
+    @media (width < 64rem) {
       &:not(:has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] {
         padding-top: env(safe-area-inset-top, 0px);
       }
@@ -740,7 +740,6 @@
 /* A frame's bar that stays has the button that opens the navigation, and so does the one on a page whose header doesn't
    start with it. */
 [data-app-frame]:is([data-keeps-bar], :has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] [data-sidebar-expand],
-:root[data-shell="macos"] [data-sidebar-expand],
 [data-sidebar-expand]:not([data-page-bar] *) {
   @variant bar {
     display: none;
@@ -1240,7 +1239,7 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 @utility safe-area-panel {
-  @variant bar {
+  @media (width < 64rem) {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -1424,6 +1423,12 @@
 /* The page is a panel 8px inside the frame, beside the sidebar on the frame's ground; with no sidebar docked it keeps the same 8px on that side.
    Beside an app sidebar's panel the two are one card, so the page is square where they meet. Important, so the card stays one in an app for Mac
    that rounds the page itself. */
+@utility frame-ground {
+  @variant beside {
+    flex-direction: row;
+    background: var(--k-bg-chrome);
+  }
+}
 @utility frame-panel {
   @variant beside {
     margin-block: 8px;
@@ -1544,6 +1549,14 @@
       transform: none;
     }
   }
+}
+/* A sheet beside a page fills a phone's screen. */
+@utility phone-whole {
+  inset: 0;
+  width: auto;
+  max-width: none;
+  border-radius: 0;
+  @apply safe-area-inset;
 }
 /* A searchable picker keeps one height while its rows come and go, and ends on the keyboard. */
 @utility phone-picker {
@@ -2816,9 +2829,9 @@
   & > [data-sidebar-follows] {
     margin-left: 0 !important;
   }
-  & [data-sidebar-expand] {
-    margin-left: -8px;
-  }
+}
+[data-frame-nav] [data-sidebar-expand] {
+  margin-left: -8px;
 }
 /* Apps for Mac from before the rail draw the glass style's pane with room of its own at the sides and the foot, which would
    part the panel from the page and leave the rail too narrow a pane. The app from the rail on says so with data-shell-rail. */

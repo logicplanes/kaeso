@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { isPhone } from "@logicplanes/kaeso-ui/utils";
 import { areaKeys, type Area } from "./areas";
 import { useCreateAction } from "./create-action";
 import { takeEarlyKeys } from "./early-keys";

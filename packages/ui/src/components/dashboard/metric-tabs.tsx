@@ -1,6 +1,7 @@
-import { forwardRef, lazy, Suspense, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { forwardRef, lazy, Suspense, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useIndicator } from "../../hooks/use-indicator.js";
 import { cn } from "../../utils/cn.js";
+import { observeResize } from "../../utils/observe-resize.js";
 import { figures } from "../../utils/figures.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { useLocale, useUiText } from "../../i18n/context.js";
@@ -24,6 +25,22 @@ export interface MetricTabItem {
   trendLabel?: string | undefined;
 }
 
+// The figures stand beside each other to be compared, so either all of them say how they changed or none does.
+function useAllOrNone(row: RefObject<HTMLElement | null>, items: MetricTabItem[]) {
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    // One without room beside its figure stands a line under it, out of sight.
+    const fit = () =>
+      el.toggleAttribute(
+        "data-bare",
+        [...el.querySelectorAll<HTMLElement>("[data-change]")].some((c) => c.offsetTop > (c.previousElementSibling as HTMLElement).offsetTop + 20),
+      );
+    fit();
+    return observeResize([el], fit);
+  }, [row, items]);
+}
+
 export const MetricTabs = forwardRef<
   HTMLDivElement,
   {
@@ -44,80 +61,93 @@ export const MetricTabs = forwardRef<
   const t = useUiText();
   const locale = useLocale();
   const vertical = orientation === "vertical";
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const onKey = (e: KeyboardEvent, i: number) => {
+  const onKey = (e: KeyboardEvent<HTMLElement>, i: number) => {
     const next = vertical ? "ArrowDown" : "ArrowRight";
     const prev = vertical ? "ArrowUp" : "ArrowLeft";
     const step = e.key === next ? 1 : e.key === prev ? -1 : 0;
     const to = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : step ? (i + step + items.length) % items.length : -1;
     if (to < 0) return;
     e.preventDefault();
-    tabs.current[to]?.focus();
+    (e.currentTarget.parentElement!.children[to] as HTMLElement).focus();
     onValueChange(items[to]!.id);
   };
+  const tab = (item: MetricTabItem, i: number) =>
+    ({
+      type: "button",
+      role: "tab",
+      "aria-selected": item.id === value,
+      "aria-controls": controls,
+      tabIndex: item.id === value ? 0 : -1,
+      "aria-busy": loading || undefined,
+      onClick: () => onValueChange(item.id),
+      onKeyDown: (e: KeyboardEvent<HTMLElement>) => onKey(e, i),
+    }) as const;
   const root = useRef<HTMLDivElement | null>(null);
   const ind = useIndicator(root, '[aria-selected="true"]', `${value}|${items.length}`);
   const odd = items.length % 2 === 1;
+  const row = useRef<HTMLDivElement | null>(null);
+  useAllOrNone(row, items);
   if (withFigures)
     return (
-      <div
-        ref={ref}
-        role="tablist"
-        aria-label={ariaLabel}
-        aria-orientation="horizontal"
-        className={cn("grid min-w-0 grid-cols-2 gap-4 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none", className)}
-      >
-        {items.map((item, i) => {
-          const selected = item.id === value;
-          // The change stands here too: it gives way where its figure leaves it no room.
-          const about =
-            loading || !item.about
-              ? undefined
-              : item.change
-                ? t("metricTabs.change", "{change}: {about}", { change: changeLabel(item.change, t, locale), about: item.about })
-                : item.about;
-          return (
-            <Tooltip key={item.id} content={about} shape="multiline" side="bottom" disabled={!about}>
-              <button
-                ref={(el) => {
-                  tabs.current[i] = el;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={controls}
-                tabIndex={selected ? 0 : -1}
-                aria-busy={loading || undefined}
-                onClick={() => onValueChange(item.id)}
-                onKeyDown={(e) => onKey(e, i)}
-                className={cn(
-                  "flex min-w-0 cursor-pointer flex-col items-start rounded-cell-lg px-12 py-8 text-left transition-control focus-ring-inset",
-                  // The last of an odd number has a phone's row to itself: its name at the left, its figure at the right.
-                  odd && i === items.length - 1 && "max-sm:col-span-2 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-12",
-                  selected ? "bg-fill-2" : "hover:bg-fill-1 active:bg-fill-2",
-                )}
-              >
-                <span className="flex h-18 max-w-full min-w-0 items-baseline gap-8 text-small">
-                  <span className={cn("shrink-0 font-medium transition-control", selected ? "text-fg" : "text-fg-secondary")}>{item.label}</span>
-                  {!loading && item.detail && <span className="truncate text-fg-tertiary">{item.detail}</span>}
-                </span>
-                <span className={cn("mt-2 flex h-32 max-w-full min-w-0 items-center overflow-hidden", odd && i === items.length - 1 && "max-sm:mt-0")}>
-                  {loading ? (
-                    <Skeleton shape="line" className="h-20 w-96" />
-                  ) : (
-                    // A change without room beside its figure wraps out of sight; the figure itself is never cut short for it.
-                    <span className="flex h-32 min-w-0 flex-wrap items-baseline gap-8">
-                      <SwapValue text={textOf(item.value)} className={cn("truncate text-title font-medium text-fg @tabs-4:text-metric", figures(item.value))}>
-                        {item.value}
-                      </SwapValue>
-                      {item.change && <Delta {...item.change} />}
-                    </span>
+      <div ref={ref} className={cn("@container min-w-0", className)}>
+        <div
+          ref={row}
+          role="tablist"
+          aria-label={ariaLabel}
+          aria-orientation="horizontal"
+          // Two by two until the row has room for each figure with its change.
+          className="grid data-bare:[&_[data-change]]:invisible min-w-0 grid-cols-2 gap-4 @tabs-3:auto-cols-fr @tabs-3:grid-flow-col @tabs-3:grid-cols-none"
+        >
+          {items.map((item, i) => {
+            const selected = item.id === value;
+            // The change stands here too: it gives way where its figure leaves it no room.
+            const about =
+              loading || !item.about
+                ? undefined
+                : item.change
+                  ? t("metricTabs.change", "{change}: {about}", { change: changeLabel(item.change, t, locale), about: item.about })
+                  : item.about;
+            return (
+              <Tooltip key={item.id} content={about} shape="multiline" side="bottom" disabled={!about}>
+                <button
+                  {...tab(item, i)}
+                  className={cn(
+                    "flex min-w-0 cursor-pointer flex-col items-start rounded-cell-lg px-12 py-8 text-left transition-control focus-ring-inset",
+                    // The last of an odd number has a phone's row to itself: its name at the left, its figure at the right.
+                    odd &&
+                      i === items.length - 1 &&
+                      "@max-tabs-3:col-span-2 @max-tabs-3:flex-row @max-tabs-3:items-center @max-tabs-3:justify-between @max-tabs-3:gap-12",
+                    selected ? "bg-fill-2" : "hover:bg-fill-1 active:bg-fill-2",
                   )}
-                </span>
-              </button>
-            </Tooltip>
-          );
-        })}
+                >
+                  {/* What stands beside the name is there whole or not at all. */}
+                  <span className="flex h-18 max-w-full min-w-0 flex-wrap items-baseline gap-x-8 overflow-hidden text-small">
+                    <span className={cn("shrink-0 font-medium transition-control", selected ? "text-fg" : "text-fg-secondary")}>{item.label}</span>
+                    {!loading && item.detail && <span className="whitespace-nowrap text-fg-tertiary">{item.detail}</span>}
+                  </span>
+                  <span className={cn("mt-2 flex h-32 max-w-full min-w-0 items-center overflow-hidden", odd && i === items.length - 1 && "@max-tabs-3:mt-0")}>
+                    {loading ? (
+                      <Skeleton shape="line" className="h-20 w-96" />
+                    ) : (
+                      // A change without room beside its figure wraps out of sight, and the others go with it (`useAllOrNone`); the figure
+                      // itself is never cut short for it.
+                      <span className="flex h-32 min-w-0 flex-wrap items-baseline gap-8">
+                        <SwapValue text={textOf(item.value)} className={cn("truncate text-title font-medium text-fg @tabs-4:text-metric", figures(item.value))}>
+                          {item.value}
+                        </SwapValue>
+                        {item.change && (
+                          <span data-change="">
+                            <Delta {...item.change} />
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </Tooltip>
+            );
+          })}
+        </div>
       </div>
     );
   if (!vertical) {
@@ -126,7 +156,7 @@ export const MetricTabs = forwardRef<
       <div
         ref={ref}
         className={cn(
-          "@container relative col-span-full -mb-1 flex min-w-0 flex-col bg-raised px-20 pt-16 pb-4 max-sm:-mb-20 max-sm:bg-transparent max-sm:p-0",
+          "@container relative col-span-full -mb-1 flex min-w-0 flex-col bg-raised px-20 pt-16 pb-4 foot:-mb-20 foot:bg-transparent foot:p-0",
           className,
         )}
       >
@@ -134,24 +164,14 @@ export const MetricTabs = forwardRef<
           role="tablist"
           aria-label={ariaLabel}
           aria-orientation="horizontal"
-          className="-mx-12 flex min-w-0 gap-2 max-sm:mx-0 overflow-x-auto overflow-y-hidden overscroll-x-contain tap-room scrollbar-none"
+          className="-mx-12 flex min-w-0 gap-2 foot:mx-0 overflow-x-auto overflow-y-hidden overscroll-x-contain tap-room scrollbar-none"
         >
           {items.map((item, i) => {
             const selected = item.id === value;
             return (
               <button
                 key={item.id}
-                ref={(el) => {
-                  tabs.current[i] = el;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={controls}
-                tabIndex={selected ? 0 : -1}
-                aria-busy={loading || undefined}
-                onClick={() => onValueChange(item.id)}
-                onKeyDown={(e) => onKey(e, i)}
+                {...tab(item, i)}
                 className={cn(
                   "relative flex h-32 shrink-0 cursor-pointer items-center rounded-pill px-12 tap-target text-small font-medium whitespace-nowrap transition-control focus-ring-inset",
                   selected ? "bg-fill-2 text-fg" : "text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2",
@@ -200,17 +220,7 @@ export const MetricTabs = forwardRef<
         return (
           <button
             key={item.id}
-            ref={(el) => {
-              tabs.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            aria-controls={controls}
-            tabIndex={selected ? 0 : -1}
-            aria-busy={loading || undefined}
-            onClick={() => onValueChange(item.id)}
-            onKeyDown={(e) => onKey(e, i)}
+            {...tab(item, i)}
             className={cn(
               "relative flex min-w-0 flex-1 cursor-pointer flex-col items-stretch justify-center bg-raised px-20 pt-14 pb-16 text-left transition-control focus-ring-inset",
               !selected && "hover:bg-raised-hover",

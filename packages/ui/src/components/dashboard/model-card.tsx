@@ -18,7 +18,7 @@ export interface ModelCardProps {
 
 export const ModelCard = forwardRef<HTMLElement, ModelCardProps>(function ModelCard({ mark, name, model, badge, detail, facts, action, className }, ref) {
   return (
-    <article ref={ref} className={cn("flex min-w-0 flex-col bg-raised p-20 max-sm:bg-transparent max-sm:p-0", className)}>
+    <article ref={ref} className={cn("flex min-w-0 flex-col bg-raised p-20 foot:bg-transparent foot:p-0", className)}>
       <div className="flex items-start justify-between gap-12">
         {mark}
         {badge}
@@ -97,7 +97,7 @@ export const Announcement = forwardRef<
       <section
         ref={ref}
         className={cn(
-          "@container flex min-h-44 min-w-0 items-center gap-8 bg-raised py-6 pr-6 pl-20 max-sm:rounded-group max-sm:pl-16 max-sm:shadow-xs max-sm:forced-line",
+          "@container flex min-h-44 min-w-0 items-center gap-8 bg-raised py-6 pr-6 pl-20 foot:rounded-group foot:pl-16 foot:shadow-xs foot:forced-line",
           className,
         )}
       >
@@ -116,7 +116,7 @@ export const Announcement = forwardRef<
     <section
       ref={ref}
       {...(accent === undefined ? {} : { style: { "--k-accent-hue": accent } as CSSProperties })}
-      className={cn("@container relative flex min-w-0 overflow-hidden bg-raised max-sm:rounded-group max-sm:shadow-xs max-sm:forced-line", className)}
+      className={cn("@container relative flex min-w-0 overflow-hidden bg-raised foot:rounded-group foot:shadow-xs foot:forced-line", className)}
     >
       <div className="flex min-w-0 flex-1 flex-col justify-center px-20 py-24">
         <h2 className={cn("text-title-lg font-semibold text-pretty text-fg", onDismiss && "pr-40")}>{title}</h2>

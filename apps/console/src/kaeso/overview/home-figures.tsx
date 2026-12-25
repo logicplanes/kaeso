@@ -104,8 +104,8 @@ export function HomeFigures({ home, layout, monthExtra }: { home: Home; layout: 
     <div
       className={
         layout.side === "stack"
-          ? "flex min-w-0 flex-col gap-12 max-sm:gap-32 sm:flex-row @dashboard-3:flex-col"
-          : "flex min-w-0 flex-col gap-12 max-sm:gap-32 sm:flex-row @dashboard-3:contents"
+          ? "flex min-w-0 flex-col gap-12 foot:gap-32 sm:flex-row @dashboard-3:flex-col"
+          : "flex min-w-0 flex-col gap-12 foot:gap-32 sm:flex-row @dashboard-3:contents"
       }
     >
       {home.showCost && (

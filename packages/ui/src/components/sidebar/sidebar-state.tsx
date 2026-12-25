@@ -14,7 +14,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { isPhone } from "../../hooks/use-phone.js";
+import { isPhone, useMediaQuery } from "../../hooks/use-phone.js";
 import { observeResize } from "../../utils/observe-resize.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import { useStoredState } from "../../hooks/use-stored-state.js";
@@ -103,24 +103,7 @@ export interface SidebarProviderProps {
 // Under this an app's panel would leave the page too little room beside the rail.
 const DOCKS_FROM = 960;
 
-const noChange = () => () => undefined;
-
-export function useNarrow(below: number | undefined): boolean {
-  const query = below === undefined ? undefined : `(max-width: ${below - 1}px)`;
-  const watch = useCallback(
-    (change: () => void) => {
-      const media = window.matchMedia(query ?? "");
-      media.addEventListener("change", change);
-      return () => media.removeEventListener("change", change);
-    },
-    [query],
-  );
-  return useSyncExternalStore(
-    query ? watch : noChange,
-    () => !!query && window.matchMedia(query).matches,
-    () => false,
-  );
-}
+const useNarrow = (below = 0) => useMediaQuery(`(max-width: ${below - 1}px)`);
 
 export function SidebarState({
   railed = false,
@@ -135,7 +118,8 @@ export function SidebarState({
   const width = clampWidth(storedWidth);
   const [chosen, setCollapsedState] = useStoredState<boolean | null>(storageKey ? `${storageKey}:collapsed` : undefined, null);
   const narrow = useNarrow(hideBelow);
-  const overlaid = [useNarrow(DOCKS_FROM), railed].every(Boolean);
+  const tight = useNarrow(DOCKS_FROM);
+  const overlaid = tight && railed;
   const collapsed = overlaid || (chosen ?? narrow);
   const [peeked, setPeeked] = useState<{ area: string | undefined; held?: boolean } | null>(null);
   // Beside the page again, or hidden there as the person left it.
@@ -154,7 +138,7 @@ export function SidebarState({
       const leaving = v && !!active?.closest("[data-sidebar-root]") && !active.closest("[data-sidebar-rail]");
       const returning = !v && !!active?.closest("[data-sidebar-expand]");
       if (leaving) lastFocus.current = active;
-      slide.current = options?.animate ?? true;
+      slide.current = !overlaid && (options?.animate ?? true);
       if (overlaid) setPeeked(v ? null : { area: undefined, held: true });
       else {
         setCollapsedState(v);

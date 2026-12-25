@@ -20,11 +20,11 @@ export const KAESO_SHEET_VARIANTS = {
   },
   side: {
     right: {
-      classes: "top-8 right-8 bottom-8 sheet-limits-x foot:inset-0 foot:w-auto foot:max-w-none foot:rounded-none foot:safe-area-inset",
+      classes: "top-8 right-8 bottom-8 sheet-limits-x foot:phone-whole",
       description: "From the right (default); fills a phone's screen",
     },
     left: {
-      classes: "top-8 bottom-8 left-8 sheet-limits-x foot:inset-0 foot:w-auto foot:max-w-none foot:rounded-none foot:safe-area-inset",
+      classes: "top-8 bottom-8 left-8 sheet-limits-x foot:phone-whole",
       description: "From the left: the mobile sidebar; fills a phone's screen",
     },
     bottom: { classes: "right-8 bottom-safe-8 left-8 sheet-limits-y", description: "From the bottom: mobile menus" },
@@ -87,10 +87,7 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
       {footer && (
         <div
           data-sheet-footer=""
-          className={cn(
-            "flex shrink-0 flex-wrap items-center justify-end gap-8 px-24 foot:px-16 pt-16 pb-24 transition-control",
-            under && "hairline-t-strong",
-          )}
+          className={cn("flex shrink-0 flex-wrap items-center justify-end gap-8 px-24 foot:px-16 pt-16 pb-24 transition-control", under && "hairline-t-strong")}
         >
           {footer}
         </div>
