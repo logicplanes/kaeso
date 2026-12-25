@@ -142,6 +142,8 @@ describe("List", () => {
     it("keeps the picture until the box is wanted, and no empty column beside it", async () => {
       const onSelected = vi.fn();
       render(<List aria-label="Invitations" items={people} selectable selectOnLeading onSelectedChange={onSelected} selectionBar={false} />);
+      // The box itself, not its stand-in, which would be gone by the click if the box arrived in between.
+      await act(() => lazyModulesSettled());
       const picture = screen.getByTestId("picture").parentElement!;
       expect(picture).toHaveClass("group-hover/row:opacity-0", "group-focus-visible/row:opacity-0");
       const place = picture.parentElement!;

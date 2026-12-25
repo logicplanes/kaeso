@@ -225,16 +225,17 @@ function DialogFrame({
               {toolbar}
             </div>
           )}
+          {/* 6px under its last control: as far as a finger's target reaches over a small one, or the body would scroll by that. */}
           {children && (
             <div
               ref={ref}
               data-dialog-body=""
               className={cn(
                 "min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 scrollbar-quiet",
-                footer || footerStart ? "pb-4" : "pb-20",
+                footer || footerStart ? "pb-6" : "pb-20",
                 fades && "scroll-more",
               )}
-              style={{ ["--k-plate-end" as string]: footer || footerStart ? "4px" : "20px" }}
+              style={{ ["--k-plate-end" as string]: footer || footerStart ? "6px" : "20px" }}
             >
               <GutterContent>
                 <RaisedContent dialog>{children}</RaisedContent>
@@ -244,7 +245,7 @@ function DialogFrame({
           {(footer || footerStart) && (
             <div
               data-dialog-footer=""
-              className={cn("dialog-actions px-20 pb-20 transition-control", children ? "pt-16" : "pt-4", under && "hairline-t-strong")}
+              className={cn("dialog-actions px-20 pb-20 transition-control", children ? "pt-14" : "pt-4", under && "hairline-t-strong")}
             >
               {footerStart && (
                 <div hidden={!slots.footerStart} className="mr-auto flex min-w-0 items-center gap-8">
@@ -437,7 +438,7 @@ function AlertFrame({
       )}
     >
       {!inline && <div data-layer-handle="" className="absolute inset-x-0 top-0 h-24 foot:phone-layer-grip" />}
-      <div data-dialog-body="" className="flex min-h-0 flex-col gap-20 overflow-y-auto overscroll-contain px-20 pt-20 pb-4 scrollbar-quiet">
+      <div data-dialog-body="" className="flex min-h-0 flex-col gap-20 overflow-y-auto overscroll-contain px-20 pt-20 pb-6 scrollbar-quiet">
         <div className="flex flex-col gap-4">
           <Title className="text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
           <Description className="text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
@@ -461,7 +462,7 @@ function AlertFrame({
           />
         )}
       </div>
-      <div data-dialog-footer="" data-answers="" className="dialog-actions px-20 pt-16 pb-20">
+      <div data-dialog-footer="" data-answers="" className="dialog-actions px-20 pt-14 pb-20">
         {tone === "leave" ? [sure, cancel] : [cancel, sure]}
       </div>
     </div>
