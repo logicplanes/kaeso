@@ -33,7 +33,7 @@ Everything else reads the version instead of stating it. A page writes `\{{versi
 
 ## The changelog
 
-`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and pull requests never change it. The Release workflow writes each version's section from the pull requests merged since the last release. Each pull request's title as merged becomes its line, with a link to the pull request, and its labels choose where the line goes.
+`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and pull requests never change it. The Release workflow writes each version's section from the pull requests merged since the last published release. A version that was tagged and never published ([withdraw a release](#withdraw-a-release)) hands its section on to the next one, and its steps by hand count there too. Each pull request's title as merged becomes its line, with a link to the pull request, and its labels choose where the line goes.
 
 The title as merged is the subject of the pull request's squash commit on `prod`, so editing a pull request after its merge changes nothing. For a pull request merged another way, it is the title at the moment of the merge. GitHub stops serving the pull requests of a suspended or flagged account; such a pull request's line comes from its squash commit alone, with no labels, so its title's first word chooses the section and it has no topic. A line under `[Unreleased]` that links it puts it where it belongs; without one, a pull request that GitHub didn't squash-merge, or whose number names an issue, stops the release.
 
@@ -70,7 +70,7 @@ A draft that still fails after one correction falls back to the titles. A title 
 
 ### Review before the tag
 
-Every job that uses a secret, writes to the repository or publishes runs in the `release` environment, in `release-macos` for the [app for Mac](#the-app-for-mac) or in `release-desktop` for the [app for Windows and Linux](#the-app-for-windows-and-linux), so it waits for the maintainer's approval. Approving **Release notes** lets the model draft. **Prepare** then writes the changelog and shows the section and the GitHub release in its summary, exactly as the release publishes them.
+Every job that uses a secret, writes to the repository or publishes runs in the `release` environment, in `release-macos` for the [app for Mac](#the-app-for-mac) or in `release-desktop` for the [app for Windows and Linux](#the-app-for-windows-and-linux), so it waits for the maintainer's approval. Approving **Release notes** lets the model draft. **Prepare** then writes the changelog and the [MCP view](#the-mcp-view) the gateway holds, [dates the pages](architecture/docs-site.md#dates) of the documentation and the showcase that changed since the last release, and shows the section and the GitHub release in its summary, exactly as the release publishes them.
 
 **Tag** waits for your approval after that, so read the summary first. If anything in it is wrong, reject **Tag**, fix the cause on `dev` and run Release again.
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### Commits and attestations
 
-The run starts on `prod`'s commit. When the version changes, the Tag job commits `Release X.Y.Z` on top of it and tags that commit `vX.Y.Z`. The release commit changes only `CHANGELOG.md` and the files `node scripts/version.mjs files` lists. Before it commits, the Tag job checks that these changes, apart from `CHANGELOG.md`, equal what `node scripts/version.mjs set` writes in a job of its own.
+The run starts on `prod`'s commit. When the version changes, the Tag job commits `Release X.Y.Z` on top of it and tags that commit `vX.Y.Z`. The release commit changes only `CHANGELOG.md`, the pages' dates in `apps/docs/lastmod.json` and `apps/showcase/lastmod.json`, the [MCP view](#the-mcp-view), and the files `node scripts/version.mjs files` lists. Before it commits, the Tag job checks that the view is the one another job built, and that the other changes, apart from `CHANGELOG.md` and the dates, equal what `node scripts/version.mjs set` writes in a job of its own.
 
 The Tag job pushes the tag and then fast-forwards `prod` to the release commit, or leaves that push to you in step 5. It also fast-forwards `claude-plugin` to the release commit, or shows the command for it in its summary. Every image, package and asset is built from the tag.
 
@@ -189,6 +189,14 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 ```
 
 The command prints the two public key lines for `release-keys.txt`. Add them in a pull request, and set the secret before the next release, which the first updaters with the keys will then verify.
+
+## The MCP view
+
+`crates/kaeso-server/assets/mcp-stats.html` is the page Kaeso's MCP server shows its usage statistics in, one document built from `apps/mcp-views` and the UI library. The gateway takes it as it is, so `cargo build` needs no Node.js.
+
+Only a release writes it. Nearly every change to the UI library builds another page, so pull requests that each brought their own would always conflict. **Prepare** builds the page from the release's sources, and so does **Check the MCP view**, on its own. **Tag** goes on only when both are the same, byte for byte, so the gateway of a release, prereleases included, always holds the page of its own sources.
+
+Between releases, a gateway built from `dev` shows the last release's page. CI still builds and checks the new one for every pull request, says in the summary of **TypeScript build** whether the two differ, and refuses a pull request that changes the file. To try your page in a gateway, run `pnpm --filter kaeso-mcp-views build` and `pnpm --filter kaeso-mcp-views embed`, and take the file back before you commit.
 
 ## The app for Mac
 
@@ -314,7 +322,9 @@ gh attestation verify Kaeso-0.2.0-linux-x86_64.deb --repo logicplanes/kaeso
 
 The Release workflow's **CLI** jobs build the [`kaeso` command](../cli/install.md) from the tag for eight targets, each on a runner of its own system and processor: macOS and Windows for `aarch64` and `x86_64`, and Linux for both with glibc on Ubuntu 22.04 and as a static musl build. Each job packs `kaeso-X.Y.Z-<target>.tar.gz`, or `.zip` for Windows, with the command, its completions, its manual pages and the license (`scripts/cli-release.mjs`). The static builds also become `kaeso-cli-X.Y.Z-linux-<architecture>.deb` and `.rpm`.
 
-Before a job uploads its archive, it installs the archive with the installer and upgrades it with `kaeso upgrade`, both from a copy of the release on the runner. CI runs the same jobs for every pull request that changes the command, so a release is never the first build of a target.
+Before a job uploads its archive, it installs the archive with the installer and upgrades it with `kaeso upgrade`, both from a copy of the release on the runner. CI runs the same jobs for a pull request that changes the command, so a release is never the first build of a target. For each system it builds one archive; those for the other processors follow when the change is to a dependency, the build or the packaging, the only parts that can differ between processors, and on every run on `dev`. The archive for Macs with an Apple processor is only compiled there, and built and run on such a Mac by the **Arm Macs** workflow on `dev`.
+
+A release waits for a Mac with an Apple processor twice: in **Checks**, for this archive and the [app for Mac](#the-app-for-mac)'s tests, and after **Tag**, for the archive and the app it publishes. Before **Tag**, nothing is published yet. After it, the images, the npm packages and the crates are out, but the GitHub release waits, so no install is offered the new version. [Unstarted jobs](testing.md#continuous-integration) starts a job that got no machine again.
 
 **kaeso downloads** then writes `kaeso-checksums.txt`, the SHA-256 of every archive and package, and adds the installers as `install-cli.sh` and `install-cli.ps1`. **Attest the CLI** records the build provenance of all of them. **GitHub release** signs `kaeso-checksums.txt` like `release.json` ([signing releases](#signing-releases)) and puts everything on the release. The installers and `kaeso upgrade` read `kaeso-checksums.txt` from the latest release, which a pre-release never is.
 
@@ -366,6 +376,34 @@ A hotfix fixes the latest release without what `dev` has gathered since. It work
 
 4. Run the Release workflow on `prod` with the hotfix's version.
 5. Bring the hotfix into `dev` as in [make a release](#make-a-release). If `CHANGELOG.md` conflicts, keep the lines of `dev` under `[Unreleased]` and the hotfix's section below them.
+
+## Withdraw a release
+
+When a fault shows after you started a release, stop the run: cancel it, or reject the job that waits. Installs, the apps and the installers learn of a version only from its GitHub release, the last thing a run publishes, so none of them gets a release that stopped before. What is already public stays, since someone may have it: never delete or move a tag, and never replace an image or a package.
+
+| Stopped | Already public | Next number |
+| --- | --- | --- |
+| Before **Tag** ran | Nothing | The same |
+| After **Tag** | The tag, with the release commit on `prod` and `claude-plugin` | The next one |
+| After the images, the packages or the templates | These too, and `latest` points to them: for the images with `MAJOR.MINOR`, on npm, and in the templates the Launch on AWS button opens | The next one |
+| After **GitHub release** | Everything, and installs may run it. Don't withdraw it: make a [hotfix](#make-a-hotfix) | The next one |
+
+After **Tag**:
+
+1. Merge the tag into `dev` as in step 5 of [make a release](#make-a-release). The next release stops in **Validate** without it.
+2. Fix the fault on `dev` and make the next release soon, since only that moves every `latest` on. If it takes longer than a day, point the images and npm back to the last published version, such as 0.2.0:
+
+   ```bash
+   for image in gateway console updater; do
+     docker buildx imagetools create -t "ghcr.io/logicplanes/kaeso-$image:latest" "ghcr.io/logicplanes/kaeso-$image:0.2.0"
+   done
+   npm dist-tag add @logicplanes/kaeso-tokens@0.2.0 latest
+   npm dist-tag add @logicplanes/kaeso-ui@0.2.0 latest
+   ```
+
+3. If the fault is in a package itself, warn people who have it: `npm deprecate` for npm, `cargo yank` for crates.io.
+
+The next release does the rest: its notes hold everything since the last published release, and a step by hand that came with the withdrawn one still counts. To say in public that a version was withdrawn, give its tag a GitHub release marked as a pre-release, with a sentence on why and no files. It still counts as withdrawn.
 
 ## Deploy the sites
 

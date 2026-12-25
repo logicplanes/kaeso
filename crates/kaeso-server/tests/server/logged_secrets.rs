@@ -751,14 +751,14 @@ async fn what_signs_in_to_a_mirror_reaches_neither_the_log_nor_the_console() {
         &[
             (
                 "KAESO_KPMR_URL",
-                "http://mirror:password-LOGGEDSECRET@127.0.0.1:1/v1/catalogue?token=query-LOGGEDSECRET",
+                "http://mirror:password-LOGGEDSECRET@127.0.0.1:1/kpmr/1f2e3d4c5b6a-LOGGEDSECRET/v1/catalogue?token=query-LOGGEDSECRET",
             ),
             ("KAESO_KPMR_SYNC", "true"),
             ("KAESO_UPDATES_CHECK", "true"),
             ("KAESO_USAGE_REPORT", "true"),
             (
                 "KAESO_EXCHANGE_RATES_URL",
-                "http://mirror:password-LOGGEDSECRET@127.0.0.1:1/rates/",
+                "http://mirror:password-LOGGEDSECRET@127.0.0.1:1/rates/1f2e3d4c5b6a-LOGGEDSECRET/",
             ),
             (
                 "KAESO_UPDATES_RELEASES_URL",
@@ -773,7 +773,7 @@ async fn what_signs_in_to_a_mirror_reaches_neither_the_log_nor_the_console() {
         .unwrap_err()
         .to_string();
     assert!(
-        failed.contains("http://127.0.0.1:1/v1/catalogue?…"),
+        failed.contains("http://127.0.0.1:1/kpmr/…"),
         "the address still says where: {failed}"
     );
     kaeso_server::services::exchange_rates::sync(&app.state)
@@ -784,7 +784,13 @@ async fn what_signs_in_to_a_mirror_reaches_neither_the_log_nor_the_console() {
     let system = app.get("/instance/system", &owner.cookie).await;
     assert_eq!(
         system.body["model_data"]["url"],
-        "http://127.0.0.1:1/v1/catalogue?…"
+        "http://127.0.0.1:1/kpmr/…"
+    );
+    let settings = app.get("/instance/settings", &owner.cookie).await;
+    let rates = settings.body["exchange_rates"]["error"].as_str();
+    assert!(
+        rates.is_some_and(|e| e.contains("http://127.0.0.1:1/rates/…")),
+        "{rates:?}"
     );
     let report = app.get("/instance/usage-report", &owner.cookie).await;
     assert_eq!(
@@ -792,7 +798,7 @@ async fn what_signs_in_to_a_mirror_reaches_neither_the_log_nor_the_console() {
         "{:?}",
         report.body
     );
-    for body in [&system.body, &report.body] {
+    for body in [&system.body, &settings.body, &report.body] {
         assert!(!body.to_string().contains("LOGGEDSECRET"), "{body}");
     }
     let text = logs.text();

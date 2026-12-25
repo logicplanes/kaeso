@@ -27,6 +27,7 @@ use crate::services::log_parts::{self, Cuts};
 use crate::state::AppState;
 
 const WRITE_RETRY_WAIT: Duration = Duration::from_secs(2);
+const FULL_WARNED_EVERY: Duration = Duration::from_secs(60);
 // ClickHouse's client sets no timeouts of its own, so a stalled server would hold the writer, and
 // the batch it took, until the gateway restarts.
 const WRITE_DEADLINE: Duration = Duration::from_secs(60);
@@ -76,6 +77,7 @@ pub struct Buffer {
     bytes: AtomicU64,
     dropped: AtomicU64,
     failing: std::sync::atomic::AtomicBool,
+    disk_full: std::sync::atomic::AtomicBool,
     wake: Notify,
     // Held by the background writer from taking a batch until the batch is written or queued
     // again: once the queues are empty, the last flush at shutdown waits here for that write.
@@ -405,8 +407,19 @@ impl Buffer {
         self.failing.load(Ordering::Relaxed)
     }
 
-    fn wrote(&self, ok: bool) {
-        self.failing.store(!ok, Ordering::Relaxed);
+    fn wrote(&self, result: Result<(), &StoreError>) {
+        self.failing.store(result.is_err(), Ordering::Relaxed);
+        self.note_disk(result);
+    }
+
+    /// Whether ClickHouse had no room on its disk for the last write or migration.
+    pub fn disk_full(&self) -> bool {
+        self.disk_full.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn note_disk(&self, result: Result<(), &StoreError>) {
+        let full = result.is_err_and(StoreError::is_clickhouse_disk_full);
+        self.disk_full.store(full, Ordering::Relaxed);
     }
 
     pub fn dropped(&self) -> u64 {
@@ -662,7 +675,7 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
         let stored = match within_set(deadline, already_written(clickhouse, stage, &batch)).await {
             Some(Ok(stored)) => stored,
             Some(Err(e)) => {
-                state.logs.wrote(false);
+                state.logs.wrote(Err(&e));
                 return Flushed::Failed(keep_unwritten(state, in_write, batch, e));
             }
             None => {
@@ -710,9 +723,9 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
             }
         };
         match written {
-            Some(Ok(())) => state.logs.wrote(true),
+            Some(Ok(())) => state.logs.wrote(Ok(())),
             Some(Err(e)) => {
-                state.logs.wrote(false);
+                state.logs.wrote(Err(&e));
                 // The client keeps a table's columns from its first insert for the life of the
                 // process, so a migration that ran since then fails every insert until the
                 // columns are fetched again.
@@ -846,7 +859,18 @@ pub fn spawn_writer(state: AppState, draining: CancellationToken, stop: Cancella
         return;
     }
     tokio::spawn(async move {
+        let (mut dropped, mut warned) = (0, None::<tokio::time::Instant>);
         loop {
+            let lost = state.logs.dropped() - dropped;
+            if lost > 0 && warned.is_none_or(|at| at.elapsed() >= FULL_WARNED_EVERY) {
+                warned = Some(tokio::time::Instant::now());
+                tracing::warn!(
+                    rows = lost,
+                    buffer_bytes = state.config.logs.buffer_size.0,
+                    "the request log buffer is full; its oldest rows were dropped"
+                );
+                dropped += lost;
+            }
             let every = if draining.is_cancelled() {
                 crate::serve::SHUTDOWN_FLUSH_INTERVAL.min(state.config.logs.flush_interval)
             } else {

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import {
   CHECKSUMS,
   NOTICES,
@@ -86,7 +87,7 @@ test("every archive is named after its version and target", () => {
 
 test("the Release workflow builds every target the script names, and only those", () => {
   const workflow = readFileSync(join(dirname(script), "../.github/workflows/cli.yml"), "utf8");
-  const built = [...workflow.matchAll(/- target: (\S+)/g)].map((match) => match[1]);
+  const built = parse(workflow).jobs.archive.strategy.matrix.target;
   assert.deepEqual(built.sort(), [...TARGETS].sort());
 });
 

@@ -33,7 +33,7 @@ Alles andere liest die Version, statt sie zu nennen. Eine Seite schreibt `\{{ver
 
 ## Das Changelog
 
-`CHANGELOG.md` folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und Pull Requests ändern die Datei nie. Der Release-Workflow schreibt den Abschnitt jeder Version aus den Pull Requests, die seit dem letzten Release gemergt wurden. Der Titel jedes Pull Requests, wie er gemergt wurde, wird zu seiner Zeile, mit einem Link auf den Pull Request, und seine Labels bestimmen, wo die Zeile steht.
+`CHANGELOG.md` folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und Pull Requests ändern die Datei nie. Der Release-Workflow schreibt den Abschnitt jeder Version aus den Pull Requests, die seit dem letzten veröffentlichten Release gemergt wurden. Eine Version, die einen Tag bekam und nie veröffentlicht wurde ([Release zurückziehen](#release-zurückziehen)), gibt ihren Abschnitt an die nächste weiter, und auch ihre Schritte von Hand zählen dort. Der Titel jedes Pull Requests, wie er gemergt wurde, wird zu seiner Zeile, mit einem Link auf den Pull Request, und seine Labels bestimmen, wo die Zeile steht.
 
 Dieser Titel ist der Betreff des Squash-Commits des Pull Requests auf `prod`, daher ändert eine Bearbeitung nach dem Merge nichts. Für einen auf andere Weise gemergten Pull Request ist es der Titel zum Zeitpunkt des Merges. Die Pull Requests eines gesperrten oder markierten Kontos liefert GitHub nicht mehr aus; die Zeile eines solchen Pull Requests entsteht dann allein aus seinem Squash-Commit, ohne Labels: Das erste Wort des Titels wählt den Abschnitt, und ein Thema hat sie nicht. Eine Zeile unter `[Unreleased]`, die ihn verlinkt, setzt ihn an die richtige Stelle; ohne sie hält ein Pull Request, den GitHub nicht per Squash gemergt hat oder dessen Nummer ein Issue ist, das Release an.
 
@@ -70,7 +70,7 @@ Ein Entwurf, der nach einer Korrektur noch scheitert, fällt auf die Titel zurü
 
 ### Prüfung vor dem Tag
 
-Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos` und für die [App für Windows und Linux](#die-app-für-windows-und-linux) in `release-desktop`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
+Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos` und für die [App für Windows und Linux](#die-app-für-windows-und-linux) in `release-desktop`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und die [MCP-Ansicht](#die-mcp-ansicht), die das Gateway enthält, [datiert die Seiten](architecture/docs-site.md#änderungsdaten) der Dokumentation und des Showcase, die sich seit dem letzten Release geändert haben, und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
 
 **Tag** wartet danach auf Ihre Freigabe, lesen Sie also zuerst die Zusammenfassung. Stimmt darin etwas nicht, lehnen Sie **Tag** ab, beheben Sie die Ursache auf `dev` und starten Sie Release erneut.
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### Commits und Attestierungen
 
-Der Lauf beginnt auf dem Commit von `prod`. Ändert sich die Version, committet der Job Tag darauf `Release X.Y.Z` und taggt diesen Commit als `vX.Y.Z`. Der Release-Commit ändert nur `CHANGELOG.md` und die Dateien, die `node scripts/version.mjs files` auflistet. Vor dem Commit prüft der Job Tag, dass diese Änderungen außer `CHANGELOG.md` dem entsprechen, was `node scripts/version.mjs set` in einem eigenen Job schreibt.
+Der Lauf beginnt auf dem Commit von `prod`. Ändert sich die Version, committet der Job Tag darauf `Release X.Y.Z` und taggt diesen Commit als `vX.Y.Z`. Der Release-Commit ändert nur `CHANGELOG.md`, die Daten der Seiten in `apps/docs/lastmod.json` und `apps/showcase/lastmod.json`, die [MCP-Ansicht](#die-mcp-ansicht) und die Dateien, die `node scripts/version.mjs files` auflistet. Vor dem Commit prüft der Job Tag, dass die Ansicht die ist, die ein anderer Job gebaut hat, und dass die übrigen Änderungen außer `CHANGELOG.md` und den Daten der Seiten dem entsprechen, was `node scripts/version.mjs set` in einem eigenen Job schreibt.
 
 Der Job Tag pusht den Tag und bringt `prod` danach per Fast-Forward auf den Release-Commit, oder er überlässt Ihnen diesen Push in Schritt 5. Außerdem bringt er `claude-plugin` per Fast-Forward auf den Release-Commit oder zeigt in seiner Zusammenfassung den Befehl dafür. Jedes Image, jedes Paket und jedes Asset wird aus dem Tag gebaut.
 
@@ -189,6 +189,14 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 ```
 
 Der Befehl gibt die beiden Zeilen der öffentlichen Schlüssel für `release-keys.txt` aus. Fügen Sie sie per Pull Request hinzu und setzen Sie das Secret vor dem nächsten Release, das die ersten Updater mit den Schlüsseln dann prüfen.
+
+## Die MCP-Ansicht
+
+`crates/kaeso-server/assets/mcp-stats.html` ist die Seite, in der der MCP-Server von Kaeso seine Nutzungsstatistik zeigt: ein einziges Dokument, gebaut aus `apps/mcp-views` und der UI-Bibliothek. Das Gateway übernimmt sie, wie sie ist, daher braucht `cargo build` kein Node.js.
+
+Nur ein Release schreibt sie. Fast jede Änderung an der UI-Bibliothek ergibt eine andere Seite; Pull Requests, die jeweils ihre eigene mitbrächten, gerieten daher immer in Konflikt. **Prepare** baut die Seite aus den Quellen des Release, und **Check the MCP view** tut es unabhängig davon noch einmal. **Tag** macht nur weiter, wenn beide Byte für Byte gleich sind; das Gateway eines Release, auch eines Vorab-Release, enthält also immer die Seite seiner eigenen Quellen.
+
+Zwischen zwei Releases zeigt ein aus `dev` gebautes Gateway die Seite des letzten Release. CI baut und prüft die neue trotzdem für jeden Pull Request, sagt in der Zusammenfassung von **TypeScript build**, ob sich die beiden unterscheiden, und lehnt einen Pull Request ab, der die Datei ändert. Um Ihre Seite in einem Gateway auszuprobieren, führen Sie `pnpm --filter kaeso-mcp-views build` und `pnpm --filter kaeso-mcp-views embed` aus, und nehmen Sie die Datei vor dem Commit zurück.
 
 ## Die App für den Mac
 
@@ -314,7 +322,9 @@ gh attestation verify Kaeso-0.2.0-linux-x86_64.deb --repo logicplanes/kaeso
 
 Die **CLI**-Jobs des Release-Workflows bauen den [Befehl `kaeso`](../cli/install.md) aus dem Tag für acht Ziele, jedes auf einem Runner mit dessen System und Prozessor: macOS und Windows für `aarch64` und `x86_64`, und Linux für beide mit glibc auf Ubuntu 22.04 und als statischen musl-Build. Jeder Job packt `kaeso-X.Y.Z-<Ziel>.tar.gz`, für Windows `.zip`, mit dem Befehl, seinen Vervollständigungen, seinen Handbuchseiten und der Lizenz (`scripts/cli-release.mjs`). Aus den statischen Builds entstehen außerdem `kaeso-cli-X.Y.Z-linux-<Architektur>.deb` und `.rpm`.
 
-Bevor ein Job sein Archiv hochlädt, installiert er es mit dem Installationsprogramm und aktualisiert es mit `kaeso upgrade`, beides aus einer Kopie des Release auf dem Runner. CI führt dieselben Jobs für jeden Pull Request aus, der den Befehl ändert; ein Release ist also nie der erste Build eines Ziels.
+Bevor ein Job sein Archiv hochlädt, installiert er es mit dem Installationsprogramm und aktualisiert es mit `kaeso upgrade`, beides aus einer Kopie des Release auf dem Runner. CI führt dieselben Jobs für einen Pull Request aus, der den Befehl ändert; ein Release ist also nie der erste Build eines Ziels. Für jedes System baut CI ein Archiv; die für die anderen Prozessoren kommen dazu, wenn sich eine Abhängigkeit, der Build oder das Packen ändert, denn nur diese Teile können sich zwischen Prozessoren unterscheiden, und bei jedem Lauf auf `dev`. Das Archiv für Macs mit Apple-Prozessor wird dabei nur kompiliert; gebaut und ausgeführt wird es auf einem solchen Mac vom Workflow **Arm Macs** auf `dev`.
+
+Ein Release wartet zweimal auf einen Mac mit Apple-Prozessor: in **Checks** für dieses Archiv und die Tests der [App für den Mac](#die-app-für-den-mac), und nach **Tag** für das Archiv und die App, die es veröffentlicht. Vor **Tag** ist noch nichts veröffentlicht. Danach sind die Images, die npm-Pakete und die Crates schon da, das GitHub-Release aber wartet, daher wird die neue Version noch keiner Installation angeboten. [Unstarted jobs](testing.md#continuous-integration) startet einen Job, der keine Maschine bekommen hat, erneut.
 
 **kaeso downloads** schreibt danach `kaeso-checksums.txt`, die SHA-256 jedes Archivs und Pakets, und fügt die Installationsprogramme als `install-cli.sh` und `install-cli.ps1` hinzu. **Attest the CLI** hält die Build-Herkunft von allen fest. **GitHub release** signiert `kaeso-checksums.txt` wie `release.json` ([Releases signieren](#releases-signieren)) und legt alles auf das Release. Die Installationsprogramme und `kaeso upgrade` lesen `kaeso-checksums.txt` aus dem neuesten Release, was eine Vorabversion nie ist.
 
@@ -366,6 +376,34 @@ Ein Hotfix korrigiert das neueste Release ohne das, was sich seitdem auf `dev` g
 
 4. Starten Sie den Release-Workflow auf `prod` mit der Version des Hotfixes.
 5. Bringen Sie den Hotfix nach `dev`, wie unter [Release erstellen](#release-erstellen). Gibt es einen Konflikt in `CHANGELOG.md`, behalten Sie die Zeilen von `dev` unter `[Unreleased]` und den Abschnitt des Hotfixes darunter.
+
+## Release zurückziehen
+
+Zeigt sich ein Fehler, nachdem Sie ein Release gestartet haben, halten Sie den Lauf an: Brechen Sie ihn ab, oder lehnen Sie den Job ab, der wartet. Installationen, die Apps und die Installer erfahren von einer Version nur durch ihr GitHub-Release, und das veröffentlicht ein Lauf zuletzt. Ein Release, das vorher angehalten wurde, bekommt also keine von ihnen. Was schon öffentlich ist, bleibt, denn jemand kann es haben: Löschen oder verschieben Sie nie einen Tag, und ersetzen Sie nie ein Image oder ein Paket.
+
+| Angehalten | Schon öffentlich | Nächste Nummer |
+| --- | --- | --- |
+| Bevor **Tag** lief | Nichts | Dieselbe |
+| Nach **Tag** | Der Tag, mit dem Release-Commit auf `prod` und `claude-plugin` | Die nächste |
+| Nach den Images, den Paketen oder den Vorlagen | Auch diese, und `latest` zeigt auf sie: bei den Images samt `MAJOR.MINOR`, auf npm und in den Vorlagen, die der Button „Launch on AWS“ öffnet | Die nächste |
+| Nach **GitHub release** | Alles, und Installationen können damit laufen. Ziehen Sie es nicht zurück, sondern machen Sie einen [Hotfix](#hotfix-erstellen) | Die nächste |
+
+Nach **Tag**:
+
+1. Mergen Sie den Tag in `dev` wie in Schritt 5 von [Release erstellen](#release-erstellen). Sonst hält das nächste Release in **Validate** an.
+2. Beheben Sie den Fehler auf `dev`, und machen Sie bald das nächste Release, denn nur das bewegt jedes `latest` weiter. Dauert es länger als einen Tag, stellen Sie die Images und npm auf die letzte veröffentlichte Version zurück, etwa 0.2.0:
+
+   ```bash
+   for image in gateway console updater; do
+     docker buildx imagetools create -t "ghcr.io/logicplanes/kaeso-$image:latest" "ghcr.io/logicplanes/kaeso-$image:0.2.0"
+   done
+   npm dist-tag add @logicplanes/kaeso-tokens@0.2.0 latest
+   npm dist-tag add @logicplanes/kaeso-ui@0.2.0 latest
+   ```
+
+3. Steckt der Fehler in einem Paket selbst, warnen Sie alle, die es haben: mit `npm deprecate` auf npm und mit `cargo yank` auf crates.io.
+
+Den Rest macht das nächste Release: Seine Notizen enthalten alles seit dem letzten veröffentlichten Release, und ein Schritt von Hand aus dem zurückgezogenen zählt weiter. Um öffentlich zu sagen, dass eine Version zurückgezogen wurde, geben Sie ihrem Tag ein GitHub-Release, das als Vorabversion markiert ist, mit einem Satz zum Grund und ohne Dateien. Sie gilt weiter als zurückgezogen.
 
 ## Websites verteilen
 

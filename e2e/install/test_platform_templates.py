@@ -651,6 +651,7 @@ def test_the_aws_load_balancer_gives_up_an_idle_connection_before_the_gateway_an
     console = re.search(r"\bidle (\d+)s\n", (ROOT / "deploy/console/Caddyfile").read_text())
     assert balancer and gateway and console
     assert min(int(gateway[1]), int(console[1])) > int(balancer[1])
+    assert int(console[1]) > 600, "how long Google Cloud's load balancers keep them"
 
 
 def test_google_cloud_run_leaves_the_gateway_time_to_record_what_it_cuts_off():

@@ -3,6 +3,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_store::pg::{updates, users};
 use kaeso_update::Version;
+use kaeso_update::policy::Channel;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -61,7 +62,7 @@ pub struct WhatsNewView {
     pub current: String,
     #[doc = "The last version the user saw; `null` for someone who never signed in to the console before, who has nothing new to see."]
     pub seen: Option<String>,
-    #[doc = "Every release after `seen` up to the running version, newest first, at most 10; pre-releases only while a pre-release runs."]
+    #[doc = "Every release after `seen` up to the running version, newest first, at most 10; a pre-release only when the install takes pre-releases or runs it, and a release candidate never beside its release."]
     pub releases: Vec<WhatsNewRelease>,
     #[doc = "The running release, with its notes when the gateway knows them, so it can be shown again after it was seen."]
     pub running: WhatsNewRelease,
@@ -104,12 +105,31 @@ fn running_release(running: &Version, known: &[Known]) -> WhatsNewRelease {
         .map_or_else(|| unknown_release(running), release_of)
 }
 
-fn unseen(running: &Version, seen: &Version, known: &[Known]) -> Vec<WhatsNewRelease> {
+fn unseen(
+    running: &Version,
+    seen: &Version,
+    channel: Channel,
+    known: &[Known],
+) -> Vec<WhatsNewRelease> {
     let mut releases: Vec<&Known> = known
         .iter()
         .filter(|k| k.version > *seen && k.version <= *running)
-        .filter(|k| k.version == *running || !running.pre.is_empty() || k.version.pre.is_empty())
+        .filter(|k| k.version == *running || channel.offers(*k))
         .collect();
+    // A release's notes hold everything of its candidates.
+    let whole: Vec<Version> = releases
+        .iter()
+        .map(|k| k.version.clone())
+        .filter(|v| v.pre.is_empty())
+        .collect();
+    releases.retain(|k| {
+        k.version.pre.is_empty()
+            || !whole.contains(&Version::new(
+                k.version.major,
+                k.version.minor,
+                k.version.patch,
+            ))
+    });
     releases.sort_by(|a, b| b.version.cmp(&a.version));
     let mut out: Vec<WhatsNewRelease> = releases
         .into_iter()
@@ -135,7 +155,10 @@ pub async fn get(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<What
     let seen = users::seen_version(&state.pg, ctx.user_id()?.uuid()).await?;
     let known = service::known(updates::releases(&state.pg).await?);
     let releases = match seen.as_deref().map(Version::parse) {
-        Some(Ok(seen)) => unseen(&running, &seen, &known),
+        Some(Ok(seen)) => {
+            let channel = service::channel(&updates::settings(&state.pg).await?);
+            unseen(&running, &seen, channel, &known)
+        }
         _ => Vec::new(),
     };
     Ok(Json(WhatsNewView {
@@ -196,26 +219,52 @@ mod tests {
             ("1.0.0", false),
             ("1.1.0-rc.1", true),
             ("1.1.0", false),
+            ("1.1.1", true),
             ("1.2.0", false),
             ("1.3.0", false),
         ]);
-        let out = unseen(&v("1.2.0"), &v("1.0.0"), &list);
+        let out = unseen(&v("1.2.0"), &v("1.0.0"), Channel::Stable, &list);
         let versions: Vec<&str> = out.iter().map(|r| r.version.as_str()).collect();
         assert_eq!(versions, ["1.2.0", "1.1.0"]);
         assert_eq!(out[0].notes, "Notes of 1.2.0");
-        assert!(unseen(&v("1.2.0"), &v("1.2.0"), &list).is_empty());
+        assert!(unseen(&v("1.2.0"), &v("1.2.0"), Channel::Stable, &list).is_empty());
     }
 
     #[test]
-    fn a_running_pre_release_shows_pre_releases_too() {
-        let list = known(&[("1.1.0-rc.1", true), ("1.1.0-rc.2", true)]);
-        let out = unseen(&v("1.1.0-rc.2"), &v("1.0.0"), &list);
-        assert_eq!(out.len(), 2);
+    fn pre_releases_show_only_on_an_install_that_takes_them() {
+        let list = known(&[
+            ("1.1.0-rc.1", true),
+            ("1.1.0", true),
+            ("1.1.1", false),
+            ("1.2.0-rc.1", true),
+            ("1.2.0-rc.2", true),
+        ]);
+        let versions = |running: &str, channel| -> Vec<String> {
+            unseen(&v(running), &v("1.0.0"), channel, &list)
+                .into_iter()
+                .map(|r| r.version)
+                .collect()
+        };
+        assert_eq!(versions("1.1.1", Channel::Stable), ["1.1.1"]);
+        assert_eq!(
+            versions("1.1.1", Channel::Prerelease),
+            ["1.1.1", "1.1.0"],
+            "1.1.0's notes hold its candidate's"
+        );
+        assert_eq!(
+            versions("1.2.0-rc.2", Channel::Prerelease),
+            ["1.2.0-rc.2", "1.2.0-rc.1", "1.1.1", "1.1.0"]
+        );
+        assert_eq!(
+            versions("1.2.0-rc.2", Channel::Stable),
+            ["1.2.0-rc.2", "1.1.1"],
+            "the running release shows whatever it is"
+        );
     }
 
     #[test]
     fn a_running_version_the_gateway_has_no_notes_for_still_shows() {
-        let out = unseen(&v("2.0.0"), &v("1.0.0"), &[]);
+        let out = unseen(&v("2.0.0"), &v("1.0.0"), Channel::Stable, &[]);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].version, "2.0.0");
         assert_eq!(out[0].notes, "");
@@ -232,7 +281,7 @@ mod tests {
         let running = running_release(&v("1.2.0"), &list);
         assert_eq!(running.version, "1.2.0");
         assert_eq!(running.notes, "Notes of 1.2.0");
-        assert!(unseen(&v("1.2.0"), &v("1.2.0"), &list).is_empty());
+        assert!(unseen(&v("1.2.0"), &v("1.2.0"), Channel::Stable, &list).is_empty());
         let unknown = running_release(&v("1.3.0"), &list);
         assert_eq!(unknown.notes, "");
         assert_eq!(unknown.published_at, None);
@@ -242,7 +291,7 @@ mod tests {
     fn at_most_ten_releases_show() {
         let names: Vec<String> = (1..=15).map(|m| format!("1.{m}.0")).collect();
         let pairs: Vec<(&str, bool)> = names.iter().map(|n| (n.as_str(), false)).collect();
-        let out = unseen(&v("1.15.0"), &v("1.0.0"), &known(&pairs));
+        let out = unseen(&v("1.15.0"), &v("1.0.0"), Channel::Stable, &known(&pairs));
         assert_eq!(out.len(), 10);
         assert_eq!(out[0].version, "1.15.0");
     }

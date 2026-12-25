@@ -21,6 +21,24 @@ expression: outcomes
       "totalTokenCount": 5128
     }
   },
+  "compaction-on-demand": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model"
+        },
+        "finishReason": "OTHER",
+        "index": 0
+      }
+    ],
+    "modelVersion": "claude-opus-5-6",
+    "responseId": "msg_013Zva2CMHLNnXjNJJKqJ2EF",
+    "usageMetadata": {
+      "candidatesTokenCount": 276,
+      "promptTokenCount": 144,
+      "totalTokenCount": 420
+    }
+  },
   "document-custom-content": {
     "candidates": [
       {
@@ -1766,6 +1784,29 @@ expression: outcomes
       "candidatesTokenCount": 14,
       "promptTokenCount": 22,
       "totalTokenCount": 36
+    }
+  },
+  "schema-enforcement-failed": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "{\"name\":\"Ada\",\"age\":"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "MALFORMED_RESPONSE",
+        "index": 0
+      }
+    ],
+    "modelVersion": "claude-opus-5-6",
+    "responseId": "msg_01SchemaEnforcement",
+    "usageMetadata": {
+      "candidatesTokenCount": 18,
+      "promptTokenCount": 412,
+      "totalTokenCount": 430
     }
   },
   "structured-output-json-schema": {

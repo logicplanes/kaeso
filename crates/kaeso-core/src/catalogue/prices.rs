@@ -18,6 +18,7 @@ pub const PRICE_FIELDS: &[&str] = &[
     "cache_read_image_price",
     "input_audio_price",
     "output_audio_price",
+    "cache_read_audio_price",
     "reasoning_price",
     "unit_prices",
     "currency",
@@ -44,6 +45,7 @@ impl Fields {
             cache_read_image_price: self.cache_read_image_price,
             input_audio_price: self.input_audio_price,
             output_audio_price: self.output_audio_price,
+            cache_read_audio_price: self.cache_read_audio_price,
             reasoning_price: self.reasoning_price,
             unit_prices: self.unit_prices.clone(),
             currency: self.currency.clone(),
@@ -66,6 +68,7 @@ impl Fields {
             cache_read_image_price: None,
             input_audio_price: None,
             output_audio_price: None,
+            cache_read_audio_price: None,
             reasoning_price: None,
             unit_prices: None,
             currency: None,
@@ -100,6 +103,7 @@ impl Fields {
             &mut out.cache_read_image_price,
             &mut out.input_audio_price,
             &mut out.output_audio_price,
+            &mut out.cache_read_audio_price,
             &mut out.reasoning_price,
         ] {
             scale(p);

@@ -39,13 +39,13 @@ A media request shows what it sent and made, such as the images, the characters 
 
 When a provider bills audio by its length but reports none, Kaeso reads the length from the file's header. The cost then says so, and the export's `cost_basis` is `measured` ([audio](../api/audio.md#costs-and-logs)).
 
-A request Kaeso refused before sending it, or that its provider refused or failed, costs $0 and adds nothing to usage, while its log still shows what it asked for. An app that disconnects pays for what its provider was already sent, and a realtime session for what it spoke or heard before it ended.
+A request Kaeso refused before sending it, or that its provider answered with an error, costs $0, while its log still shows what it asked for. A request that ended early costs what its provider had done by then ([failed streams and disconnects](../concepts/request-flow.md#disconnects)), whether the app left, the provider broke off, a timeout passed or a person stopped the session. So does a reply that a guardrail blocked, and a realtime session costs what it spoke or heard before it ended.
 
 The export's `cost_basis` says what a cost rests on:
 
-- `none`: nothing was billed. That is a refused or failed request, a response cache hit, or the start of a job that is billed when it ends.
+- `none`: nothing was billed. That is a request that was refused or answered with an error, a response cache hit, or the start of a job that is billed when it ends.
 - `measured`: Kaeso read the length from the file's header.
-- `estimated`: Kaeso estimated the tokens, such as after the app went away.
+- `estimated`: Kaeso estimated the tokens, such as after the app went away or the stream broke off.
 - `source`: Kaeso has no price that matches. It bills what an observed request's source or a video job's provider said it cost ([videos](../api/videos.md)).
 - `reported`: the provider's own usage.
 

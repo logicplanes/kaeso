@@ -122,7 +122,9 @@ pub(super) struct Recording {
     // A key of a pool can give way before its limits are asked, so a later try can't take a
     // reservation for granted.
     admitted: bool,
-    sent_input: Option<u64>,
+    // What the current attempt sent its provider, until the provider refuses it: what the request
+    // is charged when it ends without an answer.
+    sent: Option<SentInput>,
     held: Option<super::memory::Held>,
     keep_in_cache: Option<response_cache::Slot>,
     // A response the provider keeps for the project, recorded once the request succeeded.
@@ -315,6 +317,10 @@ impl Recording {
         tokio::sync::oneshot::Receiver<()>,
     ) {
         let (done, charged) = tokio::sync::oneshot::channel();
+        // The start of a job costs nothing, answered or not.
+        let unanswered = self.sent.take().filter(|_| {
+            o.is_error() && o.usage.is_none() && !crate::services::usage::billed_when_done(&o)
+        });
         self.state.recent_input.note(&o, self.state.clock.now());
         let noted = if o.sources_noted {
             None
@@ -343,6 +349,9 @@ impl Recording {
                 }
             }
             crate::services::guardrails::rules::mask_logged(&mut o).await;
+            if let Some(sent) = unanswered {
+                sent.charge(&state, &mut o).await;
+            }
             sink.finish_charged(&state, *o, done).await;
             if let Some((at, sample)) = sample {
                 state
@@ -408,18 +417,44 @@ impl Drop for Recording {
                 o.status = 499;
             }
             o.duration = self.started.elapsed();
-            if let Some(input) = self.sent_input
-                && o.usage.is_none()
-            {
-                let mut usage = kaeso_kpp::Usage::new(input, 0);
-                self.state
-                    .recent_input
-                    .price_as_cached(&o, &mut usage, self.state.clock.now());
-                o.usage = Some(usage);
-                o.usage_estimated = true;
-            }
             drop(self.hand_over(o));
         }
+    }
+}
+
+// OpenAI's transcription models cost $0.006 a minute at $6 a million audio tokens:
+// https://developers.openai.com/api/docs/pricing#transcription-and-speech
+const AUDIO_TOKENS_PER_MINUTE: u64 = 1_000;
+
+struct SentInput {
+    request: Arc<Request>,
+    bytes: u64,
+}
+
+impl SentInput {
+    // A provider that got a request bills its input, also when no answer to it comes. Counting
+    // walks the request, so it waits until one ends that way.
+    async fn charge(self, state: &AppState, o: &mut Outcome) {
+        let window = o.prices.as_ref().and_then(|p| p.context_limit);
+        let size = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let mut usage = kaeso_kpp::Usage::default();
+        if let Request::Transcription(_) = self.request.as_ref() {
+            let heard = o.media.as_ref().map_or(0, |m| m.input_ms);
+            usage.input_tokens = heard.saturating_mul(AUDIO_TOKENS_PER_MINUTE) / 60_000;
+            usage.input_audio_tokens = Some(usage.input_tokens);
+        } else {
+            let tokens = off_thread(size, move || {
+                estimate::sent_tokens(&self.request, self.bytes)
+            })
+            .await
+            .unwrap_or_default();
+            usage.input_tokens = window.map_or(tokens, |w| tokens.min(w));
+        }
+        state
+            .recent_input
+            .price_as_cached(o, &mut usage, state.clock.now());
+        o.usage = Some(usage);
+        o.usage_estimated = true;
     }
 }
 
@@ -489,6 +524,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         cancelled: false,
         stream_progress: None,
         usage_estimated: false,
+        answered: false,
         searches_held: 0,
         search_cap: 0,
         content_kept: false,
@@ -693,7 +729,7 @@ async fn serve_attached(
         waited: Duration::ZERO,
         reservation: Reservation::default(),
         admitted: false,
-        sent_input: None,
+        sent: None,
         held: None,
         keep_in_cache: None,
         kept: None,
@@ -2276,7 +2312,7 @@ fn sent_effort(req: &Request) -> Option<String> {
 
 fn begin_attempt(rec: &mut Recording) {
     rec.attempts = rec.attempts.saturating_add(1);
-    rec.sent_input = None;
+    rec.sent = None;
     rec.sent_at = None;
     rec.busy = None;
     rec.measuring = None;
@@ -2297,6 +2333,7 @@ fn begin_attempt(rec: &mut Recording) {
     o.cache_breakpoints = None;
     o.response_cache = None;
     o.reasoning_effort = None;
+    o.answered = false;
 }
 
 /// A step as it is tried: where it sits in its route and what it calls, for its entries in the
@@ -3205,7 +3242,7 @@ async fn attempt(
                         crate::services::stored_responses::Keeping::earlier_tokens,
                     )
                     .saturating_add(restored_tokens),
-                &eff.fields,
+                &kaeso_core::cost::as_asked(&eff.fields, eff.provider.id(), plan.dialect, &req),
                 &eff.provider,
                 provider_run.clone().unwrap_or_default(),
                 eff.input_limit,
@@ -3579,7 +3616,13 @@ async fn attempt(
         _ => base,
     };
     let provider = eff.provider.metric_label();
-    rec.sent_input = Some(estimate::tokens_of_bytes(sent));
+    // No provider bills a token count.
+    if kind != RequestKind::CountTokens {
+        rec.sent = Some(SentInput {
+            request: Arc::clone(&app_req),
+            bytes: sent,
+        });
+    }
     let sent_at = Instant::now();
     rec.sent_at = Some(sent_at);
     rec.outcome().overhead = Some(rec.own_time(sent_at));
@@ -3661,6 +3704,10 @@ async fn attempt(
     };
     let resp = sent.map_err(|e| {
         count_upstream_error(transport_kind(&e), provider);
+        // A provider that is only slow has the request and may still work on it.
+        if !matches!(e, UpstreamError::Timeout(of) if of != "connect") {
+            rec.sent = None;
+        }
         if let UpstreamError::Refused(r) = &e {
             tracing::warn!(provider = eff.provider.id(), host = %r.host, "a custom provider's address is not allowed on this install");
         }
@@ -3716,6 +3763,9 @@ async fn attempt(
         .with_created_at(u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0));
     let status = resp.status;
     let success = (200..300).contains(&status);
+    if !success {
+        rec.sent = None;
+    }
     let learnt = |availability: Availability| Answer {
         org_id: caller.org_id,
         project_id: caller.project_id,
@@ -3764,6 +3814,9 @@ async fn attempt(
             .map_err(|g| match g {
                 stream::Gathered::Transport(e) => {
                     count_upstream_error(transport_kind(&e), provider);
+                    if !matches!(e, UpstreamError::Timeout(_)) {
+                        rec.sent = None;
+                    }
                     Failure {
                         dropped: dropped(&e),
                         not_found_in_request: false,
@@ -3772,6 +3825,7 @@ async fn attempt(
                 }
                 stream::Gathered::Provider(err) => {
                     count_upstream_error(err.kind.as_str(), provider);
+                    rec.sent = None;
                     let (stage, err) = provider_failed(account, err);
                     fail(stage)(err)
                 }
@@ -3896,6 +3950,7 @@ async fn attempt(
                 // Output came, or Kaeso stopped waiting for it at the keepalive interval.
                 rec.first_output = Some(Instant::now());
                 if let Some(mut err) = peek_err {
+                    rec.sent = None;
                     redact_key_fragments(&mut err);
                     count_upstream_error(err.kind.as_str(), provider);
                     let (stage, mut err) = provider_failed(account, err);
@@ -3928,9 +3983,7 @@ async fn attempt(
                     && let Err(e) =
                         in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, true)).await
                 {
-                    if let Reply::Generate(r) = &reply {
-                        rec.outcome().usage = Some(r.usage.clone());
-                    }
+                    record_usage(rec, &reply, counter).await;
                     return Err(fail(Stage::Guardrail)(e));
                 }
                 kaeso_upstream::ByteStream::replay(held)
@@ -3972,7 +4025,7 @@ async fn attempt(
                 waited: rec.waited,
                 reservation: std::mem::take(&mut rec.reservation),
                 admitted: rec.admitted,
-                sent_input: None,
+                sent: None,
                 held: rec.held.take(),
                 keep_in_cache: None,
                 kept: rec.kept.take(),
@@ -5089,6 +5142,7 @@ pub(crate) fn declared_key_refusal(provider: &ProviderRef, mut err: KppError) ->
 }
 
 async fn record_usage(rec: &mut Recording, reply: &Reply, counter: InputCounter) {
+    rec.outcome().answered = true;
     if let (Reply::Generate(r), Some(kept)) = (reply, rec.kept.as_mut()) {
         kept.response_id = Some(r.id.clone());
     }
@@ -5159,6 +5213,7 @@ pub(super) struct ModelFlags {
     pub(super) adaptive_thinking: Option<bool>,
     pub(super) thinking_binding: Option<bool>,
     pub(super) reasoning: Option<bool>,
+    pub(super) xhigh_effort: bool,
 }
 
 impl ModelFlags {
@@ -5167,6 +5222,7 @@ impl ModelFlags {
             adaptive_thinking: plan.adaptive_thinking,
             thinking_binding: plan.thinking_binding,
             reasoning: plan.reasoning,
+            xhigh_effort: plan.xhigh_effort,
         }
     }
 }
@@ -5218,7 +5274,7 @@ pub(super) fn egress_ctx(
     if let Some(r) = flags.reasoning {
         ctx = ctx.with_reasoning(r);
     }
-    ctx
+    ctx.with_xhigh_effort(flags.xhigh_effort)
 }
 
 // An account's token is valid only at its own API host; the input count goes to the
@@ -5282,6 +5338,7 @@ mod tests {
                 adaptive_thinking: Some(true),
                 thinking_binding: Some(false),
                 reasoning: Some(false),
+                xhigh_effort: true,
             };
             let ctx = egress_ctx(&req, &p, p.generation(), "m", flags);
             assert_eq!(ctx.provider.as_deref(), Some(id));
@@ -5293,6 +5350,7 @@ mod tests {
                 (ctx.adaptive_thinking, ctx.thinking_binding, ctx.reasoning),
                 (Some(true), Some(false), Some(false))
             );
+            assert!(ctx.xhigh_effort, "{id}");
         }
         let xai = ProviderRef::from(kaeso_core::provider::provider("xai").unwrap());
         assert_eq!(

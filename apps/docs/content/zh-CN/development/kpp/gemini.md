@@ -154,7 +154,7 @@ Gemini 的 `Schema`（位于 `functionDeclarations[].parameters` 和 `generation
 | 大于 0 的 `thinkingBudget` | `mode = Enabled`、`budget_tokens` | 其他负值 → 推理字段 `thinkingBudget`。 |
 | `includeThoughts: true` | `reasoning.summary = Auto` | `false` → 形式标记 `include_thoughts`。 |
 
-来自其他方言时，推理强度 `minimal`、`low`、`medium` 和 `high` 变为 `thinkingLevel`，`xhigh` 和 `max` 变为 `HIGH`。预算变为 `thinkingBudget`，Gemini 3 会把它映射到最接近的级别。推理强度 `none` 和关闭的思考变为 `thinkingBudget: 0`，两者都没有的自适应或开启的思考变为 `-1`。应用请求了推理摘要、请求了不为 `omitted` 的 Anthropic 思考，或在 Chat Completions 中发送了 OpenRouter `reasoning` 对象且未设 `exclude: true` 时，会发送 `includeThoughts: true`。规则见[推理](reasoning.md#推理强度与预算)。
+来自其他方言时，推理强度 `minimal`、`low`、`medium` 和 `high` 变为 `thinkingLevel`，`xhigh` 和 `max` 对支持它的模型（例如 Gemini 4 Neon，`EgressCtx::xhigh_effort`）变为 `XHIGH`，对其他模型变为 `HIGH`。预算变为 `thinkingBudget`，Gemini 3 会把它映射到最接近的级别。推理强度 `none` 和关闭的思考变为 `thinkingBudget: 0`，两者都没有的自适应或开启的思考变为 `-1`。应用请求了推理摘要、请求了不为 `omitted` 的 Anthropic 思考，或在 Chat Completions 中发送了 OpenRouter `reasoning` 对象且未设 `exclude: true` 时，会发送 `includeThoughts: true`。规则见[推理](reasoning.md#推理强度与预算)。
 
 ### 思考签名
 
@@ -189,13 +189,13 @@ Schema `GenerateContentResponse`。
 | `finishReason` | KPP | 回到 Gemini |
 |---|---|---|
 | `STOP` | `EndTurn`；回复调用函数时为 `ToolUse` | `STOP`，`StopSequence` 也是 |
-| `MAX_TOKENS` | `MaxTokens` | `MAX_TOKENS` |
-| `SAFETY`、`BLOCKLIST`、`PROHIBITED_CONTENT`、`SPII`、`RECITATION`、`IMAGE_SAFETY`、`IMAGE_PROHIBITED_CONTENT`、`IMAGE_RECITATION` | `ContentFilter`，原值记在形式标记 `finish` 中 | `ContentFilter` 和 `Refusal` 为 `SAFETY` |
-| 其他任何值，例如 `MALFORMED_FUNCTION_CALL` | `Other(value)` | 发现文档列有该值时为该值，否则为 `OTHER` |
+| `MAX_TOKENS`、`CONTINUATION` | `MaxTokens`，`CONTINUATION` 记在形式标记 `finish` 中 | `MAX_TOKENS` |
+| `SAFETY`、`BLOCKLIST`、`PROHIBITED_CONTENT`、`SPII`、`RECITATION`、`IMAGE_SAFETY`、`IMAGE_PROHIBITED_CONTENT`、`IMAGE_RECITATION`、`ESCALATION`、`MODEL_ARMOR`、`PUP_LIMITED_DISABLED` | `ContentFilter`，原值记在形式标记 `finish` 中 | `ContentFilter` 和 `Refusal`，以及以 `Refusal` 块结束一轮的回复，为 `SAFETY` |
+| 其他任何值，例如 `MALFORMED_FUNCTION_CALL`、`LANGUAGE` 或 `OTHER` | `Other(value)`；其中不表示损坏输出的值在其他格式中视为已完成 | 发现文档列有该值时为该值；其他格式的[损坏的输出](cross-format.md#回复)为 `MALFORMED_FUNCTION_CALL` 或 `MALFORMED_RESPONSE`；否则为 `OTHER` |
 
 ### 用量
 
-`promptTokenCount` 包含已缓存的 Token，但不包含工具使用的提示 Token，因此 `input_tokens = promptTokenCount + toolUsePromptTokenCount − cachedContentTokenCount`，`cache_read_tokens = cachedContentTokenCount`，`output_tokens = candidatesTokenCount + thoughtsTokenCount`，`reasoning_tokens = thoughtsTokenCount`（[用量](cross-format.md#用量)）。`promptTokensDetails` 同样计入已缓存的 Token，因此 `input_image_tokens` 和 `input_audio_tokens` 是其中 `IMAGE` 和 `AUDIO` 的数量减去 `cacheTokensDetails` 中的对应数量，`cache_read_image_tokens` 是 `cacheTokensDetails` 中 `IMAGE` 的数量。`Usage::raw` 保存完整的 `usageMetadata`。其他方言的用量写为 `promptTokenCount`、`candidatesTokenCount`、`totalTokenCount`，不为 0 时另写 `cachedContentTokenCount` 和 `thoughtsTokenCount`。
+`promptTokenCount` 包含已缓存的 Token，但不包含工具使用的提示 Token，因此 `input_tokens = promptTokenCount + toolUsePromptTokenCount − cachedContentTokenCount`，`cache_read_tokens = cachedContentTokenCount`，`output_tokens = candidatesTokenCount + thoughtsTokenCount`，`reasoning_tokens = thoughtsTokenCount`（[用量](cross-format.md#用量)）。`promptTokensDetails` 同样计入已缓存的 Token，因此 `input_image_tokens` 和 `input_audio_tokens` 是其中 `IMAGE` 和 `AUDIO` 的数量减去 `cacheTokensDetails` 中的对应数量，`cache_read_image_tokens` 和 `cache_read_audio_tokens` 是 `cacheTokensDetails` 中 `IMAGE` 和 `AUDIO` 的数量。`Usage::raw` 保存完整的 `usageMetadata`。其他方言的用量写为 `promptTokenCount`、`candidatesTokenCount`、`totalTokenCount`，不为 0 时另写 `cachedContentTokenCount` 和 `thoughtsTokenCount`。
 
 `EncodeCtx` 中有 pricer 时，编码器把请求的费用以 `cost`、`costPartial`、`costCurrency`、`costInCurrency` 写入 `usageMetadata`，流式回复则写入最后一个用量事件（见[用量中的费用](cross-format.md#用量中的费用)）。
 
@@ -217,8 +217,8 @@ Schema `CountTokensRequest` 和 `CountTokensResponse`。
 `streamGenerateContent?alt=sse` 把每个 chunk 作为完整的 `GenerateContentResponse` 放在一行 `data:` 中发送。函数调用整体到达：文档中没有流式的函数调用参数。
 
 - **音频。** 只包含 `inlineData` 音频的 part（语音模型以这种方式流式发送 16 位 PCM 片段，见 `streams/recorded-stream-speech.sse`）会开始一个音频块，之后同一媒体类型的此类 part 以 `Audio` 增量延续它；其他方言按顺序收到这些片段。
-- **块。** 文本 part 延续当前的文本块，思考 part 延续当前的推理块。函数调用是一个完整的工具调用块：开始、一个参数增量、结束。思考 part 上的签名是其块中的 `Opaque` 增量；其他 part 上的签名是它之前一个只有签名的推理块。其他 part 是未知块。
-- **用量与结束。** 每个 chunk 都带 `usageMetadata`；带 `finishReason` 的那个在最后一个块结束后变为 `ResponseDelta`。被拦截的提示词会以一个带 `promptFeedback.blockReason`、没有 `candidates` 的 chunk 返回，它以 `stop = ContentFilter` 及其用量结束回复，与非流式回复相同。两者都没有就结束的流以错误结束。
+- **块。** 文本 part 延续当前的文本块，思考 part 延续当前的推理块。函数调用是一个完整的工具调用块：开始、一个参数增量、结束。思考 part 上的签名是其块中的 `Opaque` 增量；其他 part 上的签名是它之前一个只有签名的推理块。其他 part 是未知块。Gemini 的大多数流以空文本 part 结束，这样的 part 不会开始文本块，因此其他格式不会收到空消息；带签名时，它只是该签名的块（形式标记 `empty_text`）。
+- **用量与结束。** Google AI Studio 在每个 chunk 上计数 Token，Gemini Enterprise Agent Platform 只在最后一个上计数；带 `finishReason` 的那个在最后一个块结束后变为 `ResponseDelta`。被拦截的提示词会以一个带 `promptFeedback.blockReason`、没有 `candidates` 的 chunk 返回，它以 `stop = ContentFilter` 及其用量结束回复，与非流式回复相同。两者都没有就结束的流（包括空流）以错误结束。中断的流会在错误之前以不带停止原因的 `ResponseDelta`（形式标记 `so_far`）报告其输出的最新计数，因此请求日志中有 Gemini 的计数。没有计数时（例如 Agent Platform），网关会估算。
 - **同方言回放。** 每个 chunk 的第一个事件带有形式标记 `chunk`：去掉 part、结束原因和最终用量之后的 chunk。编码器把它们放回去，因此每个 chunk 都按收到的原样输出。
 - **其他方言**每个文本增量得到一个 chunk，每个函数调用一个 chunk，最后一个 chunk 带空文本 part、`finishReason` 和 `usageMetadata`。
 - **错误。** 带 `error` 对象的 `data:` 行是错误事件；编码器也以同样方式写出错误。

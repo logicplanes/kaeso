@@ -2,10 +2,7 @@ import { execFileSync } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
-
-export const isVersion = (version) => SEMVER.test(version);
+import { isVersion } from "./semver.mjs";
 
 export const requirement = (version) => (version.includes("-") ? version : version.split(".").slice(0, 2).join("."));
 
@@ -28,9 +25,6 @@ export const ALLOWED = [
   { path: "apps/console/src/test/fixtures/*.ts", why: "the gateway version of fixtures" },
   { path: "apps/console/src/features/instance/system-page.test.tsx", why: "the gateway version of its fixture" },
   { path: "apps/showcase/src/demos/*.tsx", why: "the versions of demo data" },
-  { path: "apps/docs/lastmod.json", why: "the version each page was dated in" },
-  { path: "apps/docs/e2e/fixtures/lastmod.json", why: "the version each fixture page was dated in" },
-  { path: "apps/showcase/lastmod.json", why: "the version each page was dated in" },
   { path: "apps/desktop/scripts/build-number.test.sh", why: "the versions the app's build numbers are checked with" },
   { path: "apps/docs/content/*/development/architecture/gateway.md", version: "0.1.0", why: "the schema and the log form of the first release" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.1.0", why: "the migrations of the first release" },

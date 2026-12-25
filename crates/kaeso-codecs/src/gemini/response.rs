@@ -39,6 +39,9 @@ const FILTERED: &[&str] = &[
     "IMAGE_PROHIBITED_CONTENT",
     "RECITATION",
     "IMAGE_RECITATION",
+    "ESCALATION",
+    "MODEL_ARMOR",
+    "PUP_LIMITED_DISABLED",
 ];
 
 /// The finish reasons of `Candidate.finishReason` at revision 20261106.
@@ -66,13 +69,14 @@ const FINISH_REASONS: &[&str] = &[
     "ESCALATION",
     "PUP_LIMITED_DISABLED",
     "CONTINUATION",
+    "MODEL_ARMOR",
 ];
 
 pub(crate) fn stop_from_wire(reason: &str, calls: bool, extras: &mut Extras) -> StopReason {
     let stop = match reason {
         "STOP" if calls => StopReason::ToolUse,
         "STOP" => StopReason::EndTurn,
-        "MAX_TOKENS" => StopReason::MaxTokens,
+        "MAX_TOKENS" | "CONTINUATION" => StopReason::MaxTokens,
         r if FILTERED.contains(&r) => StopReason::ContentFilter,
         other => StopReason::Other(other.to_owned()),
     };
@@ -90,6 +94,8 @@ pub(crate) fn stop_to_wire(stop: &StopReason) -> &str {
         StopReason::MaxTokens => "MAX_TOKENS",
         StopReason::ContentFilter | StopReason::Refusal => "SAFETY",
         StopReason::Other(o) if FINISH_REASONS.contains(&o.as_str()) => o,
+        StopReason::Other(o) if o == "malformed_tool_use" => "MALFORMED_FUNCTION_CALL",
+        StopReason::Other(o) if crate::cross::stopped_broken(o) => "MALFORMED_RESPONSE",
         _ => "OTHER",
     }
 }
@@ -127,6 +133,7 @@ pub(crate) fn decode_usage(raw: &Raw, origin: &Origin) -> Result<Usage, KppError
     u.cache_read_image_tokens = modality_tokens(&value, "cacheTokensDetails", "IMAGE");
     u.output_image_tokens = modality_tokens(&value, "candidatesTokensDetails", "IMAGE");
     u.input_audio_tokens = uncached("AUDIO");
+    u.cache_read_audio_tokens = modality_tokens(&value, "cacheTokensDetails", "AUDIO");
     u.output_audio_tokens = modality_tokens(&value, "candidatesTokensDetails", "AUDIO");
     u.raw = Some(RawUsage::new(origin.clone(), value));
     Ok(u)
@@ -385,6 +392,9 @@ fn encode_generate(
     pricer: Option<&crate::cost::Pricer>,
 ) -> Result<Ext<ResponseW>, KppError> {
     let own = r.extras.is_from(D);
+    let refused = |b: &Block| matches!(b, Block::Refusal(r) if !r.text.is_empty());
+    let refused = r.blocks.iter().any(refused);
+    let stop = crate::cross::stop_told_by_blocks(&r.stop, false, refused);
     let candidates = match r.extras.form_value(D, FORM_NO_CANDIDATES) {
         Some(Value::Bool(true)) => None,
         Some(_) => Some(Vec::new()),
@@ -396,7 +406,7 @@ fn encode_generate(
             };
             let finish = match r.extras.form_value(D, FORM_FINISH) {
                 Some(Value::Null) => None,
-                _ => Some(finish_reason(&r.stop, &r.extras)),
+                _ => Some(finish_reason(&stop, &r.extras)),
             };
             let mut extra = nested_extra_for(&r.extras, D, CANDIDATE);
             if !own {
