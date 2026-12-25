@@ -1265,6 +1265,98 @@ async fn the_settings_are_off_by_default_audited_and_need_the_right_to_manage_mo
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
 }
 
+async fn alias_to(env: &Env, name: &str, model: &str) {
+    let id = model_id(env, model).await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/aliases", base(env)),
+            json!({ "name": name, "route": { "type": "model", "model": id } }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+}
+
+async fn set_route(env: &Env, statement: &'static str) {
+    sqlx::query(statement)
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_route_only_a_newer_release_can_read_is_not_moved_until_that_release_does() {
+    let env = env().await;
+    alias_to(&env, "plain", "gpt-4o").await;
+    alias_to(&env, "newer", "gpt-4o").await;
+    set_route(
+        &env,
+        r#"UPDATE aliases SET route = jsonb_build_object('type', 'tomorrow', 'step', route) WHERE name = 'newer'"#,
+    )
+    .await;
+    let s = settings(
+        &env,
+        json!({ "move_on_shutdown": true, "serve_replacement": false }),
+    )
+    .await;
+    assert_eq!(s.status, StatusCode::OK);
+    let start = today(&env);
+    retire(&env, "gpt-4o", start, start, "gpt-4o-mini").await;
+
+    let used = deprecation_of(&env, "gpt-4o").await;
+    assert_eq!(used["aliases"].as_array().unwrap().len(), 2, "{used}");
+    let gpt = model_id(&env, "gpt-4o").await;
+    let path = format!("{}/deprecations/{gpt}/move", base(&env));
+    for method in [Method::GET, Method::POST] {
+        let r = env
+            .app
+            .call(method, &path, None, Some(&env.owner.cookie))
+            .await;
+        assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+        assert_eq!(
+            r.body["error"]["message"],
+            "The alias `newer` uses this model, but this version of Kaeso can't read its route; update Kaeso first."
+        );
+    }
+    let idle = Ran::idle("0 announced, 0 warned, 0 moved, 0 replacements added");
+    assert_eq!(run_job(&env).await, idle);
+
+    // As the newer release reads it.
+    set_route(
+        &env,
+        "UPDATE aliases SET route = route->'step' WHERE name = 'newer'",
+    )
+    .await;
+    assert_eq!(
+        run_job(&env).await,
+        Ran::worked("0 announced, 0 warned, 1 moved, 0 replacements added")
+    );
+    assert_eq!(run_job(&env).await, idle);
+}
+
+#[tokio::test]
+async fn answering_with_the_replacement_adds_it_and_leaves_the_aliases_as_they_are() {
+    let env = env().await;
+    alias_to(&env, "main", "gpt-4o").await;
+    serve_replacement(&env, true).await;
+    let start = today(&env);
+    retire(&env, "gpt-4o", start, start, "gpt-4.1").await;
+    let ran = run_job(&env).await;
+    assert!(
+        ran.summary.ends_with("0 moved, 1 replacements added"),
+        "{ran:?}"
+    );
+    let route: Value = sqlx::query_scalar("SELECT route FROM aliases WHERE name = 'main'")
+        .fetch_one(&env.app.state.pg)
+        .await
+        .unwrap();
+    assert_eq!(route["model"], model_id(&env, "gpt-4o").await);
+    let r = ask(&env, "main").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-model"), Some("gpt-4.1"));
+}
+
 #[tokio::test]
 async fn a_retired_models_replacement_that_is_retired_too_leads_on_to_its_own() {
     // As Azure's deepseek-v3 -> deepseek-v3-0324 (retired) -> deepseek-v4-flash.

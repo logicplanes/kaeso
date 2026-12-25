@@ -64,6 +64,18 @@ pub enum Problem {
 
 impl AccessKey {
     pub fn parse(json: &str) -> Result<AccessKey, Problem> {
+        AccessKey::parse_with(json, serde_json::from_value)
+    }
+
+    /// A key Kaeso stored, which a newer release may have given a field this one doesn't know.
+    pub fn stored(json: &str) -> Result<AccessKey, Problem> {
+        AccessKey::parse_with(json, kaeso_core::stored::read)
+    }
+
+    fn parse_with(
+        json: &str,
+        read: fn(serde_json::Value) -> serde_json::Result<AccessKey>,
+    ) -> Result<AccessKey, Problem> {
         let v: serde_json::Value = serde_json::from_str(json).map_err(|_| Problem::NotJson)?;
         for field in ["access_key_id", "secret_access_key"] {
             if v.get(field)
@@ -73,7 +85,7 @@ impl AccessKey {
                 return Err(Problem::Missing(field));
             }
         }
-        let key: AccessKey = serde_json::from_value(v).map_err(|_| Problem::NotJson)?;
+        let key = read(v).map_err(|_| Problem::NotJson)?;
         // AKIA… for a long-term key, ASIA… for a temporary one: 16 to 128 letters and digits.
         if !(16..=128).contains(&key.access_key_id.len())
             || !key.access_key_id.bytes().all(|b| b.is_ascii_alphanumeric())
@@ -110,11 +122,25 @@ impl AccessKey {
 
 impl Role {
     pub fn parse(json: &str) -> Result<Role, Problem> {
+        Role::parse_with(json, serde_json::from_value)
+    }
+
+    /// As [`AccessKey::stored`].
+    pub fn stored(json: &str) -> Result<Role, Problem> {
+        Role::parse_with(json, kaeso_core::stored::read)
+    }
+
+    fn parse_with(
+        json: &str,
+        read: fn(serde_json::Value) -> serde_json::Result<Role>,
+    ) -> Result<Role, Problem> {
         let json = json.trim();
         let role: Role = if json.is_empty() {
             Role::default()
         } else {
-            serde_json::from_str(json).map_err(|_| Problem::NotJson)?
+            serde_json::from_str(json)
+                .and_then(read)
+                .map_err(|_| Problem::NotJson)?
         };
         if let Some(arn) = &role.role_arn
             && !is_role_arn(arn)
@@ -175,7 +201,7 @@ pub async fn credentials(
 ) -> Result<AwsCredentials, KppError> {
     let secret = credential.secret.expose_secret();
     match credential.method {
-        AuthMethod::AwsAccessKey => AccessKey::parse(secret)
+        AuthMethod::AwsAccessKey => AccessKey::stored(secret)
             .map(|k| k.credentials())
             .map_err(|_| KppError::provider("The AWS access key can't be read; replace it.")),
         AuthMethod::AwsRole => {
@@ -184,7 +210,7 @@ pub async fn credentials(
                     "This install doesn't let keys sign in as the gateway's AWS identity; an instance admin can allow it with `aws.ambient_credentials`.",
                 ));
             }
-            let role = Role::parse(secret)
+            let role = Role::stored(secret)
                 .map_err(|_| KppError::provider("The key's AWS role can't be read; edit it."))?;
             let now = state.clock.now();
             let cache_key = (credential.id.uuid(), credential.revision);
@@ -580,6 +606,18 @@ fn unescape(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stored_credentials_are_read_without_unknown_fields_and_given_ones_refuse_them() {
+        let key =
+            r#"{"access_key_id":"AKIAIOSFODNN7EXAMPLE","secret_access_key":"x","tomorrow":1}"#;
+        assert_eq!(AccessKey::parse(key).err(), Some(Problem::NotJson));
+        assert!(AccessKey::stored(key).is_ok());
+        let role = r#"{"role_arn":"arn:aws:iam::123456789012:role/x","tomorrow":1}"#;
+        assert_eq!(Role::parse(role).err(), Some(Problem::NotJson));
+        assert!(Role::stored(role).is_ok());
+        assert_eq!(Role::stored("").unwrap().label(), "gateway");
+    }
 
     #[test]
     fn an_access_key_is_read_from_its_json() {
