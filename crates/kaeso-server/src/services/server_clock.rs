@@ -14,6 +14,8 @@ use time::{Duration, OffsetDateTime};
 // Authenticator codes and single sign-on allow about a minute.
 const TOLERATED: Duration = Duration::minutes(1);
 
+const CHECKED_WITHIN: std::time::Duration = std::time::Duration::from_secs(3600);
+
 #[derive(Debug)]
 struct Reading {
     off: Duration,
@@ -28,6 +30,7 @@ pub struct ServerClock {
     // The last reading of each server asked.
     readings: Mutex<BTreeMap<String, Reading>>,
     warned: AtomicBool,
+    started: Instant,
 }
 
 impl ServerClock {
@@ -36,7 +39,19 @@ impl ServerClock {
             clock,
             readings: Mutex::default(),
             warned: AtomicBool::new(false),
+            started: Instant::now(),
         }
+    }
+
+    /// Whether another server has said the time, or none has within an hour of the start, as on
+    /// an install that reaches none.
+    pub fn was_checked(&self) -> bool {
+        self.started.elapsed() >= CHECKED_WITHIN
+            || !self
+                .readings
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .is_empty()
     }
 
     pub fn now(&self) -> OffsetDateTime {

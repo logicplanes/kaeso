@@ -6,7 +6,7 @@ use futures::future::BoxFuture;
 use kaeso_core::cost::Unpriced;
 use kaeso_core::currency::RateBook;
 use kaeso_core::limits::{
-    self, Kind, Level, Limit, Measure, Period, SessionKey, Since, Subject, Target,
+    self, Kind, Level, Limit, Measure, Past, Period, SessionKey, Since, Subject, Target,
 };
 use kaeso_store::StoreError;
 use kaeso_store::pg::limits as store;
@@ -1606,16 +1606,18 @@ const READS: usize = 5;
 #[derive(Clone, Copy)]
 enum Span {
     /// One sum, under 0.
-    Since(Since),
-    /// A sum for each UTC hour from this one on.
-    Hours(OffsetDateTime),
+    Whole(Past),
+    /// A sum for each UTC hour from this one on, until the other.
+    Hours(OffsetDateTime, Option<OffsetDateTime>),
 }
 
 impl Span {
     fn slot(self, r: &store::UsageRow) -> Option<i64> {
         match self {
-            Span::Since(since) => usage::is_since(r, since).then_some(0),
-            Span::Hours(from) => usage::hour_since(r, from).map(OffsetDateTime::unix_timestamp),
+            Span::Whole(past) => usage::is_in(r, past).then_some(0),
+            Span::Hours(from, until) => {
+                usage::hour_in(r, (from, until)).map(OffsetDateTime::unix_timestamp)
+            }
         }
     }
 }
@@ -1636,12 +1638,13 @@ async fn read_used<'a>(
     for _ in 0..READS {
         let asked = reading.writes();
         let (mut sums, beside) = match span {
-            Span::Since(since) => {
-                let (used, beside) = store::used_beside(pg, project_id, l, since, &asked).await?;
+            Span::Whole(past) => {
+                let (used, beside) = store::used_beside(pg, project_id, l, past, &asked).await?;
                 (BTreeMap::from([(0, used)]), beside)
             }
-            Span::Hours(from) => {
-                let (hours, beside) = store::used_by_hour(pg, project_id, l, from, &asked).await?;
+            Span::Hours(from, until) => {
+                let (hours, beside) =
+                    store::used_by_hour(pg, project_id, l, (from, until), &asked).await?;
                 let hours = hours.into_iter().map(|h| (h.hour.unix_timestamp(), h.used));
                 (hours.collect(), beside)
             }
@@ -1663,15 +1666,15 @@ async fn read_used<'a>(
     Err(LimitsError::NotRebuilt)
 }
 
-/// What `l` has used since `since`: across its organization's projects for an organization's or
+/// What `l` has used in `past`: across its organization's projects for an organization's or
 /// a group's limit, else in `project`.
 pub async fn used_by(
     state: &AppState,
     project: Uuid,
     l: &Limit,
-    since: Since,
+    past: Past,
 ) -> Result<store::Used, LimitsError> {
-    let (sums, _) = read_used(state, project, l, Span::Since(since), false).await?;
+    let (sums, _) = read_used(state, project, l, Span::Whole(past), false).await?;
     Ok(sums.into_values().next().unwrap_or_default())
 }
 
@@ -1685,7 +1688,7 @@ async fn rebuild(
     if l.rolling.is_some() {
         return rebuild_rolling(state, project, l, now, units).await;
     }
-    let (sums, gate) = read_used(state, project, l, Span::Since(l.since(now)), true).await?;
+    let (sums, gate) = read_used(state, project, l, Span::Whole(l.past(now)), true).await?;
     let used = sums.into_values().next().unwrap_or_default();
     let value = units(&used);
     let count = used.succeeded;
@@ -1716,9 +1719,12 @@ async fn average(
     now: OffsetDateTime,
     units: impl Fn(&store::Used) -> i64,
 ) -> Result<i64, LimitsError> {
-    let window = now.to_offset(time::UtcOffset::UTC).date() - time::Duration::days(AVERAGE_DAYS);
-    let (history, _) =
-        store::used_beside(&state.pg, Some(project), l, Since::Days(window), &[]).await?;
+    let first = now.to_offset(time::UtcOffset::UTC).date() - time::Duration::days(AVERAGE_DAYS);
+    let past = Past {
+        since: Since::Days(first),
+        until: Some(now + time::Duration::days(1)),
+    };
+    let (history, _) = store::used_beside(&state.pg, Some(project), l, past, &[]).await?;
     Ok(if history.succeeded > 0 {
         units(&history).saturating_add(history.succeeded - 1) / history.succeeded
     } else {
@@ -1735,7 +1741,14 @@ async fn rebuild_rolling(
     units: impl Fn(&store::Used) -> i64,
 ) -> Result<(), LimitsError> {
     let from = l.start(now).unwrap_or(now);
-    let (hours, gate) = read_used(state, project, l, Span::Hours(from), true).await?;
+    let (hours, gate) = read_used(
+        state,
+        project,
+        l,
+        Span::Hours(from, l.past(now).until),
+        true,
+    )
+    .await?;
     let average = if hours.values().all(|u| u.succeeded == 0) {
         average(state, project, l, now, &units).await?
     } else {
@@ -2769,7 +2782,7 @@ pub async fn current(
     if v.is_some() {
         return v;
     }
-    let used = used_by(state, project, l, l.since(now))
+    let used = used_by(state, project, l, l.past(now))
         .await
         .map_err(|e| unreadable(&e))
         .ok()?;

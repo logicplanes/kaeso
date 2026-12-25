@@ -91,7 +91,7 @@ services:
 - `kaeso_usage_rows_spooled_total`、`kaeso_usage_rows_replayed_total`：正在停止的网关因 PostgreSQL 未接收而保存到[用量暂存区](configuration.md#用量暂存区)的用量，以及正在启动的网关从暂存区写入的用量。停止过程很少持续到被抓取；它的日志行 `waits in the spool` 会给出行数。
 - `kaeso_media_jobs_given_up_total{kind}`：任何增长：Kaeso 以失败结束了一个未计费的已启动视频（`video`）或图片生成（`image`），因为它启动一天后仍未结束，或其服务商已不再知道它。日志行 `ended as failed a day after it started` 或 `given up unbilled` 会指出是哪一个。
 - `kaeso_valkey_failures_total{operation}`、`kaeso_limits_fail_open_total{reason}`：Valkey 出现问题。在此期间，硬性预算以 503 拒绝请求，其他限额则不经检查直接放行。
-- `kaeso_job_runs_total{job, outcome}`：后台任务的 `outcome="failed"`。`job="kpmr_sync"` 是与 [KPMR](../kpmr/index.md) 的同步。
+- `kaeso_job_runs_total{job, outcome}`：后台任务的 `outcome="failed"`；另一个网关正在执行该任务，或时钟不准确而暂停删除时为 `"skipped"`。`job="kpmr_sync"` 是与 [KPMR](../kpmr/index.md) 的同步。
 - `kaeso_kpmr_fetched_timestamp_seconds`：KPMR 发布当前所用模型数据的时间，或内置快照的生成时间，与**实例** › **系统**中显示的相同。只有 KPMR 发布新数据时它才会变化，因此主要在关闭 `kpmr.sync` 时需要关注其时长。
 - `kaeso_kpmr_last_attempt_timestamp_seconds`、`kaeso_kpmr_last_attempt_failed`：网关上次尝试获取 KPMR 数据的时间；该次尝试失败时为 1，成功后为 0。同步未到期的运行不算尝试。如需得知同步失败，可在 `kaeso_kpmr_last_attempt_failed == 1` 持续数小时时告警；有多个网关时请对它们取 `max()`。`kaeso-instance kpmr sync` 会立即重试，并打印失败原因。
 - `kaeso_auth_failures_total{method, reason}`：登录或密钥失败突增。`reason="throttled"` 统计被 [API 密钥限流](configuration.md#api-密钥限流)拒绝的请求。

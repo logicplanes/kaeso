@@ -321,3 +321,59 @@ async fn expiring_platform_keys_warn_who_may_rotate_them_once() {
     assert_eq!(again, Ran::idle("sent 0 key expiry warnings"));
     s.cleanup().await;
 }
+
+#[tokio::test]
+async fn a_wrong_clock_deletes_nothing() {
+    let env = common::v1::env(None, None).await;
+    let state = &env.app.state;
+    let right = kaeso_core::clock::Clock::now(&env.app.clock);
+    let ask = || {
+        let body = crate::limits::capped("Hi", crate::limits::MOCK_OUTPUT_TOKENS);
+        common::v1::call(&env, "/v1/messages", Some(&env.key), true, Some(body))
+    };
+    assert_eq!(ask().await.status, StatusCode::OK);
+    state.in_flight.settled().await;
+    kaeso_server::services::usage::flush(state).await.unwrap();
+    let quarters = async || {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM usage_quarter_hours")
+            .fetch_one(&state.pg)
+            .await
+            .unwrap()
+    };
+    let cleanup = *kaeso_server::jobs::all()
+        .iter()
+        .find(|j| j.name == "cleanup")
+        .unwrap();
+    let soon = std::time::Duration::from_secs(300);
+    let hundred = time::Duration::days(100);
+    let said = |at: time::OffsetDateTime| {
+        let date = at
+            .format(&time::format_description::well_known::Rfc2822)
+            .unwrap();
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert("date", date.parse().unwrap());
+        state
+            .server_clock
+            .heard("kpmr.example.com", right, &headers);
+    };
+
+    // PostgreSQL's server has another date.
+    env.app.clock.set(right + hundred);
+    assert_eq!(kaeso_server::jobs::turn(state, cleanup).await, soon);
+    assert_eq!(quarters().await, 1);
+
+    // It agrees, as on the same server, but nobody else has said the time yet.
+    env.app.clock.set(right);
+    assert_eq!(kaeso_server::jobs::turn(state, cleanup).await, soon);
+
+    // It agrees, and KPMR says that both are wrong.
+    said(right - hundred);
+    assert_eq!(kaeso_server::jobs::turn(state, cleanup).await, soon);
+
+    said(right);
+    assert_eq!(
+        kaeso_server::jobs::turn(state, cleanup).await,
+        cleanup.every
+    );
+    assert_eq!(quarters().await, 1, "they are not that old");
+}

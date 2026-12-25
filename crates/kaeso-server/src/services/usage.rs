@@ -8,7 +8,7 @@ use futures::future::BoxFuture;
 use kaeso_core::catalogue::prices::{PriceOrigin, PriceSource};
 use kaeso_core::cost;
 use kaeso_core::id::OrgId;
-use kaeso_core::limits::{self, Limit, Since, Subject};
+use kaeso_core::limits::{self, Limit, Past, Since, Subject};
 use kaeso_core::notifications::Kind;
 use kaeso_kpp::Usage;
 use kaeso_mail::{Budget, BudgetAlert, LimitKind, LimitMeasure, LimitPeriod};
@@ -619,19 +619,23 @@ fn quarter_of(r: &UsageRow) -> OffsetDateTime {
         .unwrap_or_else(|| r.day.with_time(time::Time::MIDNIGHT).assume_utc())
 }
 
-/// Whether a row falls in a window that began at `since`.
-pub fn is_since(r: &UsageRow, since: Since) -> bool {
-    match since {
-        Since::Ever => true,
-        Since::Days(day) => r.day >= day,
-        Since::At(at) => quarter_of(r) >= whole(at, 900),
-    }
+/// Whether a row falls in the usage a counter is built from.
+pub fn is_in(r: &UsageRow, past: Past) -> bool {
+    past.until.is_none_or(|until| quarter_of(r) < until)
+        && match past.since {
+            Since::Ever => true,
+            Since::Days(day) => r.day >= day,
+            Since::At(at) => quarter_of(r) >= whole(at, 900),
+        }
 }
 
-/// The UTC hour a row fell in, in a rolling window whose first hour `from` is.
-pub fn hour_since(r: &UsageRow, from: OffsetDateTime) -> Option<OffsetDateTime> {
+/// The UTC hour a row fell in, in a rolling window from its first hour on.
+pub fn hour_in(
+    r: &UsageRow,
+    (from, until): (OffsetDateTime, Option<OffsetDateTime>),
+) -> Option<OffsetDateTime> {
     let hour = whole(quarter_of(r), 3600);
-    (hour >= whole(from, 3600)).then_some(hour)
+    (hour >= whole(from, 3600) && until.is_none_or(|until| hour < until)).then_some(hour)
 }
 
 pub fn used_of(r: &UsageRow) -> store::Used {

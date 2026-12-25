@@ -160,6 +160,8 @@ Every code from an authenticator app is refused, single sign-on fails, or the ti
 1. Run `timedatectl` on the server and look for `System clock synchronized: yes`.
 2. If it says `no`, run `sudo timedatectl set-ntp true`. If the clock stays wrong, allow outgoing UDP on port 123 or name a time server of your network.
 
+While the clock is more than a day off, Kaeso deletes nothing whose time seems to be up, such as an organization's data after its grace period, and the log says so.
+
 Containers use the server's clock, so nothing needs a restart. An install that reaches neither KPMR nor the releases can't notice a wrong clock.
 
 ## The updater is gone

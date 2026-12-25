@@ -1,4 +1,5 @@
 pub mod cleanup;
+mod clock_check;
 pub mod key_expiry;
 pub mod kpmr;
 pub mod mcp_sync;
@@ -81,6 +82,9 @@ impl Ran {
         }
     }
 }
+
+// How soon a job that deletes asks again whether the clock is right.
+const CLOCK_RETRY: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Copy)]
 pub struct Job {
@@ -305,6 +309,31 @@ pub async fn tick(state: &AppState, job: Job) -> Option<Duration> {
     None
 }
 
+/// One turn of a job's loop: a [`tick`], unless the job deletes for good and this server's clock
+/// may be wrong. Returns how long to wait for the next.
+pub async fn turn(state: &AppState, job: Job) -> Duration {
+    if let Some(doubt) = clock_check::doubt(state, job.name).await {
+        metrics::counter!(crate::metrics::JOB_RUNS, "job" => job.name, "outcome" => "skipped")
+            .increment(1);
+        match doubt {
+            clock_check::Doubt::Off(server, off) => tracing::warn!(
+                job = job.name,
+                compared_with = server,
+                days = off.whole_days(),
+                "this server's clock is more than a day off; the job deletes nothing until it is right"
+            ),
+            clock_check::Doubt::Unchecked => {
+                tracing::debug!(
+                    job = job.name,
+                    "the job waits until another server has said the time"
+                );
+            }
+        }
+        return CLOCK_RETRY;
+    }
+    tick(state, job).await.unwrap_or(job.every)
+}
+
 /// Returns the replica beat's task, which ends once this gateway has left the replica count.
 pub fn spawn_all(state: &AppState, shutdown: &CancellationToken) -> tokio::task::JoinHandle<()> {
     let beat = spawn_beat(state, shutdown);
@@ -320,7 +349,7 @@ pub fn spawn_all(state: &AppState, shutdown: &CancellationToken) -> tokio::task:
                 () = tokio::time::sleep(jitter) => {}
             }
             loop {
-                let wait = tick(&state, job).await.unwrap_or(job.every);
+                let wait = turn(&state, job).await;
                 tokio::select! {
                     () = shutdown.cancelled() => return,
                     () = tokio::time::sleep(wait) => {}
