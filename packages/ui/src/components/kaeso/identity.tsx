@@ -18,8 +18,8 @@ export const KAESO_IDENTITY_VARIANTS = {
     sm: { classes: "size-16 rounded-cell", description: "16px, inside table cells" },
     md: { classes: "size-20 rounded-avatar", description: "20px (default)" },
     lg: { classes: "size-28 rounded-org", description: "28px" },
-    xl: { classes: "size-40 rounded-popover", description: "40px: a list of providers" },
-    page: { classes: "size-40 rounded-popover", description: "40px, or as wide as the owner's clear space asks: a provider's own page or card" },
+    xl: { classes: "size-40 rounded-textarea", description: "40px: a list of providers" },
+    page: { classes: "size-40 rounded-textarea", description: "40px, or as wide as the owner's clear space asks: a provider's own page or card" },
   },
 } as const;
 export const KAESO_IDENTITY_DEFAULT_VARIANTS = { provider: "md" } as const;
@@ -144,7 +144,7 @@ export const ProviderBadge = forwardRef<
       className={cn(
         "inline-flex shrink-0 items-center justify-center shadow-ring",
         mark ? (mark.color ?? "text-fg") : "text-fg-secondary",
-        room ? cn("rounded-popover", room.ground) : cn("bg-raised", KAESO_IDENTITY_VARIANTS.provider[size].classes),
+        room ? cn("rounded-textarea", room.ground) : cn("bg-raised", KAESO_IDENTITY_VARIANTS.provider[size].classes),
       )}
       {...(room ? { style: room.tile } : {})}
     >

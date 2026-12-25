@@ -14,7 +14,7 @@ import {
 } from "react";
 import { defaultRangeExtractor, observeElementRect, useVirtualizer, type Range, type Virtualizer } from "@tanstack/react-virtual";
 import { cn } from "../../utils/cn.js";
-import { useRaised } from "../../utils/inset.js";
+import { useInDialog } from "../../utils/inset.js";
 import { figures } from "../../utils/figures.js";
 import { FADE, markEdges } from "../../hooks/scroll-edges.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
@@ -236,7 +236,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const checks = !multiple && !commands;
   const selected = useMemo(() => new Set(value == null ? [] : typeof value === "string" ? [value] : value), [value]);
   // In a dialog it stands on the dialog's own plate: a frame there would be a box in a box.
-  const flush = useRaised() && height === "inline";
+  const flush = useInDialog() && height === "inline";
   // Every line starts where a dialog's does, there and on a phone's sheet; only a frame keeps its own edge.
   const edge = flush ? "px-20" : height !== "inline" && "foot:px-20";
   // The column of the check only where there is one: without it the numbers would end before the edge for no reason.
@@ -541,7 +541,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         data-dialog-body=""
         onScroll={(e) => markEdges(e.currentTarget)}
         // Its fade begins under the group's name, which stays in sight.
-        style={{ ["--k-more-inset" as string]: "0px", ["--k-more-top" as string]: labelled ? `${HEADER}px` : "0px" }}
+        style={{ ["--k-more-top" as string]: labelled ? `${HEADER}px` : "0px", ["--k-more-start" as string]: labelled ? `${HEADER}px` : "0px" }}
         className={cn("min-h-0 overflow-y-auto overscroll-contain scroll-more scrollbar-quiet", height === "popover" ? "flex-initial" : "flex-1")}
       >
         {empty ? (

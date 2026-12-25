@@ -148,6 +148,8 @@ describe("List", () => {
       expect(place).toHaveClass("relative");
       expect(place).toContainElement(box("elena@example.com"));
       expect(screen.getAllByRole("gridcell")[0]!.firstElementChild).toBe(place);
+      // The box's own code takes the place of what stands for it until then; a press on the one that went would reach nobody.
+      await act(lazyModulesSettled);
       await userEvent.click(box("elena@example.com"));
       expect(onSelected).toHaveBeenCalledWith(new Set(["elena"]));
       expect(picture).toHaveClass("opacity-0");

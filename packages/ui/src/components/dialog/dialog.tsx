@@ -145,6 +145,8 @@ function DialogFrame({
   const { ref, under, scrolled, check } = useScrolledUnder<HTMLDivElement>();
   const slots = use(LayerSlots);
   const beside = use(StepCount);
+  // Over a foot a line says that there is more; without one, and without a bar on top, its rows fade as a list's do.
+  const fades = !footer && !footerStart && !toolbar;
   const [box, boxRef] = useBox(inline);
   const frameRef = useMemo(() => mergeRefs(boxRef, rootRef), [boxRef, rootRef]);
   useResizeMotion(box, check);
@@ -180,7 +182,7 @@ function DialogFrame({
               "flex shrink-0 flex-wrap items-start gap-x-12 px-20 pt-20 transition-control",
               beside ? "pb-8" : "pb-16",
               !inline && "foot:phone-layer-grip",
-              scrolled && !toolbar && "hairline-b-strong",
+              scrolled && !toolbar && !fades && "hairline-b-strong",
             )}
           >
             {headerStart && (
@@ -219,11 +221,15 @@ function DialogFrame({
             <div
               ref={ref}
               data-dialog-body=""
-              className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 scrollbar-quiet", footer || footerStart ? "pb-4" : "pb-20")}
+              className={cn(
+                "min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 scrollbar-quiet",
+                footer || footerStart ? "pb-4" : "pb-20",
+                fades && "scroll-more",
+              )}
               style={{ ["--k-plate-end" as string]: footer || footerStart ? "4px" : "20px" }}
             >
               <GutterContent>
-                <RaisedContent>{children}</RaisedContent>
+                <RaisedContent dialog>{children}</RaisedContent>
               </GutterContent>
             </div>
           )}

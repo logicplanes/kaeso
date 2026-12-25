@@ -389,7 +389,7 @@ const RailSwitcher = forwardRef<HTMLButtonElement, AppSidebarRailSwitcherProps>(
               <Icon
                 icon={icons.unfold}
                 size="xs"
-                className="absolute -right-6 -bottom-6 rounded-item bg-tooltip text-fg opacity-0 shadow-xs transition-control group-hover/place:opacity-100 group-focus-visible/place:opacity-100 group-open/place:opacity-100"
+                className="absolute -right-6 -bottom-6 rounded-well bg-tooltip text-fg opacity-0 shadow-xs transition-control group-hover/place:opacity-100 group-focus-visible/place:opacity-100 group-open/place:opacity-100"
               />
             )}
           </span>

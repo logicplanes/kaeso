@@ -158,7 +158,7 @@ describe("Dialog", () => {
     await frames();
     expect(screen.getByRole("button", { name })).toHaveFocus();
   });
-  it("without a field or a footer, opens on its first control, and on Close when it has none", async () => {
+  it("without a field or a footer, opens on its first control, and on the dialog itself when it has none", async () => {
     const { unmount } = render(
       <Dialog defaultOpen title="Key created">
         <p>The key is shown once.</p>
@@ -174,8 +174,7 @@ describe("Dialog", () => {
       </Dialog>,
     );
     await frames();
-    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
-    expect(screen.getByRole("dialog")).not.toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toHaveFocus();
   });
   it("prefers the control marked data-autofocus over the first field", async () => {
     render(

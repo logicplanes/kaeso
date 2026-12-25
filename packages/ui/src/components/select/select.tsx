@@ -11,6 +11,7 @@ import { MENU_ICON, MENU_ITEM, MENU_LABEL, MENU_POPUP, MENU_SEPARATOR } from "..
 import { PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
 import { scrollEdges } from "../../hooks/scroll-edges.js";
 import { listStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
+import { useInDialog } from "../../utils/inset.js";
 import { useUiText } from "../../i18n/context.js";
 import { OptionCheckbox } from "./option-checkbox.js";
 import { INPUT_ICON_SIZE, LEADING } from "../input/sizes.js";
@@ -126,6 +127,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   } = props;
   warnStylingClassName("Select", className);
   const t = useUiText();
+  const inDialog = useInDialog();
   const placeholder = placeholderProp ?? t("select.placeholder", "Not set");
   const field = useField();
   const fc = useFieldControl(props);
@@ -231,7 +233,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
               data-phone-layer=""
               data-select-popup=""
               className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "foot:phone-sheet-popup foot:phone-plate foot:px-10 foot:pt-0")}
-              style={listStyle(triggerWidth)}
+              style={listStyle(triggerWidth, inDialog)}
             >
               {phone && <PhoneLayerHead>{layerTitle}</PhoneLayerHead>}
               <BaseSelect.List

@@ -87,4 +87,24 @@ describe("a layer its owner removes while it is open", () => {
     await remove();
     expect(copy()).toBeNull();
   });
+
+  it("leaves the choice to the radios that are still there: its own are in no group with them", async () => {
+    render(
+      <>
+        <input type="radio" name="scope" aria-label="On the page" defaultChecked />
+        <Owner />
+      </>,
+    );
+    screen
+      .getByRole("dialog", { hidden: true })
+      .querySelector("[data-dialog-body]")!
+      .insertAdjacentHTML(
+        "beforeend",
+        '<form id="f"></form><label for="r">One</label><input id="r" type="radio" name="scope" form="f"><p aria-live="polite">Saved</p>',
+      );
+    await remove();
+    expect(copy()).not.toBeNull();
+    expect(copy()!.querySelectorAll("[name], [form], [for], [aria-live]")).toHaveLength(0);
+    expect(screen.getByLabelText("On the page")).toBeChecked();
+  });
 });

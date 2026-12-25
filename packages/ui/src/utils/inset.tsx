@@ -23,8 +23,19 @@ export function useInset(): boolean {
 
 const RaisedContext = createContext(false);
 
-export function RaisedContent({ children }: { children: ReactNode }) {
-  return <RaisedContext.Provider value>{children}</RaisedContext.Provider>;
+const DialogContext = createContext(false);
+
+/** `dialog`: it is what a dialog holds, not a card on the page. */
+export function RaisedContent({ children, dialog = false }: { children: ReactNode; dialog?: boolean | undefined }) {
+  return (
+    <RaisedContext.Provider value>
+      <DialogContext.Provider value={dialog}>{children}</DialogContext.Provider>
+    </RaisedContext.Provider>
+  );
+}
+
+export function useInDialog(): boolean {
+  return useContext(DialogContext);
 }
 
 export function useRaised(): boolean {

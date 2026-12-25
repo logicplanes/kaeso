@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { scrollEdges } from "./scroll-edges.js";
+import { listStyle } from "./use-layout-width.js";
 import { CommandList } from "../components/command-list/command-list.js";
 import { Dialog } from "../components/dialog/dialog.js";
 
@@ -50,6 +51,45 @@ describe("scrollEdges", () => {
     );
     await act(async () => {});
     expect(edge(list, "end")).toBe("44px");
+  });
+});
+
+describe("where the fades lie", () => {
+  it("covers the list's own padding, and begins under the head of a phone's sheet", () => {
+    render(
+      <ul ref={scrollEdges} aria-label="Keys" style={{ paddingTop: 6, paddingBottom: 20 }}>
+        <li data-layer-handle="">Sort</li>
+      </ul>,
+    );
+    const list = screen.getByRole("list", { name: "Keys" });
+    expect(["top", "start", "end"].map((name) => list.style.getPropertyValue(`--k-more-${name}`))).toEqual(["0px", "-6px", "-20px"]);
+  });
+  it("says it in a dialog without buttons with the fade, and with a line over the buttons of one that has them", () => {
+    const { rerender } = render(
+      <Dialog inline title="Keyboard shortcuts">
+        rows
+      </Dialog>,
+    );
+    const body = () => document.querySelector<HTMLElement>("[data-dialog-body]")!;
+    expect(body()).toHaveClass("scroll-more");
+    sized(body(), 500, 200);
+    fireEvent.scroll(body());
+    expect(edge(body(), "end")).toBe("44px");
+    rerender(
+      <Dialog inline title="Rename key" footer={<button type="button">Save</button>}>
+        rows
+      </Dialog>,
+    );
+    expect(body()).not.toHaveClass("scroll-more");
+  });
+});
+
+describe("a list under a field", () => {
+  it("shows ten rows and a half on a page, and six and a half in a dialog", () => {
+    expect([listStyle(200, false).maxHeight, listStyle(200, true).maxHeight]).toEqual([
+      "min(var(--available-height), 372px)",
+      "min(var(--available-height), 236px)",
+    ]);
   });
 });
 

@@ -11,6 +11,7 @@ import { Select } from "../select/select.js";
 import { Slider } from "../slider/slider.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
+import { usePhoneSheets } from "../../theme/theme-provider.js";
 
 export const KAESO_PARAMETER_PANEL_VARIANTS = {
   layout: {
@@ -384,6 +385,8 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
         <Button
           size="sm"
           variant="ghost"
+          // Its words end where the fields do.
+          className="-mr-10"
           disabled={disabled || !changed}
           onClick={() => onValueChange(value.instructions !== undefined ? { instructions: value.instructions } : {})}
         >
@@ -400,6 +403,7 @@ export const ParameterPanel = forwardRef<HTMLDivElement, ParameterPanelProps>(fu
   ref,
 ) {
   const t = useUiText();
+  const sheets = usePhoneSheets();
   if (!trigger) return <PanelBody ref={ref} {...panel} />;
   const title = titleProp ?? t("parameterPopover.parameters", "Parameters");
   return (
@@ -410,15 +414,13 @@ export const ParameterPanel = forwardRef<HTMLDivElement, ParameterPanelProps>(fu
       {...(onOpenChange ? { onOpenChange } : {})}
     >
       <Popover.Trigger>{trigger}</Popover.Trigger>
-      <Popover.Content ref={ref} aria-label={title} side={side} align={align} className="w-320 max-w-(--available-width)">
-        <div className="relative">
-          <p className="mb-16 flex min-h-32 items-center pr-40 text-body font-semibold text-fg">{title}</p>
-          <PanelBody {...panel} layout="popover" />
-          <div className="absolute top-0 right-0">
-            <Popover.Close>
-              <Button variant="ghost" icon={icons.close} aria-label={t("parameterPopover.close", "Close parameters")} size="sm" />
-            </Popover.Close>
-          </div>
+      <Popover.Content ref={ref} title={title} side={side} align={align} className="relative w-320 max-w-(--available-width)">
+        <PanelBody {...panel} layout="popover" />
+        {/* A phone's sheet has its own title and way out. */}
+        <div className={cn("absolute top-12 right-8", sheets && "foot:hidden")}>
+          <Popover.Close>
+            <Button variant="quiet" icon={icons.close} aria-label={t("parameterPopover.close", "Close parameters")} size="sm" />
+          </Popover.Close>
         </div>
       </Popover.Content>
     </Popover>

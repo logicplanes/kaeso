@@ -1,3 +1,4 @@
+import { scrollEdges } from "../../hooks/scroll-edges.js";
 import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
 import { forwardRef, useMemo, useRef, type ReactNode } from "react";
@@ -30,7 +31,7 @@ type Side = "top" | "bottom" | "left" | "right";
 type Align = "start" | "center" | "end";
 
 export const POPOVER_POPUP =
-  "z-50 rounded-popover layer-tone bg-raised text-body text-fg shadow-raised outline-none popup-motion away max-h-(--available-height) max-w-(--available-width) overflow-auto overscroll-contain scrollbar-quiet";
+  "z-50 rounded-popover layer-tone bg-raised text-body text-fg shadow-raised outline-none popup-motion away max-h-(--available-height) max-w-(--available-width) overflow-auto overscroll-contain scroll-more scrollbar-quiet";
 
 export interface PopoverContentProps {
   children: ReactNode;
@@ -51,7 +52,7 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
   const layer = usePopupLayer<HTMLDivElement>();
   const t = useUiText();
   const popup = useRef<HTMLDivElement | null>(null);
-  const refs = useMemo(() => mergeRefs(popup, layer.ref, ref), [layer.ref, ref]);
+  const refs = useMemo(() => mergeRefs(popup, layer.ref, ref, scrollEdges), [layer.ref, ref]);
   if (!title && !ariaLabel) devWarn("Popover.Content: pass a title or an aria-label, so the popover's dialog has a name.");
   return (
     <BasePopover.Portal container={usePortalContainer()}>

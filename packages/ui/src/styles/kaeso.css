@@ -885,7 +885,6 @@
 @utility popup-motion {
   --k-away: translateY(-4px) scale(0.98);
   transform-origin: var(--transform-origin, center);
-  transition-property: opacity, transform;
   transition-duration: var(--k-duration-press), var(--k-duration-overlay);
   transition-timing-function: var(--k-ease-overlay);
   &[data-side="top"] {
@@ -895,37 +894,23 @@
 /* Dialogs settle upwards onto their line. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
 @utility dialog-motion {
   --k-away: translateY(6px) scale(0.985);
-  transition-property: opacity, transform;
-  transition-duration: var(--k-duration-fast), var(--k-duration-dialog);
+  transition-duration: var(--k-duration-fast), var(--k-duration-dialog), var(--k-duration-dialog);
   transition-timing-function: var(--k-ease-overlay);
-  /* Under another dialog it steps back, and the dim that lies over the page lies over it too. */
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-color: var(--k-overlay);
-    opacity: 0;
-    transition: opacity var(--k-duration-dialog) var(--k-ease-standard);
-    pointer-events: none;
-  }
-  &[data-nested] {
+  transform: var(--k-behind, none);
+  &[data-nested],
+  [data-base-ui-portal]:has(> [data-backdrop][data-open]) ~ [data-base-ui-portal] & {
     margin-top: 56px;
-  }
-  &[data-nested-dialog-open] {
-    transform: translateY(-8px) scale(0.96);
-    &::after {
-      opacity: 1;
-    }
   }
 }
 @utility backdrop-motion {
-  transition-property: opacity;
   transition-duration: var(--k-duration-fast);
   transition-timing-function: var(--k-ease-standard);
 }
 /* How a layer comes and goes. Each kind says where it is while it isn't there (`--k-away`, and `--k-gone` for one that stays
-   opaque); one that mounts already open starts from there as well, and one a key opened or closed is there at once. */
+   opaque); one that mounts already open starts from there as well, and one a key opened or closed is there at once, but for a
+   tooltip, which a pointer asks for without a press. */
 @utility away {
+  transition-property: opacity, transform, filter;
   &[data-starting-style],
   &[data-ending-style] {
     opacity: var(--k-gone, 0);
@@ -942,14 +927,44 @@
   }
   &[data-instant],
   &[data-swiping],
-  :root:not([data-k-pointer]) & {
+  :root:not([data-k-pointer]) &:not(.bg-tooltip) {
     transition-duration: 0ms !important;
+  }
+}
+/* A layer over a layer, whoever opened it: the first one's dim lies over the page, the others add none, and each that has one
+   over it goes back a step and darkens by as much itself. */
+[data-base-ui-portal] {
+  --k-under: none;
+  --k-behind: none;
+  /* As much as the dim of the page, `overlay`. */
+  --k-dim: brightness(0.88);
+  @variant night {
+    --k-dim: brightness(0.5);
+  }
+}
+[data-phone-layer],
+[data-nav-sheet] {
+  filter: var(--k-under);
+}
+[data-nested-dialog-open],
+[data-base-ui-portal]:has(> [data-backdrop][data-open]):has(~ [data-base-ui-portal] > [data-backdrop][data-open]) {
+  --k-under: var(--k-dim);
+  --k-behind: translateY(-8px) scale(0.96);
+}
+[data-base-ui-portal]:has(> [data-backdrop][data-open]) ~ [data-base-ui-portal] > [data-backdrop] {
+  opacity: 0;
+}
+@media (pointer: coarse) and (max-width: 639px) {
+  [data-base-ui-portal]:has(> [data-base-ui-portal] > [class~="foot:phone-sheet"][data-open]) {
+    --k-under: var(--k-dim);
+  }
+  [data-base-ui-portal] > [data-base-ui-portal] > [class~="foot:phone-sheet"]::before {
+    content: none;
   }
 }
 @utility sheet-motion {
   --k-away: translateX(16px);
   --k-leave: var(--k-duration-close-sheet);
-  transition-property: opacity, transform;
   transition-duration: var(--k-duration-sheet);
   transition-timing-function: var(--k-ease-drawer);
   &[data-side="left"] {
@@ -1538,7 +1553,7 @@
   width: 100% !important;
   min-width: 0 !important;
   max-width: none !important;
-  max-height: min(76dvh, calc(100dvh - var(--k-keyboard, 0px) - 64px)) !important;
+  max-height: calc(100dvh - var(--k-keyboard, 0px) - 64px) !important;
   box-shadow: var(--k-shadow-dialog);
   /* A menu closed by a press or a key goes at once beside its button; across a whole screen it would only vanish. */
   &[data-instant]:not([data-swiping]) {
@@ -2278,6 +2293,9 @@
     .k-cal td.k-day > button:where(:hover) {
       background: var(--k-item-hover);
     }
+    .k-cal td.k-range-middle > button:where(:hover) {
+      background: var(--k-fill-3);
+    }
   }
   :root:not([data-k-pointer]) .k-cal td.k-day > button:focus-visible {
     outline-color: var(--k-focus);
@@ -2295,18 +2313,26 @@
     background: transparent;
   }
   .k-cal td.k-range-middle {
-    background: var(--k-fill-1);
+    background: var(--k-fill-2);
   }
-  @media (hover: hover) and (pointer: fine) {
-    .k-cal td.k-range-middle > button:where(:hover) {
-      background: var(--k-fill-3);
-    }
+  .k-cal td.k-range-start {
+    background: linear-gradient(90deg, transparent 50%, var(--k-fill-2) 50%);
   }
-  .k-cal td.k-range-start:not(.k-range-end) {
-    background: linear-gradient(90deg, transparent 50%, var(--k-fill-1) 50%);
+  .k-cal td.k-range-end {
+    background: linear-gradient(90deg, var(--k-fill-2) 50%, transparent 50%);
   }
-  .k-cal td.k-range-end:not(.k-range-start) {
-    background: linear-gradient(90deg, var(--k-fill-1) 50%, transparent 50%);
+  /* Where a week or a month cuts the choice, it ends in a row's corners; where the choice itself ends, in the day's round. */
+  .k-cal td:is(:first-child, .invisible + td) {
+    border-start-start-radius: 8px;
+    border-end-start-radius: 8px;
+  }
+  .k-cal td:is(:last-child, :has(+ .invisible)) {
+    border-start-end-radius: 8px;
+    border-end-end-radius: 8px;
+  }
+  .k-cal td.k-range-start:is(.k-range-end, :last-child, :has(+ .invisible)),
+  .k-cal td.k-range-end:is(:first-child, .invisible + td) {
+    background: none;
   }
   .k-cal td.k-selected > button,
   .k-cal td.k-range-start > button,
@@ -2424,13 +2450,13 @@
     }
   }
   &::before {
-    top: calc(var(--k-more-top, 0px) - var(--k-more-inset, 6px));
+    top: var(--k-more-start, 0px);
     height: var(--scroll-area-overflow-y-start, 0px);
     margin-bottom: calc(-1 * var(--scroll-area-overflow-y-start, 0px));
     background: linear-gradient(var(--k-bg-raised), transparent);
   }
   &::after {
-    bottom: calc(-1 * var(--k-more-inset, 6px));
+    bottom: var(--k-more-end, 0px);
     height: var(--scroll-area-overflow-y-end, 0px);
     margin-top: calc(-1 * var(--scroll-area-overflow-y-end, 0px));
     background: linear-gradient(transparent, var(--k-bg-raised));
@@ -2485,7 +2511,7 @@
     --k-raised-hover: #242424;
     --k-item-hover: #282828;
     --k-fill-1: #212121;
-    --k-fill-2: #282828;
+    --k-fill-2: #2c2c2c;
     --k-fill-3: #363636;
     --k-line: #303030;
     --k-line-strong: #454545;
@@ -2521,12 +2547,6 @@
 }
 @utility sheet-limits-y {
   max-height: calc(100dvh - 64px);
-}
-@utility dim-quick {
-  transition: opacity 80ms linear;
-  @starting-style {
-    opacity: 0;
-  }
 }
 @utility pt-palette {
   padding-top: 20vh;
