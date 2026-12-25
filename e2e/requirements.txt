@@ -394,9 +394,9 @@ docstring-parser==0.18.0 \
     --hash=sha256:292510982205c12b1248696f44959db3cdd1740237a968ea1e2e7a900eeb2015 \
     --hash=sha256:b3fcbed555c47d8479be0796ef7e19c2670d428d72e96da63f3a40122860374b
     # via anthropic
-elevenlabs==2.84.0 \
-    --hash=sha256:9d23baf38fba5a13da333ff67a1af501f9c789ae1d5673c120d30c76a95596a7 \
-    --hash=sha256:d2e49f3ff1ba83c78716e52ad49c3f2ec25f2750a1b214cacc46b9b978b66cbd
+elevenlabs==2.85.0 \
+    --hash=sha256:210726b5c8065fb83d09df820fe6c4361e14db5bfad08c15ff998f8b311f045e \
+    --hash=sha256:738035ba4f59a48fd2eba598ebb0cf2d6affd580d3163f7635e12212e2702b40
     # via -r e2e/requirements.in
 google-auth==2.63.7 \
     --hash=sha256:98b2b03bdd951e643512e34d3da528c1a7af85d4d2fead61512c3f5a89a3b944 \
