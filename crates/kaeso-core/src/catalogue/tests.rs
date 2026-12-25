@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use super::capability::{effort_levels, model_info, prepare};
 use super::resolve::{
-    Access, AccessLevel, Alias, Catalogue, ResolveError, Resolved, Via, spelling,
+    Access, AccessLevel, Alias, Catalogue, ResolveError, Resolved, UnreadableAlias, Via, spelling,
 };
 use super::route::Step;
 use super::*;
@@ -696,6 +696,46 @@ fn names_resolve_alias_then_prefixed_then_native() {
     assert!(super::resolve::validate_alias_name("fast chat").is_err());
     assert!(super::resolve::validate_alias_name("gpt-4o\u{200B}").is_err());
     assert!(super::resolve::validate_alias_name("chat\u{202E}tset").is_err());
+}
+
+#[test]
+fn an_alias_this_release_cant_read_keeps_its_name_from_the_model_it_hides() {
+    let gpt = entry("openai", "gpt-4o");
+    let claude = entry("anthropic", "claude-sonnet-4-5");
+    let unreadable = |name: &str| UnreadableAlias {
+        id: Uuid::nil(),
+        name: name.into(),
+        models: BTreeSet::from([CatalogueModelId::from_uuid(claude.id)]),
+    };
+    let catalogue = Catalogue::new(
+        vec![gpt.clone(), claude.clone()],
+        vec![alias("chat-default", claude.id), alias("fast", claude.id)],
+    )
+    .with_unreadable(vec![
+        unreadable("gpt-4o"),
+        unreadable("Private_Chat"),
+        unreadable("FAST"),
+    ]);
+    let r = |n: &str| target(&catalogue, n);
+    for (name, means) in [
+        ("gpt-4o", "gpt-4o"),
+        ("GPT 4o", "gpt-4o"),
+        ("private chat", "Private_Chat"),
+    ] {
+        let e = r(name).unwrap_err();
+        assert_eq!(e, unreadable(means).refused(), "{name}");
+        assert!(e.to_string().contains("update Kaeso"), "{e}");
+    }
+    assert_eq!(r("openai/gpt-4o"), Ok((gpt.id, Some(Via::Prefixed))));
+    assert_eq!(r("fast"), Ok((claude.id, None)), "its exact name");
+    assert_eq!(
+        r("Fast "),
+        Err(ResolveError::SpelledLikeSeveral {
+            name: "Fast ".into(),
+            aliases: vec!["fast".into(), "FAST".into()],
+        })
+    );
+    assert_eq!(r("Chat Default"), Ok((claude.id, None)));
 }
 
 #[test]

@@ -665,6 +665,13 @@ pub async fn step(state: &AppState) -> Result<Ran, JobError> {
     let candidates = store::candidates(&state.pg, &ids).await?;
     let mut started = 0;
     for run in live {
+        let scorers: Vec<Scorer> = match serde_json::from_value(run.scorers.clone()) {
+            Ok(scorers) => scorers,
+            Err(e) => {
+                tracing::warn!(error = %e, eval = %run.id, "a run has scorers this release doesn't know; a newer gateway goes on with it");
+                continue;
+            }
+        };
         let claimed = store::claim(
             &state.pg,
             run.id,
@@ -685,7 +692,7 @@ pub async fn step(state: &AppState) -> Result<Ran, JobError> {
                 .filter(|c| c.run_id == run.id)
                 .cloned()
                 .collect(),
-            scorers: serde_json::from_value(run.scorers.clone()).unwrap_or_default(),
+            scorers,
             run,
         });
         for r in claimed {

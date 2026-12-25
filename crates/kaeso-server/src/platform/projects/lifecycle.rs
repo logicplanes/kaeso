@@ -422,7 +422,10 @@ async fn plan_of(state: &AppState, ctx: &Ctx, id: &str) -> ApiResult<MovePlan> {
         .parse()
         .map_err(|_| ApiError::not_found("catalogue model"))?;
     let project = ctx.project()?.project.id;
-    service::plan(service::find(state, project, id.uuid()).await?)
+    let plan = service::plan(service::find(state, project, id.uuid()).await?)?;
+    let aliases = kaeso_store::pg::catalogue::list_aliases(&state.pg, project).await?;
+    service::check_readable(&aliases, id.uuid())?;
+    Ok(plan)
 }
 
 #[utoipa::path(
