@@ -180,7 +180,7 @@ function Servers({
                 />
               </span>
               {s.calls_7d != null && (
-                <Text variant="small" tone="secondary" tabular className="shrink-0 text-nowrap">
+                <Text variant="small" tone="secondary" tabular className="shrink-0 text-nowrap sm:max-md:hidden">
                   {t("project.tools.calls7dCount", "{count, plural, one {# call} other {# calls}} in 7 days", { count: s.calls_7d })}
                 </Text>
               )}

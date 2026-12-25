@@ -28,7 +28,8 @@ export function LimitUseCell({ limit, figure, wide }: { limit: Limit; figure: Li
   );
   const meter = (
     <Meter
-      className={phone ? "w-full" : wide ? "w-64 xl:w-200" : "w-64 xl:w-120"}
+      // Beside the rail of a small window the figure says enough, and the row keeps its name.
+      className={phone ? "w-full" : wide ? "w-64 max-md:hidden xl:w-200" : "w-64 max-md:hidden xl:w-120"}
       value={value}
       thresholds={alertMarks(limit)}
       aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}
