@@ -19,7 +19,7 @@ function fieldClear() {
 const PATH = `/orgs/${ORG}/providers`;
 const CREDENTIALS = "orgs/:org/credentials";
 
-const production = credential({ projects: [{ id: PROJECT, name: "Checkout assistant", weight: 1 }] });
+const production = credential({ projects: [{ id: PROJECT, name: "Checkout assistant", priority: 1, weight: 1 }] });
 const staging = credential({ id: "cred_staging", name: "Staging", is_default: false, created_at: "2026-10-01T12:00:00Z" });
 
 function keys(list: CredentialView[]) {
@@ -58,9 +58,9 @@ describe("organization providers", () => {
     keys([
       credential({
         projects: [
-          { id: PROJECT, name: "Checkout assistant", weight: 1 },
-          { id: OTHER_PROJECT, name: "Support triage", weight: 1 },
-          { id: "proj_three", name: "Billing bot", weight: 1 },
+          { id: PROJECT, name: "Checkout assistant", priority: 1, weight: 1 },
+          { id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 },
+          { id: "proj_three", name: "Billing bot", priority: 1, weight: 1 },
         ],
       }),
       credential({
@@ -674,7 +674,7 @@ describe("organization providers", () => {
 
   it("lists the projects to assign once they have loaded", async () => {
     signedIn();
-    keys([production, { ...staging, projects: [{ id: "proj_gone", name: "Gone project", weight: 1 }] }]);
+    keys([production, { ...staging, projects: [{ id: "proj_gone", name: "Gone project", priority: 1, weight: 1 }] }]);
     const waiting: (() => void)[] = [];
     on("GET", "orgs/:org/projects", () => new Promise((resolve) => waiting.push(() => resolve(page([project()])))));
     const { user } = await renderApp(PATH);
@@ -688,11 +688,11 @@ describe("organization providers", () => {
 
   it("assigns a key to projects and says which ones use another key now", async () => {
     signedIn();
-    const assigned = { ...staging, projects: [{ id: "proj_gone", name: "Gone project", weight: 1 }] };
+    const assigned = { ...staging, projects: [{ id: "proj_gone", name: "Gone project", priority: 1, weight: 1 }] };
     keys([production, assigned]);
     on("PUT", "orgs/:org/credentials/:credential/projects", ({ body }: { body: { projects: string[] } }) => ({
       ...staging,
-      projects: body.projects.map((id) => ({ id, name: id, weight: 1 })),
+      projects: body.projects.map((id) => ({ id, name: id, priority: 1, weight: 1 })),
     }));
     const { user } = await renderApp(PATH);
     const menu = await openMenu(user, "Staging");
@@ -703,24 +703,64 @@ describe("organization providers", () => {
     expect(within(dialog).getByText("Also uses OpenAI production")).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: /Gone project/ })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: /Support triage/ })).not.toBeChecked();
-    expect(within(dialog).queryByRole("textbox", { name: /^Weight in/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("textbox", { name: /^(Priority|Weight) in/ })).not.toBeInTheDocument();
     await user.click(checkout);
-    expect(within(dialog).getByText("Each caller draws one key of a project by weight; a key that is refused or rate limited gives way.")).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Keys with priority 1 are used first/)).toBeInTheDocument();
+    const priority = within(dialog).getByRole("textbox", { name: "Priority in Checkout assistant" });
+    expect(priority).toHaveValue("1");
+    await user.clear(priority);
+    await user.type(priority, "101");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Assign" }), "Give each priority and weight from 1 to 100");
+    await user.clear(priority);
+    await user.type(priority, "2");
     const weight = within(dialog).getByRole("textbox", { name: "Weight in Checkout assistant" });
     expect(weight).toHaveValue("1");
     await user.clear(weight);
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Assign" }), "Give each weight from 1 to 100");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Assign" }), "Give each priority and weight from 1 to 100");
     await user.type(weight, "3x0");
     await user.click(within(dialog).getByRole("button", { name: "Assign" }));
     expect(await notifications().findByText("OpenAI · Staging assigned to 2 projects")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/credentials/:credential/projects").map((r) => r.body)).toEqual([
-      { projects: ["proj_gone", PROJECT], weights: { [PROJECT]: 30 } },
+      { projects: ["proj_gone", PROJECT], priorities: { [PROJECT]: 2 }, weights: { [PROJECT]: 30 } },
     ]);
+  });
+
+  it("keeps a key's priority and weight in a project when it is saved unchanged", async () => {
+    signedIn();
+    keys([production, { ...staging, projects: [{ id: PROJECT, name: "Checkout assistant", priority: 3, weight: 20 }] }]);
+    on("PUT", "orgs/:org/credentials/:credential/projects", staging);
+    const { user } = await renderApp(PATH);
+    await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
+    const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
+    expect(within(dialog).getByRole("textbox", { name: "Priority in Checkout assistant" })).toHaveValue("3");
+    expect(within(dialog).getByRole("textbox", { name: "Weight in Checkout assistant" })).toHaveValue("20");
+    await user.click(within(dialog).getByRole("button", { name: "Assign" }));
+    await waitFor(() =>
+      expect(requests("PUT", "orgs/:org/credentials/:credential/projects").map((r) => r.body)).toEqual([
+        { projects: [PROJECT], priorities: { [PROJECT]: 3 }, weights: { [PROJECT]: 20 } },
+      ]),
+    );
+  });
+
+  it("asks before a changed priority is lost", async () => {
+    signedIn();
+    keys([production, { ...staging, projects: [{ id: PROJECT, name: "Checkout assistant", priority: 1, weight: 1 }] }]);
+    const { user } = await renderApp(PATH);
+    await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
+    const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
+    const priority = within(dialog).getByRole("textbox", { name: "Priority in Checkout assistant" });
+    await user.clear(priority);
+    await user.type(priority, "2");
+    await user.keyboard("{Escape}");
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name: "Go back" }));
+    expect(
+      within(await screen.findByRole("dialog", { name: "Assign to projects" })).getByRole("textbox", { name: "Priority in Checkout assistant" }),
+    ).toHaveValue("2");
   });
 
   it("says when no project is assigned to a key any more", async () => {
     signedIn();
-    keys([production, { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", weight: 1 }] }]);
+    keys([production, { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 }] }]);
     on("PUT", "orgs/:org/credentials/:credential/projects", { ...staging, projects: [] });
     const { user } = await renderApp(PATH);
     const menu = await openMenu(user, "Staging");
@@ -729,7 +769,7 @@ describe("organization providers", () => {
     await user.click(await within(dialog).findByRole("checkbox", { name: /Support triage/ }));
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(await notifications().findByText("No project is assigned to OpenAI · Staging")).toBeInTheDocument();
-    expect(requests("PUT", "orgs/:org/credentials/:credential/projects").map((r) => r.body)).toEqual([{ projects: [], weights: {} }]);
+    expect(requests("PUT", "orgs/:org/credentials/:credential/projects").map((r) => r.body)).toEqual([{ projects: [], priorities: {}, weights: {} }]);
   });
 
   it("closes the rename and assign dialogs without saving", async () => {
@@ -764,7 +804,7 @@ describe("organization providers", () => {
         name: "Used",
         is_default: false,
         created_at: "2026-09-01T12:00:00Z",
-        projects: [{ id: OTHER_PROJECT, name: "Support triage", weight: 1 }],
+        projects: [{ id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 }],
       }),
     ]);
     on("DELETE", "orgs/:org/credentials/:credential", noContent());
@@ -808,7 +848,12 @@ describe("organization providers", () => {
   describe("with many keys", () => {
     const many = [
       ...["openai", "anthropic", "groq", "mistral", "deepseek", "openrouter", "togetherai", "xai"].map((provider, i) =>
-        credential({ id: `cred_${provider}`, provider, name: "Demo", projects: i === 0 ? [{ id: OTHER_PROJECT, name: "Support triage", weight: 1 }] : [] }),
+        credential({
+          id: `cred_${provider}`,
+          provider,
+          name: "Demo",
+          projects: i === 0 ? [{ id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 }] : [],
+        }),
       ),
       staging,
     ];
@@ -967,7 +1012,7 @@ describe("organization providers", () => {
         toJSON: () => ({}),
       });
       signedIn();
-      keys([production, { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", weight: 1 }] }]);
+      keys([production, { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 }] }]);
       const { user } = await renderApp(PATH);
       await row("Staging");
       const headers = within(await table())
@@ -998,7 +1043,7 @@ describe("organization providers", () => {
 
     it("shows a tooltip only for keys with assigned projects", async () => {
       signedIn();
-      keys([credential({ projects: [] }), { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", weight: 1 }] }]);
+      keys([credential({ projects: [] }), { ...staging, projects: [{ id: OTHER_PROJECT, name: "Support triage", priority: 1, weight: 1 }] }]);
       const { user } = await renderApp(PATH);
       await row("Staging");
       act(() => showTooltipsAtOnce(true));

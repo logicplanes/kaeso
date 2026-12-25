@@ -105,7 +105,7 @@ A ChatGPT account serves requests under OpenAI's rules for plan usage:
 - Kaeso leaves out the fields a plan refuses: `temperature`, `top_p`, the output and tool call limits, `metadata`, `truncation`, user ids and the other [preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
 - Kaeso still keeps a reply to the app's output limit: it ends the reply itself once the estimated output reaches the limit, as the model would at `max_tokens`, and stops the plan's work on it.
 - Images, speech, transcriptions, embeddings and token counts need an API key; Kaeso refuses them for the account before anything is sent, and the error says so.
-- When the plan's usage limit is reached, apps get a `429` that links to [ChatGPT's usage settings](https://chatgpt.com/settings/usage).
+- When the plan's usage limit is reached, requests move to the project's next key. Without another key, apps get a `429` that links to [ChatGPT's usage settings](https://chatgpt.com/settings/usage).
 - **Check availability** offers only the models the account lists for its plan.
 
 ### Sign in with a Grok account
@@ -128,13 +128,14 @@ Each provider has one default key, which every project without an assigned key u
 
 To give some projects a different key, choose **Assign to projects** in that key's menu and pick the projects. They then use that key for its provider instead of the default.
 
-A project can use several keys of one provider, such as accounts whose rate limits add up or Azure resources in several regions: assign each of them to it. Kaeso then spreads the project's requests over them:
+A project can use several keys of one provider, such as accounts whose rate limits add up or Azure resources in several regions: assign each of them to it. Kaeso then spreads the project's requests over them, or uses them one after the other:
 
 - **Each caller keeps its key.** Each caller, by its API key, service account or member, draws one of the project's keys and keeps it, so the provider's prompt cache keeps working.
-- **Weights.** A key with a higher **Weight in** the project is drawn by more callers, in proportion to the weights, from 1 to 100.
-- **Failover.** When a key is refused, signed out, out of credit or rate limited, the request moves to the project's next key before an alias falls back to another model. The key then waits: until the provider's `retry-after` for a rate limit, five minutes otherwise.
+- **Priorities.** Every caller starts with the keys that have the lowest number as **Priority in** the project, from 1 to 100. Keys with a higher number answer when none of those can. To use up one key before the next, give the first priority 1, the second 2 and so on.
+- **Weights.** Among keys of the same priority, one with a higher **Weight in** the project is drawn by more callers, in proportion to the weights, from 1 to 100.
+- **Failover.** When a key is refused, signed out, out of credit or rate limited, the request moves to the project's next key before an alias falls back to another model. The key then waits: until the provider's `retry-after` for a rate limit, five minutes otherwise. A request the key's account doesn't serve, such as embeddings with a ChatGPT plan, moves on too, without a wait.
 - **The same on every gateway.** Every gateway of an install sees the same draw and the same waiting keys.
-- **Video jobs.** Kaeso asks about them later, so they use the project's first assigned key.
+- **One key for longer work.** Video jobs, batches and realtime sessions stay on the project's first key: the one with the lowest priority number, and among several the one assigned first.
 
 ## Replace, rename or delete a key
 

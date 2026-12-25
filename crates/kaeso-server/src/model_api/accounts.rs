@@ -48,8 +48,12 @@ pub(super) fn prepare(
     .with_param("model"))
 }
 
-pub(super) fn media_api(kind: RequestKind) -> Option<&'static str> {
+// The API a plan has no part in, so another key of the project may answer.
+pub(super) fn needs_api_key(kind: RequestKind) -> Option<&'static str> {
     match kind {
+        RequestKind::Embed => Some("Embeddings API"),
+        RequestKind::CountTokens => Some("token counting"),
+        RequestKind::Rerank => Some("Rerank API"),
         RequestKind::Image => Some("Images API"),
         RequestKind::Speech => Some("Speech API"),
         RequestKind::Transcription => Some("Transcriptions API"),
@@ -133,8 +137,9 @@ mod tests {
             (err.status, err.param.as_deref()),
             (Some(400), Some("model"))
         );
-        assert_eq!(media_api(RequestKind::Video), Some("Videos API"));
-        assert_eq!(media_api(RequestKind::Generate), None);
+        assert_eq!(needs_api_key(RequestKind::Video), Some("Videos API"));
+        assert_eq!(needs_api_key(RequestKind::Embed), Some("Embeddings API"));
+        assert_eq!(needs_api_key(RequestKind::Generate), None);
         assert!(text_only(AuthMethod::ChatGpt));
         assert!(!text_only(AuthMethod::Grok) && !text_only(AuthMethod::ApiKey));
     }
@@ -152,7 +157,7 @@ mod tests {
             err.message,
             "A ChatGPT account can't make decisions. Use an API key for OpenAI in this project instead."
         );
-        assert_eq!(media_api(RequestKind::Decide), Some("Decisions API"));
+        assert_eq!(needs_api_key(RequestKind::Decide), Some("Decisions API"));
     }
 
     #[test]
