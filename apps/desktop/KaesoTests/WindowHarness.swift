@@ -293,7 +293,7 @@ enum FakeConsole {
         <html data-theme="\(theme)"><head><title>\(title)</title><style>
         :root { --k-bg-panel: rgb(255, 255, 255); --k-line: rgb(0 0 0 / 0.1); --k-rail-width: 52px; --k-panel-head-height: 52px; --k-panel-head-end: 8px; }
         body { margin: 0; font: 13px -apple-system; }
-        [data-app-frame="screen"] { display: flex; height: 100vh; }
+        [data-app-frame="screen"] { display: flex; height: 100vh; overflow: hidden; }
         .sidebar-motion { width: 248px; flex: none; }
         .sidebar-motion[data-collapsed]:not(:has([data-sidebar-rail])) { width: 0; overflow: hidden; }
         .sidebar-motion:has([data-sidebar-rail]) { width: calc(var(--k-rail-width) + 248px); height: 100%; }
@@ -316,7 +316,7 @@ enum FakeConsole {
         [data-sidebar-root] > div:first-child:not([data-sidebar-rail]) { margin-top: 8px; height: 52px; }
         [data-sidebar-root] > div:has([data-row-end]) { display: flex; align-items: center; justify-content: flex-end; }
         [data-row-end] { width: 14px; height: 14px; margin-right: 8px; }
-        [data-sidebar-follows] { position: relative; display: flex; flex-direction: column; margin: 8px 8px 8px 0; border-radius: 14px; }
+        [data-sidebar-follows] { position: relative; display: flex; flex-direction: column; margin: 8px 8px 8px 0; overflow: hidden; border-radius: 14px; }
         [data-sidebar-follows] > header { display: flex; flex: none; align-items: center; height: 52px; padding: 0 24px; }
         h1 { margin: 0; font-size: 17px; line-height: 24px; }
         [data-frame-body] { flex: 1; min-height: 0; overflow-y: auto; }
