@@ -27,7 +27,8 @@ export function anchorWidthStyle(width: number | null): Record<string, string> |
   return width === null ? undefined : { "--k-anchor-width": `${width}px` };
 }
 
-/** A list under its field: as wide as the field, and at most ten rows and a half, so the half one says that it goes on. */
-export function listStyle(width: number | null): Record<string, string> {
-  return { ...anchorWidthStyle(width), maxHeight: "min(var(--available-height), 372px)" };
+/** A list under its field: as wide as the field, and at most ten rows and a half, so the half one says that it goes on; six
+    and a half in a dialog, where it lies over what comes next. */
+export function listStyle(width: number | null, inDialog: boolean): Record<string, string> {
+  return { ...anchorWidthStyle(width), maxHeight: `min(var(--available-height), ${inDialog ? 236 : 372}px)` };
 }

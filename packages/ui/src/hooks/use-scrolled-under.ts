@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { markEdges, placeEdges } from "./scroll-edges.js";
 
 export function useScrolledUnder<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
@@ -10,10 +11,12 @@ export function useScrolledUnder<T extends HTMLElement>() {
     // A few pixels are the underline of a last link or a rounded edge, not more to read.
     setUnder(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
     setScrolled(el.scrollTop > 0);
+    markEdges(el);
   }, []);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    placeEdges(el);
     check();
     el.addEventListener("scroll", check, { passive: true });
     window.addEventListener("resize", check);

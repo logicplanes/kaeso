@@ -119,7 +119,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
           </button>
         </div>
         {/* On a phone the days wait for Custom: a preset is one tap, and the list stays within the thumb's reach. */}
-        <div className={cn("flex-col p-12 foot:px-20 foot:pb-20", !phone || custom ? "flex" : "hidden", !wide && "items-center")}>
+        <div className={cn("flex-col p-12 foot:px-20 foot:pb-20", !phone || custom ? "flex" : "hidden", wide ? "-mt-5" : "items-center")}>
           <Calendar
             mode="range"
             numberOfMonths={months}
@@ -153,23 +153,25 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
                 onCommit={(d) => typed("to", d)}
               />
             </div>
-            <Button
-              size="sm"
-              variant="primary"
-              fullWidth={!wide}
-              className="foot:min-h-48"
-              onClick={() => {
-                if (!draft?.from) {
-                  setProblem({ field: "from", problem: "missing" });
-                  fields.current?.querySelector("input")?.focus();
-                  return;
-                }
-                if (unchanged && !custom) onClose();
-                else onPick({ from: draft.from, to: draft.to ?? draft.from }, null);
-              }}
-            >
-              {t("datePicker.apply", "Apply")}
-            </Button>
+            {/* As far under the fields as a dialog's buttons. */}
+            <div className={cn("dialog-actions", !wide && "basis-full pt-12")}>
+              <Button
+                size="sm"
+                variant="primary"
+                fullWidth={!wide}
+                onClick={() => {
+                  if (!draft?.from) {
+                    setProblem({ field: "from", problem: "missing" });
+                    fields.current?.querySelector("input")?.focus();
+                    return;
+                  }
+                  if (unchanged && !custom) onClose();
+                  else onPick({ from: draft.from, to: draft.to ?? draft.from }, null);
+                }}
+              >
+                {t("datePicker.apply", "Apply")}
+              </Button>
+            </div>
           </div>
           <p id={errorId} role="alert" className={cn(ISO_PROBLEM, "w-0 min-w-full")}>
             {problem ? isoProblemText(t, problem.problem) : ""}

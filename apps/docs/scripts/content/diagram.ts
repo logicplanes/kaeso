@@ -48,7 +48,7 @@ export function mermaidVersion(docsRoot: string): string {
   return existsSync(pkg) ? (JSON.parse(readFileSync(pkg, "utf8")) as { version: string }).version : "unknown";
 }
 
-export const DIAGRAM_RADIUS = Number.parseInt(radius.item, 10);
+export const DIAGRAM_RADIUS = Number.parseInt(radius.well, 10);
 const SIZE = 14;
 const SMALL = 12;
 const FLOWCHART = /^\s*(?:---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n\s*)?(?:flowchart|graph)\b/;

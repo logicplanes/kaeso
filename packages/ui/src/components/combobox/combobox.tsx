@@ -14,6 +14,7 @@ import { MENU_ICON, MENU_ITEM, MENU_POPUP } from "../menu/styles.js";
 
 import { scrollEdges } from "../../hooks/scroll-edges.js";
 import { listStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
+import { useInDialog } from "../../utils/inset.js";
 import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_COMBOBOX_VARIANTS = {
@@ -158,6 +159,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
   const [query, setQuery] = useState("");
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const fieldWidth = useLayoutWidth(fieldRef);
+  const inDialog = useInDialog();
   const [inner, setInner] = useState<string | null | string[]>(() => props.defaultValue ?? (multiple ? [] : null));
   const current = props.value !== undefined ? props.value : inner;
   const chosenKey = (Array.isArray(current) ? current : current == null ? [] : [current]).join("\u0000");
@@ -311,7 +313,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
           collisionPadding={8}
           className="z-50 outline-none"
         >
-          <BaseCombobox.Popup data-phone-layer="" className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden")} style={listStyle(fieldWidth)}>
+          <BaseCombobox.Popup data-phone-layer="" className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden")} style={listStyle(fieldWidth, inDialog)}>
             {loading && (
               <span aria-hidden className="absolute inset-x-16 top-0 h-2 overflow-hidden rounded-pill show-after-delay reduced:hidden">
                 <span className="block h-full w-1/3 animate-indeterminate rounded-pill bg-fg-tertiary" />
@@ -436,6 +438,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(func
   const [query, setQuery] = useState(defaultValue ?? "");
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const fieldWidth = useLayoutWidth(fieldRef);
+  const inDialog = useInDialog();
   const current = value ?? query;
   const control = (
     <BaseAutocomplete.Root
@@ -483,7 +486,7 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(func
           <BaseAutocomplete.Popup
             data-phone-layer=""
             className={cn(MENU_POPUP, "min-w-anchor overflow-hidden data-empty:hidden")}
-            style={listStyle(fieldWidth)}
+            style={listStyle(fieldWidth, inDialog)}
           >
             <BaseAutocomplete.List
               ref={scrollEdges}

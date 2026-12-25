@@ -381,7 +381,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
                           className="opacity-motion"
                           opacity={horizontal && active === ci ? 1 : 0}
                           fill="var(--k-fill-1)"
-                          rx={parseFloat(radius.item)}
+                          rx={parseFloat(radius.well)}
                           {...(horizontal
                             ? { x: -M.left, y: Math.round(center - groupW / 2 - PAD), width: size.width, height: groupW + PAD * 2 }
                             : { x: Math.round(center - lit / 2), y: 0, width: lit, height: h })}

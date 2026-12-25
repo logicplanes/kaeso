@@ -65,6 +65,9 @@ export interface TooltipRow {
   dotted?: boolean | undefined;
 }
 
+/** The room of the axis' numbers at the left: a tooltip covers them whole or not at all. */
+const AXIS = 44;
+
 export interface ChartTooltipProps {
   x: number;
   xLeft?: number | undefined;
@@ -91,7 +94,7 @@ export const ChartTooltip = forwardRef<HTMLDivElement, ChartTooltipProps>(functi
   // Ahead of the point first, over what the chart fades, and behind it only where the edge leaves no room.
   const flip = own.w ? x + 16 + own.w > width : x > width / 2;
   const wanted = flip ? xLeft - 16 - own.w : x + 16;
-  const left = own.w ? Math.round(Math.max(0, Math.min(wanted, width - own.w))) : undefined;
+  const left = own.w ? Math.round(Math.max(0, Math.min(flip && wanted < AXIS ? 0 : wanted, width - own.w))) : undefined;
   const top = Math.round(Math.max(0, Math.min(y - 24, own.room - own.h)));
   return (
     <div
