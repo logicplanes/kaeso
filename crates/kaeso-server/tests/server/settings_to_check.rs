@@ -19,6 +19,8 @@ async fn listed(app: &App, cookie: &str) -> Vec<Value> {
         .iter()
         // The development stack's PostgreSQL takes what its own settings say.
         .filter(|s| s["problem"] != "too_few_postgres_connections")
+        // Another test of this process may have filled it.
+        .filter(|s| s["problem"] != "postgres_disk_full")
         .cloned()
         .collect()
 }
@@ -81,6 +83,13 @@ async fn the_public_demo_shows_its_visitors_no_settings() {
         ],
     )
     .await;
+    let now = demo.state.server_clock.now();
+    let years_slow = [(reqwest::header::DATE, "Thu, 31 Dec 2099 12:00:00 GMT")];
+    let headers = years_slow.map(|(name, value)| (name, value.parse().unwrap()));
+    demo.state
+        .server_clock
+        .heard("kpmr.example.com", now, &headers.into_iter().collect());
+    assert!(demo.state.server_clock.off().is_some());
     let health = kaeso_server::health::check(&demo.state).await;
     let found = kaeso_server::services::settings_to_check::all(&demo.state, &health).await;
     assert_eq!(found, []);

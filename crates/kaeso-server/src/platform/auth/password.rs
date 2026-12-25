@@ -18,7 +18,7 @@ use crate::auth::throttle::{
 };
 use crate::auth::totp::{Factor, SecondFactorError};
 use crate::platform::access::Ctx;
-use crate::platform::error::{ApiError, ApiResult};
+use crate::platform::error::{ApiError, ApiResult, SERVER_CLOCK_WRONG};
 use crate::platform::json::Body;
 use crate::state::AppState;
 
@@ -286,6 +286,8 @@ pub async fn totp(
                 ApiError::Authentication(
                     "Too many wrong codes for this sign-in; start signing in again.".into(),
                 )
+            } else if app_code && state.server_clock.off().is_some() {
+                ApiError::Authentication(SERVER_CLOCK_WRONG.into())
             } else {
                 ApiError::Authentication("That code isn't valid or was already used.".into())
             });

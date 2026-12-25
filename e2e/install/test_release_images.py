@@ -61,7 +61,7 @@ def test_release_json_names_the_commit_the_attestations_name():
     assert "rev-parse HEAD" not in manifest
     assert "--migrations crates/kaeso-store/migrations" in manifest
     assert "--previous-manifest" in manifest
-    assert '--previous-tag "$previous"' in manifest
+    assert 'published-releases.mjs previous "$VERSION" "$GITHUB_REPOSITORY"' in manifest
     assert re.search(grants("contents: read", then="env"), manifest, re.M)
 
 

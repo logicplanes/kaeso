@@ -20,6 +20,8 @@ pub const PING_WAIT: Duration = Duration::from_secs(2);
 // SQLSTATE read_only_sql_transaction: the server takes no writes, as a standby or a server with
 // `default_transaction_read_only` on.
 const READ_ONLY: &str = "25006";
+// SQLSTATE disk_full: a file could not grow.
+const DISK_FULL: &str = "53100";
 
 /// TCP options for the gateway's PostgreSQL connections; `None` leaves one off.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,6 +35,7 @@ pub fn connect(url: &SecretString, pool_size: u32, tcp: Tcp) -> Result<PgPool, S
         StoreError::Config("KAESO_POSTGRES_URL is not a valid PostgreSQL URL".into())
     })?;
     let options = options.application_name("kaeso");
+    let direct = options.clone();
     let (options, connector) = dialled(options, tcp);
     let health = Arc::new(Health::new());
     let released = health.clone();
@@ -57,6 +60,7 @@ pub fn connect(url: &SecretString, pool_size: u32, tcp: Tcp) -> Result<PgPool, S
         })
         .connect_lazy_with(options);
     connector.serve(&pool);
+    super::reason::watch(&pool, direct);
     Ok(pool)
 }
 
@@ -126,10 +130,31 @@ fn nanos(d: Duration) -> u64 {
     u64::try_from(d.as_nanos()).unwrap_or(u64::MAX)
 }
 
+// When PostgreSQL last had no room on its disk, in nanoseconds after EPOCH; 0 while it never had.
+static DISK_FULL_SEEN_AT: AtomicU64 = AtomicU64::new(0);
+
+/// How long ago PostgreSQL last refused a statement of this gateway for want of disk space.
+pub fn disk_full_ago() -> Option<Duration> {
+    match DISK_FULL_SEEN_AT.load(Ordering::Relaxed) {
+        0 => None,
+        at => Some(Duration::from_nanos(now().saturating_sub(at))),
+    }
+}
+
 pub(crate) fn noticed(e: &sqlx::Error) {
     if refused_write(e) {
         saw_read_only();
     }
+    if disk_full(e) {
+        DISK_FULL_SEEN_AT.fetch_max(now().max(1), Ordering::Relaxed);
+    }
+    if matches!(e, sqlx::Error::PoolTimedOut) || lost_connection(e) {
+        super::reason::wanted();
+    }
+}
+
+pub(crate) fn disk_full(e: &sqlx::Error) -> bool {
+    matches!(e, sqlx::Error::Database(db) if db.code().as_deref() == Some(DISK_FULL))
 }
 
 fn saw_read_only() {

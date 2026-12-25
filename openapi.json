@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.11.1"
+    "version": "0.11.2"
   },
   "paths": {
     "/platform/v1/auth/app-handoff": {
@@ -42163,7 +42163,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version this gateway runs.",
-            "example": "0.11.1"
+            "example": "0.11.2"
           }
         },
         "additionalProperties": false
@@ -43230,7 +43230,7 @@
           "version": {
             "type": "string",
             "description": "`details.version` of a feedback: the Kaeso version this gateway runs.",
-            "example": "0.11.1"
+            "example": "0.11.2"
           }
         }
       },
@@ -43383,6 +43383,13 @@
               "null"
             ],
             "description": "Anthropic models: whether adaptive thinking is accepted."
+          },
+          "cache_read_audio_price": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "USD per million cached audio input tokens; absent means the cache-read price."
           },
           "cache_read_image_price": {
             "type": [
@@ -43649,6 +43656,13 @@
               "null"
             ],
             "description": "Anthropic models: whether adaptive thinking is accepted."
+          },
+          "cache_read_audio_price": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "USD per million cached audio input tokens; absent means the cache-read price."
           },
           "cache_read_image_price": {
             "type": [
@@ -64916,7 +64930,7 @@
       },
       "SettingProblem": {
         "type": "string",
-        "description": "Why a setting is likely a mistake.",
+        "description": "Why a setting is likely a mistake, or what is wrong with the server or a store.",
         "enum": [
           "proxy_not_trusted",
           "every_proxy_trusted",
@@ -64925,12 +64939,16 @@
           "too_few_postgres_connections",
           "sender_is_localhost",
           "smtp_password_without_tls",
-          "sign_in_links_not_sent"
+          "sign_in_links_not_sent",
+          "clock_wrong",
+          "postgres_disk_full",
+          "clickhouse_disk_full",
+          "clickhouse_password_refused"
         ]
       },
       "SettingToCheck": {
         "type": "object",
-        "description": "A setting that is likely a mistake.",
+        "description": "A setting that is likely a mistake, or something wrong with the server or a store.",
         "required": [
           "problem",
           "setting"
@@ -64941,7 +64959,7 @@
               "string",
               "null"
             ],
-            "description": "What the gateway found: an address, a network, a host, Valkey's eviction policy or a number of connections."
+            "description": "What the gateway found: an address, a network, a host, Valkey's eviction policy, a number of connections, or for `clock_wrong` how many seconds the clock is fast, negative when it is slow."
           },
           "limit": {
             "type": [
@@ -64957,7 +64975,7 @@
           },
           "setting": {
             "type": "string",
-            "description": "The environment variable of the setting.",
+            "description": "The environment variable of the setting or of the store, or `clock`.",
             "example": "KAESO_TRUSTED_PROXIES"
           }
         }
@@ -66926,7 +66944,7 @@
             "items": {
               "$ref": "#/components/schemas/SettingToCheck"
             },
-            "description": "Settings of the gateway or its stores that are likely a mistake."
+            "description": "Settings of the gateway or its stores that are likely a mistake, and what the\ngateway knows to be wrong with its server or its stores."
           },
           "status": {
             "type": "string",
@@ -66943,7 +66961,7 @@
           "version": {
             "type": "string",
             "description": "The gateway version.",
-            "example": "0.11.1"
+            "example": "0.11.2"
           }
         }
       },
@@ -68447,7 +68465,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.11.1"
+            "example": "0.11.2"
           },
           "github_stars": {
             "type": [
@@ -68618,7 +68636,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version the gateway runs.",
-            "example": "0.11.1"
+            "example": "0.11.2"
           }
         },
         "additionalProperties": false
@@ -69386,7 +69404,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.11.1"
+            "example": "0.11.2"
           },
           "releases": {
             "type": "array",

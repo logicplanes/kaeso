@@ -178,6 +178,8 @@ pub(crate) struct ResponseObject<'a> {
     pub output: Option<Vec<&'a RawValue>>,
     #[serde(default, borrow)]
     pub usage: Option<&'a RawValue>,
+    #[serde(default, borrow)]
+    pub service_tier: Option<&'a RawValue>,
 }
 
 #[derive(Debug, Deserialize)]
