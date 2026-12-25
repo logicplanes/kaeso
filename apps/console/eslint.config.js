@@ -22,6 +22,13 @@ export default tseslint.config(
       "kaeso/no-color": "error",
       "kaeso/no-literal-text": "error",
       "no-console": ["error", { allow: ["error"] }],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: 'JSXOpeningElement[name.name="Switch"] JSXAttribute[name.name="onCheckedChange"] CallExpression[callee.property.name=/^mutate/]',
+          message: "Use SavedSwitch (~/kaeso/saved-switch): a switch that saves shows on or off only once the server has answered.",
+        },
+      ],
     },
   },
   {
