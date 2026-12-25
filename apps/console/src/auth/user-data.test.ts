@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { recall, remember } from "~/shell/session-memory";
 import { PLAYGROUND_CONVERSATION, forgetUserData, playgroundDraftKey } from "./user-data";
 
@@ -36,5 +36,15 @@ describe("forgetting a person's data", () => {
       "kaeso:theme",
     ]);
     expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("forgets the rest in a browser that keeps no storage for the console", () => {
+    remember([...PLAYGROUND_CONVERSATION, "proj_checkout"], { refs: [], threads: [] });
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    });
+    forgetUserData();
+    vi.restoreAllMocks();
+    expect(recall([...PLAYGROUND_CONVERSATION, "proj_checkout"])).toBeUndefined();
   });
 });

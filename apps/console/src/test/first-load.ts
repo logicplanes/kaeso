@@ -1,8 +1,8 @@
 // The Platform API as first-load/ serves it to the built console, with something on every page it opens.
-import { signedIn, signedOut } from "./fixtures";
+import { PROJECT, signedIn, signedOut } from "./fixtures";
 import { fetchStub, on, page, resetNetwork } from "./network";
 import { agents } from "./fixtures/agents";
-import { instanceSettings, updates } from "./fixtures/instance-account";
+import { instanceSettings, key as ownKey, updates } from "./fixtures/instance-account";
 import { errorGroup, logRow, logsData } from "./fixtures/project-logs";
 import { apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
 import { methods } from "./fixtures/public";
@@ -29,6 +29,7 @@ export function serve(origin: string, signed: boolean): void {
   on("GET", "instance/orgs", page([]));
   on("GET", "instance/updates", updates());
   on("GET", "me/agents/catalogue", agents);
+  on("GET", "me/keys", page([ownKey({ project_id: PROJECT, expires_at: new Date(Date.now() + 86_400_000).toISOString() })]));
   on("GET", "orgs/:org/audit-log", page([]));
   on("GET", "orgs/:org/credentials", page([]));
   on("GET", "orgs/:org/groups", page([]));
