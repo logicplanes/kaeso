@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-
 import { AppFrame, Dashboard } from "@logicplanes/kaeso-ui";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { latestLogsQuery } from "~/api/queries/latest-logs";

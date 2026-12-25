@@ -96,7 +96,7 @@ describe("the organization overview", () => {
     expect(news).toHaveTextContent("Running now");
     expect(news).toHaveTextContent("Kaeso 40.4.2");
     expect(news).not.toHaveTextContent("Search on every list.");
-    await user.click(within(news).getByRole("button", { name: "Read what's new" }));
+    await user.click(within(news).getByRole("button", { name: "What's new" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("40.4.2");
   });
 
@@ -752,7 +752,7 @@ describe("the organization overview", () => {
     });
     await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
-    await waitFor(() => expect(news).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowRead what's new"));
+    await waitFor(() => expect(news).toHaveTextContent("Kaeso 40.5.0-rc.1Pre-release, running nowWhat's new"));
     expect(news).not.toHaveTextContent("Faster lists.");
   });
 

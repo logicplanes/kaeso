@@ -105,7 +105,7 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     const next = await screen.findByText("40.4.3 installs next");
-    expect(next.parentElement, "on a phone, the status moves under See what's new instead of past the edge").toHaveClass("flex-wrap");
+    expect(next.parentElement, "on a phone, the status moves under What's new instead of past the edge").toHaveClass("flex-wrap");
     expect(screen.getByText("Next update window 16 Oct 2026, 03:00.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Kaeso 40.4.3" })).toBeInTheDocument();
     const notes = screen.getByRole("region", { name: "Release notes of 40.4.3" });
@@ -782,12 +782,12 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", updates());
     history();
     const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "See what's new" }));
+    await user.click(await screen.findByRole("button", { name: "What's new" }));
     const dialog = await screen.findByRole("dialog", { name: "What's new in Kaeso" });
     expect(within(dialog).getByText("Published 1 Oct 2026")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "What's new in Kaeso" })).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "See what's new" }));
+    await user.click(screen.getByRole("button", { name: "What's new" }));
     expect(await screen.findByRole("dialog", { name: "What's new in Kaeso" })).toBeInTheDocument();
   });
 

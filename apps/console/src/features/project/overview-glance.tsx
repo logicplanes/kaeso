@@ -129,7 +129,8 @@ function KeysCell({ org, project, home, className }: CellProps) {
   const navigate = useNavigate();
   const base = projectPath(org, project);
   const keys = useQuery(allKeysQuery(org, project));
-  const list = [...(keys.data ?? [])].sort((a, b) => (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""));
+  // The keys the page behind opens on: a switched-off or expired one is not among them.
+  const list = (keys.data ?? []).filter((k) => k.state === "active").sort((a, b) => (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""));
   const none = keys.data?.length === 0;
   return (
     <DashboardCell
@@ -158,6 +159,8 @@ function KeysCell({ org, project, home, className }: CellProps) {
             }
           }
         />
+      ) : keys.data && !list.length ? (
+        <CellEmpty text={t("project.home.noActiveKeys", "No active API key")} />
       ) : (
         <RankList
           aria-label={t("shell.page.apiKeys", "API keys")}

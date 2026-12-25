@@ -93,6 +93,10 @@ describe("a period up to today against the one before", () => {
     expect(changeSoFar("errors", [day(100, 9), none], [day(300, 3), none])).toBeCloseTo(0.08);
   });
 
+  it("counts every day of a period that is over", () => {
+    expect(changeSoFar("requests", [day(100), day(200)], [day(100), day(100)], false)).toBe(0.5);
+  });
+
   it("shows a full stop, once there was enough to stop", () => {
     expect(changeSoFar("requests", [none, day(3)], [day(100), day(1)])).toBe(-1);
     expect(changeSoFar("cost", [none, none], [day(100, 0, "12"), none])).toBe(-1);
