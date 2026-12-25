@@ -1,9 +1,9 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { RankList, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { AuditEventView } from "~/api/generated/types";
-import { auditLogQuery, type AuditScope } from "~/api/queries/audit";
+import { latestAuditEventsQuery } from "~/api/queries/audit";
 import { auditActionLabel, snapshotName } from "~/format/audit";
 import { t } from "~/i18n";
 import { CellEmpty } from "./cell-empty";
@@ -14,14 +14,14 @@ export function RecentChanges({
   actorName,
   rows = 5,
 }: {
-  scope: AuditScope;
+  scope: { org: string; project?: string | undefined };
   href: string;
   actorName: (e: AuditEventView) => string;
   rows?: number;
 }) {
   const navigate = useNavigate();
-  const log = useInfiniteQuery(auditLogQuery(scope, {}));
-  const events = (log.data?.pages[0]?.data ?? []).slice(0, rows);
+  const log = useQuery(latestAuditEventsQuery(scope, rows));
+  const events = log.data ?? [];
   const items: RankItem[] = events.map((e) => {
     const target = snapshotName(e);
     return {

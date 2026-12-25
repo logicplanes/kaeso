@@ -79,14 +79,20 @@ pub struct KeyProvisionView {
     pub key_id: Option<ApiKeyId>,
 }
 
+fn unreadable(e: &serde_json::Error) -> ApiError {
+    ApiError::internal(format!("stored key provision can't be read: {e}"))
+}
+
+// Read whole or not at all: a restriction left out would make a key that may do more than whoever
+// provisioned it allowed.
 fn request_of(p: &KeyProvision) -> ApiResult<KeyCreate> {
-    serde_json::from_value(p.request.clone())
-        .map_err(|e| ApiError::internal(format!("stored key provision can't be read: {e}")))
+    serde_json::from_value(p.request.clone()).map_err(|e| unreadable(&e))
 }
 
 impl KeyProvisionView {
     pub(crate) fn from_row(p: &KeyProvision, now: OffsetDateTime) -> ApiResult<KeyProvisionView> {
-        let req = request_of(p)?;
+        let req: KeyCreate =
+            kaeso_core::stored::read(p.request.clone()).map_err(|e| unreadable(&e))?;
         let state = if p.claimed_at.is_some() {
             "claimed"
         } else if p.revoked_at.is_some() {

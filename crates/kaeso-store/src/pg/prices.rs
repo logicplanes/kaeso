@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use kaeso_core::catalogue::Fields;
 use kaeso_core::catalogue::prices::{PRICE_FIELDS, PriceSchedule, PriceVersion};
+use kaeso_core::stored;
 use rust_decimal::Decimal;
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
@@ -32,7 +33,7 @@ impl PriceRow {
     pub fn prices(&self) -> Result<Option<Fields>, StoreError> {
         self.prices
             .as_ref()
-            .map(|v| serde_json::from_value(v.clone()))
+            .map(|v| stored::read(v.clone()))
             .transpose()
             .map_err(|e| StoreError::Corrupt(format!("prices of project price {}: {e}", self.id)))
     }
@@ -40,7 +41,7 @@ impl PriceRow {
     pub fn catalogue(&self) -> Option<Fields> {
         self.catalogue
             .as_ref()
-            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .and_then(|v| stored::read(v.clone()).ok())
     }
 
     pub fn version(&self) -> Result<PriceVersion, StoreError> {

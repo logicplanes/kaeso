@@ -850,6 +850,7 @@ describe("the project overview", () => {
     const changes = await screen.findByRole("list", { name: "Recent changes" });
     const rows = await within(changes).findAllByRole("button", { name: /Key created/ });
     expect(rows).toHaveLength(2);
+    expect(requests("GET", "orgs/:org/projects/:project/audit-log").map((r) => r.query.get("limit"))).toEqual(["5"]);
     await user.click(rows[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("audit-log")));
     expect(router.state.location.searchStr).toBe("?event=evt_1");

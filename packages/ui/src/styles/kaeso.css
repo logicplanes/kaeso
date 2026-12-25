@@ -1786,14 +1786,14 @@
     --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
   }
 }
-/* A settings row's control on a phone: a button or a select stays at the row's end while the text keeps 160px beside it,
-   and a field takes a line of its own, edge to edge. */
+/* A settings row's control on a phone: a switch or a button stays at the row's end, and a field takes a line of its own, edge to
+   edge, also one that chooses from a list. Beside the text, a select's place hung on how long the chosen word was. */
 @utility row-field {
   @variant @max-settings-row {
-    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [tabindex="-1"]), textarea) {
+    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [tabindex="-1"]), textarea, [role="combobox"]) {
       flex: 1 0 100%;
     }
-    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [tabindex="-1"]), textarea) > * {
+    &:has(input:not([type="checkbox"], [type="radio"], [type="file"], [tabindex="-1"]), textarea, [role="combobox"]) > * {
       flex-grow: 1;
     }
   }
@@ -1950,6 +1950,7 @@
   --track-off: var(--k-fill-control, var(--k-bg-raised));
   --track-ring: var(--k-shadow-selector);
   --track-ring-hover: var(--k-shadow-selector-hover);
+  --track-saving: var(--k-fill-3);
   --track-on: var(--k-ink);
   --track-on-hover: var(--k-ink-hover);
   --track-on-pressed: var(--k-ink-pressed);
@@ -1965,6 +1966,7 @@
   @media (forced-colors: active) {
     forced-color-adjust: none;
     --track-off: Canvas;
+    --track-saving: Canvas;
     --track-ring: inset 0 0 0 1px CanvasText;
     --track-ring-hover: inset 0 0 0 2px CanvasText;
     --track-on: Highlight;
@@ -2007,6 +2009,11 @@
     background-color: var(--track-on);
     box-shadow: none;
   }
+  /* A state that is being saved is neither on nor off: only the thumb has gone there. */
+  &[data-saving] {
+    background-color: var(--track-saving);
+    box-shadow: var(--track-ring);
+  }
 }
 
 @utility choice-thumb {
@@ -2032,6 +2039,16 @@
     translate: var(--k-thumb-travel) 0;
   }
   &:where([data-checked]:dir(rtl)) {
+    translate: calc(var(--k-thumb-travel) * -1) 0;
+  }
+  :where([data-saving]) > & {
+    translate: none;
+    background-color: var(--thumb-off);
+  }
+  :where([data-saving="on"]) > & {
+    translate: var(--k-thumb-travel) 0;
+  }
+  :where([data-saving="on"]:dir(rtl)) > & {
     translate: calc(var(--k-thumb-travel) * -1) 0;
   }
 }

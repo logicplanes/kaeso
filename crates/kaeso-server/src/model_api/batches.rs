@@ -19,7 +19,7 @@ use futures::StreamExt;
 use kaeso_codecs::multipart::{FormField, FormLimits, FormWriter, form_boundary, read_form};
 use kaeso_codecs::{HeaderList, dispatch};
 use kaeso_core::catalogue::Fields;
-use kaeso_core::catalogue::resolve::Resolved;
+use kaeso_core::catalogue::resolve::{ResolveError, Resolved};
 use kaeso_core::id::{BatchFileId, BatchId, OrgId, ProjectId, RequestId};
 use kaeso_core::provider::AuthMethod;
 use kaeso_core::providers::ProviderRef;
@@ -930,6 +930,10 @@ async fn resolve(
                 n,
                 format!("`{model}` is an alias; a batch names one model."),
             ));
+        }
+        Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
+            let refused = super::pipeline::unreadable_alias(model, e, models, &access);
+            return Err(at_line(n, refused.message));
         }
         Err(_) => return Err(unknown()),
     };
@@ -1873,10 +1877,7 @@ async fn record(
         return Ok(true);
     };
     let shutdown = state.in_flight.cut();
-    let prices: Option<Fields> = row
-        .prices
-        .clone()
-        .and_then(|p| serde_json::from_value(p).ok());
+    let prices = crate::services::catalogue::stored_prices(row.prices.as_ref());
     let mut lines = stream_lines(state, provider, credential, D, file_request(&upstream)).await?;
     let mut group = Vec::with_capacity(RECORDED_AT_ONCE);
     loop {
