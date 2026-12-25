@@ -72,7 +72,7 @@ describe("moving around the console", () => {
     expect(sidebar()).toBe(theirs);
   });
 
-  it("shows a loading page while the first page's data takes longer than a second, not a blank one", async () => {
+  it("shows a loading page while the first page's data is on its way, not a blank one", async () => {
     project();
     const held: (() => void)[] = [];
     on("GET", "orgs/:org/projects/:project/keys", () => new Promise((resolve) => held.push(() => resolve(page([apiKey()])))));
@@ -84,7 +84,7 @@ describe("moving around the console", () => {
     expect(await screen.findByRole("heading", { name: "API keys", level: 1 }, { timeout: 4000 })).toBeInTheDocument();
   });
 
-  it("shows a loading settings page while an organization's data takes longer than a second", async () => {
+  it("shows a loading settings page while an organization's data is on its way", async () => {
     project();
     const held: (() => void)[] = [];
     on("GET", "instance/orgs/:org", () => new Promise((resolve) => held.push(() => resolve(apiError(404, "not_found", "No such organization.")))));
@@ -96,7 +96,7 @@ describe("moving around the console", () => {
     await opening;
   });
 
-  it("says it is opening while the sign-in page's methods take longer than a second", async () => {
+  it("says it is opening while the sign-in page's methods are on their way", async () => {
     on("GET", "auth/session", apiError(401, "authentication", "Sign in to continue."));
     const held: (() => void)[] = [];
     on("GET", "auth/methods", () => new Promise((resolve) => held.push(() => resolve(methods()))));
@@ -107,21 +107,24 @@ describe("moving around the console", () => {
     expect(await screen.findByRole("heading", { name: "Sign in" }, { timeout: 4000 })).toBeInTheDocument();
   });
 
-  it("shows a loading page when the next page's data takes longer than a second, not the last page", async () => {
+  it("shows a loading page when the next page's data takes a moment, not the last page", async () => {
     project();
     const held: (() => void)[] = [];
     on("GET", "orgs/:org/projects/:project/keys", () => new Promise((resolve) => held.push(() => resolve(page([apiKey()])))));
     const app = await renderApp(projectPath("members"));
     await screen.findByRole("heading", { name: "Members", level: 1 });
     await app.user.click(within(sidebar()).getByRole("link", { name: "API keys" }));
-    expect(screen.getByRole("heading", { name: "Members", level: 1 })).toBeInTheDocument();
     expect(await screen.findByRole("grid", { name: "Loading" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "API keys", level: 1 })).toBeInTheDocument();
+    // Beside the sidebar the bars come with the name: the wait before them is behind the press already (styles.css).
+    expect(screen.getByRole("grid", { name: "Loading" }).closest("[data-bars-at-once]")).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "Members", level: 1 })).not.toBeInTheDocument();
     act(() => held.splice(0).forEach((answer) => answer()));
-    expect(await screen.findByRole("heading", { name: "API keys", level: 1 }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("gridcell", { name: /checkout-web/ }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByRole("grid", { name: "Loading" })).not.toBeInTheDocument();
   });
 
-  it("keeps the page's header while the keys a filter asks for take longer than a second", async () => {
+  it("keeps the page's header while the keys a filter asks for are on their way", async () => {
     project();
     const held: (() => void)[] = [];
     on("GET", "orgs/:org/projects/:project/keys", ({ query }: { query: URLSearchParams }) =>
@@ -137,7 +140,7 @@ describe("moving around the console", () => {
     expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
   });
 
-  it("shows a loading page, not another project's buttons, while that project's keys take longer than a second", async () => {
+  it("shows a loading page, not another project's buttons, while that project's keys are on their way", async () => {
     project();
     const held: (() => void)[] = [];
     on("GET", "orgs/:org/projects/:project/keys", ({ params }: { params: Record<string, string> }) =>
