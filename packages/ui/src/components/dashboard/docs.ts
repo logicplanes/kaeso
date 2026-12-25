@@ -42,9 +42,10 @@ export const docs = {
     props: {
       "aria-label": 'The tabs\' accessible name, such as "Metric to chart".',
       controls: "The id of the chart the tabs drive.",
-      figures: "Every total under its name with its change, in one row of equal columns, two by two on a phone, over a rule from edge to edge. The chosen one's line slides along the row to the next. Put it in a `DashboardCell`'s `lead`.",
+      figures:
+        "Every total under its name with its change, in one row of equal columns, two by two on a phone, over a rule from edge to edge. The chosen one's line slides along the row to the next. Put it in a `DashboardCell`'s `lead`.",
       items:
-        'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days"; with `figures`, `about` says in a tooltip and to screen readers what the change compares, or why there is none, and `trendColor` is the colour of its curve, for the chosen one's line.',
+        'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days"; with `figures`, `about` says in a tooltip and to screen readers what the change compares, or why there is none, and `trendColor` is the colour of its curve, for the line under the chosen one.',
       loading: "While the totals load: the pills stay usable, and the headline keeps its height and shows the number's shape.",
       orientation:
         "Pills over one headline (`horizontal`), or totals in a side column (`vertical`) from 1280px and a two-by-two grid below it, each tab with its number on its own line and its trend underneath.",
