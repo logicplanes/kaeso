@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Button, DialogScope, SettingsGroup, SettingsRow, Section, Switch, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { MyMembership } from "~/api/generated/types";
@@ -11,6 +11,7 @@ import { projectPath } from "~/shell/pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function MembershipsPage() {
   const memberships = useMemberships();
@@ -150,12 +151,7 @@ function OrgEmails({ membership: m }: { membership: MyMembership }) {
       title={t("account.emailMeAboutOrg", "Email me about this organization")}
       description={t("account.emailMeAboutOrgHint", "Security emails arrive either way.")}
       control={
-        <Switch
-          aria-label={t("account.emailMeAboutOrg", "Email me about this organization")}
-          checked={!muted}
-          disabled={mute.isPending}
-          onCheckedChange={(on) => mute.mutate(!on)}
-        />
+        <SavedSwitch aria-label={t("account.emailMeAboutOrg", "Email me about this organization")} checked={!muted} save={(on) => mute.mutateAsync(!on)} />
       }
     />
   );

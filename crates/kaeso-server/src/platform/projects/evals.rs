@@ -6,7 +6,7 @@ use axum::body::{Body as HttpBody, Bytes};
 use axum::extract::State;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
-use kaeso_core::catalogue::resolve::Resolved;
+use kaeso_core::catalogue::resolve::{ResolveError, Resolved};
 use kaeso_core::id::{
     DatasetId, DatasetItemId, EvalCandidateId, EvalRunId, OrgId, ProjectId, PromptId, RequestId,
     ServiceAccountId, UserId,
@@ -31,7 +31,7 @@ use crate::platform::logs::{FeedbackView, feedback_of, log_store};
 use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query, id_param};
 use crate::platform::validate::validate_name;
-use crate::services::evals::scorers::{SCORERS_MAX, Score, Scorer};
+use crate::services::evals::scorers::{self, SCORERS_MAX, Score, Scorer};
 use crate::services::evals::{
     self as evals, CANDIDATES_MAX, CONCURRENCY_DEFAULT, CONCURRENCY_MAX, Priced,
 };
@@ -274,7 +274,7 @@ fn view(
     scores: Option<&[(Uuid, Value)]>,
     money: &Money,
 ) -> EvalView {
-    let scorers: Vec<Scorer> = serde_json::from_value(run.scorers.clone()).unwrap_or_default();
+    let scorers = scorers::stored(&run.scorers);
     let user = run.started_by_kind == "user";
     EvalView {
         id: EvalRunId::from_uuid(run.id),
@@ -411,11 +411,12 @@ async fn check(
         ));
     }
     let models = crate::services::catalogue::project_models(state, project).await?;
-    let unknown = |param: String| {
-        ApiError::invalid(
+    let unknown = |name: &str, param: String| match models.catalogue.resolve(name) {
+        Err(e @ ResolveError::Unreadable { .. }) => ApiError::invalid(&param, e.to_string()),
+        _ => ApiError::invalid(
             &param,
             "The project's catalogue holds no model of this name.",
-        )
+        ),
     };
     let mut out = Checked {
         candidates: Vec::new(),
@@ -433,7 +434,7 @@ async fn check(
         }
         out.priced.push(
             priced(state, &models, model)
-                .ok_or_else(|| unknown(format!("candidates[{i}].model")))?,
+                .ok_or_else(|| unknown(model, format!("candidates[{i}].model")))?,
         );
         let (prompt_id, prompt_name, prompt_version) = match &c.prompt {
             None if c.prompt_version.is_some() => {
@@ -499,7 +500,7 @@ async fn check(
         if let Scorer::Judge { model, .. } = &s {
             out.judges.push(
                 priced(state, &models, model.trim())
-                    .ok_or_else(|| unknown(format!("scorers[{i}].model")))?,
+                    .ok_or_else(|| unknown(model.trim(), format!("scorers[{i}].model")))?,
             );
         }
         out.scorers.push(s);
@@ -982,7 +983,7 @@ pub async fn export(
         .target("eval", EvalRunId::from_uuid(run.id))
         .write(&mut *state.pg.acquire().await?)
         .await?;
-    let scorers: Vec<Scorer> = serde_json::from_value(run.scorers.clone()).unwrap_or_default();
+    let scorers = scorers::stored(&run.scorers);
     let mut head = String::from(
         "item_id,candidate,model,prompt,prompt_version,state,request_id,reply,cost_usd,input_tokens,output_tokens,latency_ms,error",
     );

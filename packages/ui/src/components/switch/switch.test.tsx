@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import userEvent from "@testing-library/user-event";
 import { Switch } from "./switch.js";
 import { Segmented } from "../segmented/segmented.js";
@@ -36,6 +38,33 @@ describe("Switch", () => {
     expect(s).toHaveAttribute("aria-disabled", "true");
     rerender(<Switch aria-label="Require single sign-on" />);
     expect(document.activeElement).toBe(s);
+  });
+
+  it("goes where it was pressed while that is saved, but says on or off only once it is set", async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<Switch aria-label="Require two-factor" checked={false} saving onCheckedChange={onChange} />);
+    const s = screen.getByRole("switch", { name: "Require two-factor" });
+    expect(s).toHaveAttribute("data-saving", "on");
+    expect(s).toHaveAttribute("aria-busy", "true");
+    expect(s, "it isn't required yet").not.toBeChecked();
+    await userEvent.click(s);
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(<Switch aria-label="Require two-factor" checked onCheckedChange={onChange} />);
+    expect(s).toBeChecked();
+    expect(s).not.toHaveAttribute("data-saving");
+    rerender(<Switch aria-label="Require two-factor" checked saving={false} onCheckedChange={onChange} />);
+    expect(s).toHaveAttribute("data-saving", "off");
+    expect(s, "it is still required").toBeChecked();
+  });
+
+  it("draws a state being saved neither on nor off, with the thumb where it is going", () => {
+    const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+    const track = css.slice(css.indexOf("@utility choice-track {"), css.indexOf("@utility choice-thumb {"));
+    const saving = track.lastIndexOf("&[data-saving] {");
+    expect(track.slice(saving)).toContain("background-color: var(--track-saving);");
+    expect(saving, "after the on track, so it wins").toBeGreaterThan(track.indexOf("background-color: var(--track-on);"));
+    const thumb = css.slice(css.indexOf("@utility choice-thumb {"));
+    expect(thumb).toMatch(/:where\(\[data-saving="on"\]\) > & \{\s*translate: var\(--k-thumb-travel\) 0;/);
   });
 
   it("moves its thumb by its own travel per size, not Tailwind's translate that Safari replays on hover", () => {
