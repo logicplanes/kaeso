@@ -22,6 +22,9 @@ use crate::services::usage;
 use crate::state::AppState;
 
 mod flights;
+pub mod others;
+
+use others::Heard;
 
 pub type Rebuilds = flights::Flights<LimitsError>;
 
@@ -398,10 +401,17 @@ const CHARGE: &str = r"
 local now = tonumber(ARGV[1])
 local req = ARGV[2]
 local succeeded = ARGV[3] == '1'
+local write = ARGV[4]
 local limits = #KEYS / 2
 local out = {}
+-- A counter that is being built keeps the charge beside its mark, under the write it goes with.
+local function keep(key, slot, add)
+  if redis.call('HEXISTS', key, 'w') == 0 then return end
+  if add > 0 then redis.call('HINCRBY', key, 'w:' .. slot .. write, add) end
+  if succeeded then redis.call('HINCRBY', key, 'wn:' .. slot .. write, 1) end
+end
 for i = 1, limits do
-  local b = 4 + (i - 1) * 5
+  local b = 5 + (i - 1) * 5
   local t = tonumber(ARGV[b])
   local add = tonumber(ARGV[b + 1])
   local ttl = tonumber(ARGV[b + 2])
@@ -444,6 +454,7 @@ for i = 1, limits do
       table.insert(out, tonumber(v))
       table.insert(out, after)
     else
+      keep(key, '', add)
       table.insert(out, -1)
       table.insert(out, -1)
     end
@@ -466,6 +477,7 @@ for i = 1, limits do
       table.insert(out, before)
       table.insert(out, before + add)
     else
+      keep(key, hour .. ':', add)
       table.insert(out, -1)
       table.insert(out, -1)
     end
@@ -537,25 +549,84 @@ redis.call('DEL', KEYS[#KEYS])
 return 1
 ";
 
+// Marks the counters that are missing, so charges are kept while they are built: how many it did.
+// A mark nobody builds on goes by itself.
+const MARK: &str = r"
+local marked = 0
+for i = 1, #KEYS do
+  if redis.call('HEXISTS', KEYS[i], 'v') == 0 and redis.call('HEXISTS', KEYS[i], 'a') == 0 then
+    redis.call('HSET', KEYS[i], 'w', 1)
+    redis.call('EXPIRE', KEYS[i], 30)
+    marked = marked + 1
+  end
+end
+return marked
+";
+
+// What was charged while a counter was built, by `slot`: only of writes its sums don't hold,
+// which `covered` names from `ARGV[first]` on. Takes the mark and what was kept away.
+const KEPT: &str = r"
+local function kept(key, first)
+  local covered = {}
+  for i = first, #ARGV do covered[ARGV[i]] = true end
+  local units, counts = {}, {}
+  local fields = redis.call('HGETALL', key)
+  for j = 1, #fields, 2 do
+    local tag, rest = string.match(fields[j], '^(wn?):(.+)$')
+    if tag then
+      local slot, id = string.match(rest, '^(%d+):(.+)$')
+      if not slot then slot, id = '', rest end
+      if not covered[id] then
+        local to = tag == 'w' and units or counts
+        to[slot] = (to[slot] or 0) + tonumber(fields[j + 1])
+      end
+      redis.call('HDEL', key, fields[j])
+    end
+  end
+  redis.call('HDEL', key, 'w')
+  return units, counts
+end
+";
+
 const REBUILD: &str = r"
 if redis.call('HEXISTS', KEYS[1], 'v') == 0 then
-  redis.call('HSET', KEYS[1], 'v', ARGV[1], 'n', ARGV[2], 'a', ARGV[4])
+  local units, counts = kept(KEYS[1], 5)
+  redis.call('HSET', KEYS[1], 'v', tonumber(ARGV[1]) + (units[''] or 0), 'n', tonumber(ARGV[2]) + (counts[''] or 0), 'a', ARGV[4])
   if tonumber(ARGV[3]) > 0 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[3])) end
 end
 return 1
 ";
 
-// A rolling budget's hours: `ARGV` holds its average, its key's lifetime, then each hour with what
-// it used and its requests.
+// A rolling budget's hours: `ARGV` holds its average, its key's lifetime, how many hours follow,
+// then each hour with what it used and its requests, then the writes those hold.
 const REBUILD_ROLLING: &str = r"
 if redis.call('HEXISTS', KEYS[1], 'a') == 0 then
+  local last = 3 + tonumber(ARGV[3]) * 3
+  local units, counts = kept(KEYS[1], last + 1)
   redis.call('HSET', KEYS[1], 'a', ARGV[1])
-  for i = 3, #ARGV, 3 do
+  for i = 4, last, 3 do
     redis.call('HSET', KEYS[1], 'b' .. ARGV[i], ARGV[i + 1], 'c' .. ARGV[i], ARGV[i + 2])
   end
+  for hour, n in pairs(units) do redis.call('HINCRBY', KEYS[1], 'b' .. hour, n) end
+  for hour, n in pairs(counts) do redis.call('HINCRBY', KEYS[1], 'c' .. hour, n) end
   redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
 end
 return 1
+";
+
+// Raises a counter's fields to what was found to be used at least; never lowers one, nor makes a
+// counter that is gone. `ARGV` holds each field with its amount.
+const RAISE: &str = r"
+if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then return 0 end
+local raised = 0
+for i = 2, #ARGV, 2 do
+  local least = tonumber(ARGV[i + 1])
+  if tonumber(redis.call('HGET', KEYS[1], ARGV[i]) or '0') < least then
+    redis.call('HSET', KEYS[1], ARGV[i], least)
+    raised = 1
+  end
+end
+return raised
 ";
 
 // `KEYS` holds each distrusted counter followed by its limit's holds.
@@ -592,7 +663,7 @@ return 1
 static ADMIT_SCRIPT: std::sync::LazyLock<Script> =
     std::sync::LazyLock::new(|| Script::new(&[RELEASE, ADMIT].concat()));
 static REBUILD_ROLLING_SCRIPT: std::sync::LazyLock<Script> =
-    std::sync::LazyLock::new(|| Script::new(REBUILD_ROLLING));
+    std::sync::LazyLock::new(|| Script::new(&[KEPT, REBUILD_ROLLING].concat()));
 static UNHOUR_SCRIPT: std::sync::LazyLock<Script> =
     std::sync::LazyLock::new(|| Script::new(&[RELEASE, UNHOUR_ALL].concat()));
 static RELEASE_SCRIPT: std::sync::LazyLock<Script> =
@@ -600,7 +671,9 @@ static RELEASE_SCRIPT: std::sync::LazyLock<Script> =
 static CHARGE_SCRIPT: std::sync::LazyLock<Script> =
     std::sync::LazyLock::new(|| Script::new(&[RELEASE, CHARGE].concat()));
 static REBUILD_SCRIPT: std::sync::LazyLock<Script> =
-    std::sync::LazyLock::new(|| Script::new(REBUILD));
+    std::sync::LazyLock::new(|| Script::new(&[KEPT, REBUILD].concat()));
+static MARK_SCRIPT: std::sync::LazyLock<Script> = std::sync::LazyLock::new(|| Script::new(MARK));
+static RAISE_SCRIPT: std::sync::LazyLock<Script> = std::sync::LazyLock::new(|| Script::new(RAISE));
 static INVALIDATE_SCRIPT: std::sync::LazyLock<Script> =
     std::sync::LazyLock::new(|| Script::new(&[RELEASE, INVALIDATE].concat()));
 static EXTEND_SCRIPT: std::sync::LazyLock<Script> =
@@ -1622,7 +1695,13 @@ impl Span {
     }
 }
 
-type Gate<'a> = Option<tokio::sync::RwLockWriteGuard<'a, ()>>;
+// What a rebuild read: its sums, the writes whose usage they hold, and the gate it then sets the
+// counter under.
+struct Read<'a> {
+    sums: BTreeMap<i64, store::Used>,
+    covered: Vec<Uuid>,
+    _gate: Option<tokio::sync::RwLockWriteGuard<'a, ()>>,
+}
 
 // What `l` has used: what PostgreSQL has and what this gateway has yet to write, each write once.
 // For a rebuild, the second is read under the gate it then sets the counter under.
@@ -1631,12 +1710,14 @@ async fn read_used<'a>(
     project: Uuid,
     l: &Limit,
     span: Span,
-    rebuilds: bool,
-) -> Result<(BTreeMap<i64, store::Used>, Gate<'a>), LimitsError> {
+    // For a rebuild: the writes of other gateways PostgreSQL has.
+    others: Option<&[Uuid]>,
+) -> Result<Read<'a>, LimitsError> {
     let (pg, project_id) = (&state.pg, Some(project));
     let reading = state.usage.reading();
     for _ in 0..READS {
-        let asked = reading.writes();
+        let mut asked = reading.writes();
+        asked.extend(others.unwrap_or_default());
         let (mut sums, beside) = match span {
             Span::Whole(past) => {
                 let (used, beside) = store::used_beside(pg, project_id, l, past, &asked).await?;
@@ -1649,7 +1730,7 @@ async fn read_used<'a>(
                 (hours.collect(), beside)
             }
         };
-        let gate = if rebuilds {
+        let gate = if others.is_some() {
             Some(state.charging.rebuilding().await)
         } else {
             None
@@ -1660,7 +1741,15 @@ async fn read_used<'a>(
             }
         });
         if whole {
-            return Ok((sums, gate));
+            // Under the gate no request of this gateway is between its usage and its charge, so
+            // what was charged with a write of its own is among the sums.
+            let mut covered = reading.writes();
+            covered.extend(beside.written);
+            return Ok(Read {
+                sums,
+                covered,
+                _gate: gate,
+            });
         }
     }
     Err(LimitsError::NotRebuilt)
@@ -1674,8 +1763,80 @@ pub async fn used_by(
     l: &Limit,
     past: Past,
 ) -> Result<store::Used, LimitsError> {
-    let (sums, _) = read_used(state, project, l, Span::Whole(past), false).await?;
-    Ok(sums.into_values().next().unwrap_or_default())
+    let read = read_used(state, project, l, Span::Whole(past), None).await?;
+    Ok(read.sums.into_values().next().unwrap_or_default())
+}
+
+// Marks the counters of `limits` that are missing and has the other gateways write what they
+// hold, once for all of them; when none is missing, nobody is asked.
+async fn hear_others(
+    state: &AppState,
+    limits: impl IntoIterator<Item = &Limit>,
+    at: OffsetDateTime,
+) -> Heard {
+    let mut script = MARK_SCRIPT.prepare_invoke();
+    let mut any = false;
+    for l in limits.into_iter().filter(|l| is_rebuilt(l)) {
+        script.key(state.valkey.key(&l.counter(at)));
+        any = true;
+    }
+    if !any {
+        return Heard::default();
+    }
+    let mut conn = state.valkey.conn();
+    // Without a mark the counter is built as well; what ends meanwhile elsewhere may be missing.
+    match tokio::time::timeout(VALKEY_DEADLINE, script.invoke_async::<i64>(&mut conn)).await {
+        Ok(Ok(marked)) if marked > 0 => others::ask(state).await,
+        _ => Heard::default(),
+    }
+}
+
+// Raises a counter that was built without an answer of every gateway, once those have written.
+fn raise_later(state: &AppState, project: Uuid, l: &Limit, now: OffsetDateTime) {
+    let (state, l) = (state.clone(), l.clone());
+    tokio::spawn(async move {
+        tokio::time::sleep(RAISED_AFTER).await;
+        if let Err(e) = raise(&state, project, &l, now).await {
+            tracing::warn!(error = %e, "cannot read again what a budget used");
+        }
+    });
+}
+
+// Longer than the time between two writes of a gateway.
+const RAISED_AFTER: Duration = Duration::from_secs(15);
+
+/// Raises a counter to what its limit has used at least by now. What is read may lack what other
+/// gateways hold, never the reverse, so the higher of the two is the closer one.
+pub async fn raise(
+    state: &AppState,
+    project: Uuid,
+    l: &Limit,
+    at: OffsetDateTime,
+) -> Result<bool, LimitsError> {
+    let span = span_of(l, at);
+    let read = read_used(state, project, l, span, Some(&[])).await?;
+    let mut script = RAISE_SCRIPT.key(state.valkey.key(&l.counter(at)));
+    script.arg(if l.rolling.is_some() { "a" } else { "v" });
+    for (slot, used) in &read.sums {
+        let (units, count) = match span {
+            Span::Whole(_) => ("v".to_owned(), "n".to_owned()),
+            Span::Hours(..) => (format!("b{slot}"), format!("c{slot}")),
+        };
+        script.arg(units).arg(units_used(l, used));
+        script.arg(count).arg(used.succeeded);
+    }
+    let mut conn = state.valkey.conn();
+    Ok(script.invoke_async::<i64>(&mut conn).await? == 1)
+}
+
+// A rolling window's counter holds each hour, so hours leave it as the window moves on.
+fn span_of(l: &Limit, now: OffsetDateTime) -> Span {
+    let past = l.past(now);
+    if l.rolling.is_some() {
+        Span::Hours(l.start(now).unwrap_or(now), past.until)
+    } else {
+        Span::Whole(past)
+    }
 }
 
 async fn rebuild(
@@ -1683,30 +1844,39 @@ async fn rebuild(
     project: Uuid,
     l: &Limit,
     now: OffsetDateTime,
+    heard: &Heard,
 ) -> Result<(), LimitsError> {
-    let units = |u: &store::Used| units_used(l, u);
-    if l.rolling.is_some() {
-        return rebuild_rolling(state, project, l, now, units).await;
-    }
-    let (sums, gate) = read_used(state, project, l, Span::Whole(l.past(now)), true).await?;
-    let used = sums.into_values().next().unwrap_or_default();
-    let value = units(&used);
-    let count = used.succeeded;
-    let average = if count == 0 {
-        average(state, project, l, now, units).await?
+    let read = read_used(state, project, l, span_of(l, now), Some(&heard.written)).await?;
+    let average = if read.sums.values().all(|u| u.succeeded == 0) {
+        average(state, project, l, now, |u| units_used(l, u)).await?
     } else {
         0
     };
+    let key = state.valkey.key(&l.counter(now));
+    let mut script = if l.rolling.is_some() {
+        let mut script = REBUILD_ROLLING_SCRIPT.key(key);
+        script.arg(average).arg(ttl(l)).arg(read.sums.len());
+        for (hour, used) in &read.sums {
+            script.arg(*hour);
+            script.arg(units_used(l, used)).arg(used.succeeded);
+        }
+        script
+    } else {
+        let used = read.sums.values().next().cloned().unwrap_or_default();
+        let mut script = REBUILD_SCRIPT.key(key);
+        script.arg(units_used(l, &used)).arg(used.succeeded);
+        script.arg(ttl(l)).arg(average);
+        script
+    };
+    for write in &read.covered {
+        script.arg(write.to_string());
+    }
     let mut conn = state.valkey.conn();
-    REBUILD_SCRIPT
-        .key(state.valkey.key(&l.counter(now)))
-        .arg(value)
-        .arg(count)
-        .arg(ttl(l))
-        .arg(average)
-        .invoke_async::<i64>(&mut conn)
-        .await?;
-    drop(gate);
+    script.invoke_async::<i64>(&mut conn).await?;
+    drop(read);
+    if heard.missing > 0 {
+        raise_later(state, project, l, now);
+    }
     Ok(())
 }
 
@@ -1732,51 +1902,19 @@ async fn average(
     })
 }
 
-// A rolling window's counter holds each hour, so hours leave it as the window moves on.
-async fn rebuild_rolling(
-    state: &AppState,
-    project: Uuid,
-    l: &Limit,
-    now: OffsetDateTime,
-    units: impl Fn(&store::Used) -> i64,
-) -> Result<(), LimitsError> {
-    let from = l.start(now).unwrap_or(now);
-    let (hours, gate) = read_used(
-        state,
-        project,
-        l,
-        Span::Hours(from, l.past(now).until),
-        true,
-    )
-    .await?;
-    let average = if hours.values().all(|u| u.succeeded == 0) {
-        average(state, project, l, now, &units).await?
-    } else {
-        0
-    };
-    let mut script = REBUILD_ROLLING_SCRIPT.key(state.valkey.key(&l.counter(now)));
-    script.arg(average).arg(ttl(l));
-    for (hour, used) in &hours {
-        script.arg(*hour).arg(units(used)).arg(used.succeeded);
-    }
-    let mut conn = state.valkey.conn();
-    script.invoke_async::<i64>(&mut conn).await?;
-    drop(gate);
-    Ok(())
-}
-
 async fn rebuild_once(
     state: &AppState,
     project: Uuid,
     l: &Limit,
     now: OffsetDateTime,
+    heard: &Heard,
 ) -> Result<(), Arc<LimitsError>> {
     let key = state.valkey.key(&l.counter(now));
-    let (st, limit) = (state.clone(), l.clone());
+    let (st, limit, heard) = (state.clone(), l.clone(), heard.clone());
     state
         .rebuilds
         .run(key, move || async move {
-            rebuild(&st, project, &limit, now).await
+            rebuild(&st, project, &limit, now, &heard).await
         })
         .await
 }
@@ -1854,10 +1992,14 @@ async fn admit_in(
                 ));
             }
             Ok(Admit::Missing(list)) if attempt == 0 => {
-                for i in list {
-                    if let Some(l) = applicable.get(i)
-                        && let Err(e) = rebuild_once(state, a.caller.project_id, l, a.at).await
-                    {
+                let missing: Vec<&Limit> = list
+                    .into_iter()
+                    .filter_map(|i| applicable.get(i).copied())
+                    .collect();
+                let heard = hear_others(state, missing.iter().copied(), a.at).await;
+                for l in missing {
+                    let project = a.caller.project_id;
+                    if let Err(e) = rebuild_once(state, project, l, a.at, &heard).await {
                         return Some(fail(&applicable, &e));
                     }
                 }
@@ -2208,6 +2350,8 @@ pub struct Charge {
     pub requests: i64,
     /// The tool calls its reply made, which a session's tool call budget counts.
     pub tool_calls: i64,
+    /// The write its usage goes to PostgreSQL with.
+    pub write: Uuid,
 }
 
 /// Builds the counters of the limits an observed request is charged to, as admission does for
@@ -2233,8 +2377,13 @@ pub async fn prepare_observed(
         caller.key_id,
         target,
     );
-    for l in applicable.into_iter().filter(|l| !l.kind.is_rate()) {
-        if let Err(e) = rebuild_once(state, caller.project_id, l, at).await {
+    let budgets: Vec<&Limit> = applicable
+        .into_iter()
+        .filter(|l| !l.kind.is_rate())
+        .collect();
+    let heard = hear_others(state, budgets.iter().copied(), at).await;
+    for l in budgets {
+        if let Err(e) = rebuild_once(state, caller.project_id, l, at, &heard).await {
             tracing::warn!(error = %e, "cannot build a limit counter for an observed request");
         }
     }
@@ -2389,8 +2538,14 @@ pub async fn build_missing(
             Ok(Ok(built)) => built,
             _ => return,
         };
-    for (l, _) in budgets.iter().zip(built).filter(|(_, built)| !built) {
-        if let Err(e) = rebuild_once(state, caller.project_id, l, at).await {
+    let missing: Vec<&Limit> = budgets
+        .into_iter()
+        .zip(built)
+        .filter_map(|(l, built)| (!built).then_some(l))
+        .collect();
+    let heard = hear_others(state, missing.iter().copied(), at).await;
+    for l in missing {
+        if let Err(e) = rebuild_once(state, caller.project_id, l, at, &heard).await {
             tracing::warn!(error = %e, "cannot build a limit counter before a charge");
         }
     }
@@ -2417,9 +2572,11 @@ pub async fn build_skipped(
         target,
     )
     .into_iter()
-    .filter(|l| !l.kind.is_rate() && !charged.iter().any(|(c, _, _)| c.id == l.id));
+    .filter(|l| !l.kind.is_rate() && !charged.iter().any(|(c, _, _)| c.id == l.id))
+    .collect::<Vec<_>>();
+    let heard = hear_others(state, skipped.iter().copied(), at).await;
     for l in skipped {
-        if let Err(e) = rebuild_once(state, caller.project_id, l, at).await {
+        if let Err(e) = rebuild_once(state, caller.project_id, l, at, &heard).await {
             tracing::warn!(error = %e, "cannot build a limit counter a charge found missing");
         }
     }
@@ -2433,6 +2590,7 @@ pub async fn charge_started_job(
     target: Target<'_>,
     known: Option<&Applying>,
     (request_id, at): (&str, OffsetDateTime),
+    write: Uuid,
 ) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
     let usage = Charge {
         tokens: 0,
@@ -2444,6 +2602,7 @@ pub async fn charge_started_job(
         succeeded: true,
         requests: 1,
         tool_calls: 0,
+        write,
     };
     let owed = || Owed::new(caller, target, request_id, at, true);
     let all = limits_to_charge(state, caller, known, owed).await?;
@@ -2472,7 +2631,8 @@ async fn run_charge(
     script
         .arg(state.clock.now().unix_timestamp())
         .arg(request_id)
-        .arg(if usage.succeeded { "1" } else { "0" });
+        .arg(if usage.succeeded { "1" } else { "0" })
+        .arg(usage.write.to_string());
     let hour = at.unix_timestamp().div_euclid(3600) * 3600;
     for l in charged {
         script

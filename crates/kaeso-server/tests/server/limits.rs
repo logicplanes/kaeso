@@ -1931,6 +1931,7 @@ async fn a_bounded_request_waits_until_the_token_rate_has_room_for_it() {
             succeeded: true,
             requests: 1,
             tool_calls: 0,
+            write: uuid::Uuid::nil(),
         },
     )
     .await
@@ -2452,6 +2453,139 @@ async fn a_counter_built_while_usage_is_written_counts_it_once() {
         assert_eq!(next.await.status, StatusCode::OK);
         used(&env, lim["id"].as_str().unwrap(), "56").await;
     }
+}
+
+// Two gateways of one install that listen to each other, as `serve` starts them.
+async fn beside(env: &Env, own: &[(&str, &str)]) -> common::App {
+    use kaeso_server::services::limits::others;
+    let second = env.second_gateway_with(own).await;
+    for state in [&env.app.state, &second.state] {
+        others::listen(state);
+        common::eventually("the gateway listening", || async {
+            state.others.is_listening()
+        })
+        .await;
+    }
+    second
+}
+
+async fn ask_at(app: &common::App, key: &str) -> StatusCode {
+    let body = capped("Hi", MOCK_OUTPUT_TOKENS);
+    call_app(app, "/v1/messages", Some(key), true, Some(body))
+        .await
+        .status
+}
+
+#[tokio::test]
+async fn a_rebuilt_counter_holds_what_another_gateway_has_not_written_yet() {
+    for window in [
+        json!({ "period": "total" }),
+        json!({ "period": "hour", "rolling": 5 }),
+    ] {
+        let env = common::v1::env(None, None).await;
+        let second = beside(&env, &[]).await;
+        let (secret, id) = key_of(&env, "k", json!({})).await;
+        let mut body = total_of(&id, 1000);
+        body.as_object_mut()
+            .unwrap()
+            .extend(window.as_object().unwrap().clone());
+        let lim = limit(&env, body).await;
+        for _ in 0..3 {
+            assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+        }
+        second.state.in_flight.settled().await;
+        lose_counters(&env).await;
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+        used(&env, lim["id"].as_str().unwrap(), "112").await;
+        // Its usage went out once: nothing is left to write, and nothing was written twice.
+        assert!(second.state.usage.is_empty());
+        written(&env).await;
+        lose_counters(&env).await;
+        used(&env, lim["id"].as_str().unwrap(), "112").await;
+    }
+}
+
+#[tokio::test]
+async fn a_request_that_ends_elsewhere_while_a_counter_is_built_counts_in_it() {
+    let env = common::v1::env(None, None).await;
+    let second = beside(&env, &[]).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+
+    let mut gate = env.mock.gate();
+    let body = held_at(&gate, "Hi");
+    let elsewhere = call_app(&second, "/v1/messages", Some(&secret), true, Some(body));
+    let build = async {
+        gate.wait_for(1).await;
+        env.app.state.in_flight.settled().await;
+        lose_counters(&env).await;
+        // The build has read PostgreSQL and waits for a request of its own gateway.
+        let finishing = env.app.state.charging.finishing().await;
+        let next = ask(&env, &secret);
+        tokio::pin!(next);
+        let waits = || env.app.state.charging.finishing().now_or_never().is_none();
+        while !waits() {
+            tokio::select! {
+                r = &mut next => panic!("answered before its counter was built: {}", r.text()),
+                () = tokio::time::sleep(Duration::from_millis(1)) => {}
+            }
+        }
+        gate.open();
+        let kept = async || {
+            let mut conn = env.services.valkey.conn();
+            let fields: Vec<String> = redis::cmd("HKEYS")
+                .arg(total_counter(&env, &lim))
+                .query_async(&mut conn)
+                .await
+                .unwrap();
+            fields.iter().any(|f| f.starts_with("w:"))
+        };
+        common::eventually("the other gateway's charge being kept", kept).await;
+        drop(finishing);
+        assert_eq!(next.await.status, StatusCode::OK);
+    };
+    let (r, ()) = tokio::join!(elsewhere, build);
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    used(&env, lim["id"].as_str().unwrap(), "84").await;
+}
+
+#[tokio::test]
+async fn a_gateway_that_does_not_answer_is_waited_for_once_and_its_usage_raised_later() {
+    use kaeso_server::services::limits;
+    let env = common::v1::env(None, None).await;
+    let pg =
+        common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
+    let second = beside(&env, &[("KAESO_POSTGRES_URL", pg.url.as_str())]).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+    second.state.in_flight.settled().await;
+    // Its PostgreSQL doesn't answer, so neither does it.
+    pg.freeze_the_answer_to(b"usage_writes");
+    let mut waited = Vec::new();
+    for _ in 0..2 {
+        lose_counters(&env).await;
+        let began = tokio::time::Instant::now();
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+        waited.push(began.elapsed());
+    }
+    assert!(waited[0] >= Duration::from_millis(900), "{waited:?}");
+    assert!(waited[1] < Duration::from_millis(900), "{waited:?}");
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+
+    // It writes after all, and the counter is raised to that once.
+    kaeso_server::services::usage::flush(&second.state)
+        .await
+        .unwrap();
+    let state = &env.app.state;
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    let limits = limits::project_limits(state, project.uuid()).await.unwrap();
+    let l = limits.first().unwrap();
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    assert!(limits::raise(state, project.uuid(), l, at).await.unwrap());
+    used(&env, lim["id"].as_str().unwrap(), "84").await;
+    assert!(!limits::raise(state, project.uuid(), l, at).await.unwrap());
 }
 
 #[tokio::test]

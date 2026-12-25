@@ -202,10 +202,24 @@ impl Valkey {
         Ok(())
     }
 
+    /// Sends a message on a channel of this install; how many gateways listen there.
+    pub async fn ask(&self, channel: &str, message: &str) -> Result<usize, StoreError> {
+        Ok(redis::cmd("PUBLISH")
+            .arg(self.key(channel))
+            .arg(message)
+            .query_async(&mut self.conn())
+            .await?)
+    }
+
     pub fn subscribe_invalidations(&self) -> mpsc::Receiver<Invalidation> {
+        self.subscribe(INVALIDATE)
+    }
+
+    /// The messages on a channel of this install, and when it is and isn't listened to.
+    pub fn subscribe(&self, channel: &str) -> mpsc::Receiver<Invalidation> {
         let (tx, rx) = mpsc::channel(1024);
         let client = self.client.clone();
-        let channel = self.key(INVALIDATE);
+        let channel = self.key(channel);
         tokio::spawn(async move {
             loop {
                 if tx.is_closed() {

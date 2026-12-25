@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -44,6 +44,9 @@ type BatchKey = (
 );
 
 const SHARDS: usize = 16;
+
+// More writes than end between a counter's mark and the read it is built from.
+const LATEST_WRITES: usize = 16;
 
 type Open = HashMap<BatchKey, UsageRow>;
 
@@ -91,6 +94,8 @@ struct Rows {
     // Writes that ended while a `Reading` was open, with the turn they ended at: the sums it read
     // may be from before them.
     ended: Vec<(u64, Taken)>,
+    // The ids of the last writes that ended.
+    latest: VecDeque<Uuid>,
     // The turns the open readings began at.
     readings: Vec<u64>,
     turn: u64,
@@ -119,6 +124,7 @@ impl Reading<'_> {
         std::iter::once(state.open)
             .chain(state.taken.iter().map(|t| t.id))
             .chain(state.ended.iter().map(|(_, t)| t.id))
+            .chain(state.latest.iter().copied())
             .collect()
     }
 
@@ -340,6 +346,7 @@ impl Batch {
                 taken: Vec::new(),
                 open,
                 ended: Vec::new(),
+                latest: VecDeque::new(),
                 readings: Vec::new(),
                 turn: 0,
             }),
@@ -352,11 +359,12 @@ impl Batch {
         self.journal.as_ref()
     }
 
-    pub fn add(&self, row: UsageRow) {
+    /// Counts a row; the id of the write it goes out with.
+    pub fn add(&self, row: UsageRow) -> Uuid {
         let key = key_of(&row);
         let mut shard = lock(of_this_thread(&self.open));
+        let write = shard.write;
         if self.journal.is_some() {
-            let write = shard.write;
             shard.journal.push((write, row.clone()));
         }
         add_keyed(&mut shard.rows, key, row);
@@ -364,6 +372,12 @@ impl Batch {
         if let Some(journal) = &self.journal {
             journal.wake();
         }
+        write
+    }
+
+    /// The ids of the last writes PostgreSQL took, for a gateway that asks.
+    pub fn latest_writes(&self) -> Vec<Uuid> {
+        lock(&self.rows).latest.iter().copied().collect()
     }
 
     // Tool calls are counted in memory per day, project and server, so a warm call writes
@@ -534,6 +548,10 @@ impl Batch {
         let mut state = lock(&self.rows);
         let at = state.taken.iter().position(|t| t.id == id)?;
         let mut taken = state.taken.remove(at);
+        state.latest.push_back(id);
+        if state.latest.len() > LATEST_WRITES {
+            state.latest.pop_front();
+        }
         let from = taken.from.take();
         if !state.readings.is_empty() {
             let turn = state.next_turn();
@@ -1350,7 +1368,7 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: Offs
     );
     engine::build_missing(state, &caller, target, at).await;
     let finishing = state.charging.finishing().await;
-    state.usage.add(row(session, &caller, part, at));
+    let write = state.usage.add(row(session, &caller, part, at));
     let charge = Charge {
         tokens: i(part.tokens()),
         input: i(part.input_tokens),
@@ -1361,6 +1379,7 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: Offs
         succeeded: false,
         requests: 0,
         tool_calls: 0,
+        write,
     };
     let charged = engine::charge(
         state,
@@ -1390,7 +1409,7 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
     media.characters = media.characters.saturating_sub(i(settled.characters));
     media.audio_ms = media.audio_ms.saturating_sub(i(settled.audio_ms));
     let finishing = state.charging.finishing().await;
-    state.usage.add(UsageRow {
+    let write = state.usage.add(UsageRow {
         requests: i64::from(!completes_job(outcome)),
         errors: i64::from(outcome.is_error() && !completes_job(outcome)),
         media,
@@ -1423,7 +1442,8 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
             outcome.provider_id(),
         );
         let request = (request_id.as_str(), at);
-        let counted = engine::charge_started_job(state, &caller, target, known, request).await;
+        let counted =
+            engine::charge_started_job(state, &caller, target, known, request, write).await;
         let held = engine::hold_job(state, &caller, target, known, request).await;
         drop(finishing);
         if let Err(e) = held {
@@ -1446,6 +1466,7 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         succeeded: !outcome.is_error(),
         requests: i64::from(!outcome.is_error() && !completes_job(outcome)),
         tool_calls: i64::from(outcome.tool_calls),
+        write,
     };
     let target = limits::Target::new(
         entry,
