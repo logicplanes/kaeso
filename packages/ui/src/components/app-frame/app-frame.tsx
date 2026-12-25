@@ -150,7 +150,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           }}
           id={mainId}
           data-sidebar-follows=""
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-panel beside:my-8 beside:mr-8 beside:rounded-panel beside:shadow-panel"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-panel"
         >
           {children}
         </Main>
@@ -523,11 +523,11 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
 ) {
   const phone = useCompact();
   const wide = useWide();
-  const about = description && <p className="basis-full text-body text-fg-secondary beside:text-body-lg beside:font-regular">{description}</p>;
+  const about = description && <p className={cn("basis-full text-fg-secondary", wide ? "text-body-lg font-regular" : "text-body")}>{description}</p>;
   const page = (
     <Body ref={ref} className="relative">
       {wide && <MenuButton className="absolute top-10 left-gutter z-10" />}
-      <div className={cn("settings-column w-full px-gutter pt-8 pb-96 beside:pt-56", className)} {...props}>
+      <div className={cn("settings-column w-full px-gutter pb-96", wide ? "pt-56" : "pt-8", className)} {...props}>
         {wide ? (
           <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
             <h1 className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</h1>

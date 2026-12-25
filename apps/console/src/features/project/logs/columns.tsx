@@ -231,7 +231,7 @@ export function logColumns({
       (r: LiveRow) => r.status,
       (v, r) => (r.running ? <RunningStatus running={r.running} /> : <StatusCode code={v} />),
     ),
-    endpoint: col.mono({ id: "endpoint", header: columnLabel("endpoint"), size: 152, priority: 3 }, (r: LiveRow) => r.endpoint),
+    endpoint: col.mono({ id: "endpoint", header: columnLabel("endpoint"), size: phone ? 184 : 152, priority: 3 }, (r: LiveRow) => r.endpoint),
     model: col.custom(
       {
         id: "model",

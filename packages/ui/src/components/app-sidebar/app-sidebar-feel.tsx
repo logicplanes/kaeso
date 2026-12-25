@@ -96,8 +96,18 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
       if (e.pointerType !== "touch") leaving = setTimeout(leave, LEAVE);
     };
     const onEnter = () => clearTimeout(leaving);
-    const onPress = (e: Event) => {
-      if (!root.contains(e.target as Element) && !root.querySelector(OPENED)) setPeeking(false);
+    const swallow = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const onPress = (e: globalThis.PointerEvent) => {
+      if (root.contains(e.target as Element) || root.querySelector(OPENED)) return;
+      // A finger that puts the panel away means only that, not what lies under it; a drag that follows brings no click.
+      if (open.current && hidden && e.pointerType === "touch") {
+        doc.addEventListener("click", swallow, { capture: true, once: true });
+        setTimeout(() => doc.removeEventListener("click", swallow, true), 500);
+      }
+      setPeeking(false);
     };
     // Docked, the chosen page's area is the one the panel already shows.
     const onChosen = (e: MouseEvent) => {

@@ -37,6 +37,8 @@
     @slot;
   }
 }
+/* A phone held upright, where menus, pickers and dialogs rise from the foot of the screen; elsewhere they are the ordinary ones. */
+@custom-variant foot (@media (pointer: coarse) and (max-width: 639px));
 /* What stands beside the page: its sidebar (`beside`), or nothing, and then its header is the bar that opens the navigation
    (`bar`). A frame whose sidebar has a rail says so itself (`data-frame-nav`); any other goes by its window's width. */
 @custom-variant bar {
@@ -1424,13 +1426,19 @@
    that rounds the page itself. */
 @utility frame-panel {
   @variant beside {
+    margin-block: 8px;
+    margin-right: 8px;
+    border-radius: var(--k-radius-panel);
+    box-shadow: var(--k-shadow-panel);
+  }
+  @media (width >= 64rem) {
     [data-app-frame]:not(:has(.sidebar-motion:not([data-collapsed]))) > & {
       margin-left: 8px;
     }
-    [data-app-frame]:has([data-sidebar-panel]:not([data-panel-hidden])) > & {
-      border-start-start-radius: 0 !important;
-      border-end-start-radius: 0 !important;
-    }
+  }
+  [data-frame-nav="sidebar"]:has([data-sidebar-panel]:not([data-panel-hidden])) > & {
+    border-start-start-radius: 0 !important;
+    border-end-start-radius: 0 !important;
   }
 }
 @utility divider-r {
@@ -2401,7 +2409,7 @@
   justify-content: center;
 }
 /* On a phone it stands on the screen's foot, so its footer does too while its top edge moves. */
-@media (width < 40rem) {
+@media (pointer: coarse) and (max-width: 639px) {
   [data-resizing]:is(.dialog-limits, .dialog-limits-top):has(> [data-dialog-frame]) {
     justify-content: flex-end;
   }
@@ -2732,26 +2740,24 @@
   }
 }
 /* The page behind moves a little along with it. */
-[data-app-frame] {
-  @variant bar {
+[data-frame-nav="phone"] {
+  & > :is([data-phone-bar], [data-sidebar-follows]) {
+    transition: transform var(--k-duration-close-screen) var(--k-ease-drawer);
+  }
+  &[data-nav-open] > :is([data-phone-bar], [data-sidebar-follows]) {
+    transform: translateX(calc(56px * (1 - var(--k-nav-out, 0))));
+    transition-duration: var(--k-duration-screen);
+  }
+  &[data-nav-dragged] > :is([data-phone-bar], [data-sidebar-follows]) {
+    transition: none;
+  }
+  :root:not([data-k-pointer]) & > :is([data-phone-bar], [data-sidebar-follows]) {
+    transition-duration: 0ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
     & > :is([data-phone-bar], [data-sidebar-follows]) {
-      transition: transform var(--k-duration-close-screen) var(--k-ease-drawer);
-    }
-    &[data-nav-open] > :is([data-phone-bar], [data-sidebar-follows]) {
-      transform: translateX(calc(56px * (1 - var(--k-nav-out, 0))));
-      transition-duration: var(--k-duration-screen);
-    }
-    &[data-nav-dragged] > :is([data-phone-bar], [data-sidebar-follows]) {
+      transform: none !important;
       transition: none;
-    }
-    :root:not([data-k-pointer]) & > :is([data-phone-bar], [data-sidebar-follows]) {
-      transition-duration: 0ms;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      & > :is([data-phone-bar], [data-sidebar-follows]) {
-        transform: none !important;
-        transition: none;
-      }
     }
   }
 }
@@ -2806,14 +2812,12 @@
 }
 /* Beside a rail the page keeps its place while the panel is hidden, and the button that brings the panel back stands with its
    picture, not its box, on the edge of the page's content. */
-[data-app-frame]:has([data-sidebar-rail]) {
-  @variant beside {
-    & > [data-sidebar-follows] {
-      margin-left: 0 !important;
-    }
-    & [data-sidebar-expand] {
-      margin-left: -8px;
-    }
+[data-frame-nav="sidebar"] {
+  & > [data-sidebar-follows] {
+    margin-left: 0 !important;
+  }
+  & [data-sidebar-expand] {
+    margin-left: -8px;
   }
 }
 /* Apps for Mac from before the rail draw the glass style's pane with room of its own at the sides and the foot, which would

@@ -22,8 +22,8 @@ export const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string
   const onClick = (e: MouseEvent<HTMLButtonElement>) => {
     if (sheet?.peek) setCollapsed(false, { animate: false });
     else if (sheet) sheet.close();
-    // A panel that already lies over the page has nowhere to slide in from.
     else if (overlaid) setCollapsed(true);
+    // A panel that already lies over the page has nowhere to slide in from.
     else setCollapsed(!collapsed, { animate: e.detail > 0 && !(collapsed && peeking) });
   };
   return (

@@ -140,7 +140,7 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         collisionPadding={8}
-        className={cn("z-50 outline-none", layer.sheet && "max-sm:phone-sheet")}
+        className={cn("z-50 outline-none", layer.sheet && "foot:phone-sheet")}
       >
         <BaseMenu.Popup
           ref={(el) => {
@@ -156,7 +156,7 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
             return trigger?.current?.isConnected ? trigger.current : true;
           }}
           tabIndex={0}
-          className={cn(MENU_POPUP, layer.sheet && "max-sm:phone-sheet-popup max-sm:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
+          className={cn(MENU_POPUP, layer.sheet && "foot:phone-sheet-popup foot:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
           style={anchored ? anchorWidthStyle(triggerWidth) : undefined}
           {...(framing ? { render: framed(header, footer, head) } : {})}
         >
@@ -565,7 +565,7 @@ const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" 
         positionMethod="fixed"
         collisionBoundary={pageBoundary()}
         collisionPadding={8}
-        className={cn("z-50 outline-none", layer.sheet && "max-sm:phone-sheet")}
+        className={cn("z-50 outline-none", layer.sheet && "foot:phone-sheet")}
       >
         <BaseContextMenu.Popup
           ref={(el: HTMLDivElement | null) => {
@@ -581,7 +581,7 @@ const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" 
             return opener?.current?.isConnected ? opener.current : true;
           }}
           tabIndex={0}
-          className={cn(MENU_POPUP, layer.sheet && "max-sm:phone-sheet-popup max-sm:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
+          className={cn(MENU_POPUP, layer.sheet && "foot:phone-sheet-popup foot:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
           {...(framing ? { render: framed(header, footer, head) } : {})}
         >
           {!framing && head}

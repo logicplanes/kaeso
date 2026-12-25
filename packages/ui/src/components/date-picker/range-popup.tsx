@@ -87,7 +87,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
     <Popover.Content
       padding="none"
       aria-label={t("datePicker.chooseRange", "Choose a date range")}
-      className={cn(!wide && "w-360 max-w-(--available-width) max-sm:w-full")}
+      className={cn(!wide && "w-360 max-w-(--available-width) foot:w-full")}
     >
       <div className={cn("flex", !wide && "flex-col")}>
         <div

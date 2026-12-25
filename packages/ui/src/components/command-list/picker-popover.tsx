@@ -68,11 +68,11 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
             ref={refs}
             data-phone-layer=""
             data-side="bottom"
-            className="max-sm:phone-picker fixed inset-safe-8 z-50 flex flex-col overflow-hidden rounded-sheet bg-raised text-fg shadow-dialog outline-none sheet-motion"
+            className="foot:phone-picker fixed inset-safe-8 z-50 flex flex-col overflow-hidden rounded-sheet bg-raised text-fg shadow-dialog outline-none sheet-motion"
           >
             <div
               data-layer-handle=""
-              className="max-sm:phone-layer-grip relative flex min-h-60 shrink-0 items-center gap-12 px-24 py-12 hairline-b-strong max-sm:px-16 max-sm:pb-4 max-sm:shadow-none"
+              className="foot:phone-layer-grip relative flex min-h-60 shrink-0 items-center gap-12 px-24 py-12 hairline-b-strong foot:px-16 foot:pb-4 foot:shadow-none"
             >
               <BaseDialog.Title className="min-w-0 flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</BaseDialog.Title>
               <BaseDialog.Close
