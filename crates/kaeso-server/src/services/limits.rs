@@ -567,38 +567,44 @@ end
 return found
 ";
 
-// What was charged while a counter was built, by `slot`: only of writes its sums don't hold,
-// which `covered` names from `ARGV[first]` on. Takes the mark and what was kept away.
+// What was charged while a counter was built, by `slot`: only of writes its sums don't hold.
+// From `ARGV[first]` on come the writes that were asked about, `+` before one the sums hold, else
+// `-`. When a charge came with another, which the sums may hold or not, nothing changes and its
+// writes are given instead. Else takes the mark and what was kept away.
 const KEPT: &str = r"
 local function kept(key, first)
-  local covered = {}
-  for i = first, #ARGV do covered[ARGV[i]] = true end
-  local units, counts = {}, {}
+  local held = {}
+  for i = first, #ARGV do held[string.sub(ARGV[i], 2)] = string.sub(ARGV[i], 1, 1) == '+' end
+  local units, counts, unknown, gone = {}, {}, {}, {'w'}
   local fields = redis.call('HGETALL', key)
   for j = 1, #fields, 2 do
     local tag, rest = string.match(fields[j], '^(wn?):(.+)$')
     if tag then
       local slot, id = string.match(rest, '^(%d+):(.+)$')
       if not slot then slot, id = '', rest end
-      if not covered[id] then
+      if held[id] == nil then
+        table.insert(unknown, id)
+      elseif not held[id] then
         local to = tag == 'w' and units or counts
         to[slot] = (to[slot] or 0) + tonumber(fields[j + 1])
       end
-      redis.call('HDEL', key, fields[j])
+      table.insert(gone, fields[j])
     end
   end
-  redis.call('HDEL', key, 'w')
-  return units, counts
+  if #unknown > 0 then return nil, nil, unknown end
+  for _, field in ipairs(gone) do redis.call('HDEL', key, field) end
+  return units, counts, unknown
 end
 ";
 
 const REBUILD: &str = r"
 if redis.call('HEXISTS', KEYS[1], 'v') == 0 then
-  local units, counts = kept(KEYS[1], 5)
+  local units, counts, unknown = kept(KEYS[1], 5)
+  if not units then return unknown end
   redis.call('HSET', KEYS[1], 'v', tonumber(ARGV[1]) + (units[''] or 0), 'n', tonumber(ARGV[2]) + (counts[''] or 0), 'a', ARGV[4])
   if tonumber(ARGV[3]) > 0 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[3])) end
 end
-return 1
+return {}
 ";
 
 // A rolling budget's hours: `ARGV` holds its average, its key's lifetime, how many hours follow,
@@ -606,7 +612,8 @@ return 1
 const REBUILD_ROLLING: &str = r"
 if redis.call('HEXISTS', KEYS[1], 'a') == 0 then
   local last = 3 + tonumber(ARGV[3]) * 3
-  local units, counts = kept(KEYS[1], last + 1)
+  local units, counts, unknown = kept(KEYS[1], last + 1)
+  if not units then return unknown end
   redis.call('HSET', KEYS[1], 'a', ARGV[1])
   for i = 4, last, 3 do
     redis.call('HSET', KEYS[1], 'b' .. ARGV[i], ARGV[i + 1], 'c' .. ARGV[i], ARGV[i + 2])
@@ -615,7 +622,7 @@ if redis.call('HEXISTS', KEYS[1], 'a') == 0 then
   for hour, n in pairs(counts) do redis.call('HINCRBY', KEYS[1], 'c' .. hour, n) end
   redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
 end
-return 1
+return {}
 ";
 
 // Raises a counter's fields to what was found to be used at least; never lowers one, nor makes a
@@ -1699,11 +1706,11 @@ impl Span {
     }
 }
 
-// What a rebuild read: its sums, the writes whose usage they hold, and the gate it then sets the
-// counter under.
+// What a rebuild read: its sums, what they hold, and the gate it then sets the counter under.
 struct Read<'a> {
     sums: BTreeMap<i64, store::Used>,
-    covered: Vec<Uuid>,
+    // The writes that were asked about, and whether the sums hold them.
+    writes: Vec<(Uuid, bool)>,
     _gate: Option<tokio::sync::RwLockWriteGuard<'a, ()>>,
 }
 
@@ -1747,11 +1754,17 @@ async fn read_used<'a>(
         if whole {
             // Under the gate no request of this gateway is between its usage and its charge, so
             // what was charged with a write of its own is among the sums.
-            let mut covered = reading.writes();
-            covered.extend(beside.written);
+            let own = reading.writes();
+            let held = |id: &Uuid| own.contains(id) || beside.written.contains(id);
+            let mut writes: Vec<(Uuid, bool)> = asked.iter().map(|id| (*id, held(id))).collect();
+            writes.extend(
+                own.iter()
+                    .filter(|id| !asked.contains(id))
+                    .map(|id| (*id, true)),
+            );
             return Ok(Read {
                 sums,
-                covered,
+                writes,
                 _gate: gate,
             });
         }
@@ -1855,7 +1868,31 @@ async fn rebuild(
     now: OffsetDateTime,
     heard: &Heard,
 ) -> Result<(), LimitsError> {
-    let read = read_used(state, project, l, span_of(l, now), Some(&heard.written)).await?;
+    let mut others = heard.written.clone();
+    // Another gateway may write again after it has answered, such as for a third one's question.
+    // A charge kept with such a write names it, and the sums are read again with it.
+    for _ in 0..READS {
+        let unknown = set_from_usage(state, project, l, now, &others).await?;
+        if unknown.is_empty() {
+            if heard.missing > 0 {
+                raise_later(state, project, l, now);
+            }
+            return Ok(());
+        }
+        others.extend(unknown);
+    }
+    Err(LimitsError::NotRebuilt)
+}
+
+// Sets a missing counter from the usage, or gives the writes to ask about as well.
+async fn set_from_usage(
+    state: &AppState,
+    project: Uuid,
+    l: &Limit,
+    now: OffsetDateTime,
+    others: &[Uuid],
+) -> Result<Vec<Uuid>, LimitsError> {
+    let read = read_used(state, project, l, span_of(l, now), Some(others)).await?;
     let average = if read.sums.values().all(|u| u.succeeded == 0) {
         average(state, project, l, now, |u| units_used(l, u)).await?
     } else {
@@ -1877,16 +1914,13 @@ async fn rebuild(
         script.arg(ttl(l)).arg(average);
         script
     };
-    for write in &read.covered {
-        script.arg(write.to_string());
+    for (write, held) in &read.writes {
+        script.arg(format!("{}{write}", if *held { '+' } else { '-' }));
     }
     let mut conn = state.valkey.conn();
-    script.invoke_async::<i64>(&mut conn).await?;
+    let unknown: Vec<String> = script.invoke_async(&mut conn).await?;
     drop(read);
-    if heard.missing > 0 {
-        raise_later(state, project, l, now);
-    }
-    Ok(())
+    Ok(unknown.iter().filter_map(|id| id.parse().ok()).collect())
 }
 
 // What a request used on average over the last days, which admission reserves for one whose own

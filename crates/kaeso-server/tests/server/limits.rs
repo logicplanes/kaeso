@@ -2505,6 +2505,58 @@ async fn a_rebuilt_counter_holds_what_another_gateway_has_not_written_yet() {
     }
 }
 
+// A gateway that has answered may write again before the asker reads, for a third one's question.
+#[tokio::test]
+async fn a_charge_kept_with_a_write_the_answer_did_not_name_counts_once() {
+    for (window, slot) in [
+        (json!({ "period": "total" }), None),
+        (json!({ "period": "hour", "rolling": 5 }), Some("r5")),
+    ] {
+        let env = common::v1::env(None, None).await;
+        let second = env.second_gateway().await;
+        let (secret, id) = key_of(&env, "k", json!({})).await;
+        let mut body = total_of(&id, 1000);
+        body.as_object_mut()
+            .unwrap()
+            .extend(window.as_object().unwrap().clone());
+        let lim = limit(&env, body).await;
+        assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
+        second.state.in_flight.settled().await;
+        kaeso_server::services::usage::flush(&second.state)
+            .await
+            .unwrap();
+        lose_counters(&env).await;
+        // PostgreSQL has the write; its charge was kept while a counter was built.
+        let write = *second.state.usage.latest_writes().last().unwrap();
+        let now = kaeso_core::clock::Clock::now(&env.app.clock).unix_timestamp();
+        let raw: kaeso_core::id::LimitId = lim["id"].as_str().unwrap().parse().unwrap();
+        let window = slot.unwrap_or("total");
+        let key = env
+            .app
+            .state
+            .valkey
+            .key(&format!("lim:{}:{window}", raw.uuid()));
+        let field = match slot {
+            Some(_) => format!("{}:{write}", now / 3600 * 3600),
+            None => write.to_string(),
+        };
+        let mut conn = env.services.valkey.conn();
+        let _: () = redis::cmd("HSET")
+            .arg(key)
+            .arg("w")
+            .arg("another gateway")
+            .arg(format!("w:{field}"))
+            .arg(28)
+            .arg(format!("wn:{field}"))
+            .arg(1)
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+        used(&env, lim["id"].as_str().unwrap(), "56").await;
+    }
+}
+
 // Every request of a wave finds the counter missing; what the other gateway used since the last
 // loss must be in it, whichever request's question it is built from.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
