@@ -151,8 +151,8 @@ final class WindowShortcutTests: XCTestCase {
     func testTheSidebarShortcutFoldsTheSidebar() {
         harness.show()
         XCTAssertEqual(harness.sent { harness.press("s", [.command, .control]) }, [String(localized: "Hide Sidebar")])
-        harness.settle { self.page.sidebarCollapsed }
-        XCTAssertTrue(page.sidebarCollapsed)
+        harness.settle { self.page.shellFrame.collapsed }
+        XCTAssertTrue(page.shellFrame.collapsed)
     }
 
     func testSettingsOpenTheAppearanceSettingsInsideTheConsole() {

@@ -1,29 +1,44 @@
-import type { ReactNode } from "react";
-import { AppFrame, SettingsGroup, SettingsRow, Section, Skeleton } from "@logicplanes/kaeso-ui";
+import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
+import { AppFrame, FilterRow, SettingsGroup, SettingsRow, Section, Skeleton } from "@logicplanes/kaeso-ui";
 import { usePageTitle } from "./title";
 import { useBar } from "./use-phone";
+
+// A page's one action is named once, with the page. A phone has it in its bar; beside the sidebar it stands where the page
+// puts its `PageFilters` or `PageSection`: at the right end of the row above the list it adds to.
+const PageAction = createContext<ReactNode>(null);
+
+/** The row of tabs and filters over a settings page's list, with the page's action at its right end. */
+export function PageFilters(props: Omit<ComponentProps<typeof FilterRow>, "action" | "ref">) {
+  const action = useContext(PageAction);
+  return <FilterRow {...props} {...(action ? { action } : {})} />;
+}
+
+/**
+ * The section a settings page's action adds to, where no row of filters stands over it. `count` stands opposite the action
+ * once it is known, and only there: a line of its own that comes with the list would push the list down.
+ */
+export function PageSection({ count, ...props }: Omit<ComponentProps<typeof Section>, "actions" | "ref"> & { count?: string | undefined }) {
+  const actions = useContext(PageAction);
+  return <Section spacing="settings" {...props} {...(actions ? { actions, ...(count ? { title: count } : {}) } : {})} />;
+}
 
 export function SettingsPage({
   title,
   context,
-  description,
-  plain = false,
   actions,
   children,
 }: {
   title: string;
   context?: string | undefined;
-  description?: ReactNode;
-  /** The name says it all, so a small window leaves the description out. */
-  plain?: boolean;
+  /** What the page is for doing, at most one: `PageFilters` or `PageSection` puts it above the list it adds to. */
   actions?: ReactNode;
   children: ReactNode;
 }) {
   usePageTitle(title, context);
   const bar = useBar();
   return (
-    <AppFrame.Settings title={title} place={context} {...(description && !(plain && bar) ? { description } : {})} {...(actions ? { actions } : {})}>
-      {children}
+    <AppFrame.Settings title={title} place={context} {...(actions && bar ? { actions } : {})}>
+      <PageAction value={bar ? null : actions}>{children}</PageAction>
     </AppFrame.Settings>
   );
 }

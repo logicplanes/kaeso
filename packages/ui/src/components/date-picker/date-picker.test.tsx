@@ -5,6 +5,7 @@ import { setFormatTimeZone } from "../../format/index.js";
 import { DatePicker, DateRangePicker, type DateRange } from "./date-picker.js";
 import { describeInTimeZone, TIME_ZONES } from "../../../test/time-zone.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { phone, screenOf } from "../../../test/phone.js";
 
 await Promise.all([import("./date-popup.js"), import("./range-popup.js")]);
 
@@ -158,10 +159,7 @@ describe("DateRangePicker's popover", () => {
   });
 
   it("on a phone, keeps the days back until Custom is chosen, so the presets stay a tap away", async () => {
-    vi.spyOn(window, "matchMedia").mockImplementation(
-      (media: string) =>
-        ({ matches: media.includes("max-width"), media, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
-    );
+    phone();
     const presets = [{ label: "Last 7 days", range: () => ({ from: new Date(2026, 9, 9), to: new Date(2026, 9, 15) }) }];
     render(<DateRangePicker aria-label="Period" value={presets[0]!.range()} presets={presets} preset="Last 7 days" />);
     await open();
@@ -172,11 +170,11 @@ describe("DateRangePicker's popover", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows the days at once from 640px, also where one month is all that fits", async () => {
-    vi.spyOn(window, "matchMedia").mockImplementation(
-      (media: string) =>
-        ({ matches: media === "(max-width: 767px)", media, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
-    );
+  it.each([
+    ["from 640px with a finger", { width: 640, touch: true }],
+    ["in any window with a mouse", { width: 480 }],
+  ])("shows the days at once %s, also where one month is all that fits", async (_where, size) => {
+    screenOf(size);
     const presets = [{ label: "Last 7 days", range: () => ({ from: new Date(2026, 9, 9), to: new Date(2026, 9, 15) }) }];
     render(<DateRangePicker aria-label="Period" value={presets[0]!.range()} presets={presets} preset="Last 7 days" />);
     await open();

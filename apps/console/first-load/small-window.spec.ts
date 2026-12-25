@@ -9,9 +9,25 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 const TABLET = { viewport: { width: 1180, height: 820 }, hasTouch: true } satisfies BrowserContextOptions;
 
 const bar = (tab: Page) => tab.locator("[data-page-bar]");
+// While one page gives way to the next, both stand in the document for a moment, the leaving one hidden.
+const pageBody = (tab: Page) => tab.locator("main [data-frame-body]").filter({ visible: true });
 const heading = (tab: Page, name: string) => tab.getByRole("heading", { level: 1, name, exact: true });
 const layer = (tab: Page) => tab.locator("[data-phone-layer][data-open]");
 const number = (el: Locator, read: string) => el.evaluate((node, name) => (node as unknown as Record<string, number>)[name] ?? 0, read);
+
+/** A measure once there is one: the page may draw an element anew at any moment, and one that has just gone measures nothing. */
+async function measured(read: () => Promise<number>): Promise<number> {
+  let found = 0;
+  await expect.poll(async () => (found = await read())).toBeGreaterThan(0);
+  return found;
+}
+
+/** How far a text runs over its box, both read in one go; without a box, as in the moment it is drawn anew, there is no answer yet. */
+const overflow = (el: Locator) =>
+  el.evaluate((node) => {
+    const { isConnected, clientWidth, scrollWidth } = node as unknown as { isConnected: boolean; clientWidth: number; scrollWidth: number };
+    return isConnected && clientWidth > 0 ? Math.max(0, scrollWidth - clientWidth) : null;
+  });
 
 /** What an app for Mac from the time its window had tabs puts into the page before the console runs. */
 const MAC = `
@@ -64,18 +80,56 @@ test.describe("the shape of a page that a small window shows first", () => {
   });
 });
 
-test("an older app for Mac keeps the bar its window buttons stand on, and its own button opens the navigation", async ({ browser, answers }) => {
+test("an older app for Mac has the sidebar in a small window too, under its window buttons, and its own button shows and hides the panel", async ({
+  browser,
+  answers,
+}) => {
   const tab = await open(browser, answers, `${project}/keys`, { viewport: { width: 900, height: 800 } }, MAC);
   await tab.addStyleTag({ content: answers.OLDER_MAC_APP });
   await expect(heading(tab, "API keys")).toBeVisible();
-  await expect(tab.locator("[data-phone-bar]")).toBeVisible();
-  expect(
-    await bar(tab).evaluate((el) => (el as unknown as { getBoundingClientRect: () => { top: number } }).getBoundingClientRect().top),
-  ).toBeGreaterThanOrEqual(48);
-  await expect(tab.getByRole("button", { name: "Open navigation" })).toHaveCount(0);
-  await tab.evaluate(`(${String(answers.olderMacApp)})().toggleSidebar()`);
-  await expect(tab.getByRole("dialog", { name: "Navigation" })).toBeVisible();
+  await expect(tab.locator("[data-sidebar-rail]")).toBeVisible();
+  await expect(tab.locator("[data-phone-bar]")).toBeHidden();
+  expect((await bar(tab).boundingBox())?.y, "the page starts under the buttons of the window").toBeGreaterThanOrEqual(48);
+  const panel = tab.locator("[data-sidebar-panel]");
+  const press = () => tab.evaluate(`(${String(answers.olderMacApp)})().toggleSidebar()`);
+  await press();
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await press();
+  await expect(panel).not.toHaveAttribute("data-panel-over");
   await tab.context().close();
+});
+
+test("before its code is in, a small window with a mouse shows the rail and the page beside it where they will stand", async ({ browser, answers }) => {
+  for (const width of [900, 700, 480]) {
+    const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width, height: 800 } });
+    const tab = await context.newPage();
+    await served(tab, answers);
+    await tab.addInitScript({
+      content: `window.shifted = 0;
+        new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.shifted += e.value))).observe({ type: "layout-shift", buffered: true });`,
+    });
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await tab.route(/\/assets\/index-[\w-]+\.js$/, async (route) => {
+      await arrived;
+      await route.fallback();
+    });
+    await tab.goto(`${ORIGIN}${project}/keys`, { waitUntil: "commit" });
+    await expect(tab.locator("#boot")).toBeVisible();
+    // The shape's card, drawn by the stylesheet, which stands off the window's edges as the page does.
+    const card = await tab.evaluate<string[]>(`(() => {
+      const style = getComputedStyle(document.querySelector("#boot"), "::before");
+      return [style.left, style.top, style.width];
+    })()`);
+    arrive();
+    await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
+    await expect(tab.locator("#boot")).toHaveCount(0);
+    const page = await tab.locator("[data-sidebar-follows]").boundingBox();
+    expect(card, `at ${width}px`).toEqual([`${page?.x}px`, `${page?.y}px`, `${page?.width}px`]);
+    await expect(tab.locator("[data-phone-nav]")).toHaveCount(0);
+    expect(await tab.evaluate<number>("window.shifted"), `what moves at ${width}px`).toBeLessThan(0.02);
+    await context.close();
+  }
 });
 
 test("a page has one bar of 48px, in the browser and in the app for Windows and Linux", async ({ browser, answers }) => {
@@ -84,7 +138,7 @@ test("a page has one bar of 48px, in the browser and in the app for Windows and 
     await expect(heading(tab, "API keys")).toBeVisible();
     await expect(tab.locator("[data-phone-bar]")).toBeHidden();
     await expect(tab.getByRole("button", { name: "Open navigation" })).toHaveCount(1);
-    expect(await bar(tab).boundingBox()).toMatchObject({ y: 0, height: 48 });
+    await expect.poll(() => bar(tab).boundingBox()).toMatchObject({ y: 0, height: 48 });
     await tab.context().close();
   }
 });
@@ -142,7 +196,7 @@ test.describe("turning a tablet, across 1024 and 640px and back", () => {
   test("keeps a list where it was scrolled to", async ({ browser, answers }) => {
     const tab = await open(browser, answers, `${project}/keys`, TABLET);
     await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
-    const body = tab.locator("main [data-frame-body]");
+    const body = pageBody(tab);
     await body.evaluate((el) => ((el as unknown as { scrollTop: number }).scrollTop = 900));
     await turn(tab, async (at) => expect(await number(body, "scrollTop"), at).toBeGreaterThan(600));
     await tab.context().close();
@@ -299,11 +353,14 @@ test("back returns to a list's place, also after the page after it was loaded an
   for (const reload of [false, true]) {
     const tab = await open(browser, answers, `${project}/keys`, { viewport: { width: 1440, height: 700 } });
     await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
-    const body = tab.locator("main [data-frame-body]");
+    // What remembers a list's place loads after the page; nobody scrolls and leaves before it is in, but a test does.
+    await tab.waitForLoadState("networkidle");
+    const body = pageBody(tab);
     await body.evaluate((el) => ((el as unknown as { scrollTop: number }).scrollTop = 900));
     await tab.locator(`a[href="${project}/limits"]`).first().click();
     await expect(heading(tab, "Limits")).toBeVisible();
     if (reload) {
+      await tab.waitForLoadState("networkidle");
       await tab.reload();
       await expect(heading(tab, "Limits")).toBeVisible();
     }
@@ -332,16 +389,16 @@ test("the failed requests keep their place when the most common errors arrive af
     const top = async () => (await row.boundingBox())?.y ?? 0;
     if (late === "errors") {
       await expect(row).toContainText("gpt-5.4-mini");
-      const before = await top();
+      const before = await measured(top);
       arrive();
       await expect(errors.getByRole("listitem")).toHaveCount(1);
-      expect(await top(), "drawn first").toBe(before);
+      expect(await measured(top), "drawn first").toBe(before);
     } else {
       await expect(errors.getByRole("listitem")).toHaveCount(1);
       arrive();
       await expect(row).toContainText("gpt-5.4-mini");
     }
-    places.push(await top());
+    places.push(await measured(top));
     await context.close();
   }
   const [held = 0, close = 0] = places;
@@ -366,10 +423,46 @@ test("rows keep their height when their figures arrive after them", async ({ bro
     const row = tab.getByRole("row", { name }).first();
     await expect(row).toBeVisible();
     await expect(row).not.toContainText("$0.00");
-    const before = (await row.boundingBox())?.height;
+    const height = async () => (await row.boundingBox())?.height ?? 0;
+    const before = await measured(height);
     arrive();
     await expect(row).toContainText("$0.00");
-    expect((await row.boundingBox())?.height, path).toBe(before);
+    expect(await measured(height), path).toBe(before);
+    await context.close();
+  }
+});
+
+test("a provider key's name of 16 letters stands whole in a window 1280px wide, beside when the key was last used, in every language", async ({
+  browser,
+  answers,
+}) => {
+  const name = "Production key 1";
+  for (const [locale, used, standard] of [
+    ["en", "Last used", "Default"],
+    ["de", "Zuletzt verwendet", "Standard"],
+    ["zh-CN", "上次使用", "默认"],
+  ] as const) {
+    const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1280, height: 800 } });
+    const tab = await context.newPage();
+    await tab.addInitScript({ content: `localStorage.setItem("kaeso:locale", "${locale}")` });
+    await served(tab, answers);
+    // The account's language wins over the browser's once the shell's late parts are in: with another one, the page would change it.
+    await tab.route(/\/auth\/session(\?|$)/, async (route) => {
+      const session = await answers.answer(route.request().url(), "GET", null);
+      await route.fulfill({ ...session, body: JSON.stringify({ ...(JSON.parse(session.body) as object), locale }) });
+    });
+    const at = "2026-10-01T12:00:00Z";
+    const key = { id: "cred_1", name, provider: "gemini-enterprise", is_default: true, key_id: "mk_1", last4: "9f3c", auth_method: "api_key", projects: [] };
+    await tab.route(/\/credentials(\?|$)/, (route) =>
+      route.fulfill({ json: { data: [{ ...key, created_at: at, updated_at: at, last_used_at: at, created_by: { kind: "user", id: "user_ada" } }] } }),
+    );
+    await tab.goto(`${ORIGIN}${org}/providers`);
+    await expect(tab.getByRole("columnheader", { name: used })).toBeVisible();
+    const text = tab.getByText(name, { exact: true });
+    await expect(text).toBeVisible();
+    await expect(tab.getByRole("row", { name })).toContainText(standard);
+    await expect(tab.locator("html")).toHaveAttribute("lang", locale);
+    await expect.poll(() => overflow(text), { message: `${locale}: pixels of the name that are cut` }).toBe(0);
     await context.close();
   }
 });
@@ -383,11 +476,11 @@ test("a dialog of pages keeps one height on a phone while its rows change", asyn
     .tap();
   const dialog = tab.getByRole("dialog");
   const height = () => number(dialog, "offsetHeight");
-  await expect.poll(height).toBeGreaterThan(400);
-  const before = await height();
+  let before = 0;
+  await expect.poll(async () => (before = await height())).toBeGreaterThan(400);
   await dialog.locator("input:visible").first().fill("nothing has this name");
   await expect(dialog.getByText("Try another name, or include deprecated models.")).toBeVisible();
-  expect(await height()).toBe(before);
+  expect(await measured(height)).toBe(before);
   await tab.context().close();
 });
 

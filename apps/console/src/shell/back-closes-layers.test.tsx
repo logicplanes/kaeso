@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { apiKey, projectData, projectMember, projectPath } from "~/test/fixtures/project";
 import { requests } from "~/test/network";
-import { asPhone } from "~/test/phone";
+import { asPhone, onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 describe("the back gesture on a phone", () => {
@@ -21,6 +21,19 @@ describe("the back gesture on a phone", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     expect(router.state.location.pathname).toBe(projectPath("keys"));
 
+    act(() => router.history.back());
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("limits")));
+  });
+
+  it("leaves the page in a small window with a mouse, as in every other one", async () => {
+    onScreen({ width: 600 });
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    const { user, router } = await renderApp(projectPath("limits"));
+    await act(() => router.navigate({ href: projectPath("keys") }));
+    await screen.findByRole("gridcell", { name: /checkout-web/ });
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await screen.findByRole("menu");
     act(() => router.history.back());
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("limits")));
   });

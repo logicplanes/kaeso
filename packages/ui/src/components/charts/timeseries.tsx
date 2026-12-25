@@ -6,7 +6,7 @@ import { bisector, max as d3max, min as d3min } from "d3-array";
 import { cn } from "../../utils/cn.js";
 import { dateFormatter, formatTimeZone } from "../../format/index.js";
 import { useUtcWhileHydrating } from "../../hooks/use-utc-while-hydrating.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-phone.js";
 import { useLocale, useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import {
@@ -171,7 +171,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const t = useUiText();
   const { formatNumber, formatPercent, formatTokens } = useFormatters();
   const locale = useLocale();
-  const phone = usePhone();
+  const phone = useCompact();
   const utcWhileHydrating = useUtcWhileHydrating();
   const format = formatValue ?? ((v: number) => formatNumber(v));
   const [box, size] = useSize<HTMLDivElement>();

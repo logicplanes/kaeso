@@ -14,6 +14,7 @@ import { Button } from "../button/button.js";
 import { Banner } from "../banner/banner.js";
 import { Menu } from "../menu/menu.js";
 import { Dialog } from "../dialog/dialog.js";
+import { Section } from "../section/section.js";
 import { List } from "../list/list.js";
 import { Tabs } from "../tabs/tabs.js";
 import { Toolbar } from "../toolbar/toolbar.js";
@@ -48,6 +49,14 @@ describe("AppFrame.Settings", () => {
     expect(screen.getByText("Rows").closest("[data-frame-body]")).toHaveClass("overflow-y-auto", "overscroll-contain");
   });
 
+  it("marks the head, which holds the title and the actions beside it and nothing under them", () => {
+    render(<Page />);
+    const head = document.querySelector<HTMLElement>("[data-settings-head]")!;
+    expect([...head.children]).toEqual([
+      screen.getByRole("heading", { level: 1, name: "Members" }),
+      screen.getByRole("button", { name: "Invite member" }).parentElement,
+    ]);
+  });
   it("puts the actions on the title's line and the description below both", () => {
     render(<Page description="People in the organization and their rights in it." />);
     const title = screen.getByRole("heading", { level: 1, name: "Members" });
@@ -82,6 +91,30 @@ describe("AppFrame.Settings", () => {
     expect(within(bar).getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByText("People in the organization and their rights in it.").closest("[data-frame-body]")).not.toBeNull();
+    expect(document.querySelector("[data-settings-head]")).toBeNull();
+  });
+  it("begins a first section 32px under the title, and keeps its room under the deprecated description as it was", () => {
+    const first = (
+      <Section spacing="settings" title="Details">
+        Rows
+      </Section>
+    );
+    const section = () => screen.getByRole("heading", { level: 2 }).closest("section")!;
+    const { rerender } = render(<Page>{first}</Page>);
+    expect(section()).toHaveClass("first:mt-16");
+    expect(section().parentElement).toHaveClass("pt-16");
+    rerender(<Page description="People in the organization and their rights in it.">{first}</Page>);
+    expect(section()).toHaveClass("first:mt-32");
+    expect(section().parentElement).toHaveClass("mt-24");
+    rerender(first);
+    expect(section(), "outside a settings page").toHaveClass("first:mt-32");
+  });
+  it("on a phone, begins with the content under the bar, or with the deprecated description over it", () => {
+    phone();
+    const { rerender } = render(<Page />);
+    expect(screen.getByText("Rows").parentElement).not.toHaveClass("mt-8");
+    rerender(<Page description="People in the organization and their rights in it." />);
+    expect(screen.getByText("Rows").parentElement).toHaveClass("mt-8");
   });
   it("on a phone, runs a list from edge to edge instead of in a card", () => {
     const list = <List aria-label="Members" items={[{ id: "a", title: "Ada Okafor" }]} />;
@@ -547,8 +580,8 @@ describe("AppFrame's panel", () => {
   it("is a panel set inside the frame, beside the sidebar on the frame's ground", () => {
     render(<Console />);
     const main = screen.getByRole("main");
-    expect(main).toHaveClass("bg-panel", "frame-panel", "lg:my-8", "lg:mr-8", "lg:rounded-panel", "lg:shadow-panel");
-    expect(main.closest("[data-app-frame]")).toHaveClass("bg-panel", "lg:bg-chrome");
+    expect(main).toHaveClass("bg-panel", "frame-panel");
+    expect(main.closest("[data-app-frame]")).toHaveClass("frame-ground");
     const sidebar = screen.getByRole("navigation", { name: "Console" });
     expect(sidebar).toHaveClass("bg-panel", "lg:bg-chrome");
     expect(sidebar).not.toHaveClass("divider-r");

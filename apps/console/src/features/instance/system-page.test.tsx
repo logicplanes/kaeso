@@ -215,7 +215,7 @@ describe("instance system page", () => {
     on("GET", "instance/system", system());
     await renderApp(PATH);
     await screen.findByText("Ready");
-    expect(screen.getByText("Live state of the gateway and its services, refreshed every 10 seconds.")).toBeInTheDocument();
+    expect(screen.getByText("Refreshed every 10 seconds.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
   });
 

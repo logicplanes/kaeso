@@ -68,13 +68,13 @@ export const columnLabel = (id: ColumnId): string =>
     upstream: t("logs.column.upstreamRequest", "Upstream request"),
     feedback: t("logs.feedback.title", "Feedback"),
   })[id];
-const DAY_TIME_WIDTH: Record<Locale, number> = { en: 148, de: 156, "zh-CN": 164 };
+const DAY_TIME_WIDTH: Record<Locale, number> = { en: 148, de: 156, "zh-CN": 160 };
 const SHORT_DAY_TIME_WIDTH: Record<Locale, number> = { en: 128, de: 136, "zh-CN": 144 };
 const TIME_WIDTH: Record<Locale, number> = { en: 128, de: 128, "zh-CN": 144 };
 const STACKED_WIDTH: Record<Locale, number> = { en: 88, de: 88, "zh-CN": 96 };
 const PHONE_TIME_WIDTH = 96;
 const PROVIDER_WIDTH = 144;
-const MODEL_WIDTH = 280;
+const MODEL_WIDTH = 276;
 const NARROW_MODEL_WIDTH = 160;
 const NARROW_BELOW = 800;
 const PHONE_FIGURES_WIDTH = 120;
@@ -161,13 +161,10 @@ export function startedColumn<T extends { started_at: string }>(spansDays: boole
   const stacked = layout === "phone" && spansDays;
   const zone = timeZone ? { timeZone } : {};
   const format = (iso: string, parts: Intl.DateTimeFormatOptions) => dateFormatter({ ...parts, hourCycle: "h23", ...zone }, locale())(iso);
+  const clock = (iso: string) => format(iso, { hour: "2-digit", minute: "2-digit", ...(layout === "narrow" && spansDays ? {} : { second: "2-digit" }) });
+  // Joined here: Safari's English says "25 Dec at 09:41", and the column would cut the minutes.
   const time = (iso: string) =>
-    format(iso, {
-      ...(spansDays ? { day: "numeric", month: "short" } : {}),
-      hour: "2-digit",
-      minute: "2-digit",
-      ...(layout === "narrow" && spansDays ? {} : { second: "2-digit" }),
-    });
+    spansDays ? `${format(iso, { day: "numeric", month: "short" })}${locale() === "zh-CN" ? " " : ", "}${clock(iso)}` : clock(iso);
   return col.custom(
     {
       id: "time",
@@ -231,13 +228,14 @@ export function logColumns({
       (r: LiveRow) => r.status,
       (v, r) => (r.running ? <RunningStatus running={r.running} /> : <StatusCode code={v} />),
     ),
-    endpoint: col.mono({ id: "endpoint", header: columnLabel("endpoint"), size: 152, priority: 3 }, (r: LiveRow) => r.endpoint),
+    endpoint: col.mono({ id: "endpoint", header: columnLabel("endpoint"), size: phone ? 184 : 152, priority: 3 }, (r: LiveRow) => r.endpoint),
     model: col.custom(
       {
         id: "model",
         header: phone ? t("logs.inspector.title", "Request") : columnLabel("model"),
         size: layout === "narrow" || phone ? NARROW_MODEL_WIDTH : MODEL_WIDTH,
-        minWidth: 104,
+        // On two lines the endpoint gives way before a model's name is cut.
+        minWidth: phone ? 232 : 104,
         priority: 1,
         grow: true,
       },

@@ -119,7 +119,7 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
         ref={navRef}
         aria-label={ariaLabel ?? t("sidebar.main", "Main")}
         data-sidebar-root=""
-        className={cn("relative flex h-full text-fg", floating ? "bg-chrome" : "w-full lg:bg-chrome", className)}
+        className={cn("relative flex h-full bg-chrome text-fg", !floating && "w-full", className)}
         style={{ ["--k-sidebar-width" as string]: `${width}px`, ...style } as CSSProperties}
         onKeyDownCapture={mod?.onSidebarKey}
         {...props}
@@ -132,8 +132,9 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
           <section
             className="app-sidebar-panel relative my-8 flex min-w-0 flex-1"
             data-sidebar-panel=""
-            {...(hidden ? { "data-panel-hidden": "" } : {})}
-            {...(over ? { "data-panel-over": "" } : hidden ? { inert: true, "aria-hidden": true } : {})}
+            data-panel-hidden={hidden ? "" : undefined}
+            data-panel-over={over ? "" : undefined}
+            {...(hidden && !over && { inert: true, "aria-hidden": true })}
           >
             <div
               ref={panel}
@@ -153,7 +154,7 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
       <div
         ref={column} // Hidden it is collapsed, as a sidebar without a rail says it: installed apps for Mac read this to name their button and
         // their menu's entry.
-        {...(hidden ? { "data-collapsed": "" } : {})}
+        data-collapsed={hidden ? "" : undefined}
         className={cn("sidebar-motion relative h-full shrink-0", over && "app-sidebar-over")}
         style={{ width: withRail(shown) }}
       >
@@ -216,7 +217,7 @@ const RailItem = forwardRef<HTMLElement, AppSidebarRailItemProps>(function AppSi
   { icon, label, href, external, onClick, area, mark, shortcut, className, "data-force": force },
   ref,
 ) {
-  const { collapsed, setCollapsed, peek, peeking } = useSidebar();
+  const { collapsed, setCollapsed, peek, peeking, setPeeking, overlaid, held } = useSidebar();
   const t = useUiText();
   const [rests, setRests] = useState(false);
   const floating = useContext(SidebarFloatingContext);
@@ -227,26 +228,34 @@ const RailItem = forwardRef<HTMLElement, AppSidebarRailItemProps>(function AppSi
   // On a phone the area whose pages the sheet shows is the chosen one.
   const chosen = floating ? !!area && area === at.shown : active;
   const says = mark ? t("sidebar.marked", "{name}: {mark}", { name: label, mark }) : label;
+  // The press says whether it is a finger's: WebKit calls the click that follows a mouse's. A key's click, or a script's, has
+  // no press of its own (`detail` 0), so one that never became a click counts for nothing.
+  const finger = useRef(false);
   const toggles = (e: MouseEvent<HTMLElement>) => {
+    const touched = finger.current && e.detail > 0;
+    finger.current = false;
     if (!area || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (floating) {
       // On a phone an area shows its pages in the sheet; a page then leaves it.
       if (!sheet || sheet.peek) return;
       e.preventDefault();
       peek(area);
+    } else if (collapsed && area !== at.shown && touched) {
+      // A finger can't rest on the area to see its pages: the first press shows them, and the next one goes there.
+      e.preventDefault();
+      peek(area, overlaid);
     } else if (active) {
       e.preventDefault();
       // A panel that already lies over the page has nowhere to slide in from.
-      setCollapsed(!collapsed, { animate: e.detail > 0 && !(collapsed && peeking) });
-    }
-    // A finger can't rest on the area to see its pages.
-    else if (collapsed && (e.nativeEvent as PointerEvent).pointerType === "touch") peek();
+      setCollapsed(overlaid ? held : !collapsed, { animate: e.detail > 0 && !(collapsed && peeking) });
+    } else if (collapsed && touched) setPeeking(false);
   };
   const common = {
     className: cn(TILE, "press-tile", KAESO_APP_SIDEBAR_VARIANTS.area[chosen ? "active" : area && area === at.shown ? "shown" : "default"].classes, className),
     ...(area
       ? {
           "data-area": area,
+          onPointerDown: (e: ReactPointerEvent<HTMLElement>) => (finger.current = e.pointerType === "touch"),
           onPointerEnter: (e: ReactPointerEvent<HTMLElement>) => setRests(e.pointerType !== "touch"),
           onPointerLeave: () => setRests(false),
         }

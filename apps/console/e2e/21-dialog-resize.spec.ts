@@ -110,7 +110,7 @@ async function record(page: Page, act: () => Promise<unknown>): Promise<Motion> 
 }
 
 // A phone's dialog stands at the foot of the screen, from edge to edge, and grows upwards.
-const onPhone = async (page: Page) => Number(await page.evaluate("innerWidth")) < 640;
+const onPhone = (page: Page) => page.evaluate<boolean>(`matchMedia("(pointer: coarse) and (max-width: 639px)").matches`);
 
 async function atTheFoot(dialog: Locator) {
   await expect(dialog).not.toHaveAttribute("data-resizing");
@@ -221,7 +221,8 @@ for (const viewport of [
 ]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test.describe(`${viewport.name}, ${colorScheme}`, () => {
-      test.use({ colorScheme });
+      // A phone is a finger, too: a window this narrow with a mouse has its dialogs where every window has them.
+      test.use({ colorScheme, hasTouch: viewport.name === "phone" });
 
       test("creating a key: each step at its own height, the key shown once in the same dialog, with its top edge (on a phone its foot) held throughout", async ({
         page,
@@ -307,6 +308,8 @@ for (const [viewport, colorScheme] of [
   [{ width: 1440, height: 900 }, "light"],
   [{ width: 375, height: 812 }, "dark"],
 ] as const) {
+  test.describe(() => {
+    test.use({ hasTouch: viewport.width < 640 });
   test(`two-factor setup turns into the recovery codes in the same dialog, centered or on a phone at the foot (${viewport.width}px, ${colorScheme})`, async ({
     page,
   }) => {
@@ -340,5 +343,6 @@ for (const [viewport, colorScheme] of [
     await off.getByLabel("Recovery code").fill(recovery);
     await off.getByRole("button", { name: "Turn off" }).click();
     await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();
+  });
   });
 }

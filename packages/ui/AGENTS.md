@@ -71,7 +71,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 }
 ```
 
-On a phone menus, selects and popovers come from the foot of the screen; `<ThemeProvider sheetsOnPhone={false}>` keeps them beside their button.
+A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower than 640px or lower than 480px), with the variants `phone` and `foot` in `kaeso.css`; what needs a phone never goes by `max-sm:`, which a small desktop window is too. On a phone menus, selects and popovers come from the foot of the screen; `<ThemeProvider sheetsOnPhone={false}>` keeps them beside their button.
 
 ## The rules
 
@@ -90,23 +90,23 @@ On a phone menus, selects and popovers come from the foot of the screen; `<Theme
 
 ## Which component for which job
 
-| Job                                      | Use                                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------- |
-| App layout                               | `AppFrame` with `Sidebar`, `PageHeader`, `AppFrame.Body`                                    |
-| An app with several areas                | `AppSidebar`: a rail of the areas and a panel of their pages; on a phone a `PhoneNav`       |
-| Settings page or form                    | `AppFrame.Settings` (a column centred beside the sidebar), `SettingsGroup`, `SettingsRow`   |
-| A collection people scan and act on      | `List` with group headers                                                                   |
-| A collection people compare by column    | `DataTable` (virtualized, sortable)                                                         |
-| Filters above a collection               | `Toolbar` with `FilterChip`, `Input type="search"`, `DisplayOptions`                        |
-| A choice among 2–4 views                 | `Segmented`; page views: `Tabs variant="pill"`; detail sections: `Tabs`                     |
-| One of many options                      | `Select`; searchable: `Combobox`                                                            |
-| A confirmation of an irreversible action | `AlertDialog`; deletion: `tone="danger"`, and `confirmText` for a resource that holds a lot |
-| A task in several steps                  | `StepDialog`                                                                                |
-| A dialog that opens fresh every time     | `DialogScope` around the component that keeps its state                                     |
-| Feedback after an action                 | `toast()`, with Undo for reversible actions                                                 |
-| A secret shown once                      | `SecretReveal`                                                                              |
-| Numbers at a glance                      | `StatGroup` with `Stat variant="tile"`; over time: `TimeseriesChart`                        |
-| Nothing to show yet                      | `Empty` with one action; as `List`/`DataTable` `empty` where the list would be              |
+| Job                                      | Use                                                                                                                                                                                      |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App layout                               | `AppFrame` with `Sidebar`, `PageHeader`, `AppFrame.Body`                                                                                                                                 |
+| An app with several areas                | `AppSidebar`: a rail of the areas and a panel of their pages; on a phone a `PhoneNav`                                                                                                    |
+| Settings page or form                    | `AppFrame.Settings` (a column centred beside the sidebar; its `description` is deprecated: the next minor release removes it, so begin with the content), `SettingsGroup`, `SettingsRow` |
+| A collection people scan and act on      | `List` with group headers                                                                                                                                                                |
+| A collection people compare by column    | `DataTable` (virtualized, sortable)                                                                                                                                                      |
+| Filters above a collection               | `Toolbar` with `FilterChip`, `Input type="search"`, `DisplayOptions`                                                                                                                     |
+| A choice among 2–4 views                 | `Segmented`; page views: `Tabs variant="pill"`; detail sections: `Tabs`                                                                                                                  |
+| One of many options                      | `Select`; searchable: `Combobox`                                                                                                                                                         |
+| A confirmation of an irreversible action | `AlertDialog`; deletion: `tone="danger"`, and `confirmText` for a resource that holds a lot                                                                                              |
+| A task in several steps                  | `StepDialog`                                                                                                                                                                             |
+| A dialog that opens fresh every time     | `DialogScope` around the component that keeps its state                                                                                                                                  |
+| Feedback after an action                 | `toast()`, with Undo for reversible actions                                                                                                                                              |
+| A secret shown once                      | `SecretReveal`                                                                                                                                                                           |
+| Numbers at a glance                      | `StatGroup` with `Stat variant="tile"`; over time: `TimeseriesChart`                                                                                                                     |
+| Nothing to show yet                      | `Empty` with one action; as `List`/`DataTable` `empty` where the list would be                                                                                                           |
 
 ## A screen
 

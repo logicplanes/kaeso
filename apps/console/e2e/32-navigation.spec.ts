@@ -272,6 +272,125 @@ async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: n
   return box;
 }
 
+test("every window with a mouse has the sidebar's rail, and the panel comes over the page of a small one", async ({ page }) => {
+  await signInAsOwner(page);
+  const org = orgOf(page);
+  await page.goto(`/orgs/${org}/projects`);
+  const name = page.getByRole("heading", { level: 1, name: "Projects" });
+  const rail = page.locator("[data-sidebar-rail]");
+  const panel = page.locator("[data-sidebar-panel]");
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [959, 700],
+    [700, 700],
+    [639, 479],
+    [480, 400],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(name).toBeVisible();
+    expect(await boxOf(rail), `the rail at ${width}px`).toMatchObject({ x: 0, width: 52 });
+    expect((await boxOf(page.locator("[data-page-bar]"))).height, `the header at ${width}px`).toBe(52);
+    await expect(page.locator("[data-phone-nav], [data-nav-sheet]")).toHaveCount(0);
+  }
+
+  await page.setViewportSize({ width: 700, height: 700 });
+  const main = await boxOf(page.locator("[data-sidebar-follows]"));
+  await page.keyboard.press("[");
+  await expect(panel).toHaveAttribute("data-panel-over");
+  expect(await boxOf(page.locator("[data-sidebar-follows]")), "the page stays where it is").toEqual(main);
+  await page.keyboard.press("Escape");
+  await expect(panel).not.toHaveAttribute("data-panel-over");
+  const button = page.getByRole("button", { name: "Expand sidebar" });
+  await button.click();
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  // One press, one layer: the palette over the panel goes first.
+  await button.click();
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog");
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await page.keyboard.press("Escape");
+  await expect(panel).not.toHaveAttribute("data-panel-over");
+  await button.click();
+  await panel.getByRole("link", { name: "Providers" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Providers" })).toBeVisible();
+  await expect(panel).not.toHaveAttribute("data-panel-over");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(panel).not.toHaveAttribute("data-panel-hidden");
+});
+
+/** Until what opened has arrived where it stays. */
+const still = (page: Page) =>
+  expect
+    .poll(() => page.evaluate<number>("document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity).length"))
+    .toBe(0);
+
+test("in a small window with a mouse, a dialog stands in the middle and a sheet comes from the right and leaves the rail free", async ({ page }) => {
+  await signInAsOwner(page);
+  const project = `/orgs/${orgOf(page)}/projects/${await projectWithRequests(page, orgOf(page))}`;
+  for (const width of [900, 700, 600, 480]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${project}/keys?create=true`);
+    const dialog = page.getByRole("dialog", { name: "Create key" });
+    await expect(dialog).toBeVisible();
+    await still(page);
+    const box = await boxOf(dialog);
+    expect(Math.abs(box.x + box.width / 2 - width / 2), `the dialog at ${width}px is centred`).toBeLessThanOrEqual(1);
+    expect(box.x, `the dialog at ${width}px has a margin`).toBeGreaterThanOrEqual(8);
+    expect(box.y + box.height, `the dialog at ${width}px isn't at the foot`).toBeLessThan(780);
+    const grip = await page.evaluate<string>(`getComputedStyle(document.querySelector("[data-dialog-header]"), "::before").content`);
+    expect(grip, `the dialog at ${width}px has no grip to drag it by`).toBe("none");
+
+    await page.goto(`${project}/logs`);
+    await page.locator("main [role=grid] [role=row]").last().click();
+    const sheet = page.locator("[data-side=right][role=dialog]");
+    await expect(sheet).toBeVisible();
+    await still(page);
+    const [at, rail] = [await boxOf(sheet), await boxOf(page.locator("[data-sidebar-rail]"))];
+    expect(at.x, `the sheet at ${width}px starts beside the rail`).toBeGreaterThanOrEqual(rail.x + rail.width);
+    expect(at.x + at.width).toBe(width - 8);
+  }
+});
+
+test("on a tablet held upright, the first press on an area shows its pages, the next one opens it, and one beside them only closes them", async ({ page }) => {
+  await signInAsOwner(page);
+  const org = orgOf(page);
+  const browser = page.context().browser();
+  if (!browser) throw new Error("no browser");
+  const context = await browser.newContext({
+    viewport: { width: 820, height: 1180 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: "reduce",
+    storageState: await page.context().storageState(),
+  });
+  const tablet = await context.newPage();
+  await tablet.goto(`/orgs/${org}/projects`);
+  await expect(tablet.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
+  const panel = tablet.locator("[data-sidebar-panel]");
+  const settings = tablet.locator("[data-sidebar-rail] [data-area=settings]");
+  expect(await boxOf(settings)).toMatchObject({ width: 44, height: 44 });
+  // The part of the sidebar that listens to the page arrives once the page is idle.
+  await tablet.waitForLoadState("networkidle");
+  await settings.tap();
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await expect(tablet).toHaveURL(/\/projects$/);
+  await tablet.touchscreen.tap(760, 1100);
+  await expect(panel).not.toHaveAttribute("data-panel-over");
+  await expect(tablet).toHaveURL(/\/projects$/);
+  await settings.tap();
+  await expect(panel).toHaveAttribute("data-panel-over");
+  await settings.tap();
+  await expect(tablet).toHaveURL(/\/settings\//);
+  await expect(panel).not.toHaveAttribute("data-panel-over");
+  await context.close();
+});
+
 test("on a phone, one bar of 48px holds the menu button, the page's name over where it is, and stays while the tabs scroll away", async ({ page }) => {
   await signInAsOwner(page);
   const org = orgOf(page);

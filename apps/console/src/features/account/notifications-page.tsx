@@ -27,12 +27,7 @@ export function NotificationsPage() {
   const sends = settings?.sends_email ?? false;
   const pending = save.isPending ? save.variables : undefined;
   return (
-    <SettingsPage
-      title={t("account.notifications", "Notifications")}
-      context={t("account.title", "Account")}
-      plain
-      description={t("account.notificationsPageHint", "The emails Kaeso sends you, and when they go out.")}
-    >
+    <SettingsPage title={t("account.notifications", "Notifications")} context={t("account.title", "Account")}>
       {current.isError ? (
         <LoadFailed query={current} title={t("account.notificationsFailed", "Your notification settings couldn't load")} />
       ) : !settings ? (

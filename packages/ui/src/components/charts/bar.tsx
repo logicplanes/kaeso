@@ -3,7 +3,7 @@ import { scaleBand } from "d3-scale";
 import { radius } from "@logicplanes/kaeso-tokens";
 import { scaleLinear } from "./linear-scale.js";
 import { cn } from "../../utils/cn.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-phone.js";
 import { useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import {
@@ -160,7 +160,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const horizontal = layout === "horizontal";
   const stacked = layout === "stacked";
-  const phone = usePhone();
+  const phone = useCompact();
   const inside = (axisAt ?? (phone ? "inside" : "beside")) === "inside" && !horizontal;
   const top = inside ? INSIDE_TOP : PLOT.top;
   const shown = series.filter((s) => !hidden.has(s.id));

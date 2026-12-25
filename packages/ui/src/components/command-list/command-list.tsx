@@ -9,13 +9,13 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { defaultRangeExtractor, observeElementRect, useVirtualizer, type Range, type Virtualizer } from "@tanstack/react-virtual";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
+import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
 import { Highlight } from "../combobox/combobox.js";
@@ -107,15 +107,6 @@ export interface CommandListProps {
   className?: string | undefined;
   "data-force"?: string | undefined;
 }
-
-const COARSE = "(pointer: coarse)";
-const subscribeCoarse = (onChange: () => void) => {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const q = window.matchMedia(COARSE);
-  q.addEventListener("change", onChange);
-  return () => q.removeEventListener("change", onChange);
-};
-const isCoarse = () => typeof window !== "undefined" && !!window.matchMedia?.(COARSE).matches;
 
 const HEADER = 28;
 const GROUP_GAP = 8;
@@ -234,7 +225,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const listId = `${uid}-list`;
   const [ownQuery, setOwnQuery] = useState(defaultQuery);
   const query = controlledQuery ?? ownQuery;
-  const coarse = useSyncExternalStore(subscribeCoarse, isCoarse, () => false);
+  const coarse = useCoarsePointer();
   const look = SIZES[size];
   const rowHeight = coarse ? Math.max(44, look.row) : look.row;
   const heights = useMemo(() => ({ one: rowHeight, two: look.row2 }), [rowHeight, look.row2]);

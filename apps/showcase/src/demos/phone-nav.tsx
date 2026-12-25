@@ -153,7 +153,7 @@ export const examples = [
     id: "console",
     title: "In the console",
     description:
-      "Choose an area at the foot: its pages take the list's place. The project's name leads to the other projects. `AppFrame` with `phoneScreen` opens it from the page's own menu button, in a window under 1024px.",
+      "Choose an area at the foot: its pages take the list's place. The project's name leads to the other projects. `AppFrame` with `phoneScreen` opens it from the page's own menu button on a phone.",
     fn: "Pages",
     minHeight: 640,
   },

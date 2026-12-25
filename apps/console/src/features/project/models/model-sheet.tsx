@@ -70,7 +70,9 @@ function SheetTitle({ org, project, modelId }: { org: string; project: string; m
   useRememberRecent(
     model.data ? { kind: "model", id: modelId, label: modelName(model.data), href: `/orgs/${org}/projects/${project}/models?model=${modelId}` } : null,
   );
-  return <>{model.data ? modelName(model.data) : common.model()}</>;
+  if (!model.data) return <>{common.model()}</>;
+  const name = modelName(model.data);
+  return name === model.data.model_id ? <span className="mono">{name}</span> : <>{name}</>;
 }
 
 function ModelBody({ org, project, modelId, onClose, onPrices }: { org: string; project: string; modelId: string; onClose: () => void; onPrices: OpenPrices }) {

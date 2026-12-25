@@ -20,6 +20,9 @@ final class WindowLayoutTests: XCTestCase {
         XCTAssertFalse(ChromeLayout.isWide(width: 1200, zoom: 1.25))
         XCTAssertTrue(ChromeLayout.isWide(width: 1280, zoom: 1.25))
         XCTAssertTrue(ChromeLayout.isWide(width: 1024, zoom: 0))
+        XCTAssertFalse(ChromeLayout.docks(width: 959, zoom: 1))
+        XCTAssertTrue(ChromeLayout.docks(width: 960, zoom: 1))
+        XCTAssertFalse(ChromeLayout.docks(width: 1199, zoom: 1.25))
     }
 
     func testPageZoomNeverScalesTheTitleBar() {
@@ -28,9 +31,9 @@ final class WindowLayoutTests: XCTestCase {
     }
 
     func testTheGeometryThePageGetsIsInCSSPixels() {
-        let whole = ChromeLayout.make(zoom: 1, titlebar: 38).geometry(leading: 160, rail: 98, card: true)
-        XCTAssertEqual(whole, ShellGeometry(titlebar: 38, leading: 160, rail: 98, inset: 8, corner: Card.radius, history: 78, controls: 114, card: true))
-        let zoomed = ChromeLayout.make(zoom: 1.25, titlebar: titlebar).geometry(leading: 200, rail: 100, card: false)
+        let whole = ChromeLayout.make(zoom: 1, titlebar: 38).geometry(leading: 160, rail: 98, card: .always)
+        XCTAssertEqual(whole, ShellGeometry(titlebar: 38, leading: 160, rail: 98, inset: 8, corner: Card.radius, history: 78, controls: 114, card: .always))
+        let zoomed = ChromeLayout.make(zoom: 1.25, titlebar: titlebar).geometry(leading: 200, rail: 100, card: .never)
         XCTAssertEqual(zoomed, ShellGeometry(titlebar: 42, leading: 160, rail: 80, inset: 6.4, corner: Card.radius / 1.25, history: 62.4, controls: 91.2))
     }
 

@@ -10,7 +10,6 @@ import {
   Dialog,
   DialogScope,
   Empty,
-  FilterRow,
   Input,
   KeyValue,
   List,
@@ -42,6 +41,7 @@ import { InstancePage } from "./instance-page";
 import { locale, t, type Locale } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { SavedSwitch } from "~/kaeso/saved-switch";
+import { PageFilters } from "~/shell/settings-page";
 
 const STATES = ["active", "deactivated", "deleted"] as const;
 type UserState = (typeof STATES)[number];
@@ -111,8 +111,6 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
   return (
     <InstancePage
       title={t("instance.users", "Users")}
-      plain
-      description={t("instance.usersHint", "Everyone with an account on this install.")}
       actions={
         <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setInviting(true)}>
           {t("instance.inviteUser", "Invite user")}
@@ -120,6 +118,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
       }
     >
       <Tabs
+        className="mt-16"
         value={search.tab ?? "users"}
         onValueChange={(next) => void navigate({ to: "/settings/instance/users", search: next === "invites" ? { tab: "invites" } : {}, replace: true })}
       >
@@ -128,7 +127,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
           <Tabs.Tab value="invites">{t("org.invites.title", "Invitations")}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="users">
-          <FilterRow
+          <PageFilters
             tabs={
               <Tabs variant="pill" value={search.state ?? "all"} onValueChange={(v) => setSearch({ state: STATES.find((s) => s === v), user: undefined })}>
                 <Tabs.List aria-label={t("instance.state", "State")}>
@@ -142,7 +141,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
               </Tabs>
             }
           >
-            <div className="min-w-0 flex-1 sm:w-240 sm:flex-none">
+            <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
               <Input
                 type="search"
                 size="sm"
@@ -158,7 +157,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
                 onBlur={() => q.trim() !== (search.q ?? "") && setSearch({ q: q.trim() || undefined })}
               />
             </div>
-          </FilterRow>
+          </PageFilters>
           <DataTable
             aria-label={t("instance.users", "Users")}
             data={rows}

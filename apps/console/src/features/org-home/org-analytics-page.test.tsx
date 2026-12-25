@@ -281,9 +281,10 @@ describe("organization analytics", () => {
     const list = await screen.findByRole("list", { name: "Projects by requests" });
     await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
     const ranked = within(list).getAllByRole("button");
-    expect(ranked[0]).toHaveTextContent(/Checkout assistant67%0%30$/);
-    expect(ranked[1]).toHaveTextContent(/Support triage22%0%10$/);
-    expect(ranked[2]).toHaveTextContent(/Old pilot11%0%5$/);
+    // As many as before is no change, and a handful says nothing about one.
+    expect(ranked[0]).toHaveTextContent(/Checkout assistant67%30$/);
+    expect(ranked[1]).toHaveTextContent(/Support triage22%10$/);
+    expect(ranked[2]).toHaveTextContent(/Old pilot11%5$/);
 
     const table = await breakdown();
     await within(table).findByRole("link", { name: "Checkout assistant" });

@@ -66,7 +66,7 @@ export const AppSidebarPickerPopup = forwardRef<HTMLDivElement, AppSidebarPicker
             ref={ref}
             aria-label={label}
             finalFocus={anchor}
-            className="flex w-320 max-w-full-bleed-4 flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion"
+            className="flex w-320 max-w-(--available-width) flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion"
           >
             <CommandList
               aria-label={label}

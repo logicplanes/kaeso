@@ -165,8 +165,8 @@ test("signing out everywhere ends the other sessions", async ({ page, browser })
 
   await signInAsOwner(page);
   await page.goto("/settings/account/sessions");
-  await page.getByRole("button", { name: "Sign out everywhere" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Sign out everywhere" }).click();
+  await page.getByRole("button", { name: "Sign out all" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Sign out all" }).click();
   await expect(toastText(page, /Signed out of \d+ other sessions?/)).toBeVisible();
 
   await elsewhere.reload();

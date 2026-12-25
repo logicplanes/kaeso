@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useState, type ReactNode } from "react";
 import { cn } from "./cn.js";
-import { usePhone } from "../hooks/use-phone.js";
+import { usePhoneSheet } from "../hooks/use-phone.js";
 import { usePhoneSheets } from "../theme/theme-provider.js";
 import { watchKeyboard } from "./keyboard.js";
 import { useSwipeDismiss } from "./swipe-dismiss.js";
@@ -31,7 +31,7 @@ export function closeTopLayer(): boolean {
 
 /** What a layer at the foot of a phone's screen shares: it is dragged away by its head and stands on the keyboard. */
 export function usePhoneLayer<T extends HTMLElement>(enabled = true): { ref: (el: T | null) => void; phone: boolean } {
-  const phone = usePhone() && enabled;
+  const phone = usePhoneSheet() && enabled;
   const [el, setEl] = useState<T | null>(null);
   const close = useCallback(() => {
     if (el) escape(el);
