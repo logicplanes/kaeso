@@ -4,8 +4,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { LoadFailed } from "~/features/org/load-failed";
 import { Badge, Button, Code, DialogScope, Empty, Link, List, Menu, Text, Tooltip, VisuallyHidden, icons } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
+import { modelName } from "~/format/models";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
-import type { AliasView, UnreadableAliasView } from "~/api/generated/types";
+import type { AliasView, RouteModel, UnreadableAliasView } from "~/api/generated/types";
 import { aliasListQuery, catalogueQuery } from "~/api/queries/models";
 import { locale, t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
@@ -17,6 +18,8 @@ import { usePhone } from "~/shell/use-phone";
 
 const MODEL_FIELD = "model";
 
+const listed = (names: string[]) => new Intl.ListFormat(locale(), { type: "conjunction" }).format(names);
+
 const shadowText = (name: string) => t("models.alias.shadows", "Apps that send `{name}` get this alias, not the model with the same name.", { name });
 
 const unreadableText = (name: string) =>
@@ -24,7 +27,7 @@ const unreadableText = (name: string) =>
 
 const clashText = (others: string[]) =>
   t("models.alias.nameClashHint", "Apps that send a display name can't tell this alias from {others}; only case, `_` or `-` differ, so rename one.", {
-    others: new Intl.ListFormat(locale(), { type: "conjunction" }).format(others.map((name) => `\`${name}\``)),
+    others: listed(others.map((name) => `\`${name}\``)),
   });
 
 export function AliasesTab({ org, project, canManage }: { org: string; project: string; canManage: boolean }) {
@@ -39,6 +42,10 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
   const phone = usePhone();
   const list = aliases.data?.data ?? [];
   const unreadable = aliases.data?.unreadable ?? [];
+  const named = (m: RouteModel) => {
+    const model = models.get(m.catalogue_model_id);
+    return model ? modelName(model) : m.target;
+  };
   const askToDelete = (alias: AliasView | UnreadableAliasView) => {
     setDeleting(alias);
     setDeleteOpen(true);
@@ -81,7 +88,7 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
               title: <Text mono>{a.name}</Text>,
               subtitle: (
                 <Text variant="small" tone="secondary" truncate>
-                  {a.models.flatMap((m) => m.target ?? []).join(", ")}
+                  {listed(a.models.flatMap((m) => named(m) ?? []))}
                 </Text>
               ),
               meta: (

@@ -256,14 +256,23 @@ describe("AliasesTab", () => {
     signedIn();
     projectData({
       aliases: [alias()],
-      unreadableAliases: [{ id: "al_newer", name: "private", models: [{ catalogue_model_id: "cm_haiku", target: "anthropic/claude-haiku-4-5" }] }],
+      unreadableAliases: [
+        {
+          id: "al_newer",
+          name: "private",
+          models: [
+            { catalogue_model_id: "cm_sonnet", target: "anthropic/claude-sonnet-4-5" },
+            { catalogue_model_id: "cm_haiku", target: "anthropic/claude-haiku-4-5" },
+          ],
+        },
+      ],
     });
     modelsApi({ models: models() });
     on("DELETE", ONE_ALIAS, () => undefined);
     const { user } = await renderApp(projectPath("models?tab=aliases"));
 
     const row = await screen.findByRole("gridcell", { name: /^private/ });
-    expect(row).toHaveTextContent("anthropic/claude-haiku-4-5");
+    expect(row).toHaveTextContent("Claude Sonnet 4.5 and claude-haiku-4-5");
     expect(screen.getByRole("tab", { name: /^Aliases/ })).toHaveTextContent("2");
     await user.hover(within(row).getByText("Needs a newer Kaeso"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
