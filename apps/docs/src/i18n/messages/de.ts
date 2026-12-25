@@ -19,6 +19,7 @@ export const de: Messages = {
   "search.pages": "Seiten",
   "search.headings": "Auf Seiten",
   "search.mentioned": "Auch erwähnt auf",
+  "search.related": "Verwandte Themen",
   "search.theme": "Design",
   "search.language": "Sprache",
   "search.loadFailed": "Die Suche konnte nicht geladen werden; versuchen Sie es erneut.",

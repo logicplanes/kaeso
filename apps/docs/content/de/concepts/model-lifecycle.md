@@ -50,7 +50,7 @@ The model `azure/mai-image-2` was retired on 2026-10-01; its provider names no r
 
 **Auf Nachfolger umstellen** im Panel eines auslaufenden Modells zeigt jeden Routenschritt, der sich ändern würde, und den Preisunterschied, und ändert sie dann in einem Schritt: Es fügt den Nachfolger mit den Preisen von KPMR zum Katalog hinzu, wenn das Projekt ihn nicht hat, und richtet jeden Aliasschritt, der das Modell aufrief, auf ihn aus. Das Modell selbst bleibt im Katalog, sodass Apps, die es direkt nennen, bis zur Abschaltung weiter funktionieren. Die Umstellung braucht `models.manage` und wird im Audit-Log als `catalogue_model.move` festgehalten.
 
-Zwei Projekteinstellungen unter **Einstellungen → Modellabschaltung** handeln am Abschalttag von selbst. Beide sind standardmäßig aus und brauchen `models.manage`; eine Änderung wird als `project.model_lifecycle` festgehalten:
+Zwei Projekteinstellungen unter **Einstellungen** › **Modellabschaltung** handeln am Abschalttag von selbst. Beide sind standardmäßig aus und brauchen `models.manage`; eine Änderung wird als `project.model_lifecycle` festgehalten:
 
 - **Aliasse bei Abschaltung umstellen.** Am Abschalttag stellt Kaeso die Aliasse und Routenschritte, die das Modell aufrufen, auf seinen Nachfolger um, wie **Auf Nachfolger umstellen**, und sendet eine Benachrichtigung und ein Webhook-Ereignis `model.moved`.
 - **Abgeschaltete Modelle mit dem Nachfolger beantworten.** Nach der Abschaltung beantwortet der Nachfolger eine Anfrage, die das abgeschaltete Modell nennt, statt dass sie scheitert. `kaeso-model` nennt das Modell, das geantwortet hat, und das Anfrageprotokoll zeigt das abgeschaltete Modell als übersprungenen Schritt. Standardmäßig aus, weil sich Preis und Verhalten ändern.
