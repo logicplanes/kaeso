@@ -29,7 +29,7 @@ enum SystemWindow {
         window.layoutIfNeeded()
         let end = TitlebarMetrics.read(from: window)?.end ?? 0
         let start = source.view.convert(source.view.bounds, to: nil).minX
-        return (max(start - end, Titlebar.sidebarGap), cornerRadius(of: window))
+        return (max(start - end, Titlebar.Gaps.usual.back), cornerRadius(of: window))
     }
 
     private static func cornerRadius(of window: NSWindow) -> CGFloat {
@@ -59,7 +59,7 @@ private final class FirstItem: NSObject, NSToolbarDelegate {
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         view.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            view.widthAnchor.constraint(equalToConstant: Titlebar.controlsWidth),
+            view.widthAnchor.constraint(equalToConstant: Titlebar.Gaps.usual.width),
             view.heightAnchor.constraint(equalToConstant: Titlebar.buttonSize),
         ])
         let item = NSToolbarItem(itemIdentifier: identifier)

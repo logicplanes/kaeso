@@ -3,16 +3,20 @@ import Combine
 
 enum Titlebar {
     static let buttonSize: CGFloat = 28
-    static let buttonGap: CGFloat = 2
-    static let sidebarGap: CGFloat = 8
     // From the sidebar's right edge to the centre of the icon that ends its first row, at a page zoom of 100%; the forward
     // button's icon stands over it.
     static let rowEnd: CGFloat = 27
-    static let controlsWidth = 3 * buttonSize + sidebarGap + buttonGap
-    // From the card's edge to a button beside it on its first line.
-    static let lineEdge: CGFloat = 8
-    // Room the page leaves between the window's controls and its own content on the title bar.
-    static let pageGap: CGFloat = 12
+
+    // The room before the button for the sidebar, beyond AppKit's own, before back, between back and forward, and before what
+    // the page puts on the title bar. Beside a rail the drawings, not the buttons around them, are 23 points apart from group
+    // to group, and back and forward a little closer to each other.
+    struct Gaps {
+        let sidebar, back, forward, page: CGFloat
+        static let rail = Gaps(sidebar: 4, back: 7, forward: -2, page: 13)
+        static let usual = Gaps(sidebar: 0, back: 8, forward: 2, page: 12)
+        // From the first button's left edge to the last one's right.
+        var width: CGFloat { 3 * Titlebar.buttonSize + back + forward }
+    }
 }
 
 // The title bar is AppKit's: a unified toolbar's, as in Safari and Finder, with the window buttons where AppKit puts them on
@@ -20,12 +24,11 @@ enum Titlebar {
 struct TitlebarMetrics: Equatable, Sendable {
     // From the window's top edge to the window buttons' centre line, in points.
     var center: CGFloat
-    // From its left edge to the centre of the three, and to the end of the last.
-    var axis: CGFloat
+    // From its left edge to the end of the last.
     var end: CGFloat
 
     // A unified toolbar's, for as long as the window's buttons can't be measured.
-    static let usual = TitlebarMetrics(center: 26, axis: 49, end: 79)
+    static let usual = TitlebarMetrics(center: 26, end: 79)
 
     var height: CGFloat { center * 2 }
 
@@ -38,7 +41,7 @@ struct TitlebarMetrics: Equatable, Sendable {
         let first = close.convert(close.bounds, to: nil)
         let last = zoom.convert(zoom.bounds, to: nil)
         guard first.height > 0 else { return nil }
-        return TitlebarMetrics(center: window.frame.height - first.midY, axis: (first.minX + last.maxX) / 2, end: last.maxX)
+        return TitlebarMetrics(center: window.frame.height - first.midY, end: last.maxX)
     }
 }
 
@@ -48,8 +51,10 @@ final class TitlebarButton: NSButton {
     private var tracking: NSTrackingArea?
     private var shortcut = ""
     private var label = ""
+    var quiet = false { didSet { if quiet != oldValue { refreshTint() } } }
     private var windowWatch: AnyCancellable?
     var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow }
+    var increasesContrast: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
     // Back and forward list the pages behind them when held or right-clicked, as Safari's do.
     var historyMenu: (() -> NSMenu?)?
 
@@ -107,26 +112,36 @@ final class TitlebarButton: NSButton {
 
     // AppKit's toolbars draw their icons this way: the label color, the tertiary label color for a button that is off or a
     // window behind another, and a little fainter still for both at once.
-    static func tint(enabled: Bool, inFront: Bool) -> NSColor {
+    static func tint(enabled: Bool, inFront: Bool, quiet: Bool = false) -> NSColor {
         switch (enabled, inFront) {
-        case (true, true): .labelColor
+        case (true, true): quiet ? quietLabel : .labelColor
         case (false, false): fadedTertiaryLabel
         default: .tertiaryLabelColor
         }
     }
 
+    private static let fadedTertiaryLabel = faded(.tertiaryLabelColor, to: 0.8)
+    // Beside the page's title on one line, which alone is as strong as text.
+    private static let quietLabel = faded(.labelColor, to: 0.72)
+
     // withAlphaComponent(_:) on a system color keeps the look it had when it was called, so each look resolves on its own.
-    private static let fadedTertiaryLabel = NSColor(name: nil) { appearance in
-        var color = NSColor.tertiaryLabelColor
-        appearance.performAsCurrentDrawingAppearance {
-            color = NSColor.tertiaryLabelColor.usingColorSpace(.sRGB) ?? color
+    private static func faded(_ system: NSColor, to share: CGFloat) -> NSColor {
+        NSColor(name: nil) { appearance in
+            var color = system
+            appearance.performAsCurrentDrawingAppearance { color = system.usingColorSpace(.sRGB) ?? color }
+            return color.withAlphaComponent(color.alphaComponent * share)
         }
-        return color.withAlphaComponent(color.alphaComponent * 0.8)
     }
 
     private func refreshTint() {
-        let tint = Self.tint(enabled: isEnabled, inFront: window.map(isInFront) ?? false)
+        let tint = Self.tint(enabled: isEnabled, inFront: window.map(isInFront) ?? false, quiet: quiet && !increasesContrast())
         if contentTintColor != tint { contentTintColor = tint }
+    }
+
+    // The system's contrast is part of the look.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshTint()
     }
 
     override func viewDidMoveToWindow() {

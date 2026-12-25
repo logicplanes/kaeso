@@ -1,7 +1,7 @@
 import AppKit
 
-// The console's page fills the window beside the sidebar, up to its top edge: its header is the title bar's row, and its corners
-// are the window's own (shell.css). The title bar is AppKit's (TitlebarMetrics) and never scales with the page.
+// The title bar is AppKit's (TitlebarMetrics) and never scales with the page. Its row holds the page's header, over the card beside
+// a rail; beside an older console's sidebar the page fills the window up to its top edge (shell.css).
 struct ChromeLayout: Equatable, Sendable {
     var zoom: CGFloat
     var titlebar: CGFloat
@@ -23,34 +23,38 @@ struct ChromeLayout: Equatable, Sendable {
         width / (zoom > 0 ? zoom : 1) >= dockWidth
     }
 
-    // What the page needs, in its own pixels: the rail is as wide as the window buttons with the same room on both sides of them,
-    // and the page's line leaves room for back and forward, or for all three buttons while the panel is hidden.
+    // The rail grows with a page zoomed in, and keeps its width, and so the red button's axis, in one zoomed out.
+    var rail: CGFloat { Card.rail * max(1, zoom) }
+
+    // What the page needs, in its own pixels.
     @MainActor
-    func geometry(leading: CGFloat, rail: CGFloat, card: ShellGeometry.ShowsCard) -> ShellGeometry {
-        let history = Titlebar.lineEdge + 2 * Titlebar.buttonSize + Titlebar.buttonGap + Titlebar.pageGap
-        return ShellGeometry(
+    func geometry(leading: CGFloat, card: ShellGeometry.ShowsCard) -> ShellGeometry {
+        ShellGeometry(
             titlebar: (titlebar / zoom).rounded(),
             leading: (leading / zoom).rounded(),
-            rail: Self.rail(rail, zoom: zoom) / zoom,
+            rail: rail / zoom,
             inset: Card.inset / zoom,
             corner: Card.radius / zoom,
-            history: history / zoom,
-            controls: (history + Titlebar.buttonSize + Titlebar.sidebarGap) / zoom,
             card: card
         )
     }
 
-    // The console's rail is 52 CSS pixels wide and never gets narrower, so a page zoomed far in widens it past the buttons' own room.
-    static func rail(_ width: CGFloat, zoom: CGFloat) -> CGFloat { max(width, 52 * zoom) }
-
-    static func page(in bounds: NSRect, sidebar: CGFloat, inset: CGFloat = 0) -> NSRect {
+    static func page(in bounds: NSRect, sidebar: CGFloat) -> NSRect {
         let x = min(sidebar, bounds.width)
-        return NSRect(x: x, y: inset, width: max(0, bounds.width - x - inset), height: max(0, bounds.height - 2 * inset))
+        return NSRect(x: x, y: 0, width: max(0, bounds.width - x), height: bounds.height)
+    }
+
+    func card(in bounds: NSRect, beside sidebar: CGFloat) -> NSRect {
+        let x = min(sidebar, bounds.width)
+        return NSRect(x: x, y: Card.inset, width: max(0, bounds.width - x - Card.inset), height: max(0, bounds.height - titlebar - Card.inset))
     }
 }
 
-// Beside a rail the sidebar's panel and the page are one card on the window's ground, its corners on the window's centres.
+// Beside a rail the sidebar's panel and the page are one card on the window's ground, under the title bar's line, its corners on
+// the window's centres.
 enum Card {
+    // The library's --k-rail-width: the rail's icons stand in its middle, under the red window button.
+    static let rail: CGFloat = 52
     static let inset: CGFloat = 8
     @MainActor static var radius: CGFloat { max(6, SystemWindow.cornerRadius - inset) }
 }

@@ -93,13 +93,13 @@ final class WindowTitlebarTests: XCTestCase {
 
     private func assertBackAndForwardEndWithTheSidebarsRows(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(square(of: forward).midX, rowEnd, accuracy: 0.75, what, file: file, line: line)
-        XCTAssertEqual(square(of: back).maxX + Titlebar.buttonGap, square(of: forward).minX, accuracy: 0.01, what, file: file, line: line)
+        XCTAssertEqual(square(of: back).maxX + Titlebar.Gaps.usual.forward, square(of: forward).minX, accuracy: 0.01, what, file: file, line: line)
         XCTAssertEqual(square(of: back).midY, square(of: sidebar).midY, accuracy: 0.01, what, file: file, line: line)
     }
 
     private func assertBackAndForwardFollowTheSidebarButton(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(square(of: back).minX, square(of: sidebar).maxX + Titlebar.sidebarGap, accuracy: 0.01, what, file: file, line: line)
-        XCTAssertEqual(square(of: forward).minX, square(of: back).maxX + Titlebar.buttonGap, accuracy: 0.01, what, file: file, line: line)
+        XCTAssertEqual(square(of: back).minX, square(of: sidebar).maxX + Titlebar.Gaps.usual.back, accuracy: 0.01, what, file: file, line: line)
+        XCTAssertEqual(square(of: forward).minX, square(of: back).maxX + Titlebar.Gaps.usual.forward, accuracy: 0.01, what, file: file, line: line)
     }
 
     private func assertButtonsOnTheLightsLine(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -277,6 +277,30 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertEqual(page.mode, .console)
     }
 
+    // Beside a rail the buttons take the window buttons' place once those are gone, and give it back before they return.
+    func testInFullScreenBesideARailTheButtonsStartOverTheMiddleOfTheRail() {
+        harness = WindowHarness(style: .translucent, size: NSSize(width: 1320, height: 820))
+        harness.html = { FakeConsole.html(title: $0.name, rail: true) }
+        let page = harness.show()
+        harness.settle { page.shellFrame.rail && !self.harness.controller.placementQueued }
+        let places = { self.harness.window.contentView?.layoutSubtreeIfNeeded(); return self.kaesosButtons.map { self.square(of: $0).minX } }
+        let inWindow = places()
+        let controller = harness.controller, window = harness.window
+        controller.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification, object: window))
+        XCTAssertEqual(places(), inWindow, "the window buttons are still there")
+        controller.windowDidEnterFullScreen(Notification(name: NSWindow.didEnterFullScreenNotification, object: window))
+        let start = (Card.rail - Titlebar.buttonSize) / 2
+        XCTAssertEqual(places(), inWindow.map { $0 - inWindow[0] + start })
+        let leading = "document.documentElement.style.getPropertyValue('--k-shell-leading')"
+        let room = "\(Int(start + Titlebar.Gaps.rail.width + Titlebar.Gaps.rail.page))px"
+        harness.settle { self.harness.string(leading) == room }
+        XCTAssertEqual(harness.string(leading), room)
+        controller.windowWillExitFullScreen(Notification(name: NSWindow.willExitFullScreenNotification, object: window))
+        XCTAssertEqual(places(), inWindow, "before the window buttons return")
+        controller.windowDidExitFullScreen(Notification(name: NSWindow.didExitFullScreenNotification, object: window))
+        XCTAssertEqual(places(), inWindow)
+    }
+
     // A screen narrower than the window shows the console's narrow layout in full screen. Back in the window, WebKit draws the
     // page late, so it can take its width back after the first measure and report nothing of its own; the window asks again.
     // The page here never draws, and the wait lets a report it queued before then run out.
@@ -325,6 +349,7 @@ final class WindowTitlebarTests: XCTestCase {
         harness = WindowHarness(style: .solid)
         harness.show()
         let content = harness.window.contentView!
+        // The card's top corners lie under the title bar, where no corner of the window is near.
         let inside = ConcentricReference(frame: content.bounds.insetBy(dx: Card.inset, dy: Card.inset))
         content.addSubview(inside)
         defer { inside.removeFromSuperview() }
@@ -376,7 +401,8 @@ final class WindowTitlebarTests: XCTestCase {
             XCTAssertGreaterThan(places[0].minX, lights(of: harness.window)[2].maxX)
             let line = rail ? "[data-sidebar-follows] > header" : "[data-phone-bar] > div"
             let start = "(() => { const e = document.querySelector('\(line)'); return String(e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft)); })()"
-            XCTAssertEqual(harness.string(start), "\(Int((places[0].minX + Titlebar.controlsWidth + Titlebar.pageGap).rounded()))", "rail: \(rail)")
+            let gaps = rail ? Titlebar.Gaps.rail : .usual
+            XCTAssertEqual(harness.string(start), "\(Int((places[0].minX + gaps.width + gaps.page).rounded()))", "rail: \(rail)")
 
             page.webView.loadHTMLString(FakeConsole.html(title: "Sign in", console: false), baseURL: page.instance.url)
             harness.settle { page.mode == .publicPage && !page.webView.isLoading && !self.harness.controller.placementQueued }
@@ -454,7 +480,7 @@ private final class ReferenceToolbar: NSObject, NSToolbarDelegate {
         let view = NSView()
         view.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            view.widthAnchor.constraint(equalToConstant: Titlebar.controlsWidth),
+            view.widthAnchor.constraint(equalToConstant: Titlebar.Gaps.usual.width),
             view.heightAnchor.constraint(equalToConstant: Titlebar.buttonSize),
         ])
         let item = NSToolbarItem(itemIdentifier: itemIdentifier)
