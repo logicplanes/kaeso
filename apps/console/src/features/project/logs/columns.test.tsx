@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { loadUiMessages } from "@logicplanes/kaeso-ui/i18n";
 import { DataTable, PROVIDER_MARKS, ProviderMarksProvider } from "@logicplanes/kaeso-ui";
@@ -36,6 +36,44 @@ describe("logsLayout", () => {
       expect(logsLayout(grid1440, false, true, shown), language).toBe("wide");
     }
     await applyLanguage("en");
+  });
+});
+
+describe("beside the sidebar", () => {
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await applyLanguage("en");
+  });
+
+  /** The columns a list of days draws in a window, whose sidebar, rail and gutters take 356 pixels of it. */
+  async function drawn(language: "en" | "de" | "zh-CN", window: number): Promise<string[]> {
+    await applyLanguage(language);
+    const grid = window - 356;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ width: grid }));
+    const layout = logsLayout(grid + 48, false, true, shown);
+    const all = logColumns({ sourceOf: () => undefined, spansDays: true, layout, keyName: (id) => id, partyName: (p) => p.id ?? "", providerName: (id) => id });
+    const { container } = render(
+      <DataTable aria-label="Requests" data={[logRow()]} columns={drawnColumns(shown, layout).map((c) => all[c])} getRowId={(r) => r.id} />,
+    );
+    const columns = drawnColumns(shown, layout);
+    const heads = [...container.querySelectorAll("[role=columnheader]")].map((h) => h.textContent);
+    const ids = columns.filter((c) => heads.includes((all[c].header as () => string)()));
+    cleanup();
+    return ids;
+  }
+
+  const main = ["time", "status", "model", "duration", "tokens", "cost"];
+  const named = ["time", "status", "model", "provider", "duration", "tokens", "cost"];
+  it.each([
+    [1280, main],
+    // A model's id and what went wrong beside it need the room more than the provider's name, which its mark says too.
+    [1366, main],
+    [1440, named],
+    // With the endpoint a failed request's model would be cut to a few letters.
+    [1536, named],
+    [1728, ["time", "status", "endpoint", "model", "provider", "duration", "tokens", "cost", "key"]],
+  ])("shows the same columns in every language in a window %i pixels wide", async (window, columns) => {
+    for (const language of ["en", "de", "zh-CN"] as const) expect((await drawn(language, window)).toSorted(), language).toEqual(columns.toSorted());
   });
 });
 
@@ -355,7 +393,7 @@ describe("logColumns", () => {
       />,
     );
     const cells = screen.getAllByRole("cell").map((c) => c.textContent);
-    expect(cells.slice(0, 5)).toEqual(["1 image", "17 characters", "4.2 s", "1 video · 6 s", "2 images sent"]);
+    expect(cells.slice(0, 5)).toEqual(["1 image", "17 characters", "4.2 s audio", "1 video · 6 s", "2 images sent"]);
     expect(cells[5]).toMatch(/^\d[\d,]* \/ \d/);
   });
 
@@ -522,6 +560,8 @@ describe("a phone's row", () => {
   it("shows what a media request made, and marks tokens that are an estimate", () => {
     const none = { ...logRow().usage, input_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, output_tokens: 0 };
     expect(phone(logRow({ usage: none, media: { unit: "image", input: 0, output: 1, detail: "" } }), ["tokens"]).cells).toEqual(["1 image"]);
+    // Its duration stands in the same row: two times, so the second says what it measures.
+    expect(phone(logRow({ usage: none, media: { unit: "millisecond", input: 4200, output: 0, detail: "" } }), ["tokens"]).cells).toEqual(["4.2 s audio"]);
     expect(phone(logRow({ usage: { ...logRow().usage, estimated: true } }), ["tokens"]).cells).toEqual(["≈ 120 / 48"]);
   });
 });

@@ -274,6 +274,7 @@
   "logs.inspector.costMeasured": "按音频时长计算，时长由 Kaeso 从文件中读取",
   "logs.inspector.costUnasked": "Kaeso 无法向服务商询问任务的结果",
   "logs.inspector.costUnknown": "所生成内容没有价格",
+  "logs.media.audioLength": "音频 {duration}",
   "logs.media.hint": "{label}：{units}",
   "logs.media.images": "{count, plural, other {# 张图片}}",
   "logs.media.imagesSent": "已发送 {count, plural, other {# 张图片}}",

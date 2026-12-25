@@ -1,9 +1,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CredentialView } from "~/api/generated/types";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
 import { OTHER_USER, credential, hoverReason, member, notifications, usageRow } from "~/test/fixtures/org";
+import { asPhone } from "~/test/phone";
 import { showTooltipsAtOnce } from "~/test/tooltip-delay";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -26,7 +27,8 @@ function keys(list: CredentialView[]) {
 }
 
 const table = () => screen.findByRole("table", { name: "Provider keys" });
-const wholeText = (text: string) => (_: string, el: Element | null) => el?.textContent === text && ![...el.children].some((c) => c.textContent === text);
+const spaced = (el: Element) => el.textContent.replaceAll("\u00a0", " ");
+const wholeText = (text: string) => (_: string, el: Element | null) => !!el && spaced(el) === text && ![...el.children].some((c) => spaced(c) === text);
 const row = async (name: string | RegExp) => (await within(await table()).findByText(name)).closest('[role="row"]') as HTMLElement;
 
 async function openMenu(user: UserEvent, name: string) {
@@ -110,36 +112,78 @@ describe("organization providers", () => {
     expect(await row(production.name)).not.toHaveTextContent("$");
   });
 
-  it("on a phone, names each key's provider in its own cell, with its cost under it", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-      addListener() {},
-      removeListener() {},
-    }));
-    onTestFinished(() => void vi.unstubAllGlobals());
+  it("on a phone, lists the keys under their providers like the other lists: name and cost, then account, projects and last use, none of it cut", async () => {
+    asPhone();
     signedIn();
-    keys([production, staging, credential({ id: "cred_mistral", name: "Mistral main", provider: "mistral" })]);
+    keys([
+      production,
+      { ...staging, name: "Forschung und Entwicklung Süddeutschland", auth_method: "chatgpt", account: "ada@example.com" },
+      credential({ id: "cred_mistral", name: "Mistral main", provider: "mistral", is_default: false, auth_error: "signed_out" }),
+    ]);
     on(
       "GET",
       "orgs/:org/usage",
-      page([
-        usageRow(production.id, { cost: "12.5", converted_cost: "12.5", requests: 9, unpriced: 2 }),
-        usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 }),
-      ]),
+      page([usageRow(production.id, { cost: "12.5", converted_cost: "12.5" }), usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 })]),
     );
+    const { user } = await renderApp(PATH);
+    const list = await screen.findByRole("grid", { name: "Provider keys" });
+    const line = (name: string) => within(list).getByText(name).closest("[role=row]") as HTMLElement;
+    await waitFor(() => expect(line(production.name)).toHaveTextContent("$12.50"));
+    expect(within(list).getByText("Cost, 30 days")).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: /OpenAI/, expanded: true })).toHaveTextContent("2");
+    expect(line(production.name)).toHaveTextContent("Projects: Checkout assistant, and every unassigned project");
+    const long = line("Forschung und Entwicklung Süddeutschland");
+    expect(long).toHaveTextContent("Account: ada@example.com · Projects: No project");
+    expect(long).toHaveTextContent("Never used");
+    for (const text of [within(long).getByText("Forschung und Entwicklung Süddeutschland"), within(long).getByText(/ada@example/).parentElement])
+      expect(text).toHaveClass("whitespace-normal");
+    expect(long.textContent).toContain("ada@example.com\u00a0· ");
+    // What a person has to do stands in the last use's place.
+    expect(line("Mistral main")).toHaveTextContent(/Unknown.*Signed out/);
+    expect(line("Mistral main")).not.toHaveTextContent("Never used");
+    await openMenu(user, "Forschung und Entwicklung Süddeutschland");
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
+  });
+
+  it("on a phone, names no cost to people who may not see it, and says when the keys couldn't load", async () => {
+    asPhone();
+    withRights(["provider_credentials.view"]);
+    keys([production]);
     await renderApp(PATH);
-    await waitFor(async () => expect(await row(production.name)).toHaveTextContent("$12.50 · +2 unknown"));
-    // Long project names give way to the cost, never the other way round.
-    expect(within(await row(production.name)).getByText(/\$12\.50/)).toHaveClass("shrink-0");
-    expect(within(await row(production.name)).getByText("Default")).toBeInTheDocument();
-    expect(within(await table()).getByRole("columnheader", { name: /^Key · Cost, 30 d/ })).toBeInTheDocument();
-    expect(await row("Staging")).toHaveTextContent("$0.00");
-    expect(await row("Mistral main")).toHaveTextContent("Cost unknown");
-    expect(within(await row("Staging")).getByText("OpenAI")).toBeInTheDocument();
-    expect(within(await table()).queryByRole("columnheader", { name: "Provider" })).not.toBeInTheDocument();
+    const list = await screen.findByRole("grid", { name: "Provider keys" });
+    await within(list).findByText(production.name);
+    expect(within(list).queryByText("Cost, 30 days")).not.toBeInTheDocument();
+    expect(list).not.toHaveTextContent("$");
+  });
+
+  describe("beside the sidebar", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each([
+      [1280, 6],
+      [1536, 7],
+    ])("keeps the last use, and from the usual laptop's width who added a key, in a window %i pixels wide, in every language", async (window, count) => {
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ width: window - 356 }));
+      signedIn();
+      keys([production, staging]);
+      on("GET", "orgs/:org/usage", page([]));
+      for (const language of ["en", "de", "zh-CN"] as const) {
+        const { unmount } = await renderApp(PATH, { locale: language });
+        const heads = async () => (await screen.findAllByRole("columnheader")).map((h) => h.textContent);
+        // Nothing but the key's last characters stands beside its name; that it is the default stands with its projects.
+        const name = screen.getByText(production.name);
+        expect(name.parentElement).toHaveTextContent(new RegExp(`^${production.name}…\\w{4}$`));
+        expect((name.closest("[role=row]") as HTMLElement).textContent).toMatch(/Default|Standard|默认/);
+        // A long name breaks into two lines instead of being cut.
+        for (const name of await screen.findAllByText("OpenAI", { selector: ".line-clamp-2" })) expect(name).toHaveClass("whitespace-normal");
+        const used = { en: "Last used", de: "Zuletzt verwendet", "zh-CN": "上次使用" }[language];
+        const added = { en: "Added", de: "Hinzugefügt", "zh-CN": "添加信息" }[language];
+        await waitFor(async () => expect(await heads(), language).toHaveLength(count));
+        expect(await heads()).toContain(used);
+        expect((await heads()).includes(added)).toBe(window >= 1536);
+        unmount();
+      }
+    });
   });
 
   it("explains provider keys to a new organization and offers to add one", async () => {
@@ -836,7 +880,7 @@ describe("organization providers", () => {
     await renderApp(PATH);
     await row("OpenAI production");
     const header = () => (within(screen.getByRole("table", { name: "Provider keys" })).getAllByRole("row")[0] as HTMLElement).style.gridTemplateColumns;
-    expect(header().split(" ").slice(2, 4)).toEqual(["minmax(240px,", "1fr)"]);
+    expect(header().split(" ").slice(2, 4)).toEqual(["minmax(236px,", "1fr)"]);
 
     keys([production, credential({ id: "cred_plan", name: "Ada's plan", is_default: false, auth_method: "chatgpt", account: "ada@example.com", last4: "" })]);
     await act(() => queryClient.invalidateQueries({ queryKey: ["orgs", ORG, "credentials"] }));
@@ -844,7 +888,7 @@ describe("organization providers", () => {
     expect(header().split(" ").slice(2, 4)).toEqual(["minmax(456px,", "1fr)"]);
   });
 
-  describe("on a phone", () => {
+  describe("in a narrow window", () => {
     afterEach(() => vi.restoreAllMocks());
 
     it("fits the provider, the key and its menu in a 375px screen without scrolling sideways", async () => {
@@ -866,44 +910,6 @@ describe("organization providers", () => {
       const header = within(await table()).getAllByRole("row")[0] as HTMLElement;
       expect(header.style.gridTemplateColumns).toMatch(/^minmax\(128px, 1fr\) minmax\(128px, 1fr\) /);
       expect(parseFloat(header.style.minWidth)).toBeLessThanOrEqual(327);
-    });
-
-    it("puts a key's cost first and a default key's mark after it once the projects fold under its name", async () => {
-      vi.stubGlobal("matchMedia", (query: string) => ({
-        matches: query === "(max-width: 639px)",
-        media: query,
-        addEventListener() {},
-        removeEventListener() {},
-        addListener() {},
-        removeListener() {},
-      }));
-      onTestFinished(() => void vi.unstubAllGlobals());
-      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-        width: 327,
-        height: 0,
-        top: 0,
-        left: 0,
-        right: 327,
-        bottom: 0,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      });
-      signedIn();
-      keys([production, staging]);
-      on(
-        "GET",
-        "orgs/:org/usage",
-        page([
-          usageRow(production.id, { cost: "12.5", converted_cost: "12.5", requests: 9, unpriced: 2 }),
-          usageRow("cred_mistral", { cost: "0", requests: 3, unpriced: 3 }),
-        ]),
-      );
-      await renderApp(PATH);
-      await waitFor(async () =>
-        expect(await row(production.name)).toHaveTextContent(/Cost, 30 d: \$12\.50 · \+2 unknown · Default · Projects: Checkout assistant/),
-      );
-      expect(await row("Staging")).toHaveTextContent(/Cost, 30 d: \$0\.00 · Projects: No project/);
     });
   });
 
