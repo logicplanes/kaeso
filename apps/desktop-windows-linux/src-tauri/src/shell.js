@@ -36,7 +36,7 @@
     configurable: false,
     writable: false,
   });
-  // The console says whether its sidebar stands beside the page; up to 0.11.2 it did from 1024px on.
+  // The console says whether its sidebar stands beside the page; an older one has its sidebar there from 1024px on.
   const beside = () => {
     const frame = document.querySelector("[data-frame-nav]");
     return frame ? frame.getAttribute("data-frame-nav") === "sidebar" : window.matchMedia("(min-width: 1024px)").matches;

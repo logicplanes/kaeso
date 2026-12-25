@@ -67,8 +67,8 @@ describe("the bridge the app injects into an instance's page", () => {
   it.each([
     ["beside a page of a small window", "sidebar", 700, "panel"],
     ["on a phone's screen", "phone", 600, "menu"],
-    ["of a console up to 0.11.2 in a wide window", null, 1024, "panel"],
-    ["of a console up to 0.11.2 in a small one", null, 1023, "menu"],
+    ["of an older console in a wide window", null, 1024, "panel"],
+    ["of an older console in a small one", null, 1023, "menu"],
   ])("shows and hides the sidebar %s", (_where, nav, width, pressed) => {
     const page = new Window({ url: "https://kaeso.example.com/", width });
     page.document.body.innerHTML = `
