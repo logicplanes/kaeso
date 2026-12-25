@@ -88,4 +88,4 @@ Siehe [Chats jeder Person zuordnen](../coding-agents/open-webui.md#chats-jeder-p
 
 ## Nächste Schritte
 
-[Coding-Agents](../coding-agents/index.md) enthält jedes Tool und was Kaeso dafür speichert.
+- [Coding-Agents](../coding-agents/index.md): Jedes Tool und was Kaeso dafür speichert.

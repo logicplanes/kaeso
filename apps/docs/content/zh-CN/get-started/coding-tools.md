@@ -88,4 +88,4 @@ order: 2
 
 ## 下一步
 
-[编程智能体](../coding-agents/index.md)列出了所有工具以及 Kaeso 为每个工具记录的内容。
+- [编程智能体](../coding-agents/index.md)：所有工具，以及 Kaeso 为每个工具记录的内容。

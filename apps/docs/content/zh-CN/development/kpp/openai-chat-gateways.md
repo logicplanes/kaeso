@@ -55,7 +55,7 @@ nav: 网关
 | `native_finish_reason`、`refusal: null`、`system_fingerprint: null`、`service_tier` | extras | 发往其他方言时省略。 |
 | `usage` 中的 `cache_write_tokens`、`audio_tokens`、`video_tokens`、`image_tokens` | `raw` 用量 | |
 | 最后一个流式分块，在 `usage` 旁重复结束选项 | `Usage` | 按带 `choices: []` 的用量分块读取。 |
-| 不带 `code` 的 401 `error`；来自模型自身提供商、带数字 `code` 的错误 | `KppError` | 类型取决于状态码；带 `code: "budget_exhausted"` 的 402 `insufficient_quota` 为 `Billing`。 |
+| 不带 `code` 的 401 `error`；来自模型自身服务商、带数字 `code` 的错误 | `KppError` | 类型取决于状态码；带 `code: "budget_exhausted"` 的 402 `insufficient_quota` 为 `Billing`。 |
 | 未知模型的 400 `model_not_found` | 类型为 `InvalidRequest` 的 `KppError` | 从不返回 404，因此不会把目录中的模型标记为不可用。 |
 | `GET /v1/models`：`StandardCompute`、`context_length`、`architecture`、`supported_parameters`、`anthropic_family_tier`、`is_family_default` | `ModelList`、extras | 无需密钥即可获取。某个密钥的列表可能缺少该密钥仍可调用的模型，并把路由器称为 `StandardCompute`，并把回复中的 `anthropic/claude-haiku-5.5` 写作 `anthropic/claude-haiku-5-5`，因此模型检查比较 ID 时不区分大小写，也不区分 `.` 和 `-`，找不到的模型判定为无法确定。`GET /v1/models/{model}` 对每个模型都返回 404。 |
 

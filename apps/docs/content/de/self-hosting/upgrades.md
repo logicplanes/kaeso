@@ -278,6 +278,8 @@ So gehen Sie zu einem älteren Release zurück:
 
 Liegt keine Migration zwischen den beiden Releases, genügen die Schritte 3 und 4. Finden das Installationsskript und `kaeso up` eine ältere `compose.yaml` neben einem neueren Gateway, fragen sie die Datenbanken. Sie starten das ältere Release, wenn die Daten noch dazu passen, und machen sonst mit dem neueren weiter.
 
+Einstellungen, die das ältere Release nicht kennt, müssen vorher weg, denn mit einer unbekannten in seiner [Konfigurationsdatei](configuration.md#wie-das-gateway-einstellungen-liest) startet es nicht. Von 0.11.2 zu 0.11.1 entfernen Sie dort `idle_timeout` und in der Konsole jeden **Preis für gecachte Audioeingabe**, den ein Projekt gesetzt hat: Mit einem solchen Preis kann 0.11.1 die Modelle dieses Projekts nicht laden.
+
 ## Upgrade auf 0.9.0
 
 Mit eingeschaltetem Updater installieren Sie dieses Release einmal von Hand. Es fügt `docker-filter` hinzu, den der Updater nie neu anlegt ([was der Updater darf](#was-der-updater-darf)). Der Updater wartet daher, und die Konsole zeigt den Befehl des Installers. Führen Sie ihn im Ordner der Installation aus:

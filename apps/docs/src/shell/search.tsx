@@ -27,7 +27,7 @@ export default function Search({ index }: SearchProps) {
       action();
     };
     const go = (to: string, hash?: string) => run(() => void navigate({ to, ...(hash ? { hash } : {}) }));
-    const words = terms(query);
+    const words = terms(query, locale);
     const wanted = (label: string, keywords: string[] = []) => !words.length || words.every((w) => [label, ...keywords].join(" ").toLowerCase().includes(w));
     const themes: CommandItem[] = [
       { id: "theme:system", label: t("theme.system"), onSelect: run(() => setTheme("system")) },
@@ -51,7 +51,7 @@ export default function Search({ index }: SearchProps) {
       }));
       return [{ label: t("search.pages"), items: pages }, ...settings];
     }
-    const found = search(index, query);
+    const found = search(index, query, locale);
     const item = (h: Hit): CommandItem => ({
       id: `${h.kind}:${h.path}#${h.id ?? ""}`,
       label: h.label,
@@ -64,6 +64,7 @@ export default function Search({ index }: SearchProps) {
       ...(found.pages.length ? [{ label: t("search.pages"), items: found.pages.map(item) }] : []),
       ...(found.headings.length ? [{ label: t("search.headings"), items: found.headings.map(item) }] : []),
       ...(found.text.length ? [{ label: t("search.mentioned"), items: found.text.map(item) }] : []),
+      ...(found.related.length ? [{ label: t("search.related"), items: found.related.map(item) }] : []),
       ...settings,
     ];
   }, [index, query, navigate, setTheme, t, locale, switchLocale]);

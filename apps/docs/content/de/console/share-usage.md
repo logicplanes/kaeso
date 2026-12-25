@@ -37,7 +37,7 @@ Die Schaltfläche **Teilen** steht dort, wo die jeweilige Ansicht steht:
 | Geteilt | Wo | Was der Link zeigt |
 | --- | --- | --- |
 | Analysen | **Analysen** der Organisation oder eines Projekts | Die Summen des Zeitraums, das Diagramm der gewählten Kennzahl gegenüber den Tagen davor und die Nutzung nach Projekt, Modell, Schlüssel, Mitglied, Route und Client |
-| Mitgliedsstatistik | Das Blatt eines Mitglieds unter **Organisationseinstellungen** → **Mitglieder** | Anfragen, Token, Kosten, Cache-Treffer und Verlauf eines Mitglieds, nach Modell und Projekt |
+| Mitgliedsstatistik | Das Blatt eines Mitglieds unter **Organisationseinstellungen** › **Mitglieder** | Anfragen, Token, Kosten, Cache-Treffer und Verlauf eines Mitglieds, nach Modell und Projekt |
 | Budgetstand | **Limits** eines Projekts | Die Limits und Budgets des Projekts mit Verbrauch und Prognose |
 | Projektübersicht | **Übersicht** eines Projekts | Die letzten 30 Tage des Projekts: Anfragen, Kosten, Fehlerquote und Top-Modelle |
 
@@ -64,9 +64,9 @@ Die Seite öffnet sich unter `https://kaeso.example.com/share/…` in der Sprach
 
 ## Links verwalten
 
-**Organisationseinstellungen** → **Geteilte Links** listet die Links, die noch funktionieren, mit Zielgruppe, Ersteller, Aufrufen, letztem Öffnen und Ablauf. **Widerrufen** beendet einen Link sofort. Ohne `usage.share.manage` sehen und widerrufen Sie nur Ihre eigenen Links.
+**Organisationseinstellungen** › **Geteilte Links** listet die Links, die noch funktionieren, mit Zielgruppe, Ersteller, Aufrufen, letztem Öffnen und Ablauf. **Widerrufen** beendet einen Link sofort. Ohne `usage.share.manage` sehen und widerrufen Sie nur Ihre eigenen Links.
 
-Unter **Organisationseinstellungen** → **Sicherheit** legt **Geteilte Links** fest: **Geteilte Links erlauben** (**Aus**, **Nur Mitglieder** oder **Alle mit dem Link**) und die **Längste Gültigkeit**. Eine Verschärfung gilt auch für frühere Links: Mit **Aus** funktionieren sie nicht mehr, mit **Nur Mitglieder** brauchen sie die Anmeldung eines Mitglieds, die die Anmelderegeln der Organisation erfüllt, etwa Zwei-Faktor-Authentifizierung oder Single Sign-on. Instanz-Admins können geteilte Links für die ganze Installation ausschalten ([Instanzverwaltung](instance-administration.md#installationseinstellungen-ändern)).
+Unter **Organisationseinstellungen** › **Sicherheit** legt **Geteilte Links** fest: **Geteilte Links erlauben** (**Aus**, **Nur Mitglieder** oder **Alle mit dem Link**) und die **Längste Gültigkeit**. Eine Verschärfung gilt auch für frühere Links: Mit **Aus** funktionieren sie nicht mehr, mit **Nur Mitglieder** brauchen sie die Anmeldung eines Mitglieds, die die Anmelderegeln der Organisation erfüllt, etwa Zwei-Faktor-Authentifizierung oder Single Sign-on. Instanz-Admins können geteilte Links für die ganze Installation ausschalten ([Instanzverwaltung](instance-administration.md#installationseinstellungen-ändern)).
 
 Erstellen, Öffnen und Widerrufen eines Links stehen im Audit-Log. Wer `usage.share.manage` hat, bekommt eine E-Mail, wenn jemand einen Link teilt, und die Webhooks der Organisation für **Sicherheitseinstellungen geändert** bekommen ein Ereignis `share.created` ([Webhooks](webhooks.md)).
 

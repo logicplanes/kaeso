@@ -245,7 +245,7 @@ xi-api-key: sk-kso-…
 
 项目也可以接受其组织 OIDC 提供商签发的访问令牌，让每个人的请求计入其本人。在放置密钥的位置发送令牌：`Authorization: Bearer <token>`、`x-api-key` 或 `x-goog-api-key`。如果请求在其中多个位置携带令牌，每处都必须是同一个令牌，就像 Claude Code 的密钥助手同时在 `x-api-key` 和 `Authorization` 中发送那样。在 `x-kaeso-project` 中指定项目；如果只有一个项目的条目接受该令牌的签发方和受众，则无需此请求头。
 
-凡是密钥可用之处，令牌都可用，并经过相同的检查：成员在项目中的权限和模型访问、条目和成员的限额、网络、过期时间、客户端应用以及防护规则。Anthropic Messages 和令牌计数、Message Batches、Gemini、带 `store` 的 Responses API、文件、批处理、Realtime、音频、图像、嵌入和重排序都接受令牌。存储的响应、文件和批处理属于项目，与密钥相同。未设置 `store` 时，Responses API 不会为令牌在提供商处保存任何内容，这正是 Open WebUI 所期望的；`store: true` 会为项目保存响应。当多个项目接受同一令牌时，请在 `x-kaeso-project` 中指定一个。有三类调用仍只接受密钥：
+凡是密钥可用之处，令牌都可用，并经过相同的检查：成员在项目中的权限和模型访问、条目和成员的限额、网络、过期时间、客户端应用以及防护规则。Anthropic Messages 和令牌计数、Message Batches、Gemini、带 `store` 的 Responses API、文件、批处理、Realtime、音频、图像、嵌入和重排序都接受令牌。存储的响应、文件和批处理属于项目，与密钥相同。未设置 `store` 时，Responses API 不会为令牌在服务商处保存任何内容，这正是 Open WebUI 所期望的；`store: true` 会为项目保存响应。当多个项目接受同一令牌时，请在 `x-kaeso-project` 中指定一个。有三类调用仍只接受密钥：
 
 - ElevenLabs 的套接字，它在第一条消息而不是请求头中发送密钥，因此令牌在那里无法指定项目。
 - Platform API，它只接受控制台会话和密钥。
@@ -269,7 +269,7 @@ xi-api-key: sk-kso-…
 
 ## 请求体
 
-Kaeso 读取以 `Content-Encoding: gzip`、`x-gzip` 或 `zstd` 发送的请求体，部分 SDK 会这样发送较大的请求体。Kaeso 先解压请求体，再检查和转换它，因此提供商收到的是未压缩的请求，保留内容的请求日志显示的也是解压后的请求体。请求体上限按解压后的大小计算，解压后超出上限的请求体返回 413（[请求体上限](../self-hosting/configuration.md#请求体与响应体)）。
+Kaeso 读取以 `Content-Encoding: gzip`、`x-gzip` 或 `zstd` 发送的请求体，部分 SDK 会这样发送较大的请求体。Kaeso 先解压请求体，再检查和转换它，因此服务商收到的是未压缩的请求，保留内容的请求日志显示的也是解压后的请求体。请求体上限按解压后的大小计算，解压后超出上限的请求体返回 413（[请求体上限](../self-hosting/configuration.md#请求体与响应体)）。
 
 一个请求体只能使用一种编码。其他编码（如 `br`）以及同时使用两种编码（如 `gzip, zstd`）都会以应用的格式返回 415。无法解压的请求体返回 400。
 
