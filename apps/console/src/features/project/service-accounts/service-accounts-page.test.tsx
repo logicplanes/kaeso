@@ -169,7 +169,7 @@ describe("ServiceAccountsPage", () => {
     expect(await screen.findByRole("dialog", { name: /Create service account/ })).toBeInTheDocument();
   });
 
-  it("creates a service account in two steps and opens it", async () => {
+  it("creates a service account and opens it", async () => {
     signedIn();
     projectData();
     on("POST", ACCOUNTS, serviceAccount({ id: "sa_new", name: "checkout-production", grant: grant("viewer") }));
@@ -177,12 +177,10 @@ describe("ServiceAccountsPage", () => {
     const { user, router } = await renderApp(projectPath("service-accounts?create=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Create service account/ });
-    expect(within(dialog).getByText("What uses it?")).toBeInTheDocument();
     const name = within(dialog).getByRole("textbox", { name: "Name" });
     await user.type(name, "{Enter}");
-    expect(within(dialog).getByText("What uses it?")).toBeInTheDocument();
-    await user.type(name, "  checkout-production  {Enter}");
-    expect(await within(dialog).findByText("What can its keys do?")).toBeInTheDocument();
+    expect(requests("POST", ACCOUNTS)).toEqual([]);
+    await user.type(name, "  checkout-production  ");
     await user.click(within(dialog).getByRole("combobox", { name: "Role" }));
     await user.click(await screen.findByRole("option", { name: /Viewer/ }));
     await user.click(within(dialog).getByRole("button", { name: "Create service account" }));
@@ -200,13 +198,11 @@ describe("ServiceAccountsPage", () => {
     const { user } = await renderApp(projectPath("service-accounts?create=true"));
 
     const dialog = await screen.findByRole("dialog", { name: /Create service account/ });
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-production{Enter}");
-    expect(await within(dialog).findByText("What can its keys do?")).toBeVisible();
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-production");
     await user.click(within(dialog).getByRole("button", { name: "Create service account" }));
 
     const name = within(dialog).getByRole("textbox", { name: "Name" });
     await waitFor(() => expect(name).toHaveFocus());
-    expect(within(dialog).getByText("What uses it?")).toBeVisible();
     expect(name).toHaveAccessibleDescription("A name can't be longer than 100 characters.");
     await user.type(name, "s");
     expect(within(dialog).queryByText("A name can't be longer than 100 characters.")).not.toBeInTheDocument();
@@ -387,16 +383,14 @@ describe("ServiceAccountSheet", () => {
     const sheet = await screen.findByRole("dialog", { name: "ci-deploy" });
     await user.click(await within(sheet).findByRole("button", { name: "Create key" }));
     const dialog = await screen.findByRole("dialog", { name: /Create key/ });
-    expect(within(dialog).getByText("A key for ci-deploy")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("For ci-deploy.");
     expect(within(dialog).queryByRole("combobox", { name: "For" })).not.toBeInTheDocument();
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "deploy-key{Enter}");
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "deploy-key");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     await waitFor(() => expect(requests("POST", `${ACCOUNT}/keys`)).toHaveLength(1));
     expect(requests("POST", `${ACCOUNT}/keys`)[0]?.body).toEqual({ name: "deploy-key", access: "inference", expires_in_days: 90 });
     const reveal = await screen.findByRole("dialog", { name: "Key created" });
-    await user.click(within(reveal).getByRole("button", { name: "Close" }));
+    await user.click(within(reveal).getByRole("button", { name: "Done" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Key created" })).not.toBeInTheDocument());
     expect(screen.getByRole("dialog", { name: "ci-deploy" })).toBeInTheDocument();

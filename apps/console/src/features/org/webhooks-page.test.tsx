@@ -142,7 +142,7 @@ describe("webhooks", () => {
     await user.click(within(question).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(within(reveal).getByRole("button", { name: "Copy key" }));
-    await user.click(within(reveal).getByRole("button", { name: "Close" }));
+    await user.click(within(reveal).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -246,7 +246,7 @@ describe("webhooks", () => {
     await user.click(await screen.findByRole("button", { name: "Actions for On-call" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate secret" }));
     const dialog = await screen.findByRole("dialog", { name: "Rotate signing secret?" });
-    expect(within(dialog).getByText("The old secret stops signing at once, so its receiver rejects deliveries until updated.")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("The old secret stops at once: On-call's receiver rejects deliveries until it has the new one.");
     await user.click(within(dialog).getByRole("button", { name: "Rotate secret" }));
     const reveal = await screen.findByRole("dialog", { name: "New signing secret" });
     expect(reveal).toHaveTextContent("whsec_bmV3");
@@ -254,7 +254,7 @@ describe("webhooks", () => {
     let question = await screen.findByRole("alertdialog", { name: "Did you copy the signing secret?" });
     await user.click(within(question).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    await user.click(within(reveal).getByRole("button", { name: "Close" }));
+    await user.click(within(reveal).getByRole("button", { name: "Done" }));
     question = await screen.findByRole("alertdialog", { name: "Did you copy the signing secret?" });
     await user.click(within(question).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -280,7 +280,7 @@ describe("webhooks", () => {
     await user.click(await screen.findByRole("button", { name: "Actions for On-call" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete webhook?" });
-    expect(within(confirm).getByText("Events no longer go to it, and its deliveries are gone.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("On-call gets no more events, and its past deliveries are gone.");
     await user.click(within(confirm).getByRole("button", { name: "Delete webhook" }));
     expect(await notifications().findByText("On-call deleted")).toBeInTheDocument();
     expect(requests("DELETE", "orgs/:org/webhooks/whk_oncall")).toHaveLength(1);

@@ -47,5 +47,6 @@
   "common.unreachable": "Das Gateway ist nicht erreichbar; versuchen Sie es erneut.",
   "common.yes": "Ja",
   "common.discard": "Verwerfen",
+  "common.done": "Fertig",
   "common.loadMore": "Mehr laden"
 }

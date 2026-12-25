@@ -377,7 +377,7 @@ describe("accounts", () => {
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("example.com, *.example.net")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit domains" }));
-    const dialog = await screen.findByRole("dialog", { name: "Domains" });
+    const dialog = await screen.findByRole("dialog", { name: "Allowed domains" });
     await hoverReason(user, within(dialog).getByRole("button", { name: "Save domains" }), "No change to save");
     await user.type(within(dialog).getByRole("textbox", { name: "Domains" }), "@example.org ");
     await user.keyboard("{Meta>}{Enter}{/Meta}");

@@ -470,7 +470,7 @@ describe("Project › Tools › Connect", () => {
       await user.click(screen.getByRole("button", { name: `Add to ${client}` }));
       const dialog = await screen.findByRole("dialog", { name: `Add this portal to ${client}` });
       expect(within(dialog).getByText(text)).toBeInTheDocument();
-      await user.click(within(dialog).getByRole("button", { name: "Close" }));
+      await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
       await waitFor(() => expect(screen.queryByRole("dialog", { name: `Add this portal to ${client}` })).not.toBeInTheDocument());
     }
     await user.click(screen.getByRole("button", { name: "Add to Grok Build" }));
@@ -481,7 +481,7 @@ describe("Project › Tools › Connect", () => {
     );
     expect(`${grokBuild.protocol}//${grokBuild.host}${grokBuild.pathname}`).toBe("cursor://anysphere.cursor-deeplink/mcp/install");
     expect(JSON.parse(atob(grokBuild.searchParams.get("config") ?? ""))).toEqual({ url: `${window.location.origin}/mcp/proj_checkout` });
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add this portal to Grok Build" })).not.toBeInTheDocument());
     expect(screen.getByRole("link", { name: "Create an API key" })).toHaveAttribute("href", expect.stringContaining("/keys?create=true"));
     const clients = screen.getByRole("grid", { name: "Connected clients" });

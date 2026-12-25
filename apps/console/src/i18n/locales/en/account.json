@@ -156,7 +156,7 @@
   "account.languageAuto": "Automatic ({language})",
   "account.languageHint": "Automatic follows your browser; saved to your account.",
   "account.leaveConfirm": "Leave organization?",
-  "account.leaveConfirmHint": "You leave {org} and {count, plural, =0 {its projects} one {its # project} other {its # projects}}, and your keys there are archived; an owner can invite you again.",
+  "account.leaveConfirmHint": "You leave {org} and {count, plural, =0 {its projects} one {# project} other {# projects}}; your keys there are archived.",
   "account.leaveOrg": "Leave organization",
   "account.leftOrg": "You left {org}",
   "account.managedBy": "Managed by",

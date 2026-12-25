@@ -513,7 +513,7 @@
   "org.webhooks.project": "Ereignisse von",
   "org.webhooks.receives": "Empfängt",
   "org.webhooks.rotate": "Geheimnis rotieren",
-  "org.webhooks.rotateConfirmHint": "Der Empfänger von {name} lehnt Zustellungen ab, bis er das neue Geheimnis hat; das alte endet sofort.",
+  "org.webhooks.rotateConfirmHint": "Das alte Geheimnis endet sofort: Der Empfänger von {name} lehnt ab, bis er das neue hat.",
   "org.webhooks.rotateTitle": "Signaturgeheimnis rotieren?",
   "org.webhooks.rotated": "Neues Signaturgeheimnis",
   "org.webhooks.rotatedHint": "Zustellungen werden ab jetzt damit signiert; aktualisieren Sie Ihren Empfänger.",

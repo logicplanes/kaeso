@@ -157,12 +157,12 @@ describe("SourceSheet", () => {
     on("POST", `${SOURCE}/rotate`, { source: claude, key: KEY });
     const { user } = await renderApp(projectPath("sources?source=src_claude"));
     const sheet = await screen.findByRole("dialog", { name: "Claude Code, Ada's laptop" });
-    await user.click(await within(sheet).findByRole("button", { name: "Give it a new key" }));
+    await user.click(await within(sheet).findByRole("button", { name: "Rotate key" }));
     const dialog = await screen.findByRole("dialog", { name: /Rotate key\?/ });
-    expect(dialog).toHaveTextContent("Its logged requests and settings stay as they are.");
+    expect(dialog).toHaveTextContent("The old key of Claude Code, Ada's laptop stops at once");
     on("GET", SOURCE, apiError(403, "permission_denied", "You may not see this source."));
-    await user.click(within(dialog).getByRole("button", { name: "Give it a new key" }));
-    const result = await screen.findByRole("dialog", { name: /New key for Claude Code, Ada's laptop/ });
+    await user.click(within(dialog).getByRole("button", { name: "Rotate key" }));
+    const result = await screen.findByRole("dialog", { name: /Key rotated/ });
     await waitFor(() => expect(requests("GET", SOURCE).length).toBeGreaterThan(1));
     expect(within(result).getByRole("textbox", { name: "Key for Claude Code, Ada's laptop" })).toHaveTextContent(KEY);
     expect(result).toHaveTextContent(`Authorization=Bearer ${KEY}`);
@@ -171,7 +171,7 @@ describe("SourceSheet", () => {
     const question = await screen.findByRole("alertdialog", { name: "Did you copy the key?" });
     expect(result).toHaveTextContent(KEY);
     await user.click(within(question).getByRole("button", { name: "Close without copying" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /New key for/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Key rotated/ })).not.toBeInTheDocument());
   });
 
   it("keeps its key when the new-key question is dismissed", async () => {
@@ -179,10 +179,10 @@ describe("SourceSheet", () => {
     source();
     const { user } = await renderApp(projectPath("sources?source=src_claude"));
     const sheet = await screen.findByRole("dialog", { name: "Claude Code, Ada's laptop" });
-    await user.click(await within(sheet).findByRole("button", { name: "Give it a new key" }));
+    await user.click(await within(sheet).findByRole("button", { name: "Rotate key" }));
     await screen.findByRole("dialog", { name: /Rotate key\?/ });
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /a new key\?/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Rotate key\?/ })).not.toBeInTheDocument());
     expect(requests("POST", `${SOURCE}/rotate`)).toHaveLength(0);
   });
 
@@ -217,7 +217,7 @@ describe("SourceSheet", () => {
     const sheet = await screen.findByRole("dialog", { name: "Claude Code, Ada's laptop" });
     await hoverReason(user, await within(sheet).findByRole("button", { name: "Rename" }), /Manage sources/);
     expect(within(sheet).getByRole("switch", { name: "Accept its events" })).toHaveAttribute("aria-disabled", "true");
-    expect(within(sheet).getByRole("button", { name: "Give it a new key" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(sheet).getByRole("button", { name: "Rotate key" })).toHaveAttribute("aria-disabled", "true");
     expect(within(sheet).getByRole("button", { name: "Archive source" })).toHaveAttribute("aria-disabled", "true");
   });
 

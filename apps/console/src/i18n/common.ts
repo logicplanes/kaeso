@@ -8,6 +8,7 @@ export const common = {
   edit: () => t("common.edit", "Edit"),
   rename: () => t("common.rename", "Rename"),
   close: () => t("common.close", "Close"),
+  done: () => t("common.done", "Done"),
   continue: () => t("common.continue", "Continue"),
   clear: () => t("common.clear", "Clear"),
   export: () => t("common.export", "Export"),

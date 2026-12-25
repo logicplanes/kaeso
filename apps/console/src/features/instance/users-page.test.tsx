@@ -410,7 +410,7 @@ describe("a user's sheet", () => {
     const { user, sheet } = await openUser(GRACE);
     await user.click(within(sheet).getByRole("button", { name: "End sessions" }));
     const confirm = await screen.findByRole("alertdialog", { name: "End sessions?" });
-    expect(within(confirm).getByText("They're signed out everywhere and get an email about it.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("Grace Hopper is signed out everywhere and gets an email about it.");
     await user.click(within(confirm).getByRole("button", { name: "End sessions" }));
     expect(await notifications().findByText("Every session ended")).toBeInTheDocument();
     expect(requests("POST", "instance/users/:user/sessions/revoke")).toHaveLength(1);

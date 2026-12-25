@@ -688,7 +688,7 @@ describe("organization providers", () => {
     const menu = await openMenu(user, "Staging");
     await user.click(within(menu).getByRole("menuitem", { name: "Assign to projects" }));
     const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
-    expect(within(dialog).getByText("These projects use it for OpenAI instead of the default, beside their other keys.")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("These projects use OpenAI · Staging for OpenAI instead of the default, beside their other keys.");
     const checkout = await within(dialog).findByRole("checkbox", { name: /Checkout assistant/ });
     expect(within(dialog).getByText("Also uses OpenAI production")).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: /Gone project/ })).toBeChecked();
@@ -699,9 +699,9 @@ describe("organization providers", () => {
     const weight = within(dialog).getByRole("textbox", { name: "Weight in Checkout assistant" });
     expect(weight).toHaveValue("1");
     await user.clear(weight);
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Save" }), "Give each weight from 1 to 100");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Assign" }), "Give each weight from 1 to 100");
     await user.type(weight, "3x0");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Assign" }));
     expect(await notifications().findByText("OpenAI · Staging assigned to 2 projects")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/credentials/:credential/projects").map((r) => r.body)).toEqual([
       { projects: ["proj_gone", PROJECT], weights: { [PROJECT]: 30 } },
@@ -761,18 +761,18 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
 
     const cases: [string, string][] = [
-      ["OpenAI production", "Newer becomes the OpenAI default."],
-      ["Used", "Its projects without another OpenAI key switch to the default."],
-      ["Staging", "No project uses it; requests are not affected."],
+      ["OpenAI production", "OpenAI · OpenAI production is the default; Newer takes its place."],
+      ["Used", "1 project uses OpenAI · Used; without another OpenAI key it switches to the default."],
+      ["Staging", "No project uses OpenAI · Staging; requests are not affected."],
     ];
     for (const [name, text] of cases) {
       const menu = await openMenu(user, name);
       await user.click(within(menu).getByRole("menuitem", { name: "Delete" }));
-      const alert = await screen.findByRole("alertdialog", { name: `Delete provider key?` });
-      expect(within(alert).getByText(text)).toBeInTheDocument();
+      const alert = await screen.findByRole("alertdialog", { name: "Delete provider key?" });
+      expect(alert).toHaveTextContent(text);
       if (name !== "Staging") {
         await user.click(within(alert).getByRole("button", { name: "Cancel" }));
-        await waitFor(() => expect(screen.queryByRole("alertdialog", { name: `Delete provider key?` })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Delete provider key?" })).not.toBeInTheDocument());
       }
     }
     await user.click(within(screen.getByRole("alertdialog", { name: "Delete provider key?" })).getByRole("button", { name: "Delete key" }));
@@ -789,7 +789,7 @@ describe("organization providers", () => {
     const menu = await openMenu(user, "OpenAI production");
     await user.click(within(menu).getByRole("menuitem", { name: "Delete" }));
     const alert = await screen.findByRole("alertdialog", { name: "Delete provider key?" });
-    expect(within(alert).getByText("Requests to OpenAI fail until the organization adds another key.")).toBeInTheDocument();
+    expect(alert).toHaveTextContent(/is the only OpenAI key: requests to it fail until there is another\./);
     await user.click(within(alert).getByRole("button", { name: "Delete key" }));
     expect(await notifications().findAllByText("The key is still in use.")).not.toHaveLength(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -871,7 +871,7 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "OpenAI production")).getByRole("menuitem", { name: "Assign to projects" }));
     const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
-    expect(within(dialog).getByText("These projects keep it for OpenAI even when another key becomes the default.")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("These projects keep OpenAI · OpenAI production for OpenAI even when another key becomes the default.");
   });
 
   it("gives the key room for a signed-in account's second line", async () => {

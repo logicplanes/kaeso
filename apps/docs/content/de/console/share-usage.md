@@ -50,7 +50,7 @@ Der Dialog von **Teilen** legt fest:
 - **Titel**, den die Seite zeigt. Er nennt Projekt, Organisation oder Mitglied, außer Sie verbergen diesen Namen.
 - **Zahlen.** **Live** zeigt bei jedem Öffnen die letzten Tage, so viele wie der Zeitraum der Seite. **Momentaufnahme** behält die Zahlen des Zeitraums, wie sie jetzt sind.
 - **Er zeigt auch**: Kosten, standardmäßig aus und nur angeboten, wenn Sie sie sehen, sowie Namen von Mitgliedern, Schlüsseln und Projekten. Weggelassene Namen erscheinen als *Mitglied 1*, *Schlüssel 2* und so weiter, nach der Zahl der Anfragen.
-- **Wer ihn öffnen kann**: **Angemeldete Mitglieder dieser Organisation** oder **Alle mit dem Link**, wo die Organisation es erlaubt.
+- **Wer ihn öffnen kann**: **Mitglieder dieser Organisation**, wenn sie angemeldet sind, oder **Alle mit dem Link**, wo die Organisation es erlaubt.
 - **Läuft ab** nach 1, 7, 30 oder 90 Tagen oder nie, innerhalb der längsten Gültigkeit der Organisation.
 
 Der Link wird einmal gezeigt. Kaeso behält nur seinen Hash; kopieren Sie ihn also, bevor Sie den Dialog schließen.

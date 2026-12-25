@@ -168,7 +168,7 @@ describe("PromptsPage", () => {
     on("GET", `${PROMPTS}/prompt_new`, created);
     const { user, router } = await renderApp(projectPath("prompts?add=true"));
     const dialog = await screen.findByRole("dialog", { name: /Create prompt/ });
-    const add = within(dialog).getByRole("button", { name: "Add prompt" });
+    const add = within(dialog).getByRole("button", { name: "Create prompt" });
     await hoverReason(user, add, /Give it a name/);
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "welcome");
     await hoverReason(user, add, /Write every message/);
@@ -184,7 +184,7 @@ describe("PromptsPage", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "Maximum output tokens" }), "200");
     await user.click(within(dialog).getByRole("combobox", { name: "Reasoning effort" }));
     await user.click(await screen.findByRole("option", { name: "low" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "What changed" }), "First");
+    await user.type(within(dialog).getByRole("textbox", { name: /^What changed/ }), "First");
     await user.click(add);
     expect(await within(dialog).findByText("A message needs some text.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: /Label it production/ }));
@@ -300,7 +300,7 @@ describe("PromptsPage", () => {
     on("GET", `${PROMPTS}/prompt_empty/usage`, { ...usage, versions: [] });
     const { user, router } = await renderApp(projectPath("prompts?prompt=prompt_support&scope=all"));
     const sheet = await screen.findByRole("dialog", { name: "support-reply" });
-    expect(await within(sheet).findByText(/Archived .*Requests that name it are refused/)).toBeInTheDocument();
+    await waitFor(() => expect(sheet).toHaveTextContent(/Archived .*Requests that name it are refused/));
     const next = within(sheet).getByRole("button", { name: "New version" });
     await hoverReason(user, next, /Archived prompts can't change/);
     expect(within(sheet).queryByRole("button", { name: "Archive prompt" })).not.toBeInTheDocument();
@@ -364,7 +364,7 @@ describe("PromptsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Create prompt" }));
     dialog = await screen.findByRole("dialog", { name: /Create prompt/ });
-    await user.type(within(dialog).getByRole("textbox", { name: "Description" }), "Greets people.");
+    await user.type(within(dialog).getByRole("textbox", { name: /^Description/ }), "Greets people.");
     await user.click(within(dialog).getByRole("combobox", { name: "Message 2" }));
     await user.click(await screen.findByRole("option", { name: "Assistant" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 1" }), "Hi");
@@ -384,7 +384,7 @@ describe("PromptsPage", () => {
     expect(dialog).toHaveTextContent("Versions never change, so a change is the next version.");
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 1" }), "Be brief.");
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 2" }), "Hi");
-    await user.type(within(dialog).getByRole("textbox", { name: "What changed" }), "{Enter}");
+    await user.type(within(dialog).getByRole("textbox", { name: /^What changed/ }), "{Enter}");
     expect(await within(dialog).findByText("A version needs at least one message.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add version" })).not.toBeInTheDocument());

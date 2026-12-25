@@ -326,7 +326,7 @@ describe("LimitsSection", () => {
 
     await user.click(await within(section).findByRole("button", { name: "Remove the monthly spend budget of 20 USD" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
-    expect(within(confirm).getByText("The monthly spend budget of 20 USD stops applying; the levels above it still do.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("The monthly spend budget of 20 USD stops applying; the levels above it still do.");
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     expect(await notifications().findByText("Limit removed")).toBeInTheDocument();
     expect(requests("DELETE", LIMIT).map((r) => r.params.limit)).toEqual(["lim_member"]);

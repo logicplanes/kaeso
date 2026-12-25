@@ -54,6 +54,7 @@ export function GrantEditor({
         )}
       </div>
       <Collapsible
+        className="sm:-mx-12"
         title={t("kaeso.rights.customize", "Customize")}
         hint={
           changes

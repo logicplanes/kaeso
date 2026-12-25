@@ -353,7 +353,7 @@ function useSecretReveal(created: GuardrailWithSecret | null, rotated: boolean, 
         description: t("org.guardrails.secretHint", "Copy the signing secret for {name} now; your service checks requests with it.", {
           name: created.guardrail.name,
         }),
-        footer: <Button onClick={once.done}>{common.close()}</Button>,
+        footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: (
           <SecretReveal secret={String(created.secret)} name={created.guardrail.name} baseUrl={instanceOrigin()} snippets={false} onCopied={once.onCopied} />
         ),

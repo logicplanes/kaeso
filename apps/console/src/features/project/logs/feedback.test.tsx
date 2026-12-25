@@ -72,7 +72,7 @@ describe("request feedback", () => {
     await user.type(within(dialog).getByLabelText("Score from 0 to 1"), "0.4");
     await user.clear(within(dialog).getByLabelText("Name"));
     await user.type(within(dialog).getByLabelText("Name"), "accuracy");
-    await user.type(within(dialog).getByLabelText("Comment"), "Half right");
+    await user.type(within(dialog).getByLabelText(/^Comment/), "Half right");
     await user.click(save);
 
     await waitFor(() => expect(requests("POST", FEEDBACK)).toHaveLength(1));

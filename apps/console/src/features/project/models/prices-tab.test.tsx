@@ -99,7 +99,7 @@ describe("PricesTab", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-haiku-4-5" }));
     await user.type(within(dialog).getByRole("spinbutton", { name: /Input price/ }), "0.80");
-    await user.type(within(dialog).getByRole("textbox", { name: "Note" }), "Contract 2027");
+    await user.type(within(dialog).getByRole("textbox", { name: /^Note/ }), "Contract 2027");
     await user.click(within(dialog).getByRole("button", { name: "Save price" }));
     expect(await within(dialog).findByText("A note is up to 200 characters on one line.")).toBeInTheDocument();
 

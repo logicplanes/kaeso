@@ -91,7 +91,7 @@
   "account.languageAuto": "自动（{language}）",
   "account.languageHint": "“自动”跟随浏览器，保存到您的账户。",
   "account.leaveConfirm": "退出组织？",
-  "account.leaveConfirmHint": "您将退出 {org} 及其 {count, plural, =0 {项目} other {# 个项目}}，您在其中的密钥将被归档；所有者可以再次邀请您。",
+  "account.leaveConfirmHint": "您将退出 {org} 及其 {count, plural, =0 {项目} other {# 个项目}}；您在其中的密钥将被归档。",
   "account.leaveOrg": "退出组织",
   "account.leftOrg": "已退出 {org}",
   "account.managedBy": "管理方",

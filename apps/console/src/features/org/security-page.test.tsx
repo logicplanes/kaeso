@@ -455,11 +455,7 @@ describe("security requirements", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("switch", { name: "Require two-factor authentication" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Require two-factor authentication?" });
-    expect(
-      await within(confirm).findByText(
-        "1 member without it can't open the organization until they set it up: Grace Hopper. You don't use it yet; the organization closes to you and members without it until you set it up.",
-      ),
-    ).toBeInTheDocument();
+    expect(await within(confirm).findByText("You and 1 member can't open the organization until you set it up: Grace Hopper.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Require two-factor authentication" }));
     expect(await notifications().findByText("Two-factor authentication is required")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/security/require-2fa").map((r) => r.body)).toEqual([{ enabled: true }]);
@@ -490,7 +486,7 @@ describe("security requirements", () => {
     await user.click(await screen.findByRole("switch", { name: "Require two-factor authentication" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Require two-factor authentication?" });
     expect(
-      await within(confirm).findByText("5 members without it can't open the organization until they set it up: Grace Hopper, Lin Park, Mia Chen, and 2 more."),
+      await within(confirm).findByText("5 members can't open the organization until they set it up: Grace Hopper, Lin Park, Mia Chen, and 2 more."),
     ).toBeInTheDocument();
   });
 
@@ -501,7 +497,7 @@ describe("security requirements", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("switch", { name: "Require two-factor authentication" }));
     let confirm = await screen.findByRole("alertdialog", { name: "Require two-factor authentication?" });
-    expect(await within(confirm).findByText("Every other active member has it or signs in through single sign-on.")).toBeInTheDocument();
+    expect(await within(confirm).findByText("Every active member has it or signs in through single sign-on.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     queryClient.removeQueries({ queryKey: ["orgs", ORG, "security", "members-without-2fa"] });

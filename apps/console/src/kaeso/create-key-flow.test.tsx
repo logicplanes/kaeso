@@ -49,11 +49,11 @@ describe("CreateKeyDialog", () => {
     expect(within(reveal).queryByRole("heading", { name: "Models and limits" })).not.toBeInTheDocument();
     expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "checkout-web", access: "inference", expires_in_days: 90 }]);
     expect(within(reveal).getByText("Copy the key now: it's shown once, and Kaeso keeps only a hash of it.")).toBeInTheDocument();
-    await user.click(within(reveal).getByRole("button", { name: "Close" }));
+    await user.click(within(reveal).getByRole("button", { name: "Done" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Did you copy the key?" });
     await user.click(within(confirm).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Did you copy the key?" })).not.toBeInTheDocument());
-    await user.click(within(screen.getByRole("dialog", { name: "Key created" })).getByRole("button", { name: "Close" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Key created" })).getByRole("button", { name: "Done" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Key created" })).not.toBeInTheDocument());
   });
@@ -94,7 +94,7 @@ describe("CreateKeyDialog", () => {
       await user.click(within(dialog).getByRole("button", { name: "Create key" }));
       const reveal = await screen.findByRole("dialog", { name: "Key created" });
       expect(within(reveal).getByRole("textbox", { name: /^Key for/ })).toHaveTextContent(SECRET);
-      await user.click(within(reveal).getByRole("button", { name: "Close" }));
+      await user.click(within(reveal).getByRole("button", { name: "Done" }));
       await user.click(
         within(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).getByRole("button", { name: "Close without copying" }),
       );
@@ -137,7 +137,7 @@ describe("CreateKeyDialog", () => {
     const reveal = await screen.findByRole("dialog", { name: "Key created" });
     expect(cachedText()).toContain(SECRET);
     await user.click(within(reveal).getAllByRole("button", { name: /Copy/ })[0] as HTMLElement);
-    await user.click(within(reveal).getByRole("button", { name: "Close" }));
+    await user.click(within(reveal).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Key created" })).not.toBeInTheDocument());
     expect(screen.queryByRole("alertdialog", { name: "Did you copy the key?" })).not.toBeInTheDocument();
     await waitFor(() => expect(cachedText()).not.toContain(SECRET));
@@ -363,10 +363,10 @@ describe("CreateKeyDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     const name = within(dialog).getByRole("textbox", { name: "Name" });
-    await waitFor(() => expect(name).toHaveAccessibleDescription("A key with this name exists."));
+    await waitFor(() => expect(name).toHaveAccessibleDescription(expect.stringContaining("A key with this name exists.")));
     await user.click(within(dialog).getByRole("combobox", { name: "For" }));
     await user.click(screen.getByRole("option", { name: /^Me / }));
-    expect(name).not.toHaveAccessibleDescription("A key with this name exists.");
+    expect(name).not.toHaveAccessibleDescription(expect.stringContaining("A key with this name exists."));
   });
 
   it("offers no members to someone who can't create keys for them", async () => {
@@ -576,8 +576,8 @@ describe("CreateKeyDialog", () => {
 
     const name = within(dialog).getByRole("textbox", { name: "Name" });
     await waitFor(() => expect(name).toHaveFocus());
-    expect(name).toHaveAccessibleDescription("A key with this name exists.");
+    expect(name).toHaveAccessibleDescription(expect.stringContaining("A key with this name exists."));
     await user.type(name, "-2");
-    expect(name).not.toHaveAccessibleDescription("A key with this name exists.");
+    expect(name).not.toHaveAccessibleDescription(expect.stringContaining("A key with this name exists."));
   });
 });

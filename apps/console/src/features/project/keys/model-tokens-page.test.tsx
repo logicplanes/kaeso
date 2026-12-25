@@ -84,7 +84,7 @@ describe("Identity provider tokens", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit token entry" })).not.toBeInTheDocument());
     expect(await sheet.findByText("Connect Open WebUI")).toBeInTheDocument();
     await user.click(sheet.getByRole("button", { name: "Archive" }));
-    const confirmation = within(await screen.findByRole("alertdialog", { name: "Archive key?" }));
+    const confirmation = within(await screen.findByRole("alertdialog", { name: "Archive token entry?" }));
     expect(requests("DELETE", `${tokens}/:token`)).toHaveLength(0);
     await user.click(confirmation.getByRole("button", { name: "Archive" }));
     expect(await screen.findByText("No token entries yet")).toBeInTheDocument();

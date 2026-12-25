@@ -181,7 +181,7 @@ describe("a custom role's sheet", () => {
     await fill(user, name, "  Team lead ");
     await user.click(within(sheet).getByRole("button", { name: "Save role" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Save role?" });
-    expect(within(confirm).getByText("Changes apply at once to everyone with this role.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("1 member or service account has Support lead; the change applies at once.");
     await user.click(within(confirm).getByRole("button", { name: "Save role" }));
     expect(await notifications().findByText("Team lead saved for 1 member or service account")).toBeInTheDocument();
     const lead = roles.find((r) => r.id === LEAD) as RoleView;
@@ -366,7 +366,7 @@ describe("a custom role's sheet", () => {
     const { sheet, user, router } = await openSheet("org:role_ops", "Operations");
     await user.click(within(sheet).getByRole("button", { name: "Delete role" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete role?" });
-    expect(within(confirm).getByText("Nobody holds it; it leaves every role picker in the organization.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("Nobody holds Operations; it leaves every role picker.");
     await user.click(within(confirm).getByRole("button", { name: "Delete role" }));
     expect(await notifications().findByText("Operations deleted")).toBeInTheDocument();
     expect(requests("DELETE", "orgs/:org/roles/role_ops")).toHaveLength(1);

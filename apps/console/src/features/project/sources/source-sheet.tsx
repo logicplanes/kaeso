@@ -335,7 +335,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
             </Text>
             <div className="flex flex-wrap gap-8">
               <Button size="sm" disabled={!!readOnly} {...(readOnly ? { disabledReason: readOnly } : {})} onClick={() => setRotating(true)}>
-                {t("project.sources.rotate", "Give it a new key")}
+                {t("project.sources.rotateKey", "Rotate key")}
               </Button>
               <Button
                 variant="danger-secondary"
@@ -391,7 +391,7 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
                 size: "lg",
                 title: t("project.sources.rotated", "Key rotated"),
                 description: t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client."),
-                footer: <Button onClick={once.done}>{common.close()}</Button>,
+                footer: <Button onClick={once.done}>{common.done()}</Button>,
                 content: (
                   <SecretReveal
                     secret={secret}
@@ -409,7 +409,7 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
             id: "confirm",
             description: tRich(
               "project.sources.rotateConfirmHint",
-              "The old key of {name} stops at once: what the client sends is refused until it has the new one.",
+              "The old key of {name} stops at once: its events are refused until the client has the new one.",
               { name: <Named>{source.name}</Named> },
             ),
             content: null,

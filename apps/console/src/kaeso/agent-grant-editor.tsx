@@ -16,6 +16,7 @@ import type { AgentCatalogue, Grantable, GrantableOrg } from "~/api/generated/ty
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
 import { heldInProjects, presetDraft, presetPart, sorted, type AgentDraft, type OrgDraft, type PresetId } from "./agent-grant";
+import { common } from "~/i18n/common";
 
 type Scope = "instance" | "account" | "org" | "project";
 
@@ -195,7 +196,7 @@ export function AgentGrantEditor({
       anchor="top"
       footer={
         <Dialog.Close>
-          <Button variant="primary">{t("kaeso.agents.done", "Done")}</Button>
+          <Button variant="primary">{common.done()}</Button>
         </Dialog.Close>
       }
     >

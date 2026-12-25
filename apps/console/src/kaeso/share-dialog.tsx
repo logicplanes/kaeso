@@ -89,7 +89,7 @@ export default function ShareDialog({
     ? {
         title: t("kaeso.share.made", "Link created"),
         description: madeHint(),
-        footer: <Button onClick={once.done}>{common.close()}</Button>,
+        footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: (
           <div className="flex" onCopy={() => window.getSelection()?.toString().includes(url) && once.onCopied()}>
             <CopyButton display="field" value={url} label={t("kaeso.share.copy", "Copy link")} onCopy={once.onCopied} className="flex-1" />
@@ -120,7 +120,7 @@ export default function ShareDialog({
                   value={audience}
                   onValueChange={setAudience}
                   options={[
-                    { value: "members", label: t("kaeso.share.members", "Members of this organization, signed in") },
+                    { value: "members", label: t("kaeso.share.members", "Members of this organization") },
                     {
                       value: "anyone",
                       label: t("kaeso.share.anyone", "Anyone with the link"),

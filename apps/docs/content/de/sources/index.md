@@ -39,7 +39,7 @@ In der Detailansicht einer Quelle können Sie:
 - Sie umbenennen oder ändern, für wen ihre Anfragen zählen.
 - **Mitglieder per E-Mail zuordnen** oder **Prompts und Antworten behalten** ein- oder ausschalten.
 - **Ihre Ereignisse annehmen** ausschalten, damit Kaeso ablehnt, was sie sendet, etwa während Sie einen Client umziehen.
-- **Neuen Schlüssel geben** wählen. Der alte Schlüssel gilt sofort nicht mehr, also tragen Sie den neuen in die Einrichtung des Clients ein.
+- **Schlüssel rotieren** wählen. Der alte Schlüssel gilt sofort nicht mehr, also tragen Sie den neuen in die Einrichtung des Clients ein.
 - **Quelle archivieren** wählen. Archivieren ist endgültig: Der Schlüssel funktioniert nicht mehr, und die Anfragen der Quelle bleiben in den Protokollen.
 
 ## Nächste Schritte

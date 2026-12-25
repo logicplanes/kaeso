@@ -803,7 +803,7 @@ describe("LimitsPage", () => {
     await user.click(screen.getByRole("button", { name: "Actions for the request rate of 60 requests per minute" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
     confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
-    expect(within(confirm).getByText(/^The request rate of 60 requests per minute stops applying/)).toBeInTheDocument();
+    expect(confirm).toHaveTextContent(/The request rate of 60 requests per minute stops applying/);
     expect(within(confirm).getByRole("button", { name: "Remove limit" })).not.toHaveAttribute("aria-busy");
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     expect(await notifications().findByText("Limit removed")).toBeInTheDocument();
@@ -819,7 +819,7 @@ describe("LimitsPage", () => {
     await user.click(await screen.findByRole("button", { name: "Actions for the monthly spend budget of 50 USD" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
     let confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
-    expect(within(confirm).getByText("The monthly spend budget of 50 USD stops applying; the levels above it still do.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("The monthly spend budget of 50 USD stops applying; the levels above it still do.");
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     expect(await notifications().findByText("Limit removed")).toBeInTheDocument();
     expect(requests("DELETE", ONE_LIMIT).map((r) => [r.params.limit, r.headers.get("if-match")])).toEqual([["lim_month", '"1"']]);

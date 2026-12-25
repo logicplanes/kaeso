@@ -384,6 +384,7 @@ function PriceBody({
       )}
       {row.model_id && dims.length > 0 && (
         <Section
+          spacing="none"
           title={t("models.prices.inForceNow", "Prices now")}
           description={t("models.prices.inForceHint", "Per million tokens; the project's price, else KPMR's.")}
         >
@@ -410,6 +411,7 @@ function PriceBody({
         </Text>
       )}
       <Section
+        spacing="none"
         title={t("models.prices.versions", "Versions")}
         description={t("models.prices.versionsHint", "Each from its start until the next; past ones stay as history.")}
       >

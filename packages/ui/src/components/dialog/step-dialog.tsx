@@ -155,10 +155,11 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
       .finally(() => setContinuing(false));
   };
   const latestNext = useRef(next);
-  const backTo = useRef((to: number) => to !== index && go(to));
+  const backTo = useRef((_to: number) => {});
   useLayoutEffect(() => {
     latestNext.current = next;
-    backTo.current = (to) => to !== index && go(to);
+    // Refused where people already are, as in a form of one step: the field that says why takes the focus.
+    backTo.current = (to) => (to === index ? focusDialogSection(sections.current[to]) : go(to));
   });
   const [advanced, setAdvanced] = useState(0);
   useEffect(() => {

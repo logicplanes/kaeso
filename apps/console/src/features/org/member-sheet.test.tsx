@@ -170,7 +170,7 @@ describe("a member's sheet", () => {
     const { sheet, user } = await openSheet(OTHER_USER, "Grace Hopper");
     await user.click(within(sheet).getByRole("button", { name: "Transfer ownership" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Transfer ownership?" });
-    expect(within(confirm).getByText("They become an owner with every right, and you become an admin.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("Grace Hopper becomes an owner with every right, and you become an admin.");
     await user.click(within(confirm).getByRole("button", { name: "Transfer ownership" }));
     expect(await notifications().findByText("Grace Hopper is an owner now; you're an admin")).toBeInTheDocument();
     expect(requests("POST", "orgs/:org/ownership-transfer").map((r) => r.body)).toEqual([{ user_id: OTHER_USER }]);
@@ -196,7 +196,7 @@ describe("a member's sheet", () => {
     const { sheet, user, router } = await openSheet(OTHER_USER, "Grace Hopper");
     await user.click(within(sheet).getByRole("button", { name: "Remove from organization" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Remove member?" });
-    expect(within(confirm).getByText("They leave every project, and their user keys in the organization are archived.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("Grace Hopper leaves every project, and their keys in the organization are archived.");
     await user.click(within(confirm).getByRole("button", { name: "Remove member" }));
     expect(await notifications().findByText("Grace Hopper removed from the organization")).toBeInTheDocument();
     expect(requests("DELETE", `orgs/:org/members/${OTHER_USER}`)).toHaveLength(1);

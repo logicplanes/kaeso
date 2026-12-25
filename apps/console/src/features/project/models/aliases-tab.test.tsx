@@ -242,7 +242,7 @@ describe("AliasesTab", () => {
     await user.click(await screen.findByRole("button", { name: "Actions for fast" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
-    expect(within(confirm).getByText("Requests that send this name are refused, unless a model has the same name.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent(/Requests that send .+ are refused, unless a model has the same name\./);
     await user.click(within(confirm).getByRole("button", { name: "Delete alias" }));
 
     expect(await notifications().findByText("Alias fast deleted")).toBeInTheDocument();
@@ -266,10 +266,9 @@ describe("AliasesTab", () => {
     await user.click(await screen.findByRole("button", { name: "Actions for gpt-4o" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const shadowing = await screen.findByRole("alertdialog", { name: "Delete alias?" });
-    expect(
-      within(shadowing).getByText("Requests that send this name are refused, unless a model has the same name."),
-      "a model with the name comes before the alias that spells it",
-    ).toBeInTheDocument();
+    expect(shadowing, "a model with the name comes before the alias that spells it").toHaveTextContent(
+      "Requests that send gpt-4o are refused, unless a model has the same name.",
+    );
     await user.click(within(shadowing).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 
@@ -284,7 +283,7 @@ describe("AliasesTab", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const two = await screen.findByRole("alertdialog", { name: "Delete alias?" });
     expect(
-      within(two).getByText("Requests that send this name are refused, unless a model has the same name."),
+      within(two).getByText(/^Requests that send .+ are refused, unless a model has the same name\.$/),
       "two others left with the spelling share it, so neither gets the requests",
     ).toBeInTheDocument();
   });

@@ -106,7 +106,7 @@ function LeaveDialog({ membership, open, onOpenChange }: { membership: MyMembers
       title={t("account.leaveConfirm", "Leave organization?")}
       description={tRich(
         "account.leaveConfirmHint",
-        "You leave {org} and {count, plural, =0 {its projects} one {its # project} other {its # projects}}, and your keys there are archived; an owner can invite you again.",
+        "You leave {org} and {count, plural, =0 {its projects} one {# project} other {# projects}}; your keys there are archived.",
         { org: <Named>{membership.org_name}</Named>, count: membership.projects.length },
       )}
       confirmLabel={t("account.leaveOrg", "Leave organization")}

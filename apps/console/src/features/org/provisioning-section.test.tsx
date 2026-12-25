@@ -70,7 +70,7 @@ describe("provisioning", () => {
     expect(within(dialog).getByRole("textbox", { name: "Key" })).toHaveTextContent("sk-kso-scim-secret");
     expect(within(dialog).getByText("Shown once. Store it now.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Copy key" }));
-    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Ends in WxYz")).toBeInTheDocument();
     expect(screen.getByText(/12 members provisioned/)).toBeInTheDocument();
     expect(screen.getByText("`active` must be true or false.")).toBeInTheDocument();

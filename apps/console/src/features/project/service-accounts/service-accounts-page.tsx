@@ -201,6 +201,7 @@ function CreateServiceAccountDialog({
       title={t("project.serviceAccounts.create", "Create service account")}
       submitLabel={t("project.serviceAccounts.create", "Create service account")}
       submitting={create.isPending}
+      refusedStep={create.error?.param === "name" ? "account" : undefined}
       onSubmit={() => name.trim() && create.mutate()}
       size="md"
       steps={[

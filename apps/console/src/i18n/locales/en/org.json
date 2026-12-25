@@ -922,7 +922,7 @@
   "org.webhooks.project": "Events of",
   "org.webhooks.receives": "Receives",
   "org.webhooks.rotate": "Rotate secret",
-  "org.webhooks.rotateConfirmHint": "The receiver of {name} rejects deliveries until it has the new secret; the old one stops at once.",
+  "org.webhooks.rotateConfirmHint": "The old secret stops at once: {name}'s receiver rejects deliveries until it has the new one.",
   "org.webhooks.rotateTitle": "Rotate signing secret?",
   "org.webhooks.rotated": "New signing secret",
   "org.webhooks.rotatedHint": "Deliveries are signed with it from now on; update your receiver.",

@@ -492,7 +492,7 @@ describe("an MCP server's sheet", () => {
     await user.click(await within(s).findByRole("button", { name: "Server actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const alert = await screen.findByRole("alertdialog", { name: "Delete MCP server?" });
-    expect(within(alert).getByText("1 project stops offering its tools, and its sign-ins are removed.")).toBeInTheDocument();
+    expect(alert).toHaveTextContent("1 project stops offering the tools of X; its sign-ins are removed.");
     await user.click(within(alert).getByRole("button", { name: "Delete server" }));
     expect(await notifications().findByText("X deleted")).toBeInTheDocument();
     expect(requests("DELETE", SERVER)[0]?.headers.get("if-match")).toBe('"3"');
@@ -509,7 +509,7 @@ describe("an MCP server's sheet", () => {
     await user.click(within(s).getByRole("button", { name: "Server actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     const alert = await screen.findByRole("alertdialog", { name: "Delete MCP server?" });
-    expect(within(alert).getByText("No project uses it; its sign-ins are removed.")).toBeInTheDocument();
+    expect(alert).toHaveTextContent("No project uses X; its sign-ins are removed.");
     await user.click(within(alert).getByRole("button", { name: "Delete server" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await user.click(await row("Old"));

@@ -77,7 +77,7 @@ describe("AgentGrantEditor", () => {
     await user.click(checkbox(screen.getByRole("group", { name: "Rights on your account" }), /^Edit the profile/));
     expect(latest()?.customized).toBe(true);
     expect(latest()?.account).toEqual(["account.view", "account.update"]);
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("radio", { name: "Observer" })).not.toBeChecked();
   });
@@ -99,7 +99,7 @@ describe("AgentGrantEditor", () => {
       await user.click(screen.getByRole("button", { name: "Customize" }));
       await user.click(screen.getByRole("tab", { name: "Account" }));
       await user.click(checkbox(screen.getByRole("group", { name: "Rights on your account" }), /^Edit the profile/));
-      await user.click(screen.getByRole("button", { name: "Close" }));
+      await user.click(screen.getByRole("button", { name: "Done" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(screen.getByRole("combobox", { name: "Preset" })).toHaveTextContent("Customized");
     });
@@ -176,7 +176,7 @@ describe("AgentGrantEditor", () => {
     expect(latest()?.future.rights).toContain("projects.create");
     await user.click(later);
     expect(latest()?.future.on).toBe(false);
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await user.click(screen.getByRole("radio", { name: "Operator" }));
     expect(latest()?.preset).toBe("operator");

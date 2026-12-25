@@ -286,7 +286,7 @@ describe("MemberSheet", () => {
     const sheet = await screen.findByRole("dialog", { name: "Grace Hopper" });
     await user.click(await within(sheet).findByRole("button", { name: "Remove from project" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Remove from project?" });
-    expect(within(confirm).getByText("Their keys in this project are archived and stop authenticating; they stay in the organization.")).toBeInTheDocument();
+    expect(confirm).toHaveTextContent("Grace Hopper's keys in this project are archived and stop at once; they stay in the organization.");
     await user.click(within(confirm).getByRole("button", { name: "Remove from project" }));
     expect(await notifications().findByText("Grace Hopper removed from the project")).toBeInTheDocument();
     expect(requests("DELETE", MEMBER)).toHaveLength(1);
@@ -452,7 +452,7 @@ describe("MemberSheet", () => {
 
     await user.click(within(sheet).getByRole("button", { name: "Create key" }));
     const dialog = await screen.findByRole("dialog", { name: /Create key/ });
-    expect(within(dialog).getByText("A key for Grace Hopper")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("For Grace Hopper.");
     expect(within(dialog).queryByRole("combobox", { name: "For" })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Create key/ })).not.toBeInTheDocument());

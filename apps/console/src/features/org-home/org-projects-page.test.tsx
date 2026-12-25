@@ -229,7 +229,7 @@ describe("organization projects", () => {
     await list();
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Create project" }));
     const dialog = await screen.findByRole("dialog", { name: "Create project" });
-    expect(within(dialog).getByText("You become its admin and can add members, models and keys inside it.")).toBeInTheDocument();
+    expect(within(dialog).getByText("You become its admin.")).toBeInTheDocument();
     await hoverReason(user, within(dialog).getByRole("button", { name: "Create project" }), "Give the project a name");
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "  Billing bot  ");
     await user.keyboard("{Meta>}{Enter}{/Meta}");

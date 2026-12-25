@@ -307,7 +307,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
         description: t("org.webhooks.createdHint", "Copy the signing secret for {name} now; it's shown only once.", {
           name: secret.name,
         }),
-        footer: <Button onClick={once.done}>{common.close()}</Button>,
+        footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: <SecretReveal secret={secret.secret} name={secret.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />,
       }
     : undefined;
@@ -414,7 +414,7 @@ function RotateDialog({ org, webhook, onClose }: { org: string; webhook: Webhook
                 size: "lg",
                 title: t("org.webhooks.rotated", "New signing secret"),
                 description: t("org.webhooks.rotatedHint", "Deliveries are signed with it from now on; update your receiver."),
-                footer: <Button onClick={once.done}>{common.close()}</Button>,
+                footer: <Button onClick={once.done}>{common.done()}</Button>,
                 content: <SecretReveal secret={secret} name={webhook.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />,
               }
             : undefined
@@ -428,7 +428,7 @@ function RotateDialog({ org, webhook, onClose }: { org: string; webhook: Webhook
             id: "confirm",
             description: tRich(
               "org.webhooks.rotateConfirmHint",
-              "The receiver of {name} rejects deliveries until it has the new secret; the old one stops at once.",
+              "The old secret stops at once: {name}'s receiver rejects deliveries until it has the new one.",
               { name: <Named>{webhook.name}</Named> },
             ),
             content: null,

@@ -58,7 +58,7 @@ describe("connecting an agent", () => {
     expectDisabledBecause(screen.getByRole("button", { name: "Authorize", hidden: true }), "Give the agent a name in Customize");
     await user.type(within(dialog).getByLabelText("Name"), "Release helper");
     expect(within(dialog).getByRole("heading", { name: "Customize Release helper" })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("heading", { name: "Connect Release helper" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Authorize" }));

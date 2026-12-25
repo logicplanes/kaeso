@@ -50,7 +50,7 @@ The dialog of **Share** sets:
 - **Title**, which the page shows. It names the project, organization or member unless you hide that name.
 - **Numbers.** **Live** shows the last days whenever the link is opened, as many as the page's period. **Snapshot** keeps the period's numbers as they are now.
 - **It also shows**: costs, off by default and offered only when you can see them, and member names, key names and project names. Names left out show as *Member 1*, *Key 2* and so on, by the number of requests.
-- **Who can open it**: **Members of this organization, signed in**, or **Anyone with the link**, where the organization allows it.
+- **Who can open it**: **Members of this organization**, once they are signed in, or **Anyone with the link**, where the organization allows it.
 - **Expires** after 1, 7, 30 or 90 days, or never, within the organization's longest expiry.
 
 The link is shown once. Kaeso keeps only its hash, so copy it before you close the dialog.

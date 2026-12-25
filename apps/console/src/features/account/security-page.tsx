@@ -457,7 +457,7 @@ function TwoFactorDialog({
             {...(stored ? {} : { disabledReason: t("account.confirmCodesStored", "Tick “I stored these codes” first") })}
             onClick={onClose}
           >
-            {common.close()}
+            {common.done()}
           </Button>
         }
       >
