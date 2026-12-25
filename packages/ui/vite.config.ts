@@ -38,6 +38,9 @@ for (const file of ["metric-tabs", "rank-list", "legend", "model-card", "about-h
   entries[`components/dashboard/${file}`] = resolve(src, "components/dashboard", `${file}.tsx`);
 }
 
+// Pages with a model to choose need only the picker, not the Playground around it.
+entries["components/playground/model-picker"] = resolve(src, "components/playground/model-picker.tsx");
+
 const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, "package.json"), "utf8")) as {
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;

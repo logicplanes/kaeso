@@ -165,7 +165,7 @@ function uiEntryImports(): Plugin {
       entries.clear();
       scanFile("theme.js", "@logicplanes/kaeso-ui/theme");
       scanFile("utils.js", "@logicplanes/kaeso-ui/utils");
-      scan("components/kaeso", "@logicplanes/kaeso-ui/kaeso/");
+      for (const part of ["kaeso", "charts", "dashboard", "playground"]) scan(`components/${part}`, `@logicplanes/kaeso-ui/${part}/`);
       scan("components", "@logicplanes/kaeso-ui/");
       scan("blocks", "@logicplanes/kaeso-ui/blocks/");
     },
@@ -179,7 +179,7 @@ function uiEntryImports(): Plugin {
         icons.add(name);
         return `__icon_${name}`;
       });
-      out = out.replace(/import\s*\{([^}]*)\}\s*from\s*["']@logicplanes\/kaeso-ui["'];?/g, (whole, list: string) => {
+      out = out.replace(/import\s*\{([^}]*)\}\s*from\s*["'](@logicplanes\/kaeso-ui(?:\/playground)?)["'];?/g, (whole, list: string, module: string) => {
         const groups = new Map<string, string[]>();
         for (const raw of list
           .split(",")
@@ -188,7 +188,7 @@ function uiEntryImports(): Plugin {
           if (raw.startsWith("type ")) continue;
           if (raw === "icons" && icons.size && !/\bicons\b(?!\.)/.test(out.replace(whole, ""))) continue;
           const name = raw.split(/\s+as\s+/)[0] ?? raw;
-          const from = entries.get(name) ?? "@logicplanes/kaeso-ui";
+          const from = entries.get(name) ?? module;
           groups.set(from, [...(groups.get(from) ?? []), raw]);
         }
         const iconImport = icons.size ? `import { ${[...icons].map((i) => `${i} as __icon_${i}`).join(", ")} } from "@logicplanes/kaeso-ui/drawings";` : "";
