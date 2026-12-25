@@ -141,7 +141,7 @@
   "account.regenerateConfirm": "重新生成恢复码？",
   "account.regenerateConfirmHint": "当前的恢复码将失效；您会获得 10 个新的恢复码，请妥善保存。",
   "account.revokeAgentHint": "会立即退出登录，不再代表您操作。",
-  "account.revokeAgentTitle": "撤销智能体",
+  "account.revokeAgentTitle": "撤销访问权限",
   "account.scanHint": "用应用扫描二维码，或输入设置密钥。",
   "account.scheduledForDeletion": "已计划删除",
   "account.security": "安全",

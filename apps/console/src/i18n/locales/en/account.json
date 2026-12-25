@@ -283,7 +283,7 @@
   "account.revokeAgentConfirm": "Revoke access?",
   "account.revokeAgentConfirmHint": "{name} is signed out at once and can't act for you until you connect it again.",
   "account.revokeAgentHint": "It's signed out at once and can't act for you any more.",
-  "account.revokeAgentTitle": "Revoke agent",
+  "account.revokeAgentTitle": "Revoke access",
   "account.revokeAgents": "Also disconnect my agents",
   "account.revokeAgentsHint": "Revokes every agent you authorized, in case someone else connected one to your account.",
   "account.saveAgentRights": "Save rights",
