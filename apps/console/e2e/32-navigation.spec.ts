@@ -324,6 +324,8 @@ test("every window with a mouse has the sidebar's rail, and the panel comes over
   await expect(panel).not.toHaveAttribute("data-panel-hidden");
 });
 
+const still = (layer: Locator) => layer.evaluate("(el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => true)");
+
 test("in a small window with a mouse, a dialog stands in the middle and a sheet comes from the right and leaves the rail free", async ({ page }) => {
   await signInAsOwner(page);
   const project = `/orgs/${orgOf(page)}/projects/${await projectWithRequests(page, orgOf(page))}`;
@@ -332,18 +334,19 @@ test("in a small window with a mouse, a dialog stands in the middle and a sheet 
     await page.goto(`${project}/keys?create=true`);
     const dialog = page.getByRole("dialog", { name: "Create key" });
     await expect(dialog).toBeVisible();
-    await settled(page);
+    await still(dialog);
     const box = await boxOf(dialog);
     expect(Math.abs(box.x + box.width / 2 - width / 2), `the dialog at ${width}px is centred`).toBeLessThanOrEqual(1);
     expect(box.x, `the dialog at ${width}px has a margin`).toBeGreaterThanOrEqual(8);
     expect(box.y + box.height, `the dialog at ${width}px isn't at the foot`).toBeLessThan(780);
-    await expect(dialog.locator("[data-layer-handle]:visible")).toHaveCount(0);
+    const grip = await dialog.locator("[data-dialog-header]").evaluate("(el) => getComputedStyle(el, '::before').content");
+    expect(grip, `the dialog at ${width}px has no grip to drag it by`).toBe("none");
 
     await page.goto(`${project}/logs`);
     await page.locator("main [role=grid] [role=row]").last().click();
     const sheet = page.locator("[data-side=right][role=dialog]");
     await expect(sheet).toBeVisible();
-    await settled(page);
+    await still(sheet);
     const [at, rail] = [await boxOf(sheet), await boxOf(page.locator("[data-sidebar-rail]"))];
     expect(at.x, `the sheet at ${width}px starts beside the rail`).toBeGreaterThanOrEqual(rail.x + rail.width);
     expect(at.x + at.width).toBe(width - 8);
