@@ -291,7 +291,7 @@ enum FakeConsole {
         """
         <!doctype html>
         <html data-theme="\(theme)"><head><title>\(title)</title><style>
-        :root { --k-bg-panel: rgb(255, 255, 255); --k-line: rgb(0 0 0 / 0.1); --k-rail-width: 52px; --k-panel-head-height: 52px; --k-panel-head-end: 8px; }
+        :root { --k-bg-panel: rgb(255, 255, 255); --k-line: rgb(0 0 0 / 0.1); --k-rail-width: 52px; }
         body { margin: 0; font: 13px -apple-system; }
         [data-app-frame="screen"] { display: flex; height: 100vh; overflow: hidden; }
         .sidebar-motion { width: 248px; flex: none; }
@@ -310,7 +310,7 @@ enum FakeConsole {
         [data-sidebar-panel] > div { width: 100%; }
         [data-panel-hidden] > div { width: 248px; flex: none; }
         .sidebar-motion:has([data-panel-over]) { position: relative; z-index: 30; }
-        [data-sidebar-head] { display: flex; align-items: center; height: var(--k-panel-head-height); padding: 0 var(--k-panel-head-end) 0 8px; box-sizing: border-box; }
+        [data-sidebar-head] { display: flex; align-items: center; height: 52px; padding: 0 8px; box-sizing: border-box; }
         [data-sidebar-head] b { flex: 1; min-width: 0; }
         [data-sidebar-follows] { flex: 1; background: rgb(255, 255, 255); }
         [data-sidebar-root] > div:first-child:not([data-sidebar-rail]) { margin-top: 8px; height: 52px; }
