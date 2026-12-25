@@ -333,7 +333,7 @@ Allow OIDC requests and SAML metadata reads to private and loopback addresses, f
 
 ### Legal pages
 
-Set these when your install is public and the law where you run it asks for a legal notice or a privacy policy. The console links each page that is set on its sign-in pages and in the menu at the foot of the sidebar, in a new tab. Without them, it links none.
+Set these when your install is public and the law where you run it asks for a legal notice or a privacy policy. The console links each page that is set on its sign-in pages and in the account menu, in a new tab. Without them, it links none.
 
 #### `KAESO_LEGAL_IMPRINT_URL`
 

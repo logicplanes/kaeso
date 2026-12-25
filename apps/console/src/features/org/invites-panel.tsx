@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, DialogScope, Empty, FilterRow, List, Menu, SelectionAction, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, DialogScope, Empty, List, Menu, SelectionAction, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
 import { api, data } from "~/api/client";
@@ -15,6 +15,7 @@ import { toast } from "~/shell/toast";
 import type { InviteDraft } from "./invite-dialog";
 import { LoadFailed } from "./load-failed";
 import { InviteDialog } from "./member-parts";
+import { PageFilters } from "~/shell/settings-page";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -147,7 +148,7 @@ export function InvitesPanel({ org }: { org: string }) {
 
   return (
     <>
-      <FilterRow
+      <PageFilters
         tabs={
           <ScopeTabs
             label={t("org.invites.title", "Invitations")}

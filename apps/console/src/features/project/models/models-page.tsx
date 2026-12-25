@@ -41,7 +41,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { capabilities, capabilityOptions, contextLabel, overriddenFields, priceLabel } from "./model-fields";
 import { lazyModule } from "@logicplanes/kaeso-ui/utils";
-import { Reach, onPress, onTab } from "~/shell/on-press";
+import { Reach, onPress, onTab, useReach } from "~/shell/on-press";
 import { ModelBody, ModelSheet } from "./model-sheet";
 import { RetiringBanner, RetiringTab, shutdownLabel } from "./retiring";
 import { checkFailureLabel } from "./availability";
@@ -266,6 +266,8 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
 
   const filtering = !!(search.provider || search.cap || search.status || search.overridden);
   const bare = catalogue.isSuccess && all.length === 0 && !filtering;
+  // Not a `Reach` around the tabs: on a phone their strip runs from edge to edge only as the header's own child.
+  const reachTabs = useReach([AliasesTab, PricesTab]);
   const addButton = canManage ? (
     <Reach opens={[AddModelsDialog]}>
       <Button size="sm" variant="primary" leadingIcon={icons.add} loading={opening} onClick={create.run}>
@@ -357,30 +359,28 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
         page={common.models()}
         path="models"
         tabs={
-          <Reach opens={[AliasesTab, PricesTab]}>
-            <Tabs
-              variant="pill"
-              value={tab}
-              onValueChange={(v) =>
-                setSearch({ tab: v === "aliases" || v === "retiring" || v === "prices" ? v : undefined, model: undefined, price: undefined, set: undefined })
-              }
-            >
-              <Tabs.List aria-label={common.models()}>
-                <Tabs.Tab value="catalogue" {...(catalogue.data ? { count: catalogue.data.length } : {})}>
-                  {t("models.catalogue", "Catalogue")}
+          <Tabs
+            variant="pill"
+            value={tab}
+            onValueChange={(v) =>
+              setSearch({ tab: v === "aliases" || v === "retiring" || v === "prices" ? v : undefined, model: undefined, price: undefined, set: undefined })
+            }
+          >
+            <Tabs.List aria-label={common.models()} {...reachTabs}>
+              <Tabs.Tab value="catalogue" {...(catalogue.data ? { count: catalogue.data.length } : {})}>
+                {t("models.catalogue", "Catalogue")}
+              </Tabs.Tab>
+              <Tabs.Tab value="aliases" {...(aliases.data ? { count: aliases.data.length } : {})}>
+                {t("models.aliases", "Aliases")}
+              </Tabs.Tab>
+              <Tabs.Tab value="prices">{t("models.prices.title", "Prices")}</Tabs.Tab>
+              {(tab === "retiring" || (retiring.data?.data.length ?? 0) > 0) && (
+                <Tabs.Tab value="retiring" {...(retiring.data ? { count: retiring.data.data.length } : {})}>
+                  {t("models.retiring.title", "Retiring")}
                 </Tabs.Tab>
-                <Tabs.Tab value="aliases" {...(aliases.data ? { count: aliases.data.length } : {})}>
-                  {t("models.aliases", "Aliases")}
-                </Tabs.Tab>
-                <Tabs.Tab value="prices">{t("models.prices.title", "Prices")}</Tabs.Tab>
-                {(tab === "retiring" || (retiring.data?.data.length ?? 0) > 0) && (
-                  <Tabs.Tab value="retiring" {...(retiring.data ? { count: retiring.data.data.length } : {})}>
-                    {t("models.retiring.title", "Retiring")}
-                  </Tabs.Tab>
-                )}
-              </Tabs.List>
-            </Tabs>
-          </Reach>
+              )}
+            </Tabs.List>
+          </Tabs>
         }
         actions={
           tab === "prices" ? (

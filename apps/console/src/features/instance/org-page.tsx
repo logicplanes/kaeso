@@ -35,6 +35,7 @@ import { InstancePage } from "./instance-page";
 import { DeleteNowDialog, useRestoreOrg } from "./org-deletion";
 import { t } from "~/i18n";
 import { orgSignIn } from "./sign-in";
+import { PageSection } from "~/shell/settings-page";
 
 const TOUCHED = [["instance", "orgs"], ["session"], ["me", "memberships"]];
 
@@ -62,7 +63,6 @@ export function InstanceOrgPage({ org }: { org: string }) {
   return (
     <InstancePage
       title={o?.name ?? t("common.organization", "Organization")}
-      description={t("instance.orgPageHint", "You see its metadata, not its content; changes go in its audit log.")}
       {...(member && o?.state === "active"
         ? {
             actions: (
@@ -82,9 +82,9 @@ export function InstanceOrgPage({ org }: { org: string }) {
       )}
       <Usage org={org} />
       {!o ? (
-        <Section spacing="settings" title={t("common.organization", "Organization")}>
+        <PageSection title={t("common.organization", "Organization")} description={factsHint()}>
           <Skeleton announce lines={4} />
-        </Section>
+        </PageSection>
       ) : (
         <>
           <Facts org={org} o={o} />
@@ -145,9 +145,11 @@ function usageFacts(u: InstanceOrgUsage): SummaryFact[] {
 const loadingFacts = (): SummaryFact[] =>
   [t("common.requests", "Requests"), t("common.tokens", "Tokens"), t("common.cost", "Cost"), t("instance.logs", "Logs")].map((label) => ({ label, value: "" }));
 
+const factsHint = () => t("instance.orgPageHint", "You see its metadata, not its content; changes go in its audit log.");
+
 function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
   return (
-    <Section spacing="settings" title={t("common.organization", "Organization")}>
+    <PageSection title={t("common.organization", "Organization")} description={factsHint()}>
       <SettingsGroup>
         <SettingsRow title={t("common.name", "Name")} description={o.name} control={<Rename o={o} />} />
         <SettingsRow
@@ -182,7 +184,7 @@ function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
           control={o.state === "active" ? <AppointOwner org={org} hasOwner={o.owners > 0} /> : undefined}
         />
       </SettingsGroup>
-    </Section>
+    </PageSection>
   );
 }
 

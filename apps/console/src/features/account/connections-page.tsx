@@ -61,18 +61,14 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
   });
   const connect = (c: PersonConnectionView) => (c.auth_method === "header" ? setHeader(c) : signIn.mutate(c));
   return (
-    <SettingsPage
-      title={t("account.connections.title", "Connections")}
-      context={t("account.title", "Account")}
-      description={t("account.connections.hint", "MCP servers where you sign in with your own account.")}
-    >
+    <SettingsPage title={t("account.connections.title", "Connections")} context={t("account.title", "Account")}>
       {connections.isError ? (
         <LoadFailed query={connections} title={t("account.connections.failed", "Your connections couldn't load")} />
       ) : connections.isPending ? (
         <SettingsLoading rows={2} />
       ) : list.length === 0 ? (
         <Section spacing="settings">
-          <EmptyRow>{t("account.connections.empty", "None yet; servers that need your own sign-in appear here.")}</EmptyRow>
+          <EmptyRow>{t("account.connections.empty", "None yet; MCP servers where you sign in with your own account appear here.")}</EmptyRow>
         </Section>
       ) : (
         <Section spacing="settings">

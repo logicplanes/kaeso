@@ -6,7 +6,7 @@ order: 25
 
 Instanz-Admins betreiben die Installation. Der erste Benutzer, angelegt über den Einrichtungslink, ist einer und kann weitere zu Instanz-Admins machen. Instanz-Admin zu sein gibt keine Rechte in Organisationen: Sie sehen deren Metadaten, nie ihre Schlüssel, Protokolle oder Inhalte.
 
-Die Seiten finden Sie unter **Instanz** im Menü am Fuß der Seitenleiste.
+Die Seiten finden Sie unter **Instanz** im Menü Ihres Bildes, unten in der Seitenleiste. Auf einem Smartphone stehen sie im Menü unter **Einstellungen**.
 
 ## Benutzer verwalten
 

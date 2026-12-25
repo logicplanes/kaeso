@@ -22,6 +22,8 @@ Click the area you are in, or press `[`, to hide the panel or show it again; whi
 
 On a phone, the button at the top left opens the same pages as a menu that fills the screen. The areas stand at its foot, with **Help** and your **Account**, and the field at the top finds what the command palette finds. Press the project's name to see what you opened last, your other projects and your organizations. Swipe to the left, or go back, to close the menu.
 
+A page's main button at the top is round there and shows only its picture, such as **+** for **Create key**. Several others stand behind **…**.
+
 Press ⌘K, or Ctrl+K, to search pages, keys, models and members, to create things, or to switch organization or project. Paste a request's id, `req_…` from its `kaeso-request-id` header, to open it in the current project's request log.
 
 When no field has focus, single keys work too, such as `c` to create on the current page or `g` `k` to go to API keys. Every page of a project has its own `g` key, such as `g` `y` for the playground. Press `?` to list every shortcut that works where you are, with the keys of the request logs, tool calls and route editor.

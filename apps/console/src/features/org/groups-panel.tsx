@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Button, Empty, FilterRow, Input, List, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Button, Empty, Input, List, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { GroupView } from "~/api/generated/types";
 import { groupsQuery } from "~/api/queries/groups";
 import { useOrgRights } from "~/auth/session";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
-import { Reach } from "~/shell/on-press";
+import { INSIDE_REACH, Reach } from "~/shell/on-press";
 import { GroupBody, GroupSheet } from "./group-sheet";
 import { LoadFailed } from "./load-failed";
 import { CreateGroupDialog } from "./member-parts";
+import { PageFilters } from "~/shell/settings-page";
 
 export function groupSourceLabel(source: string): string {
   switch (source) {
@@ -68,26 +69,25 @@ export function GroupsPanel({
     ),
     date: synced(g),
   }));
-  const canCreate = rights.has("members.rights.update");
-  const opening = CreateGroupDialog.useWaiting();
 
   return (
     <>
-      <FilterRow>
-        <div className="min-w-0 flex-1 basis-160 sm:w-240 sm:flex-none">
+      <PageFilters>
+        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
           <Input
             type="search"
             size="sm"
-            aria-label={t("org.groups.search", "Search groups")}
-            placeholder={t("org.groups.nameOrId", "Name or identity provider id")}
+            aria-label={t("org.groups.search", "Search groups by name or identity provider id")}
+            placeholder={t("org.groups.nameOrId", "Name or id")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onClear={() => setQuery("")}
           />
         </div>
-      </FilterRow>
+      </PageFilters>
       <Reach opens={[GroupBody]}>
         <List
+          className={INSIDE_REACH}
           density="comfortable"
           aria-label={t("org.groups.title", "Groups")}
           items={items}
@@ -109,13 +109,6 @@ export function GroupsPanel({
                 icon={icons.members}
                 title={t("org.groups.none", "No groups yet")}
                 description={t("org.groups.noneHint", "Groups arrive through SCIM or a sign-in's group claim, or you make one here.")}
-                actions={
-                  canCreate ? (
-                    <Button variant="primary" leadingIcon={icons.add} loading={opening} onClick={() => onCreating(true)}>
-                      {t("org.groups.create", "Create group")}
-                    </Button>
-                  ) : undefined
-                }
               />
             )
           }

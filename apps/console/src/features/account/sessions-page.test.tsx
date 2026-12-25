@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { signedIn } from "~/test/fixtures";
-import { hoverReason } from "~/test/fixtures/org";
 import { sessionItem } from "~/test/fixtures/instance-account";
 import { apiError, noContent, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -70,14 +69,13 @@ describe("sessions", () => {
     expect(await screen.findByText("Your sessions couldn't load")).toBeInTheDocument();
   });
 
-  it("can't sign out everywhere else with only this session, and says why", async () => {
+  it("offers to sign out the others only beside others", async () => {
     signedIn();
     sessions([sessionItem()]);
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     await screen.findByText("This device");
-    const everywhere = screen.getByRole("button", { name: "Sign out everywhere" });
-    expect(everywhere).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, everywhere, "No other browser is signed in");
+    expect(screen.queryByText("Other sessions")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out all" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "End session" })).not.toBeInTheDocument();
   });
 
@@ -123,9 +121,9 @@ describe("sessions", () => {
     on("POST", "me/sessions/revoke-all", { revoked: 1 });
     const { user } = await renderApp(PATH);
     await screen.findByText("This device");
-    await user.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    await user.click(screen.getByRole("button", { name: "Sign out all" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Sign out everywhere else?" });
-    await user.click(within(confirm).getByRole("button", { name: "Sign out everywhere" }));
+    await user.click(within(confirm).getByRole("button", { name: "Sign out all" }));
     expect(await (await notifications()).findByText("Signed out of 1 other session")).toBeInTheDocument();
     expect(requests("POST", "me/sessions/revoke-all")).toHaveLength(1);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());

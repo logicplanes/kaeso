@@ -136,17 +136,19 @@ const QUIET_LOOKS = 3;
 const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /**
- * Fetches the code of what a press in here opens before that press: once the page stands and has nothing left to load, or at the
- * latest when a pointer, a finger or the focus is on it. Someone whose device saves data gets it only then.
+ * Fetches the code of what a press opens before that press: once the page stands and has nothing left to load, or at the latest
+ * when a pointer, a finger or the focus is on what gets these props. Someone whose device saves data gets it only then.
  */
-export function Reach({ opens, children }: { opens: readonly Preloaded[]; children: ReactNode }) {
+export function useReach(opens: readonly Preloaded[]) {
   const reach = () => {
     for (const part of opens) void part.preload();
   };
   const reachQuietly = useEffectEvent(reach);
   const queryClient = useQueryClient();
+  // A page whose button opens something else on another tab fetches that quietly, too.
+  const [first] = opens;
   useEffect(() => {
-    if (savesData()) return;
+    if (!first || savesData()) return;
     let quiet = 0;
     const timer = setInterval(() => {
       quiet = queryClient.isFetching() ? 0 : quiet + 1;
@@ -155,9 +157,17 @@ export function Reach({ opens, children }: { opens: readonly Preloaded[]; childr
       reachQuietly();
     }, LOOK_MS);
     return () => clearInterval(timer);
-  }, [queryClient]);
+  }, [queryClient, first]);
+  return { onPointerOver: reach, onTouchStart: reach, onFocus: reach };
+}
+
+/** For a settings page's list in a `Reach`, where it is always the first child: without the room a list has as a page's first. */
+export const INSIDE_REACH = "first:mt-0";
+
+/** `useReach` for whatever is in here, such as a list whose rows open. */
+export function Reach({ opens, children }: { opens: readonly Preloaded[]; children: ReactNode }) {
   return (
-    <div className="contents" onPointerOver={reach} onTouchStart={reach} onFocus={reach}>
+    <div className="contents" {...useReach(opens)}>
       {children}
     </div>
   );

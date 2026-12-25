@@ -1181,6 +1181,27 @@ async fn a_groups_limit_counts_its_members_together_or_each_on_their_own() {
 }
 
 #[tokio::test]
+async fn a_groups_counter_is_built_with_what_every_member_used_a_moment_ago() {
+    let env = common::v1::env(None, None).await;
+    let (group, _, grace_key) = group_of_two(&env).await;
+    org_limit(
+        &env,
+        json!({ "group": group, "kind": "request_budget", "period": "month", "amount": 3 }),
+    )
+    .await;
+    for key in [&env.key, &grace_key] {
+        assert_eq!(claude(&env, key).await.status, StatusCode::OK);
+    }
+    // Neither request is written yet when the counter is built again, for one of the two.
+    env.app.state.in_flight.settled().await;
+    crate::limits::lose_counters(&env).await;
+    assert_eq!(claude(&env, &env.key).await.status, StatusCode::OK);
+    env.app.state.in_flight.settled().await;
+    let r = claude(&env, &grace_key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+}
+
+#[tokio::test]
 async fn a_groups_limit_stays_within_the_organizations_and_names_a_group_of_it() {
     let env = common::v1::env(None, None).await;
     let (group, _, _) = group_of_two(&env).await;

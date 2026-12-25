@@ -1,14 +1,12 @@
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Dashboard, DashboardCell, RankList, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
+import { Dashboard, DashboardCell, RankList, wholeShares } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
-import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
-import { previousPeriod } from "~/format/period";
 import { t } from "~/i18n";
 import { ChartCell, UsageTabs } from "./control-room";
 import type { Overview } from "./data";
-import { change, formatRate, type MetricId, METRICS } from "./metrics";
+import { formatRate, type MetricId, METRICS } from "./metrics";
+import { useRowChanges } from "./row-changes";
 import { isTimelineBy, type AnalyticsSearch, type OrgAnalyticsSearch } from "./views";
 
 export type BreakdownBy = NonNullable<AnalyticsSearch["by"] | OrgAnalyticsSearch["by"]>;
@@ -38,24 +36,14 @@ export interface BreakdownRows {
 function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: BreakdownBy; metric: MetricId; rows: BreakdownRows; lead: ReactNode }) {
   const navigate = useNavigate();
   const m = METRICS[metric];
-  const before = previousPeriod(o.from, o.to);
   // The hourly timeline behind a client, a repository or a branch is too long a read to repeat for the period before.
   const timeline = by !== "billed_to" && by !== "project" && isTimelineBy(by);
   const group = timeline ? "day" : by;
-  const previous = useQuery({
-    ...(o.project ? projectUsageQuery(o.org, o.project, before.from, before.to, group) : orgUsageQuery(o.org, before.from, before.to, group)),
-    enabled: o.canUsage && !!o.compare && !timeline,
-  });
-  const was = timeline || !previous.data ? undefined : new Map(previous.data.map((r) => [r.key, m.rank(r)]));
+  const changes = useRowChanges(o.comparison, group, { enabled: !timeline });
   const total = rows.data.reduce((a, r) => a + m.rank(r), 0) || 1;
   const ranked = rows.data.filter((r) => m.rank(r) > 0).sort((a, b) => m.rank(b) - m.rank(a));
   const shares = wholeShares(ranked.map(m.rank));
   const top = ranked.slice(0, ROWS);
-  const moved = (r: UsageRow): Pick<RankItem, "change"> => {
-    if (!was) return {};
-    const c = change(m.rank(r), was.get(r.key));
-    return { change: c === undefined ? t("kaeso.analytics.newInPeriod", "New") : { value: c, better: m.better } };
-  };
   const hrefs = new Map(top.map((r) => [r.key, rows.href?.(r, metric === "errors")]));
   // A grouping with few rows closes up instead of leaving a gap, at one height for every metric.
   const room = rows.loading ? ROWS : Math.min(ROWS, Math.max(FEWEST_ROWS, rows.data.length));
@@ -70,7 +58,7 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
             label: rows.label(r),
             value: m.formatRank(m.rank(r), o.money),
             secondary: metric === "errors" ? formatRate(r.errors / r.requests) : shares[i],
-            ...moved(r),
+            change: changes.of(metric, r),
             share: m.rank(r) / total,
             opens: hrefs.get(r.key) !== undefined,
           }))}

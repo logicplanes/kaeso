@@ -6,7 +6,7 @@ import { Button, Dialog } from "@logicplanes/kaeso-ui";
 import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { renderUi } from "~/test/render";
 import { onPartMissing } from "./late";
-import { onPress, onTab, Reach } from "./on-press";
+import { onPress, onTab, Reach, useReach } from "./on-press";
 import { toast } from "./toast";
 
 function Details({ open, onClose, name }: { open: boolean; onClose: () => void; name: string }) {
@@ -156,6 +156,53 @@ describe("a part whose code comes with the first press", () => {
     expect(said).not.toHaveBeenCalled();
     await user.click(button());
     expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a button that gets the props itself", () => {
+  const action = (load: () => Promise<typeof Details>) => onPress(lazyModule(load), (Loaded) => Loaded);
+
+  it("fetches once, whether it is drawn whole, as its icon or in the phone's bar", async () => {
+    const { load } = late();
+    const Part = action(load);
+    function Page() {
+      const button = <Button {...useReach([Part])}>Show key</Button>;
+      const [small, setSmall] = useState(false);
+      return (
+        <>
+          {small ? <header>{button}</header> : <main>{button}</main>}
+          <Button onClick={() => setSmall(true)}>Turn the phone</Button>
+        </>
+      );
+    }
+    const { user } = await renderUi(<Page />);
+    await user.hover(button());
+    await user.click(screen.getByRole("button", { name: "Turn the phone" }));
+    await user.hover(button());
+    act(() => button().focus());
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches quietly what the button opens on the tab a person changed to, too", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const [members, groups] = [late(), late()];
+    const parts = [action(members.load), action(groups.load)] as const;
+    function Page() {
+      const [tab, setTab] = useState<0 | 1>(0);
+      return (
+        <>
+          <Button {...useReach([parts[tab]])}>Show key</Button>
+          <Button onClick={() => setTab(1)}>Groups</Button>
+        </>
+      );
+    }
+    await renderUi(<Page />);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect([members.load.mock.calls.length, groups.load.mock.calls.length]).toEqual([1, 0]);
+    act(() => screen.getByRole("button", { name: "Groups" }).click());
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect([members.load.mock.calls.length, groups.load.mock.calls.length]).toEqual([1, 1]);
   });
 });
 

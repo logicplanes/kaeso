@@ -43,7 +43,7 @@ import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
 import { RunningAnnouncer } from "./running-cells";
 import { lazyModule } from "@logicplanes/kaeso-ui/utils";
-import { Reach, onPress } from "~/shell/on-press";
+import { Reach, onPress, useReach } from "~/shell/on-press";
 import { LogBody, LogInspector } from "./log-inspector";
 import { LogVolume } from "./volume";
 import { PhoneActions } from "~/kaeso/phone-actions";
@@ -567,6 +567,8 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
 
   const canExport = rights.has("logs.export");
   const nothingToExport = logs.isSuccess && logged.length === 0;
+  const opensFromLogs = [...(canExport ? [ExportDialog] : []), ...(rights.has("datasets.logs.add") ? [FromLogsDialog] : [])];
+  const reachFromBar = useReach(phone ? opensFromLogs : []);
   const unavailable = logs.error && isApiError(logs.error) && logs.error.type === "unavailable";
 
   return (
@@ -577,60 +579,59 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         page={t("logs.title", "Request logs")}
         path="logs"
         actions={
-          <Reach opens={[...(canExport ? [ExportDialog] : []), ...(rights.has("datasets.logs.add") ? [FromLogsDialog] : [])]}>
-            {phone ? (
-              <>
-                <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />
-                <PhoneActions
-                  items={[
-                    ...(canExport
-                      ? [
-                          {
-                            icon: icons.download,
-                            label: common.export(),
-                            disabled: nothingToExport,
-                            reason: t("logs.noMatch", "No requests match these filters"),
-                            onClick: () => void (showExportProgress() || setExporting(true)),
-                          },
-                        ]
-                      : []),
-                    ...(rights.has("datasets.logs.add")
-                      ? [
-                          {
-                            icon: icons.list,
-                            label: t("logs.addToDataset", "Add to dataset"),
-                            disabled: nothingToExport,
-                            reason: t("logs.noMatch", "No requests match these filters"),
-                            onClick: () => setCopying(true),
-                          },
-                        ]
-                      : []),
-                  ]}
+          phone ? (
+            <>
+              <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />
+              <PhoneActions
+                reach={reachFromBar}
+                items={[
+                  ...(canExport
+                    ? [
+                        {
+                          icon: icons.download,
+                          label: common.export(),
+                          disabled: nothingToExport,
+                          reason: t("logs.noMatch", "No requests match these filters"),
+                          onClick: () => void (showExportProgress() || setExporting(true)),
+                        },
+                      ]
+                    : []),
+                  ...(rights.has("datasets.logs.add")
+                    ? [
+                        {
+                          icon: icons.list,
+                          label: t("logs.addToDataset", "Add to dataset"),
+                          disabled: nothingToExport,
+                          reason: t("logs.noMatch", "No requests match these filters"),
+                          onClick: () => setCopying(true),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </>
+          ) : (
+            <Reach opens={opensFromLogs}>
+              {canExport && (
+                <HeaderAction
+                  icon={icons.download}
+                  label={common.export()}
+                  disabled={nothingToExport}
+                  disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
+                  onClick={() => showExportProgress() || setExporting(true)}
                 />
-              </>
-            ) : (
-              <>
-                {canExport && (
-                  <HeaderAction
-                    icon={icons.download}
-                    label={common.export()}
-                    disabled={nothingToExport}
-                    disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
-                    onClick={() => showExportProgress() || setExporting(true)}
-                  />
-                )}
-                {rights.has("datasets.logs.add") && (
-                  <HeaderAction
-                    icon={icons.list}
-                    label={t("logs.addToDataset", "Add to dataset")}
-                    disabled={nothingToExport}
-                    disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
-                    onClick={() => setCopying(true)}
-                  />
-                )}
-              </>
-            )}
-          </Reach>
+              )}
+              {rights.has("datasets.logs.add") && (
+                <HeaderAction
+                  icon={icons.list}
+                  label={t("logs.addToDataset", "Add to dataset")}
+                  disabled={nothingToExport}
+                  disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
+                  onClick={() => setCopying(true)}
+                />
+              )}
+            </Reach>
+          )
         }
       />
       <DialogScope open={copying}>
