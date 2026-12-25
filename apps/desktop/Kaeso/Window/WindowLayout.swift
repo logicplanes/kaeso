@@ -6,8 +6,10 @@ struct ChromeLayout: Equatable, Sendable {
     var zoom: CGFloat
     var titlebar: CGFloat
 
-    // The console's lg breakpoint, 64rem: below it the console shows its phone bar and no sidebar.
+    // The lg breakpoint, 64rem: below it an older console shows a phone bar and no sidebar.
     static let wideWidth: CGFloat = 1024
+    // Below it a console with a rail has no room for the panel beside the page.
+    static let dockWidth: CGFloat = 960
 
     static func make(zoom: CGFloat, titlebar: CGFloat) -> ChromeLayout {
         ChromeLayout(zoom: zoom > 0 ? zoom : 1, titlebar: titlebar)
@@ -17,10 +19,14 @@ struct ChromeLayout: Equatable, Sendable {
         width / (zoom > 0 ? zoom : 1) >= wideWidth
     }
 
+    static func docks(width: CGFloat, zoom: CGFloat) -> Bool {
+        width / (zoom > 0 ? zoom : 1) >= dockWidth
+    }
+
     // What the page needs, in its own pixels: the rail is as wide as the window buttons with the same room on both sides of them,
     // and the page's line leaves room for back and forward, or for all three buttons while the panel is hidden.
     @MainActor
-    func geometry(leading: CGFloat, rail: CGFloat, card: Bool) -> ShellGeometry {
+    func geometry(leading: CGFloat, rail: CGFloat, card: ShellGeometry.ShowsCard) -> ShellGeometry {
         let history = Titlebar.lineEdge + 2 * Titlebar.buttonSize + Titlebar.buttonGap + Titlebar.pageGap
         return ShellGeometry(
             titlebar: (titlebar / zoom).rounded(),

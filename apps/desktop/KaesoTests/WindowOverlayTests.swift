@@ -26,9 +26,9 @@ final class WindowOverlayTests: XCTestCase {
         <div class="viewport"><div class="dialog-limits" id="dialog"><h2>Create key</h2><div style="height: 3000px"></div></div></div>
         """
 
-    private func open(size: NSSize) {
+    private func open(size: NSSize, rail: Bool = false) {
         harness = WindowHarness(style: .solid, size: size)
-        harness.html = { FakeConsole.html(title: $0.name, content: Self.overlays) }
+        harness.html = { FakeConsole.html(title: $0.name, rail: rail, content: Self.overlays) }
         harness.show()
     }
 
@@ -59,6 +59,21 @@ final class WindowOverlayTests: XCTestCase {
     func testAWideWindowKeepsSheetsBesideTheWindowButtons() {
         open(size: NSSize(width: 1320, height: 860))
         XCTAssertEqual(top("sheet"), 8)
+    }
+
+    // Beside a rail the buttons follow the panel, which can be 280px wide, and the widest sheet is 800px.
+    func testBesideARailNoSheetReachesTheWindowsButtonsAtAnyWidth() {
+        open(size: NSSize(width: 600, height: 700), rail: true)
+        let left = { CGFloat(Double(self.harness.string("String(document.getElementById('sheet').getBoundingClientRect().left)")) ?? .nan) }
+        harness.evaluate("document.getElementById('sheet').style.width = '800px'")
+        for (width, under) in [(600, true), (900, true), (1000, true), (1100, true), (1240, true), (1280, false), (1440, false)] as [(CGFloat, Bool)] {
+            harness.resize(to: NSSize(width: width, height: 700))
+            harness.settle { self.harness.string("String(innerWidth)") == "\(Int(width))" }
+            XCTAssertEqual(top("sheet"), under ? harness.titlebar.height : 8, "\(width)")
+            guard !under else { continue }
+            let widest = harness.titlebar.axis * 2 + 280
+            XCTAssertGreaterThanOrEqual(left(), widest + Titlebar.lineEdge + 2 * Titlebar.buttonSize + Titlebar.buttonGap, "\(width)")
+        }
     }
 
     func testATallDialogInAShortWindowStaysBelowTheWindowButtons() {

@@ -50,7 +50,7 @@ final class InstancePage: NSView {
 
     private(set) var shellFrame = ShellFrame()
     var hasFrame: Bool { shellFrame.present }
-    var sidebarCollapsed: Bool { shellFrame.collapsed }
+    var sidebarShown: Bool { sidebarWidth > 0 && (!shellFrame.collapsed || shellFrame.over) }
     // CSS pixels scale with the page zoom; the window lays out in points.
     var sidebarWidth: CGFloat { hasFrame ? CGFloat(shellFrame.sidebarWidth) * webView.pageZoom : 0 }
     var panelColor: NSColor? { CSSColor.parse(shellFrame.panel) }

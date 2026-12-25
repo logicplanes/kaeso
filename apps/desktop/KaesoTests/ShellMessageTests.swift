@@ -47,6 +47,10 @@ final class ShellMessageTests: XCTestCase {
             message(["type": "frame", "present": NSNumber(value: true), "collapsed": NSNumber(value: true), "width": NSNumber(value: 0)]),
             .frame(ShellFrame(present: true, collapsed: true, sidebarWidth: 0, panel: nil))
         )
+        XCTAssertEqual(
+            message(["type": "frame", "present": true, "collapsed": true, "over": true, "rail": true, "width": NSNumber(value: 98)]),
+            .frame(ShellFrame(present: true, collapsed: true, over: true, rail: true, sidebarWidth: 98))
+        )
     }
 
     func testFrameFillsInWhatIsMissing() {

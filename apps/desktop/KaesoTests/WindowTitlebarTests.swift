@@ -360,32 +360,38 @@ final class WindowTitlebarTests: XCTestCase {
         }
     }
 
-    // The title bar never stands empty: a sign-in page, the first a window may show, and another site's page keep all of
-    // Kaeso's buttons where the console has them, with the sidebar's off.
+    // The title bar never stands empty: a sign-in page and another site's page keep all of Kaeso's buttons where the console has
+    // them, with the sidebar's off, beside a rail and in the phone bar of an older console.
     func testKaesosButtonsStayOnTheTitleBarWhateverThePageShows() {
-        harness = WindowHarness(style: .solid, size: NSSize(width: 800, height: 600))
-        harness.html = { $0.name == "Northwind" ? FakeConsole.html(title: $0.name, console: false) : FakeConsole.html(title: $0.name) }
-        let leading = "getComputedStyle(document.documentElement).getPropertyValue('--k-shell-leading')"
-        harness.show(0, until: .publicPage)
-        harness.window.layoutIfNeeded()
-        XCTAssertEqual(kaesosButtons.count, 3)
-        XCTAssertEqual([sidebar, back, forward].map(\.isEnabled), [false, false, false])
-        let places = [sidebar, back, forward].map { square(of: $0) }
-        XCTAssertGreaterThan(places[0].minX, lights(of: harness.window)[2].maxX)
-        let wanted = "\(Int((places[0].minX + Titlebar.controlsWidth + Titlebar.pageGap).rounded()))px"
-        XCTAssertEqual(harness.string(leading), wanted)
+        for rail in [true, false] {
+            harness = WindowHarness(style: .solid, size: NSSize(width: 800, height: 600))
+            others.append(harness)
+            harness.html = { FakeConsole.html(title: $0.name, rail: rail) }
+            let page = harness.show()
+            harness.settle { page.shellFrame.present && page.shellFrame.rail == rail && !self.harness.controller.placementQueued }
+            harness.window.layoutIfNeeded()
+            XCTAssertEqual(kaesosButtons.count, 3)
+            XCTAssertTrue(sidebar.isEnabled)
+            let places = [sidebar, back, forward].map { square(of: $0) }
+            XCTAssertGreaterThan(places[0].minX, lights(of: harness.window)[2].maxX)
+            let line = rail ? "[data-sidebar-follows] > header" : "[data-phone-bar] > div"
+            let start = "(() => { const e = document.querySelector('\(line)'); return String(e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft)); })()"
+            XCTAssertEqual(harness.string(start), "\(Int((places[0].minX + Titlebar.controlsWidth + Titlebar.pageGap).rounded()))", "rail: \(rail)")
 
-        let page = harness.show(1)
-        XCTAssertEqual(kaesosButtons.count, 3)
-        XCTAssertTrue(sidebar.isEnabled)
-        XCTAssertEqual([sidebar, back, forward].map { square(of: $0) }, places)
-        XCTAssertEqual(harness.string(leading), wanted)
-        XCTAssertEqual(harness.string("getComputedStyle(document.querySelector('[data-phone-bar] > div')).paddingLeft"), wanted)
+            page.webView.loadHTMLString(FakeConsole.html(title: "Sign in", console: false), baseURL: page.instance.url)
+            harness.settle { page.mode == .publicPage && !page.webView.isLoading && !self.harness.controller.placementQueued }
+            harness.window.layoutIfNeeded()
+            XCTAssertEqual(kaesosButtons.count, 3)
+            XCTAssertEqual([sidebar, back, forward].map(\.isEnabled), [false, false, false])
+            XCTAssertEqual([sidebar, back, forward].map { square(of: $0) }, places, "signed out, rail: \(rail)")
 
-        showForeignPage(page)
-        XCTAssertEqual(kaesosButtons.count, 3)
-        XCTAssertFalse(sidebar.isEnabled)
-        XCTAssertEqual([sidebar, back, forward].map { square(of: $0) }, places)
+            showForeignPage(page)
+            XCTAssertEqual(kaesosButtons.count, 3)
+            XCTAssertFalse(sidebar.isEnabled)
+            XCTAssertEqual([sidebar, back, forward].map { square(of: $0) }, places, "another site, rail: \(rail)")
+            harness.window.orderOut(nil)
+        }
+        harness = nil
     }
 
     func testANarrowWindowsBarLeavesAnOlderConsolesWordmarkOutAndKeepsItsActionsAtItsEndOnTheBandsCentreLine() {

@@ -112,10 +112,73 @@ final class WindowEarlierConsoleTests: XCTestCase {
         harness = WindowHarness(style: .translucent)
         harness.html = { FakeConsole.html(title: $0.name).replacingOccurrences(of: "class=\"sidebar-motion\"", with: "class=\"sidebar-motion\" data-collapsed") }
         let page = harness.show()
-        settle { page.sidebarCollapsed }
+        settle { page.shellFrame.collapsed }
         load(FakeConsole.html(title: "Sign in", console: false), page, until: .publicPage)
         assertThePageHasTheWholeWindow(page, "signed out")
         assertTheSignInHasNoCard("signed out")
+    }
+
+    // In a narrow window nothing tells of a rail before the console does, so the first sign-in has the whole window, as an
+    // earlier console's keeps it; one that has shown its rail is the console's card there too.
+    func testInANarrowWindowTheSignInIsACardOnceTheConsoleHasShownItsRail() {
+        harness = WindowHarness(style: .translucent, size: NSSize(width: 700, height: 600))
+        harness.html = { FakeConsole.html(title: $0.name, console: false) }
+        let page = harness.show(0, until: .publicPage)
+        let body = "(() => { const r = document.body.getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right].join(' '); })()"
+        for rail in [false, true] {
+            settle { harness.string(body) == "0 0 0" }
+            assertThePageHasTheWholeWindow(page, "before the console, rail: \(rail)")
+            XCTAssertEqual(harness.string(body), "0 0 0", "rail: \(rail)")
+            load(FakeConsole.html(title: "Northwind", rail: rail), page, until: .console)
+            settle { page.shellFrame.present && page.shellFrame.rail == rail }
+            load(FakeConsole.html(title: "Sign in", console: false), page, until: .publicPage)
+        }
+        let rail = harness.titlebar.axis * 2
+        settle { harness.string(body) == "\(Int(rail)) 8 8" }
+        XCTAssertEqual(harness.string(body), "\(Int(rail)) 8 8")
+        XCTAssertEqual(sidebarButton.minX, rail + Titlebar.lineEdge)
+        XCTAssertFalse(material.isHidden)
+    }
+
+    // Before the console has loaded the window looks as the instance last did: its page alone, or the rail's room and the card.
+    func testWhileTheConsoleLoadsANarrowWindowLooksAsItLastDid() {
+        for rail in [false, true] {
+            let suite = DefaultsSuite()
+            let size = NSSize(width: 700, height: 600)
+            harness = WindowHarness(style: .translucent, size: size, suite: suite)
+            others.append(harness)
+            harness.html = { FakeConsole.html(title: $0.name, rail: rail) }
+            let page = harness.show()
+            settle { page.shellFrame.present && page.shellFrame.rail == rail }
+            harness.window.orderOut(nil)
+
+            harness = WindowHarness(style: .translucent, size: size, names: [], suite: suite)
+            others.append(harness)
+            harness.controller.show(harness.store.instances[0].id)
+            harness.window.contentView?.layoutSubtreeIfNeeded()
+            XCTAssertEqual(harness.controller.currentPage?.mode, .loading)
+            XCTAssertEqual(sidebarButton.minX, rail ? harness.titlebar.axis * 2 + Titlebar.lineEdge : harness.titlebar.end + SystemWindow.itemGap, "rail: \(rail)")
+            XCTAssertEqual(material.isHidden, !rail, "rail: \(rail)")
+            harness.window.orderOut(nil)
+        }
+        harness = nil
+    }
+
+    // The panel a wider window had beside the page has no room in this one, where the console hides it.
+    func testWhileTheConsoleLoadsANarrowWindowLeavesOutThePanelOfAWiderOne() {
+        let suite = DefaultsSuite()
+        harness = WindowHarness(style: .translucent, suite: suite)
+        others.append(harness)
+        harness.html = { FakeConsole.html(title: $0.name, rail: true) }
+        let page = harness.show()
+        settle { page.sidebarWidth > 300 }
+        harness.window.orderOut(nil)
+
+        harness = WindowHarness(style: .translucent, size: NSSize(width: 800, height: 600), names: [], suite: suite)
+        harness.controller.show(harness.store.instances[0].id)
+        harness.window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual(harness.controller.currentPage?.mode, .loading)
+        XCTAssertEqual(sidebarButton.minX, harness.titlebar.axis * 2 + Titlebar.lineEdge)
     }
 
     func testOnceTheInstanceIsUpdatedItsSignInIsTheConsolesCard() {
@@ -138,7 +201,7 @@ final class WindowEarlierConsoleTests: XCTestCase {
             let page = harness.show()
             settle { page.sidebarWidth == 248 }
             harness.controller.toggleSidebar(nil)
-            settle { page.sidebarCollapsed && page.sidebarWidth == 0 }
+            settle { page.shellFrame.collapsed && page.sidebarWidth == 0 }
             assertThePageHasTheWholeWindow(page, "\(style)")
             XCTAssertEqual(harness.string("String(document.querySelector('[data-sidebar-follows]').getBoundingClientRect().left)"), "0", "\(style)")
             XCTAssertEqual(harness.string("getComputedStyle(document.querySelector('[data-app-frame]'), '::after').content"), "none", "\(style)")

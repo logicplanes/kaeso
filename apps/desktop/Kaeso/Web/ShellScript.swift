@@ -8,12 +8,14 @@ struct ShellGeometry: Equatable, Sendable {
     var corner: CGFloat = 0
     var history: CGFloat = 0
     var controls: CGFloat = 0
-    // Whether the instance's pages without a sidebar are a card beside the rail's room, as its console is.
-    var card = false
+    // In which windows the instance's pages without a sidebar are a card beside the rail's room, as its console is.
+    var card = ShowsCard.never
+
+    enum ShowsCard: String { case never, wide, always }
 
     var json: String {
         let values = [("titlebar", titlebar), ("leading", leading), ("rail", rail), ("inset", inset), ("corner", corner), ("history", history), ("controls", controls)]
-        return "{" + values.map { "\"\($0)\":\(Self.number($1))" }.joined(separator: ",") + ",\"card\":\(card)}"
+        return "{" + values.map { "\"\($0)\":\(Self.number($1))" }.joined(separator: ",") + ",\"card\":\"\(card.rawValue)\"}"
     }
 
     // Whole as whole, and the parts a page zoom leaves with a point whatever the Mac's language writes.
@@ -44,6 +46,8 @@ struct ShellUpdates: Equatable, Sendable {
 struct ShellFrame: Equatable, Sendable {
     var present = false
     var collapsed = false
+    // The panel lies over the page, which has no room for it beside.
+    var over = false
     var rail = false
     // A dialog or the command palette dims the page, and with it what stands on its line.
     var covered = false
@@ -73,6 +77,7 @@ enum ShellMessage: Equatable, Sendable {
             self = .frame(ShellFrame(
                 present: body["present"] as? Bool ?? false,
                 collapsed: body["collapsed"] as? Bool ?? false,
+                over: body["over"] as? Bool ?? false,
                 rail: body["rail"] as? Bool ?? false,
                 covered: body["covered"] as? Bool ?? false,
                 sidebarWidth: width.isFinite ? max(0, width) : 0,
@@ -124,6 +129,7 @@ enum ShellScript {
           const root = document.documentElement;
           const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(handlerName);
           const post = (message) => { try { handler && handler.postMessage(message); } catch (_) {} };
+          const lg = window.matchMedia("(min-width: 1024px)");
           let band = 0;
           let appearance = \(appearance.json);
           const style = (a) => {
@@ -138,8 +144,20 @@ enum ShellScript {
           const place = (g) => {
             band = g.titlebar;
             for (const name of ["titlebar", "leading", "rail", "inset", "corner", "history", "controls"]) root.style.setProperty("--k-shell-" + name, g[name] + "px");
-            root.toggleAttribute("data-shell-card", own && g.card);
+            if (own && g.card !== "never") root.setAttribute("data-shell-card", g.card);
+            else root.removeAttribute("data-shell-card");
+            lay();
           };
+          // A window a page opened has a title bar of its own, and none of the app's buttons stand on its page.
+          let popup = false;
+          // The console's sidebar stands beside its page, and the page's line is the title bar's: at every width where the console says
+          // so, or has said so on a page without a sidebar, and from 64rem in an older one, whose narrow window has the phone bar.
+          const beside = () => {
+            const screen = document.querySelector('[data-app-frame="screen"]');
+            const told = screen ? screen.getAttribute("data-frame-nav") === "sidebar" : root.getAttribute("data-shell-card") === "always";
+            return lg.matches || (told && !popup);
+          };
+          const lay = () => root.toggleAttribute("data-shell-beside", beside());
           const front = (active) => root.toggleAttribute("data-shell-inactive", !active);
           root.setAttribute("data-shell", "macos");
           // The console's corrections for older versions of this app leave one alone that lays the rail out itself.
@@ -169,11 +187,12 @@ enum ShellScript {
             configurable: false,
             writable: false,
           });
-          const wide = () => window.matchMedia("(min-width: 1024px)").matches;
           const toggleSidebar = () => {
-            const button = wide()
-              ? document.querySelector("[data-sidebar-root] [data-sidebar-collapse]") || document.querySelector("[data-sidebar-expand]")
-              : document.querySelector('[data-phone-bar] button[aria-haspopup="dialog"]');
+            const panels = document.querySelector("[data-sidebar-root] [data-sidebar-collapse]");
+            const pages = document.querySelector("[data-sidebar-expand]");
+            // Without room beside the page, only the page's button opens a hidden panel, and only the panel's own closes it.
+            const hidden = document.querySelector("[data-panel-hidden]:not([data-panel-over])");
+            const button = beside() ? (hidden ? pages || panels : panels || pages) : document.querySelector('[data-phone-bar] button[aria-haspopup="dialog"]');
             if (button) button.click();
           };
           window.addEventListener("\(event)", (e) => {
@@ -181,6 +200,10 @@ enum ShellScript {
             if (e.detail.type === "geometry") place(e.detail);
             if (e.detail.type === "appearance") style(e.detail);
             if (e.detail.type === "active") front(e.detail.active === true);
+            if (e.detail.type === "popup") {
+              popup = true;
+              lay();
+            }
             if (e.detail.type === "updates" && updates) choose(e.detail);
             if (e.detail.type === "toggle-sidebar") {
               if (e.detail.pointer) root.setAttribute("data-k-pointer", "");
@@ -202,7 +225,7 @@ enum ShellScript {
           if (own) document.addEventListener("mousedown", (e) => {
             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const target = e.target instanceof Element ? e.target : e.target && e.target.parentElement;
-            if (!target || (e.clientY >= band && !(wide() && target.matches(GROUND))) || onScrollBar(e, target) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
+            if (!target || (e.clientY >= band && !(beside() && target.matches(GROUND))) || onScrollBar(e, target) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
             post({ type: "drag" });
           }, true);
           // A page without a header of its own, such as a settings page, gets the title bar's line while it is scrolled under it,
@@ -244,16 +267,18 @@ enum ShellScript {
             const main = screen && screen.querySelector("[data-sidebar-follows]");
             if (main) nameLine(main);
             const present = !!screen;
-            // Beside a rail, which always stays, the sidebar's panel hides; the sidebar of an older console collapses as a whole.
-            const collapsed = !!column && (column.hasAttribute("data-collapsed") || !!column.querySelector("[data-sidebar-panel][data-panel-hidden]"));
+            const collapsed = !!column && column.hasAttribute("data-collapsed");
             const rail = !!column && !!column.querySelector("[data-sidebar-rail]");
-            const covered = wide() && !!document.querySelector(".fixed.bg-overlay");
-            const width = column && wide() ? Math.round(column.getBoundingClientRect().width) : 0;
+            // Without room beside the page the panel stays hidden and comes over it, where the window's button puts it away.
+            const over = collapsed && !!column.querySelector('[data-sidebar-collapse][aria-expanded="true"]');
+            // Older consoles have the backdrop without its mark.
+            const covered = beside() && !!document.querySelector("[data-backdrop], .fixed.bg-overlay");
+            const width = column && beside() ? Math.round(column.getBoundingClientRect().width) : 0;
             const panel = main ? getComputedStyle(main).getPropertyValue("--shell-page") || getComputedStyle(main).backgroundColor : "";
-            const next = [present, collapsed, rail, covered, width, panel].join("|");
+            const next = [present, collapsed, over, rail, covered, width, panel].join("|");
             if (next === frame) return;
             frame = next;
-            post({ type: "frame", present, collapsed, rail, covered, width, panel });
+            post({ type: "frame", present, collapsed, over, rail, covered, width, panel });
           };
           // WebKit holds animation frames back while the window moves between spaces; the timer reports the frame anyway, so
           // a change then isn't lost and the queue never stays shut.
@@ -263,10 +288,16 @@ enum ShellScript {
             requestAnimationFrame(() => queued && sendFrame());
             setTimeout(() => queued && sendFrame(), 200);
           };
-          new MutationObserver(queueFrame).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-panel-hidden", "data-theme", "data-shell-sidebar", "lang"] });
+          new MutationObserver(() => {
+            lay();
+            queueFrame();
+          }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-panel-over", "data-frame-nav", "data-theme", "data-shell-sidebar", "lang"] });
           window.addEventListener("resize", queueFrame);
           window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", queueFrame);
-          window.matchMedia("(min-width: 1024px)").addEventListener("change", queueFrame);
+          lg.addEventListener("change", () => {
+            lay();
+            queueFrame();
+          });
           document.addEventListener("DOMContentLoaded", queueFrame);
         })();
         """
@@ -306,6 +337,8 @@ enum ShellScript {
     static func activeEvent(_ active: Bool) -> String {
         dispatch("{\"type\":\"active\",\"active\":\(active)}")
     }
+
+    static let popupEvent = dispatch("{\"type\":\"popup\"}")
 
     static func toggleSidebarEvent(byPointer pointer: Bool) -> String {
         dispatch("{\"type\":\"toggle-sidebar\",\"pointer\":\(pointer)}")
