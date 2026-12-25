@@ -2410,7 +2410,7 @@
 /* The one sign that a list goes on: its rows fade into its surface at the edge that has more behind it (hooks/scroll-edges.ts).
    It reaches over more than a row, so wherever the edge cuts, a line of text lies in it; what the keyboard reaches stays clear of it. */
 @utility scroll-more {
-  scroll-padding-block: calc(var(--k-more-top, 0px) + 40px) 40px;
+  scroll-padding-block: calc(var(--k-more-top, 0px) + 44px) 44px;
   &::before,
   &::after {
     content: "";

@@ -16,7 +16,7 @@ import { defaultRangeExtractor, observeElementRect, useVirtualizer, type Range, 
 import { cn } from "../../utils/cn.js";
 import { useRaised } from "../../utils/inset.js";
 import { figures } from "../../utils/figures.js";
-import { markEdges } from "../../hooks/scroll-edges.js";
+import { FADE, markEdges } from "../../hooks/scroll-edges.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
@@ -291,7 +291,8 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     useFlushSync: false,
     paddingStart: EDGE,
     paddingEnd: EDGE,
-    scrollPaddingStart: labelled ? HEADER : 0,
+    scrollPaddingStart: (labelled ? HEADER : 0) + FADE,
+    scrollPaddingEnd: FADE,
     observeElementRect: observeWithFallback,
     initialRect: { width: 0, height: FALLBACK_VIEWPORT },
     rangeExtractor: (range: Range) => {

@@ -1,5 +1,8 @@
+/** How far a list fades at an edge that has more behind it: what a key reaches stays clear of that. */
+export const FADE = 44;
+
 // Well over a row, which is 34px for a pointer and 44px for a finger: cut between two rows, the last one still fades.
-const reach = () => (window.matchMedia?.("(pointer: coarse)").matches ? 72 : 44);
+const reach = () => (window.matchMedia?.("(pointer: coarse)").matches ? 72 : FADE);
 const HEAD = ":scope > [data-layer-handle]";
 
 function set(el: HTMLElement, name: string, px: number) {
