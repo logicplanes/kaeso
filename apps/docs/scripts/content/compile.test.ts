@@ -478,8 +478,7 @@ describe("link cards", () => {
         ],
       },
     ]);
-    expect(out.sections[0]?.text).toContain("Calling models: Call models with the OpenAI SDK.");
-    expect(out.sections[0]?.text).toContain("限制密钥");
+    expect(out.sections).toEqual([]);
   });
 
   it("keeps lists that mix in other items, number their items, link elsewhere or check tasks", () => {

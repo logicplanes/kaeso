@@ -70,7 +70,7 @@ The drawings are committed in `apps/docs/diagrams/`, named by a hash of the diag
 
 - Hovering or focusing a link loads the page's chunk (`defaultPreload: "intent"`), so pages open at once.
 - The search's code loads a moment after the first paint. Its index, the opening text of every section, loads when someone points at or focuses the search button, or opens the search. What someone types before it has loaded becomes its query.
-- The search ranks pages whose title holds every word first, then headings, then sections whose text does, and shows a line of that text with the words marked. A plural also finds its singular, and with nothing found it allows one typo in a longer word.
+- The search looks for the words as they were typed first: pages by their title or description, then headings, then sections by their text, and shows a line of that text with the words marked. Pages that call the same thing by another word (`src/shell/search-words.ts`) stand under **Related** after them, or take their place when no page has the typed words. In every group the guides come before the pages under Development. A plural also finds its singular, and with nothing found the search allows one typo in a longer word.
 - Every page's HTML preloads the chunks of its language and of the page itself.
 - `vite.config.ts` rewrites imports from `@logicplanes/kaeso-ui` to the library's per-component entries (`uiEntryImports`), as the console's does.
 - The site fetches nothing but its own chunks, which the router's loaders keep, so it needs no TanStack Query.
