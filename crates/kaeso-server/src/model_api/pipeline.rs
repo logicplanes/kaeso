@@ -1422,7 +1422,8 @@ pub(super) fn unreadable_alias(
     if !models.is_empty() && !models.iter().any(|m| access.allows(m.uuid())) {
         return no_such_model(model);
     }
-    error(ErrorKind::ProviderError, 503, refused.to_string()).with_param("model")
+    // The kind apps try again after: in a rolling update another gateway may read the alias.
+    error(ErrorKind::Overloaded, 503, refused.to_string()).with_param("model")
 }
 
 // Only aliases with a model the key may use are named, as `/v1/models` lists only those.

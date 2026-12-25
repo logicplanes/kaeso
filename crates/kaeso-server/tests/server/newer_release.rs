@@ -255,6 +255,16 @@ async fn a_request_never_passes_an_unreadable_alias_to_the_model_whose_name_it_h
         );
         assert_eq!(r.json()["error"]["message"], UNREADABLE, "{name}");
     }
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(common::v1::messages("gpt-4o", "Hello")),
+    )
+    .await;
+    assert_eq!(r.status.as_u16(), 529, "{}", r.text());
+    assert_eq!(r.json()["error"]["message"], UNREADABLE);
     let r = call(&env, "/v1/models/gpt-4o", Some(&env.key), false, None).await;
     assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE, "{}", r.text());
     let r = crate::alias_spellings::upload_batch(&env, &env.key, "gpt-4o").await;
