@@ -325,6 +325,16 @@ test("on a phone, back closes what is open before it leaves, also on the first p
   await phone.context().close();
 });
 
+// Both in one look, and again until the line is laid out: WebKit answers for the style before that, with a width of 0.
+async function cutShort(text: Locator): Promise<void> {
+  const cut = () =>
+    text.evaluate((el) => {
+      const { clientWidth, scrollWidth } = el as unknown as { clientWidth: number; scrollWidth: number };
+      return clientWidth > 0 && scrollWidth > clientWidth;
+    });
+  await expect.poll(cut, "the name is longer than its place").toBe(true);
+}
+
 for (const locale of ["en-US", "de-DE", "zh-CN"] as const) {
   test(`on a phone in ${locale}, a long organization name ends in an ellipsis inside the bar`, async ({ page }) => {
     await signInAsOwner(page);
@@ -340,13 +350,7 @@ for (const locale of ["en-US", "de-DE", "zh-CN"] as const) {
     const bar = phone.locator("[data-page-bar]");
     const text = bar.getByText(LONG_NAME, { exact: true });
     await expect(text).toHaveCSS("text-overflow", "ellipsis");
-    // Both in one look, and again until the bar is laid out: WebKit answers for the style before that, with a width of 0.
-    const cut = () =>
-      text.evaluate((el) => {
-        const { clientWidth, scrollWidth } = el as unknown as { clientWidth: number; scrollWidth: number };
-        return clientWidth > 0 && scrollWidth > clientWidth;
-      });
-    await expect.poll(cut, "the name is longer than its place").toBe(true);
+    await cutShort(text);
     expect((await boxOf(bar)).height).toBe(48);
     expect(await phone.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
     await phone.context().close();
@@ -403,9 +407,7 @@ for (const [locale, navigation, open] of [
     const menu = phone.getByRole("dialog", { name: navigation });
     const name = menu.locator("header").getByText(LONG_NAME, { exact: true });
     await expect(name).toHaveCSS("text-overflow", "ellipsis");
-    expect(await name.evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth)).toBe(
-      true,
-    );
+    await cutShort(name);
     const place = await boxOf(name);
     expect(place.x + place.width).toBeLessThanOrEqual(390 - 16);
     await expect(menu.locator("[data-phone-nav-areas]")).not.toHaveAttribute("data-pictures-only");
