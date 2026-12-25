@@ -304,6 +304,7 @@
   "logs.live": "Live",
   "logs.loadFailed": "Requests couldn't load",
   "logs.media.audio": "Audio",
+  "logs.media.audioLength": "{duration} audio",
   "logs.media.audioNotKept": "Audio ({detail}), not kept",
   "logs.media.audioTooLarge": "Audio ({detail}), too large to keep",
   "logs.media.file": "File",

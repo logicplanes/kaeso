@@ -16,6 +16,7 @@ import {
   FilterRow,
   Input,
   Link,
+  List,
   Menu,
   ProviderBadge,
   Select,
@@ -26,6 +27,7 @@ import {
   VisuallyHidden,
   col,
   icons,
+  type ListGroup,
 } from "@logicplanes/kaeso-ui";
 import { formatDate, formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -50,6 +52,7 @@ import { toast } from "~/shell/toast";
 import { orgUsageQuery } from "~/api/queries/usage";
 import { resolvePeriod } from "~/format/presets";
 import { UsageCost, costUnknown } from "~/kaeso/media-usage";
+import { LastUsed } from "~/kaeso/last-used";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { usePhone } from "~/shell/use-phone";
 import { t } from "~/i18n";
@@ -100,7 +103,31 @@ function withProjectNames(k: CredentialView, text: ReactElement) {
   return k.projects.length > 0 ? <Tooltip content={joined(k.projects.map((p) => p.name))}>{text}</Tooltip> : text;
 }
 
-const KEY_WIDTH = 240;
+type Part = { id: string; label: string | null; value: string; whole?: string };
+
+/** What a key is, in one line: a screen reader hears what each part means, which a sighted reader sees from its words. */
+function Parts({ parts }: { parts: readonly Part[] }) {
+  return (
+    <>
+      {parts.map((part, i) => (
+        <span key={part.id}>
+          {/* Where the line breaks, the dot stays at the end of the first part. */}
+          {i > 0 && t("orgHome.partSeparator", " · ").replace(/^ /, "\u00a0")}
+          {part.label && <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: part.label })} </VisuallyHidden>}
+          {part.whole ? (
+            <Tooltip content={part.whole}>
+              <span>{part.value}</span>
+            </Tooltip>
+          ) : (
+            part.value
+          )}
+        </span>
+      ))}
+    </>
+  );
+}
+
+const KEY_WIDTH = 236;
 const ACCOUNT_KEY_WIDTH = 456;
 
 const signsIn = (k: CredentialView) => k.auth_method === "chatgpt" || k.auth_method === "grok";
@@ -219,7 +246,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
   const usage = useQuery({ ...orgUsageQuery(org, last30.from, last30.to, "billed_to"), enabled: seesCost, meta: { quiet: true } });
   const money = useOrgMoney(org);
   const costs = seesCost && !usage.isError;
-  const columns = useMemo(() => {
+  const { columns, spent, menu, accountParts } = useMemo(() => {
     const spent = (k: CredentialView) => {
       const row = usage.data?.find((r) => r.key === k.id);
       return row ? <UsageCost row={row} money={money} /> : <Text tone="tertiary">{money.period("0")}</Text>;
@@ -300,12 +327,6 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         : t("orgHome.costIn30Days", "{cost} in 30 days", { cost: money.period(row?.converted_cost ?? "0") });
     };
 
-    // The phone's heading names the 30 days.
-    const spentPhone = (k: CredentialView) => {
-      const row = usage.data?.find((r) => r.key === k.id);
-      return row && costUnknown(row) ? t("orgHome.costUnknown", "Cost unknown") : money.period(row?.converted_cost ?? "0");
-    };
-
     const unpriced = (k: CredentialView) => {
       const row = usage.data?.find((r) => r.key === k.id);
       return row && row.unpriced > 0 && !costUnknown(row)
@@ -313,14 +334,38 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         : null;
     };
 
+    const accountParts = (k: CredentialView): Part[] =>
+      [
+        signsIn(k) && providers.get(k.provider)?.account?.experimental
+          ? { id: "stage", label: t("orgHome.stage", "Stage"), value: t("orgHome.experimental", "Experimental") }
+          : null,
+        k.account && signsIn(k) ? { id: "account", label: t("orgHome.account", "Account"), value: k.account } : null,
+        k.account && !signsIn(k) ? { id: "service-account", label: signedAs(k), value: k.account } : null,
+        k.project ? { id: "project", label: t("orgHome.project", "Project"), value: k.project } : null,
+        k.location
+          ? {
+              id: "location",
+              label: k.auth_method === "google_service_account" ? t("orgHome.location", "Location") : t("orgHome.region", "Region"),
+              value: k.location,
+            }
+          : null,
+        k.endpoint ? { id: "endpoint", label: t("orgHome.endpoint", "Endpoint"), value: endpointHost(k.endpoint) } : null,
+        k.account_id ? { id: "account-id", label: t("orgHome.accountId", "Account ID"), value: compactAccountId(k.account_id), whole: k.account_id } : null,
+        k.account_id ? { id: "gateway", label: t("orgHome.gateway", "Gateway"), value: k.gateway_id ?? t("orgHome.defaultGateway", "default") } : null,
+      ].filter((part) => part !== null);
+
     const all = [
       col.custom(
-        { id: "provider", header: t("common.provider", "Provider"), size: 224, minWidth: 128, priority: 1, grow: true },
+        { id: "provider", header: t("common.provider", "Provider"), size: 192, minWidth: 128, priority: 1, grow: true },
         (r: Row) => r,
         (r: Row) => (
-          <span className="flex min-w-0 items-center gap-8 sm:gap-12">
+          <span className="flex min-w-0 items-center gap-8">
             {r.first ? <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="xl" /> : <span aria-hidden className="w-40 shrink-0" />}
-            <Text weight={r.first ? "medium" : undefined} tone={r.first ? "default" : "tertiary"} className="line-clamp-2 min-w-0 wrap-break-word">
+            <Text
+              weight={r.first ? "medium" : undefined}
+              tone={r.first ? "default" : "tertiary"}
+              className="line-clamp-2 min-w-0 wrap-break-word whitespace-normal"
+            >
               {providers.name(r.provider)}
             </Text>
           </span>
@@ -329,10 +374,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
       col.custom(
         {
           id: "key",
-          header:
-            phone && costs
-              ? `${t("orgHome.key", "Key")}${t("orgHome.partSeparator", " · ")}${t("kaeso.rowUsage.cost", "Cost, 30 d")}`
-              : t("orgHome.key", "Key"),
+          header: t("orgHome.key", "Key"),
           size: accounts ? ACCOUNT_KEY_WIDTH : KEY_WIDTH,
           minWidth: 128,
           priority: 1,
@@ -342,90 +384,43 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         (r: Row) => {
           const defaultBelow = r.key.is_default && hidden.includes("projects");
           const under = [
-            // Without projects of its own, a phone's "Every unassigned project" already says it.
-            defaultBelow && (!phone || r.key.projects.length > 0) ? { id: "default", label: null, value: t("orgHome.default", "Default") } : null,
-            signsIn(r.key) && providers.get(r.provider)?.account?.experimental
-              ? { id: "stage", label: t("orgHome.stage", "Stage"), value: t("orgHome.experimental", "Experimental") }
-              : null,
-            r.key.account && signsIn(r.key) ? { id: "account", label: t("orgHome.account", "Account"), value: r.key.account } : null,
-            r.key.account && !signsIn(r.key) ? { id: "service-account", label: signedAs(r.key), value: r.key.account } : null,
-            r.key.project ? { id: "project", label: t("orgHome.project", "Project"), value: r.key.project } : null,
-            r.key.location
-              ? {
-                  id: "location",
-                  label: r.key.auth_method === "google_service_account" ? t("orgHome.location", "Location") : t("orgHome.region", "Region"),
-                  value: r.key.location,
-                }
-              : null,
-            r.key.endpoint ? { id: "endpoint", label: t("orgHome.endpoint", "Endpoint"), value: endpointHost(r.key.endpoint) } : null,
-            r.key.account_id ? { id: "account-id", label: t("orgHome.accountId", "Account ID"), value: compactAccountId(r.key.account_id) } : null,
-            r.key.account_id
-              ? { id: "gateway", label: t("orgHome.gateway", "Gateway"), value: r.key.gateway_id ?? t("orgHome.defaultGateway", "default") }
-              : null,
+            defaultBelow ? { id: "default", label: null, value: t("orgHome.default", "Default") } : null,
+            ...accountParts(r.key),
             hidden.includes("projects") ? { id: "projects", label: t("common.projects", "Projects"), value: assignment(r.key) } : null,
-            costs && !phone && hidden.includes("cost") && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
-            costs && !phone && hidden.includes("cost") ? unpriced(r.key) : null,
+            costs && hidden.includes("cost") && usage.data ? { id: "cost", label: null, value: spentShort(r.key) } : null,
+            costs && hidden.includes("cost") ? unpriced(r.key) : null,
             hidden.includes("used") ? { id: "used", label: t("common.lastUsed", "Last used"), value: lastUsed(r.key) } : null,
             hidden.includes("added") ? { id: "added", label: t("orgHome.added", "Added"), value: addedBy(r.key) } : null,
           ].filter((part) => part !== null);
           return (
-            <span className="flex min-w-0 items-center gap-12">
-              {phone && <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="xl" />}
-              <span className="flex min-w-0 flex-col">
-                <span className="flex min-w-0 items-center gap-8">
-                  {phone && (
-                    <Text weight="medium" className="shrink-0">
-                      {providers.name(r.provider)}
-                    </Text>
-                  )}
-                  <Text truncate>{r.key.name}</Text>
-                  {signsIn(r.key) ? (
-                    <Badge tone="outline" className="hidden sm:inline-flex">
-                      {providers.product(r.provider)}
-                    </Badge>
-                  ) : (
-                    <Tooltip content={t("orgHome.masterKeyId", "Encrypted with the master key {id}", { id: r.key.key_id })}>
-                      <Code className="hidden sm:inline">{`…${r.key.last4}`}</Code>
-                    </Tooltip>
-                  )}
-                  {r.key.auth_error === "signed_out" && <Badge tone="warning">{t("orgHome.signedOut", "Signed out")}</Badge>}
-                  {r.key.auth_error === "no_api_access" && (
-                    <Tooltip content={t("orgHome.noApiAccessHint", "This {product} plan has no API access.", { product: providers.product(r.provider) })}>
-                      <Badge tone="warning">{t("orgHome.noApiAccess", "No API access")}</Badge>
-                    </Tooltip>
-                  )}
-                  {r.key.is_default && !defaultBelow && <Badge>{t("orgHome.default", "Default")}</Badge>}
-                </span>
-                <span className="flex min-w-0 items-baseline">
-                  {phone && costs && usage.data && (
-                    <Text variant="small" tone="secondary" tabular className="relative shrink-0 whitespace-pre">
-                      <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: t("kaeso.rowUsage.cost", "Cost, 30 d") })} </VisuallyHidden>
-                      {[spentPhone(r.key), unpriced(r.key)?.value].filter(Boolean).join(t("orgHome.partSeparator", " · "))}
-                      {under.length > 0 && t("orgHome.partSeparator", " · ")}
-                    </Text>
-                  )}
-                  {under.length > 0 &&
-                    withProjectNames(
-                      r.key,
-                      // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
-                      <Text variant="small" tone="secondary" truncate className="relative">
-                        {under.map((part, i) => (
-                          <span key={part.id}>
-                            {i > 0 && t("orgHome.partSeparator", " · ")}
-                            {part.label && <VisuallyHidden>{t("orgHome.foldedLabel", "{label}:", { label: part.label })} </VisuallyHidden>}
-                            {part.id === "account-id" ? (
-                              <Tooltip content={r.key.account_id ?? ""}>
-                                <span>{part.value}</span>
-                              </Tooltip>
-                            ) : (
-                              part.value
-                            )}
-                          </span>
-                        ))}
-                      </Text>,
-                    )}
-                </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="flex min-w-0 items-center gap-8">
+                <Text truncate>{r.key.name}</Text>
+                {signsIn(r.key) ? (
+                  <Badge tone="outline" className="hidden sm:inline-flex">
+                    {providers.product(r.provider)}
+                  </Badge>
+                ) : (
+                  <Tooltip content={t("orgHome.masterKeyId", "Encrypted with the master key {id}", { id: r.key.key_id })}>
+                    <Code className="hidden sm:inline">{`…${r.key.last4}`}</Code>
+                  </Tooltip>
+                )}
+                {r.key.auth_error === "signed_out" && <Badge tone="warning">{t("orgHome.signedOut", "Signed out")}</Badge>}
+                {r.key.auth_error === "no_api_access" && (
+                  <Tooltip content={t("orgHome.noApiAccessHint", "This {product} plan has no API access.", { product: providers.product(r.provider) })}>
+                    <Badge tone="warning">{t("orgHome.noApiAccess", "No API access")}</Badge>
+                  </Tooltip>
+                )}
+                {r.key.is_default && !defaultBelow && <Badge>{t("orgHome.default", "Default")}</Badge>}
               </span>
+              {under.length > 0 &&
+                withProjectNames(
+                  r.key,
+                  // Relative, so the hidden labels inside (absolutely placed) are clipped with the line instead of widening the page.
+                  <Text variant="small" tone="secondary" truncate className="relative">
+                    <Parts parts={under} />
+                  </Text>,
+                )}
             </span>
           );
         },
@@ -441,7 +436,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             </Text>,
           ),
       ),
-      ...(costs && !phone
+      ...(costs
         ? [
             col.custom(
               { id: "cost", header: t("kaeso.rowUsage.cost", "Cost, 30 d"), size: 112, priority: 2 },
@@ -476,9 +471,68 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         { align: "end" },
       ),
     ].map((c) => ({ ...c, enableSorting: false }));
-    // A phone names the provider in the key's own cell.
-    return phone ? all.slice(1) : all;
-  }, [accounts, canChange, canDelete, costs, hidden, money, partyName, phone, providers, runTest, setDefault, usage.data, usage.isPending]);
+    return { columns: all, spent, menu, accountParts };
+  }, [accounts, canChange, canDelete, costs, hidden, money, partyName, providers, runTest, setDefault, usage.data, usage.isPending]);
+
+  const groups = rows.reduce<ListGroup[]>((all, { provider, key: k }) => {
+    const item = {
+      id: k.id,
+      textValue: keyTitle(k, providers),
+      title: <span className="block wrap-anywhere whitespace-normal">{k.name}</span>,
+      subtitle: (
+        <span className="block wrap-anywhere whitespace-normal">
+          <Parts parts={[...accountParts(k), { id: "projects", label: t("common.projects", "Projects"), value: assignment(k) }]} />
+        </span>
+      ),
+      meta: costs && (usage.isPending ? <Skeleton shape="word" className="w-48" /> : spent(k)),
+      // What needs someone goes before what already happened.
+      date: k.auth_error ? (
+        <Text variant="small" tone="warning">
+          {k.auth_error === "signed_out" ? t("orgHome.signedOut", "Signed out") : t("orgHome.noApiAccess", "No API access")}
+        </Text>
+      ) : (
+        <LastUsed at={k.last_used_at} />
+      ),
+      actions: menu(k),
+    };
+    const last = all.at(-1);
+    if (last?.id === provider) last.items.push(item);
+    else
+      all.push({
+        id: provider,
+        title: providers.name(provider),
+        glyph: <ProviderBadge provider={provider} name={providers.name(provider)} size="sm" />,
+        items: [item],
+      });
+    return all;
+  }, []);
+  for (const g of groups) g.count = g.items.length;
+  const failed = credentials.isError && keys.length === 0;
+  const empty =
+    keys.length > 0 ? (
+      <Empty
+        title={t("orgHome.noProviderKeysMatch", "No provider keys match “{query}”", { query: query.trim() })}
+        description={t("orgHome.searchAnotherProvider", "Search by another provider, key or project name.")}
+        actions={<Button onClick={() => setQuery("")}>{t("orgHome.clearSearch", "Clear search")}</Button>}
+      />
+    ) : (
+      <Empty
+        title={t("orgHome.noProviderKeys", "No provider keys yet")}
+        description={t("orgHome.noProviderKeysHint", "A provider key lets this organization's projects call that provider's models.")}
+        actions={
+          <>
+            {canAdd && (
+              <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                {addLabel}
+              </Button>
+            )}
+            <Link variant="action" href={docsPage("/console/provider-keys")} external>
+              {t("orgHome.aboutProviderKeys", "Read about provider keys")}
+            </Link>
+          </>
+        }
+      />
+    );
 
   return (
     <>
@@ -536,6 +590,14 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                 title={t("orgHome.providersHidden", "You can't see the providers here")}
                 description={needs("provider_credentials.view")}
               />
+            ) : phone && !failed ? (
+              <List
+                aria-label={t("orgHome.providerKeys", "Provider keys")}
+                groups={groups}
+                loading={credentials.isPending}
+                headings={{ title: t("orgHome.key", "Key"), phone: costs ? t("kaeso.rowUsage.costPhone", "Cost, 30 days") : undefined }}
+                empty={empty}
+              />
             ) : (
               <DataTable
                 aria-label={t("orgHome.providerKeys", "Provider keys")}
@@ -545,34 +607,9 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                 onHiddenColumnsChange={setHidden}
                 density="comfortable"
                 loading={credentials.isPending}
-                error={credentials.isError && keys.length === 0 ? t("orgHome.providerKeysFailed", "The provider keys couldn't load") : undefined}
+                error={failed ? t("orgHome.providerKeysFailed", "The provider keys couldn't load") : undefined}
                 onRetry={() => void credentials.refetch()}
-                empty={
-                  keys.length > 0 ? (
-                    <Empty
-                      title={t("orgHome.noProviderKeysMatch", "No provider keys match “{query}”", { query: query.trim() })}
-                      description={t("orgHome.searchAnotherProvider", "Search by another provider, key or project name.")}
-                      actions={<Button onClick={() => setQuery("")}>{t("orgHome.clearSearch", "Clear search")}</Button>}
-                    />
-                  ) : (
-                    <Empty
-                      title={t("orgHome.noProviderKeys", "No provider keys yet")}
-                      description={t("orgHome.noProviderKeysHint", "A provider key lets this organization's projects call that provider's models.")}
-                      actions={
-                        <>
-                          {canAdd && (
-                            <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-                              {addLabel}
-                            </Button>
-                          )}
-                          <Link variant="action" href={docsPage("/console/provider-keys")} external>
-                            {t("orgHome.aboutProviderKeys", "Read about provider keys")}
-                          </Link>
-                        </>
-                      }
-                    />
-                  )
-                }
+                empty={empty}
               />
             )}
           </AppFrame.Body>

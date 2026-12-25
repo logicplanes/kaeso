@@ -68,13 +68,13 @@ export const columnLabel = (id: ColumnId): string =>
     upstream: t("logs.column.upstreamRequest", "Upstream request"),
     feedback: t("logs.feedback.title", "Feedback"),
   })[id];
-const DAY_TIME_WIDTH: Record<Locale, number> = { en: 148, de: 156, "zh-CN": 164 };
+const DAY_TIME_WIDTH: Record<Locale, number> = { en: 148, de: 156, "zh-CN": 160 };
 const SHORT_DAY_TIME_WIDTH: Record<Locale, number> = { en: 128, de: 136, "zh-CN": 144 };
 const TIME_WIDTH: Record<Locale, number> = { en: 128, de: 128, "zh-CN": 144 };
 const STACKED_WIDTH: Record<Locale, number> = { en: 88, de: 88, "zh-CN": 96 };
 const PHONE_TIME_WIDTH = 96;
 const PROVIDER_WIDTH = 144;
-const MODEL_WIDTH = 280;
+const MODEL_WIDTH = 276;
 const NARROW_MODEL_WIDTH = 160;
 const NARROW_BELOW = 800;
 const PHONE_FIGURES_WIDTH = 120;
