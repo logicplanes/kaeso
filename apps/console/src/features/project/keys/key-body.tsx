@@ -29,6 +29,7 @@ import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
 import { leaveUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
+import { archiveKeyHint } from "~/kaeso/archive-key";
 
 export function KeyBody({ org, project, keyId, onClose }: { org: string; project: string; keyId: string; onClose: () => void }) {
   const session = useSession();
@@ -267,8 +268,8 @@ function ArchiveKeyDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("keys.archiveTitle", "Archive {name}?", { name: k.name })}
-      description={t("keys.archiveHint", "Applications using it stop authenticating; archiving can't be undone, and its history stays.")}
+      title={t("keys.archiveTitle", "Archive key?")}
+      description={archiveKeyHint(k)}
       confirmLabel={t("keys.archiveKey", "Archive key")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}
@@ -312,8 +313,8 @@ function RenameKeyDialog({
       open={open}
       onOpenChange={onOpenChange}
       size="sm"
-      title={t("keys.renameTitle", "Rename {name}", { name: k.name })}
-      description={t("keys.renameHint", "Its secret keeps working; only the name changes.")}
+      title={t("keys.renameTitle", "Rename key")}
+      description={t("keys.renameHint", "The secret stays the same, so apps keep working.")}
       onSubmit={() => !reason && rename.mutate()}
       footer={
         <>
@@ -378,11 +379,11 @@ function RotateKeyFlow({ org, project, k, open, onClose }: { org: string; projec
         open={open}
         onOpenChange={(o) => !o && (created ? reveal.done() : onClose())}
         result={reveal.result}
-        title={t("keys.rotateTitle", "Rotate {name}", { name: k.name })}
+        title={t("keys.rotateKey", "Rotate key")}
         submitLabel={t("keys.rotateKey", "Rotate key")}
         submitting={rotate.isPending}
         onSubmit={() => choices.ready && rotate.mutate(choices.body)}
-        steps={rotationSteps(choices, maxDays, "project")}
+        steps={rotationSteps(choices, k.name, maxDays, "project")}
       />
       {reveal.confirm}
     </>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Checkbox, CheckboxGroup, CopyButton, Field, Input, Select, StepDialog, Switch, type StepDialogResult } from "@logicplanes/kaeso-ui";
+import { Button, Checkbox, CheckboxGroup, CopyButton, Field, Input, Select, StepDialog, type StepDialogResult } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SharedLinkSecret } from "~/api/generated/types";
 import { sharedLinksKey } from "~/api/queries/shared-links";
@@ -87,7 +87,7 @@ export default function ShareDialog({
   ];
   const result: StepDialogResult | undefined = url
     ? {
-        title: t("kaeso.share.made", "Link made"),
+        title: t("kaeso.share.made", "Link created"),
         description: madeHint(),
         footer: <Button onClick={once.done}>{common.finish()}</Button>,
         content: (
@@ -104,54 +104,18 @@ export default function ShareDialog({
         onOpenChange={(o) => !o && (url ? once.done() : onClose())}
         result={result}
         title={t("kaeso.share.title", "Share a read-only link")}
-        submitLabel={t("kaeso.share.make", "Make link")}
+        submitLabel={t("kaeso.share.make", "Create link")}
         submitting={create.isPending}
         onSubmit={() => shownTitle.trim() && create.mutate()}
         steps={[
           {
-            id: "what",
-            title: t("kaeso.share.what", "What does it show?"),
-            description: t("kaeso.share.whatHint", "Never request logs; what it hides stays hidden for everyone who opens it."),
+            id: "link",
+            description: t("kaeso.share.whatHint", "Whoever opens it sees these numbers, never a request log."),
             blockedReason: shownTitle.trim() ? undefined : t("kaeso.share.nameIt", "Give the link a title"),
             content: (
               <div className="flex flex-col gap-16">
-                <Input label={t("kaeso.share.linkTitle", "Title")} value={shownTitle} onChange={(e) => setTitle(e.target.value)} maxLength={100} autoFocus />
-                {target.kind !== "budget" && (
-                  <Select
-                    label={t("kaeso.share.numbers", "Numbers")}
-                    fullWidth
-                    value={live ? "live" : "snapshot"}
-                    onValueChange={(v) => setLive(v === "live")}
-                    options={[
-                      {
-                        value: "live",
-                        label: t("kaeso.share.live", "Live: always the last {count, plural, one {# day} other {# days}}", {
-                          count: days(target.from, target.to),
-                        }),
-                      },
-                      { value: "snapshot", label: t("kaeso.share.snapshot", "Snapshot: this period, as it is now") },
-                    ]}
-                  />
-                )}
-                {target.costs && <Switch label={t("kaeso.share.showCosts", "Show costs")} checked={costs} onCheckedChange={setCosts} />}
-                <Field label={t("kaeso.share.hide", "Hide")}>
-                  <CheckboxGroup aria-label={t("kaeso.share.hide", "Hide")} value={hidden} onValueChange={setHidden}>
-                    {hideOptions.map((o) => (
-                      <Checkbox key={o.value} value={o.value} label={o.label} />
-                    ))}
-                  </CheckboxGroup>
-                </Field>
-              </div>
-            ),
-          },
-          {
-            id: "who",
-            title: t("kaeso.share.who", "Who can open it?"),
-            description: t("kaeso.share.whoHint", "You can revoke it any time under the organization's shared links."),
-            content: (
-              <div className="flex flex-col gap-16">
                 <Select
-                  label={t("kaeso.share.audience", "Who")}
+                  label={t("kaeso.share.who", "Who can open it")}
                   fullWidth
                   value={audience}
                   onValueChange={setAudience}
@@ -172,6 +136,38 @@ export default function ShareDialog({
                   onValueChange={(v) => setExpires(v === NEVER ? NEVER : Number(v))}
                   options={expiries.map((d) => ({ value: String(d), label: expiryLabel(d) }))}
                 />
+                <Input label={t("kaeso.share.linkTitle", "Title")} value={shownTitle} onChange={(e) => setTitle(e.target.value)} maxLength={100} />
+                {target.kind !== "budget" && (
+                  <Select
+                    label={t("kaeso.share.numbers", "Numbers")}
+                    fullWidth
+                    value={live ? "live" : "snapshot"}
+                    onValueChange={(v) => setLive(v === "live")}
+                    options={[
+                      {
+                        value: "live",
+                        label: t("kaeso.share.live", "Live: always the last {count, plural, one {# day} other {# days}}", {
+                          count: days(target.from, target.to),
+                        }),
+                      },
+                      { value: "snapshot", label: t("kaeso.share.snapshot", "Snapshot: this period, as it is now") },
+                    ]}
+                  />
+                )}
+                <Field label={t("kaeso.share.shows", "It also shows")}>
+                  <CheckboxGroup
+                    aria-label={t("kaeso.share.shows", "It also shows")}
+                    value={[...(costs ? ["costs"] : []), ...hideOptions.map((o) => o.value).filter((v) => !hidden.includes(v))]}
+                    onValueChange={(shown) => {
+                      setCosts(shown.includes("costs"));
+                      setHidden(hideOptions.map((o) => o.value).filter((v) => !shown.includes(v)));
+                    }}
+                  >
+                    {[...(target.costs ? [{ value: "costs", label: t("kaeso.share.costs", "Costs") }] : []), ...hideOptions].map((o) => (
+                      <Checkbox key={o.value} value={o.value} label={o.label} />
+                    ))}
+                  </CheckboxGroup>
+                </Field>
               </div>
             ),
           },
