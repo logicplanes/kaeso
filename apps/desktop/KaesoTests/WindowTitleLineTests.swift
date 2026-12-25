@@ -227,7 +227,8 @@ final class WindowTitleLineTests: XCTestCase {
                     XCTAssertEqual(box(of: "h1").midY, harness.titlebar.center, accuracy: 0.5, "\(width)")
                     XCTAssertEqual(box(of: "h1").minX, buttons[2].maxX + Titlebar.pageGap, "\(width)")
                     let panel = box(of: "[data-sidebar-panel] > div")
-                    XCTAssertEqual([panel.minX, panel.minY, panel.maxY], [rail, over ? harness.titlebar.height : 8, 692], "\(width)")
+                    let height = harness.window.contentView!.bounds.height
+                    XCTAssertEqual([panel.minX, panel.minY, height - panel.maxY], [rail, over ? harness.titlebar.height : 8, 8], "\(width)")
                     XCTAssertEqual(harness.string("String(document.elementFromPoint(200, 300).closest('[data-panel-over]') !== null)"), "\(over)", "\(width)")
                     XCTAssertTrue(harness.controller.validateMenuItem(command))
                     XCTAssertEqual(command.title, name, "\(width)")
