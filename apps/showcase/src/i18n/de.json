@@ -1422,5 +1422,11 @@
   "Names the navigation for screen readers.": "Benennt die Navigation für Screenreader.",
   "The panel of an area: its `AppSidebar.Title`, then `AppSidebar.Content`. It is asked for the area the pointer rests on, too.": "Die Seiten eines Bereichs: sein `AppSidebar.Title`, dann `AppSidebar.Content`. Auch nach dem Bereich, auf dem der Mauszeiger ruht, wird gefragt.",
   "The app's areas, as an `AppSidebar.Rail`.": "Die Bereiche der App, als `AppSidebar.Rail`.",
-  "Keeps the bar and the kinds of `tokens` in their places while the counts load, with a placeholder for each.": "Hält den Balken und die Arten aus `tokens` an ihrem Platz, während die Zahlen laden, mit einem Platzhalter für jede."
+  "Keeps the bar and the kinds of `tokens` in their places while the counts load, with a placeholder for each.": "Hält den Balken und die Arten aus `tokens` an ihrem Platz, während die Zahlen laden, mit einem Platzhalter für jede.",
+  "Starts the scale at zero instead of the lowest value, for a rate: 47% to 49% is a calm line then.": "Beginnt die Skala bei null statt beim niedrigsten Wert, für eine Quote: 47 % bis 49 % sind dann eine ruhige Linie.",
+  "The line over what a cell holds, as every `DashboardCell` draws it for its `title`. Place one yourself where a chart under a cell's figure needs a name and actions of its own.": "Die Zeile über dem, was eine Zelle enthält, so wie jede `DashboardCell` sie für ihren `title` zeichnet. Setzen Sie selbst eine, wo ein Diagramm unter der Zahl einer Zelle einen eigenen Namen und eigene Aktionen braucht.",
+  "Buttons at the line's end, such as View as table.": "Schaltflächen am Ende der Zeile, etwa „Als Tabelle anzeigen“.",
+  "Turns the title into a link with a chevron.": "Macht den Titel zu einem Link mit Pfeil.",
+  "A second line in a cell, under its figure: a heading one level below the cell's own.": "Eine zweite Zeile in einer Zelle, unter ihrer Zahl: eine Überschrift eine Ebene unter der der Zelle.",
+  "What follows shows: \"Per day, UTC\".": "Was darunter steht: „Per day, UTC“."
 }

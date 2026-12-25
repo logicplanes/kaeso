@@ -28,7 +28,7 @@ import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
 import { cacheHit, type Dimension, formatRate, formatShare, type MetricId } from "./metrics";
-import { logsRange, RankModel } from "./parts";
+import { logsRange, RankModel, roomFor } from "./parts";
 import { useRowChanges } from "./row-changes";
 import { keyLogFilter } from "~/features/project/sources/names";
 
@@ -73,6 +73,7 @@ function RankCell({
   items,
   busy,
   loading,
+  rows,
   failed,
   onRetry,
   empty = t("kaeso.overview.nothing", "Nothing in this period"),
@@ -84,6 +85,7 @@ function RankCell({
   items: RankItem[];
   busy: boolean;
   loading?: boolean;
+  rows: number;
   /** The rows couldn't load, which isn't the same as there being none. */
   failed: boolean;
   onRetry: () => void;
@@ -98,7 +100,7 @@ function RankCell({
         aria-label={title}
         items={items}
         loading={busy || !!loading}
-        rows={TOP}
+        rows={rows}
         empty={empty}
         error={failed}
         onRetry={onRetry}
@@ -252,7 +254,13 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const loading = now.isPending || o.namesLoading;
   const moversLoading = changes.pending || o.namesLoading;
 
-  const cellProps = { busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
+  const cellProps = {
+    rows: roomFor(loading, entities.length, movers.length),
+    busy: loading,
+    failed: now.isError,
+    onRetry: () => void now.refetch(),
+    onOpen: open,
+  };
 
   const heads = {
     requests: t("common.requests", "Requests"),

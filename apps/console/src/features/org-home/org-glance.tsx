@@ -30,7 +30,7 @@ import { statusWord } from "~/kaeso/mcp-servers";
 import { CellEmpty } from "~/kaeso/overview/cell-empty";
 import { LEAD_ROWS } from "~/kaeso/overview/glance-pending";
 import type { Home } from "~/kaeso/overview/home";
-import { formatRate, METRICS, rankedBy } from "~/kaeso/overview/metrics";
+import { isRate, formatRate, METRICS, rankedBy } from "~/kaeso/overview/metrics";
 import { RecentChanges } from "~/kaeso/overview/recent-changes";
 import { cellSpan } from "~/kaeso/overview/spans";
 import { useProviders } from "~/kaeso/providers";
@@ -122,6 +122,7 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
                       values={byBucket(daily[i].data, from, today).map((d) => m.of(d.row))}
                       fluid
                       color={m.color}
+                      fromZero={isRate(metric)}
                       aria-label={t("kaeso.home.projectTrend", "{project}: {metric} per day", { project: p.name, metric: m.label() })}
                     />
                   )}

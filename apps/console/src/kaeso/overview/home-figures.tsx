@@ -20,6 +20,7 @@ interface Trend {
   color: string;
   values: number[];
   days: string[];
+  fromZero?: boolean;
   format: (v: number) => string;
 }
 
@@ -63,6 +64,7 @@ function FigureCell({
           labels={loading || failed ? [] : trend.days.map(dayLabel)}
           seriesLabel={title}
           formatValue={trend.format}
+          {...(trend.fromZero ? { fromZero: true } : {})}
           aria-label={trend.label}
         />
       </Late>
@@ -156,6 +158,7 @@ export function HomeFigures({ home, layout, monthExtra }: { home: Home; layout: 
           values: home.days.map((d) => METRICS.cache.of(d.row)),
           days: home.days.map((d) => d.day),
           format: formatWith("cache", money),
+          fromZero: true,
         }}
       />
     </div>

@@ -27,17 +27,22 @@ export const Sparkline = forwardRef<
     labels?: string[] | undefined;
     seriesLabel?: string | undefined;
     formatValue?: ((v: number) => string) | undefined;
+    /** Starts the scale at zero, for a rate: its lowest value would make a mountain of 47% to 49%. */
+    fromZero?: boolean | undefined;
     "aria-label": string;
     className?: string | undefined;
   }
->(function Sparkline({ values, color = "var(--k-viz-1)", fluid, height, labels, seriesLabel, formatValue = String, className, "aria-label": ariaLabel }, ref) {
+>(function Sparkline(
+  { values, color = "var(--k-viz-1)", fluid, height, labels, seriesLabel, formatValue = String, fromZero, className, "aria-label": ariaLabel },
+  ref,
+) {
   const W = fluid ? 240 : 80;
   const H = fluid ? (height ?? 32) : 24;
   const [box, size] = useSize<HTMLSpanElement>();
   const [at, setAt] = useState<number | null>(null);
   const points = values.filter(Number.isFinite);
   const x = linear(0, Math.max(1, values.length - 1), 2, W - 4);
-  const lo = d3min(points) ?? 0;
+  const lo = d3min(fromZero ? [0, ...points] : points) ?? 0;
   const hi = d3max(points) ?? 0;
   const y = hi === lo ? () => H / 2 : linear(lo, hi, H - 3, 3);
   const line = d3line<number>()

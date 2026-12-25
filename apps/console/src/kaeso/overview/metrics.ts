@@ -23,6 +23,9 @@ export interface Metric {
   better: "up" | "down" | "none";
 }
 
+/** A share of something, whose curve starts at zero, a small one too. */
+export const isRate = (id: MetricId): boolean => id === "errors" || id === "cache";
+
 export function cacheHit(rows: UsageRow[]): number | null {
   const read = rows.reduce((a, r) => a + r.cache_read_tokens, 0);
   const all = rows.reduce((a, r) => a + r.input_tokens + r.cache_read_tokens + r.cache_write_tokens, 0);

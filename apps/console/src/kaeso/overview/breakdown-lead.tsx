@@ -6,13 +6,13 @@ import { t } from "~/i18n";
 import { ChartCell, UsageTabs } from "./control-room";
 import type { Overview } from "./data";
 import { formatRate, type MetricId, METRICS } from "./metrics";
+import { roomFor } from "./parts";
 import { useRowChanges } from "./row-changes";
 import { isTimelineBy, type AnalyticsSearch, type OrgAnalyticsSearch } from "./views";
 
 export type BreakdownBy = NonNullable<AnalyticsSearch["by"] | OrgAnalyticsSearch["by"]>;
 
 const ROWS = 5;
-const FEWEST_ROWS = 3;
 
 export const breakdownMetrics = (o: Pick<Overview, "showCost">): MetricId[] => ["requests", "tokens", ...(o.showCost ? (["cost"] as const) : []), "errors"];
 
@@ -45,8 +45,7 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
   const shares = wholeShares(ranked.map(m.rank));
   const top = ranked.slice(0, ROWS);
   const hrefs = new Map(top.map((r) => [r.key, rows.href?.(r, metric === "errors")]));
-  // A grouping with few rows closes up instead of leaving a gap, at one height for every metric.
-  const room = rows.loading ? ROWS : Math.min(ROWS, Math.max(FEWEST_ROWS, rows.data.length));
+  const room = roomFor(rows.loading, rows.data.length);
   const title = rankTitle(metric, by);
   return (
     <DashboardCell className="col-span-full" title={title} lead={lead}>
