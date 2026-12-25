@@ -267,10 +267,14 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   };
   const [active, setActive] = useState(initialActive);
   const signature = useMemo(() => `${query.trim()}\u0000${options.map((o) => o.item.value).join("\u0000")}`, [options, query]);
-  const [shownFor, setShownFor] = useState(signature);
-  if (shownFor !== signature) {
-    setShownFor(signature);
-    setActive(query.trim() ? firstEnabled(0, 1) : initialActive());
+  const [shownFor, setShownFor] = useState({ signature, query, options });
+  if (shownFor.signature !== signature) {
+    setShownFor({ signature, query, options });
+    // Results that arrive for the same search leave the highlight on the option someone moved it to.
+    const moved = shownFor.query.trim() === query.trim() && active > 0 ? shownFor.options[active]?.item.value : undefined;
+    const same = (all: typeof options) => all.flatMap((o, i) => (o.item.value === moved && !o.item.disabled ? [i] : []));
+    const still = moved === undefined ? -1 : (same(options)[same(shownFor.options).indexOf(active)] ?? -1);
+    setActive(still >= 0 ? still : query.trim() ? firstEnabled(0, 1) : initialActive());
   }
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -297,6 +301,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     },
   });
   const keyboardMove = useRef(false);
+  const byKeyboard = useRef(false);
   useLayoutEffect(() => {
     if (virtual) virtualizer.measure();
   }, [rowHeight, virtualizer, virtual]);
@@ -314,6 +319,14 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
       reveal(row, "auto");
     }
   });
+  const activeRow = active > 0 ? options[active]?.row : undefined;
+  const lastSignature = useRef(signature);
+  useEffect(() => {
+    if (lastSignature.current === signature) return;
+    lastSignature.current = signature;
+    // More results can push the highlighted row out of sight, where Enter would open something nobody sees.
+    if (byKeyboard.current && activeRow !== undefined) reveal(activeRow, "auto");
+  });
   const opened = useRef(false);
   useLayoutEffect(() => {
     if (opened.current) return;
@@ -329,6 +342,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const move = (to: number) => {
     if (to < 0) return;
     keyboardMove.current = true;
+    byKeyboard.current = true;
     setActive(to);
   };
   const page = () => Math.max(1, Math.floor((scroller.current?.clientHeight || FALLBACK_VIEWPORT) / rowHeight) - 1);
@@ -419,7 +433,10 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         {...(item.disabled ? { "aria-disabled": true, "data-disabled": "" } : {})}
         {...(isActive ? { "data-highlighted": "" } : {})}
         {...(isSelected ? { "data-selected": "" } : {})}
-        onMouseMove={() => !isActive && !item.disabled && setActive(i)}
+        onMouseMove={() => {
+          byKeyboard.current = false;
+          if (!isActive && !item.disabled) setActive(i);
+        }}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => choose(i)}
         className={cn(MENU_ITEM, "group/opt mx-6 w-auto", look.item, item.lines === 2 && "py-8")}

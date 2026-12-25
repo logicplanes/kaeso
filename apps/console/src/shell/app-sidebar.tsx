@@ -1,11 +1,16 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { Sidebar, icons } from "@logicplanes/kaeso-ui";
+import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
+import type { ProjectView } from "~/api/generated/types";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { useMemberships, useOrgRights } from "~/auth/session";
+import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
-import { readLast } from "./last";
+import { readStored, writeStored } from "~/storage";
+import { PROJECT_ROWS_KEY, readLast, readRecentProjects } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
 import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, placePath, projectPath } from "./pages";
@@ -75,7 +80,7 @@ function OrgArea({ org }: { org: string }) {
           );
         })}
       </Sidebar.Group>
-      <Projects org={org} />
+      <Projects key={org} org={org} />
       <OrgAdministration org={org} />
       <Recent org={org} />
     </>
@@ -136,17 +141,45 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   );
 }
 
+// More projects than fit beside the pages: the ones opened last and a way to all of them, so Administration stays in the window.
+const PROJECTS_AT_MOST = 20;
+const PROJECTS_SHOWN = 5;
+
+function recentFirst(projects: ProjectView[], recent: string[]): ProjectView[] {
+  const place = (p: ProjectView) => (recent.includes(p.id) ? recent.indexOf(p.id) : recent.length);
+  return [...projects].sort((a, b) => place(a) - place(b) || compareNames(a.name, b.name));
+}
+
+function lastProjectRows(): number {
+  const rows = Number(readStored(PROJECT_ROWS_KEY) ?? Number.NaN);
+  return Number.isInteger(rows) && rows >= 0 && rows <= PROJECTS_AT_MOST ? rows : 2;
+}
+
 function Projects({ org }: { org: string }) {
   const projects = useQuery(orgProjectsQuery(org));
-  const list = projects.data ?? [];
+  const viewAs = useViewAs();
+  const all = projects.data ?? [];
+  const list = all.length > PROJECTS_AT_MOST ? recentFirst(all, viewAs ? [] : readRecentProjects()).slice(0, PROJECTS_SHOWN) : all;
+  const rows = list.length + (list.length < all.length ? 1 : 0);
+  // The rows there were last time are held while the projects load, or what stands under them jumps.
+  const [known] = useState(lastProjectRows);
+  const own = projects.isSuccess && !viewAs;
+  useEffect(() => {
+    if (own) writeStored(PROJECT_ROWS_KEY, String(rows));
+  }, [own, rows]);
   return (
     <Sidebar.Group label={t("common.projects", "Projects")} id="projects">
-      {projects.isPending && <Sidebar.Loading rows={2} />}
+      {projects.isPending && <Sidebar.Loading rows={known} />}
       {list.map((p) => (
         <Sidebar.Item key={p.id} leading={<ProjectPicture org={org} project={p} />} href={projectPath(org, p.id)}>
           {p.name}
         </Sidebar.Item>
       ))}
+      {list.length < all.length && (
+        <Sidebar.Item icon={icons.project} href={`${orgPath(org)}/projects`}>
+          {t("shell.allProjectsCount", "All {count} projects", { count: formatNumber(all.length) })}
+        </Sidebar.Item>
+      )}
     </Sidebar.Group>
   );
 }

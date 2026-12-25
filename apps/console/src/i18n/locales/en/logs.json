@@ -297,6 +297,7 @@
   "logs.inspector.video": "Video",
   "logs.inspector.videos": "{count, plural, one {# video} other {# videos}}",
   "logs.inspector.videosMade": "{videos} · {duration}",
+  "logs.keyNotId": "That's a key, not an id",
   "logs.kind": "What to show",
   "logs.kind.models": "Models",
   "logs.kind.tools": "Tools",

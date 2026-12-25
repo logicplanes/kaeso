@@ -186,6 +186,70 @@ describe("CommandList", () => {
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("select");
   });
 
+  it("leaves the highlight on the option it was moved to when more results arrive, and starts again for another search", () => {
+    const onSelect = vi.fn();
+    const list = (values: string[], query: string) => (
+      <CommandList
+        groups={[{ id: "found", items: values.map((v) => ({ value: v, label: v })) }]}
+        aria-label="Found"
+        query={query}
+        match={() => 1}
+        onSelect={onSelect}
+      />
+    );
+    const { rerender } = render(list(["north", "northern"], "no"));
+    const highlighted = () => document.getElementById(screen.getByRole("combobox").getAttribute("aria-activedescendant") ?? "")?.textContent;
+    rerender(list(["best", "north", "northern"], "no"));
+    expect(highlighted()).toBe("best");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    rerender(list(["best", "another", "north", "northern"], "no"));
+    expect(highlighted()).toBe("north");
+    rerender(list(["best", "another", "northern"], "no"));
+    expect(highlighted()).toBe("best");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    rerender(list(["best", "another", "northern", "north"], "nor"));
+    expect(highlighted()).toBe("best");
+  });
+
+  it("brings the highlighted option back into sight when more results push it down, unless the pointer chose it", () => {
+    const seen: string[] = [];
+    const scroll = vi.fn(function (this: HTMLElement) {
+      seen.push(this.textContent);
+    });
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scroll;
+    const list = (values: string[]) => (
+      <CommandList groups={[{ id: "found", items: values.map((v) => ({ value: v, label: v })) }]} aria-label="Found" query="n " match={() => 1} />
+    );
+    const { rerender } = render(list(["best", "north"]));
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    seen.length = 0;
+    rerender(list(["best", "a", "b", "c", "north"]));
+    expect(seen).toEqual(["north"]);
+    fireEvent.mouseMove(screen.getByRole("option", { name: "c" }));
+    rerender(list(["best", "a", "b", "more", "c", "north"]));
+    expect(seen).toEqual(["north"]);
+    HTMLElement.prototype.scrollIntoView = original;
+  });
+
+  it("keeps the highlight on the same one of two options with one value", () => {
+    const list = (first: string[]) => (
+      <CommandList
+        groups={[{ id: "found", items: [...first, "twin", "twin"].map((v) => ({ value: v, label: v })) }]}
+        aria-label="Found"
+        query="t"
+        match={() => 1}
+      />
+    );
+    const { rerender } = render(list(["best"]));
+    const at = () => screen.getAllByRole("option").findIndex((o) => o.id === screen.getByRole("combobox").getAttribute("aria-activedescendant"));
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+    expect(at()).toBe(2);
+    rerender(list(["best", "new"]));
+    expect(at()).toBe(3);
+  });
+
   it("keeps one row for each option when two options share a value, also when a search hides the first", () => {
     const twice: CommandListGroup[] = [
       {

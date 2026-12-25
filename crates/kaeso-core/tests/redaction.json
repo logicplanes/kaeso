@@ -1,0 +1,57 @@
+[
+  { "text": "Publisher Model projects/shop/locations/europe/publishers/google/models/gemini was not found or your project does not have access to it." },
+  { "text": "Invalid value at 'generation_config.response_schema.properties[0].value' (generationConfig/responseSchema/properties/items), \"string\"" },
+  {
+    "text": "Request too large for organization org_abcdefghijklmnopqrstuvwxyz1234 on tokens per min (TPM): Limit 30000, Requested 41250. Visit https://platform.example.com/account/rate-limits to learn more.",
+    "redacted": "Request too large for organization [redacted] on tokens per min (TPM): Limit 30000, Requested 41250. Visit https://platform.example.com/account/rate-limits to learn more."
+  },
+  {
+    "text": "Rate limit reached for gpt-6 in organization org-AbCdEf0123456789 on requests per min.",
+    "redacted": "Rate limit reached for gpt-6 in organization org-[redacted] on requests per min."
+  },
+  {
+    "text": "Project `proj_9z8y7x6wExample` does not have access to model `gpt-6-codex`.",
+    "redacted": "Project `proj_[redacted]` does not have access to model `gpt-6-codex`."
+  },
+  { "text": "This model's maximum context length is 200000 tokens. However, your messages resulted in 214032 tokens." },
+  { "text": "messages.3.content.1.image.source.base64.data: image exceeds 5 MB maximum: 6291456 bytes > 5242880 bytes" },
+  { "text": "messages.1: `tool_use` ids were found without `tool_result` blocks immediately after: toolu_01AbCdEfGhIjKlMnOpQrStUv." },
+  { "text": "messages.5: unexpected `tool_use_id` found in `web_search_tool_result` blocks: srvtoolu_01AbCdEfGhIjKlMnOpQrStUv." },
+  { "text": "Previous response with id 'resp_0123456789abcdef0123456789abcdef0123456789abcdef' not found." },
+  {
+    "text": "The server had an error while processing your request (request id: req_0123456789abcdef0123456789abcdef, trace 4bf92f3577b34da6a3ce929d0e0e4736)."
+  },
+  { "text": "No endpoints found that support tool use. To learn more visit https://openrouter.example.com/docs/guides/routing/provider-selection/parameters" },
+  { "text": "User: arn:aws:sts::123456789012:assumed-role/shop/session is not authorized to perform: bedrock:InvokeModelWithResponseStream" },
+  { "text": "Your organization has no access to this project. Retry on 2026-09-01." },
+  { "text": "No credits left on account 4417092233 or user=u8Xk2mPq9.", "redacted": "No credits left on account [redacted] or user=[redacted]." },
+  {
+    "text": "Incorrect API key provided: sk-proj-Ab1x********************yZ78. You can find your API key at https://platform.example.com/account/api-keys.",
+    "redacted": "Incorrect API key provided: sk-[redacted]. You can find your API key at https://platform.example.com/account/api-keys."
+  },
+  { "text": "invalid x-api-key (sk-ant-api03-EXAMPLE-0a1b2c...)", "redacted": "invalid x-api-key (sk-[redacted]...)" },
+  {
+    "text": "The key \"sk-kso-AbC123EXAMPLE\" is disabled, and KAESO_API_KEY=sk-kso-org-AbC123EXAMPLE too.",
+    "redacted": "The key \"sk-[redacted]\" is disabled, and KAESO_API_KEY=sk-[redacted] too."
+  },
+  {
+    "text": "Bearer kso_at_0a1b2cEXAMPLE has expired; the client sent kso_rt_0a1b2cEXAMPLE.",
+    "redacted": "Bearer kso_[redacted] has expired; the client sent kso_[redacted]."
+  },
+  { "text": "Tokens start with kso_at_ or sk-kso-.", "redacted": "Tokens start with kso_at_ or sk-[redacted]." },
+  { "text": "API key not valid: AIzaSyEXAMPLE0a1b2c and AQ.Xq0Test-cD_12345.", "redacted": "API key not valid: AIza[redacted] and AQ.[redacted]." },
+  {
+    "text": "Invalid API Key gsk_EXAMPLE0a1b2c, hf_EXAMPLE0a1b2c, xai-EXAMPLE0a1b2c, fw_EXAMPLE0a1b2c or r8_EXAMPLE0a1b2c",
+    "redacted": "Invalid API Key gsk_[redacted], hf_[redacted], xai-[redacted], fw_[redacted] or r8_[redacted]"
+  },
+  { "text": "Invalid key pplx-0AbCdEf123456 for model pplx-decider-flash-v1.2.", "redacted": "Invalid key pplx-[redacted] for model pplx-decider-flash-v1.2." },
+  {
+    "text": "Token hit_a1b2c3d4 of hit_abcdefghijklmnopqrstuvwxyz is gone; the hit_rate is 0.4 and hit_count 12.",
+    "redacted": "Token hit_[redacted] of hit_[redacted] is gone; the hit_rate is 0.4 and hit_count 12."
+  },
+  { "text": "Bearer eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEifQ.c2lnbmF0dXJl-_x was refused.", "redacted": "Bearer eyJ[redacted] was refused." },
+  { "text": "version 1.2.3 of eyJ.a.b and eyJhbGc.eyJz.c2ln.ZXh0cmE" },
+  { "text": "Ünïcode sk-abcdefgh! 密钥 sk-abcdefgh。", "redacted": "Ünïcode sk-[redacted]! 密钥 sk-[redacted]。" },
+  { "text": "ask-me sk- org-ab AQ.12 AQ." },
+  { "text": "Key sk-[redacted] of organization [redacted] was refused." }
+]

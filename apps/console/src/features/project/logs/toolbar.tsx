@@ -4,6 +4,7 @@ import {
   Button,
   DateRangePicker,
   Empty,
+  Field,
   FilterChip,
   type FilterChipChoice,
   type FilterChipProps,
@@ -24,6 +25,7 @@ import { dayKey } from "~/format/zone";
 import { pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
+import { holdsKey } from "~/format/key-secret";
 import { keyLabel, useKeysById, usePartyName } from "../keys/party";
 import { scrollParentOf } from "./live";
 
@@ -276,23 +278,28 @@ export function LiveButton({ live, onChange }: { live: boolean; onChange: (live:
 
 export function IdSearch({ label, placeholder, onOpen }: { label: string; placeholder: string; onOpen: (id: string) => void }) {
   const [value, setValue] = useState("");
+  // It goes into the address, which ends in logs.
+  const key = holdsKey(value);
   return (
     <div className="hidden w-200 md:block lg:w-160 xl:w-200">
-      <Input
-        type="search"
-        size="sm"
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onClear={() => setValue("")}
-        onKeyDown={(e) => {
-          const id = value.trim();
-          if (e.key !== "Enter" || !id) return;
-          e.preventDefault();
-          onOpen(id);
-        }}
-      />
+      {/* The field stands around it from the start: put there with the error, it would take the focus from who types. */}
+      <Field error={key ? t("logs.keyNotId", "That's a key, not an id") : undefined}>
+        <Input
+          type="search"
+          size="sm"
+          aria-label={label}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onClear={() => setValue("")}
+          onKeyDown={(e) => {
+            const id = value.trim();
+            if (e.key !== "Enter" || !id) return;
+            e.preventDefault();
+            if (!key) onOpen(id);
+          }}
+        />
+      </Field>
     </div>
   );
 }

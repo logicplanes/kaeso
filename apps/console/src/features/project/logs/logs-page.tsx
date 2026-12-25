@@ -29,6 +29,7 @@ import { formatDuration, formatISODate, formatNumber, formatTimeZone } from "@lo
 import { DIALECTS, ERROR_KIND_IDS, dialectLabel, errorKindLabel, sourceLabel } from "~/format/labels";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { useOrgPrices } from "~/kaeso/org-prices";
+import { redactTokens } from "~/format/key-secret";
 import { catalogueModelOption } from "~/kaeso/model-options";
 import { useModelPickerProviders, useProviderFilterOptions, useProviders } from "~/kaeso/providers";
 import { showExportProgress } from "~/shell/export-job";
@@ -542,8 +543,12 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                   }),
         },
   );
+  // A message from the list is what the gateway stored; a typed one can hold a key, which mustn't get into the address.
+  const messageOf = (v: string) => (choice("error_message").some((c) => c.value === v) ? v : redactTokens(v));
   const setFilter = (id: string, v: string | undefined) =>
-    isChoice(id) ? setSearch({ ...CHOICE_PATCH[id](v), log: undefined }) : setSearch({ [id]: v ? true : undefined, log: undefined });
+    isChoice(id)
+      ? setSearch({ ...CHOICE_PATCH[id](id === "error_message" && v ? messageOf(v) : v), log: undefined })
+      : setSearch({ [id]: v ? true : undefined, log: undefined });
   const filtered = filterDefs.some((f) => f.value !== undefined);
   const clearFilters = () =>
     setSearch(
