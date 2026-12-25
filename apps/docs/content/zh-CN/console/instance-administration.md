@@ -70,10 +70,14 @@ Claude Code 或 Codex 等智能体通过 [MCP 服务器](../api/mcp.md)代表其
 
 **系统**显示网关的版本和状态，以及 PostgreSQL、ClickHouse 和 Valkey 是否正常运行。实例不保存请求日志时，ClickHouse 显示为已关闭。它还显示请求日志缓冲区、存储情况以及网关发送邮件的方式。页面每 10 秒刷新一次。
 
-如果某项设置很可能有误，页面顶部会显示**需要检查的设置**。网关也会把同样的内容记为警告 `a setting to check`：在启动时记录；对于代理，在第一个经由它的请求到达时记录；对于连接数，几分钟后统计完所有网关时再检查一次。
+如果网关的服务器或存储出了问题，或者某项设置很可能有误，页面顶部会显示**需要检查的事项**，并说明如何处理。有多个网关时，这里显示的是应答请求的那个网关所发现的内容。网关也会把同样的内容记为警告 `a setting to check`：在启动时记录；对于时钟，一发现不准确就记录；对于代理，在第一个经由它的请求到达时记录；对于连接数，几分钟后统计完所有网关时再检查一次。
 
 | 设置 | Kaeso 何时提示 |
 | --- | --- |
+| 服务器时钟 | 与 Kaeso 获取模型数据和版本信息的服务器相比，本服务器的时钟偏差超过一分钟。这时身份验证器应用的验证码和单点登录可能失败，日志和用量中的时间也不正确。请开启服务器的时间同步 (NTP) |
+| PostgreSQL | PostgreSQL 的磁盘在过去 10 分钟内写满过，因此无法保存新条目。请腾出空间或扩大磁盘 |
+| ClickHouse | ClickHouse 的磁盘已满，因此请求日志在网关内存中等待。请腾出空间或扩大磁盘 |
+| `KAESO_CLICKHOUSE_URL` | ClickHouse 拒绝该用户或密码，因此不会写入请求日志 |
 | `KAESO_TRUSTED_PROXIES` | 私有网络中的某个地址代他人转发请求，但未列出，因此[允许的网络](api-keys.md#允许的网络)和按地址的限额看到的是它，而不是调用方。如果它是您的代理，请添加其确切地址（[使用自己的反向代理](../self-hosting/domains-and-tls.md#使用自己的反向代理)）；如果不是，请保持列表不变。或者列表涵盖所有地址，调用方可以任意指定 Kaeso 看到的地址 |
 | `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS`、`KAESO_MCP_SERVERS_ALLOWED_NETWORKS`、`KAESO_WEBHOOKS_ALLOWED_NETWORKS`、`KAESO_GUARDRAILS_ALLOWED_NETWORKS` | 列表涵盖所有地址，即 `0.0.0.0/0` 或 `::/0` |
 | `KAESO_VALKEY_URL` | Valkey 设有 `maxmemory`，并且可能驱逐键，其中包括限额计数器；需要 `maxmemory-policy noeviction` |

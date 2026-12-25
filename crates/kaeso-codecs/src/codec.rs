@@ -105,6 +105,11 @@ pub trait Codec: sealed::Sealed {
         Err(no_video_jobs(Self::DIALECT))
     }
 
+    /// Whether the provider bills a job that ended: a completed one, unless it bills others too.
+    fn video_billed(job: &VideoJob) -> bool {
+        job.status == kaeso_kpp::VideoStatus::Completed
+    }
+
     /// What the provider says a finished video job cost, in US dollars, read from its answer
     /// to [`decode_video_poll`](Self::decode_video_poll); `None` when it says nothing.
     fn video_cost(_job: &VideoJob) -> Option<crate::Amount> {

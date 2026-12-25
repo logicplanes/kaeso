@@ -297,6 +297,15 @@ pub(crate) struct CacheCreationW {
     pub(crate) ephemeral_1h_input_tokens: u64,
 }
 
+impl CacheCreationW {
+    pub(crate) fn breakdown(self) -> kaeso_kpp::CacheWriteBreakdown {
+        kaeso_kpp::CacheWriteBreakdown::new(
+            self.ephemeral_5m_input_tokens,
+            self.ephemeral_1h_input_tokens,
+        )
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 pub(crate) struct OutputTokensDetailsW {
     #[serde(default)]

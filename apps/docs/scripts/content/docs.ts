@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { DEFAULT_LOCALE, LANGUAGE_NAMES, LOCALES, localeOfPath, localePrefix, type Locale } from "../../src/i18n/locales.ts";
 import { MESSAGES } from "../../src/i18n/messages/index.ts";
 import { DIAGRAM_COMMAND, DIAGRAM_THEMES, diagramFile, diagramFiles, type DiagramJob } from "./diagram.ts";
-import { contentHash, lastmodProblems, liveDate, readLastmod, readReleases } from "../../../../scripts/lastmod.mjs";
+import { contentHash, dateLastmod, datesOf, readLastmod, today } from "../../../../scripts/lastmod.mjs";
 import { buildSite, type Site, type SitePage } from "./site.ts";
 
 export interface Docs {
@@ -14,10 +14,6 @@ export interface Docs {
   dates: Record<string, string> | null;
   problems: string[];
 }
-
-export const lastmodCommand = (dir: string) => `${dir === "content" ? "" : `KAESO_DOCS_CONTENT=${dir} `}pnpm --filter kaeso-docs lastmod`;
-
-export const changelogOf = (docsRoot: string) => join(docsRoot, "..", "..", "CHANGELOG.md");
 
 // Beside content/, like diagrams/: the site's pages and the fixture pages each have their own.
 export const lastmodFileOf = (contentDir: string) => join(dirname(resolve(contentDir)), "lastmod.json");
@@ -84,7 +80,7 @@ const siteOptions = (locale: Locale, version: string, diagrams: string) => {
   return { prefix: localePrefix(locale), labels: { home: messages["nav.introduction"], overview: messages["nav.overview"] }, version, diagrams };
 };
 
-export function buildDocs(contentDir: string, repoRoot: string, version: string, diagramDir = diagramDirOf(contentDir), { dated = true } = {}): Docs {
+export function buildDocs(contentDir: string, repoRoot: string, version: string, diagramDir = diagramDirOf(contentDir)): Docs {
   const rel = posix(relative(repoRoot, contentDir));
   if (!existsSync(contentDir)) {
     const empty = buildSite(join(contentDir, DEFAULT_LOCALE), repoRoot, siteOptions(DEFAULT_LOCALE, version, diagramDir));
@@ -98,18 +94,14 @@ export function buildDocs(contentDir: string, repoRoot: string, version: string,
   const stale = staleDiagrams(diagramDir, diagrams).map(
     (f) => `${posix(relative(repoRoot, join(diagramDir, f)))}: no page draws this diagram any more; run \`${DIAGRAM_COMMAND}\` to remove it`,
   );
-  const lastmodFile = lastmodFileOf(contentDir);
-  const command = lastmodCommand(rel);
-  const lastmod = dated ? readLastmod(lastmodFile, command) : null;
-  const releases = lastmod ? readReleases(changelogOf(repoRoot)) : [];
-  const dates = lastmod ? Object.fromEntries(Object.entries(lastmod.manifest).map(([page, entry]) => [page, liveDate(entry, releases)])) : null;
+  const lastmod = readLastmod(lastmodFileOf(contentDir));
+  const dates = lastmod && datesOf(dateLastmod(lastmod, pageHashes(sites), today()).manifest);
   const problems = [
     ...strayEntries(contentDir, repoRoot),
     ...LOCALES.flatMap((l) => sites[l].problems),
     ...stale,
     ...reservedAddresses(sites[DEFAULT_LOCALE]),
     ...translationProblems(sites, repoRoot),
-    ...(lastmod ? lastmodProblems(lastmod, pageHashes(sites), posix(relative(repoRoot, lastmodFile)), command) : []),
   ];
   return { contentDir, diagramDir, sites, diagrams, dates, problems };
 }

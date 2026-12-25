@@ -1,10 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { datePages, pageText, sourcesOf } from "./lastmod.mjs";
+import { datePages, pageText } from "./lastmod.mjs";
 import { sitemapXml } from "./sitemap.mjs";
 
 const html = (main, aside = "<nav>Button Badge</nav>") =>
@@ -21,41 +20,26 @@ test("a page's text is what its main element says, its scripts, markup, escaping
   assert.equal(pageText("<main><p>Text</p><scr<script>x</script>ipt>alert(1)</script><st<style>a</style>yle>b</style></main>"), "Text");
 });
 
-test("a page is dated from history by its page and guide, or a component's demo and source", () => {
-  const root = fileURLToPath(new URL("..", import.meta.url));
-  assert.deepEqual(sourcesOf("/de/components/button", root), ["src/demos/button.tsx", "../../packages/ui/src/components/button"]);
-  assert.deepEqual(sourcesOf("/zh-CN/installation", root), ["src/pages/[...lang]/installation.astro", "src/guides/installation/zh-CN.mdx"]);
-  assert.deepEqual(sourcesOf("/for-agents", root), ["src/pages/[...lang]/for-agents.astro", "../../packages/ui/AGENTS.md"]);
-  assert.deepEqual(sourcesOf("/de/for-agents", root), ["src/pages/[...lang]/for-agents.astro", "src/guides/for-agents/de.md"]);
-  assert.deepEqual(sourcesOf("/", root), ["src/pages/[...lang]/index.astro", "src/components/ComponentGrid.tsx"]);
-  assert.deepEqual(sourcesOf("/components/nothing-here", root), []);
-});
-
-test("the build fails on a page whose text changed since its date, writing dates it today, and a release dates it its day", () => {
-  const top = mkdtempSync(join(tmpdir(), "kaeso-showcase-"));
-  const root = join(top, "apps/showcase");
-  mkdirSync(root, { recursive: true });
+test("a release writes its day for the pages whose text changed; any other build says today for them and writes nothing", () => {
+  const root = mkdtempSync(join(tmpdir(), "kaeso-showcase-"));
+  const file = join(root, "lastmod.json");
   try {
-    const pages = { "/": html("<p>Components</p>"), "/de/components/button": html("<p>Startet eine Aktion.</p>") };
-    const options = { root, addresses: Object.keys(pages), htmlOf: (address) => pages[address], version: "1.4.0" };
-    assert.deepEqual(datePages(options).problems, ["lastmod.json is missing; run `pnpm --filter kaeso-showcase lastmod`"]);
-    datePages({ ...options, mode: "write", now: new Date("2026-11-21T09:00:00Z") });
-    assert.deepEqual(datePages(options).problems, []);
+    const pages = { "/": html("<p>Components of 1.4.0</p>"), "/de/components/button": html("<p>Startet eine Aktion.</p>") };
+    const options = { root, addresses: Object.keys(pages), htmlOf: (address) => pages[address], version: "1.4.0", now: new Date("2026-12-10T09:00:00Z") };
+    assert.deepEqual(datePages(options), {}, "without the file no page has a date, which the site's check refuses");
+    writeFileSync(file, "{}\n");
+    assert.deepEqual(datePages({ ...options, release: "2026-11-21" }), { "/": "2026-11-21", "/de/components/button": "2026-11-21" });
+    const released = readFileSync(file, "utf8");
+    assert.match(released, /^\{\n {2}"\/": \{ "hash": "[\w-]{22}", "date": "2026-11-21" \},\n/);
     pages["/de/components/button"] = html("<p>Startet eine Aktion, sofort.</p>");
-    assert.deepEqual(datePages(options).problems, [
-      "/de/components/button changed since 2026-11-21, the date lastmod.json gives it",
-      "run `pnpm --filter kaeso-showcase lastmod` to date them",
-    ]);
-    const { dates } = datePages({ ...options, mode: "write", now: new Date("2026-12-10T09:00:00Z") });
-    assert.deepEqual(dates, { "/": "2026-11-21", "/de/components/button": "2026-12-10" });
-    assert.match(readFileSync(join(root, "lastmod.json"), "utf8"), /^\{\n {2}"\/": \{ "hash": "[\w-]{22}", "date": "2026-11-21", "since": "1.4.0" \},\n/);
-    writeFileSync(join(top, "CHANGELOG.md"), "## [Unreleased]\n\n## [1.5.0] - 2026-12-14\n\n## [1.4.0] - 2026-11-01\n");
-    assert.deepEqual(datePages({ ...options, version: "1.5.0" }).dates, { "/": "2026-12-14", "/de/components/button": "2026-12-14" });
-    writeFileSync(join(root, "lastmod.json"), "{}\n");
-    const seeded = datePages({ ...options, mode: "seed", now: new Date("2026-12-10T09:00:00Z") });
-    assert.equal(seeded.dates["/"], "2026-12-14");
+    assert.deepEqual(datePages(options), { "/": "2026-11-21", "/de/components/button": "2026-12-10" });
+    assert.equal(readFileSync(file, "utf8"), released);
+    pages["/"] = html("<p>Components of 1.5.0</p>");
+    const next = { ...options, version: "1.5.0" };
+    assert.deepEqual(datePages({ ...next, release: "2026-12-14" }), { "/": "2026-11-21", "/de/components/button": "2026-12-14" });
+    assert.deepEqual(datePages({ ...next, now: new Date("2026-12-20T09:00:00Z") }), { "/": "2026-11-21", "/de/components/button": "2026-12-14" });
   } finally {
-    rmSync(top, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
