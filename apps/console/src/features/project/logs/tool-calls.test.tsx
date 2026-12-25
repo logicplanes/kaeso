@@ -193,6 +193,20 @@ describe("Tool calls in the request logs", () => {
     expect(within(table).getAllByRole("columnheader")).toHaveLength(2);
   });
 
+  it("on a phone, keeps Live and Export in the bar", async () => {
+    asPhone();
+    signedIn();
+    projectData({ members: [projectMember()] });
+    logsData();
+    calls([toolCall()]);
+    const { user, router } = await renderApp(projectPath("logs?kind=tools"));
+    await screen.findByRole("row", { name: /x__create_post/ });
+    await user.click(screen.getByRole("button", { name: "Live" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ live: true }));
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    expect(await screen.findByRole("dialog", { name: "Export tool calls" })).toBeInTheDocument();
+  });
+
   it("keeps the range, the filters and live updates when switching between models and tools", async () => {
     signedIn();
     projectData({ members: [projectMember()] });

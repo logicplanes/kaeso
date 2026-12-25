@@ -68,6 +68,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   const frame = useMemo(
     () => ({
       openNav: () => setNavOpen(true),
+      closeNav: () => setNavOpen(false),
       toggle,
       navOpen,
       embedded: fill === "parent",
@@ -341,7 +342,7 @@ function usePendingDismiss(pending: boolean, toggle: RefObject<HTMLElement | nul
 const HANDOVER = 10_000;
 
 const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function AppFrameMenuButton({ className }, ref) {
-  const { openNav, toggle, navOpen, sheetReady, left } = useAppFrame();
+  const { openNav, closeNav, toggle, navOpen, sheetReady, left } = useAppFrame();
   const wide = useWide();
   const own = useRef<HTMLButtonElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
@@ -387,6 +388,8 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
       onClick={(e) => {
         clearTimeout(intent.current);
         if (collapsed && wide) setCollapsed(false, { animate: e.detail > 0 });
+        // Pressed again while the navigation's code is on its way, it takes the press back.
+        else if (navOpen) closeNav();
         else {
           toggle.current = e.currentTarget;
           openNav();

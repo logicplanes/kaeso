@@ -1,6 +1,5 @@
 import { memo } from "react";
 import { Button, Link, icons } from "@logicplanes/kaeso-ui";
-import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { PlaygroundModel } from "~/api/queries/playground";
 import {
   DecisionResponse,
@@ -17,7 +16,7 @@ import {
 import { metricsOf } from "./metrics";
 import { t } from "~/i18n";
 import { shown } from "./attachments";
-import { isLive, replyView, type Mode, type ResponseState, type Turn } from "./responses";
+import { errorOf, isLive, replyView, type Mode, type ResponseState, type Turn } from "./responses";
 
 const KIND: Partial<Record<Mode, MediaKind>> = { image: "image", speech: "audio", sound_effects: "audio", music: "audio", video: "video" };
 
@@ -52,14 +51,6 @@ function decisionStatus(r: ResponseState): DecisionStatus {
 const imageOf = (turn: Turn): DecisionImage | undefined => {
   const file = turn.files?.find((f) => f.type.startsWith("image/"));
   return file ? { src: file.data, alt: file.name } : undefined;
-};
-
-// Someone who can open the request log gets a link instead of the id in the message.
-// The gateway writes a time as machines read it.
-const TIME = /\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g;
-const errorOf = (r: ResponseState, linked: boolean) => {
-  const error = r.error?.replace(TIME, (at) => formatDate(at, { time: true }));
-  return error && r.requestId && !linked ? t("playground.errorWithRequest", "{error} Request {id}", { error, id: r.requestId }) : error;
 };
 
 // A turn that finished keeps its object while the newest one streams, so only the newest renders

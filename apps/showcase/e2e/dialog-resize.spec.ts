@@ -30,7 +30,11 @@ interface Sample {
   cx: number;
   cy: number;
   top: number;
+  bottom: number;
 }
+
+// Under 640px a dialog stands on the foot of the screen, whatever its anchor beyond that.
+const PHONE = 640;
 
 const popup = (page: Page) => page.locator("[role=dialog]").filter({ has: page.locator("[data-dialog-frame]") });
 
@@ -68,7 +72,7 @@ async function record(page: Page, act: () => Promise<void>): Promise<Sample[]> {
     const sample = () => {
       if (!box || !w.recording) return;
       const r = box.getBoundingClientRect();
-      w.samples.push({ t: Number(document.timeline.currentTime), w: r.width, h: r.height, cx: r.left + r.width / 2 - innerWidth / 2, cy: r.top + r.height / 2 - innerHeight / 2, top: r.top });
+      w.samples.push({ t: Number(document.timeline.currentTime), w: r.width, h: r.height, cx: r.left + r.width / 2 - innerWidth / 2, cy: r.top + r.height / 2 - innerHeight / 2, top: r.top, bottom: innerHeight - r.bottom });
       requestAnimationFrame(() => painted.port2.postMessage(null));
     };
     painted.port1.onmessage = sample;
@@ -84,7 +88,7 @@ async function record(page: Page, act: () => Promise<void>): Promise<Sample[]> {
 }
 
 async function geometry(dialog: Locator) {
-  return dialog.evaluate((box) => {
+  return dialog.evaluate((box, phone) => {
     const frame = box.querySelector<HTMLElement>("[data-dialog-frame]")!;
     const body = frame.querySelector<HTMLElement>(":scope > [data-dialog-body]");
     let content = 0;
@@ -98,15 +102,16 @@ async function geometry(dialog: Locator) {
       cy: r.top + r.height / 2 - innerHeight / 2,
       top: r.top,
       bottom: innerHeight - r.bottom,
+      phone: innerWidth < phone,
       inline: box.style.height + box.style.width + box.style.minHeight + frame.style.height + frame.style.minHeight,
       scrolled: scrollY,
     };
-  });
+  }, PHONE);
 }
 
 async function centredAtNaturalSize(dialog: Locator) {
   const g = await geometry(dialog);
-  expect(Math.abs(g.cy)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.phone ? g.bottom : g.cy)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
   expect(g.inline).toBe("");
@@ -114,13 +119,19 @@ async function centredAtNaturalSize(dialog: Locator) {
   return g;
 }
 
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? PHONE) < PHONE;
 const anchorTop = (page: Page) => page.evaluate(() => Math.max(16, innerHeight * 0.12));
 
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
   const g = await geometry(dialog);
-  expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);
+  if (g.phone) {
+    expect(Math.abs(g.bottom)).toBeLessThanOrEqual(1);
+    expect(g.top).toBeGreaterThanOrEqual(23);
+  } else {
+    expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);
+    expect(g.bottom).toBeGreaterThanOrEqual(15);
+  }
   expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
-  expect(g.bottom).toBeGreaterThanOrEqual(15);
   expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
   expect(g.inline).toBe("");
   await expect(dialog).not.toHaveAttribute("data-resizing");
@@ -129,17 +140,19 @@ async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
 
 async function expectAnchoredThroughout(page: Page, samples: Sample[]) {
   const top = await anchorTop(page);
+  const phone = isPhone(page);
   expect(samples.length).toBeGreaterThan(3);
   for (const s of samples) {
-    expect(Math.abs(s.top - top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(phone ? s.bottom : s.top - top)).toBeLessThanOrEqual(1);
     expect(Math.abs(s.cx)).toBeLessThanOrEqual(1);
   }
 }
 
-function expectCentredThroughout(samples: Sample[]) {
+function expectCentredThroughout(page: Page, samples: Sample[]) {
+  const phone = isPhone(page);
   expect(samples.length).toBeGreaterThan(3);
   for (const s of samples) {
-    expect(Math.abs(s.cy)).toBeLessThanOrEqual(1);
+    expect(Math.abs(phone ? s.bottom : s.cy)).toBeLessThanOrEqual(1);
     expect(Math.abs(s.cx)).toBeLessThanOrEqual(1);
   }
 }
@@ -170,7 +183,7 @@ for (const viewport of [
     test.describe(`${viewport.name}, ${colorScheme}`, () => {
       test.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme });
 
-      test("a step dialog keeps its top edge while it grows to a taller step and shrinks back to a shorter one", async ({ page }) => {
+      test("a step dialog keeps its top edge, or on a phone its foot, while it grows to a taller step and shrinks back to a shorter one", async ({ page }) => {
         const dialog = await openExample(page, "step-heights");
         const first = await anchoredAtNaturalSize(page, dialog);
         const grow = await record(page, () => press(dialog, "Continue"));
@@ -215,7 +228,6 @@ for (const viewport of [
         await record(page, () => press(dialog, "Continue"));
         await record(page, () => press(dialog, "Continue"));
         const tall = await anchoredAtNaturalSize(page, dialog);
-        expect(tall.bottom).toBeGreaterThanOrEqual(15);
         await expect(dialog.getByRole("heading", { name: "Add limit" })).toBeInViewport();
         await expect(dialog.locator("[data-dialog-footer]")).toBeInViewport();
         const body = dialog.locator("[data-dialog-body]");
@@ -247,7 +259,7 @@ for (const viewport of [
         if (viewport.width > 760) expect(after.width).toBe(720);
       });
 
-      test("the result of the last step takes the steps' place in the same dialog, wider, from the same top edge", async ({ page }) => {
+      test("the result of the last step takes the steps' place in the same dialog, wider, from the same edge", async ({ page }) => {
         const dialog = await openExample(page, "result");
         await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
         await record(page, () => press(dialog, "Continue"));
@@ -263,22 +275,22 @@ for (const viewport of [
         await expect(dialog.getByRole("button", { name: "Done" })).toBeFocused();
       });
 
-      test("a dialog whose content grows and shrinks, an error and revealed fields, stays centered at its content's height", async ({ page }) => {
+      test("a dialog whose content grows and shrinks, an error and revealed fields, stays centered, or on a phone at the foot, at its content's height", async ({ page }) => {
         const dialog = await openExample(page, "changing");
         const first = await centredAtNaturalSize(dialog);
         const error = await record(page, () => press(dialog, "Send invitation"));
-        expectCentredThroughout(error);
+        expectCentredThroughout(page, error);
         await expect(dialog.getByText("Enter a full address, like ana@northwind.example")).toBeVisible();
         const withError = await centredAtNaturalSize(dialog);
         expect(withError.height).toBeGreaterThanOrEqual(first.height);
         const reveal = await record(page, () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
-        expectCentredThroughout(reveal);
+        expectCentredThroughout(page, reveal);
         expectSmooth(reveal, "h");
         const revealed = await centredAtNaturalSize(dialog);
         expect(revealed.height).toBeGreaterThan(withError.height + 40);
         await dialog.getByRole("textbox", { name: "Email address" }).fill("ana@northwind.example");
         const hide = await record(page, () => dialog.getByRole("checkbox", { name: "Add them to projects now" }).click());
-        expectCentredThroughout(hide);
+        expectCentredThroughout(page, hide);
         expectSmooth(hide, "h");
         const last = await centredAtNaturalSize(dialog);
         expect(last.height).toBeLessThan(withError.height + 1);

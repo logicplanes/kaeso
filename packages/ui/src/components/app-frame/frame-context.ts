@@ -57,6 +57,7 @@ export function createTops() {
 
 export interface FrameContext {
   openNav: () => void;
+  closeNav: () => void;
   /** The button that opened the navigation, which gets the focus back when it closes. */
   toggle: RefObject<HTMLButtonElement | null>;
   navOpen: boolean;
@@ -69,6 +70,7 @@ export interface FrameContext {
 
 export const FrameCtx = createContext<FrameContext>({
   openNav: () => undefined,
+  closeNav: () => undefined,
   toggle: { current: null },
   navOpen: false,
   embedded: false,

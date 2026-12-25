@@ -7,7 +7,8 @@ export interface PhoneAction {
   disabled?: boolean;
   /** Why it is disabled, said under its name: a finger has no pointer to ask with. */
   reason?: string;
-  onClick: () => void;
+  /** None while its code is on the way, when it is disabled too. */
+  onClick: (() => void) | undefined;
 }
 
 /** What a page can do besides its one visible action: in the bar of a small window it waits behind one button, and a single one stands there itself. */
@@ -23,7 +24,7 @@ export function PhoneActions({ items }: { items: readonly PhoneAction[] }) {
         aria-label={only.label}
         disabled={only.disabled ?? false}
         {...(only.disabled && only.reason ? { disabledReason: only.reason } : {})}
-        onClick={only.onClick}
+        {...(only.onClick ? { onClick: only.onClick } : {})}
       />
     );
   return (
@@ -33,7 +34,7 @@ export function PhoneActions({ items }: { items: readonly PhoneAction[] }) {
       </Menu.Trigger>
       <Menu.Content align="end">
         {items.map(({ label, icon, disabled = false, reason, onClick }) => (
-          <Menu.Item key={label} icon={icon} disabled={disabled} {...(disabled && reason ? { description: reason } : {})} onClick={onClick}>
+          <Menu.Item key={label} icon={icon} disabled={disabled} {...(disabled && reason ? { description: reason } : {})} {...(onClick ? { onClick } : {})}>
             {label}
           </Menu.Item>
         ))}

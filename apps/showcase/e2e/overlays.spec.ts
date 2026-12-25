@@ -14,16 +14,16 @@ test.describe("overlays on a 320px screen", () => {
     const create = (await dialog.getByRole("button", { name: "Create key" }).boundingBox())!;
     await expect(dialog.getByRole("button", { name: "Create key" }).locator("[data-shortcut]")).toBeHidden();
     expect(cancel.y).toBe(create.y);
-    expect(cancel.x).toBeCloseTo(box.x + 24, 0);
-    expect(create.x + create.width).toBeCloseTo(box.x + box.width - 24, 0);
+    expect(cancel.x).toBeCloseTo(box.x + 16, 0);
+    expect(create.x + create.width).toBeCloseTo(box.x + box.width - 16, 0);
   });
 
-  test("a popover stays on the screen", async ({ page }) => {
+  test("a popover comes from the foot of the screen, over its whole width", async ({ page }) => {
     await open(page, "/components/popover/examples");
     await page.locator("#ex-form").getByRole("button", { name: "Rename" }).click();
-    const popover = (await page.getByRole("dialog", { name: "Rename key" }).boundingBox())!;
-    expect(popover.x).toBeGreaterThanOrEqual(8);
-    expect(popover.x + popover.width).toBeLessThanOrEqual(312);
+    const popover = async () => await page.getByRole("dialog", { name: "Rename key" }).boundingBox();
+    await expect.poll(popover).toMatchObject({ x: 0, width: 320 });
+    await expect.poll(async () => ((b) => b && b.y + b.height)(await popover())).toBeCloseTo(568, 0);
   });
 });
 

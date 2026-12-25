@@ -2347,6 +2347,12 @@
 [data-resizing]:not(.dialog-limits-top):has(> [data-dialog-frame]) {
   justify-content: center;
 }
+/* On a phone it stands on the screen's foot, so its footer does too while its top edge moves. */
+@media (width < 40rem) {
+  [data-resizing]:is(.dialog-limits, .dialog-limits-top):has(> [data-dialog-frame]) {
+    justify-content: flex-end;
+  }
+}
 @keyframes k-row-fresh {
   from {
     opacity: 1;

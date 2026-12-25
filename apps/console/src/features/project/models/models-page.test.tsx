@@ -172,6 +172,13 @@ describe("ModelsPage", () => {
     await waitFor(() => expect(rowsOf("Anthropic")).toEqual(["claude-opus-4-1", "claude-sonnet-4-5", "claude-3-haiku", "claude-haiku-4-5"]));
   });
 
+  it("on a phone, says when a model came out where the list is ordered by it", async () => {
+    asPhone();
+    setUp();
+    await renderApp(projectPath("models?sort=release"));
+    expect(await screen.findByText("Aug 2025")).toBeInTheDocument();
+  });
+
   it("on a phone, gathers the filters under one Filters button that counts them, and shows those set as chips a tap takes away", async () => {
     asPhone();
     setUp();
