@@ -4,6 +4,7 @@ import { api, data } from "~/api/client";
 import type { ProjectMemberView } from "~/api/generated/types";
 import { t } from "~/i18n";
 import { onPress } from "~/shell/on-press";
+import { useRememberRecent } from "~/shell/recent";
 
 export const MemberBody = onPress(
   () => import("./member-body"),
@@ -19,6 +20,12 @@ export const memberQuery = (org: string, project: string, user: string) => ({
 
 export function MemberSheet({ org, project, userId, onClose }: { org: string; project: string; userId: string | undefined; onClose: () => void }) {
   const member = useQuery({ ...memberQuery(org, project, userId ?? ""), enabled: !!userId });
+  // Here and not with the details, whose code can come after the sheet is closed again: opening it counts.
+  useRememberRecent(
+    userId && member.data
+      ? { kind: "member", id: userId, label: member.data.user.name, href: `/orgs/${org}/projects/${project}/members?member=${userId}` }
+      : null,
+  );
   return (
     <Sheet
       open={!!userId}

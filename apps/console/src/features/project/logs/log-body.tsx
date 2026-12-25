@@ -38,7 +38,6 @@ import { shownCost } from "~/format/currency";
 import { curlCommand } from "./curl";
 import { describeUserAgent } from "~/format/user-agent";
 import { clientLabel } from "~/format/clients";
-import { projectQuery } from "~/api/queries/projects";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { usePartyName } from "../keys/party";
 import { inputTokens, totalTokens } from "~/kaeso/tokens";
@@ -52,7 +51,6 @@ import { MediaList } from "./kept-media";
 import { microseconds, seconds, startedLabel } from "./timing";
 import { logMessage, useGatewayErrors } from "./messages";
 import { CodeText } from "~/kaeso/code-text";
-import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { FeedbackSection } from "./feedback";
 import { agentLabel, requestClassLabel } from "./client-sessions";
@@ -113,20 +111,6 @@ export function LogBody({
 }) {
   const rights = useProjectRights(org, project);
   const entry = useQuery(logEntryQuery(org, project, logId));
-  const projectName = useQuery(projectQuery(org, project)).data?.name;
-  useRememberRecent(
-    entry.data
-      ? {
-          kind: "request",
-          id: logId,
-          label: entry.data.model ? `${entry.data.status} ${entry.data.endpoint} · ${entry.data.model}` : `${entry.data.status} ${entry.data.endpoint}`,
-          href: `/orgs/${org}/projects/${project}/logs?log=${logId}`,
-          detail: projectName
-            ? t("logs.recentDetail", "{project}, {time}", { project: projectName, time: formatDate(entry.data.started_at, { time: true, seconds: true }) })
-            : formatDate(entry.data.started_at, { time: true, seconds: true }),
-        }
-      : null,
-  );
   const [tab, setTab] = useState("overview");
   const loaded = useConversation();
   const conversation = loaded?.default;

@@ -4,6 +4,7 @@ import { api, data } from "~/api/client";
 import type { KeyView } from "~/api/generated/types";
 import { t } from "~/i18n";
 import { onPress } from "~/shell/on-press";
+import { useRememberRecent } from "~/shell/recent";
 
 export const KeyBody = onPress(
   () => import("./key-body"),
@@ -33,5 +34,7 @@ export function KeySheet({ org, project, keyId, onClose }: { org: string; projec
 
 function SheetTitle({ org, project, keyId }: { org: string; project: string; keyId: string }) {
   const key = useQuery(keyQuery(org, project, keyId));
+  // Here and not with the details, whose code can come after the sheet is closed again: opening it counts.
+  useRememberRecent(key.data ? { kind: "key", id: keyId, label: key.data.name, href: `/orgs/${org}/projects/${project}/keys?key=${keyId}` } : null);
   return <>{key.data?.name ?? t("keys.key", "Key")}</>;
 }

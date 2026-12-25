@@ -21,7 +21,6 @@ import { ModelAccessSection } from "~/kaeso/model-access-section";
 import { ToolAccessSection } from "~/kaeso/tool-access-section";
 import { GrantEditor } from "~/kaeso/rights-editor";
 import { holdsAll, rolesOfScope, useRoles } from "~/kaeso/roles";
-import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { useProjectGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -46,9 +45,6 @@ export function MemberBody({ org, project, userId, onClose }: { org: string; pro
   const roles = useRoles(org);
   const member = useQuery(memberQuery(org, project, userId));
   const access = useQuery(projectMemberRightsQuery(org, project, userId));
-  useRememberRecent(
-    member.data ? { kind: "member", id: userId, label: member.data.user.name, href: `/orgs/${org}/projects/${project}/members?member=${userId}` } : null,
-  );
   const [grant, setGrant] = useState<Grant | null>(null);
   const unsaved = useUnsaved(!!grant && !!member.data && !sameGrant(grant, asGrant(member.data.grant)), "member");
   const [removing, setRemoving] = useState(false);
