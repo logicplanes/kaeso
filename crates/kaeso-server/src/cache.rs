@@ -1068,6 +1068,10 @@ pub struct Caches {
     subscription: Arc<Subscription>,
 }
 
+// Renamed when prices moved out of the overrides, and when cached audio got a price of its own: an
+// older release writes entries without them, which would be read as none.
+const PROJECT_MODELS: &str = "pmod3";
+
 impl Caches {
     pub fn new(valkey: &Valkey, keyring: &KeyRing, clock: &SharedClock) -> Caches {
         let subscription = Arc::new(Subscription::default());
@@ -1077,10 +1081,8 @@ impl Caches {
             api_keys: TieredCache::new("key", valkey.clone(), subscription.clone(), mac.clone()),
             org_keys: TieredCache::new("opk", valkey.clone(), subscription.clone(), mac.clone()),
             credentials: MemoryCache::new("cred", valkey.clone(), subscription.clone()),
-            // Renamed when prices moved out of the overrides, and when cached audio got a price of
-            // its own: an older release writes entries without them, which would be read as none.
             project_models: TieredCache::new(
-                "pmod3",
+                PROJECT_MODELS,
                 valkey.clone(),
                 subscription.clone(),
                 mac.clone(),
@@ -1328,7 +1330,7 @@ impl Caches {
                 Some(("key", key)) => self.api_keys.drop_local(key).await,
                 Some(("opk", key)) => self.org_keys.drop_local(key).await,
                 Some(("cred", group)) => self.credentials.drop_group(group),
-                Some(("pmod2", key)) => self.project_models.drop_local(key).await,
+                Some((PROJECT_MODELS, key)) => self.project_models.drop_local(key).await,
                 Some(("plim3", key)) => self.project_limits.drop_local(key).await,
                 Some(("olim3", key)) => self.org_limits.drop_local(key).await,
                 Some(("mgrp", key)) => self.member_group_ids.drop_local(key).await,
