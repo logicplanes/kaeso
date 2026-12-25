@@ -328,7 +328,7 @@ describe("creating an organization", () => {
     const dialog = await screen.findByRole("dialog", { name: "Create organization" });
     await hoverReason(user, within(dialog).getByRole("button", { name: "Create organization" }), "Give the organization a name");
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "  Initech ");
-    await user.click(within(dialog).getByRole("combobox", { name: "Owner (optional)" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Owner" }));
     expect(await screen.findByRole("option", { name: /Linus Park/ })).toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: /Grace Hopper/ }));
     await user.click(within(dialog).getByRole("button", { name: "Create organization" }));
@@ -381,7 +381,7 @@ describe("creating an organization", () => {
     expect(name.parentElement?.querySelector('img[src="/avatars/northwind.webp"]')).not.toBeNull();
     await user.keyboard("c");
     const dialog = await screen.findByRole("dialog", { name: "Create organization" });
-    await user.click(within(dialog).getByRole("combobox", { name: "Owner (optional)" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Owner" }));
     const option = await screen.findByRole("option", { name: /Grace Hopper/ });
     expect(option.querySelector('img[src="/avatars/grace.webp"]')).not.toBeNull();
   });

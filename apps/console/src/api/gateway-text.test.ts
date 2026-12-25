@@ -86,7 +86,7 @@ describe("the gateway's messages", () => {
     expect((await errorFromResponse(failure(refusal, 429))).message).toBe(
       "Budget des Projekts aufgebraucht (Monats-Ausgabenbudget von 50 USD für dieses Modell); ohne Zurücksetzen – zum Fortfahren das Limit erhöhen.",
     );
-    const above = "This limit is higher than the request rate of 1200 requests per minute of member usr_01 (1200).";
+    const above = "This limit is higher than the request rate of 1,200 requests per minute of member usr_01 (1200).";
     expect((await errorFromResponse(failure(above))).message).toBe(
       "Dieses Limit liegt über einem übergeordneten Limit (Mitglied usr_01: Anfragerate von 1.200 Anfragen pro Minute; Betrag 1.200).",
     );

@@ -211,7 +211,7 @@ describe("KeySheet", () => {
     await sheet();
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive checkout-web?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
     expect(confirm).toHaveTextContent("Applications using it stop authenticating; archiving can't be undone, and its history stays.");
     await user.click(within(confirm).getByRole("button", { name: "Archive key" }));
     expect(await notifications().findByText("Key archived")).toBeInTheDocument();
@@ -228,7 +228,7 @@ describe("KeySheet", () => {
     await sheet();
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
-    const dialog = await screen.findByRole("dialog", { name: "Rename checkout-web" });
+    const dialog = await screen.findByRole("dialog", { name: "Rename key" });
     expect(dialog).toHaveTextContent("Its secret keeps working; only the name changes.");
     const save = within(dialog).getByRole("button", { name: "Rename" });
     await hoverReason(user, save, "Enter a new name");
@@ -251,7 +251,7 @@ describe("KeySheet", () => {
     await sheet();
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
-    const dialog = await screen.findByRole("dialog", { name: "Rename checkout-web" });
+    const dialog = await screen.findByRole("dialog", { name: "Rename key" });
     const name = within(dialog).getByRole("textbox", { name: "Name" });
     await user.clear(name);
     await user.type(name, "mine{Enter}");
@@ -280,7 +280,7 @@ describe("KeySheet", () => {
 
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
-    await user.click(within(await screen.findByRole("alertdialog", { name: "Archive checkout-web?" })).getByRole("button", { name: "Archive key" }));
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Archive key?" })).getByRole("button", { name: "Archive key" }));
     expect(await notifications().findByText("Key archived")).toBeInTheDocument();
     expect(requests("POST", "me/keys/:key/archive")).toHaveLength(1);
   });
@@ -365,7 +365,7 @@ describe("KeySheet", () => {
     await sheet();
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate" }));
-    const dialog = await screen.findByRole("dialog", { name: /Rotate checkout-web/ });
+    const dialog = await screen.findByRole("dialog", { name: /Rotate key/ });
     expect(within(dialog).getByRole("heading", { name: "When does the old key stop working?" })).toBeVisible();
     expect(within(dialog).getByRole("radio", { name: "After 24 hours" })).toBeChecked();
     await user.click(within(dialog).getByRole("radio", { name: "After 1 hour" }));
@@ -378,7 +378,7 @@ describe("KeySheet", () => {
     expect(within(reveal).getByText("Copy the new key now: it's shown once, and the old key stops in 1 hour.")).toBeInTheDocument();
     expect(within(reveal).getByRole("textbox", { name: /^Key for/ })).toHaveTextContent(createdKey().secret);
     expect(requests("POST", `${KEY}/rotate`).map((r) => r.body)).toEqual([{ grace_hours: 1, expires_in_days: 90 }]);
-    await user.click(within(reveal).getByRole("button", { name: "Finish" }));
+    await user.click(within(reveal).getByRole("button", { name: "Close" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Key rotated" })).not.toBeInTheDocument());
   });
@@ -393,14 +393,14 @@ describe("KeySheet", () => {
     await sheet();
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate" }));
-    await screen.findByRole("dialog", { name: /Rotate checkout-web/ });
+    await screen.findByRole("dialog", { name: /Rotate key/ });
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Rotate checkout-web/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Rotate key/ })).not.toBeInTheDocument());
     expect(requests("POST", `${KEY}/rotate`)).toHaveLength(0);
 
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate" }));
-    const dialog = await screen.findByRole("dialog", { name: /Rotate checkout-web/ });
+    const dialog = await screen.findByRole("dialog", { name: /Rotate key/ });
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("combobox", { name: "Expires" }));
     await user.click(await screen.findByRole("option", { name: "On a date" }));
@@ -424,7 +424,7 @@ describe("KeySheet", () => {
     await sheet();
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate" }));
-    const dialog = await screen.findByRole("dialog", { name: /Rotate checkout-web/ });
+    const dialog = await screen.findByRole("dialog", { name: /Rotate key/ });
     await user.click(within(dialog).getByRole("radio", { name: /Immediately/ }));
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Rotate key" }));
@@ -443,7 +443,7 @@ describe("KeySheet", () => {
     await sheet("deploy-bot");
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Rotate" }));
-    const dialog = await screen.findByRole("dialog", { name: /Rotate deploy-bot/ });
+    const dialog = await screen.findByRole("dialog", { name: /Rotate key/ });
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("button", { name: "Rotate key" }));
     expect(await screen.findByRole("dialog", { name: "Key rotated" })).toBeInTheDocument();

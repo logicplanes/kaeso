@@ -196,7 +196,7 @@ test("the model sheet shows where values come from, resets an override, ends the
   const price = page.getByRole("dialog", { name: "gpt-6-sol" });
   await expect(price.getByText("Prices now")).toBeVisible();
   await price.getByRole("button", { name: "Remove price" }).click();
-  const remove = page.getByRole("dialog", { name: "Remove the project's price?" });
+  const remove = page.getByRole("dialog", { name: "Remove price?" });
   await remove.getByRole("button", { name: "Remove price" }).click();
   await expect(page.getByText("Price removed")).toBeVisible();
   await page.getByRole("tab", { name: /Catalogue/ }).click();
@@ -352,7 +352,7 @@ test("a model is removed from the catalogue after saying what happens", async ({
   await sheet.getByRole("button", { name: "Model actions" }).click();
   await page.getByRole("menuitem", { name: "Remove from catalogue" }).click();
   const confirm = page.getByRole("alertdialog");
-  await expect(confirm.getByText("Requests naming it are refused")).toBeVisible();
+  await expect(confirm.getByText(/^Requests that name .* are refused/)).toBeVisible();
   await confirm.getByRole("button", { name: "Remove from catalogue" }).click();
   await expect(page.getByText("Model removed from the catalogue")).toBeVisible();
   await expect(row(page, "acme-internal-1")).toHaveCount(0);

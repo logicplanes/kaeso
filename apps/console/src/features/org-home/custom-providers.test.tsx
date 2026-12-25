@@ -750,7 +750,7 @@ describe("custom providers", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for Research vLLM" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete Research vLLM?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete custom provider?" });
     expect(confirm).toHaveTextContent("Its 1 key and 3 models in 2 projects go too; requests to them fail.");
     await user.click(within(confirm).getByRole("button", { name: "Delete provider" }));
 
@@ -814,7 +814,7 @@ describe("custom providers", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for Research vLLM" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete Research vLLM?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete custom provider?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete provider" }));
     expect(await notifications().findByText("This custom provider was changed since you loaded it; reload it and try again.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());

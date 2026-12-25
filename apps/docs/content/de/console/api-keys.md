@@ -11,9 +11,9 @@ Geben Sie jeder App und jedem Skript einen eigenen API-Schlüssel, und begrenzen
 ## Schlüssel erstellen
 
 1. Wählen Sie auf der Seite **API-Schlüssel** eines Projekts **Schlüssel erstellen**.
-2. **Wofür ist der Schlüssel?** Geben Sie ihm einen Namen, etwa `checkout-web`. Anfrageprotokolle und Warnungen zeigen ihn. Wählen Sie unter **Für** sich selbst oder ein Dienstkonto des Projekts.
-3. **Wann läuft er ab?** Wählen Sie 1, 7, 30 oder 90 Tage, **An einem Datum** oder **Nie**. Ein Schlüssel mit Datum endet zu Beginn dieses Tages, UTC.
-4. **Was darf er aufrufen?** Haken Sie **Inferenz** für Apps an, die Modelle aufrufen, **Plattform** für Skripte, die das Projekt über die Platform API verwalten, oder beides. **Tools** fügt die Tools des Projekts über sein MCP-Portal hinzu. Ein Schlüssel braucht Inferenz oder Plattform.
+2. Geben Sie dem Schlüssel einen **Namen**, etwa `checkout-web`. Anfrageprotokolle und Warnungen zeigen ihn. Wählen Sie unter **Für** sich selbst oder ein Dienstkonto des Projekts.
+3. **Er darf aufrufen**: Haken Sie **Modelle** für Apps an, die Modelle aufrufen, **Plattform-API** für Skripte, die das Projekt verwalten, oder beides. **Tools** fügt die Tools des Projekts über sein MCP-Portal hinzu. Ein Schlüssel braucht Modelle oder Plattform-API.
+4. **Läuft ab**: Wählen Sie 1, 7, 30 oder 90 Tage, **An einem Datum** oder **Nie**. Ein Schlüssel mit Datum endet zu Beginn dieses Tages, UTC.
 5. **Modelle und Limits**, optional: Wählen Sie die Modelle, die der Schlüssel aufrufen darf, und setzen Sie eigene [Limits](limits-and-budgets.md). Ein als [Nicht verfügbar](models-and-aliases.md) markiertes Modell ist ausgegraut, weil der Anbieter es dem Schlüssel des Projekts nicht bereitstellt. Ohne sie darf der Schlüssel aufrufen, was sein Inhaber darf, innerhalb der Limits seines Inhabers und des Projekts.
 
 **Schlüssel erstellt** zeigt dann den Schlüssel und eine Beispielanfrage damit. Ein Schlüssel besteht aus `sk-kso-` und 48 Buchstaben und Ziffern, und danach zeigt die Konsole nur noch seine ersten und letzten Zeichen.
@@ -21,7 +21,7 @@ Geben Sie jeder App und jedem Skript einen eigenen API-Schlüssel, und begrenzen
 > [!IMPORTANT]
 > Kopieren Sie den Schlüssel, bevor Sie den Dialog schließen. Kaeso speichert nur einen Hash davon und kann ihn nicht erneut anzeigen. Haben Sie ihn nicht kopiert, fragt die Konsole vor dem Schließen nach.
 
-Standardmäßig läuft ein Schlüssel nach 90 Tagen ab, oder nach der längsten erlaubten Option. Setzt die Organisation oder das Projekt eine maximale Schlüssellaufzeit, sind längere Optionen und **Nie** ausgeblendet. Auf einem Smartphone erstellt **Jetzt erstellen** im ersten Schritt den Schlüssel sofort, mit dieser Ablaufzeit und nur mit **Inferenz**.
+Standardmäßig läuft ein Schlüssel nach 90 Tagen ab, oder nach der längsten erlaubten Option. Setzt die Organisation oder das Projekt eine maximale Schlüssellaufzeit, sind längere Optionen und **Nie** ausgeblendet.
 
 Einen Schlüssel zu erstellen erfordert diese Rechte:
 
@@ -39,8 +39,8 @@ Geben Sie jeder App und jeder Umgebung einen eigenen Schlüssel. Dann sind ihre 
 Ein Projekt-Admin kann einen Schlüssel für ein anderes Mitglied einrichten, etwa beim Onboarding. Der Schlüssel gehört dem Mitglied: Er handelt mit dessen Rechten, zählt gegen dessen Limits und zeigt es als Inhaber. **Erstellt** nennt am Schlüssel die Person, die ihn eingerichtet hat.
 
 1. Wählen Sie auf der Seite **API-Schlüssel** des Projekts **Schlüssel erstellen** und unter **Für** das Mitglied. Im Sheet eines Mitglieds unter **Mitglieder** beginnt **Schlüssel erstellen** mit diesem Mitglied.
-2. Wählen Sie, wann der Schlüssel abläuft.
-3. **Wer sieht das Geheimnis?** Behalten Sie **Nur das Mitglied** oder wählen Sie **Sie, jetzt**.
+2. **Wer das Geheimnis sieht**: Behalten Sie **Nur das Mitglied** oder wählen Sie **Sie, jetzt**.
+3. Wählen Sie unter **Läuft ab**, wann der Schlüssel abläuft.
 4. **Modelle und Limits**, optional: Die Liste enthält die Modelle, die Sie und das Mitglied beide aufrufen dürfen. Ohne Auswahl bleibt der Schlüssel bei diesen Modellen, wie sie heute sind.
 
 Mit **Nur das Mitglied** gibt es noch keinen Schlüssel. Das Mitglied findet ihn unter **Schlüssel, die auf Sie warten**, auf der Seite **API-Schlüssel** des Projekts und unter **Konto** › **API-Schlüssel**, und wählt binnen 7 Tagen **Schlüssel abholen**. Kaeso erstellt dann den Schlüssel und zeigt sein Geheimnis einmal, nur dem Mitglied. Das Abholen schlägt fehl, wenn das Mitglied das Projekt verlassen hat oder deaktiviert wurde, oder wenn Sie das Recht nicht mehr haben.
@@ -69,8 +69,8 @@ Wählen Sie einen Schlüssel, um sein Sheet zu öffnen. Es zeigt, wem der Schlü
 Beim Rotieren ersetzt ein neuer Schlüssel mit demselben Namen, Inhaber, Zugriff, denselben Modellen und Limits den alten. Der alte Schlüssel funktioniert noch eine Schonfrist lang, die Sie wählen, damit Sie Ihre Apps ohne fehlgeschlagene Anfragen umstellen können. Rotieren Sie Schlüssel regelmäßig, oder sofort, wenn einer offengelegt sein könnte.
 
 1. Wählen Sie im Menü im Sheet des Schlüssels **Rotieren**.
-2. **Wann hört der alte Schlüssel auf zu funktionieren?** Wählen Sie **Sofort**, **Nach 1 Stunde**, **Nach 24 Stunden** oder **Nach 7 Tagen**.
-3. **Wann läuft der neue Schlüssel ab?** Die Optionen sind dieselben wie beim Erstellen eines Schlüssels.
+2. **Der alte Schlüssel endet**: Wählen Sie **Sofort**, **Nach 1 Stunde**, **Nach 24 Stunden** oder **Nach 7 Tagen**.
+3. **Der neue Schlüssel läuft ab**: Die Optionen sind dieselben wie beim Erstellen eines Schlüssels.
 
 **Schlüssel rotiert** zeigt dann den neuen Schlüssel einmal an, wie **Schlüssel erstellt**. Bis zum Ende der Schonfrist funktionieren beide Schlüssel, dann läuft der alte ab. Würde der alte Schlüssel früher ablaufen, behält er seinen eigenen Ablauf, und Kaeso schickt für ihn keine Ablauf-E-Mails.
 

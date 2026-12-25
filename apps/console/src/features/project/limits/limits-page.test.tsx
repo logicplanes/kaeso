@@ -471,7 +471,7 @@ describe("LimitsPage", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "Alert at" }), "25{Enter}");
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
 
-    expect(await notifications().findByText("Added the daily token budget of 5000 tokens")).toBeInTheDocument();
+    expect(await notifications().findByText("Added the daily token budget of 5,000 tokens")).toBeInTheDocument();
     expect(requests("POST", LIMITS).map((r) => r.body)).toEqual([
       { level: "member", service_account: "sa_deploy", kind: "token_budget", amount: "5000", period: "day", hard: false, alert_thresholds: [25, 50, 80, 100] },
     ]);
@@ -728,7 +728,7 @@ describe("LimitsPage", () => {
     await waitFor(() => expect(requests("PATCH", ONE_LIMIT)).toHaveLength(1));
     expect(within(dialog).getByRole("button", { name: "Remove limit" })).toBeDisabled();
     await user.click(within(dialog).getByRole("button", { name: "Remove limit" }));
-    expect(screen.queryByRole("alertdialog", { name: "Remove this limit?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog", { name: "Remove limit?" })).not.toBeInTheDocument();
     respond(null);
     expect(await notifications().findByText("Limit saved")).toBeInTheDocument();
     expect(requests("DELETE", ONE_LIMIT)).toHaveLength(0);
@@ -751,7 +751,7 @@ describe("LimitsPage", () => {
     expect(screen.getByRole("dialog", { name: "Edit limit" })).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Remove limit" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     expect((await notifications().findByText("limits.manage", { selector: "code" })).parentElement).toHaveTextContent(
       /^You need the right limits\.manage in this project; ask one of its admins for it\.$/,
@@ -767,10 +767,10 @@ describe("LimitsPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for the monthly spend budget of 50 USD" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     expect(await notifications().findByText("This limit was changed since you loaded it; reload it and try again.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Remove this limit?" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Remove limit?" })).not.toBeInTheDocument());
   });
 
   it("opens the removal fresh after a refused one, for the same limit or another", async () => {
@@ -782,7 +782,7 @@ describe("LimitsPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for the monthly spend budget of 50 USD" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
-    let confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
+    let confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     await waitFor(() => expect(within(confirm).getByRole("button", { name: "Remove limit" })).toHaveAttribute("aria-busy", "true"));
     respond();
@@ -793,7 +793,7 @@ describe("LimitsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Actions for the monthly spend budget of 50 USD" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
-    confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
+    confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
     expect(within(confirm).getByRole("button", { name: "Remove limit" })).not.toHaveAttribute("aria-busy");
     expect(within(confirm).getByRole("button", { name: "Cancel" })).toBeEnabled();
     await user.keyboard("{Escape}");
@@ -802,7 +802,7 @@ describe("LimitsPage", () => {
     on("DELETE", ONE_LIMIT, () => undefined);
     await user.click(screen.getByRole("button", { name: "Actions for the request rate of 60 requests per minute" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
-    confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
+    confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
     expect(within(confirm).getByText(/^The request rate of 60 requests per minute stops applying/)).toBeInTheDocument();
     expect(within(confirm).getByRole("button", { name: "Remove limit" })).not.toHaveAttribute("aria-busy");
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
@@ -818,7 +818,7 @@ describe("LimitsPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for the monthly spend budget of 50 USD" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
-    let confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
+    let confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
     expect(within(confirm).getByText("The monthly spend budget of 50 USD stops applying; the levels above it still do.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     expect(await notifications().findByText("Limit removed")).toBeInTheDocument();
@@ -827,7 +827,7 @@ describe("LimitsPage", () => {
     await user.click(screen.getByRole("gridcell", { name: /^Grace Hopper/ }));
     const dialog = await screen.findByRole("dialog", { name: "Edit limit" });
     await user.click(within(dialog).getByRole("button", { name: "Remove limit" }));
-    confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
+    confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     await waitFor(() => expect(requests("DELETE", ONE_LIMIT).map((r) => r.params.limit)).toEqual(["lim_month", "lim_rate"]));
   });
@@ -971,7 +971,7 @@ describe("LimitsPage", () => {
       used: "10",
       providers: ["deepseek", "google", "openai"],
       models: ["cm_sonnet"],
-      description: "monthly token budget of 1000 tokens",
+      description: "monthly token budget of 1,000 tokens",
     }),
     limit({ id: "lim_all", kind: "request_rate", period: "minute", amount: "60", used: "1", resets_at: null, alert_thresholds: [] }),
   ];
@@ -1146,10 +1146,10 @@ describe("windows and what a limit counts", () => {
       currency: null,
       window_start: "2026-10-14T06:00:00Z",
       resets_at: null,
-      description: "output token budget of 5000 tokens over 6 hours",
+      description: "output token budget of 5,000 tokens over 6 hours",
     }));
     on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) =>
-      limit({ ...(body as Partial<LimitView>), id: "lim_new", description: "output token budget of 5000 tokens over 6 hours" }),
+      limit({ ...(body as Partial<LimitView>), id: "lim_new", description: "output token budget of 5,000 tokens over 6 hours" }),
     );
     const { user } = await renderApp(projectPath("limits?add=true"));
     const dialog = await limitStep(user);
@@ -1348,7 +1348,7 @@ describe("windows and what a limit counts", () => {
           amount: "1000",
           currency: null,
           subject: { type: "key", id: "key_web" },
-          description: "monthly output token budget of 1000 tokens",
+          description: "monthly output token budget of 1,000 tokens",
         }),
         limit({
           id: "lim_in",
@@ -1358,12 +1358,12 @@ describe("windows and what a limit counts", () => {
           amount: "1000",
           currency: null,
           subject: { type: "key", id: "key_taken" },
-          description: "monthly input token budget of 1000 tokens",
+          description: "monthly input token budget of 1,000 tokens",
         }),
       ],
     });
     const { user } = await renderApp(projectPath("limits"));
-    await user.click(await screen.findByRole("button", { name: "Actions for the monthly output token budget of 1000 tokens" }));
+    await user.click(await screen.findByRole("button", { name: "Actions for the monthly output token budget of 1,000 tokens" }));
     await user.click(await screen.findByRole("menuitem", { name: "Copy to…" }));
     const dialog = await screen.findByRole("dialog", { name: /Copy limit/ });
     await user.click(within(dialog).getByRole("combobox", { name: "Key" }));
@@ -1383,7 +1383,7 @@ describe("windows and what a limit counts", () => {
           measure: "output",
           amount: "1000",
           currency: null,
-          description: "output token budget of 1000 tokens over 7 days",
+          description: "output token budget of 1,000 tokens over 7 days",
         }),
         limit({
           id: "lim_req",

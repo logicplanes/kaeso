@@ -57,7 +57,7 @@ test("a Grok account becomes a SpaceX key once its code is approved on another d
   await expect(page.getByRole("menuitem", { name: /Manage usage/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Replace" })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page.getByRole("alertdialog", { name: "Delete SpaceX · Owner's Grok?" }).getByRole("button", { name: "Delete key" }).click();
+  await page.getByRole("alertdialog", { name: "Delete provider key?" }).getByRole("button", { name: "Delete key" }).click();
   await expect(toastText(page, "SpaceX · Owner's Grok deleted")).toBeVisible();
   expect(await revokedSoFar()).toBe(before + 1);
 });

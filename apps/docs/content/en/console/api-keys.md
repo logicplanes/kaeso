@@ -11,9 +11,9 @@ Give each app and script its own API key, and limit what it may call and spend. 
 ## Create a key
 
 1. On a project's **API keys** page, choose **Create key**.
-2. **What is it for?** Give the key a name, such as `checkout-web`. Request logs and alerts show it. Under **For**, choose yourself or a service account of the project.
-3. **When does it expire?** Choose 1, 7, 30 or 90 days, **On a date**, or **Never**. A key with a date stops at the start of that day, UTC.
-4. **What can it call?** Check **Inference** for apps that call models, **Platform** for scripts that manage the project through the Platform API, or both. **Tools** adds the project's tools through its MCP portal. A key needs Inference or Platform.
+2. Give the key a **Name**, such as `checkout-web`. Request logs and alerts show it. Under **For**, choose yourself or a service account of the project.
+3. **It can call**: check **Models** for apps that call models, **Platform API** for scripts that manage the project, or both. **Tools** adds the project's tools through its MCP portal. A key needs Models or Platform API.
+4. **Expires**: choose 1, 7, 30 or 90 days, **On a date**, or **Never**. A key with a date stops at the start of that day, UTC.
 5. **Models and limits**, optional: choose the models the key may call and set [limits](limits-and-budgets.md) of its own. A model marked [Unavailable](models-and-aliases.md) is greyed out, because the provider doesn't serve it to the project's key. Without them, the key may call what its owner may, within its owner's and the project's limits.
 
 **Key created** then shows the key and a sample request that uses it. A key is `sk-kso-` followed by 48 letters and digits, and afterwards the console shows only its first and last characters.
@@ -21,7 +21,7 @@ Give each app and script its own API key, and limit what it may call and spend. 
 > [!IMPORTANT]
 > Copy the key before you close the dialog. Kaeso keeps only a hash of it and can't show it again. If you haven't copied it, the console asks before it closes.
 
-The default expiry is 90 days, or the longest choice allowed. When the organization or the project sets a maximum key lifetime, longer choices and **Never** are hidden. On a phone, **Create now** in the first step makes the key at once, with this expiry and **Inference** alone.
+The default expiry is 90 days, or the longest choice allowed. When the organization or the project sets a maximum key lifetime, longer choices and **Never** are hidden.
 
 Creating a key needs these rights:
 
@@ -39,8 +39,8 @@ Give each app and each environment its own key. Its usage, logs and limits are t
 A project admin can set up a key for another member, for example when onboarding them. The key is the member's own: it acts with their rights, counts against their limits and shows them as its owner. **Created** on the key names the person who set it up.
 
 1. On the project's **API keys** page, choose **Create key** and, under **For**, the member. In a member's sheet under **Members**, **Create key** starts with that member.
-2. Choose when the key expires.
-3. **Who sees the secret?** Keep **Only the member**, or choose **You, now**.
+2. **Who sees the secret**: keep **Only the member**, or choose **You, now**.
+3. Choose when the key **Expires**.
 4. **Models and limits**, optional: the list holds the models both you and the member may call. Without a choice, the key keeps to those models as they are today.
 
 With **Only the member**, no key exists yet. The member finds it under **Keys waiting for you**, on the project's **API keys** page and under **Account** › **API keys**, and chooses **Claim key** within 7 days. Kaeso then creates the key and shows its secret once, to them alone. Claiming fails when the member has left or been deactivated, or when you no longer hold the right.
@@ -69,8 +69,8 @@ Choose a key to open its sheet. It shows whom the key belongs to, its access, wh
 Rotating replaces a key with a new one that has the same name, owner, access, models and limits. The old key keeps working for a grace period you choose, so you can move your apps over without failed requests. Rotate keys on a schedule, or at once when one may have leaked.
 
 1. In the menu of the key's sheet, choose **Rotate**.
-2. **When does the old key stop working?** Choose **Immediately**, **After 1 hour**, **After 24 hours** or **After 7 days**.
-3. **When does the new key expire?** The choices are the same as when you create a key.
+2. **The old key stops**: choose **Immediately**, **After 1 hour**, **After 24 hours** or **After 7 days**.
+3. **The new key expires**: the choices are the same as when you create a key.
 
 **Key rotated** then shows the new key once, like **Key created**. Both keys work until the grace period ends, and then the old key expires. An old key that would expire sooner keeps its own expiry, and Kaeso sends no expiry emails for it.
 

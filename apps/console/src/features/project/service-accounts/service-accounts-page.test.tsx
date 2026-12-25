@@ -355,7 +355,7 @@ describe("ServiceAccountSheet", () => {
 
     const sheet = await screen.findByRole("dialog", { name: "ci-deploy" });
     await user.click(await within(sheet).findByRole("button", { name: "Archive service account" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive ci-deploy?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive service account?" });
     await user.click(within(confirm).getByRole("button", { name: "Archive service account" }));
     expect(await notifications().findByText("Service account archived")).toBeInTheDocument();
     expect(requests("POST", `${ACCOUNT}/archive`)).toHaveLength(1);
@@ -396,7 +396,7 @@ describe("ServiceAccountSheet", () => {
     await waitFor(() => expect(requests("POST", `${ACCOUNT}/keys`)).toHaveLength(1));
     expect(requests("POST", `${ACCOUNT}/keys`)[0]?.body).toEqual({ name: "deploy-key", access: "inference", expires_in_days: 90 });
     const reveal = await screen.findByRole("dialog", { name: "Key created" });
-    await user.click(within(reveal).getByRole("button", { name: "Finish" }));
+    await user.click(within(reveal).getByRole("button", { name: "Close" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Key created" })).not.toBeInTheDocument());
     expect(screen.getByRole("dialog", { name: "ci-deploy" })).toBeInTheDocument();

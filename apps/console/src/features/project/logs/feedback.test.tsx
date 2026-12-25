@@ -61,7 +61,7 @@ describe("request feedback", () => {
     const feedbackSection = section(await sheet());
     expect(feedbackSection).toHaveTextContent("No scores yet");
     await user.click(within(feedbackSection).getByRole("button", { name: "Score request" }));
-    const dialog = await screen.findByRole("dialog", { name: "Score this request" });
+    const dialog = await screen.findByRole("dialog", { name: "Score request" });
     expect(within(dialog).getByRole("radio", { name: "Yes" })).toBeChecked();
     await user.click(within(dialog).getByRole("radio", { name: "Number" }));
     const save = within(dialog).getByRole("button", { name: "Save score" });
@@ -78,10 +78,10 @@ describe("request feedback", () => {
     await waitFor(() => expect(requests("POST", FEEDBACK)).toHaveLength(1));
     expect(requests("POST", FEEDBACK)[0]?.body).toEqual({ score: 0.4, name: "accuracy", comment: "Half right" });
     expect(await screen.findByText("Score saved")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Score this request" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Score request" })).not.toBeInTheDocument());
 
     await user.click(within(feedbackSection).getByRole("button", { name: "Score request" }));
-    const again = await screen.findByRole("dialog", { name: "Score this request" });
+    const again = await screen.findByRole("dialog", { name: "Score request" });
     await user.click(within(again).getByRole("radio", { name: "No" }));
     await user.clear(within(again).getByLabelText("Name"));
     expect(within(again).getByRole("button", { name: "Save score" })).toHaveAccessibleDescription(

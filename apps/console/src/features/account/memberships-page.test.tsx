@@ -78,7 +78,7 @@ describe("memberships", () => {
     await screen.findByRole("heading", { name: "Contoso" });
     const buttons = screen.getAllByRole("button", { name: "Leave organization" });
     await user.click(buttons[1] as HTMLElement);
-    const confirm = await screen.findByRole("alertdialog", { name: "Leave Contoso?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Leave organization?" });
     await user.click(within(confirm).getByRole("button", { name: "Leave organization" }));
     expect(await notifications().findByText("You left Contoso")).toBeInTheDocument();
     expect(requests("DELETE", "me/memberships/:org").map((r) => r.params.org)).toEqual([CONTOSO]);
@@ -91,7 +91,7 @@ describe("memberships", () => {
     const { user } = await renderApp(PATH);
     await screen.findByRole("heading", { name: "Contoso" });
     await user.click(screen.getAllByRole("button", { name: "Leave organization" })[0] as HTMLElement);
-    const confirm = await screen.findByRole("alertdialog", { name: "Leave Northwind Labs?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Leave organization?" });
     await user.click(within(confirm).getByRole("button", { name: "Leave organization" }));
     expect((await notifications().findAllByText("Transfer ownership of Northwind Labs first.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -115,7 +115,7 @@ describe("memberships", () => {
     const { user } = await renderApp(PATH);
     await screen.findByRole("heading", { name: "Contoso" });
     await user.click(screen.getAllByRole("button", { name: "Leave organization" })[0] as HTMLElement);
-    const confirm = await screen.findByRole("alertdialog", { name: "Leave Northwind Labs?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Leave organization?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(requests("DELETE", "me/memberships/:org")).toHaveLength(0);

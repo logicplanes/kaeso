@@ -285,7 +285,7 @@ describe("MemberSheet", () => {
 
     const sheet = await screen.findByRole("dialog", { name: "Grace Hopper" });
     await user.click(await within(sheet).findByRole("button", { name: "Remove from project" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove Grace Hopper from the project?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove from project?" });
     expect(within(confirm).getByText("Their keys in this project are archived and stop authenticating; they stay in the organization.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Remove from project" }));
     expect(await notifications().findByText("Grace Hopper removed from the project")).toBeInTheDocument();

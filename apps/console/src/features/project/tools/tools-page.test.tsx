@@ -411,7 +411,7 @@ describe("Project › Tools › Servers", () => {
     const { user } = await renderApp(projectPath("tools?tab=servers"));
     await user.click(await screen.findByRole("button", { name: "Actions for X" }));
     await user.click(await screen.findByRole("menuitem", { name: "Stop using" }));
-    const alert = await screen.findByRole("alertdialog", { name: "Stop using X?" });
+    const alert = await screen.findByRole("alertdialog", { name: "Stop using server?" });
     await user.click(within(alert).getByRole("button", { name: "Stop using" }));
     expect(await notifications().findByText("X isn't used anymore")).toBeInTheDocument();
     expect(requests("PUT", PROJECT_SERVERS)[0]?.body).toEqual({ servers: ["mcp_docs"] });
@@ -470,7 +470,7 @@ describe("Project › Tools › Connect", () => {
       await user.click(screen.getByRole("button", { name: `Add to ${client}` }));
       const dialog = await screen.findByRole("dialog", { name: `Add this portal to ${client}` });
       expect(within(dialog).getByText(text)).toBeInTheDocument();
-      await user.click(within(dialog).getByRole("button", { name: "Finish" }));
+      await user.click(within(dialog).getByRole("button", { name: "Close" }));
       await waitFor(() => expect(screen.queryByRole("dialog", { name: `Add this portal to ${client}` })).not.toBeInTheDocument());
     }
     await user.click(screen.getByRole("button", { name: "Add to Grok Build" }));
@@ -481,14 +481,14 @@ describe("Project › Tools › Connect", () => {
     );
     expect(`${grokBuild.protocol}//${grokBuild.host}${grokBuild.pathname}`).toBe("cursor://anysphere.cursor-deeplink/mcp/install");
     expect(JSON.parse(atob(grokBuild.searchParams.get("config") ?? ""))).toEqual({ url: `${window.location.origin}/mcp/proj_checkout` });
-    await user.click(screen.getByRole("button", { name: "Finish" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add this portal to Grok Build" })).not.toBeInTheDocument());
     expect(screen.getByRole("link", { name: "Create an API key" })).toHaveAttribute("href", expect.stringContaining("/keys?create=true"));
     const clients = screen.getByRole("grid", { name: "Connected clients" });
     expect(within(clients).getByRole("row", { name: /^Claude/ })).toHaveTextContent("receives sign-ins at claude.ai");
     expect(within(clients).getByRole("row", { name: /^Cursor/ })).toHaveTextContent("127.0.0.1:5173");
     await user.click(within(within(clients).getByRole("row", { name: /^Claude/ })).getByRole("button", { name: "Disconnect" }));
-    const alert = await screen.findByRole("alertdialog", { name: "Disconnect Claude?" });
+    const alert = await screen.findByRole("alertdialog", { name: "Disconnect client?" });
     await user.click(within(alert).getByRole("button", { name: "Disconnect" }));
     expect(await notifications().findByText("Claude disconnected")).toBeInTheDocument();
     expect(requests("DELETE", `${PORTAL_GRANTS}/:grant`)[0]?.params.grant).toBe("pgr_claude");

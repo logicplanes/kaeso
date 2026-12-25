@@ -6,7 +6,6 @@ import { hoverReason, notifications } from "~/test/fixtures/org";
 import { access, apiKey, catalogueModel, keyProvision, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { createdKey, model } from "~/test/fixtures/shell";
 import { apiError, on, requests } from "~/test/network";
-import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { cachedText } from "~/test/cache";
 
@@ -23,9 +22,11 @@ async function openDialog(path = "keys?create=true") {
   return { ...view, dialog };
 }
 
-async function next(user: UserEvent, dialog: HTMLElement, title: string) {
-  await user.click(within(dialog).getByRole("button", { name: "Continue" }));
-  expect(await within(dialog).findByRole("heading", { name: title })).toBeVisible();
+/** Opens the closed part of the form with what is rarely set. */
+async function narrow(user: UserEvent, dialog: HTMLElement) {
+  const part = within(dialog).getByRole("button", { name: /^Models and limits/ });
+  if (part.getAttribute("aria-expanded") !== "true") await user.click(part);
+  expect(await within(dialog).findByRole("button", { name: "Add limit" })).toBeVisible();
 }
 
 describe("CreateKeyDialog", () => {
@@ -35,17 +36,12 @@ describe("CreateKeyDialog", () => {
     on("POST", KEYS, createdKey());
     const { user, dialog } = await openDialog();
 
-    expect(within(dialog).getByRole("heading", { name: "What is it for?" })).toBeInTheDocument();
     const name = within(dialog).getByRole("textbox", { name: "Name" });
     expect(name).toHaveAttribute("placeholder", "checkout-web");
     await user.type(name, "{Enter}");
-    expect(within(dialog).getByRole("heading", { name: "What is it for?" })).toBeVisible();
-    await user.type(name, "  checkout-web {Enter}");
-    expect(await within(dialog).findByRole("heading", { name: "When does it expire?" })).toBeVisible();
+    expect(requests("POST", KEYS)).toEqual([]);
+    await user.type(name, "  checkout-web ");
     expect(within(dialog).getByRole("combobox", { name: "Expires" })).toHaveTextContent("In 90 days");
-    expect(within(dialog).getByText("Choose the shortest time the key is needed.")).toBeInTheDocument();
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     const reveal = await screen.findByRole("dialog", { name: "Key created" });
@@ -53,63 +49,13 @@ describe("CreateKeyDialog", () => {
     expect(within(reveal).queryByRole("heading", { name: "Models and limits" })).not.toBeInTheDocument();
     expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "checkout-web", access: "inference", expires_in_days: 90 }]);
     expect(within(reveal).getByText("Copy the key now: it's shown once, and Kaeso keeps only a hash of it.")).toBeInTheDocument();
-    await user.click(within(reveal).getByRole("button", { name: "Finish" }));
+    await user.click(within(reveal).getByRole("button", { name: "Close" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Did you copy the key?" });
     await user.click(within(confirm).getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Did you copy the key?" })).not.toBeInTheDocument());
-    await user.click(within(screen.getByRole("dialog", { name: "Key created" })).getByRole("button", { name: "Finish" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Key created" })).getByRole("button", { name: "Close" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Key created" })).not.toBeInTheDocument());
-  });
-
-  it("on a phone, creates the key from the first step with the usual answers, and says what they are", async () => {
-    asPhone();
-    signedIn();
-    projectData();
-    on("POST", KEYS, createdKey());
-    const { user, dialog } = await openDialog();
-    expect(within(dialog).queryByRole("button", { name: "Create now" })).not.toBeInTheDocument();
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
-    expect(within(dialog).getByText("If you create it now, it expires in 90 days and calls the model API.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Create now" }));
-    expect(await screen.findByRole("dialog", { name: "Key created" })).toBeInTheDocument();
-    expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "checkout-web", access: "inference", expires_in_days: 90 }]);
-  });
-
-  it("on a phone, makes a key from the first step only while it is the usual one", async () => {
-    asPhone();
-    signedIn();
-    projectData();
-    const { user, dialog } = await openDialog();
-    const back = () => user.click(within(dialog).getByRole("button", { name: "Back" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "claude-ai");
-    expect(await within(dialog).findByRole("button", { name: "Create now" })).toBeInTheDocument();
-    await next(user, dialog, "When does it expire?");
-    await next(user, dialog, "What can it call?");
-    await user.click(within(dialog).getByRole("checkbox", { name: /Tools/ }));
-    await back();
-    await back();
-    expect(await within(dialog).findByRole("heading", { name: "What is it for?" })).toBeVisible();
-    expect(within(dialog).queryByRole("button", { name: "Create now" })).not.toBeInTheDocument();
-    expect(within(dialog).queryByText(/^If you create it now/)).not.toBeInTheDocument();
-  });
-
-  it("on a phone, says the shorter of the project's and the organization's key lifetime, and nothing before both are known", async () => {
-    asPhone();
-    signedIn({ projects: [project({ max_key_lifetime_days: 90 })] });
-    let answer: (view: unknown) => void = () => undefined;
-    on("GET", "orgs/:org", () => new Promise((resolve) => (answer = resolve)));
-    projectData();
-    on("POST", KEYS, createdKey());
-    const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short");
-    expect(within(dialog).queryByRole("button", { name: "Create now" })).not.toBeInTheDocument();
-    expect(within(dialog).queryByText(/^If you create it now/)).not.toBeInTheDocument();
-    answer(org({ max_key_lifetime_days: 7 }));
-    expect(await within(dialog).findByText("If you create it now, it expires in 7 days and calls the model API.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Create now" }));
-    await screen.findByRole("dialog", { name: "Key created" });
-    expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "short", access: "inference", expires_in_days: 7 }]);
   });
 
   it("lets a key call the project's tools too", async () => {
@@ -117,10 +63,8 @@ describe("CreateKeyDialog", () => {
     projectData();
     on("POST", KEYS, createdKey());
     const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "claude-ai{Enter}");
-    await next(user, dialog, "What can it call?");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "claude-ai");
     await user.click(within(dialog).getByRole("checkbox", { name: /Tools/ }));
-    await next(user, dialog, "Models and limits");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     await screen.findByRole("dialog", { name: "Key created" });
     expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "claude-ai", access: "inference", tools: true, expires_in_days: 90 }]);
@@ -130,12 +74,11 @@ describe("CreateKeyDialog", () => {
     signedIn({ projectRights: without("tools.view", "tools.manage", "tools.use") });
     projectData();
     const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "batch{Enter}");
-    await next(user, dialog, "What can it call?");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "batch");
     expect(within(dialog).queryByRole("checkbox", { name: /Tools/ })).not.toBeInTheDocument();
   });
 
-  it("opens on the first step with an empty name after a key was shown, without the old key", async () => {
+  it("opens empty after a key was shown, without the old key", async () => {
     signedIn();
     projectData({ keys: [apiKey()] });
     on("POST", KEYS, createdKey());
@@ -145,17 +88,13 @@ describe("CreateKeyDialog", () => {
     for (const name of ["checkout-web", "nightly-batch"]) {
       await user.click(screen.getByRole("button", { name: "Create key" }));
       const dialog = await screen.findByRole("dialog", { name: /Create key/ });
-      expect(within(dialog).getByText("Step 1 of 4")).toBeInTheDocument();
-      expect(within(dialog).getByRole("heading", { name: "What is it for?" })).toBeVisible();
       expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("");
       expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
-      await user.type(within(dialog).getByRole("textbox", { name: "Name" }), `${name}{Enter}`);
-      await next(user, dialog, "What can it call?");
-      await next(user, dialog, "Models and limits");
+      await user.type(within(dialog).getByRole("textbox", { name: "Name" }), `${name}`);
       await user.click(within(dialog).getByRole("button", { name: "Create key" }));
       const reveal = await screen.findByRole("dialog", { name: "Key created" });
       expect(within(reveal).getByRole("textbox", { name: /^Key for/ })).toHaveTextContent(SECRET);
-      await user.click(within(reveal).getByRole("button", { name: "Finish" }));
+      await user.click(within(reveal).getByRole("button", { name: "Close" }));
       await user.click(
         within(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).getByRole("button", { name: "Close without copying" }),
       );
@@ -165,7 +104,7 @@ describe("CreateKeyDialog", () => {
     expect(requests("POST", KEYS).map((r) => (r.body as { name: string }).name)).toEqual(["checkout-web", "nightly-batch"]);
   });
 
-  it("opens on the first step again after cancelling half-way", async () => {
+  it("opens empty again after cancelling half-way", async () => {
     signedIn();
     projectData({ keys: [apiKey()] });
     const { user } = await renderApp(projectPath("keys"));
@@ -173,21 +112,18 @@ describe("CreateKeyDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Create key" }));
     const dialog = await screen.findByRole("dialog", { name: /Create key/ });
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web{Enter}");
-    await next(user, dialog, "What can it call?");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Platform" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Platform API" }));
     await user.keyboard("{Escape}");
     await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name: "Close without saving" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Create key/ })).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Create key" }));
     const again = await screen.findByRole("dialog", { name: /Create key/ });
-    expect(within(again).getByRole("heading", { name: "What is it for?" })).toBeVisible();
     expect(within(again).getByRole("textbox", { name: "Name" })).toHaveValue("");
-    await user.type(within(again).getByRole("textbox", { name: "Name" }), "web{Enter}");
-    await next(user, again, "What can it call?");
-    expect(within(again).getByRole("checkbox", { name: "Inference" })).toBeChecked();
-    expect(within(again).getByRole("checkbox", { name: "Platform" })).not.toBeChecked();
+    await user.type(within(again).getByRole("textbox", { name: "Name" }), "web");
+    expect(within(again).getByRole("checkbox", { name: "Models" })).toBeChecked();
+    expect(within(again).getByRole("checkbox", { name: "Platform API" })).not.toBeChecked();
   });
 
   it("closes without asking once the key is copied", async () => {
@@ -196,14 +132,12 @@ describe("CreateKeyDialog", () => {
     on("POST", KEYS, createdKey());
     const { user, dialog } = await openDialog();
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web{Enter}");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     const reveal = await screen.findByRole("dialog", { name: "Key created" });
     expect(cachedText()).toContain(SECRET);
     await user.click(within(reveal).getAllByRole("button", { name: /Copy/ })[0] as HTMLElement);
-    await user.click(within(reveal).getByRole("button", { name: "Finish" }));
+    await user.click(within(reveal).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Key created" })).not.toBeInTheDocument());
     expect(screen.queryByRole("alertdialog", { name: "Did you copy the key?" })).not.toBeInTheDocument();
     await waitFor(() => expect(cachedText()).not.toContain(SECRET));
@@ -215,9 +149,7 @@ describe("CreateKeyDialog", () => {
     on("POST", KEYS, createdKey());
     const { user, dialog } = await openDialog();
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web{Enter}");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     await screen.findByRole("dialog", { name: "Key created" });
     await user.keyboard("{Escape}");
@@ -230,12 +162,9 @@ describe("CreateKeyDialog", () => {
     let respond: (key: unknown) => void = () => undefined;
     on("POST", KEYS, () => new Promise((resolve) => (respond = resolve)));
     const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web{Enter}");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     await waitFor(() => expect(requests("POST", KEYS)).toHaveLength(1));
-    expect(within(dialog).getByRole("button", { name: "Back" })).toBeDisabled();
     expect(within(dialog).getByRole("button", { name: "Close" })).toBeDisabled();
     await user.keyboard("{Escape}");
     expect(screen.getByRole("dialog", { name: /Create key/ })).toBe(dialog);
@@ -260,11 +189,11 @@ describe("CreateKeyDialog", () => {
     on("POST", KEYS, createdKey());
     const { user, dialog } = await openDialog();
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short{Enter}");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short");
     await user.click(await within(dialog).findByRole("combobox", { name: "Expires" }));
     await user.click(await screen.findByRole("option", { name: "On a date" }));
-    expect(within(dialog).getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Pick the day it expires");
+    expect(within(dialog).getByRole("button", { name: "Create key" })).toHaveAttribute("aria-disabled", "true");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Create key" }), "Pick the day it expires");
     await user.click(within(dialog).getByRole("button", { name: /Expiry date/ }));
     const calendar = await screen.findByRole("dialog", { name: /date/i });
     const enabled = () =>
@@ -278,9 +207,7 @@ describe("CreateKeyDialog", () => {
         .some((b) => b.hasAttribute("disabled")),
     ).toBe(true);
     await user.click(enabled()[0] as HTMLElement);
-    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Continue" })).not.toHaveAttribute("aria-disabled", "true"));
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Create key" })).not.toHaveAttribute("aria-disabled", "true"));
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     await screen.findByRole("dialog", { name: "Key created" });
@@ -310,12 +237,10 @@ describe("CreateKeyDialog", () => {
     expect(screen.getByRole("option", { name: "Me (Ada Okafor)" })).toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: "Service account ci-deploy" }));
     expect(within(dialog).getByText("A service account's key acts with the service account's rights.")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await user.click(await within(dialog).findByRole("combobox", { name: "Expires" }));
     await user.click(await screen.findByRole("option", { name: "Never" }));
-    await next(user, dialog, "What can it call?");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Platform" }));
-    await next(user, dialog, "Models and limits");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Platform API" }));
+    await narrow(user, dialog);
 
     await user.click(within(dialog).getByRole("button", { name: "Models" }));
     expect(screen.queryByRole("option", { name: /GPT-5 mini/ })).not.toBeInTheDocument();
@@ -362,11 +287,9 @@ describe("CreateKeyDialog", () => {
     expect(screen.queryByRole("option", { name: "Member Ada Okafor" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
     expect(within(dialog).getByText("A member's key acts as that member and calls models only.")).toBeInTheDocument();
-    await next(user, dialog, "When does it expire?");
-    await next(user, dialog, "Who sees the secret?");
     expect(within(dialog).getByRole("radio", { name: /Only the member/ })).toBeChecked();
     expect(within(dialog).queryByRole("checkbox", { name: /Platform|Tools/ })).not.toBeInTheDocument();
-    await next(user, dialog, "Models and limits");
+    await narrow(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Models" }));
     expect(await screen.findByRole("option", { name: /Sonnet 4.5/ })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /GPT-5 mini/ })).not.toBeInTheDocument();
@@ -395,13 +318,10 @@ describe("CreateKeyDialog", () => {
     await waitFor(() => expect(owner).not.toBeDisabled());
     await user.click(owner);
     await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
-    await next(user, dialog, "When does it expire?");
-    await next(user, dialog, "Who sees the secret?");
     await user.click(within(dialog).getByRole("radio", { name: /You, now/ }));
     await user.click(within(dialog).getByRole("radio", { name: /Only the member/ }));
     expect(within(dialog).getByRole("radio", { name: /You, now/ })).not.toBeChecked();
     await user.click(within(dialog).getByRole("radio", { name: /You, now/ }));
-    await next(user, dialog, "Models and limits");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     const reveal = await screen.findByRole("dialog", { name: "Key created" });
@@ -425,8 +345,6 @@ describe("CreateKeyDialog", () => {
     await waitFor(() => expect(owner).not.toBeDisabled());
     await user.click(owner);
     await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
-    await next(user, dialog, "When does it expire?");
-    await next(user, dialog, "Who sees the secret?");
     expect(within(dialog).getByRole("radio", { name: /Only the member/ })).toBeChecked();
     expect(within(dialog).queryByRole("radio", { name: /You, now/ })).not.toBeInTheDocument();
   });
@@ -442,12 +360,8 @@ describe("CreateKeyDialog", () => {
     await waitFor(() => expect(owner).not.toBeDisabled());
     await user.click(owner);
     await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
-    await next(user, dialog, "When does it expire?");
-    await next(user, dialog, "Who sees the secret?");
-    await next(user, dialog, "Models and limits");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
-    expect(await within(dialog).findByRole("heading", { name: "What is it for?" })).toBeVisible();
     const name = within(dialog).getByRole("textbox", { name: "Name" });
     await waitFor(() => expect(name).toHaveAccessibleDescription("A key with this name exists."));
     await user.click(within(dialog).getByRole("combobox", { name: "For" }));
@@ -476,12 +390,10 @@ describe("CreateKeyDialog", () => {
     const owner = within(dialog).getByRole("combobox", { name: "For" });
     await waitFor(() => expect(owner).not.toBeDisabled());
     expect(owner).toHaveTextContent("Choose who the key is for");
-    expect(within(dialog).getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).getByRole("button", { name: "Create key" })).toHaveAttribute("aria-disabled", "true");
     await user.click(owner);
     expect(screen.queryByRole("option", { name: /^Me / })).not.toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
-    await next(user, dialog, "When does it expire?");
-    await next(user, dialog, "Who sees the secret?");
   });
 
   it("offers every model to an organization owner who isn't a member of the project, without asking for member models they don't have", async () => {
@@ -497,9 +409,7 @@ describe("CreateKeyDialog", () => {
     const { user, dialog } = await openDialog();
 
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "nightly-eval");
-    await next(user, dialog, "When does it expire?");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await narrow(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Models" }));
     expect(await screen.findByRole("option", { name: /Sonnet 4.5/ })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /GPT-5 mini/ })).toBeInTheDocument();
@@ -516,9 +426,7 @@ describe("CreateKeyDialog", () => {
 
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "deploy");
     await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "For" })).not.toBeDisabled());
-    await next(user, dialog, "When does it expire?");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await narrow(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Models" }));
     await user.click(await screen.findByRole("option", { name: /Sonnet 4.5/ }));
     await user.click(await screen.findByRole("option", { name: /GPT-5 mini/ }));
@@ -529,12 +437,9 @@ describe("CreateKeyDialog", () => {
     await user.keyboard("{Escape}");
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "5");
 
-    for (let i = 0; i < 3; i++) await user.click(within(dialog).getByRole("button", { name: "Back" }));
     await user.click(within(dialog).getByRole("combobox", { name: "For" }));
     await user.click(await screen.findByRole("option", { name: "Service account ci-deploy" }));
-    await next(user, dialog, "When does it expire?");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await narrow(user, dialog);
 
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Models" })).not.toHaveTextContent("GPT-5 mini"));
     expect(within(dialog).getByRole("button", { name: "Models" })).toHaveTextContent("Sonnet 4.5");
@@ -559,9 +464,8 @@ describe("CreateKeyDialog", () => {
     on("POST", KEYS, createdKey());
     const { user, dialog } = await openDialog();
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web{Enter}");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
+    await narrow(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
     expect(within(dialog).getByRole("spinbutton", { name: "Amount" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Remove this limit" }));
@@ -577,9 +481,8 @@ describe("CreateKeyDialog", () => {
     on("POST", KEYS, createdKey());
     const { user, dialog } = await openDialog();
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web{Enter}");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
+    await narrow(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
     await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
     const [first, second] = within(dialog).getAllByRole("spinbutton", { name: "Amount" }) as [HTMLElement, HTMLElement];
@@ -597,7 +500,7 @@ describe("CreateKeyDialog", () => {
     projectData();
     const { user, dialog } = await openDialog();
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short{Enter}");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short");
     const expires = await within(dialog).findByRole("combobox", { name: "Expires" });
     await waitFor(() => expect(expires).toHaveTextContent("In 7 days"));
     expect(within(dialog).getByText("This project allows keys for up to 10 days.")).toBeInTheDocument();
@@ -611,12 +514,12 @@ describe("CreateKeyDialog", () => {
     projectData();
     const { user, dialog } = await openDialog();
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short{Enter}");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short");
     const expires = await within(dialog).findByRole("combobox", { name: "Expires" });
     await waitFor(() => expect(expires).toHaveTextContent("On a date"));
     expect(within(dialog).getByText("Expiry date")).toBeInTheDocument();
     expect(within(dialog).getByText("The key stops working at the start of this day (UTC).")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).getByRole("button", { name: "Create key" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("needs at least one API checked before it goes on, and sends platform alone when that is all", async () => {
@@ -624,12 +527,10 @@ describe("CreateKeyDialog", () => {
     projectData({});
     on("POST", KEYS, createdKey());
     const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "ops{Enter}");
-    await next(user, dialog, "What can it call?");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Inference" }));
-    await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Choose at least one API");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Platform" }));
-    await next(user, dialog, "Models and limits");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "ops");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Models" }));
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Create key" }), "Choose at least one API");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Platform API" }));
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     await waitFor(() => expect(requests("POST", KEYS).at(-1)?.body).toMatchObject({ name: "ops", access: "platform" }));
   });
@@ -643,9 +544,7 @@ describe("CreateKeyDialog", () => {
     projectData();
     on("POST", KEYS, { ...createdKey(), access });
     const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "ops{Enter}");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "ops");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
 
     const reveal = await screen.findByRole("dialog", { name: "Key created" });
@@ -660,9 +559,7 @@ describe("CreateKeyDialog", () => {
 
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "web");
     expect(within(dialog).queryByRole("combobox", { name: "For" })).not.toBeInTheDocument();
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "{Enter}");
-    await next(user, dialog, "What can it call?");
-    expect(within(dialog).getByRole("checkbox", { name: "Platform" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).getByRole("checkbox", { name: "Platform API" })).toHaveAttribute("aria-disabled", "true");
     expect(within(dialog).getByText("You need Give keys platform access; ask Lin Wei for it.")).toBeInTheDocument();
   });
 
@@ -672,14 +569,11 @@ describe("CreateKeyDialog", () => {
     on("POST", KEYS, apiError(422, "invalid_request", "A key with this name exists.", { param: "name" }));
     const { user, dialog } = await openDialog();
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web{Enter}");
-    await next(user, dialog, "What can it call?");
-    await next(user, dialog, "Models and limits");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     expect((await notifications().findAllByText("A key with this name exists.")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("dialog", { name: "Key created" })).not.toBeInTheDocument();
 
-    expect(await within(dialog).findByRole("heading", { name: "What is it for?" })).toBeVisible();
     const name = within(dialog).getByRole("textbox", { name: "Name" });
     await waitFor(() => expect(name).toHaveFocus());
     expect(name).toHaveAccessibleDescription("A key with this name exists.");

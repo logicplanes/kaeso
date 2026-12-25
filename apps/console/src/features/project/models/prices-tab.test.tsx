@@ -95,7 +95,7 @@ describe("PricesTab", () => {
     const { user } = await renderApp(projectPath("models?tab=prices"));
 
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-haiku-4-5" }));
     await user.type(within(dialog).getByRole("spinbutton", { name: /Input price/ }), "0.80");
@@ -104,7 +104,7 @@ describe("PricesTab", () => {
     expect(await within(dialog).findByText("A note is up to 200 characters on one line.")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Save price" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Set the project's price" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Set price" })).not.toBeInTheDocument());
     expect(sent).toEqual({
       provider: "anthropic",
       model_id: "claude-haiku-4-5",
@@ -117,7 +117,7 @@ describe("PricesTab", () => {
     setUp({ list: [] });
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     expect(within(dialog).queryByRole("spinbutton", { name: /Input price/ })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Save price" })).toHaveAttribute("aria-disabled", "true");
   });
@@ -126,7 +126,7 @@ describe("PricesTab", () => {
     setUp({ list: [] });
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-haiku-4-5" }));
     expect(within(dialog).getByRole("combobox", { name: "Currency" })).toHaveTextContent("USD");
@@ -137,7 +137,7 @@ describe("PricesTab", () => {
     on("GET", "me/exchange-rates", exchangeRates({}, true));
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-haiku-4-5" }));
     expect(within(dialog).getByRole("spinbutton", { name: /Input price/ })).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe("PricesTab", () => {
     await user.click(await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ }));
     const sheet = await screen.findByRole("dialog", { name: "claude-sonnet-4-5" });
     await user.click(await within(sheet).findByRole("button", { name: "Remove price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Remove the project's price?" });
+    const dialog = await screen.findByRole("dialog", { name: "Remove price?" });
     await user.click(within(dialog).getByRole("combobox", { name: "Starts" }));
     await user.click(await screen.findByRole("option", { name: "At the start of a day" }));
     expect(within(dialog).getByRole("button", { name: "Remove price" })).toHaveAttribute("aria-disabled", "true");
@@ -196,10 +196,10 @@ describe("PricesTab", () => {
     signedIn({ memberships: [myMembership({ org_currency: "EUR" })] });
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-sonnet-4-5" }));
-    expect(await screen.findByRole("dialog", { name: "Change the project's price" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Change price" })).toBeInTheDocument();
     expect(within(dialog).getByRole("spinbutton", { name: /Input price/ })).toHaveValue("2.40");
     expect(within(dialog).getByRole("combobox", { name: "Currency" })).toHaveTextContent("USD");
     // KPMR's price, not the project's, beside a price left empty.
@@ -207,7 +207,7 @@ describe("PricesTab", () => {
 
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-haiku-4-5" }));
-    expect(await screen.findByRole("dialog", { name: "Set the project's price" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Set price" })).toBeInTheDocument();
     expect(within(dialog).getByRole("spinbutton", { name: /Input price/ })).toHaveValue("");
   });
 
@@ -219,7 +219,7 @@ describe("PricesTab", () => {
     await waitFor(() => expect(held).toHaveLength(1));
     expect(screen.queryByRole("dialog", { name: /project's price/ })).not.toBeInTheDocument();
     held.splice(0).forEach((r) => r({ data: [priced()], has_more: false, next_cursor: null }));
-    const dialog = await screen.findByRole("dialog", { name: "Change the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Change price" });
     expect(within(dialog).getByRole("spinbutton", { name: /Input price/ })).toHaveValue("2.40");
   });
 
@@ -279,10 +279,10 @@ describe("PricesTab", () => {
     const sheet = await screen.findByRole("dialog", { name: "claude-sonnet-4-5" });
     expect(within(sheet).getByText("KPMR's price changed since this price was set; the project's price holds.")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Change price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Change the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Change price" });
     expect(within(dialog).getByRole("spinbutton", { name: /Input price/ })).toHaveValue("2.40");
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Change the project's price" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Change price" })).not.toBeInTheDocument());
     await user.click(within(await screen.findByRole("dialog", { name: "claude-sonnet-4-5" })).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "claude-sonnet-4-5" })).not.toBeInTheDocument());
   });
@@ -312,7 +312,7 @@ describe("PricesTab", () => {
     on("POST", PRICES, version({ model_id: null, prices: null, percent: "90" }));
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     expect(within(dialog).getByText(/For the prices of the provider's models that have no percentage/)).toBeInTheDocument();
     await user.type(within(dialog).getByRole("spinbutton", { name: "Percentage of KPMR's price" }), "90{Enter}");
     await waitFor(() => expect(requests("POST", PRICES).map((r) => r.body)).toEqual([{ provider: "anthropic", percent: "90" }]));
@@ -323,7 +323,7 @@ describe("PricesTab", () => {
     on("POST", PRICES, version({ starts_at: "2099-01-01T00:00:00Z" }));
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-haiku-4-5" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Currency" }));
@@ -356,7 +356,7 @@ describe("PricesTab", () => {
     on("POST", PRICES, apiError(409, "conflict", "Another price starts at the same time."));
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     await user.click(within(dialog).getByRole("combobox", { name: "Provider" }));
     await user.click(await screen.findByRole("option", { name: "OpenAI" }));
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
@@ -375,11 +375,11 @@ describe("PricesTab", () => {
     await user.click(await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ }));
     const sheet = await screen.findByRole("dialog", { name: "claude-sonnet-4-5" });
     await user.click(await within(sheet).findByRole("button", { name: "Remove price" }));
-    let dialog = await screen.findByRole("dialog", { name: "Remove the project's price?" });
+    let dialog = await screen.findByRole("dialog", { name: "Remove price?" });
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Remove the project's price?" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Remove price?" })).not.toBeInTheDocument());
     await user.click(await within(sheet).findByRole("button", { name: "Remove price" }));
-    dialog = await screen.findByRole("dialog", { name: "Remove the project's price?" });
+    dialog = await screen.findByRole("dialog", { name: "Remove price?" });
     await user.click(within(dialog).getByRole("combobox", { name: "Starts" }));
     await user.click(await screen.findByRole("option", { name: "At the start of a day" }));
     await user.keyboard("{Meta>}{Enter}{/Meta}");
@@ -433,7 +433,7 @@ describe("PricesTab", () => {
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ });
     await user.click(screen.getByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await user.click(screen.getByRole("button", { name: "More actions" }));
@@ -512,7 +512,7 @@ describe("PricesTab, more", () => {
       ],
     });
     await renderApp(projectPath("models?tab=prices&set=anthropic/"));
-    const dialog = await screen.findByRole("dialog", { name: "Change the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Change price" });
     expect(within(dialog).getByRole("combobox", { name: "Model" })).toHaveTextContent("Every model");
     expect(within(dialog).getByRole("spinbutton", { name: "Percentage of KPMR's price" })).toHaveValue("90");
   });
@@ -530,7 +530,7 @@ describe("PricesTab, more", () => {
       ],
     });
     await renderApp(projectPath("models?tab=prices&set=anthropic"));
-    const dialog = await screen.findByRole("dialog", { name: "Change the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Change price" });
     expect(within(dialog).getByRole("combobox", { name: "Model" })).toHaveTextContent("Every model");
     expect(within(dialog).getByRole("spinbutton", { name: "Percentage of KPMR's price" })).toHaveValue("90");
   });
@@ -540,7 +540,7 @@ describe("PricesTab, more", () => {
     setUp({ list: [priced({ current: version({ prices: { input_price: "2.40", output_price: "12", currency: "EUR", price_tiers: tiers } as never }) })] });
     on("POST", PRICES, version());
     const { user } = await renderApp(projectPath("models?tab=prices&set=anthropic/claude-sonnet-4-5"));
-    const dialog = await screen.findByRole("dialog", { name: "Change the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Change price" });
     expect(within(dialog).getByText("The long-prompt and unit prices set through the API stay with the new price, in its currency.")).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "Currency" })).toHaveTextContent("EUR");
     expect(within(dialog).getByRole("combobox", { name: "Currency" })).toBeDisabled();
@@ -588,7 +588,7 @@ describe("PricesTab, edges", () => {
     modelsApi({ models: [] });
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     expect(within(dialog).getByRole("button", { name: "Save price" })).toHaveAttribute("aria-disabled", "true");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Save price" }), "Choose a model or a provider first.");
   });
@@ -600,11 +600,11 @@ describe("PricesTab, edges", () => {
     await user.click(await screen.findByRole("gridcell", { name: /Every model of Anthropic/ }));
     const sheet = await screen.findByRole("dialog", { name: "Every model of Anthropic" });
     await user.click(within(sheet).getByRole("button", { name: "Change price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Change the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Change price" });
     expect(within(dialog).getByRole("spinbutton", { name: "Percentage of KPMR's price" })).toHaveValue("90");
     await user.keyboard("{Escape}");
     await user.click(within(await screen.findByRole("dialog", { name: "Every model of Anthropic" })).getByRole("button", { name: "Remove price" }));
-    const remove = await screen.findByRole("dialog", { name: "Remove the project's price?" });
+    const remove = await screen.findByRole("dialog", { name: "Remove price?" });
     await user.click(within(remove).getByRole("button", { name: "Remove price" }));
     await waitFor(() => expect(requests("POST", PRICES).map((r) => r.body)).toEqual([{ provider: "anthropic", removed: true }]));
   });
@@ -619,7 +619,7 @@ describe("PricesTab, edges", () => {
     modelsApi({ models: [catalogueModel(), tiered] });
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("button", { name: "Set price" }));
-    const dialog = await screen.findByRole("dialog", { name: "Set the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-haiku-4-5" }));
     expect(within(dialog).getByText(/KPMR's long-prompt and per-unit prices follow the percentage/)).toBeInTheDocument();
@@ -648,7 +648,7 @@ describe("PricesTab, edges", () => {
     setUp({ list: [priced({ current: version({ prices: { price_tiers: tiers } as never }) })] });
     on("POST", PRICES, version());
     const { user } = await renderApp(projectPath("models?tab=prices&set=anthropic/claude-sonnet-4-5"));
-    const dialog = await screen.findByRole("dialog", { name: "Change the project's price" });
+    const dialog = await screen.findByRole("dialog", { name: "Change price" });
     await user.type(within(dialog).getByRole("spinbutton", { name: "Percentage of KPMR's price" }), "80");
     await user.click(within(dialog).getByRole("button", { name: "Save price" }));
     await waitFor(() =>

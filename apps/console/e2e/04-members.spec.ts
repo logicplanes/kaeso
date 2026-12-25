@@ -103,17 +103,17 @@ test("a service account gets a key of its own and is archived with it", async ({
   const sheet = page.getByRole("dialog", { name: "deploy-bot" });
   await sheet.getByRole("button", { name: "Create key" }).click();
   const create = page.getByRole("dialog", { name: "Create key" });
-  await expect(create.getByRole("heading", { name: "A key for deploy-bot" })).toBeVisible();
+  await expect(create.getByText("For deploy-bot.")).toBeVisible();
   await create.getByLabel("Name").fill("deploy-bot-production");
   await submitSteps(create, "Create key");
-  await page.getByRole("dialog", { name: "Key created" }).getByRole("button", { name: "Finish" }).click();
+  await page.getByRole("dialog", { name: "Key created" }).getByRole("button", { name: "Close" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Close without copying" }).click();
   await expect(row(page, "Keys of deploy-bot", "deploy-bot-production")).toBeVisible();
   await expect(row(page, "Service accounts", "deploy-bot").getByText("1 key")).toBeVisible();
 
   await sheet.getByRole("button", { name: "Archive service account" }).click();
   const confirm = page.getByRole("alertdialog");
-  await expect(confirm.getByText("Its keys are archived with it")).toBeVisible();
+  await expect(confirm.getByText("deploy-bot and its keys stop working at once.")).toBeVisible();
   await confirm.getByRole("button", { name: "Archive service account" }).click();
   await expect(page.getByText("Service account archived")).toBeVisible();
   await expect(row(page, "Service accounts", "deploy-bot")).toHaveCount(0);

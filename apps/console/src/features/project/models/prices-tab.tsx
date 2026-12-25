@@ -817,7 +817,7 @@ function RemoveDialog({ org, project, row, onClose }: { org: string; project: st
       onOpenChange={(o) => !o && onClose(false)}
       busy={remove.isPending}
       size="sm"
-      title={t("models.prices.removeTitle", "Remove the project's price?")}
+      title={t("models.prices.removeTitle", "Remove price?")}
       description={t("models.prices.removeHint", "From then on requests cost KPMR's price; earlier ones keep their cost.")}
       onSubmit={() => !problem && remove.mutate()}
       footer={

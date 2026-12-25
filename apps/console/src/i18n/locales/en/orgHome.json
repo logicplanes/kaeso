@@ -136,7 +136,7 @@
   "orgHome.defaultGateway": "default",
   "orgHome.deleteKey": "Delete key",
   "orgHome.deleteKeyLast": "{title} is the only {provider} key: requests to it fail until there is another.",
-  "orgHome.deleteKeyProjectsSwitch": "{count, plural, one {# project uses {title}} other {# projects use {title}}}; without another {provider} key they switch to the default.",
+  "orgHome.deleteKeyProjectsSwitch": "{count, plural, one {# project uses {title}; without another {provider} key it switches} other {# projects use {title}; without another {provider} key they switch}} to the default.",
   "orgHome.deleteKeyQuestion": "Delete provider key?",
   "orgHome.deleteKeySuccessor": "{title} is the default; {name} takes its place.",
   "orgHome.deleteKeyUnused": "No project uses {title}; requests are not affected.",

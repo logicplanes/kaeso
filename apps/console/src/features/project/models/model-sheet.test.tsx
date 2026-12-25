@@ -338,7 +338,7 @@ describe("ModelSheet", () => {
 
     const s = await sheet("Sonnet");
     await user.click(await within(s).findByRole("button", { name: "Change price" }));
-    expect(await screen.findByRole("dialog", { name: "Set the project's price" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Set price" })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ tab: "prices" });
   });
 
@@ -350,7 +350,7 @@ describe("ModelSheet", () => {
     const s = await sheet("Sonnet");
     await user.click(await within(s).findByRole("button", { name: "Prices" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "prices", price: "anthropic/claude-sonnet-4-5" }));
-    expect(screen.queryByRole("dialog", { name: "Set the project's price" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Set price" })).not.toBeInTheDocument();
   });
 
   it("shows every price in the organization's currency, and saves an edit without pinning KPMR's prices", async () => {
@@ -612,12 +612,12 @@ describe("ModelSheet", () => {
 
     await user.click(await within(s).findByRole("button", { name: "Model actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove from catalogue" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove Sonnet?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove model?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove from catalogue" }));
     expect(await notifications().findByText("An alias still names this model; remove the alias first.")).toBeInTheDocument();
-    expect(screen.getByRole("alertdialog", { name: "Remove Sonnet?" })).toBe(confirm);
+    expect(screen.getByRole("alertdialog", { name: "Remove model?" })).toBe(confirm);
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Remove Sonnet?" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Remove model?" })).not.toBeInTheDocument());
     expect(screen.getByRole("dialog", { name: "Sonnet" })).toBeInTheDocument();
   });
 
@@ -629,10 +629,10 @@ describe("ModelSheet", () => {
     const s = await sheet("Sonnet");
     await user.click(await within(s).findByRole("button", { name: "Model actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove from catalogue" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove Sonnet?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove model?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove from catalogue" }));
     expect(await notifications().findByText("This catalogue model was changed since you loaded it; reload it and try again.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Remove Sonnet?" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Remove model?" })).not.toBeInTheDocument());
     expect(screen.getByRole("dialog", { name: "Sonnet" })).toBeInTheDocument();
   });
 
@@ -645,7 +645,7 @@ describe("ModelSheet", () => {
     const s = await sheet("Sonnet");
     await user.click(await within(s).findByRole("button", { name: "Model actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Remove from catalogue" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove Sonnet?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove model?" });
     expect(within(confirm).getByText("Requests naming it are refused, and aliases and model lists that name it lose it.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Remove from catalogue" }));
     expect(await notifications().findByText("Model removed from the catalogue")).toBeInTheDocument();

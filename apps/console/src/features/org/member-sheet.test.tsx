@@ -169,7 +169,7 @@ describe("a member's sheet", () => {
     on("POST", "orgs/:org/ownership-transfer", { ...grace, grant: roleGrant("owner", "Owner") });
     const { sheet, user } = await openSheet(OTHER_USER, "Grace Hopper");
     await user.click(within(sheet).getByRole("button", { name: "Transfer ownership" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Make Grace Hopper an owner?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Transfer ownership?" });
     expect(within(confirm).getByText("They become an owner with every right, and you become an admin.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Transfer ownership" }));
     expect(await notifications().findByText("Grace Hopper is an owner now; you're an admin")).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe("a member's sheet", () => {
     on("POST", "orgs/:org/ownership-transfer", apiError(409, "conflict", "Grace must set up two-factor first."));
     const { sheet, user } = await openSheet(OTHER_USER, "Grace Hopper");
     await user.click(within(sheet).getByRole("button", { name: "Transfer ownership" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Make Grace Hopper an owner?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Transfer ownership?" });
     await user.click(within(confirm).getByRole("button", { name: "Transfer ownership" }));
     expect((await notifications().findAllByText("Grace must set up two-factor first.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -195,7 +195,7 @@ describe("a member's sheet", () => {
     on("DELETE", "orgs/:org/members/:user", undefined);
     const { sheet, user, router } = await openSheet(OTHER_USER, "Grace Hopper");
     await user.click(within(sheet).getByRole("button", { name: "Remove from organization" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove Grace Hopper from the organization?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove member?" });
     expect(within(confirm).getByText("They leave every project, and their user keys in the organization are archived.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Remove member" }));
     expect(await notifications().findByText("Grace Hopper removed from the organization")).toBeInTheDocument();
@@ -209,7 +209,7 @@ describe("a member's sheet", () => {
     on("DELETE", "orgs/:org/members/:user", apiError(409, "conflict", "Grace owns the billing account."));
     const { sheet, user, router } = await openSheet(OTHER_USER, "Grace Hopper");
     await user.click(within(sheet).getByRole("button", { name: "Remove from organization" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove Grace Hopper from the organization?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove member?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove member" }));
     expect((await notifications().findAllByText("Grace owns the billing account.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());

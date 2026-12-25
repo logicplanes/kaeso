@@ -697,7 +697,7 @@
   "kaeso.archiveKey.forGood": "Das lässt sich nicht rückgängig machen; der Verlauf bleibt.",
   "kaeso.archiveKey.used": "{name} wurde {when} verwendet; was ihn nutzt, endet sofort.",
   "kaeso.createKey.inference": "Modelle",
-  "kaeso.createKey.platform": "Die Platform API",
+  "kaeso.createKey.platform": "Plattform-API",
   "kaeso.createKey.someModels": "{count, plural, one {# Modell} other {# Modelle}}",
   "kaeso.createKey.someLimits": "{count, plural, one {# Limit} other {# Limits}}",
   "kaeso.createKey.notNarrowed": "Alle, ohne Limit"

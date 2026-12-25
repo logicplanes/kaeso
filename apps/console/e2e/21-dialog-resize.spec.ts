@@ -224,7 +224,7 @@ for (const viewport of [
       // A phone is a finger, too: a window this narrow with a mouse has its dialogs where every window has them.
       test.use({ colorScheme, hasTouch: viewport.name === "phone" });
 
-      test("creating a key: each step at its own height, the key shown once in the same dialog, with its top edge (on a phone its foot) held throughout", async ({
+      test("creating a key: its closed part opens smoothly, the key is shown once in the same dialog, with its top edge (on a phone its foot) held throughout", async ({
         page,
       }) => {
         await signInAsOwner(page);
@@ -239,21 +239,11 @@ for (const viewport of [
         const dialog = page.getByRole("dialog", { name: "Create key" });
         await expect(dialog).toBeVisible();
         await dialog.getByLabel("Name").fill(`resize-${viewport.name}-${colorScheme}`);
-        const first = await anchoredAtNaturalSize(page, dialog);
-        const heights = [first.height];
-        for (const heading of ["When does it expire?", "What can it call?"]) {
-          const motion = await record(page, () => footerButton(dialog, "Continue").click());
-          await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
-          if (moved(motion)) expectAnchoredAndSmooth(motion, await heldTop(page));
-          heights.push((await anchoredAtNaturalSize(page, dialog)).height);
-        }
-        const back = await record(page, () => footerButton(dialog, "Back").click());
+        await anchoredAtNaturalSize(page, dialog);
         const top = await heldTop(page);
-        expect(top === null ? footHeld(back) : back.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
-        expect(Math.abs((await anchoredAtNaturalSize(page, dialog)).height - (heights[1] ?? 0))).toBeLessThanOrEqual(1);
-        await footerButton(dialog, "Continue").click();
-        await footerButton(dialog, "Continue").click();
-        await expect(dialog.getByRole("heading", { name: "Models and limits" })).toBeVisible();
+        const opened = await record(page, () => dialog.getByRole("button", { name: "Models and limits" }).click());
+        await expect(dialog.getByRole("button", { name: "Add limit" })).toBeVisible();
+        if (moved(opened)) expectAnchoredAndSmooth(opened, top);
         const before = await anchoredAtNaturalSize(page, dialog);
         const reveal = page.getByRole("dialog", { name: "Key created" });
         const morph = await record(page, async () => {
@@ -265,7 +255,7 @@ for (const viewport of [
         const after = await anchoredAtNaturalSize(page, reveal);
         expect(after.height).toBeGreaterThan(before.height);
         if (viewport.width > 760) expect(after.width).toBe(720);
-        await footerButton(reveal, "Finish").click();
+        await footerButton(reveal, "Close").click();
         await page.getByRole("alertdialog", { name: "Did you copy the key?" }).getByRole("button", { name: "Close without copying" }).click();
         await expect(reveal).toBeHidden();
       });
@@ -284,10 +274,6 @@ test("a dialog that jumps to its new size in one frame fails the smoothness chec
     .click();
   const dialog = page.getByRole("dialog", { name: "Create key" });
   await dialog.getByLabel("Name").fill("resize-without-motion");
-  for (const heading of ["When does it expire?", "What can it call?", "Models and limits"]) {
-    await footerButton(dialog, "Continue").click();
-    await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
-  }
   await page.emulateMedia({ reducedMotion: "reduce" });
   const reveal = page.getByRole("dialog", { name: "Key created" });
   const jump = await record(page, async () => {
@@ -299,7 +285,7 @@ test("a dialog that jumps to its new size in one frame fails the smoothness chec
   const top = await anchorTop(page);
   expect(() => expectAnchoredAndSmooth(jump, top, "h")).toThrow();
   await anchoredAtNaturalSize(page, reveal);
-  await footerButton(reveal, "Finish").click();
+  await footerButton(reveal, "Close").click();
   await page.getByRole("alertdialog", { name: "Did you copy the key?" }).getByRole("button", { name: "Close without copying" }).click();
   await expect(reveal).toBeHidden();
 });
@@ -335,7 +321,7 @@ for (const [viewport, colorScheme] of [
     await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();
     const recovery = (await codes.locator("pre").first().innerText()).trim().split(/\s+/)[0] ?? "";
     await codes.getByRole("checkbox", { name: "I stored these codes" }).click();
-    await codes.getByRole("button", { name: "Finish" }).click();
+    await codes.getByRole("button", { name: "Close" }).click();
     await expect(codes).toBeHidden();
     await page.getByRole("button", { name: "Turn off" }).click();
     const off = page.getByRole("dialog", { name: "Turn off two-factor authentication?" });

@@ -377,7 +377,7 @@ describe("a user's sheet", () => {
     on("POST", "instance/users/:user/deactivate", instanceUser({ state: "deactivated" }));
     const { user, sheet } = await openUser(GRACE);
     await user.click(within(sheet).getByRole("button", { name: "Deactivate" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Deactivate Grace Hopper?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Deactivate user?" });
     await user.click(within(confirm).getByRole("button", { name: "Deactivate" }));
     expect(await notifications().findByText("Grace Hopper deactivated")).toBeInTheDocument();
     expect(requests("POST", "instance/users/:user/deactivate").map((r) => r.params)).toEqual([{ user: "usr_grace" }]);
@@ -388,7 +388,7 @@ describe("a user's sheet", () => {
     on("POST", "instance/users/:user/deactivate", apiError(409, "conflict", "Grace is the last owner of an organization."));
     const { user, sheet } = await openUser(GRACE);
     await user.click(within(sheet).getByRole("button", { name: "Deactivate" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Deactivate Grace Hopper?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Deactivate user?" });
     await user.click(within(confirm).getByRole("button", { name: "Deactivate" }));
     expect((await notifications().findAllByText("Grace is the last owner of an organization.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -409,7 +409,7 @@ describe("a user's sheet", () => {
     on("POST", "instance/users/:user/sessions/revoke", undefined);
     const { user, sheet } = await openUser(GRACE);
     await user.click(within(sheet).getByRole("button", { name: "End sessions" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "End Grace Hopper's sessions?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "End sessions?" });
     expect(within(confirm).getByText("They're signed out everywhere and get an email about it.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "End sessions" }));
     expect(await notifications().findByText("Every session ended")).toBeInTheDocument();
@@ -432,7 +432,7 @@ describe("a user's sheet", () => {
     const { user, sheet } = await openUser(instanceUser({ totp_enabled: true }));
     expect(within(sheet).getByText("On")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Reset two-factor" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Reset Grace Hopper's two-factor authentication?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Reset two-factor authentication?" });
     await user.click(within(confirm).getByRole("button", { name: "Reset two-factor" }));
     expect(await notifications().findByText("Two-factor authentication reset")).toBeInTheDocument();
     expect(requests("POST", "instance/users/:user/reset-2fa")).toHaveLength(1);
@@ -468,7 +468,7 @@ describe("a user's sheet", () => {
     on("DELETE", "instance/users/:user", undefined);
     const { user, sheet } = await openUser(GRACE);
     await user.click(within(sheet).getByRole("button", { name: "Delete user" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete Grace Hopper?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete user?" });
     const confirmButton = within(confirm).getByRole("button", { name: "Delete user" });
     expect(confirmButton).toBeDisabled();
     await user.type(within(confirm).getByRole("textbox", { name: "Type grace@example.com to confirm" }), "grace@example.com");
@@ -483,7 +483,7 @@ describe("a user's sheet", () => {
     on("DELETE", "instance/users/:user", apiError(409, "conflict", "Grace still owns an organization."));
     const { user, sheet } = await openUser(instanceUser({ email: null }));
     await user.click(within(sheet).getByRole("button", { name: "Delete user" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete Grace Hopper?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete user?" });
     await user.type(within(confirm).getByRole("textbox", { name: "Type Grace Hopper to confirm" }), "Grace Hopper");
     await user.click(within(confirm).getByRole("button", { name: "Delete user" }));
     expect((await notifications().findAllByText("Grace still owns an organization.")).length).toBeGreaterThan(0);

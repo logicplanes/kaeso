@@ -677,7 +677,7 @@ function DeleteKeyDialog({
           ? credential.projects.length
             ? tRich(
                 "orgHome.deleteKeyProjectsSwitch",
-                "{count, plural, one {# project uses {title}} other {# projects use {title}}}; without another {provider} key they switch to the default.",
+                "{count, plural, one {# project uses {title}; without another {provider} key it switches} other {# projects use {title}; without another {provider} key they switch}} to the default.",
                 { title: <Named>{keyTitle(credential, providers)}</Named>, provider, count: credential.projects.length },
               )
             : tRich("orgHome.deleteKeyUnused", "No project uses {title}; requests are not affected.", {

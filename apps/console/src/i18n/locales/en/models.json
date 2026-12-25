@@ -287,7 +287,7 @@
   "models.prices.readAbout": "Read about project prices",
   "models.prices.remove": "Remove price",
   "models.prices.removeHint": "From then on requests cost KPMR's price; earlier ones keep their cost.",
-  "models.prices.removeTitle": "Remove the project's price?",
+  "models.prices.removeTitle": "Remove price?",
   "models.prices.removedToast": "Price removed",
   "models.prices.save": "Save price",
   "models.prices.savedToast": "Price saved",

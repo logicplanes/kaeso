@@ -241,13 +241,13 @@ describe("AliasesTab", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for fast" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias fast?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
     expect(within(confirm).getByText("Requests that send this name are refused, unless a model has the same name.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Delete alias" }));
 
     expect(await notifications().findByText("Alias fast deleted")).toBeInTheDocument();
     expect(requests("DELETE", ONE_ALIAS).map((r) => r.params.alias)).toEqual(["al_fast"]);
-    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Delete the alias fast?" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Delete alias?" })).not.toBeInTheDocument());
     expect(playgroundReloads(PLAYGROUND_MODELS)).toBe(true);
     expect(playgroundReloads(OTHER_PLAYGROUND_MODELS)).toBe(false);
   });
@@ -265,7 +265,7 @@ describe("AliasesTab", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for gpt-4o" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const shadowing = await screen.findByRole("alertdialog", { name: "Delete the alias gpt-4o?" });
+    const shadowing = await screen.findByRole("alertdialog", { name: "Delete alias?" });
     expect(
       within(shadowing).getByText("Requests that send this name are refused, unless a model has the same name."),
       "a model with the name comes before the alias that spells it",
@@ -275,14 +275,14 @@ describe("AliasesTab", () => {
 
     await user.click(screen.getByRole("button", { name: "Actions for Opus_5.5" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias Opus_5.5?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete alias?" });
     expect(confirm).toHaveTextContent("Requests for this name then reach opus-5.5, which differs only in case, _ or -.");
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Actions for three" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const two = await screen.findByRole("alertdialog", { name: "Delete the alias three?" });
+    const two = await screen.findByRole("alertdialog", { name: "Delete alias?" });
     expect(
       within(two).getByText("Requests that send this name are refused, unless a model has the same name."),
       "two others left with the spelling share it, so neither gets the requests",

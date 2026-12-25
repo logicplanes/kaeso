@@ -158,7 +158,7 @@ describe("SourceSheet", () => {
     const { user } = await renderApp(projectPath("sources?source=src_claude"));
     const sheet = await screen.findByRole("dialog", { name: "Claude Code, Ada's laptop" });
     await user.click(await within(sheet).findByRole("button", { name: "Give it a new key" }));
-    const dialog = await screen.findByRole("dialog", { name: /Give Claude Code, Ada's laptop a new key\?/ });
+    const dialog = await screen.findByRole("dialog", { name: /Rotate key\?/ });
     expect(dialog).toHaveTextContent("Its logged requests and settings stay as they are.");
     on("GET", SOURCE, apiError(403, "permission_denied", "You may not see this source."));
     await user.click(within(dialog).getByRole("button", { name: "Give it a new key" }));
@@ -180,7 +180,7 @@ describe("SourceSheet", () => {
     const { user } = await renderApp(projectPath("sources?source=src_claude"));
     const sheet = await screen.findByRole("dialog", { name: "Claude Code, Ada's laptop" });
     await user.click(await within(sheet).findByRole("button", { name: "Give it a new key" }));
-    await screen.findByRole("dialog", { name: /Give Claude Code, Ada's laptop a new key\?/ });
+    await screen.findByRole("dialog", { name: /Rotate key\?/ });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /a new key\?/ })).not.toBeInTheDocument());
     expect(requests("POST", `${SOURCE}/rotate`)).toHaveLength(0);
@@ -193,7 +193,7 @@ describe("SourceSheet", () => {
     const { user, router } = await renderApp(projectPath("sources?source=src_claude"));
     const sheet = await screen.findByRole("dialog", { name: "Claude Code, Ada's laptop" });
     await user.click(await within(sheet).findByRole("button", { name: "Archive source" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive Claude Code, Ada's laptop?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive source?" });
     await user.click(within(confirm).getByRole("button", { name: "Archive source" }));
     expect(await notifications().findByText("Source archived")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.search).toEqual({}));

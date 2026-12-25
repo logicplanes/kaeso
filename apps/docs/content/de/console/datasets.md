@@ -10,7 +10,7 @@ Sie benötigen das Recht **Datensätze ansehen**, um den Reiter zu sehen (ohne *
 
 ## Einen Datensatz hinzufügen
 
-Öffnen Sie die Seite **Evals** des Projekts, wechseln Sie zu **Datensätze**, wählen Sie **Neuer Datensatz**, geben Sie einen Namen und optional eine Beschreibung ein. Öffnen Sie ihn, um Einträge auf eine von drei Arten hinzuzufügen.
+Öffnen Sie die Seite **Evals** des Projekts, wechseln Sie zu **Datensätze**, wählen Sie **Datensatz erstellen**, geben Sie einen Namen und optional eine Beschreibung ein. Öffnen Sie ihn, um Einträge auf eine von drei Arten hinzuzufügen.
 
 - **Eintrag hinzufügen** nimmt eine Nachricht, eine optionale Systemnachricht, die **Erwartete Antwort** und **Prompt-Variablen**.
 - **Hochladen** nimmt eine JSON-Lines-Datei mit einem Eintrag pro Zeile. Eine Datei mit einer fehlerhaften Zeile fügt nichts hinzu und nennt die Zeile.

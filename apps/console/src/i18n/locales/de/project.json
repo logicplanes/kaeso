@@ -543,7 +543,7 @@
   "project.datasets.addItem": "Eintrag hinzufügen",
   "project.datasets.addItemHint": "Eine Anfrage mit einer Nachricht; laden Sie JSON Lines für ganze Gespräche, Tools oder Bilder hoch.",
   "project.datasets.system": "Systemnachricht",
-  "project.datasets.systemPlaceholder": "Fällt weg, wenn eine Eval einen Prompt einsetzt",
+  "project.datasets.systemPlaceholder": "Fällt weg, wenn ein Eval einen Prompt einsetzt",
   "project.datasets.message": "Nachricht",
   "project.datasets.expected": "Erwartete Antwort",
   "project.datasets.expectedHint": "Was eine gute Antwort enthält; Text, oder JSON für strukturierte Antworten.",

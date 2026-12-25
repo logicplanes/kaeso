@@ -768,7 +768,7 @@
   "models.prices.readAbout": "Mehr zu Projektpreisen",
   "models.prices.remove": "Preis entfernen",
   "models.prices.removeHint": "Ab dann kosten Anfragen den Preis von KPMR; frühere behalten ihre Kosten.",
-  "models.prices.removeTitle": "Preis des Projekts entfernen?",
+  "models.prices.removeTitle": "Preis entfernen?",
   "models.prices.removedToast": "Preis entfernt",
   "models.prices.save": "Preis speichern",
   "models.prices.savedToast": "Preis gespeichert",

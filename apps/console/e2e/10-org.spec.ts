@@ -225,8 +225,8 @@ test("provider keys: several per provider, one default, assigned to a project, r
   const renamed = keyActions("Research v2");
   await renamed.button.click();
   await renamed.menu.getByRole("menuitem", { name: "Delete" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Delete Anthropic · Research v2?" });
-  await expect(confirm.getByText("Its projects without another Anthropic key switch to the default.")).toBeVisible();
+  const confirm = page.getByRole("alertdialog", { name: "Delete provider key?" });
+  await expect(confirm.getByText(/without another Anthropic key/)).toBeVisible();
   await confirm.getByRole("button", { name: "Delete key" }).click();
   await expect(toastText(page, "Anthropic · Research v2 deleted")).toBeVisible();
   await expect(page.getByText("…0p1c")).toHaveCount(0);
@@ -285,8 +285,8 @@ test("custom providers: one is detected from its base URL and key, added with th
   await expect(row.getByText("1 key · 1 model")).toBeVisible();
   await page.getByRole("button", { name: "Actions for Research vLLM" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "Delete Research vLLM?" });
-  await expect(confirm.getByText("Its 1 key and 1 model in 1 project go too; requests to them fail.")).toBeVisible();
+  const confirm = page.getByRole("alertdialog", { name: "Delete custom provider?" });
+  await expect(confirm.getByText("Research vLLM goes with 1 key and 1 model in 1 project; requests to them fail.")).toBeVisible();
   await confirm.getByRole("button", { name: "Delete provider" }).click();
   await expect(toastText(page, "Research vLLM deleted")).toBeVisible();
   await expect(page.getByText("No custom providers yet")).toBeVisible();
@@ -308,7 +308,7 @@ test("security: the maximum key lifetime is set; requiring two-factor authentica
   const tfa = page.getByRole("switch", { name: "Require two-factor authentication" });
   await tfa.click();
   const confirm = page.getByRole("alertdialog", { name: "Require two-factor authentication?" });
-  await expect(confirm.getByText(/You don't use it yet/)).toBeVisible();
+  await expect(confirm.getByText(/you don't use it yet/i)).toBeVisible();
   await confirm.getByRole("button", { name: "Cancel" }).click();
   await expect(tfa).not.toBeChecked();
 });
@@ -325,7 +325,7 @@ test("platform keys: one is created and shown once, calls the Platform API, and 
   expect(secret).toMatch(/^sk-kso-org-/);
   await expect(reveal.getByText("Authorization: Bearer")).toBeVisible();
   await reveal.getByRole("button", { name: "Copy key" }).click();
-  await reveal.getByRole("button", { name: "Finish" }).click();
+  await reveal.getByRole("button", { name: "Close" }).click();
 
   const res = await request.get(`/platform/v1/orgs/${org}/projects`, { headers: { authorization: `Bearer ${secret}` } });
   expect(res.status()).toBe(200);
@@ -400,19 +400,20 @@ test("platform keys: a rotated key stops at once when there is no grace period",
   const created = page.getByRole("dialog", { name: "Platform key created" });
   const old = (await created.getByRole("textbox", { name: "Key for Pulumi" }).textContent()) ?? "";
   await created.getByRole("button", { name: "Copy key" }).click();
-  await created.getByRole("button", { name: "Finish" }).click();
+  await created.getByRole("button", { name: "Close" }).click();
 
   const row = page.getByRole("gridcell").filter({ hasText: "Pulumi" });
   await row.getByRole("button", { name: "Actions for Pulumi" }).click();
   await page.getByRole("menuitem", { name: "Rotate" }).click();
-  const dialog = page.getByRole("dialog", { name: "Rotate Pulumi" });
-  await dialog.getByRole("radio", { name: /Immediately/ }).check();
+  const dialog = page.getByRole("dialog", { name: "Rotate key" });
+  await dialog.getByRole("combobox", { name: "The old key stops" }).click();
+  await page.getByRole("option", { name: /Immediately/ }).click();
   await submitSteps(dialog, "Rotate key");
   const reveal = page.getByRole("dialog", { name: "Platform key rotated" });
   const rotated = (await reveal.getByRole("textbox", { name: "Key for Pulumi" }).textContent()) ?? "";
   expect(rotated).toMatch(/^sk-kso-org-/);
   await reveal.getByRole("button", { name: "Copy key" }).click();
-  await reveal.getByRole("button", { name: "Finish" }).click();
+  await reveal.getByRole("button", { name: "Close" }).click();
 
   const projects = `/platform/v1/orgs/${org}/projects`;
   expect((await request.get(projects, { headers: { authorization: `Bearer ${old}` } })).status()).toBe(401);

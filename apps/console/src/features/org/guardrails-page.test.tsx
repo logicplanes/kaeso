@@ -157,7 +157,7 @@ describe("guardrails", () => {
     const { user } = await renderApp(PATH);
     await menuOf(user, "PII check");
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit PII check" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit guardrail" });
     await user.click(within(dialog).getByRole("radio", { name: /Stream unchecked/ }));
     await retype(user, within(dialog).getByLabelText("Name"), "");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Save" }), "Enter a name and an address");
@@ -208,14 +208,14 @@ describe("guardrails", () => {
     await menuOf(user, "PII check");
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Edit PII check" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Edit guardrail" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Actions for PII check" }));
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    await user.click(within(await screen.findByRole("dialog", { name: "Edit PII check" })).getByRole("button", { name: "Save" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Edit guardrail" })).getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("PII check saved")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Actions for PII check" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete PII check?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete guardrail?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete guardrail" }));
     expect(await notifications().findByText("PII check deleted")).toBeInTheDocument();
     expect(requests("DELETE", ONE)).toHaveLength(1);
@@ -228,7 +228,7 @@ describe("guardrails", () => {
     const { user } = await renderApp(PATH);
     await menuOf(user, "PII check");
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete PII check?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete guardrail?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete guardrail" }));
     expect(await notifications().findByText("No such guardrail, or you cannot see it.")).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

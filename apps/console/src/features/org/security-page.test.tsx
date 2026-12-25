@@ -367,7 +367,7 @@ describe("connecting an identity provider", () => {
     on("DELETE", "orgs/:org/security/sso", undefined);
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Disconnect" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Disconnect the identity provider?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Disconnect identity provider?" });
     expect(within(confirm).getByText("Members sign in with a password or a sign-in link again.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Disconnect" }));
     expect(await notifications().findByText("Identity provider disconnected")).toBeInTheDocument();
@@ -381,7 +381,7 @@ describe("connecting an identity provider", () => {
     on("DELETE", "orgs/:org/security/sso", apiError(409, "conflict", "The provider is still in use."));
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Disconnect" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Disconnect the identity provider?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Disconnect identity provider?" });
     expect(within(confirm).getByText("Required single sign-on turns off too; members sign in with a password or a sign-in link again.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Disconnect" }));
     expect((await notifications().findAllByText("The provider is still in use.")).length).toBeGreaterThan(0);

@@ -768,7 +768,7 @@
   "models.prices.readAbout": "了解项目价格",
   "models.prices.remove": "移除价格",
   "models.prices.removeHint": "此后请求按 KPMR 的价格计费；之前的请求保持其费用。",
-  "models.prices.removeTitle": "移除项目的价格？",
+  "models.prices.removeTitle": "移除价格？",
   "models.prices.removedToast": "已移除价格",
   "models.prices.save": "保存价格",
   "models.prices.savedToast": "已保存价格",
