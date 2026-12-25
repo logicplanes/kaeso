@@ -367,8 +367,9 @@ for (const viewport of [
       expect(point, "Done could be pressed only after the dialog had stopped growing").not.toBeNull();
       const at = () =>
         dialog.getByRole("button", { name: "Done" }).evaluate((b) => {
-          const { x, y } = b.getBoundingClientRect();
-          return { x, y };
+          // Its middle: pressed, it gets a little smaller around that.
+          const { x, y, width, height } = b.getBoundingClientRect();
+          return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
         });
       await page.mouse.move(point!.x, point!.y);
       await page.mouse.down();
