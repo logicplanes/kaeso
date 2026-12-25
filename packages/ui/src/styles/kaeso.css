@@ -2835,6 +2835,10 @@
 [data-frame-nav] [data-sidebar-expand] {
   margin-left: -8px;
 }
+/* Apps for Mac from before the rail leave the page room for their title bar only from 1024px on. */
+:root[data-shell="macos"]:not([data-shell-rail]) [data-frame-nav="sidebar"] > [data-sidebar-follows] {
+  margin-top: var(--k-shell-titlebar, 52px);
+}
 /* Apps for Mac from before the rail draw the glass style's pane with room of its own at the sides and the foot, which would
    part the panel from the page and leave the rail too narrow a pane. The app from the rail on says so with data-shell-rail. */
 :root[data-shell-sidebar="glass"]:not([data-shell-rail]) {

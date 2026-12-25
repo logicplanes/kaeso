@@ -23,7 +23,7 @@ export const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string
     if (sheet?.peek) setCollapsed(false, { animate: false });
     else if (sheet) sheet.close();
     // A panel that already lies over the page has nowhere to slide in from.
-    else setCollapsed(overlaid || !collapsed, { animate: e.detail > 0 && !(collapsed && peeking) });
+    else setCollapsed(overlaid ? peeking : !collapsed, { animate: e.detail > 0 && !(collapsed && peeking) });
   };
   return (
     <Tooltip content={label} {...(shortcut && !(sheet && !sheet.peek) ? { shortcut: ["["] } : {})}>

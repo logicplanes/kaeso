@@ -59,7 +59,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   ref,
 ) {
   const wide = useWide();
-  const { railed } = useSidebar();
+  const { railed, collapsed, setCollapsed, overlaid, peeking } = useSidebar();
   const card = useRef<HTMLElement | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   // A window that becomes wide has the sidebar itself.
@@ -139,7 +139,8 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           actions={phoneActions}
           band={wide ? null : band}
           open={navOpen}
-          onToggle={() => setNavOpen((o) => !o)}
+          // Hidden beside a rail, it is still what installed apps press for "Show Sidebar" in a small window.
+          onToggle={() => (wide ? setCollapsed(overlaid ? peeking : !collapsed) : setNavOpen((o) => !o))}
           toggleRef={toggle}
         />
         <Main

@@ -36,9 +36,13 @@
     configurable: false,
     writable: false,
   });
-  const wide = () => window.matchMedia("(min-width: 1024px)").matches;
+  // The console says whether its sidebar stands beside the page; up to 0.11.2 it did from 1024px on.
+  const beside = () => {
+    const frame = document.querySelector("[data-frame-nav]");
+    return frame ? frame.getAttribute("data-frame-nav") === "sidebar" : window.matchMedia("(min-width: 1024px)").matches;
+  };
   const toggleSidebar = () => {
-    const button = wide()
+    const button = beside()
       ? document.querySelector("[data-sidebar-root] [data-sidebar-collapse]") || document.querySelector("[data-sidebar-expand]")
       : document.querySelector('[data-phone-bar] button[aria-haspopup="dialog"]');
     if (button) button.click();
