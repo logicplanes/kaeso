@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
@@ -29,11 +29,15 @@ export function TooltipRoot({
   const [last, setLast] = useState(content);
   if (open !== false && last !== content) setLast(content);
   const shown = open === false ? last : content;
+  const pressed = usePressed(triggerProps);
   return (
     <BaseTooltip.Root
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
-      {...(onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {})}
+      onOpenChange={(o: boolean, details: BaseTooltip.Root.ChangeEventDetails) => {
+        if (o && pressed.current) return details.cancel();
+        onOpenChange?.(o);
+      }}
       {...(disabled !== undefined ? { disabled } : {})}
     >
       <BaseTooltip.Trigger render={(props) => <HandOver store={triggerProps} props={props} />} {...(delay !== undefined ? { delay } : {})} />
@@ -57,6 +61,29 @@ export function TooltipRoot({
 }
 TooltipRoot.displayName = "Tooltip.Root";
 
+/** Whether the trigger has been pressed since a person came to it. They know what it is by then: its tooltip stays away, also
+    when a menu it opened gives the focus back, until the pointer or the focus has left it for something else. */
+function usePressed(trigger: TriggerPropsStore) {
+  const pressed = useRef(false);
+  useEffect(() => {
+    const el = trigger.element();
+    if (!el) return;
+    const press = () => void (pressed.current = true);
+    const key = (e: Event) => void ((e as KeyboardEvent).key === "Enter" || (e as KeyboardEvent).key === " " ? press() : undefined);
+    const leave = () => void (pressed.current = false);
+    const blur = (e: Event) => {
+      const to = (e as globalThis.FocusEvent).relatedTarget;
+      if (!(to instanceof Element && to.closest("[data-phone-layer]"))) leave();
+    };
+    const heard = { pointerdown: press, keydown: key, pointerleave: leave, focusout: blur };
+    for (const [type, listener] of Object.entries(heard)) el.addEventListener(type, listener);
+    return () => {
+      for (const [type, listener] of Object.entries(heard)) el.removeEventListener(type, listener);
+    };
+  }, [trigger]);
+  return pressed;
+}
+
 function HandOver({ store, props }: { store: TriggerPropsStore; props: TriggerProps }) {
   useLayoutEffect(() => store.set(props));
   useLayoutEffect(() => () => store.set(null), [store]);
@@ -68,12 +95,7 @@ HandOver.displayName = "Tooltip.HandOver";
 // open, so a hovered or focused button would turn to its pressed look half a second later.
 export function mergeTriggerProps(given: TriggerProps, own: object): object {
   const { ref: _ref, "data-popup-open": _open, onFocus, ...props } = given as TriggerProps & { "data-popup-open"?: unknown | undefined };
-  // Focus that comes back from a menu or a dialog as it closes asks for nothing.
-  const returns = (e: FocusEvent<Element>) => {
-    const layer = e.relatedTarget?.closest("[data-phone-layer], [role=menu], [role=listbox]");
-    return !!layer && !layer.contains(e.currentTarget);
-  };
-  const focused = onFocus && { onFocus: (e: FocusEvent<Element>) => void (focusMoves() || returns(e) || onFocus(e)) };
+  const focused = onFocus && { onFocus: (e: FocusEvent<Element>) => void (focusMoves() || onFocus(e)) };
   return mergeProps<"button">({ ...props, ...focused }, own);
 }
 

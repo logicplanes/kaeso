@@ -483,12 +483,13 @@
   &:where([data-force~="hover"]) {
     box-shadow: var(--k-shadow-field-hover);
   }
-  /* Rings step by weight, never by blur: 1px at rest, 2px of ink while the field takes typing, as a selected control. */
+  /* Rings step by weight, never by blur: 1px at rest, one and a half of ink while the field takes typing. A form opens with
+     its first field focused, so this is the first thing people see of it: clear, and not the loudest. */
   &:focus-visible,
   &:has(:focus-visible),
   &[data-focused],
   &[data-force~="focus"] {
-    box-shadow: var(--k-shadow-control-selected);
+    box-shadow: inset 0 0 0 1.5px var(--k-ink);
   }
   &[aria-invalid="true"],
   &[data-invalid],
@@ -496,7 +497,7 @@
   &[data-force~="invalid"] {
     box-shadow: inset 0 0 0 1px var(--k-danger);
     &:is(:focus-visible, :has(:focus-visible), [data-focused], [data-force~="focus"]) {
-      box-shadow: inset 0 0 0 2px var(--k-danger);
+      box-shadow: inset 0 0 0 1.5px var(--k-danger);
     }
   }
   &:disabled,
@@ -543,14 +544,14 @@
   &[data-force~="open"],
   :root:not([data-k-pointer]) &:focus-visible,
   &[data-force~="focus"] {
-    box-shadow: var(--k-shadow-control-selected);
+    box-shadow: inset 0 0 0 1.5px var(--k-ink);
   }
   &[aria-invalid="true"],
   &[data-force~="invalid"] {
     box-shadow: inset 0 0 0 1px var(--k-danger);
     &:is([data-popup-open], [data-force~="open"], [data-force~="focus"]),
     :root:not([data-k-pointer]) &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--k-danger);
+      box-shadow: inset 0 0 0 1.5px var(--k-danger);
     }
   }
   &:disabled,
