@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Empty, Tabs, icons } from "@logicplanes/kaeso-ui";
@@ -18,6 +18,7 @@ import { OrgHeader } from "~/shell/org-header";
 import { PeriodPicker } from "~/kaeso/period-picker";
 import { Share } from "~/kaeso/share";
 import { t } from "~/i18n";
+import { Late } from "~/shell/late";
 
 const OrgUsageBreakdown = lazy(() => import("./org-usage-breakdown").then((m) => ({ default: m.OrgUsageBreakdown })));
 
@@ -79,7 +80,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
           ) : view === "efficiency" ? (
             <Efficiency o={o} />
           ) : view === "breakdown" ? (
-            <Suspense fallback={null}>
+            <Late>
               <OrgUsageBreakdown
                 o={o}
                 {...(search.metric ? { initial: search.metric } : {})}
@@ -92,7 +93,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
                 showCost={o.showCost}
                 ready={ready}
               />
-            </Suspense>
+            </Late>
           ) : view && DIM[view] ? (
             <DimensionView key={view} o={o} dim={DIM[view]} metric={search.metric} />
           ) : (

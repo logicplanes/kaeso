@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { onRecentSignInChange, settleRecentSignIn } from "./recent-sign-in-store";
+import { Late } from "~/shell/late";
 
 const RecentSignInDialog = lazy(() => import("./recent-sign-in-dialog"));
 
@@ -14,8 +15,8 @@ export function RecentSignInHost() {
   }, []);
   if (!open) return null;
   return (
-    <Suspense fallback={null}>
+    <Late onFail={() => settleRecentSignIn(false)}>
       <RecentSignInDialog />
-    </Suspense>
+    </Late>
   );
 }

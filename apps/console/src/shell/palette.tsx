@@ -1,5 +1,6 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { lazy, useCallback, useEffect, useState } from "react";
 import { later } from "./use-phone";
+import { Late } from "~/shell/late";
 import { onPaletteOpen, setPaletteShown } from "./palette-store";
 
 const PaletteUI = lazy(() => import("./palette-ui"));
@@ -50,8 +51,8 @@ export function CommandPaletteHost() {
   }, [open, show]);
   if (!loaded) return null;
   return (
-    <Suspense fallback={null}>
+    <Late resetKey={String(open)} onFail={() => setOpen(false)}>
       <PaletteUI open={open} onOpenChange={show} query={query} onQueryChange={setQuery} />
-    </Suspense>
+    </Late>
   );
 }

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { Outlet, useLocation } from "@tanstack/react-router";
 import { AppFrame, Sidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
@@ -8,6 +8,7 @@ import { AppSidebar } from "./app-sidebar";
 import { CommandPaletteHost } from "./palette";
 import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
+import { Late } from "~/shell/late";
 import "./early-keys";
 import { ViewAsHost } from "./view-as-host";
 import { later } from "./use-phone";
@@ -40,9 +41,9 @@ export function AppShell() {
             <ViewAsHost />
             <Outlet />
           </AppFrame>
-          <Suspense fallback={null}>
+          <Late>
             <ShellListeners />
-          </Suspense>
+          </Late>
         </Sidebar.Provider>
         <CommandPaletteHost />
         <RecentSignInHost />

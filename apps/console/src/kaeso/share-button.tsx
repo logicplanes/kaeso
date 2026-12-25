@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from "react";
+import { lazy, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DialogScope } from "@logicplanes/kaeso-ui";
 import { securityQuery } from "~/api/queries/orgs";
@@ -6,6 +6,7 @@ import { useMembership, useOrgRights } from "~/auth/session";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { t } from "~/i18n";
 import { ShareTrigger } from "./share";
+import { Late } from "~/shell/late";
 
 const ShareDialog = lazy(() => import("./share-dialog"));
 
@@ -57,7 +58,7 @@ export function ShareButton({
       <ShareTrigger compact={compact} quiet={quiet} disabled={!!reason || !policy} disabledReason={reason} onClick={() => setOpen(true)} />
       <DialogScope open={open}>
         {open && policy && (
-          <Suspense fallback={null}>
+          <Late onFail={() => setOpen(false)}>
             <ShareDialog
               org={org}
               target={{ ...target, scope }}
@@ -65,7 +66,7 @@ export function ShareButton({
               maxDays={policy.max_days ?? null}
               onClose={() => setOpen(false)}
             />
-          </Suspense>
+          </Late>
         )}
       </DialogScope>
     </>

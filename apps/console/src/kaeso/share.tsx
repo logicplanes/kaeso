@@ -1,9 +1,10 @@
-import { Suspense, lazy } from "react";
+import { lazy } from "react";
 import { Button, icons } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 import { useBar } from "~/shell/use-phone";
 import { PhoneActions } from "./phone-actions";
 import type { ShareTarget } from "./share-button";
+import { Late } from "~/shell/late";
 
 // The button loads with its page's other lazy parts, so the pages that offer it keep their bundle budgets.
 const ShareButton = lazy(() => import("./share-button").then((m) => ({ default: m.ShareButton })));
@@ -50,9 +51,9 @@ export function ShareTrigger({
 export function Share({ org, target, compact }: { org: string; target: ShareTarget; compact?: boolean | undefined }) {
   return (
     // While its code loads, the button stands disabled in its place, as it does until the link policy is in, so the header doesn't move.
-    <Suspense fallback={<ShareTrigger compact={compact} disabled />}>
+    <Late fallback={<ShareTrigger compact={compact} disabled />} failed={<ShareTrigger compact={compact} disabled />}>
       <ShareButton org={org} target={target} compact={compact} />
-    </Suspense>
+    </Late>
   );
 }
 

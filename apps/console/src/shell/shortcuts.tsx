@@ -1,10 +1,11 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useCreateAction } from "./create-action";
 import { takeEarlyKeys } from "./early-keys";
 import { useGoKeys } from "./go-keys";
 import { isPaletteOpen } from "./palette-store";
 import { onShortcutSheet, openShortcutSheet } from "./shortcuts-store";
+import { Late } from "~/shell/late";
 
 function typing(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest("input, textarea, select, [contenteditable=true], [role=combobox]");
@@ -79,8 +80,8 @@ function ShortcutSheetHost() {
   );
   if (!loaded) return null;
   return (
-    <Suspense fallback={null}>
+    <Late resetKey={String(open)} onFail={() => setOpen(false)}>
       <ShortcutSheet open={open} onOpenChange={setOpen} />
-    </Suspense>
+    </Late>
   );
 }

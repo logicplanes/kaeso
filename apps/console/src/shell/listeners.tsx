@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { closeTopLayer, hasTopLayer } from "@logicplanes/kaeso-ui/utils";
@@ -12,6 +12,7 @@ import { ShortcutsHost } from "./shortcuts";
 import { usePhone } from "./use-phone";
 import { FeedbackHost } from "./feedback-host";
 import { LocaleSync } from "~/i18n/sync";
+import { Late } from "~/shell/late";
 
 export { openFeedback } from "./feedback-host";
 
@@ -183,9 +184,9 @@ function UsageReportNoticeHost() {
   const [closed, setClosed] = useState(false);
   if (!pending || closed || !news.data || news.data.releases.length > 0 || asked > askedBefore) return null;
   return (
-    <Suspense fallback={null}>
+    <Late>
       <UsageReportNotice onClose={() => setClosed(true)} />
-    </Suspense>
+    </Late>
   );
 }
 

@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
+import { Late } from "~/shell/late";
 
 const CreateOrgDialog = lazy(() => import("./create-org-dialog"));
 
@@ -18,8 +19,8 @@ export function CreateOrgHost() {
   }, []);
   if (!open) return null;
   return (
-    <Suspense fallback={null}>
+    <Late onFail={() => setOpen(false)}>
       <CreateOrgDialog onClose={() => setOpen(false)} />
-    </Suspense>
+    </Late>
   );
 }
