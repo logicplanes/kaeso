@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ORG, PROJECT, signedIn } from "~/test/fixtures";
 import { OLDER_MAC_APP, olderMacApp } from "~/test/fixtures/older-mac-app";
 import { defined } from "~/test/defined";
-import { builtMenu } from "~/test/phone";
+import { onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -72,25 +72,30 @@ describe("the sidebar on every page of the console", () => {
     expect(wrong).toEqual({});
   }, 120_000);
 
-  it("stays whole in their narrow windows, whose navigation opens over the page", async () => {
-    const real = window.matchMedia.bind(window);
-    vi.spyOn(window, "matchMedia").mockImplementation((query) => real(query.includes("1024") ? "(max-width: 1px)" : query));
+  it.each([
+    [700, "over the page", false],
+    [1000, "beside it, where that has the room", true],
+  ])("stays whole in their windows of %dpx, whose button brings the panel %s", async (width, _where, docks) => {
+    onScreen({ width });
+    window.localStorage.setItem("kaeso:kaeso:sidebar:collapsed", "true");
     signedIn();
     document.documentElement.setAttribute("data-shell", "macos");
-    const { user } = await renderApp(`/orgs/${ORG}`);
-    await screen.findByRole("main");
-    // No sidebar is drawn until it is asked for, and those apps still know the console by its frame.
-    expect(document.querySelector("[data-sidebar-root]")).toBeNull();
+    await renderApp(`/orgs/${ORG}`);
+    await screen.findByRole("navigation", { name: "Console" });
     const app = olderMacApp();
-    expect(app.sendFrame()).toMatchObject({ present: true, collapsed: false, width: 0 });
-    // Built and waiting beside the screen, the menu is nothing open, or those apps would never update themselves.
-    await builtMenu();
+    // Those apps know the console by its frame, and take the room of its sidebar only from 1024px on.
+    expect(app.sendFrame()).toMatchObject({ present: true, collapsed: true, width: 0 });
     expect(app.busyCheck()).toBe(false);
-    await user.click(defined(document.querySelector<HTMLElement>("[data-phone-bar] button[aria-haspopup=dialog]")));
-    const sheet = await waitFor(() => defined(document.querySelector<HTMLElement>("[data-nav-sheet]")));
-    await waitFor(() => expect(sheet.querySelector("[data-sidebar-collapse]")).not.toBeNull());
-    expect(app.busyCheck()).toBe(true);
     expect(matching("gap: 0")).toHaveLength(0);
+    act(() => app.toggleSidebar());
+    expect(panel().hasAttribute("data-panel-over")).toBe(!docks);
+    expect(panel().hasAttribute("data-panel-hidden")).toBe(!docks);
+    // An open panel is nothing a quiet update would interrupt.
+    expect(app.busyCheck()).toBe(false);
+    act(() => app.toggleSidebar());
+    expect(panel()).toHaveAttribute("data-panel-hidden");
+    expect(panel()).not.toHaveAttribute("data-panel-over");
+    expect(document.querySelector("[data-nav-sheet]")).toBeNull();
   });
 
   it("hides and shows the panel through the button the older apps for Mac press, and tells them which it is", async () => {

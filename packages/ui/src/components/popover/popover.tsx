@@ -24,7 +24,7 @@ export const KAESO_POPOVER_DEFAULT_VARIANTS = { padding: "form" } as const;
 
 // The head's words stand on the same edge as the content under them: 16px in, whatever part of it the popup pads.
 const HEAD = { form: "px-0", list: "px-10", none: "px-16" } as const;
-const SHEET = { form: "max-sm:px-16 max-sm:pt-0 max-sm:pb-16", list: "max-sm:pt-0", none: "" } as const;
+const SHEET = { form: "foot:px-16 foot:pt-0 foot:pb-16", list: "foot:pt-0", none: "" } as const;
 
 type Side = "top" | "bottom" | "left" | "right";
 type Align = "start" | "center" | "end";
@@ -61,7 +61,7 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
         align={align}
         sideOffset={sideOffset}
         collisionPadding={8}
-        className={cn("z-50 outline-none", layer.sheet && "max-sm:phone-sheet")}
+        className={cn("z-50 outline-none", layer.sheet && "foot:phone-sheet")}
       >
         <BasePopover.Popup
           ref={refs}
@@ -69,7 +69,7 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
           {...(layer.phone ? { initialFocus: popup } : {})}
           data-phone-layer=""
           {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
-          className={cn(POPOVER_POPUP, KAESO_POPOVER_VARIANTS.padding[padding].classes, layer.sheet && ["max-sm:phone-sheet-popup", SHEET[padding]], className)}
+          className={cn(POPOVER_POPUP, KAESO_POPOVER_VARIANTS.padding[padding].classes, layer.sheet && ["foot:phone-sheet-popup", SHEET[padding]], className)}
         >
           {layer.phone && (
             <PhoneLayerHead
@@ -85,7 +85,7 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
             </PhoneLayerHead>
           )}
           {title && (
-            <BasePopover.Title className={cn("mb-8 text-body font-semibold text-fg wrap-anywhere", layer.sheet && "max-sm:sr-only")}>{title}</BasePopover.Title>
+            <BasePopover.Title className={cn("mb-8 text-body font-semibold text-fg wrap-anywhere", layer.sheet && "foot:sr-only")}>{title}</BasePopover.Title>
           )}
           <InsetContent inset={false}>
             <GutterContent padded={padding === "form"}>{children}</GutterContent>

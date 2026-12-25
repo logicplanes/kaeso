@@ -31,7 +31,7 @@ import { lazyModule, useLazyModuleRetried } from "../../utils/lazy-module.js";
 import { selectsText } from "../../utils/selects-text.js";
 import { RowCheckbox } from "./row-checkbox.js";
 import { useUiText } from "../../i18n/context.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-phone.js";
 import { useHydrating } from "../../hooks/use-hydrating.js";
 
 const virtualRows = lazyModule(() => import("./virtual-rows.js"), { base: () => import.meta.url });
@@ -188,7 +188,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const refs = useMemo(() => mergeRefs(root, ref), [ref]);
   const bar = useRef<HTMLDivElement | null>(null);
   const width = useLayoutWidth(root);
-  const phone = usePhone();
+  const phone = useCompact();
   const narrow = phone || (!!width && width < NARROW);
 
   const flat = useMemo<Flat[]>(() => {

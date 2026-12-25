@@ -208,6 +208,7 @@ theme.push(
   `  --container-cell-md: ${t.width.cellMd}px;`,
   `  --container-cell-lg: ${t.width.cellLg}px;`,
   ...Object.entries(t.dashboard.columns).map(([n, px]) => `  --container-dashboard-${n}: ${px}px;`),
+  `  --container-figures: ${t.dashboard.figures}px;`,
   ...Object.entries(t.dashboard.tabs).map(([n, px]) => `  --container-tabs-${n}: ${px}px;`),
 );
 theme.push(

@@ -225,13 +225,13 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
             align="start"
             sideOffset={6}
             collisionPadding={8}
-            className={cn("z-50 outline-none", sheet && "max-sm:phone-sheet")}
+            className={cn("z-50 outline-none", sheet && "foot:phone-sheet")}
           >
             <BaseSelect.Popup
               ref={layer}
               data-phone-layer=""
               data-select-popup=""
-              className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "max-sm:phone-sheet-popup max-sm:pt-0")}
+              className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "foot:phone-sheet-popup foot:pt-0")}
               style={anchorWidthStyle(triggerWidth)}
             >
               {phone && <PhoneLayerHead>{layerTitle}</PhoneLayerHead>}

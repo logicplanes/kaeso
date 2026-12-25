@@ -9,7 +9,7 @@ import { useWhatsNewAsked } from "./whats-new-request";
 import { ConnectionToast } from "./connection-banner";
 import { onFirstPop } from "./first-pop";
 import { ShortcutsHost } from "./shortcuts";
-import { usePhone } from "./use-phone";
+import { useBar } from "./use-phone";
 import { FeedbackHost } from "./feedback-host";
 import { LocaleSync } from "~/i18n/sync";
 import { t } from "~/i18n";
@@ -109,7 +109,7 @@ function takePlace(place: number): () => void {
 // On a phone the back gesture closes what lies on the page before it leaves the page, as in an app.
 function BackClosesLayers() {
   const router = useRouter();
-  const phone = usePhone();
+  const phone = useBar();
   useEffect(() => {
     if (!phone) return;
     return router.history.block({

@@ -73,7 +73,7 @@ export const RankList = forwardRef<
     return (
       <ol ref={ref} aria-label={ariaLabel} aria-busy className={cn("flex flex-col gap-2", className)}>
         {Array.from({ length: rows }, (_, i) => (
-          <li key={i} className={cn("flex h-36 items-center justify-between gap-12 px-12 max-sm:h-44 max-sm:px-0", onOpen && "coarse:h-44")}>
+          <li key={i} className={cn("flex h-36 items-center justify-between gap-12 px-12 foot:h-44 foot:px-0", onOpen && "coarse:h-44")}>
             <Skeleton shape="line" className={SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]} />
             <Skeleton shape="line" className="w-48" />
           </li>
@@ -161,10 +161,7 @@ export const RankList = forwardRef<
             <span className="relative flex min-w-0 flex-1 items-center gap-8 text-body text-fg">{item.label}</span>
             {item.secondary !== undefined && (
               <span
-                className={cn(
-                  "relative min-w-56 shrink-0 text-right text-small text-fg-tertiary tabular max-sm:min-w-(--k-rank-note)",
-                  changes && "max-sm:hidden",
-                )}
+                className={cn("relative min-w-56 shrink-0 text-right text-small text-fg-tertiary tabular foot:min-w-(--k-rank-note)", changes && "foot:hidden")}
               >
                 {item.secondary}
               </span>
@@ -177,7 +174,7 @@ export const RankList = forwardRef<
             {item.value !== undefined && (
               <SwapValue
                 text={textOf(item.value)}
-                className="relative min-w-64 shrink-0 justify-end text-right text-body font-medium text-fg tabular max-sm:min-w-(--k-rank-value)"
+                className="relative min-w-64 shrink-0 justify-end text-right text-body font-medium text-fg tabular foot:min-w-(--k-rank-value)"
               >
                 {item.value}
               </SwapValue>
@@ -186,8 +183,8 @@ export const RankList = forwardRef<
         );
         // The plate lies under the row's own outline, or a full one hides the ring of the row the keyboard is on.
         const row = cn(
-          "relative isolate flex w-full min-w-0 items-center gap-12 rounded-cell-lg px-12 max-sm:gap-8 max-sm:px-0",
-          fill ? "h-full max-sm:min-h-44" : "h-36 max-sm:h-44",
+          "relative isolate flex w-full min-w-0 items-center gap-12 rounded-cell-lg px-12 foot:gap-8 foot:px-0",
+          fill ? "h-full foot:min-h-44" : "h-36 foot:h-44",
           onOpen && (fill ? "coarse:min-h-44" : "coarse:h-44"),
         );
         return (

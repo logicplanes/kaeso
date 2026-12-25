@@ -1,20 +1,17 @@
-import { createContext, useContext, useSyncExternalStore, type RefObject } from "react";
+import { createContext, useContext, type RefObject } from "react";
+import { useMediaQuery, usePhone } from "../../hooks/use-phone.js";
+import { useSidebar } from "../sidebar/sidebar-state.js";
 
-const WIDE = "(min-width: 1024px)";
-
-const watchWide = (change: () => void) => {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
-
-/** Whether the sidebar stands beside the page; under this width the page's header is the bar that opens it. */
-export const useWide = () =>
-  useSyncExternalStore(
-    watchWide,
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
+/**
+ * Whether the sidebar stands beside the page; without it the page's header is the bar that opens it. An app whose sidebar has a
+ * rail keeps it in every window and on every screen but a phone's; any other sidebar needs a window of 1024px.
+ */
+export function useWide(): boolean {
+  const { railed } = useSidebar();
+  const phone = usePhone();
+  const wide = useMediaQuery("(min-width: 1024px)", true);
+  return railed ? !phone : wide;
+}
 
 const pageOf = (el: Element) => el.closest("[data-tab]");
 

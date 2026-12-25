@@ -5,7 +5,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ClipboardEvent,
   type DragEvent,
   type FormEvent,
@@ -15,6 +14,7 @@ import {
 import { useUiText } from "../../i18n/context.js";
 import { cn } from "../../utils/cn.js";
 import { useControllable } from "../../utils/use-controllable.js";
+import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
 import { Attachments, type Attachment } from "./attachments.js";
@@ -29,16 +29,6 @@ export const KAESO_COMPOSER_VARIANTS = {
   },
 } as const;
 export const KAESO_COMPOSER_DEFAULT_VARIANTS = { size: "md" } as const;
-
-const COARSE = "(pointer: coarse)";
-function subscribeCoarse(onChange: () => void) {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const q = window.matchMedia(COARSE);
-  q.addEventListener?.("change", onChange);
-  return () => q.removeEventListener?.("change", onChange);
-}
-const isCoarse = () => typeof window !== "undefined" && !!window.matchMedia?.(COARSE).matches;
-const useCoarsePointer = () => useSyncExternalStore(subscribeCoarse, isCoarse, () => false);
 
 export interface ComposerProps {
   value?: string | undefined;

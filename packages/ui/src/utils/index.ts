@@ -6,5 +6,6 @@ export { useControllable } from "./use-controllable.js";
 export { PortalContainer, usePortalContainer } from "./portal-context.js";
 export { InsetContent, useGutterPadded, useInset } from "./inset.js";
 export type { StatusTone } from "./tone.js";
+export { PHONE, isPhone, useCompact, useMediaQuery, usePhone } from "../hooks/use-phone.js";
 export { lazyModule, preload, type LazyModule, type LazyModuleOptions } from "./lazy-module.js";
 export { closeTopLayer, hasTopLayer } from "./phone-layer.js";

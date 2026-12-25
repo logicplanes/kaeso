@@ -11,7 +11,7 @@ import { Icon } from "../icon/icon.js";
 import { SwapText } from "../swap-text/swap-text.js";
 import { Table } from "../table/table.js";
 import { useRaised } from "../../utils/inset.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-phone.js";
 
 import { ChartTooltip, Swatch, useSize, type TooltipRow } from "./tooltip.js";
 
@@ -197,7 +197,7 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
 ) {
   const [toggled, setAsTable] = useState(false);
   const asTable = view === undefined ? toggled : view === "table";
-  const phone = usePhone();
+  const phone = useCompact();
   const idle = useIdle();
   const quiet = useDeferredValue(table);
   const t = useUiText();
