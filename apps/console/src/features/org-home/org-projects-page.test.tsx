@@ -227,7 +227,7 @@ describe("organization projects", () => {
     on("POST", PROJECTS, ({ body }: { body: { name: string } }) => project({ id: "proj_new", name: body.name }));
     const { user, router } = await renderApp(PATH);
     await list();
-    await user.click(screen.getByRole("button", { name: "Create project" }));
+    await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Create project" }));
     const dialog = await screen.findByRole("dialog", { name: "Create project" });
     expect(within(dialog).getByText("You become its admin and can add members, models and keys inside it.")).toBeInTheDocument();
     await hoverReason(user, within(dialog).getByRole("button", { name: "Create project" }), "Give the project a name");
@@ -243,7 +243,7 @@ describe("organization projects", () => {
     on("POST", PROJECTS, apiError(409, "conflict", "A project with this name exists."));
     const { user } = await renderApp(PATH);
     await list();
-    await user.click(screen.getByRole("button", { name: "Create project" }));
+    await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Create project" }));
     const dialog = await screen.findByRole("dialog", { name: "Create project" });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Checkout assistant");
     await user.click(within(dialog).getByRole("button", { name: "Create project" }));
@@ -302,7 +302,7 @@ describe("organization projects", () => {
     await user.click(screen.getByRole("tab", { name: "Active" }));
     expect(await screen.findByRole("heading", { name: "No projects match “zzz”" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Search projects" })).toHaveValue("zzz");
-    expect(screen.getByRole("button", { name: "Create project" })).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByRole("button", { name: "Create project" })).toBeInTheDocument();
   });
 
   it("offers to create the first project in an organization without projects", async () => {
@@ -311,7 +311,7 @@ describe("organization projects", () => {
     const { user, router } = await renderApp(PATH);
     expect(await screen.findByRole("heading", { name: "No projects yet" })).toBeInTheDocument();
     expect(screen.queryByRole("searchbox", { name: "Search projects" })).not.toBeInTheDocument();
-    const create = screen.getAllByRole("button", { name: "Create project" });
+    const create = within(screen.getByRole("main")).getAllByRole("button", { name: "Create project" });
     expect(create).toHaveLength(1);
     await user.click(create[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog", { name: "Create project" });

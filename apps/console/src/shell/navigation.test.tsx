@@ -183,16 +183,17 @@ describe("moving around the console", () => {
     project();
     const app = await renderApp(`/orgs/${ORG}/projects`);
     await screen.findByRole("heading", { name: "Projects", level: 1 });
-    const LIMITS = "orgs/:org/projects/:project/limits";
-    expect(requests("GET", LIMITS)).toHaveLength(0);
+    // The page's own question: the sidebar asks for all limits once a page has rested, for its marks.
+    const asked = () => requests("GET", "orgs/:org/projects/:project/limits").filter((r) => r.query.has("level"));
+    expect(asked()).toHaveLength(0);
 
     await app.user.hover(within(sidebar()).getByRole("link", { name: /Checkout assistant/ }));
-    await waitFor(() => expect(requests("GET", LIMITS)).toHaveLength(1));
+    await waitFor(() => expect(asked()).toHaveLength(1));
     expect(app.router.state.location.pathname).toBe(`/orgs/${ORG}/projects`);
 
     await app.user.click(within(sidebar()).getByRole("link", { name: /Checkout assistant/ }));
     await screen.findByRole("heading", { name: "Overview", level: 1 });
-    expect(requests("GET", LIMITS)).toHaveLength(1);
+    expect(asked()).toHaveLength(1);
   });
 
   it("starts a page's data when a link to it in the page gets the keyboard's focus", async () => {

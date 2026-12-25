@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { ALL_PROJECT_RIGHTS, ORG, PROJECT, membership, signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { listed, projectData } from "~/test/fixtures/project";
@@ -195,6 +195,16 @@ describe("keyboard shortcuts", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Keyboard shortcuts" })).not.toBeInTheDocument());
     await user.keyboard("?");
     expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
+  });
+
+  it("lists the keys of the sidebar's areas where the browser leaves them to the page", async () => {
+    Object.defineProperty(window, "kaesoShell", { configurable: true, value: { platform: "linux", post: () => undefined } });
+    onTestFinished(() => void Reflect.deleteProperty(window, "kaesoShell"));
+    signedIn();
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    await ready();
+    await user.keyboard("?");
+    expect(rows(await screen.findByRole("dialog", { name: "Keyboard shortcuts" }), "Anywhere")).toContain("The sidebar's first area; 2 and 3 open the next");
   });
 
   it("lists a project's go-to keys from its pages, leaving out the ones the person can't open", async () => {

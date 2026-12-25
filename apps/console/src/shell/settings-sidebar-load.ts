@@ -1,10 +1,10 @@
-import type { SettingsSidebar } from "./settings-sidebar";
+import type { SettingsPanel } from "./settings-sidebar";
 
-let loaded: { SettingsSidebar: typeof SettingsSidebar } | undefined;
-let loading: Promise<{ SettingsSidebar: typeof SettingsSidebar }> | undefined;
+let loaded: { SettingsPanel: typeof SettingsPanel } | undefined;
+let loading: Promise<{ SettingsPanel: typeof SettingsPanel }> | undefined;
 
 export function loadSettingsSidebar() {
-  loading ??= import("./settings-sidebar").then((m) => (loaded = { SettingsSidebar: m.SettingsSidebar }));
+  loading ??= import("./settings-sidebar").then((m) => (loaded = { SettingsPanel: m.SettingsPanel }));
   return loading;
 }
 

@@ -30,7 +30,7 @@ test("a scheduled organization stays readable without refused requests, sorts fi
   await expect(page.getByText("This organization is scheduled for deletion")).toBeVisible();
 
   await page.goto("/");
-  await expect(page.getByRole("button", { description: "Switch or open settings" }).getByText(/^Deletion on /)).toBeVisible();
+  await expect(page.getByRole("button", { name: /: Deletion on /, description: "Switch or open settings" })).toBeVisible();
   await expect(page.getByText(/It's read-only and its keys stopped working; on .+ it's deleted for good\./)).toBeVisible();
   await expectNoToasts(page);
   await openFirstProject(page);
@@ -61,7 +61,7 @@ test("a scheduled organization stays readable without refused requests, sorts fi
   await page.getByRole("button", { name: "Restore organization" }).click();
   await expect(toastText(page, `${OWNER.org} restored`)).toBeVisible();
   await expect(page.getByText("This organization is scheduled for deletion")).toHaveCount(0);
-  await expect(page.getByRole("button", { description: "Switch or open settings" }).getByText(/^Deletion on /)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /: Deletion on /, description: "Switch or open settings" })).toHaveCount(0);
 });
 
 test("an instance admin deletes a scheduled organization now from the Organizations table", async ({ page }) => {

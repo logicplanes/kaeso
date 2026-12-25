@@ -1,200 +1,288 @@
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
-import { Sidebar, icons } from "@logicplanes/kaeso-ui";
+import { AppSidebar, PhoneNavPending, icons, useInNavigationSheet, useNavigationSheet } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
-import type { ProjectView } from "~/api/generated/types";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
-import { useMemberships, useOrgRights } from "~/auth/session";
-import { compareNames } from "~/format/collate";
+import { projectRightsQuery, useMemberships, useOrgRights, useSession } from "~/auth/session";
+import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
-import { readStored, writeStored } from "~/storage";
-import { PROJECT_ROWS_KEY, readLast, readRecentProjects } from "./last";
+import { ProjectPicture } from "~/kaeso/project-picture";
+import { areaKeys, placeOf, type Area } from "./areas";
+import { readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
-import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, placePath, projectPath } from "./pages";
-import { ProjectPicture } from "~/kaeso/project-picture";
+import { ORG_AREA_PAGES, ORG_SETTINGS_RIGHTS, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
+import { usePinnedProjects } from "./pins";
+import { PROJECTS_AT_MOST, lastProjectRows, shownProjects, useKeptProjectRows, useRecentProjects } from "./project-list";
 import { useProjectPages } from "./project-pages";
-import { readRecent, type RecentIcons } from "./recent";
-import { useViewAs } from "~/auth/view-as";
-import { useShellParams } from "./params";
-
-const RECENT_ICON: RecentIcons = {
-  key: icons.key,
-  model: icons.model,
-  member: icons.member,
-  "service-account": icons.serviceAccount,
-  request: icons.requestLog,
-};
+import { useSidebarMenus, useSidebarMenusAgain } from "./sidebar-menus-load";
 
 function useShellOrg(): string | undefined {
-  const params = useShellParams();
+  const org = useLocation({ select: (l) => placeOf(l.pathname).org });
   const memberships = useMemberships();
-  return params.org ?? readLast()?.org ?? memberships[0]?.org_id;
+  return org ?? readLast()?.org ?? memberships[0]?.org_id;
 }
 
-export function BackToApp({ org }: { org: string | undefined }) {
-  const last = readLast();
-  return <Sidebar.BackLink href={last ? placePath(last) : org ? orgPath(org) : "/"}>{t("shell.backToApp", "Back to app")}</Sidebar.BackLink>;
+/** What needs the person, in words, by the page that shows it; `shell/marks.tsx` fills it once the page is idle. */
+export type MarkedPages = Partial<Record<"limits" | "keys" | "providers" | "updates", string>>;
+
+/** The page each area was left on, where that is another than its first; `shell/left-pages.ts` fills it. */
+export interface LeftPages {
+  home?: string;
+  project?: string;
+  settings?: string;
 }
 
-export function AppSidebar() {
-  const params = useShellParams();
+/** The console's navigation: the rail of its areas and the panel of the one the page is in. */
+export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNode }) {
+  const pathname = useLocation({ select: (l) => l.pathname });
   const org = useShellOrg();
-  const project = params.project;
-  const opened = useQuery({ ...projectQuery(org ?? "", project ?? ""), enabled: !!org && !!project });
+  const inSheet = useInNavigationSheet();
+  // Couldn't they be loaded, a phone's menu tries again each time it is opened.
+  const { menus, failed } = useSidebarMenusAgain(useNavigationSheet().open);
+  const place = placeOf(pathname);
+  const [marks, setMarks] = useState<MarkedPages>({});
+  const [left, setLeft] = useState<LeftPages>({});
+  const opened = useQuery({ ...projectQuery(org ?? "", place.project ?? ""), enabled: !!org && !!place.project });
   const gone = isApiError(opened.error) && (opened.error.type === "not_found" || opened.error.type === "permission_denied");
-  return (
-    <Sidebar aria-label={t("shell.sidebar", "Console")}>
-      <Sidebar.Brand lead={org ? <OrgSwitcher org={org} /> : undefined} wordmark={false}>
-        <Sidebar.CollapseToggle />
-      </Sidebar.Brand>
-      <Sidebar.Search label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
-      <Sidebar.Content>{org && project && !gone ? <ProjectArea org={org} project={project} /> : org && <OrgArea org={org} />}</Sidebar.Content>
-      <Sidebar.Footer>
-        <AccountSwitcher />
-      </Sidebar.Footer>
-    </Sidebar>
-  );
-}
-
-function OrgArea({ org }: { org: string }) {
-  const rights = useOrgRights(org);
-  const pathname = useLocation({ select: (l) => l.pathname });
-  const base = orgPath(org);
-  return (
-    <>
-      <Sidebar.Group>
-        {ORG_AREA_PAGES.filter((p) => rights.has(p.right)).map((p) => {
-          const href = p.path ? `${base}/${p.path}` : base;
-          return (
-            <Sidebar.Item
-              key={p.id}
-              icon={p.icon}
-              href={href}
-              active={pathname === href || pathname === `${href}/` || (!!p.subpages && pathname.startsWith(`${href}/`))}
-            >
-              {p.label()}
-            </Sidebar.Item>
-          );
-        })}
-      </Sidebar.Group>
-      <Projects key={org} org={org} />
-      <OrgAdministration org={org} />
-      <Recent org={org} />
-    </>
-  );
-}
-
-function OrgAdministration({ org }: { org: string }) {
-  const rights = useOrgRights(org);
-  const pages = ORG_ADMINISTRATION_PAGES.filter((p) => rights.has(p.right));
-  if (!pages.length) return null;
-  return (
-    <Sidebar.Group label={t("shell.group.administration", "Administration")} collapsible={false}>
-      {pages.map((p) => (
-        <Sidebar.Item key={p.id} icon={p.icon} href={`/settings/orgs/${org}/${p.path}`}>
-          {p.label()}
-        </Sidebar.Item>
-      ))}
-    </Sidebar.Group>
-  );
-}
-
-function ProjectArea({ org, project }: { org: string; project: string }) {
-  const pages = useProjectPages(org, project);
-  const pathname = useLocation({ select: (l) => l.pathname });
-  const base = projectPath(org, project);
-  const groups = PROJECT_GROUPS.map((group) => ({ group, own: pages.filter((p) => p.group === group.id) })).filter(({ own }) => own.length > 0);
-  const list = (own: typeof pages) =>
-    own.map((p) => {
-      const href = p.path ? `${base}/${p.path}` : base;
-      const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
-      return (
-        <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
-          {p.label()}
-        </Sidebar.Item>
-      );
-    });
-  const [first, ...rest] = groups;
-  const name = useQuery(projectQuery(org, project)).data?.name;
-  const lead = first && !first.group.label ? first : undefined;
+  const area = gone ? "home" : place.area;
+  // Only what the console has already read: the rail never asks for the list itself.
+  const listed = useQuery({ ...orgProjectsQuery(org ?? ""), enabled: false }).data;
+  const last = readLast();
+  const remembered = gone ? undefined : (place.project ?? (last?.org === org ? last?.project : undefined));
+  const known = place.project || !listed || listed.some((p) => p.id === remembered) ? remembered : undefined;
+  const project = known ?? listed?.[0]?.id;
+  if (inSheet)
+    return menus ? (
+      <>
+        <menus.PhoneMenu org={org} project={project} area={area} marks={marks} />
+        {org && !gone && <menus.Beside org={org} pathname={pathname} project={project} marked={project} onMarks={setMarks} onLeft={setLeft} />}
+      </>
+    ) : (
+      <PhoneNavPending aria-label={t("shell.sidebar", "Console")}>
+        {failed && t("shell.menu.failed", "The menu couldn't be loaded. Check your connection, then open it again.")}
+      </PhoneNavPending>
+    );
   return (
     <>
-      <Sidebar.Group>
-        <Sidebar.Item icon={icons.chevronLeft} href={`${orgPath(org)}/projects`}>
-          {t("shell.allProjects", "All projects")}
-        </Sidebar.Item>
-      </Sidebar.Group>
-      {lead && (
-        <Sidebar.Group label={name} collapsible={false}>
-          {list(lead.own)}
-        </Sidebar.Group>
+      <AppSidebar
+        aria-label={pathname.startsWith("/settings") ? t("common.settings", "Settings") : t("shell.sidebar", "Console")}
+        area={area}
+        rail={<Rail area={area} org={org} project={project} update={marks.updates} left={gone ? {} : left} none={listed?.length === 0} />}
+        panel={(shown) =>
+          shown === "settings" || shown === "account" ? (
+            settings(shown)
+          ) : !org ? (
+            <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{""}</AppSidebar.Title>
+          ) : shown === "project" && project ? (
+            <ProjectPanel org={org} project={project} listed={listed?.find((p) => p.id === project)?.name} marks={marks} />
+          ) : (
+            <HomePanel org={org} marks={marks} />
+          )
+        }
+      />
+      {menus && org && !gone && (
+        <menus.Beside org={org} pathname={pathname} project={project} marked={area === "project" ? project : undefined} onMarks={setMarks} onLeft={setLeft} />
       )}
-      {(lead ? rest : groups).map(({ group, own }) => (
-        <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
-          {list(own)}
-        </Sidebar.Group>
-      ))}
     </>
   );
 }
 
-// More projects than fit beside the pages: the ones opened last and a way to all of them, so Administration stays in the window.
-const PROJECTS_AT_MOST = 20;
-const PROJECTS_SHOWN = 5;
-
-function recentFirst(projects: ProjectView[], recent: string[]): ProjectView[] {
-  const place = (p: ProjectView) => (recent.includes(p.id) ? recent.indexOf(p.id) : recent.length);
-  return [...projects].sort((a, b) => place(a) - place(b) || compareNames(a.name, b.name));
+interface RailProps {
+  /** There is no project to open yet, as far as the console knows. */
+  none: boolean;
+  org: string | undefined;
+  project: string | undefined;
+  update: string | undefined;
+  left: LeftPages;
 }
 
-function lastProjectRows(): number {
-  const rows = Number(readStored(PROJECT_ROWS_KEY) ?? Number.NaN);
-  return Number.isInteger(rows) && rows >= 0 && rows <= PROJECTS_AT_MOST ? rows : 2;
+function Rail({ area, none, org, project, update, left }: RailProps & { area: Area }) {
+  return (
+    <AppSidebar.Rail
+      head={
+        <>
+          {org && <OrgSwitcher org={org} />}
+          <AppSidebar.RailItem icon={icons.search} label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
+        </>
+      }
+      foot={
+        <>
+          <AppSidebar.RailItem icon={icons.help} label={t("account.about.docs", "Documentation")} href={docsPage("/")} external />
+          <AccountSwitcher active={area === "account"} />
+        </>
+      }
+    >
+      <Areas org={org} project={project} update={update} left={left} none={none} />
+    </AppSidebar.Rail>
+  );
+}
+
+const areaKey = (n: string) => (areaKeys() ? { shortcut: ["alt", n] } : {});
+
+function Areas({ org = "", project, update, left, none }: RailProps) {
+  const session = useSession();
+  const rights = useOrgRights(org);
+  const settings = org ? ORG_SETTINGS_RIGHTS.find(([, right]) => rights.has(right))?.[0] : undefined;
+  return (
+    <>
+      {org && (
+        <>
+          <AppSidebar.RailItem area="home" icon={icons.home} label={t("shell.area.home", "Home")} href={left.home ?? orgPath(org)} {...areaKey("1")} />
+          {/* Without a project it makes the first one, and is left out for people who may not. */}
+          {(!none || rights.has("projects.create")) && (
+            <AppSidebar.RailItem
+              area="project"
+              icon={icons.project}
+              label={t("common.project", "Project")}
+              href={left.project ?? (project ? projectPath(org, project) : `${orgPath(org)}/projects${none ? "?create=true" : ""}`)}
+              {...areaKey("2")}
+            />
+          )}
+        </>
+      )}
+      {(settings || session.user.is_instance_admin) && (
+        <AppSidebar.RailItem
+          area="settings"
+          icon={icons.settings}
+          label={settings ? t("shell.orgSettings", "Organization settings") : t("shell.instance", "Instance")}
+          mark={update}
+          href={left.settings ?? (settings ? `/settings/orgs/${org}/${settings}` : "/settings/instance/general")}
+          {...areaKey("3")}
+        />
+      )}
+    </>
+  );
 }
 
 function Projects({ org }: { org: string }) {
+  const session = useSession();
+  const rights = useOrgRights(org);
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const menus = useSidebarMenus();
   const projects = useQuery(orgProjectsQuery(org));
-  const viewAs = useViewAs();
+  const pinned = usePinnedProjects(session.user.id);
   const all = projects.data ?? [];
-  const list = all.length > PROJECTS_AT_MOST ? recentFirst(all, viewAs ? [] : readRecentProjects()).slice(0, PROJECTS_SHOWN) : all;
-  const rows = list.length + (list.length < all.length ? 1 : 0);
+  const list = shownProjects(all, pinned, useRecentProjects(), PROJECTS_AT_MOST);
   // The rows there were last time are held while the projects load, or what stands under them jumps.
   const [known] = useState(lastProjectRows);
-  const own = projects.isSuccess && !viewAs;
-  useEffect(() => {
-    if (own) writeStored(PROJECT_ROWS_KEY, String(rows));
-  }, [own, rows]);
+  useKeptProjectRows(projects.isSuccess ? list.length : undefined);
+  if (!rights.has("org.view") && !all.length) return null;
+  const href = `${orgPath(org)}/projects`;
   return (
-    <Sidebar.Group label={t("common.projects", "Projects")} id="projects">
-      {projects.isPending && <Sidebar.Loading rows={known} />}
+    <AppSidebar.Section label={t("common.projects", "Projects")} id="projects" action={menus && <menus.ProjectCreate org={org} />}>
+      {projects.isPending && <AppSidebar.Loading rows={known} />}
       {list.map((p) => (
-        <Sidebar.Item key={p.id} leading={<ProjectPicture org={org} project={p} />} href={projectPath(org, p.id)}>
+        <AppSidebar.Item
+          key={p.id}
+          leading={<ProjectPicture org={org} project={p} />}
+          href={projectPath(org, p.id)}
+          menu={menus && <menus.ProjectMenu org={org} project={p.id} pinned={pinned.includes(p.id)} />}
+        >
           {p.name}
-        </Sidebar.Item>
+        </AppSidebar.Item>
       ))}
-      {list.length < all.length && (
-        <Sidebar.Item icon={icons.project} href={`${orgPath(org)}/projects`}>
-          {t("shell.allProjectsCount", "All {count} projects", { count: formatNumber(all.length) })}
-        </Sidebar.Item>
+      {rights.has("org.view") && (
+        <AppSidebar.Item quiet href={href} active={pathname === href}>
+          {list.length < all.length
+            ? t("shell.allProjectsCount", "All {count} projects", { count: formatNumber(all.length) })
+            : t("shell.allProjects", "All projects")}
+        </AppSidebar.Item>
       )}
-    </Sidebar.Group>
+    </AppSidebar.Section>
   );
 }
 
-function Recent({ org }: { org: string }) {
-  const base = `${orgPath(org)}/`;
-  const recent = readRecent().filter((r) => r.href.startsWith(base));
-  if (useViewAs() || !recent.length) return null;
+function HomePanel({ org, marks }: { org: string; marks: MarkedPages }) {
+  const session = useSession();
+  const rights = useOrgRights(org);
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const menus = useSidebarMenus();
+  const base = orgPath(org);
+  const name = session.memberships.find((m) => m.org_id === org)?.org_name ?? t("common.organization", "Organization");
   return (
-    <Sidebar.Group label={t("shell.palette.recent", "Recent")} id="recent">
-      {recent.map((r) => (
-        <Sidebar.Item key={`${r.kind}:${r.id}`} icon={RECENT_ICON[r.kind]} href={r.href}>
-          {r.label}
-        </Sidebar.Item>
-      ))}
-    </Sidebar.Group>
+    <>
+      <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{name}</AppSidebar.Title>
+      <AppSidebar.Content>
+        <AppSidebar.Section>
+          {ORG_AREA_PAGES.filter((p) => p.id !== "projects" && rights.has(p.right)).map((p) => {
+            const href = p.path ? `${base}/${p.path}` : base;
+            return (
+              <AppSidebar.Item
+                key={p.id}
+                icon={p.icon}
+                href={href}
+                active={pathname === href || pathname === `${href}/` || (!!p.subpages && pathname.startsWith(`${href}/`))}
+                mark={p.id === "providers" ? marks.providers : undefined}
+              >
+                {p.label()}
+              </AppSidebar.Item>
+            );
+          })}
+        </AppSidebar.Section>
+        <Projects key={org} org={org} />
+        {menus && <menus.Recent org={org} />}
+      </AppSidebar.Content>
+    </>
+  );
+}
+
+function ProjectPanel({ org, project, listed, marks }: { org: string; project: string; listed: string | undefined; marks: MarkedPages }) {
+  const session = useSession();
+  const pages = useProjectPages(org, project);
+  const waits = useQuery(projectRightsQuery(session, org, project)).isPending;
+  const known = useQuery(projectQuery(org, project));
+  const name = known.data?.name ?? listed ?? (known.isError ? t("common.project", "Project") : undefined);
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const menus = useSidebarMenus();
+  const base = projectPath(org, project);
+  const action = <AppSidebar.CollapseToggle />;
+  return (
+    <>
+      {menus && name ? (
+        <menus.ProjectTitle org={org} project={project} name={name} action={action} />
+      ) : (
+        <AppSidebar.Title action={action}>{name}</AppSidebar.Title>
+      )}
+      <AppSidebar.Content>
+        {waits && (
+          <AppSidebar.Section>
+            <AppSidebar.Loading rows={5} />
+          </AppSidebar.Section>
+        )}
+        {PROJECT_GROUPS.map((group) => {
+          const own = pages.filter((p) => p.group === group.id);
+          if (!own.length) return null;
+          return (
+            <AppSidebar.Section
+              key={group.id}
+              label={group.label?.()}
+              action={group.id === "gateway" && menus && <menus.GatewayCreate org={org} project={project} />}
+            >
+              {own.map((p) => {
+                const href = p.path ? `${base}/${p.path}` : base;
+                return (
+                  <AppSidebar.Item
+                    key={p.id}
+                    icon={p.icon}
+                    // The limits page then starts with the ones that are nearly used up.
+                    href={p.id === "limits" && marks.limits ? `${href}?sort=used` : href}
+                    active={pathname === href || (!!p.path && pathname.startsWith(`${href}/`))}
+                    mark={p.id === "limits" ? marks.limits : p.id === "keys" ? marks.keys : undefined}
+                    shortcut={[["g"], [p.key]]}
+                    {...(p.id === "settings" ? { name: t("shell.projectSettings", "Project settings") } : {})}
+                  >
+                    {p.label()}
+                  </AppSidebar.Item>
+                );
+              })}
+            </AppSidebar.Section>
+          );
+        })}
+        {menus && <menus.Recent org={org} project={project} />}
+      </AppSidebar.Content>
+    </>
   );
 }

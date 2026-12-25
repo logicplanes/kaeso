@@ -1,5 +1,6 @@
 import { Dialog, Kbd, Text } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
+import { areaKeys } from "./areas";
 import { useGoKeys, type GoKey } from "./go-keys";
 
 interface Row {
@@ -19,6 +20,7 @@ const general = (): Row[] => [
   { id: "create", label: t("shell.shortcut.create", "Create on this page"), keys: ["c"] },
   { id: "search", label: t("shell.shortcut.search", "Search this page"), keys: ["/"] },
   { id: "sidebar", label: t("shell.shortcut.sidebar", "Collapse or expand the sidebar"), keys: ["["] },
+  ...(areaKeys() ? [{ id: "areas", label: t("shell.shortcut.areas", "The sidebar's first area; 2 and 3 open the next"), keys: ["alt", "1"] }] : []),
   { id: "close", label: t("shell.shortcut.close", "Close a dialog or panel"), keys: ["escape"] },
   { id: "help", label: t("shell.shortcut.help", "This list"), keys: ["?"] },
 ];

@@ -1,0 +1,96 @@
+import { forwardRef, type RefObject } from "react";
+import { Popover } from "@base-ui/react/popover";
+import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
+import { icons } from "../../icons/vocabulary.js";
+import { CommandList } from "../command-list/command-list.js";
+import { Highlight } from "../combobox/combobox.js";
+import { Icon } from "../icon/icon.js";
+import type { AppSidebarOption, AppSidebarPicker } from "./app-sidebar.js";
+
+export interface AppSidebarPickerPopupProps extends AppSidebarPicker {
+  anchor: RefObject<HTMLButtonElement | null>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPicked: () => void;
+}
+
+const ALL = "\u0000all";
+
+const asLink = ({ label, href }: AppSidebarOption) =>
+  href === undefined
+    ? {}
+    : {
+        render: ({ query }: { query: string }) => (
+          <a
+            href={href}
+            tabIndex={-1}
+            className="flex min-w-0 flex-1 items-center self-stretch"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey) e.stopPropagation();
+              else e.preventDefault();
+            }}
+          >
+            <span className="truncate">
+              <Highlight text={label} query={query} />
+            </span>
+          </a>
+        ),
+      };
+
+export const AppSidebarPickerPopup = forwardRef<HTMLDivElement, AppSidebarPickerPopupProps>(function AppSidebarPickerPopup(
+  { label, placeholder, options, value, onValueChange, all, anchor, open, onOpenChange, onPicked },
+  ref,
+) {
+  const container = usePortalContainer();
+  return (
+    <Popover.Root
+      open={open}
+      onOpenChange={(next, details) => {
+        // A press on the name closes the list itself; closing it here first would open it again.
+        if (details.reason === "outside-press" && anchor.current?.contains(details.event.target as Node)) return;
+        onOpenChange(next);
+      }}
+    >
+      <Popover.Portal container={container}>
+        <Popover.Positioner
+          anchor={anchor}
+          positionMethod="fixed"
+          collisionBoundary={pageBoundary()}
+          side="bottom"
+          align="start"
+          sideOffset={6}
+          collisionPadding={8}
+          className="z-50 outline-none"
+        >
+          <Popover.Popup
+            ref={ref}
+            aria-label={label}
+            finalFocus={anchor}
+            className="flex w-320 max-w-full-bleed-4 flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion"
+          >
+            <CommandList
+              aria-label={label}
+              placeholder={placeholder}
+              autoFocus
+              loading={!options}
+              value={value}
+              counts={false}
+              groups={[
+                { id: "options", items: (options ?? []).map((o) => ({ value: o.value, label: o.label, leading: o.leading, ...asLink(o) })) },
+                ...(all
+                  ? [{ id: "all", items: [{ value: ALL, label: all.label, leading: <Icon icon={icons.list} size="sm" className="mx-2 text-fg-secondary" /> }] }]
+                  : []),
+              ]}
+              onSelect={(next) => {
+                onPicked();
+                if (next === ALL) all?.onSelect();
+                else if (next !== value) onValueChange(next);
+              }}
+            />
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+});
+AppSidebarPickerPopup.displayName = "AppSidebar.PickerPopup";

@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { Suspense, lazy } from "react";
 import { expect, it, vi } from "vitest";
 import { keyByIdQuery } from "~/api/queries/by-id";
 import { queryClient } from "~/query";
@@ -39,6 +40,26 @@ it("asks for all ids drawn at once in one request, and only for the new ones lat
   );
   expect(await screen.findByText("key_3: name of key_3")).toBeInTheDocument();
   expect(asked()).toEqual(["key_1,key_gone,key_2", "key_3"]);
+});
+
+it("asks once the page is there when React put its first render aside, and says nothing to a page that isn't", async () => {
+  const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  on("GET", KEYS, answers);
+  let arrive: ((module: { default: () => null }) => void) | undefined;
+  const Neighbour = lazy(() => new Promise<{ default: () => null }>((resolve) => (arrive = resolve)));
+  show(
+    <Suspense fallback="loading">
+      <Names ids={["key_1"]} />
+      <Neighbour />
+    </Suspense>,
+  );
+  await act(async () => {});
+  expect(screen.getByText("loading")).toBeInTheDocument();
+  expect(requests("GET", KEYS)).toHaveLength(0);
+  await act(async () => arrive?.({ default: () => null }));
+  expect(await screen.findByText("key_1: name of key_1")).toBeInTheDocument();
+  expect(said).not.toHaveBeenCalled();
+  said.mockRestore();
 });
 
 it("asks for at most 100 at a time", async () => {

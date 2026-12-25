@@ -15,6 +15,8 @@ queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, ret
 
 beforeEach(() => {
   resetNetwork();
+  // The window here is 1024px wide, where the sidebar's panel starts hidden: these tests are a person who shows it.
+  window.localStorage.setItem("kaeso:kaeso:sidebar:collapsed", "false");
 });
 
 afterEach(() => {

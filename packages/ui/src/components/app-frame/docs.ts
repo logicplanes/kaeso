@@ -13,7 +13,8 @@ export const docs = {
       phoneLead:
         "What stands at the left of the phone bar in the wordmark's place: the same switcher or back link as `Sidebar.Brand`'s `lead`, so the place the app is in is one tap away; it fits its content, a long name ends in an ellipsis before the buttons, and a switcher's menu opens below it. Given, it takes the wordmark's place even where it shows nothing, so leave it out where the bar should keep the wordmark.",
       phoneActions: "Icon buttons in the phone bar before the navigation toggle, such as search, so it is one tap away; pass `tooltip={false}` to each.",
-      sidebar: "The Sidebar.",
+      phoneScreen: "The navigation fills the screen of a phone, as a `PhoneNav` the sidebar draws there, and is built once the page is idle.",
+      sidebar: "The `Sidebar` or `AppSidebar`. In the phone's navigation, where `useInNavigationSheet()` is true, it may draw a `PhoneNav` instead.",
       wordmark:
         "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.",
     },

@@ -32,10 +32,10 @@ test("general: the organization is renamed and renamed back", async ({ page }) =
   await name.fill("Northwind");
   await name.press("Enter");
   await expect(toastText(page, "Name saved")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Settings" }).getByText("Northwind", { exact: true })).toBeVisible();
+  await expect(page.locator('nav[aria-label="Settings"] [data-sidebar-panel]').getByText("Northwind", { exact: true })).toBeVisible();
   await name.fill(OWNER.org);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "Settings" }).getByText(OWNER.org, { exact: true })).toBeVisible();
+  await expect(page.locator('nav[aria-label="Settings"] [data-sidebar-panel]').getByText(OWNER.org, { exact: true })).toBeVisible();
 });
 
 test("members: a member's organization role changes in the sheet", async ({ page }) => {
@@ -132,7 +132,7 @@ test("projects: the settings address opens the organization's Projects page; a p
   await page.goto(`/settings/orgs/${org}/projects`);
   await expect(page).toHaveURL(new RegExp(`/orgs/${org}/projects$`));
   await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Create project" }).click();
   const dialog = page.getByRole("dialog", { name: "Create project" });
   await dialog.getByLabel("Name").fill("Research");
   await dialog.getByRole("button", { name: "Create project" }).click();

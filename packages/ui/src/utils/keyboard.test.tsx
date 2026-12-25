@@ -39,6 +39,25 @@ describe("watchKeyboard", () => {
     expect(value("--k-view-height")).toBe("");
   });
 
+  it("does the same for the search of a phone's navigation, which stands beside the frame", () => {
+    const view = screenOf(844);
+    render(
+      <>
+        <div data-app-frame="screen" />
+        <nav data-phone-nav="">
+          <input aria-label="Search" />
+        </nav>
+      </>,
+    );
+    const stop = watchKeyboard();
+    screen.getByRole("textbox").focus();
+    Object.assign(view, { height: 508 });
+    act(() => void view.dispatchEvent(new Event("resize")));
+    expect(root).toHaveAttribute("data-k-keyboard");
+    expect(value("--k-view-height")).toBe("508px");
+    stop();
+  });
+
   it("leaves the frame alone for a field in a sheet over it, and for the browser's own bars", () => {
     const view = screenOf(508);
     render(<input aria-label="Name" />);
