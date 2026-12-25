@@ -7,7 +7,7 @@ use kaeso_store::pg::key_lifecycle;
 use kaeso_store::pg::members::{self, ProjectMember};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 
 use super::{ARCHIVED, ensure_active};
 use crate::platform::access::Ctx;
@@ -64,12 +64,26 @@ fn view(m: &ProjectMember) -> ApiResult<ProjectMemberView> {
     })
 }
 
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ProjectMemberFilter {
+    #[doc = "Only these people: 1 to 100 ids separated by commas. Ids that aren't in\n\
+        this list are left out; `limit` is then 100 by default, and every other filter\n\
+        still applies."]
+    #[serde(
+        default,
+        deserialize_with = "crate::platform::params::ids::<UserId, _>"
+    )]
+    #[param(value_type = Option<String>, example = "usr_01k7a3f8m2xq4v9c5r6t8w0yz1,usr_01k7a3f8m2xq4v9c5r6t8w0yz2")]
+    pub ids: Option<Vec<uuid::Uuid>>,
+}
+
 #[utoipa::path(
     get,
     path = "/orgs/{org}/projects/{project}/members",
     summary = "The project's members.",
     tag = "projects",
-    params(("org" = OrgId, Path), ("project" = ProjectId, Path), PageParams),
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), PageParams, ProjectMemberFilter),
     responses((status = 200, body = List<ProjectMemberView>))
 )]
 pub async fn list(
@@ -77,11 +91,13 @@ pub async fn list(
     ctx: Ctx,
     Path(_p): Path<(String, String)>,
     Query(page): Query<PageParams>,
+    Query(f): Query<ProjectMemberFilter>,
 ) -> ApiResult<Json<List<ProjectMemberView>>> {
-    let page = page.page()?;
+    let page = page.page_of(f.ids.as_deref())?;
     let rows = members::list_project(
         &state.pg,
         ctx.project()?.project.id,
+        f.ids.as_deref(),
         page.after,
         page.fetch(),
     )

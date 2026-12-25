@@ -1,14 +1,21 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { orgMembersQuery, platformKeysQuery } from "~/api/queries/orgs";
+import { orgMemberByIdQuery, orgServiceAccountByIdQuery } from "~/api/queries/by-id";
+import { platformKeysQuery } from "~/api/queries/orgs";
+import type { ServiceAccountView } from "~/api/generated/types";
 import { useOrgRights, useSession } from "~/auth/session";
+import { projectRightsAs, useViewAs } from "~/auth/view-as";
 import { t } from "~/i18n";
+import { useById, type ById, type Find } from "~/kaeso/by-id";
 import { partyText, userLabel, type PartyLabel, type PartyRef } from "~/kaeso/party";
 
 export function useOrgPartyLabel(org: string): (p: PartyRef) => PartyLabel {
   const session = useSession();
   const rights = useOrgRights(org);
-  const members = useQuery({ ...orgMembersQuery(org), enabled: rights.has("members.view") });
+  const { find } = useById(
+    useCallback((id: string) => orgMemberByIdQuery(org, id), [org]),
+    rights.has("members.view"),
+  );
   const keys = useQuery({ ...platformKeysQuery(org, true), enabled: rights.has("platform_keys.view") });
   return useCallback(
     (p: PartyRef) => {
@@ -16,8 +23,9 @@ export function useOrgPartyLabel(org: string): (p: PartyRef) => PartyLabel {
       if (p.kind === "system") return named(t("org.party.system", "System"));
       if (p.kind === "user") {
         if (p.id === session.user.id) return userLabel(session.user, true);
-        const member = members.data?.find((m) => m.user.id === p.id)?.user;
-        return member ? userLabel(member) : named(p.id ?? t("org.party.member", "A member"));
+        if (!p.id) return named(t("org.party.member", "A member"));
+        const member = find(p.id);
+        return member ? userLabel(member.user) : { ...named(p.id), waits: member === undefined };
       }
       if (p.kind === "org_platform_key") {
         const name = keys.data?.find((k) => k.id === p.id)?.name ?? p.id;
@@ -28,11 +36,30 @@ export function useOrgPartyLabel(org: string): (p: PartyRef) => PartyLabel {
         return named(p.id ? t("org.party.serviceAccount", "Service account {id}", { id: p.id }) : t("org.party.serviceAccountUnnamed", "Service account"));
       return named(p.id ?? p.kind);
     },
-    [keys.data, members.data, session.user],
+    [keys.data, find, session.user],
   );
 }
 
 export function useOrgPartyName(org: string): (p: PartyRef) => string {
   const label = useOrgPartyLabel(org);
-  return useCallback((p: PartyRef) => partyText(label(p)), [label]);
+  return useCallback((p: PartyRef) => (label(p).waits ? "…" : partyText(label(p))), [label]);
+}
+
+/** The organization's service accounts by id. The gateway names those the person may see; a preview shows only what the previewed one may. */
+export function useOrgServiceAccounts(org: string, enabled: boolean): ById<ServiceAccountView> {
+  const view = useViewAs();
+  const { find, failed, load } = useById(
+    useCallback((id: string) => orgServiceAccountByIdQuery(org, id), [org]),
+    enabled,
+  );
+  const shown = useCallback(
+    (find: Find<ServiceAccountView>): Find<ServiceAccountView> =>
+      (id) => {
+        const account = find(id);
+        const rights = account && projectRightsAs(org, account.project_id, view)?.rights;
+        return rights && !rights.has("service_accounts.view") ? null : account;
+      },
+    [org, view],
+  );
+  return { find: useMemo(() => shown(find), [shown, find]), failed, load: async (ids) => shown(await load(ids)) };
 }

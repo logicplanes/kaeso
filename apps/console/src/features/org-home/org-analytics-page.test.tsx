@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { UsageRow } from "~/api/generated/types";
@@ -6,9 +6,11 @@ import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, myMembership, project, sig
 import { credential, member, notifications, serviceAccount, usageRow } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { queryClient } from "~/query";
 
 const PERIOD = "from=2026-10-01&to=2026-10-07";
 const USAGE = "orgs/:org/usage";
+const ACCOUNTS = "orgs/:org/service-accounts";
 
 function usage(rows: Partial<Record<string, { data: UsageRow[] } | Response>>) {
   on("GET", USAGE, ({ query }: { query: URLSearchParams }) => rows[query.get("group_by") ?? ""] ?? { data: [] });
@@ -177,9 +179,7 @@ describe("organization analytics", () => {
     onPhone();
     signedIn();
     on("GET", "orgs/:org/members", page([member()]));
-    on("GET", "orgs/:org/projects/:project/service-accounts", ({ params }: { params: Record<string, string> }) =>
-      page(params.project === PROJECT ? [serviceAccount()] : []),
-    );
+    on("GET", "orgs/:org/service-accounts", page([serviceAccount()]));
     usage({
       project: wrap([usageRow(PROJECT, { requests: 30 })]),
       member: wrap([usageRow("service_account:sa_bot", { requests: 20 })]),
@@ -353,9 +353,7 @@ describe("organization analytics", () => {
   it("names members, former members and service accounts in the breakdown by member", async () => {
     signedIn();
     on("GET", "orgs/:org/members", page([member(), member({ user: { id: "usr_grace", name: "Grace Hopper", email: "grace@example.com" } })]));
-    on("GET", "orgs/:org/projects/:project/service-accounts", ({ params }: { params: Record<string, string> }) =>
-      page(params.project === PROJECT ? [serviceAccount()] : []),
-    );
+    on("GET", "orgs/:org/service-accounts", page([serviceAccount()]));
     usage({
       member: wrap([
         usageRow("user:usr_ada", { requests: 50 }),
@@ -383,19 +381,14 @@ describe("organization analytics", () => {
       ]),
     );
     expect(within(table).getByRole("columnheader", { name: "Member" })).toBeInTheDocument();
-    expect(
-      requests("GET", "orgs/:org/projects/:project/service-accounts")
-        .map((r) => r.params.project)
-        .sort(),
-    ).toEqual([PROJECT, OTHER_PROJECT]);
+    expect(requests("GET", ACCOUNTS).map((r) => r.query.get("ids"))).toEqual(["sa_bot,sa_lost"]);
+    expect(requests("GET", "orgs/:org/members").map((r) => r.query.get("ids"))).toEqual(["usr_ada,usr_grace,usr_gone"]);
   });
 
   it("sorts the breakdown by a number and downloads the rows as shown, named as in the table", async () => {
     signedIn();
     on("GET", "orgs/:org/members", page([member()]));
-    on("GET", "orgs/:org/projects/:project/service-accounts", ({ params }: { params: Record<string, string> }) =>
-      page(params.project === PROJECT ? [serviceAccount()] : []),
-    );
+    on("GET", "orgs/:org/service-accounts", page([serviceAccount()]));
     usage({
       project: wrap([usageRow(PROJECT, { requests: 50, cost: "1" }), usageRow("proj_gone", { requests: 5, cost: "9" })]),
       model: wrap([usageRow("openai/gpt-5", { requests: 3 }), usageRow("unknown", { requests: 2 })]),
@@ -440,22 +433,35 @@ describe("organization analytics", () => {
     click.mockRestore();
   });
 
-  it("looks for service accounts only until each one in the breakdown is found", async () => {
-    const many = ["proj_1", "proj_2", "proj_3", "proj_4", "proj_5", "proj_6"].map((id) => project({ id, name: id }));
-    signedIn({ projects: many });
+  it("looks for no service accounts where the page doesn't show members", async () => {
+    signedIn();
+    usage({
+      project: wrap([usageRow(PROJECT, { requests: 7 })]),
+      member: wrap([usageRow("service_account:sa_bot", { requests: 7 })]),
+    });
+    await renderApp(`/orgs/${ORG}/analytics?${PERIOD}`);
+    await waitFor(() => expect(usageQueries().some((q) => q.group_by === "project")).toBe(true));
+    expect((await screen.findAllByText("Checkout assistant")).length).toBeGreaterThan(0);
+    expect(usageQueries().some((q) => q.group_by === "member")).toBe(false);
+    expect(requests("GET", ACCOUNTS)).toHaveLength(0);
+  });
+
+  it("settles after the members were shown, also for another period, and looks for no service accounts again", async () => {
+    signedIn();
     on("GET", "orgs/:org/members", page([member()]));
-    on("GET", "orgs/:org/projects/:project/service-accounts", ({ params }: { params: Record<string, string> }) =>
-      page(params.project === "proj_2" ? [serviceAccount()] : [serviceAccount({ id: `sa_${params.project}`, name: "Unused" })]),
-    );
-    usage({ member: wrap([usageRow("user:usr_ada", { requests: 5 }), usageRow("service_account:sa_bot", { requests: 2 })]) });
-    await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&by=member`);
-    const table = await breakdown();
-    expect(await within(table).findByText("Service account in proj_2")).toBeInTheDocument();
-    expect(
-      requests("GET", "orgs/:org/projects/:project/service-accounts")
-        .map((r) => r.params.project)
-        .sort(),
-    ).toEqual(["proj_1", "proj_2", "proj_3", "proj_4"]);
+    on("GET", ACCOUNTS, page([serviceAccount()]));
+    usage({ project: wrap([usageRow(PROJECT, { requests: 7 })]), member: wrap([usageRow("service_account:sa_bot", { requests: 7 })]) });
+    const { router } = await renderApp(`/orgs/${ORG}/analytics/members?${PERIOD}`);
+    await waitFor(() => expect(requests("GET", ACCOUNTS).length).toBeGreaterThan(0));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    const asked = requests("GET", ACCOUNTS).length;
+    await queryClient.invalidateQueries({ refetchType: "none" });
+    await act(() => router.navigate({ href: `/orgs/${ORG}/analytics?${PERIOD}` }));
+    await act(() => router.navigate({ href: `/orgs/${ORG}/analytics?from=2026-10-02&to=2026-10-08` }));
+    await waitFor(() => expect(usageQueries().some((q) => q.from === "2026-10-02")).toBe(true));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(document.querySelector("main [aria-busy=true]")).toBeNull();
+    expect(requests("GET", ACCOUNTS)).toHaveLength(asked);
   });
 
   it("asks for no service accounts when only people made requests", async () => {
@@ -465,13 +471,13 @@ describe("organization analytics", () => {
     await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&by=member`);
     const table = await breakdown();
     expect(await within(table).findByText("Ada Okafor (you)")).toBeInTheDocument();
-    expect(requests("GET", "orgs/:org/projects/:project/service-accounts")).toHaveLength(0);
+    expect(requests("GET", ACCOUNTS)).toHaveLength(0);
   });
 
   it("names a service account by id when its project's accounts couldn't load", async () => {
     signedIn();
     on("GET", "orgs/:org/members", page([member()]));
-    on("GET", "orgs/:org/projects/:project/service-accounts", apiError(403, "forbidden", "The gateway failed."));
+    on("GET", ACCOUNTS, apiError(403, "forbidden", "The gateway failed."));
     usage({ member: wrap([usageRow("service_account:sa_bot", { requests: 20 })]) });
     await renderApp(`/orgs/${ORG}/analytics/breakdown?${PERIOD}&by=member`);
     const table = await breakdown();

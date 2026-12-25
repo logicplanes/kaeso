@@ -290,8 +290,8 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                 {t("models.aliases", "Aliases")}
               </Tabs.Tab>
               <Tabs.Tab value="prices">{t("models.prices.title", "Prices")}</Tabs.Tab>
-              {(retiring.data?.data.length ?? 0) > 0 && (
-                <Tabs.Tab value="retiring" count={retiring.data?.data.length}>
+              {(tab === "retiring" || (retiring.data?.data.length ?? 0) > 0) && (
+                <Tabs.Tab value="retiring" {...(retiring.data ? { count: retiring.data.data.length } : {})}>
                   {t("models.retiring.title", "Retiring")}
                 </Tabs.Tab>
               )}
@@ -348,7 +348,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
             </Toolbar>
           )}
           <AppFrame.Body padding="list">
-            <RetiringBanner count={retiring.data?.soon ?? 0} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
+            <RetiringBanner org={org} project={project} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
             {catalogue.isError ? (
               <LoadFailed query={catalogue} title={t("models.catalogueFailed", "The catalogue couldn't load")} />
             ) : (
