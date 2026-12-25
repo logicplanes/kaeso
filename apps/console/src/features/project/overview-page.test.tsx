@@ -238,6 +238,23 @@ describe("the project overview", () => {
     expect(await screen.findByText("No requests yet; they show here as they arrive")).toBeInTheDocument();
   });
 
+  it("never draws rows for models and keys a new project doesn't have", async () => {
+    signedIn();
+    projectData();
+    usage({});
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    const late = () => new Promise((resolve) => setTimeout(() => resolve(listed([])), 1_000));
+    on("GET", "orgs/:org/projects/:project/models", late);
+    on("GET", "orgs/:org/projects/:project/keys", late);
+    let rows = false;
+    const watch = new MutationObserver(() => (rows ||= !!document.querySelector('ol[aria-label="Models"][aria-busy], ol[aria-label="API keys"][aria-busy]')));
+    watch.observe(document.body, { childList: true, subtree: true });
+    await renderApp(projectPath());
+    expect(await screen.findByText("No models yet; apps may call only the ones listed here")).toBeInTheDocument();
+    watch.disconnect();
+    expect(rows).toBe(false);
+  });
+
   it("asks nothing of a project that only rests", async () => {
     signedIn();
     projectData({ models: [catalogueModel()], keys: [apiKey({ last_used_at: null })] });

@@ -172,7 +172,8 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
           loading={projects.isPending || (canUsage && byProject.isPending)}
           error={projects.isError}
           onRetry={projects.refetch}
-          rows={LEAD_ROWS}
+          // As many as there are, so nothing under the list moves when their usage is in.
+          rows={Math.min(LEAD_ROWS, total || LEAD_ROWS)}
           onOpen={(id) => void navigate({ href: `${projectPath(org, id)}${home.chosen && `?${home.chosen}`}` })}
         />
       )}

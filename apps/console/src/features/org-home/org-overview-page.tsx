@@ -5,7 +5,7 @@ import { orgProjectsQuery } from "~/api/queries/projects";
 import { monthByProjectQuery } from "~/api/queries/usage";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
-import { GlancePending } from "~/kaeso/overview/glance-pending";
+import { GlancePending, LEAD_ROWS } from "~/kaeso/overview/glance-pending";
 import { useHome } from "~/kaeso/overview/home";
 import type { HomeSearch } from "~/kaeso/overview/home-search";
 import type { FiguresLayout } from "~/kaeso/overview/home-figures";
@@ -77,7 +77,10 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
             )}
             <Suspense
               fallback={
-                <GlancePending className={!canUsage ? "col-span-full" : layout.side === "row" ? "@dashboard-3:col-span-1" : "@dashboard-3:col-span-2"} />
+                <GlancePending
+                  rows={Math.min(LEAD_ROWS, count || LEAD_ROWS)}
+                  className={!canUsage ? "col-span-full" : layout.side === "row" ? "@dashboard-3:col-span-1" : "@dashboard-3:col-span-2"}
+                />
               }
             >
               <OrgGlance org={org} home={home} narrow={canUsage && layout.side === "row"} />
