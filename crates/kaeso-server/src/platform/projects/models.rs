@@ -829,6 +829,7 @@ pub async fn create(
                 prices: Some(overrides.prices_only()),
                 percent: None,
                 removed: false,
+                over: None,
             },
         )
         .await?;
@@ -1126,7 +1127,7 @@ pub async fn update(
     };
     let after = overrides_from(Some(&req.overrides), before.clone())?;
     check_fields(&state, &after, &prov, row.custom)?;
-    let json = serde_json::to_value(&after).map_err(ApiError::internal)?;
+    let json = kaeso_core::stored::keeping(&row.overrides, &after).map_err(ApiError::internal)?;
     if !catalogue::set_overrides(&mut *tx, row.project_id, row.id, &json).await? {
         return Err(ApiError::not_found("catalogue model"));
     }
@@ -1144,6 +1145,7 @@ pub async fn update(
                 removed: prices.is_none() && percent.is_none(),
                 prices,
                 percent,
+                over: own.and_then(|o| o.prices),
             },
         )
         .await?;

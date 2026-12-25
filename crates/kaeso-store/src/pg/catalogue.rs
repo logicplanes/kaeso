@@ -6,6 +6,7 @@ use kaeso_core::catalogue::route::Step;
 use kaeso_core::catalogue::{Availability, Entry, Fields};
 use kaeso_core::kpmr;
 use kaeso_core::providers::OrgProviders;
+use kaeso_core::stored;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor};
@@ -139,7 +140,7 @@ pub struct EntryRow {
 
 impl EntryRow {
     pub fn entry(&self) -> Result<Entry, StoreError> {
-        let overrides: Fields = serde_json::from_value(self.overrides.clone()).map_err(|e| {
+        let overrides: Fields = stored::read(self.overrides.clone()).map_err(|e| {
             StoreError::Corrupt(format!("overrides of catalogue model {}: {e}", self.id))
         })?;
         let last_known = match &self.last_known {
@@ -546,7 +547,7 @@ struct StoredAlias {
 
 impl StoredAlias {
     fn read(self) -> Result<AliasRow, StoreError> {
-        let route = serde_json::from_value(self.route)
+        let route = stored::read(self.route)
             .map_err(|e| StoreError::Corrupt(format!("route of alias {}: {e}", self.id)))?;
         Ok(AliasRow {
             id: self.id,
@@ -612,21 +613,29 @@ pub async fn alias_names(
     .collect())
 }
 
+/// The project's aliases. One whose route this release can't read, because a newer one stored a
+/// step or a rule it doesn't know, is left out, so the project's other models go on working.
 pub async fn list_aliases(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
 ) -> Result<Vec<AliasRow>, StoreError> {
-    sqlx::query_as!(
+    let stored = sqlx::query_as!(
         StoredAlias,
         "SELECT id, project_id, name, route, created_at, updated_at FROM aliases \
          WHERE project_id = $1 ORDER BY name",
         project_id
     )
     .fetch_all(db)
-    .await?
-    .into_iter()
-    .map(StoredAlias::read)
-    .collect()
+    .await?;
+    Ok(stored
+        .into_iter()
+        .filter_map(|alias| {
+            alias
+                .read()
+                .inspect_err(|e| tracing::warn!(error = %e, %project_id, "an alias is left out"))
+                .ok()
+        })
+        .collect())
 }
 
 pub async fn get_alias(
@@ -647,21 +656,39 @@ pub async fn get_alias(
     .transpose()
 }
 
-// Writes only what changes: a name or route read earlier could undo another change made since.
+// Writes only what changes: a name or route read earlier could undo another change made since. A
+// new route keeps what a newer release stored in the steps that stay.
 pub async fn update_alias(
-    db: impl PgExecutor<'_>,
+    db: &mut sqlx::PgConnection,
     project_id: Uuid,
     id: Uuid,
     name: Option<&str>,
     route: Option<&Step>,
 ) -> Result<Option<bool>, StoreError> {
+    let route = match route {
+        Some(route) => {
+            let stored = sqlx::query_scalar!(
+                "SELECT route FROM aliases WHERE project_id = $1 AND id = $2 FOR UPDATE",
+                project_id,
+                id
+            )
+            .fetch_optional(&mut *db)
+            .await?;
+            Some(match stored {
+                Some(stored) => stored::keeping(&stored, route)
+                    .map_err(|e| StoreError::Corrupt(format!("route: {e}")))?,
+                None => route_json(route)?,
+            })
+        }
+        None => None,
+    };
     let r = sqlx::query!(
         "UPDATE aliases SET name = COALESCE($3, name), route = COALESCE($4, route), updated_at = now() \
          WHERE project_id = $1 AND id = $2",
         project_id,
         id,
         name,
-        route.map(route_json).transpose()?
+        route
     )
     .execute(db)
     .await;

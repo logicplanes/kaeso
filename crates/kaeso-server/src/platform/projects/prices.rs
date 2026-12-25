@@ -311,6 +311,8 @@ pub(crate) struct Patched {
     pub prices: Option<Fields>,
     pub percent: Option<Decimal>,
     pub removed: bool,
+    /// The prices in force as stored, whose fields this release doesn't know stay.
+    pub over: Option<serde_json::Value>,
 }
 
 struct Change {
@@ -321,6 +323,7 @@ struct Change {
     removed: bool,
     starts_at: OffsetDateTime,
     note: String,
+    over: Option<serde_json::Value>,
 }
 
 fn param(at: Option<usize>, name: &str) -> String {
@@ -413,6 +416,7 @@ fn read_set(
         removed: req.removed,
         starts_at,
         note,
+        over: None,
     })
 }
 
@@ -484,7 +488,10 @@ async fn record(
     let prices = change
         .prices
         .as_ref()
-        .map(serde_json::to_value)
+        .map(|prices| match &change.over {
+            Some(stored) => kaeso_core::stored::keeping(stored, prices),
+            None => serde_json::to_value(prices),
+        })
         .transpose()
         .map_err(ApiError::internal)?;
     let (kind, by) = creator_of(ctx);
@@ -742,6 +749,7 @@ pub(crate) async fn set_from_overrides(
         removed: patched.removed,
         starts_at: now,
         note: String::new(),
+        over: patched.over,
     };
     record(state, ctx, tx, providers, change, now, None).await?;
     Ok(())
@@ -781,6 +789,7 @@ pub(crate) async fn end_for_model(
             prices: None,
             percent: None,
             removed: true,
+            over: None,
         },
     )
     .await

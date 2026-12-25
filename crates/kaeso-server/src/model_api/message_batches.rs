@@ -792,10 +792,7 @@ async fn record(
     credential: &crate::services::credentials::Resolved,
 ) -> Result<bool, KppError> {
     let shutdown = state.in_flight.cut();
-    let prices: Option<Fields> = row
-        .prices
-        .clone()
-        .and_then(|p| serde_json::from_value(p).ok());
+    let prices = crate::services::catalogue::stored_prices(row.prices.as_ref());
     let mut lines = results_of(state, provider, credential, &row.upstream_id).await?;
     let mut group = Vec::with_capacity(RECORDED_AT_ONCE);
     loop {

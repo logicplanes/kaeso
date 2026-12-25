@@ -31,7 +31,7 @@ use crate::platform::logs::{FeedbackView, feedback_of, log_store};
 use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query, id_param};
 use crate::platform::validate::validate_name;
-use crate::services::evals::scorers::{SCORERS_MAX, Score, Scorer};
+use crate::services::evals::scorers::{self, SCORERS_MAX, Score, Scorer};
 use crate::services::evals::{
     self as evals, CANDIDATES_MAX, CONCURRENCY_DEFAULT, CONCURRENCY_MAX, Priced,
 };
@@ -274,7 +274,7 @@ fn view(
     scores: Option<&[(Uuid, Value)]>,
     money: &Money,
 ) -> EvalView {
-    let scorers: Vec<Scorer> = serde_json::from_value(run.scorers.clone()).unwrap_or_default();
+    let scorers = scorers::stored(&run.scorers);
     let user = run.started_by_kind == "user";
     EvalView {
         id: EvalRunId::from_uuid(run.id),
@@ -982,7 +982,7 @@ pub async fn export(
         .target("eval", EvalRunId::from_uuid(run.id))
         .write(&mut *state.pg.acquire().await?)
         .await?;
-    let scorers: Vec<Scorer> = serde_json::from_value(run.scorers.clone()).unwrap_or_default();
+    let scorers = scorers::stored(&run.scorers);
     let mut head = String::from(
         "item_id,candidate,model,prompt,prompt_version,state,request_id,reply,cost_usd,input_tokens,output_tokens,latency_ms,error",
     );

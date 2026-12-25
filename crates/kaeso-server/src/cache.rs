@@ -1077,10 +1077,10 @@ impl Caches {
             api_keys: TieredCache::new("key", valkey.clone(), subscription.clone(), mac.clone()),
             org_keys: TieredCache::new("opk", valkey.clone(), subscription.clone(), mac.clone()),
             credentials: MemoryCache::new("cred", valkey.clone(), subscription.clone()),
-            // Renamed when prices moved out of the overrides: an older release writes entries
-            // without the project's prices, which would be read as none.
+            // Renamed when prices moved out of the overrides, and when cached audio got a price of
+            // its own: an older release writes entries without them, which would be read as none.
             project_models: TieredCache::new(
-                "pmod2",
+                "pmod3",
                 valkey.clone(),
                 subscription.clone(),
                 mac.clone(),

@@ -165,7 +165,11 @@ pub struct Fields {
     pub reasoning_price: Option<Decimal>,
     #[doc = "Prices per image, megapixel, second, minute, hour or million characters, for\n\
         models a provider bills by unit; they add to the token prices."]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "crate::stored::known_items",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub unit_prices: Option<Vec<UnitPrice>>,
     #[doc = "The currency of the prices this entry sets, an ISO 4217 code such as `EUR`;\n\
         absent means `USD`. Kaeso keeps them as entered and costs requests in USD at\n\

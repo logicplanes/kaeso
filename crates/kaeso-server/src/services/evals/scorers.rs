@@ -49,6 +49,29 @@ pub enum Scorer {
     },
 }
 
+/// The scorers of a run as people see them, without the settings a newer release stored. A run
+/// isn't scored by them: a setting left out could change its scores. None when one is of a kind
+/// this release doesn't know, since scores name their scorer by its place.
+pub fn stored(scorers: &Value) -> Vec<Scorer> {
+    let items = scorers.as_array().into_iter().flatten();
+    items
+        .map(|s| known(s.clone()))
+        .collect::<Option<_>>()
+        .unwrap_or_default()
+}
+
+// Its settings are its own fields, so one that isn't known can only be one of them.
+fn known(mut scorer: Value) -> Option<Scorer> {
+    loop {
+        let refused = match serde_json::from_value(scorer.clone()) {
+            Ok(s) => return Some(s),
+            Err(e) => e.to_string(),
+        };
+        let name = refused.strip_prefix("unknown field `")?.split('`').next()?;
+        scorer.as_object_mut()?.remove(name)?;
+    }
+}
+
 /// Why a scorer can't be used, with the field it concerns.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BadScorer {
@@ -279,6 +302,23 @@ mod tests {
 
     fn scorer(v: Value) -> Scorer {
         serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn a_runs_scorers_are_shown_without_unknown_settings_and_not_at_all_with_an_unknown_kind() {
+        let newer = json!([
+            { "type": "exact_match", "tomorrow": 1, "after": { "tomorrow": 2 } },
+            { "type": "contains", "text": "Hi" },
+        ]);
+        assert!(serde_json::from_value::<Vec<Scorer>>(newer.clone()).is_err());
+        let read = stored(&newer);
+        assert_eq!(read.len(), 2);
+        assert_eq!(
+            (read[0].name(), read[1].name()),
+            ("exact_match", "contains")
+        );
+        assert!(stored(&json!([{ "type": "tomorrow" }, { "type": "exact_match" }])).is_empty());
+        assert!(stored(&json!(null)).is_empty());
     }
 
     #[test]

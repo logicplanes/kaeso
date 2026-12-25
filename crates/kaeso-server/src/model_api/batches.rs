@@ -1873,10 +1873,7 @@ async fn record(
         return Ok(true);
     };
     let shutdown = state.in_flight.cut();
-    let prices: Option<Fields> = row
-        .prices
-        .clone()
-        .and_then(|p| serde_json::from_value(p).ok());
+    let prices = crate::services::catalogue::stored_prices(row.prices.as_ref());
     let mut lines = stream_lines(state, provider, credential, D, file_request(&upstream)).await?;
     let mut group = Vec::with_capacity(RECORDED_AT_ONCE);
     loop {

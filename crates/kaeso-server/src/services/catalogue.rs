@@ -85,6 +85,12 @@ pub fn stored_origin(stored: Option<&serde_json::Value>) -> Option<prices::Price
     stored.and_then(|v| serde_json::from_value(v.clone()).ok())
 }
 
+/// The prices a job, a batch or a log entry was stored with, also when a newer release stored
+/// them.
+pub fn stored_prices(stored: Option<&serde_json::Value>) -> Option<core::Fields> {
+    stored.and_then(|v| kaeso_core::stored::read(v.clone()).ok())
+}
+
 pub fn request_name(entry: &core::Entry, catalogue: &Catalogue) -> String {
     match catalogue.resolve(&entry.model_id) {
         Ok(Resolved::Model(found, _)) if found.id == entry.id => entry.model_id.clone(),
@@ -112,6 +118,15 @@ mod tests {
             target: None,
             prices: None,
         }
+    }
+
+    #[test]
+    fn a_job_a_newer_release_started_keeps_its_prices() {
+        let stored = serde_json::json!({ "input_price": "2.5", "price_of_tomorrow": "9" });
+        assert!(serde_json::from_value::<core::Fields>(stored.clone()).is_err());
+        let prices = stored_prices(Some(&stored)).unwrap();
+        assert_eq!(prices.input_price, "2.5".parse().ok());
+        assert_eq!(stored_prices(None), None);
     }
 
     #[test]
