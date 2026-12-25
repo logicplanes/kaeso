@@ -105,7 +105,7 @@ Der Verlauf listet jedes Update mit der Person, die es gestartet hat, oder **Aut
 
 **Feedback aus der Konsole** zeigt, ob Personen im Kontomenü Feedback senden können, den Fingerabdruck des Schlüssels, mit dem die Installation es signiert, und wann zuletzt Feedback hinausging. **Feedback erlauben** blendet **Feedback senden** für alle aus ([Feedback aus der Konsole](../self-hosting/feedback.md)).
 
-Nach einem Update sieht jeder, der die Konsole öffnet, einmal **Neu in Kaeso**. Der Dialog zeigt die neue Version auf ihrem eigenen Artwork, das sich nie ändert, mit ihren Verbesserungen, und **Nächstes** führt durch jedes verpasste Release, durch Vorabversionen nur, wenn die Installation sie bezieht. **Weiter zur Konsole**, Escape oder ein Klick daneben schließt den Dialog. **Neuigkeiten ansehen** unter **Updates** oder **Neu in Kaeso** unter **Info** am Ende der Einstellungen zeigt die Notizen der laufenden Version erneut.
+Nach einem Update sieht jeder, der die Konsole öffnet, einmal **Neu in Kaeso**. Der Dialog zeigt die neue Version auf ihrem eigenen Artwork, das sich nie ändert, mit ihren Verbesserungen, und **Nächstes** führt durch jedes verpasste Release, durch Vorabversionen nur, wenn die Installation sie bezieht. **Weiter zur Konsole**, Escape oder ein Klick daneben schließt den Dialog. **Neuigkeiten** unter **Updates** oder **Neu in Kaeso** unter **Info** am Ende der Einstellungen zeigt die Notizen der laufenden Version erneut.
 
 ## Audit-Log lesen
 

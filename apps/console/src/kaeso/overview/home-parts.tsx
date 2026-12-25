@@ -1,23 +1,21 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
-import { Button, CellInset, DashboardCell, icons, Legend, MetricTabs, Segmented, Skeleton } from "@logicplanes/kaeso-ui";
-import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
+import { lazy, useState, type ReactNode } from "react";
+import { Button, CellInset, DashboardCell, icons, Legend, Segmented, Skeleton, Text } from "@logicplanes/kaeso-ui";
 import { partialBuckets } from "~/format/buckets";
-import { dayLabel, shiftDay, utcDay } from "~/format/period";
+import { dayLabel, utcDay } from "~/format/period";
+import { previousDays } from "~/format/previous";
 import { t } from "~/i18n";
-import { totals } from "~/kaeso/usage-panels";
+import { Late } from "~/shell/late";
 import { useBar, usePhone } from "~/shell/use-phone";
+import { Figures, short } from "./figures";
 import type { Home } from "./home";
 import { WINDOWS, type HomeMetric, type Window } from "./home-search";
 import { periodButton } from "./period-button";
-import { formatWith, METRICS, metricTotal, PREVIOUS } from "./metrics";
+import { formatWith, METRICS, PREVIOUS } from "./metrics";
 
 // The chart draws only once its numbers arrive, so its code loads beside the data instead of with the page.
 const TimeseriesChart = lazy(() => import("@logicplanes/kaeso-ui/charts/timeseries").then((m) => ({ default: m.TimeseriesChart })));
 
 const CHART_HEIGHT = 220;
-
-// A count in full while it is short enough to read at a glance.
-const short = (n: number) => (n < 100_000 ? formatNumber(n) : formatTokens(n));
 
 const PeriodMenu = lazy(() => import("./period-menu").then((m) => ({ default: m.PeriodMenu })));
 
@@ -26,9 +24,9 @@ export function PeriodSwitch({ home }: { home: Home }) {
   const [open, setOpen] = useState(false);
   if (useBar())
     return (
-      <Suspense fallback={periodButton(home, () => setOpen(true))}>
+      <Late stays fallback={periodButton(home, () => setOpen(true))} asked={open} onFail={() => setOpen(false)}>
         <PeriodMenu home={home} open={open} onOpenChange={setOpen} />
-      </Suspense>
+      </Late>
     );
   return (
     <Segmented
@@ -41,49 +39,6 @@ export function PeriodSwitch({ home }: { home: Home }) {
   );
 }
 
-function HomeTabs({ home }: { home: Home }) {
-  const phone = usePhone();
-  const { now, rows, money } = home;
-  const s = totals(rows);
-  const cost = s.cost ?? "0";
-  const ids: HomeMetric[] = ["requests", "tokens", ...(home.showCost ? (["cost"] as const) : []), "errors"];
-  // Half a phone has room for ten figures at most, and a figure cut short would read as another one.
-  const amount = (id: HomeMetric) => {
-    if (phone && id === "requests" && s.requests >= 10_000_000) return formatTokens(s.requests);
-    if (id === "cost") return phone && Number(cost) >= 100_000 ? money.format(cost, { decimals: 0 }) : money.period(cost);
-    return METRICS[id].format(metricTotal(id, rows), money);
-  };
-  const { before } = home;
-  const span = (a: string, b: string) => t("kaeso.home.span", "{from} to {to}", { from: dayLabel(a), to: dayLabel(b) });
-  // Today still runs, so it and the day it would be held against stay out of every change.
-  const compares = t("kaeso.home.changeAbout", "{days} against {before}: whole days only, without today", {
-    days: span(home.from, shiftDay(home.today, -1)),
-    before: span(before.from, shiftDay(before.to, -1)),
-  });
-  const detail: Partial<Record<HomeMetric, string>> = {
-    ...(s.unpriced ? { cost: t("kaeso.home.unpriced", "{count} without a price", { count: short(s.unpriced) }) } : {}),
-    ...(s.errors ? { errors: t("kaeso.home.failed", "{count} failed", { count: short(s.errors) }) } : {}),
-  };
-  return (
-    <MetricTabs
-      figures
-      aria-label={t("kaeso.overview.metric", "Metric to chart")}
-      controls="home-chart"
-      loading={now.isPending}
-      value={home.metric}
-      onValueChange={(v) => home.setMetric(v as HomeMetric)}
-      items={ids.map((id) => {
-        const label = METRICS[id].label();
-        if (now.isLoadingError) return { id, label, value: "—" };
-        const c = home.changeOf(id);
-        const about = c !== undefined ? compares : home.tooNew && s.requests ? t("kaeso.home.tooNew", "Too new to compare") : undefined;
-        const change = c === undefined ? {} : { change: { value: c, better: METRICS[id].better, ...(id === "errors" ? { unit: "points" as const } : {}) } };
-        return { id, label, value: amount(id), detail: detail[id], about, ...change };
-      })}
-    />
-  );
-}
-
 /** The period's figures, and the chosen one by day against the days before; `unused` says what to do where there are none. */
 export function HomeChart({ home, unused }: { home: Home; unused: (text: string) => ReactNode }) {
   const [view, setView] = useState<"chart" | "table">("chart");
@@ -91,7 +46,7 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
   const { now, metric, money, compared } = home;
   const m = METRICS[metric];
   // The legend and the chart name the same line.
-  const previous = { id: `${metric}-before`, label: t("kaeso.home.before", "Previous {days} days", { days: home.count }), color: PREVIOUS, dashed: true };
+  const previous = { id: `${metric}-before`, label: previousDays(home.count), color: PREVIOUS, dashed: true };
   const at = (day: string) => new Date(`${day}T00:00:00Z`);
   const series = [
     {
@@ -108,7 +63,19 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
   return (
     <DashboardCell
       className="col-span-full"
-      lead={<HomeTabs home={home} />}
+      lead={
+        <Figures
+          ids={["requests", "tokens", ...(home.showCost ? (["cost"] as const) : []), "errors"] satisfies HomeMetric[]}
+          rows={home.rows}
+          money={money}
+          against={home.against}
+          loading={now.isPending}
+          failed={now.isLoadingError}
+          controls="home-chart"
+          value={metric}
+          onChange={home.setMetric}
+        />
+      }
       title={t("kaeso.home.byDay", "Per day, UTC")}
       href={home.link({ metric })}
       actions={
@@ -127,7 +94,14 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
     >
       <CellInset grow>
         <div id="home-chart" className="mt-8">
-          <Suspense fallback={<Skeleton shape="chart" />}>
+          <Late
+            fallback={<Skeleton shape="chart" />}
+            failed={
+              <Text as="p" tone="secondary" className="my-96 text-center">
+                {t("kaeso.usage.chartFailed", "Couldn't load this chart")}
+              </Text>
+            }
+          >
             <TimeseriesChart
               aria-label={m.label()}
               series={series}
@@ -142,14 +116,15 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
               loading={home.loading}
               error={now.isLoadingError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
               onRetry={() => void now.refetch()}
-              empty={empty}
-              emptyText={home.idle ? <Suspense fallback={null}>{unused(nothing)}</Suspense> : nothing}
+              // Without its days it is a plain plate: they would be drawn as zero.
+              empty={home.loading || empty}
+              emptyText={home.idle ? <Late>{unused(nothing)}</Late> : nothing}
               timeZone="UTC"
               tickAt="points"
               formatTime={(time: Date) => dayLabel(utcDay(time))}
               partial={partialBuckets(home.from, home.today, "day", home.today)}
             />
-          </Suspense>
+          </Late>
         </div>
       </CellInset>
     </DashboardCell>

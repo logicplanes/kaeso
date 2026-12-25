@@ -127,7 +127,8 @@ export const MetricTabs = forwardRef<
                   </span>
                   <span className={cn("mt-2 flex h-32 max-w-full min-w-0 items-center overflow-hidden", odd && i === items.length - 1 && "@max-[640px]:mt-0")}>
                     {loading ? (
-                      <Skeleton shape="line" className="h-20 w-96" />
+                      // On the chosen one's plate the usual bar would have the plate's own colour.
+                      <Skeleton shape="line" className={cn("h-20 w-96", selected && "bg-line-strong")} />
                     ) : (
                       // A change without room beside its figure wraps out of sight, and the others go with it (`useAllOrNone`); the figure
                       // itself is never cut short for it.

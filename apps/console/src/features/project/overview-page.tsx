@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Suspense } from "react";
 import { AppFrame, Dashboard } from "@logicplanes/kaeso-ui";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { latestLogsQuery } from "~/api/queries/latest-logs";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs } from "~/auth/session";
 import { t } from "~/i18n";
+import { Late } from "~/shell/late";
 import { GlancePending } from "~/kaeso/overview/glance-pending";
 import { useHome } from "~/kaeso/overview/home";
 import type { HomeSearch } from "~/kaeso/overview/home-search";
@@ -38,9 +38,9 @@ export function OverviewPage({ org, project, search }: { org: string; project: s
         actions={
           <>
             {bar && <PeriodSwitch home={home} />}
-            <Suspense fallback={null}>
+            <Late>
               <ShareCard org={org} project={project} from={home.from} to={home.today} />
-            </Suspense>
+            </Late>
             {!bar && <PeriodSwitch home={home} />}
           </>
         }
@@ -55,22 +55,22 @@ export function OverviewPage({ org, project, search }: { org: string; project: s
               </ProjectStep>
             )}
           />
-          <Suspense fallback={null}>
+          <Late>
             <HomeFigures
               home={home}
               layout={layout}
               monthExtra={
                 spend && (
-                  <Suspense fallback={null}>
+                  <Late>
                     <Limit limit={spend} href={`${projectPath(org, project)}/limits`} />
-                  </Suspense>
+                  </Late>
                 )
               }
             />
-          </Suspense>
-          <Suspense fallback={<GlancePending className="@dashboard-3:col-span-2" />}>
+          </Late>
+          <Late fallback={<GlancePending className="@dashboard-3:col-span-2" />}>
             <ProjectGlance org={org} project={project} home={home} narrow={layout.side === "row"} latest={spend && home.showCost ? 7 : 5} />
-          </Suspense>
+          </Late>
         </Dashboard>
       </AppFrame.Body>
     </>

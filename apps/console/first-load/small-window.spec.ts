@@ -226,6 +226,24 @@ test.describe("back on the first page of a visit", () => {
     await tab.context().close();
   });
 
+  test("closes the layer also where a row arrives while the browser is on its way back to it", async ({ browser, answers }) => {
+    // The browser takes the way forward a moment after the console asks for it, and the page changes in between.
+    const row = `const forward = History.prototype.forward;
+      History.prototype.forward = function () { forward.call(this); document.body.append(document.createElement("i")); };`;
+    const tab = await open(browser, answers, `${project}/keys`, PHONE, row);
+    await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
+    for (let times = 0; times < 2; times++) {
+      await menu(tab);
+      const entries = await tab.evaluate<number>("history.length");
+      await back(tab);
+      await expect(layer(tab)).toHaveCount(0);
+      expect(await tab.evaluate("history.length")).toBe(entries);
+    }
+    await back(tab);
+    await expect(tab).toHaveURL("about:blank");
+    await tab.context().close();
+  });
+
   test("closes what lies on a form one by one, and asks before the form itself goes", async ({ browser, answers }) => {
     const tab = await keys(browser, answers);
     await bar(tab).getByRole("button", { name: "Create key" }).tap();

@@ -67,6 +67,7 @@ The sidebar's menus and the calendar also load once the page is idle, so the fir
 - Import only types from a page into its route file. The route tree is in the entry, so a value import pulls the page into every page.
 - Give code that the entry imports, but that later pages use, a module of its own.
 - Load what the first paint doesn't draw when it is used, or when the page is idle.
+- Put such a part into `Late` (`src/shell/late.tsx`) instead of React's `Suspense`. In a tab from before an update its file is gone; `Late` then leaves only the part's place and offers to reload, where the error would take the page or the whole console with it.
 
 German and Chinese texts load by route the same way: the entry holds none, a language's first texts load before the first paint, and each route brings the texts its code can show ([catalogs by route](../translations.md#catalogs-by-route)).
 

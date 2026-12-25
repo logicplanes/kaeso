@@ -1,8 +1,9 @@
-import { Suspense, lazy } from "react";
+import { lazy } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { PROJECT_RIGHTS_KEY } from "~/auth/session";
 import { setViewAs, useViewAs, type ViewAs } from "~/auth/view-as";
+import { Late } from "~/shell/late";
 
 const ViewAsBanner = lazy(() => import("./view-as-banner"));
 
@@ -20,8 +21,8 @@ export function useStartViewAs(): (view: ViewAs) => Promise<void> {
 export function ViewAsHost() {
   if (!useViewAs()) return null;
   return (
-    <Suspense fallback={null}>
+    <Late>
       <ViewAsBanner />
-    </Suspense>
+    </Late>
   );
 }

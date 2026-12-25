@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { areaKeys, type Area } from "./areas";
 import { useCreateAction } from "./create-action";
@@ -6,6 +6,7 @@ import { takeEarlyKeys } from "./early-keys";
 import { useGoKeys } from "./go-keys";
 import { isPaletteOpen } from "./palette-store";
 import { onShortcutSheet, openShortcutSheet } from "./shortcuts-store";
+import { Late } from "~/shell/late";
 
 const AREA_OF: Record<string, Area | undefined> = { Digit1: "home", Digit2: "project", Digit3: "settings" };
 
@@ -94,8 +95,8 @@ function ShortcutSheetHost() {
   );
   if (!loaded) return null;
   return (
-    <Suspense fallback={null}>
+    <Late asked={open} onFail={() => setOpen(false)}>
       <ShortcutSheet open={open} onOpenChange={setOpen} />
-    </Suspense>
+    </Late>
   );
 }

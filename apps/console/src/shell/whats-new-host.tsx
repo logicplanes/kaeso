@@ -1,8 +1,9 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "~/api/client";
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import { useWhatsNewAsked } from "./whats-new-request";
+import { Late } from "~/shell/late";
 
 const WhatsNew = lazy(() => import("./whats-new-dialog"));
 
@@ -18,8 +19,8 @@ export function WhatsNewHost() {
   const releases = unseen.length ? unseen : asked > askedBefore && news.data ? [news.data.running] : [];
   if (!releases.length) return null;
   return (
-    <Suspense fallback={null}>
+    <Late quiet>
       <WhatsNew key={asked} releases={releases} />
-    </Suspense>
+    </Late>
   );
 }

@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect } from "react";
+import { lazy, useEffect } from "react";
 import { markToasterMounted } from "./toast";
+import { Late } from "~/shell/late";
 
 const LazyToaster = lazy(() =>
   import("@logicplanes/kaeso-ui/toast").then(({ Toaster }) => ({
@@ -12,8 +13,8 @@ const LazyToaster = lazy(() =>
 
 export function AppToaster() {
   return (
-    <Suspense fallback={null}>
+    <Late quiet>
       <LazyToaster />
-    </Suspense>
+    </Late>
   );
 }

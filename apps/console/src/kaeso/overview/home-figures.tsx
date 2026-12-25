@@ -1,8 +1,9 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, type ReactNode } from "react";
 import { CellInset, DashboardCell, Readout, Skeleton } from "@logicplanes/kaeso-ui";
 import { formatTokens } from "@logicplanes/kaeso-ui/format";
 import { dayFormat, dayLabel } from "~/format/period";
 import { t } from "~/i18n";
+import { Late } from "~/shell/late";
 import { totals } from "~/kaeso/usage-panels";
 import { usePhone } from "~/shell/use-phone";
 import type { Home } from "./home";
@@ -53,7 +54,7 @@ function FigureCell({
   const failed = state === "failed";
   const line = (
     <CellInset>
-      <Suspense fallback={<Skeleton shape="trend" />}>
+      <Late fallback={<Skeleton shape="trend" />}>
         <Sparkline
           values={loading || failed ? [] : trend.values}
           fluid
@@ -64,7 +65,7 @@ function FigureCell({
           formatValue={trend.format}
           aria-label={trend.label}
         />
-      </Suspense>
+      </Late>
     </CellInset>
   );
   const readout = <Readout value={failed ? "—" : value} detail={failed ? t("kaeso.usage.tileFailed", "Couldn't load") : detail} loading={loading} />;
