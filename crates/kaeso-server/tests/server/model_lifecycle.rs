@@ -6,8 +6,8 @@
 
 use crate::common;
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use axum::http::{Method, StatusCode};
 use common::v1::{Answer, Capture, Env, call, chat};
@@ -924,14 +924,41 @@ async fn retiring_models_counted_together_are_counted_as_each_alone() {
     }
 }
 
-// Counts the statements sqlx sends from this thread, which is where a test's requests run.
+// The statements about models and their usage that sqlx sends from this thread, which is where a
+// test's requests run. Whatever else it sends, such as a session's look-up or a cache's refresh in
+// the background, comes and goes between two requests that ask the same.
 #[derive(Clone, Default)]
-struct Statements(Arc<AtomicUsize>);
+struct Statements(Arc<Mutex<Vec<String>>>);
+
+impl Statements {
+    fn taken(&self) -> Vec<String> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+    }
+}
 
 impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Statements {
     fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
-        if event.metadata().target() == "sqlx::query" {
-            self.0.fetch_add(1, Ordering::SeqCst);
+        // sqlx puts a statement's first words in one field and, when there is more, all of it in
+        // another.
+        #[derive(Default)]
+        struct Text(String);
+        impl tracing::field::Visit for Text {
+            fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+                if matches!(field.name(), "summary" | "db.statement") && value.len() > self.0.len()
+                {
+                    self.0 = value.trim().to_owned();
+                }
+            }
+            fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {}
+        }
+        if event.metadata().target() != "sqlx::query" {
+            return;
+        }
+        let mut text = Text::default();
+        event.record(&mut text);
+        let about = ["usage_daily", "catalogue_models"];
+        if about.iter().any(|table| text.0.contains(table)) {
+            self.0.lock().unwrap().push(text.0);
         }
     }
 }
@@ -996,16 +1023,17 @@ async fn more_retiring_models_or_projects_take_no_more_queries() {
     let of_org = format!("/orgs/{}/deprecations", env.owner.org_id);
     let of_project = format!("{}/deprecations", base(&env));
     // The rows, the statements to PostgreSQL and the reads of the request log, once what the
-    // first request looked up is remembered.
+    // first request looked up is remembered and nothing works on in the background.
     let asked = async |path: &str| {
         env.app.get(path, &env.owner.cookie).await;
-        statements.0.store(0, Ordering::SeqCst);
+        env.app.state.in_flight.settled().await;
+        statements.taken();
         reads.store(0, Ordering::SeqCst);
         let r = env.app.get(path, &env.owner.cookie).await;
         assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
         (
             r.body["data"].as_array().unwrap().len(),
-            statements.0.load(Ordering::SeqCst),
+            statements.taken(),
             reads.load(Ordering::SeqCst),
         )
     };
@@ -1020,11 +1048,12 @@ async fn more_retiring_models_or_projects_take_no_more_queries() {
     ];
     publish(&env, &[("gpt-4o", soon, None)]).await;
     // The built-in catalogue may retire another of the project's models.
-    let (few, statements_for_few, reads_for_few) = asked(&of_project).await;
+    let (few, for_few, reads_for_few) = asked(&of_project).await;
     assert_eq!(reads_for_few, 1);
-    assert!(statements_for_few > 0, "statements are counted");
-    let (projects, one_project, _) = asked(&of_org).await;
+    assert_eq!(for_few.len(), 2, "the models and their usage: {for_few:#?}");
+    let (projects, for_one, _) = asked(&of_org).await;
     assert_eq!(projects, 1);
+    assert_eq!(for_one.len(), 1, "the models: {for_one:#?}");
 
     let retiring: Vec<_> = more.iter().map(|m| (*m, soon, None)).collect();
     publish(&env, &retiring).await;
@@ -1038,12 +1067,9 @@ async fn more_retiring_models_or_projects_take_no_more_queries() {
             add_model(&env, model).await;
         }
     }
-    let (many, statements_for_many, reads_for_many) = asked(&of_project).await;
+    let (many, for_many, reads_for_many) = asked(&of_project).await;
     assert!(many >= few + 3, "{few} became {many}");
-    assert_eq!(
-        (statements_for_many, reads_for_many),
-        (statements_for_few, 1)
-    );
+    assert_eq!((for_many, reads_for_many), (for_few, 1));
 
     for name in ["Search", "Support", "Billing"] {
         let created = env
@@ -1066,7 +1092,7 @@ async fn more_retiring_models_or_projects_take_no_more_queries() {
             .await;
         assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
     }
-    assert_eq!(asked(&of_org).await, (4, one_project, 0));
+    assert_eq!(asked(&of_org).await, (4, for_one, 0));
     let summary = env.app.get(&of_org, &env.owner.cookie).await;
     for project in summary.body["data"].as_array().unwrap() {
         if project["project_id"] == env.project.as_str() {
