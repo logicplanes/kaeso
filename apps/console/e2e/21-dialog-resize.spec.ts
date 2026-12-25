@@ -109,13 +109,14 @@ async function record(page: Page, act: () => Promise<unknown>): Promise<Motion> 
   return (await page.evaluate("window.kaesoResize.stop()")) as Motion;
 }
 
-// A phone's dialog stands at the foot of the screen, from edge to edge, and grows upwards.
+// A phone's dialog floats a thumb's edge over the foot of the screen and grows upwards.
+const FLOAT = 8;
 const onPhone = (page: Page) => page.evaluate<boolean>(`matchMedia("(pointer: coarse) and (max-width: 639px)").matches`);
 
 async function atTheFoot(dialog: Locator) {
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
-  expect(Math.abs(g.bottom)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.bottom - FLOAT)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
   expect(g.fixed).toBe("");
