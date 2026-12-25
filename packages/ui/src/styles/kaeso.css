@@ -1704,6 +1704,39 @@
 @utility grid-cols-label {
   grid-template-columns: var(--k-width-field-label) minmax(0, 1fr);
 }
+/* A settings page's column. The app for Mac finds the page's title by it. */
+@utility settings-column {
+  @variant lg {
+    margin-inline: auto;
+    max-width: var(--container-settings);
+  }
+}
+/* Deprecated, goes with the next minor release: a settings section's heading beside its rows. The library's headings stand above them. */
+@utility section-beside {
+  @variant @settings-split {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    column-gap: var(--spacing-40);
+    align-items: start;
+    & > header {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: flex-start;
+      justify-content: flex-start;
+      margin-block-end: 0;
+      padding-block: var(--spacing-12) 0;
+      box-shadow: none;
+      border-block-end: 0;
+    }
+    & > header > * {
+      flex: none;
+      max-width: 100%;
+    }
+    & > header > :nth-child(2):has(> .material-ghost:first-child) {
+      margin-inline-start: calc(-1 * var(--spacing-12));
+    }
+  }
+}
 @utility grid-cols-aside {
   grid-template-columns: minmax(0, 1fr) var(--k-width-aside);
 }

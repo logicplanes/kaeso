@@ -391,7 +391,9 @@ describe("an organization scheduled for deletion", () => {
     orgData({ view: scheduled });
     on("POST", "instance/orgs/:org/restore", instanceOrg());
     const { user } = await renderApp(path());
-    expect(await screen.findByText("Deletion on 22 Oct 2026")).toBeInTheDocument();
+    const due = await screen.findByText("Deletion on 22 Oct 2026");
+    const usage = screen.getByRole("heading", { name: "Last 30 days" });
+    expect(due.compareDocumentPosition(usage) & Node.DOCUMENT_POSITION_FOLLOWING, "it stands at the top of the page").toBeTruthy();
     expect(screen.queryByRole("link", { name: "Open organization" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add owner" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Restore organization" }));

@@ -4,6 +4,7 @@ import { projectListKey, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
+import { HintAndReason } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
 
 /** How many times a step tries its model again, as people read it: never, once, twice or 3 times. */
@@ -34,7 +35,7 @@ export function RetriesRow({
   return (
     <SettingsRow
       title={t("project.retries.title", "Retries")}
-      description={locked ?? t("project.retries.tryAgainHint", "After a dropped connection, a 5xx or an overload.")}
+      description={<HintAndReason hint={t("project.retries.tryAgainHint", "After a dropped connection, a 5xx or an overload.")} reason={locked} />}
       control={
         <div className="sm:w-160">
           <Select

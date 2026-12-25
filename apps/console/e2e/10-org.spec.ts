@@ -301,7 +301,7 @@ test("security: the maximum key lifetime is set; requiring two-factor authentica
   const days = page.getByRole("spinbutton", { name: "Maximum key lifetime" });
   await days.fill("30");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("New keys expire within 30 days at most.")).toBeVisible();
+  await expect(page.getByText("New keys expire within 30 days; projects can set less.")).toBeVisible();
   await page.getByRole("switch", { name: "Unlimited key lifetime" }).click();
   await expect(page.getByText("Keys may never expire.")).toBeVisible();
 

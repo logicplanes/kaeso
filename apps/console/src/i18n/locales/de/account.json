@@ -350,5 +350,6 @@
   "account.notify.spikesHint": "Wenn eine Organisation, ein Projekt, ein Mitglied oder ein Schlüssel in einer Stunde weit mehr verbraucht als sonst.",
   "account.change": "Ändern",
   "account.set": "Festlegen",
-  "account.signIn": "Anmeldung"
+  "account.signIn": "Anmeldung",
+  "account.signInHint": "Bei Single Sign-on prüft Ihr Anbieter den zweiten Faktor."
 }

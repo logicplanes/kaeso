@@ -37,6 +37,9 @@ function Page({ children = <p>Rows</p>, ...props }: { description?: string; plac
   );
 }
 
+const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+const settingsColumn = css.match(/@utility settings-column \{[\s\S]+?\n\}/)![0];
+
 describe("AppFrame.Settings", () => {
   it("scrolls the page in its body, marked as the page's scroller", () => {
     render(<Page />);
@@ -90,7 +93,8 @@ describe("AppFrame.Settings", () => {
   it("without the sidebar, spans the panel on the phone bar's gutter, and beside it centres a column of its own", () => {
     render(<Page />);
     const column = screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement!;
-    expect(column).toHaveClass("w-full", "px-gutter", "lg:mx-auto", "lg:max-w-settings");
+    expect(column).toHaveClass("w-full", "px-gutter", "settings-column");
+    expect(settingsColumn).toMatch(/@variant lg \{\s*margin-inline: auto;\s*max-width: var\(--container-settings\);/);
   });
 });
 

@@ -179,7 +179,7 @@ describe("organization general settings", () => {
     await hoverReason(user, screen.getByRole("button", { name: "Upload" }), "You need Edit organization; ask an owner or admin for it.");
     expect(requests("GET", "orgs/:org/rights/:right/grantors")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Transfer ownership" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Delete organization" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete organization" })).not.toBeInTheDocument();
   });
 
   it("hides the page from people who can't view the organization", async () => {

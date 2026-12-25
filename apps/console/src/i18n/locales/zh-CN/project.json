@@ -182,7 +182,7 @@
   "project.settings.loggingOrgOff": "组织已关闭此功能，无法在此开启。",
   "project.settings.maxKeyLifetime": "密钥最长有效期",
   "project.settings.maxLifetime": "最长有效期",
-  "project.settings.maxLifetimeHint": "此处创建的密钥最晚在此期限内过期。",
+  "project.settings.maxLifetimeHint": "仅适用于新密钥；现有密钥保留其过期时间。",
   "project.settings.orgAllowsAtMost": "组织最多允许 {days, plural, other {# 天}}。",
   "project.settings.orgNoLimit": "组织未设置上限。",
   "project.settings.picture": "图片",

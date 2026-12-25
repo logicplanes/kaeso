@@ -350,5 +350,6 @@
   "account.notify.spikesHint": "当组织、项目、成员或密钥在一小时内的用量远超平时。",
   "account.change": "更改",
   "account.set": "设置",
-  "account.signIn": "登录"
+  "account.signIn": "登录",
+  "account.signInHint": "使用单点登录时，第二重验证由您的提供商负责。"
 }

@@ -73,6 +73,13 @@ export function InstanceOrgPage({ org }: { org: string }) {
           }
         : {})}
     >
+      {o?.state === "scheduled_for_deletion" && (
+        <Section spacing="settings">
+          <SettingsGroup>
+            <ScheduledRows o={o} />
+          </SettingsGroup>
+        </Section>
+      )}
       <Usage org={org} />
       {!o ? (
         <Section spacing="settings" title={t("common.organization", "Organization")}>
@@ -83,9 +90,11 @@ export function InstanceOrgPage({ org }: { org: string }) {
           <Facts org={org} o={o} />
           <Members org={org} count={o.members} />
           <Projects org={org} count={o.projects} />
-          {(o.state === "scheduled_for_deletion" || session.org_deletion.allowed) && (
+          {o.state !== "scheduled_for_deletion" && session.org_deletion.allowed && (
             <Section spacing="settings">
-              <SettingsGroup>{o.state === "scheduled_for_deletion" ? <ScheduledRows o={o} /> : <ScheduleDeletionRow o={o} />}</SettingsGroup>
+              <SettingsGroup>
+                <ScheduleDeletionRow o={o} />
+              </SettingsGroup>
             </Section>
           )}
         </>

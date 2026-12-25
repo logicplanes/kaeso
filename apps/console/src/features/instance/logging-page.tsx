@@ -51,7 +51,7 @@ function Retention({ settings }: { settings: SettingsView }) {
     invalidates: [["instance", "settings"]],
     onSuccess: (saved, body) => {
       queryClient.setQueryData(instanceSettingsQuery.queryKey, saved);
-      setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([field]) => !(field in body))));
+      setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([field, typed]) => body[field as RetentionField] !== Number(typed))));
       toast.success(t("instance.retentionSaved", "Retention saved"));
     },
   });

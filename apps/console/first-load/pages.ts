@@ -16,5 +16,5 @@ export const PAGES: Page[] = [
   { name: "limits", path: `${project}/limits`, shows: "$12.50 of $50.00" },
   { name: "request logs", path: `${project}/logs`, shows: "gpt-5.4-mini" },
   { name: "account settings", path: "/settings/account/profile", shows: "usr_ada" },
-  { name: "instance settings", path: "/settings/instance/general", shows: "Index the sign-in page" },
+  { name: "instance settings", path: "/settings/instance/general", shows: "Open to search engines" },
 ];

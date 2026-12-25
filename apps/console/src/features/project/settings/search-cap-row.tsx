@@ -5,6 +5,7 @@ import { projectSearchCapQuery } from "~/api/queries/project-settings";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
+import { HintAndReason } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
 
 const CHOICES = [0, 1, 2, 3, 5, 10, 20, 50];
@@ -38,7 +39,7 @@ export function SearchCapRow({ org, project, canChange, archived }: { org: strin
   return (
     <SettingsRow
       title={t("project.searchCap.title", "Web searches under a spend budget")}
-      description={locked ?? t("project.searchCap.hint", "The cap per request when an app such as Codex sends none.")}
+      description={<HintAndReason hint={t("project.searchCap.hint", "The cap per request when an app such as Codex sends none.")} reason={locked} />}
       control={
         <div className="sm:w-160">
           <Select

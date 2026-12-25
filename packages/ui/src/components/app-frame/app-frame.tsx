@@ -464,7 +464,7 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
   const page = (
     <Body ref={ref} className="relative">
       {wide && <MenuButton className="absolute top-10 left-gutter z-10" />}
-      <div className={cn("w-full px-gutter pt-8 pb-96 lg:mx-auto lg:max-w-settings lg:pt-56", className)} {...props}>
+      <div className={cn("settings-column w-full px-gutter pt-8 pb-96 lg:pt-56", className)} {...props}>
         {wide ? (
           <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
             <h1 className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</h1>
