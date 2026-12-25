@@ -59,7 +59,7 @@ final class WindowGroundTests: XCTestCase {
         show(size: NSSize(width: 1100, height: 600))
         let page = box(of: "[data-sidebar-follows]")
         let panel = box(of: "[data-sidebar-panel]")
-        let project = box(of: "[data-sidebar-rail] [data-sidebar-collapse]")
+        let project = box(of: "[data-area=project]")
         XCTAssertTrue(moves(20, 400), "the rail below its pictures")
         XCTAssertTrue(moves(12, project.midY), "the rail beside a picture")
         XCTAssertTrue(moves(page.midX, page.maxY + 4), "under the card")
@@ -90,6 +90,19 @@ final class WindowGroundTests: XCTestCase {
         show(css: "[data-sidebar-follows] { max-height: 300px; }", size: NSSize(width: 800, height: 600))
         XCTAssertEqual(harness.string("document.elementFromPoint(400, 500).getAttribute('data-app-frame')"), "screen")
         XCTAssertFalse(moves(400, 500))
+    }
+
+    // Its menu lies over the title bar's row, and a window that couldn't be moved while it is open would feel stuck.
+    func testANarrowWindowStillMovesByItsLineWhileItsMenuIsOpen() {
+        UserDefaults.standard.set("Maximize", forKey: Self.doubleClick)
+        show(css: "[data-nav-sheet] { position: fixed; inset: 0; background: white; } [data-phone-nav] > header { display: flex; }", size: NSSize(width: 800, height: 600))
+        harness.evaluate("""
+        document.body.insertAdjacentHTML('beforeend', '<div data-nav-sheet role="dialog"><nav data-phone-nav data-sidebar-root><header><button id="place">Northwind</button></header><p>Overview</p></nav></div>')
+        """)
+        let place = box(of: "#place")
+        XCTAssertTrue(moves(700, harness.titlebar.center), "the rest of its first line")
+        XCTAssertFalse(moves(place.midX, place.midY), "the place is a button")
+        XCTAssertFalse(moves(700, 300), "the menu below it")
     }
 
     // Its own band moves the window there; the page below it, at whatever height, doesn't.

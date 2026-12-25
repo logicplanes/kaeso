@@ -190,6 +190,8 @@ enum ShellScript {
           });
           const INTERACTIVE = 'a[href],button,input,textarea,select,label,summary,video,audio,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="separator"],[role="combobox"],[role="textbox"],[role="option"],[role^="menuitem"],[tabindex]:not([tabindex="-1"]),[draggable="true"],[data-no-window-drag]';
           const LAYER = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"],[aria-modal="true"]';
+          // The first line of a narrow window's navigation is the title bar's row too.
+          const MENU_LINE = "[data-phone-nav] > header";
           // The title bar's line, and the window's ground wherever it shows: around the card and in the rail.
           const GROUND = 'html[data-shell-card],[data-app-frame="screen"]:has(.sidebar-motion [data-sidebar-rail]),.sidebar-motion [data-sidebar-rail],.sidebar-motion [data-sidebar-rail] *';
           // A press on a scroll bar goes to what it scrolls, beyond that element's own width or height.
@@ -202,7 +204,7 @@ enum ShellScript {
           if (own) document.addEventListener("mousedown", (e) => {
             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const target = e.target instanceof Element ? e.target : e.target && e.target.parentElement;
-            if (!target || (e.clientY >= band && !(wide() && target.matches(GROUND))) || onScrollBar(e, target) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
+            if (!target || (e.clientY >= band && !(wide() && target.matches(GROUND))) || onScrollBar(e, target) || target.closest(INTERACTIVE) || (target.closest(LAYER) && !target.closest(MENU_LINE)) || document.querySelector('[aria-modal="true"]')) return;
             post({ type: "drag" });
           }, true);
           // A page without a header of its own, such as a settings page, gets the title bar's line while it is scrolled under it,
@@ -244,10 +246,10 @@ enum ShellScript {
             const main = screen && screen.querySelector("[data-sidebar-follows]");
             if (main) nameLine(main);
             const present = !!screen;
-            // Beside a rail, which always stays, the sidebar's panel hides; the sidebar of an older console collapses as a whole.
-            const collapsed = !!column && (column.hasAttribute("data-collapsed") || !!column.querySelector("[data-sidebar-panel][data-panel-hidden]"));
+            const collapsed = !!column && column.hasAttribute("data-collapsed");
             const rail = !!column && !!column.querySelector("[data-sidebar-rail]");
-            const covered = wide() && !!document.querySelector(".fixed.bg-overlay");
+            // Older consoles have the backdrop without its mark.
+            const covered = wide() && !!document.querySelector("[data-backdrop], .fixed.bg-overlay");
             const width = column && wide() ? Math.round(column.getBoundingClientRect().width) : 0;
             const panel = main ? getComputedStyle(main).getPropertyValue("--shell-page") || getComputedStyle(main).backgroundColor : "";
             const next = [present, collapsed, rail, covered, width, panel].join("|");
@@ -263,7 +265,7 @@ enum ShellScript {
             requestAnimationFrame(() => queued && sendFrame());
             setTimeout(() => queued && sendFrame(), 200);
           };
-          new MutationObserver(queueFrame).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-panel-hidden", "data-theme", "data-shell-sidebar", "lang"] });
+          new MutationObserver(queueFrame).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-theme", "data-shell-sidebar", "lang"] });
           window.addEventListener("resize", queueFrame);
           window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", queueFrame);
           window.matchMedia("(min-width: 1024px)").addEventListener("change", queueFrame);

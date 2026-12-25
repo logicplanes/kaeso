@@ -5,13 +5,13 @@ description: Use the console in a Mac window of its own, switch between your Kae
 order: 26
 ---
 
-The Kaeso app for Mac shows the console of every install you use in a native window, with its own sidebar, menus and keyboard shortcuts. Add your installs once, then switch between them with ⇧⌘O.
+The Kaeso app for Mac shows the console of every install you use in a native window, with menus and keyboard shortcuts of its own. Add your installs once, then switch between them with ⇧⌘O.
 
-![The Kaeso app for Mac showing an organization's overview, with the window buttons in the head of the console's sidebar](images/mac-app-console.webp "The app for Mac: the console in a window of its own, with the window buttons in the sidebar's head.")
+![The Kaeso app for Mac showing an organization's overview, with the window buttons above the rail of the console's sidebar](images/mac-app-console.webp "The app for Mac: the console in a window of its own, with the window buttons above the sidebar's rail.")
 
 ## Before you begin
 
-- A Mac with macOS 14 Sonoma or later. The Liquid Glass sidebar needs macOS 26 Tahoe or later.
+- A Mac with macOS 14 Sonoma or later. The Liquid Glass look needs macOS 26 Tahoe or later.
 - The address of a Kaeso install, such as `kaeso.example.com`. Without one, try the demo.
 
 ## Install the app
@@ -57,7 +57,7 @@ At the foot of the selector, **Try the demo** adds Kaeso's read-only demo, and *
 
 ## Switch between instances
 
-Press ⇧⌘O, or choose **Switch** in the account menu at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Return. Esc takes you back to the instance you came from, which the list marks **Current**.
+Press ⇧⌘O, or choose **Switch** in the menu of your picture, at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Return. Esc takes you back to the instance you came from, which the list marks **Current**.
 
 ![The instance selector open over the console, listing the instance Example with its address, marked Current](images/mac-app-instance-selector.webp "The selector lists your instances; the one you came from is marked Current.")
 
@@ -111,7 +111,9 @@ Older installs show no **Continue in browser**. Sign in on the page in the app w
 
 ## Use the console in the app
 
-Everything at the top of the window stands on one line: the window buttons, the button for the sidebar, back and forward, and the page's title with its buttons. Drag an empty part of the line to move the window, or double-click it to zoom. While the sidebar is hidden, the page's title follows back and forward, and in full screen the buttons keep their place. A settings page shows its name on the line once you scroll past its title.
+Everything at the top of the window stands on one line: the window buttons above the sidebar's rail, the name of the organization or project you are in, the button for the sidebar, back and forward, and the page's title with its buttons. Drag an empty part of the line or of the rail to move the window, or double-click it to zoom. A settings page shows its name on the line once you scroll past its title.
+
+The button for the sidebar, or `[`, hides the panel and leaves the rail; the button, back and forward and the title then move up to the rail. In a window under 1,024 pixels, they follow the window buttons, and the button for the sidebar opens the pages as a menu ([find your way around the console](index.md#find-your-way-around-the-console)). In full screen, everything but the window buttons keeps its place.
 
 Hold the back or forward button to pick a page from a list, or swipe with two fingers.
 
@@ -127,8 +129,8 @@ Hold the back or forward button to pick a page from a list, or swipe with two fi
 
 In the app, **Account** › **Appearance** has two more rows, which browsers don't show:
 
-- **Sidebar**: **Translucent** lets the desktop show through the sidebar, as in Finder. **Liquid Glass**, on macOS 26 or later, floats the sidebar as a pane of glass beside the page. **Solid** uses the console's own colors.
-- **Transparency**: how much of the desktop shows through the sidebar, from 0 to 100%, and 50% at first. **Solid** shows none.
+- **Sidebar**: how the sidebar's rail and the window's edge look, which frame the panel and the page. **Translucent** lets the desktop show through them, as through Finder's sidebar. **Liquid Glass**, on macOS 26 or later, makes them one pane of glass. **Solid** uses the console's own colors.
+- **Transparency**: how much of the desktop shows through, from 0 to 100%, and 50% at first. **Solid** shows none.
 
 ![The Appearance page in the app with the rows Theme, Language, Sidebar and Transparency](images/mac-app-appearance.webp "Appearance in the app: Sidebar and Transparency are the two rows browsers don't show.")
 

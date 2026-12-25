@@ -46,16 +46,15 @@
 
 /* The window's title bar is --k-shell-titlebar tall, its buttons on its centre line and the window's own controls up to
    --k-shell-leading; the page's content starts below it. The sidebar's first row, docked or opened over the page in a narrow
-   window, starts there; the console's own collapse button gives way to the window's. In the rail that button is the area the
-   panel shows, and stays. */
+   window, starts there; the console's own collapse button gives way to the window's. */
 :root[data-shell] .sidebar-motion [data-sidebar-root],
 :root[data-shell] [data-nav-sheet] [data-sidebar-root] {
   padding-top: calc(var(--k-shell-titlebar, 52px) - 8px);
 }
-:root[data-shell] [data-sidebar-collapse]:not([data-sidebar-rail] *) {
+:root[data-shell] [data-sidebar-collapse] {
   display: none !important;
 }
-:root[data-shell] [data-sidebar-root] > div:not([data-sidebar-rail]):has([data-sidebar-collapse]) {
+:root[data-shell] [data-sidebar-root] > div:has([data-sidebar-collapse]) {
   padding-right: 12px !important;
   gap: 0 !important;
 }
@@ -91,7 +90,8 @@
 }
 
 /* In the window the sidebar opens and closes at once, by its edge as by the window's button. The console lays the page out for
-   the new width first and then slides it there, so a title that keeps clear of the window's buttons would jump and slide back. */
+   the new width first and then slides it there, so a title that keeps clear of the window's buttons would jump and slide back.
+   Under a narrow window's menu, which a browser's page moves along with, the title bar's row stands still too. */
 :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows],
 :root[data-shell] .sidebar-motion[data-sliding] > *,
 :root[data-shell] .sidebar-motion[data-sliding] [data-sidebar-panel] > * {
@@ -170,14 +170,16 @@
   }
 }
 
-/* Behind another window what the page puts on the title bar dims, as the window's own buttons do. In a narrow window that is
-   the phone bar, and the page's header stands below it. */
-:root[data-shell][data-shell-inactive] [data-phone-bar] > div {
+/* Behind another window what the page puts on the title bar dims, as the window's own buttons do. In a narrow window of an
+   older console that is the phone bar, and the page's header stands below it. */
+:root[data-shell][data-shell-inactive] [data-phone-bar] > div,
+:root[data-shell][data-shell-inactive] [data-sidebar-follows] > [data-page-bar],
+:root[data-shell][data-shell-inactive] [data-phone-nav] > header {
   opacity: 0.5;
 }
 @media (min-width: 64rem) {
   :root[data-shell][data-shell-inactive] [data-sidebar-rail],
-  :root[data-shell][data-shell-inactive] [data-sidebar-panel]:not([data-panel-over]) > div > div > :first-child,
+  :root[data-shell][data-shell-inactive] [data-sidebar-panel]:not([data-panel-over]) [data-sidebar-head],
   :root[data-shell][data-shell-inactive] [data-sidebar-follows] > header,
   :root[data-shell][data-shell-inactive] [data-app-frame="screen"] > [data-sidebar-follows][data-shell-titled]:not(:has(> header))::before {
     opacity: 0.5;
@@ -195,29 +197,24 @@
 /* Beside a rail the window's ground, its material or the console's chrome, holds the window buttons and under them, on their
    axis, the rail; the panel and the page are one card on it, as far from the window's edge on every side and with its corners
    on the same centre. The buttons, the panel's name and the page's title share one line, half of --k-shell-titlebar from the
-   top. --k-shell-rail is twice the axis; the console draws its rail 52px wide and counts that in the column's width. */
+   top. --k-shell-rail is twice the axis. The library takes the measures of its rail and of the panel's first line from here. */
 @media (min-width: 64rem) {
   :root[data-shell] {
-    --shell-wider: calc(var(--k-shell-rail, 98px) - 52px);
     --shell-inset: var(--k-shell-inset, 8px);
     --shell-corner: var(--k-shell-corner, 18px);
     --shell-line: calc(var(--k-shell-titlebar, 52px) - 2 * var(--shell-inset));
     --shell-card-edge: 0 0 0 0.5px var(--shell-edge);
+    --k-rail-width: var(--k-shell-rail, 98px);
+    --k-panel-head-height: var(--shell-line);
+    /* The window's sidebar button, as wide in the page's pixels as the room it takes from the page's line, and 8px. */
+    --k-panel-head-end: calc(var(--k-shell-controls, 114px) - var(--k-shell-history, 78px) + 8px);
   }
   :root[data-shell] [data-app-frame="screen"]:has(.sidebar-motion [data-sidebar-rail]) {
     & .sidebar-motion [data-sidebar-root] {
+      padding: 0;
       background-color: transparent !important;
     }
-    & .sidebar-motion {
-      box-sizing: content-box;
-      padding-right: var(--shell-wider);
-    }
-    & .sidebar-motion [data-sidebar-root] {
-      width: calc(100% + var(--shell-wider));
-      padding: 0;
-    }
     & [data-sidebar-rail] {
-      width: var(--k-shell-rail, 98px);
       padding-top: calc(var(--k-shell-titlebar, 52px) * 0.7);
       cursor: default;
     }
@@ -233,21 +230,24 @@
       border-radius: var(--shell-corner) 0 0 var(--shell-corner);
       box-shadow: inset -1px 0 0 var(--k-line);
     }
-    /* The panel's name, with room for the window's sidebar button at its end. */
-    & [data-sidebar-panel]:not([data-panel-over]) > div > div > :first-child {
-      height: var(--shell-line);
+    & [data-sidebar-head] {
       margin-bottom: var(--shell-inset);
-      padding-right: 44px;
       cursor: default;
       -webkit-user-select: none;
       user-select: none;
     }
-    & [data-sidebar-panel]:not([data-panel-over]) > div > div > :first-child .top-1 {
+    /* As large as the page's title here, the name needs no push down to that one's baseline. */
+    & [data-sidebar-head] .top-1 {
       top: 0;
     }
     /* Hidden, the panel comes over the page as a sheet of its own, below the line, where the window's buttons then stand. */
     & [data-sidebar-panel][data-panel-over] {
+      --k-panel-head-height: 52px;
+      --k-panel-head-end: 8px;
       margin-top: var(--k-shell-titlebar, 52px);
+      & [data-sidebar-head] {
+        margin-bottom: 0;
+      }
     }
     & > [data-sidebar-follows] {
       --shell-lead: var(--k-shell-history, 78px);
@@ -331,8 +331,48 @@
   display: none !important;
 }
 
-/* Narrow windows show the console's phone bar; the window buttons stand at its start and its actions at its end, and the
-   window's sidebar button opens the navigation. */
+/* In a narrow window the page's own bar is the title bar's row, as its header is in a wide one: the title follows the window's
+   controls, and the window's sidebar button opens the navigation, whose first line, the place, stands on the same row. */
+@media (width < 64rem) {
+  :root[data-shell] [data-app-frame="screen"]:has(> [data-sidebar-follows] > [data-page-bar]) > [data-phone-bar] {
+    display: none;
+  }
+  :root[data-shell] [data-sidebar-follows] > [data-page-bar] {
+    order: -1;
+    min-height: var(--k-shell-titlebar, 52px);
+    padding-left: var(--k-shell-leading, 194px);
+    cursor: default;
+    -webkit-user-select: none;
+    user-select: none;
+    & > :not(:has(> .phone-tabs)) {
+      min-height: var(--k-shell-titlebar, 52px);
+    }
+    & :is(h1, h2) > * {
+      font-size: 15px;
+    }
+    /* Zoomed far in, the row, which never scales, has no room for the place's line of 16px under the title's 20px. */
+    & :is(h1, h2) + * {
+      flex: none;
+      max-height: clamp(0px, (var(--k-shell-titlebar, 52px) - 36px) * 99, 16px);
+      overflow: hidden;
+    }
+  }
+  :root[data-shell] [data-phone-nav] {
+    padding-top: 0 !important;
+    & > header {
+      height: var(--k-shell-titlebar, 52px);
+      /* The place's own box begins 8px before its picture. */
+      padding-left: calc(var(--k-shell-leading, 194px) - 8px);
+      cursor: default;
+      & > * {
+        max-height: 100%;
+      }
+    }
+  }
+}
+
+/* An older console's narrow window has the phone bar over every page: the window buttons stand at its start and its actions at
+   its end. */
 :root[data-shell] [data-phone-bar] > div {
   margin-top: 0 !important;
   height: var(--k-shell-titlebar, 52px) !important;

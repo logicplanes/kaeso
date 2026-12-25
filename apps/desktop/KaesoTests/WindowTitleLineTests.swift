@@ -140,7 +140,7 @@ final class WindowTitleLineTests: XCTestCase {
             XCTAssertEqual(box(of: "[data-place]").midX, harness.titlebar.axis, "\(style)")
             XCTAssertEqual(box(of: "[data-place]").midY, box(of: "[data-first-row]").midY, accuracy: 1, "\(style)")
             XCTAssertGreaterThanOrEqual(box(of: "[data-sidebar-rail] > div").minY, harness.titlebar.center + 7, "what scrolls ends below the window buttons")
-            XCTAssertNotEqual(self.style("display", of: "[data-sidebar-collapse]"), "none", "the area in the rail stays")
+            XCTAssertEqual(self.style("display", of: "[data-sidebar-collapse]"), "none", "the window's own button hides the panel")
             let panel = box(of: "[data-sidebar-panel]")
             XCTAssertEqual([panel.minX, panel.minY, panel.maxX], [rail, 8, rail + 248], "\(style)")
             XCTAssertEqual(edges(of: "[data-sidebar-follows]"), "\(Int(rail) + 248) 8 8 8", "\(style)")
@@ -160,7 +160,7 @@ final class WindowTitleLineTests: XCTestCase {
         for _ in 1...2 {
             settle { !page.sidebarCollapsed && page.sidebarWidth == rail + 248 }
             XCTAssertEqual(buttons.map(\.midY), [line, line, line])
-            XCTAssertEqual(box(of: "[data-panel-title] b").midY, line, accuracy: 0.5)
+            XCTAssertEqual(box(of: "[data-sidebar-head] b").midY, line, accuracy: 0.5)
             XCTAssertEqual(box(of: "h1").midY, line, accuracy: 0.5)
             XCTAssertEqual(buttons[0].maxX, rail + 248 - Titlebar.lineEdge)
             XCTAssertEqual(buttons[1].minX, rail + 248 + Titlebar.lineEdge)
@@ -190,8 +190,43 @@ final class WindowTitleLineTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(box(of: "[data-sidebar-rail] > div").minY * level, windowButtonsEnd, "\(level): what scrolls ends below them")
             XCTAssertEqual(box(of: "h1").midY * level, harness.titlebar.center, accuracy: 1, "\(level)")
             XCTAssertEqual(box(of: "h1").minX * level, buttons[2].maxX + Titlebar.pageGap, accuracy: 2, "\(level)")
+            XCTAssertLessThanOrEqual(box(of: "[data-sidebar-head] b").maxX * level, buttons[0].minX, "\(level): a long name ends before the sidebar button")
         }
         page.zoom(by: nil)
+    }
+
+    // Over the page the hidden panel is a sheet of its own, without the window's button on its first line.
+    func testTheHiddenPanelComesOverThePageBelowTheLineWithItsOwnFirstLine() {
+        let page = showRail()
+        harness.controller.toggleSidebar(nil)
+        settle { page.sidebarCollapsed }
+        harness.evaluate("document.querySelector('[data-sidebar-panel]').setAttribute('data-panel-over', '')")
+        XCTAssertEqual(box(of: "[data-sidebar-panel] > div").minY, harness.titlebar.height)
+        XCTAssertEqual(box(of: "[data-sidebar-head]").height, 52)
+        XCTAssertEqual(style("padding-right", of: "[data-sidebar-head]"), "8px")
+        XCTAssertEqual(style("margin-bottom", of: "[data-sidebar-head]"), "0px")
+    }
+
+    // The page's one bar takes the place of the empty one the window's buttons would stand in alone.
+    func testInANarrowWindowThePagesBarIsTheTitleBarsRow() {
+        harness = WindowHarness(style: .translucent, size: NSSize(width: 800, height: 600))
+        harness.html = { FakeConsole.html(title: $0.name, rail: true) }
+        let page = harness.show()
+        for level in Zoom.levels where level > 0.75 {
+            while page.webView.pageZoom != level { page.zoom(by: level < page.webView.pageZoom ? -1 : 1) }
+            settle { abs(box(of: "[data-page-bar]").height * level - harness.titlebar.height) < 1 }
+            let bar = box(of: "[data-page-bar]")
+            XCTAssertEqual(style("display", of: "[data-phone-bar]"), "none", "\(level)")
+            XCTAssertEqual(bar.minY, 0, "\(level)")
+            XCTAssertEqual(box(of: "[data-frame-body]").minY, bar.maxY, accuracy: 0.5, "\(level)")
+            let names = box(of: "[data-page-bar] h1").union(box(of: "[data-page-bar] small"))
+            XCTAssertEqual(names.midY * level, harness.titlebar.center, accuracy: 1, "\(level)")
+            XCTAssertEqual(box(of: "[data-share]").midY * level, harness.titlebar.center, accuracy: 1, "\(level)")
+            XCTAssertEqual(names.minX * level, buttons[2].maxX + Titlebar.pageGap, accuracy: 1, "\(level)")
+        }
+        page.zoom(by: nil)
+        XCTAssertEqual(style("display", of: "[data-sidebar-expand]"), "none")
+        XCTAssertEqual(style("-webkit-user-select", of: "[data-page-bar]"), "none")
     }
 
     // Under a dialog the page dims, and what the window puts on its line with it; the open navigation of a narrow window isn't one.
@@ -199,14 +234,16 @@ final class WindowTitleLineTests: XCTestCase {
         let page = showRail()
         let button = harness.titlebarButton(#selector(MainWindowController.goBack(_:)))
         XCTAssertEqual(button.alphaValue, 1)
-        harness.evaluate("document.body.insertAdjacentHTML('beforeend', '<div class=\"fixed bg-overlay\"></div>')")
-        settle { page.shellFrame.covered }
-        harness.settle { button.alphaValue < 1 }
-        XCTAssertEqual(button.alphaValue, 0.4, accuracy: 0.01)
-        harness.evaluate("document.querySelector('.bg-overlay').remove()")
-        settle { !page.shellFrame.covered }
-        harness.settle { button.alphaValue == 1 }
-        XCTAssertEqual(button.alphaValue, 1)
+        for backdrop in ["data-backdrop", "class=\"fixed bg-overlay\""] {
+            harness.evaluate("document.body.insertAdjacentHTML('beforeend', '<div id=\"dimmed\" \(backdrop)></div>')")
+            settle { page.shellFrame.covered }
+            harness.settle { button.alphaValue < 1 }
+            XCTAssertEqual(button.alphaValue, 0.4, accuracy: 0.01, backdrop)
+            harness.evaluate("document.getElementById('dimmed').remove()")
+            settle { !page.shellFrame.covered }
+            harness.settle { button.alphaValue == 1 }
+            XCTAssertEqual(button.alphaValue, 1, backdrop)
+        }
     }
 
     // Zoomed out, the sidebar is narrower than the window's buttons, which keep their size; above 150% the page's own buttons
@@ -335,6 +372,18 @@ final class WindowTitleLineTests: XCTestCase {
         harness.settle { dimmed() == "false" }
         XCTAssertEqual(dimmed(), "false")
         XCTAssertEqual(page.mode, .console)
+    }
+
+    func testBesideARailThePanelsNameDimsWithTheButtonsAndInANarrowWindowThePagesBarDoes() {
+        _ = showRail()
+        harness.controller.isInFront = { _ in false }
+        NotificationCenter.default.post(name: NSWindow.didResignMainNotification, object: harness.window)
+        harness.settle { self.style("opacity", of: "[data-sidebar-head]") == "0.5" }
+        for part in ["[data-sidebar-head]", "[data-sidebar-rail]", "[data-page-bar]"] { XCTAssertEqual(style("opacity", of: part), "0.5", part) }
+        XCTAssertEqual(style("opacity", of: "[data-first-row]"), "1")
+        harness.resize(to: NSSize(width: 800, height: 600))
+        settle { box(of: "[data-page-bar]").minX == 0 }
+        XCTAssertEqual(style("opacity", of: "[data-page-bar]"), "0.5")
     }
 
     // The window zooms from the page's header as from any title bar, and not from a control in it.
