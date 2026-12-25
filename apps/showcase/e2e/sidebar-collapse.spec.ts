@@ -59,14 +59,30 @@ for (const [path, name] of [
   });
 }
 
-test("the control has a tooltip naming it and its shortcut", async ({ page }) => {
+test("the control has a tooltip naming it and its shortcut, for whoever comes to it and not for a focus the app moved", async ({ page }) => {
   await open(page, "/");
+  const control = expand(page);
+  const tip = page.getByRole("tooltip");
+  const named = async () => {
+    await expect(tip).toContainText("Expand sidebar");
+    await expect(tip.locator("kbd")).toContainText("[");
+  };
   await sidebar(page).locator("a").first().focus();
   await page.keyboard.press("[");
-  await expect(expand(page)).toBeFocused();
-  const tip = page.getByRole("tooltip");
-  await expect(tip).toContainText("Expand sidebar");
-  await expect(tip.locator("kbd")).toContainText("[");
+  await expect(control).toBeFocused();
+  await settle(page);
+  await expect(tip).toHaveCount(0);
+
+  await page.keyboard.press("Tab");
+  await expect(control).not.toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(control).toBeFocused();
+  await named();
+
+  await page.keyboard.press("Tab");
+  await expect(tip.filter({ hasText: "Expand sidebar" })).toHaveCount(0);
+  await control.hover();
+  await named();
 });
 
 test("a reload with the sidebar collapsed still shows the control on top, and it still opens the sidebar", async ({ page }) => {
