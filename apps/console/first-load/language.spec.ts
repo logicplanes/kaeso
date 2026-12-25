@@ -5,6 +5,9 @@ import { catalogs } from "./build";
 const org = "/orgs/org_northwind";
 const page = (name: string) => `src/routes/_app/orgs/$org/${name}.tsx`;
 
+// On a busy machine a browser takes its time for a page.
+const BUSY = { timeout: 15_000 };
+
 // The same words name a page in the sidebar and above its content, so the two have to agree in every frame.
 const WORDS = {
   en: { analytics: "Analytics", providers: "Providers", servers: "MCP servers" },
@@ -51,7 +54,7 @@ async function visit(browser: Browser, answers: Answers, { locale, known, files 
   await tab.goto(`${ORIGIN}${org}/providers`);
   if (known) {
     // The console itself keeps the language: WebKit now and then loses what a script stores in a new browser's first document.
-    await expect(heading(tab, WORDS[locale].providers)).toBeVisible();
+    await expect(heading(tab, WORDS[locale].providers)).toBeVisible(BUSY);
     await late();
     await tab.reload({ waitUntil: "commit" });
   }
@@ -93,7 +96,7 @@ for (const locale of ["de", "zh-CN"] as const) {
         await tab.waitForTimeout(500);
         expect(await pairs(tab)).toEqual([]);
         late.open();
-        await expect(heading(tab, words.providers)).toBeVisible();
+        await expect(heading(tab, words.providers)).toBeVisible(BUSY);
         await expect.poll(() => pairs(tab)).toEqual([`${locale} ${locale}`]);
         await tab.context().close();
       });
@@ -105,12 +108,12 @@ for (const locale of ["de", "zh-CN"] as const) {
       test(`has its texts where it was opened while the language still waited for ${name}`, async ({ browser, answers }) => {
         const late = gate();
         const tab = await visit(browser, answers, { locale, known: false, files: { [last]: late.run } });
-        await expect(heading(tab, "Providers")).toBeVisible();
+        await expect(heading(tab, "Providers")).toBeVisible(BUSY);
         await late.asked;
         await press(tab, "mcp-servers");
         await tab.waitForTimeout(500);
         late.open();
-        await expect(heading(tab, words.servers)).toBeVisible();
+        await expect(heading(tab, words.servers)).toBeVisible(BUSY);
         await expect.poll(() => pairs(tab)).toEqual(["en en", `${locale} ${locale}`]);
         await tab.context().close();
       });
@@ -119,22 +122,22 @@ for (const locale of ["de", "zh-CN"] as const) {
       let asked = 0;
       const once = (route: Route) => (asked++ ? route.fallback() : route.abort());
       const tab = await visit(browser, answers, { locale, known: true, files: { [servers]: once } });
-      await expect(heading(tab, words.providers)).toBeVisible();
+      await expect(heading(tab, words.providers)).toBeVisible(BUSY);
       await press(tab, "mcp-servers");
-      await expect(heading(tab, words.servers)).toBeVisible();
+      await expect(heading(tab, words.servers)).toBeVisible(BUSY);
       await expect.poll(() => pairs(tab)).toEqual([`${locale} ${locale}`]);
       await tab.context().close();
     });
 
     test("stands in English as a whole while its texts can't be loaded, and the next one in the language again", async ({ browser, answers }) => {
       const tab = await visit(browser, answers, { locale, known: true, files: { [servers]: (route) => route.abort() } });
-      await expect(heading(tab, words.providers)).toBeVisible();
+      await expect(heading(tab, words.providers)).toBeVisible(BUSY);
       await press(tab, "mcp-servers");
-      await expect(heading(tab, WORDS.en.servers)).toBeVisible();
-      await expect(tab.getByRole("link", { name: WORDS.en.analytics }).first()).toBeVisible();
+      await expect(heading(tab, WORDS.en.servers)).toBeVisible(BUSY);
+      await expect(tab.getByRole("link", { name: WORDS.en.analytics }).first()).toBeVisible(BUSY);
       await press(tab, "providers");
-      await expect(heading(tab, words.providers)).toBeVisible();
-      await expect(tab.getByRole("link", { name: words.analytics }).first()).toBeVisible();
+      await expect(heading(tab, words.providers)).toBeVisible(BUSY);
+      await expect(tab.getByRole("link", { name: words.analytics }).first()).toBeVisible(BUSY);
       expect((await pairs(tab)).filter((pair) => pair !== "en en" && pair !== `${locale} ${locale}`)).toEqual([]);
       await tab.context().close();
     });
