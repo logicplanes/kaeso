@@ -15,6 +15,8 @@ const WATCH = `(() => {
     const url = String(input instanceof Request ? input.url : input);
     if (!url.includes("/platform/v1/")) return ask(input, init);
     nav.open++;
+    // At once, not with the next frame: a test that asks before it would take a page for settled whose answers have just been asked for.
+    nav.quietFrames = 0;
     return ask(input, init).finally(() => nav.open--);
   };
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";

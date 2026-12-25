@@ -1,3 +1,5 @@
+import { placeOf } from "./areas";
+import { useShown } from "./shown-place";
 import { useRouterState, type AnyRouteMatch } from "@tanstack/react-router";
 
 function param(matches: AnyRouteMatch[], name: "org" | "project"): string | undefined {
@@ -8,5 +10,7 @@ function param(matches: AnyRouteMatch[], name: "org" | "project"): string | unde
 export function useShellParams(): { org?: string | undefined; project?: string | undefined } {
   const org = useRouterState({ select: (s) => param(s.matches, "org") });
   const project = useRouterState({ select: (s) => param(s.matches, "project") });
-  return { org, project };
+  const { pathname, between } = useShown();
+  // The matches are still the last place's then.
+  return between ? placeOf(pathname) : { org, project };
 }

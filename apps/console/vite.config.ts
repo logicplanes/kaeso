@@ -329,13 +329,13 @@ export default defineConfig({
             // Small helpers of Base UI that every signed-in page loads: a file of its own costs each about 0.1 kB, more than some hold.
             {
               name: "controls",
-              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](use-phone|keyboard)-[\w-]+|icons[\\/](menu|chevron-down))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled)|react[\\/](internals[\\/](serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
+              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](use-phone|keyboard|move-focus)-[\w-]+|icons[\\/](menu|chevron-down|home|more|switcher))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
               includeDependenciesRecursively: false,
             },
             // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.
             {
               name: "shell",
-              test: /[\\/]src[\\/](shell[\\/](org-header|project-header|use-phone|lazy-ready|create-action|whats-new-request|view-as-host|recent|palette-store|params|project-pages|early-keys)|api[\\/](in-time|queries[\\/](providers|credentials|whats-new|limits))|kaeso[\\/](provider-marks|org-money|tokens|usage-panels)|format[\\/](period|zone|buckets))\.tsx?$/,
+              test: /[\\/]src[\\/](shell[\\/](org-header|project-header|use-phone|lazy-ready|create-action|whats-new-request|view-as-host|recent|palette-store|params|project-pages|early-keys|shown-place|areas)|api[\\/](in-time|queries[\\/](providers|credentials|whats-new|limits))|kaeso[\\/](provider-marks|org-money|tokens|usage-panels)|format[\\/](period|zone|buckets))\.tsx?$/,
               includeDependenciesRecursively: false,
             },
             // What every sheet on a phone shares, without what it imports. Split, each lazy part names two small files in place of
