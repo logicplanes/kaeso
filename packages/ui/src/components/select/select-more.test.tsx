@@ -92,7 +92,7 @@ describe("Select", () => {
     expect(selector).toContain("[data-popup-open]");
     for (const material of [block("material-field"), selector]) {
       expect(material).toContain("box-shadow: inset 0 0 0 1.5px var(--k-ink);");
-      expect(material).toContain("box-shadow: inset 0 0 0 2px var(--k-danger);");
+      expect(material).toContain("box-shadow: inset 0 0 0 1.5px var(--k-danger);");
       expect(material).not.toContain("color-mix");
     }
     expect(selector).toMatch(
