@@ -7,6 +7,7 @@ export const docs = {
     props: {
       "aria-label": "Names the navigation for screen readers.",
       area: "The area the page is in, by the `area` of its item in the rail: marked there, and pressing it hides or shows the panel.",
+      page: "The address of the page on screen. When it changes, a panel that lies over the page goes, whatever led there.",
       panel: "The panel of an area: its `AppSidebar.Title`, then `AppSidebar.Content`. It is asked for the area the pointer rests on, too.",
       rail: "The app's areas, as an `AppSidebar.Rail`.",
       resizable: "Draggable right edge (232–280px), remembered.",

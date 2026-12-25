@@ -21,7 +21,7 @@ await import("./app-sidebar-feel.js");
 
 const STORED = "kaeso:console:collapsed";
 
-function Console({ onPress, page = "#overview" }: { onPress?: () => void; page?: string }) {
+function Console({ onPress, page = "#overview", address = "/" }: { onPress?: () => void; page?: string; address?: string }) {
   return (
     <AppSidebar.Provider storageKey="console" hideBelow={1080}>
       <AppFrame
@@ -29,6 +29,7 @@ function Console({ onPress, page = "#overview" }: { onPress?: () => void; page?:
           <AppSidebar
             aria-label="Console"
             area="home"
+            page={address}
             rail={
               <AppSidebar.Rail>
                 <AppSidebar.RailItem icon={icons.home} label="Home" href="#home" area="home" />
@@ -202,7 +203,7 @@ describe("the panel of a small window", () => {
     fireEvent.keyDown(window, { key: "[" });
     rerender(<Console page="#overview" />);
     expect(panel()).toBe("over");
-    rerender(<Console page="#keys" />);
+    rerender(<Console page="#keys" address="/keys" />);
     await waitFor(() => expect(panel()).toBe("hidden"));
   });
 

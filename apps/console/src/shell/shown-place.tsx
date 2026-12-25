@@ -12,11 +12,13 @@ export const KEEPS = 100;
 interface Shown {
   /** The address of what is on screen, which the sidebar speaks of. */
   pathname: string;
+  /** The address of the page beside the sidebar, or of the shape that stands in for it: it changes when that does, not before. */
+  page: string;
   /** The last place's page is gone and the next one's isn't there yet. */
   between: boolean;
 }
 
-const ShownContext = createContext<Shown>({ pathname: "", between: false });
+const ShownContext = createContext<Shown>({ pathname: "", page: "", between: false });
 
 /**
  * Keeps the names in the sidebar and the page beside them one place's. The address changes at once and the page only when the
@@ -52,7 +54,9 @@ export function ShownPlace({ children }: { children: ReactNode }) {
   }, [waits, next]);
   const between = waits && leftFor === next;
   const pathname = moves && !between ? last : next;
-  const shown = useMemo(() => ({ pathname, between }), [pathname, between]);
+  // An overview's own address may end in a slash, which its links leave out.
+  const page = (between ? next : last).replace(/(.)\/$/, "$1");
+  const shown = useMemo(() => ({ pathname, page, between }), [pathname, page, between]);
   return <ShownContext.Provider value={shown}>{children}</ShownContext.Provider>;
 }
 

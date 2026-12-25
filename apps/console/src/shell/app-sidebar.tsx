@@ -38,7 +38,7 @@ export interface LeftPages {
 
 /** The console's navigation: the rail of its areas and the panel of the one the page is in. */
 export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNode }) {
-  const { pathname } = useShown();
+  const { pathname, page } = useShown();
   const org = useShellOrg();
   const inSheet = useInNavigationSheet();
   // Couldn't they be loaded, a phone's menu tries again each time it is opened.
@@ -71,6 +71,7 @@ export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNo
       <AppSidebar
         aria-label={pathname.startsWith("/settings") ? t("common.settings", "Settings") : t("shell.sidebar", "Console")}
         area={area}
+        page={page}
         rail={<Rail area={area} org={org} project={project} update={marks.updates} left={gone ? {} : left} none={listed?.length === 0} />}
         panel={(shown) =>
           shown === "settings" || shown === "account" ? (
