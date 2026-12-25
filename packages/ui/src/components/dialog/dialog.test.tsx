@@ -8,6 +8,7 @@ import { List } from "../list/list.js";
 import { TagInput } from "../input/tag-input.js";
 import { Combobox } from "../combobox/combobox.js";
 import { createRef, useState } from "react";
+import { phone } from "../../../test/phone.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1261,6 +1262,31 @@ describe("StepDialog advance", () => {
   });
 });
 
+describe("StepDialog finishLabel", () => {
+  const steps = (blocked?: string) => [
+    { id: "name", title: "What is it for?", content: <input aria-label="Name" />, finishLabel: "Create now" },
+    { id: "expiry", title: "When does it expire?", content: <p>In 90 days</p>, blockedReason: blocked },
+  ];
+
+  it("on a phone, submits from a step whose later ones are fine as they are, in Cancel's place", () => {
+    phone();
+    const onSubmit = vi.fn();
+    const { rerender } = render(<StepDialog open title="Create key" submitLabel="Create key" steps={steps()} onSubmit={onSubmit} />);
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Create now" }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    rerender(<StepDialog open title="Create key" submitLabel="Create key" steps={steps("Pick the day it expires")} onSubmit={onSubmit} />);
+    expect(screen.queryByRole("button", { name: "Create now" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("goes step by step in a wide window", () => {
+    render(<StepDialog open title="Create key" submitLabel="Create key" steps={steps()} onSubmit={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Create now" })).toBeNull();
+  });
+});
+
 describe("StepDialog refusedStep", () => {
   it("goes back to the step whose field was refused, every time it is refused", async () => {
     const user = userEvent.setup();
@@ -1411,5 +1437,13 @@ describe("LayerDialog header", () => {
     expect(header).toHaveAttribute("data-bar");
     expect(header.querySelector("[data-dialog-start]")).toContainElement(screen.getByRole("button", { name: "Back" }));
     expect(header.querySelector("[data-dialog-close]")).toContainElement(screen.getByRole("button", { name: "Close" }));
+  });
+});
+
+describe("LayerDialog on a phone", () => {
+  // The height itself is measured in a browser (apps/console/first-load/small-window.spec.ts).
+  it("marks its pages, by which it keeps one height while they and their rows change", () => {
+    render(<LayerDialog open layers={[{ title: "Add models", content: <p>Rows</p> }]} />);
+    expect(screen.getByText("Rows").closest("[data-dialog-layer]")).not.toBeNull();
   });
 });

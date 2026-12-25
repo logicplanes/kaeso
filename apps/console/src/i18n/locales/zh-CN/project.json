@@ -750,5 +750,8 @@
   "project.settings.saveName": "保存项目名称",
   "project.settings.saveLifetime": "保存密钥有效期",
   "project.usageCost.hint": "为所有者可查看费用的密钥添加 usage.cost。",
-  "project.responseCache.hint": "用已存储的回复应答重复的非流式请求。"
+  "project.responseCache.hint": "用已存储的回复应答重复的非流式请求。",
+  "project.tools.everyServer": "所有服务器",
+  "project.tools.anyState": "任意状态",
+  "project.tools.anyHint": "任意提示"
 }

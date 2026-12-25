@@ -4,6 +4,7 @@ import axe from "axe-core";
 import { useState } from "react";
 import { FilterChip } from "./filter-chip.js";
 import { Menu } from "../menu/menu.js";
+import { phone } from "../../../test/phone.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -20,6 +21,23 @@ const MODELS = [
 ];
 
 describe("FilterChip", () => {
+  it("goes with a tap anywhere on a phone, elsewhere only by its button, and never because its values still load", () => {
+    const flag = <FilterChip property="Agents" operator="is" value="yes" onRemove={() => {}} />;
+    const { rerender } = render(flag);
+    const remove = () => screen.getByRole("button", { name: "Remove the Agents filter" });
+    expect(remove()).toHaveClass("tap-target");
+    expect(remove()).not.toHaveClass("chip-tap");
+    expect(screen.getByRole("button", { name: "yes" })).toBeDisabled();
+    phone();
+    rerender(<FilterChip key="phone" property="Agents" operator="is" value="yes" onRemove={() => {}} />);
+    expect(remove()).toHaveClass("chip-tap");
+    expect(screen.queryByRole("button", { name: "yes" })).toBeNull();
+    // Its values are on their way, so a tap on it means to choose one.
+    rerender(<FilterChip key="loading" property="Agents" operator="is" value="yes" values={[]} onRemove={() => {}} />);
+    expect(remove()).not.toHaveClass("chip-tap");
+    vi.restoreAllMocks();
+  });
+
   it("opens its values when a filter is just added, and searches a long list", async () => {
     render(<FilterChip property="Model" operator="is" value="any" values={MODELS.map((m) => ({ value: m, label: m }))} defaultValuesOpen />);
     const search = await screen.findByRole("searchbox", { name: "Search model values" });

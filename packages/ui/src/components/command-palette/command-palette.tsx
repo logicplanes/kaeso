@@ -327,10 +327,11 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(fu
   return (
     <BaseDialog.Root open={isOpen} onOpenChange={(o: boolean) => setOpen(o)} onOpenChangeComplete={settled}>
       <BaseDialog.Portal container={container}>
-        <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay" />
+        <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-50 bg-overlay" />
         <BaseDialog.Viewport className="fixed inset-0 z-50 flex items-start justify-center px-16 pt-palette">
           <BaseDialog.Popup
             ref={ref}
+            data-phone-layer=""
             aria-label={t("commandPalette.label", "Command palette")}
             initialFocus={focus.initialFocus}
             finalFocus={focus.finalFocus}

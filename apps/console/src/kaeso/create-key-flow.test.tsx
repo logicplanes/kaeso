@@ -6,6 +6,7 @@ import { hoverReason, notifications } from "~/test/fixtures/org";
 import { access, apiKey, catalogueModel, keyProvision, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { createdKey, model } from "~/test/fixtures/shell";
 import { apiError, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { cachedText } from "~/test/cache";
 
@@ -59,6 +60,56 @@ describe("CreateKeyDialog", () => {
     await user.click(within(screen.getByRole("dialog", { name: "Key created" })).getByRole("button", { name: "Finish" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Key created" })).not.toBeInTheDocument());
+  });
+
+  it("on a phone, creates the key from the first step with the usual answers, and says what they are", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    on("POST", KEYS, createdKey());
+    const { user, dialog } = await openDialog();
+    expect(within(dialog).queryByRole("button", { name: "Create now" })).not.toBeInTheDocument();
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
+    expect(within(dialog).getByText("If you create it now, it expires in 90 days and calls the model API.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Create now" }));
+    expect(await screen.findByRole("dialog", { name: "Key created" })).toBeInTheDocument();
+    expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "checkout-web", access: "inference", expires_in_days: 90 }]);
+  });
+
+  it("on a phone, makes a key from the first step only while it is the usual one", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    const { user, dialog } = await openDialog();
+    const back = () => user.click(within(dialog).getByRole("button", { name: "Back" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "claude-ai");
+    expect(await within(dialog).findByRole("button", { name: "Create now" })).toBeInTheDocument();
+    await next(user, dialog, "When does it expire?");
+    await next(user, dialog, "What can it call?");
+    await user.click(within(dialog).getByRole("checkbox", { name: /Tools/ }));
+    await back();
+    await back();
+    expect(await within(dialog).findByRole("heading", { name: "What is it for?" })).toBeVisible();
+    expect(within(dialog).queryByRole("button", { name: "Create now" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/^If you create it now/)).not.toBeInTheDocument();
+  });
+
+  it("on a phone, says the shorter of the project's and the organization's key lifetime, and nothing before both are known", async () => {
+    asPhone();
+    signedIn({ projects: [project({ max_key_lifetime_days: 90 })] });
+    let answer: (view: unknown) => void = () => undefined;
+    on("GET", "orgs/:org", () => new Promise((resolve) => (answer = resolve)));
+    projectData();
+    on("POST", KEYS, createdKey());
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "short");
+    expect(within(dialog).queryByRole("button", { name: "Create now" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/^If you create it now/)).not.toBeInTheDocument();
+    answer(org({ max_key_lifetime_days: 7 }));
+    expect(await within(dialog).findByText("If you create it now, it expires in 7 days and calls the model API.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Create now" }));
+    await screen.findByRole("dialog", { name: "Key created" });
+    expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "short", access: "inference", expires_in_days: 7 }]);
   });
 
   it("lets a key call the project's tools too", async () => {

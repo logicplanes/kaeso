@@ -61,7 +61,7 @@ export function sessionAs(session: WhoAmI, view: ViewAs | null = current): WhoAm
   if (!view) return session;
   return {
     ...session,
-    user: view.person ? { ...session.user, ...view.person, id: view.id } : session.user,
+    user: { ...session.user, ...(view.person ? { ...view.person, id: view.id } : {}), is_instance_admin: false },
     can_administer_instance: false,
     can_create_orgs: false,
     memberships: session.memberships

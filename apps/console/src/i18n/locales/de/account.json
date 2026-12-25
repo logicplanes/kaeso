@@ -149,7 +149,7 @@
   "account.securityFailed": "Ihre Sicherheitseinstellungen konnten nicht geladen werden",
   "account.securityHint": "Wie Sie sich anmelden: Passwort, zweiter Faktor und Single Sign-on.",
   "account.sendConfirmation": "Bestätigungslink senden",
-  "account.sessionDetail": "{address} · angemeldet {signedIn} · aktiv {used}",
+  "account.sessionDetail": "{address} · angemeldet {signedIn} · aktiv {used}",
   "account.sessionEnded": "Sitzung beendet",
   "account.sessions": "Sitzungen",
   "account.sessionsFailed": "Ihre Sitzungen konnten nicht geladen werden",

@@ -62,6 +62,7 @@ export function OrgLoggingPage({ org, tab }: { org: string; tab: LoggingTab }) {
       title={t("org.logging.title", "Logging")}
       hidden={t("org.logging.hidden", "You can't see the logging settings here")}
       right="org.view"
+      plain
       description={t("org.logging.description", "What the gateway keeps of each request, for how long, and what it takes up.")}
     >
       {requestLogs ? (

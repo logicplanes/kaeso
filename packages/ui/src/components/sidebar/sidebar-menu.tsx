@@ -7,13 +7,15 @@ export interface SidebarMenuRootProps {
   open: boolean;
   onOpenChange: (open: boolean, reason?: string) => void;
   triggerProps: TriggerPropsStore;
-  side: "top" | "bottom";
+  side: "top" | "bottom" | "right";
+  align?: "start" | "end" | undefined;
+  width?: "row" | "auto" | undefined;
   header?: ReactNode | undefined;
   footer?: ReactNode | undefined;
   children: ReactNode;
 }
 
-export function SidebarMenuRoot({ open, onOpenChange, triggerProps, side, header, footer, children }: SidebarMenuRootProps) {
+export function SidebarMenuRoot({ open, onOpenChange, triggerProps, side, align = "start", width = "row", header, footer, children }: SidebarMenuRootProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   return (
@@ -21,7 +23,7 @@ export function SidebarMenuRoot({ open, onOpenChange, triggerProps, side, header
       <Menu.Trigger>
         <HandOver store={triggerProps} />
       </Menu.Trigger>
-      <Menu.Content side={side} align="start" width="row" {...(header ? { header } : {})} {...(footer ? { footer } : {})}>
+      <Menu.Content side={side} align={align} width={width} {...(header ? { header } : {})} {...(footer ? { footer } : {})}>
         {children}
       </Menu.Content>
     </Menu>

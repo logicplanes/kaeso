@@ -77,6 +77,7 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
           <LoadFailed query={evals} title={t("project.evals.listFailed", "The evals couldn't load")} size="md" />
         ) : (
           <List
+            stackOnPhone
             aria-label={t("project.evals.title", "Evals")}
             items={items}
             loading={evals.isPending}

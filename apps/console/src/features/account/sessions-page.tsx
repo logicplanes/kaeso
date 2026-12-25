@@ -33,6 +33,7 @@ export function SessionsPage() {
     <SettingsPage
       title={t("account.sessions", "Sessions")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.sessionsHint", "Browsers signed in to your account.")}
       actions={
         <Button
@@ -63,7 +64,7 @@ export function SessionsPage() {
                     {s.second_factor && <Badge>{t("account.twoFactorBadge", "Two-factor")}</Badge>}
                   </span>
                 }
-                description={t("account.sessionDetail", "{address} · signed in {signedIn} · used {used}", {
+                description={t("account.sessionDetail", "{address}\u00a0· signed in {signedIn}\u00a0· used {used}", {
                   address: s.ip ?? t("account.unknownAddress", "Unknown address"),
                   signedIn: formatRelative(s.signed_in_at),
                   used: formatRelative(s.last_used_at),

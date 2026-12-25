@@ -1,45 +1,12 @@
-import { fileURLToPath } from "node:url";
-import { expect, test as base, type Browser, type Request } from "@playwright/test";
-import { createServer } from "vite";
+import { expect, type Browser, type Request } from "@playwright/test";
+import { ORIGIN, test, type Answers } from "./answers";
 import { inPage } from "./browser.js";
 import { file, frames, lazyFiles } from "./build";
 import { PAGES, type Page } from "./pages";
 
-const ORIGIN = "http://localhost:4999";
-const root = fileURLToPath(new URL("..", import.meta.url));
-
 // The moments a frame's file can arrive in, in steps of React's scheduler after the console asked for it. The one that once
 // emptied the console is 4, when the first answer moves the router on; the others are here for the next version of either.
 const STEPS = [0, 1, 2, 3, 4, 5, 6, 7];
-
-// src/test/first-load.ts, which this project's TypeScript settings can't read.
-interface Answers {
-  serve: (origin: string, signedIn: boolean) => void;
-  answer: (url: string, method: string, body: string | null) => Promise<{ status: number; headers: Record<string, string>; body: string }>;
-  missing: () => string[];
-}
-
-// The fixtures are the unit tests' own, so Vite reads them as it does there.
-const test = base.extend<object, { answers: Answers }>({
-  answers: [
-    // Playwright reads the fixtures a fixture needs from this pattern.
-    // eslint-disable-next-line no-empty-pattern
-    async ({}, use) => {
-      const server = await createServer({
-        root,
-        configFile: false,
-        logLevel: "error",
-        appType: "custom",
-        server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-        optimizeDeps: { noDiscovery: true },
-        resolve: { alias: { "~": `${root}src` } },
-      });
-      await use((await server.ssrLoadModule("/src/test/first-load.ts")) as Answers);
-      await server.close();
-    },
-    { scope: "worker" },
-  ],
-});
 
 interface Load {
   /** The frame whose file arrives at a step of its own. */

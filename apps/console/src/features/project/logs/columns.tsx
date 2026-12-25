@@ -363,7 +363,7 @@ function Cost({ row }: { row: LiveRow }) {
   return <Text tabular>{cost.money.request(cost.amount)}</Text>;
 }
 
-function startedText(iso: string, spansDays: boolean, timeZone = formatTimeZone()): string {
+export function startedText(iso: string, spansDays: boolean, timeZone = formatTimeZone()): string {
   return dateFormatter(
     {
       ...(spansDays ? { day: "numeric", month: "short" } : { second: "2-digit" }),
@@ -399,6 +399,8 @@ function PhoneRequest({
   started: string;
 }) {
   const took = row.duration_ms ?? null;
+  // On a list of thousands, 200 beside a model says nothing; what went wrong or still runs does. The open request always says it.
+  const status = shown.includes("status") && (!!row.running || row.status >= 400 || !shown.includes("model"));
   return (
     <span className="flex w-full min-w-0 flex-col gap-2">
       <span className="flex min-w-0 items-center gap-8">
@@ -413,14 +415,16 @@ function PhoneRequest({
         )}
       </span>
       <span className="flex min-w-0 whole-pieces items-center gap-x-6">
-        <span className="flex max-w-full min-w-0 items-center gap-6">
-          {shown.includes("status") && (row.running ? <RunningStatus running={row.running} /> : <StatusCode code={row.status} />)}
-          {row.error_kind && (
-            <Text variant="small" tone="secondary" truncate>
-              {errorKindLabel(row.error_kind)}
-            </Text>
-          )}
-        </span>
+        {(status || row.error_kind) && (
+          <span className="flex max-w-full min-w-0 items-center gap-6">
+            {status && (row.running ? <RunningStatus running={row.running} /> : <StatusCode code={row.status} />)}
+            {row.error_kind && (
+              <Text variant="small" tone="secondary" truncate>
+                {errorKindLabel(row.error_kind)}
+              </Text>
+            )}
+          </span>
+        )}
         {shown.includes("time") && (
           <Text variant="small" tone={row.error_kind ? "tertiary" : "secondary"} tabular className="shrink-0">
             <time dateTime={row.started_at}>{started}</time>
@@ -496,12 +500,12 @@ function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessa
         </Badge>
       )}
       {row.source === "observed" && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @cell-md:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
+        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
           {t("logs.source.observed", "Observed")}
         </Tag>
       )}
       {(row.source === "playground" || row.source === "eval" || row.source === "route") && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @cell-md:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
+        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
           {sourceLabel(row.source)}
         </Tag>
       )}

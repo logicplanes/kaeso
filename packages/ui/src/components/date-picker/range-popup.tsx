@@ -1,6 +1,7 @@
 import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import type { DateRange } from "react-day-picker";
 import { Calendar, type CalendarProps } from "../calendar/calendar.js";
+import { usePhone } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { Popover } from "../popover/popover.js";
 import { Button } from "../button/button.js";
@@ -47,6 +48,7 @@ const sameDay = (a: Date | undefined, b: Date | undefined) => a?.toDateString() 
 
 export function RangePopup({ range, preset, presets, onPick, onClose, weekStartsOn, disabledDays }: RangePopupProps) {
   const wide = useWide();
+  const phone = usePhone();
   const t = useUiText();
   const months = wide ? 2 : 1;
   const [draft, setDraft] = useState<DateRange | undefined>(range ?? undefined);
@@ -82,10 +84,14 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
   const report = (field: "from" | "to") => (p: IsoProblem) => setProblem(p ? { field, problem: p } : problem?.field === field ? null : problem);
 
   return (
-    <Popover.Content padding="none" aria-label={t("datePicker.chooseRange", "Choose a date range")} className={cn(!wide && "w-360 max-w-(--available-width)")}>
+    <Popover.Content
+      padding="none"
+      aria-label={t("datePicker.chooseRange", "Choose a date range")}
+      className={cn(!wide && "w-360 max-w-(--available-width) max-sm:w-full")}
+    >
       <div className={cn("flex", !wide && "flex-col")}>
         <div
-          className={cn("shrink-0 gap-2 p-6", wide ? "flex min-w-160 flex-col hairline-r" : "grid grid-cols-2 hairline-b")}
+          className={cn("shrink-0 gap-2 p-6", wide ? "flex min-w-160 flex-col hairline-r" : cn("grid grid-cols-2", (!phone || custom) && "hairline-b"))}
           role="listbox"
           aria-label={t("datePicker.presets", "Presets")}
           aria-orientation={wide ? "vertical" : undefined}
@@ -120,7 +126,8 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
             {check(selected === null)}
           </button>
         </div>
-        <div className={cn("flex flex-col p-12", !wide && "items-center")}>
+        {/* On a phone the days wait for Custom: a preset is one tap, and the list stays within the thumb's reach. */}
+        <div className={cn("flex-col p-12", !phone || custom ? "flex" : "hidden", !wide && "items-center")}>
           <Calendar
             mode="range"
             numberOfMonths={months}

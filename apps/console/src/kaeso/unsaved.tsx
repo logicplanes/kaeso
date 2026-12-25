@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { useBlocker } from "@tanstack/react-router";
+import { useBlocker, useRouter, type ShouldBlockFn } from "@tanstack/react-router";
 import { AlertDialog, type UnsavedQuestion } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 
@@ -16,6 +16,37 @@ type Place = { pathname: string; search: unknown };
 export const SHEET_PARAMS = ["member", "account", "key", "tokenEntry"] as const;
 
 const shows = (place: Place, param: string) => (place.search as Record<string, unknown>)[param];
+
+/**
+ * Holds back whoever leaves while `holds` says so, until they answer: `asked` shows the question, `stay` and `leave` take the
+ * answer. Back is refused at once and goes again after Leave: the browser has already moved when anyone is asked, so a
+ * second Back while the question is open would otherwise skip a page.
+ */
+export function useLeaveQuestion(holds: (at: Parameters<ShouldBlockFn>[0]) => boolean, enableBeforeUnload: () => boolean) {
+  const { history } = useRouter();
+  const [back, setBack] = useState(false);
+  const blocker = useBlocker({ shouldBlockFn: (at) => at.action !== "BACK" && holds(at), enableBeforeUnload, withResolver: true });
+  useBlocker({
+    shouldBlockFn: (at) => {
+      const held = at.action === "BACK" && holds(at);
+      if (held) setBack(true);
+      return held;
+    },
+    enableBeforeUnload: false,
+  });
+  return {
+    asked: back || blocker.status === "blocked",
+    stay: () => {
+      setBack(false);
+      blocker.reset?.();
+    },
+    leave: () => {
+      setBack(false);
+      if (back) history.back({ ignoreBlocker: true });
+      else blocker.proceed?.();
+    },
+  };
+}
 
 let answered = false;
 
@@ -36,25 +67,24 @@ interface Asked {
 // The blocker lives beside the question it asks, so a page that doesn't show the question, such as a sheet whose data
 // failed to load, never holds anyone back. An ended session leads to the sign-in page whatever was changed.
 function AskUnsaved({ changed, params, then, onAnswered }: Asked) {
-  const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) =>
+  const leaving = useLeaveQuestion(
+    ({ current, next }) =>
       changed &&
       !answered &&
       next.pathname !== "/sign-in" &&
       (current.pathname !== next.pathname || params.some((param) => shows(current, param) !== shows(next, param))),
-    enableBeforeUnload: () => changed,
-    withResolver: true,
-  });
+    () => changed,
+  );
   return (
     <AlertDialog
-      open={!!then || blocker.status === "blocked"}
+      open={!!then || leaving.asked}
       onOpenChange={() => {
         onAnswered();
-        blocker.reset?.();
+        leaving.stay();
       }}
       tone="warning"
       {...question()}
-      onConfirm={() => leaveUnsaved(() => (then ? then() : blocker.proceed?.()))}
+      onConfirm={() => leaveUnsaved(() => (then ? then() : leaving.leave()))}
     />
   );
 }
@@ -98,7 +128,7 @@ export function useShownOnce(shown: boolean, onDone: () => void, question: { tit
   const [asking, setAsking] = useState(false);
   const closing = useRef(false);
   const held = () => shown && !copied.current;
-  const blocker = useBlocker({ shouldBlockFn: () => held() && !closing.current, enableBeforeUnload: held, withResolver: true });
+  const leaving = useLeaveQuestion(() => held() && !closing.current, held);
   const close = () => {
     closing.current = true;
     onDone();
@@ -110,17 +140,17 @@ export function useShownOnce(shown: boolean, onDone: () => void, question: { tit
     done: () => (copied.current ? close() : setAsking(true)),
     confirm: (
       <AlertDialog
-        open={asking || blocker.status === "blocked"}
+        open={asking || leaving.asked}
         onOpenChange={() => {
           setAsking(false);
-          blocker.reset?.();
+          leaving.stay();
         }}
         tone="warning"
         title={question.title}
         description={question.description}
         confirmLabel={t("kaeso.shownOnce.close", "Close without copying")}
         cancelLabel={t("kaeso.shownOnce.goBack", "Go back")}
-        onConfirm={() => (blocker.status === "blocked" ? blocker.proceed() : close())}
+        onConfirm={() => (leaving.asked ? leaving.leave() : close())}
       />
     ),
   };

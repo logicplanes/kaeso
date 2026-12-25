@@ -7,6 +7,7 @@ import { BarChart } from "./bar.js";
 import { Donut, ShareBar } from "./donut.js";
 import { ChartTooltip, Legend, seriesColor, seriesColors, tokenKindColor, tokenKindLabel, TOKEN_KIND_ORDER } from "./core.js";
 import { formatTokens, setFormatLocale } from "../../format/index.js";
+import { phone } from "../../../test/phone.js";
 
 const hours = (n: number, start = Date.UTC(2026, 9, 15)) => Array.from({ length: n }, (_, i) => start + i * 3_600_000);
 const days = (n: number, start = Date.UTC(2026, 0, 1)) => Array.from({ length: n }, (_, i) => start + i * 86_400_000);
@@ -32,6 +33,69 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("TimeseriesChart", () => {
+  it("on a phone, a chart takes the whole width by itself, a bar chart with its highest line's value alone", () => {
+    phone();
+    const bars = (axis?: "beside") =>
+      render(
+        <BarChart
+          aria-label="Requests"
+          {...(axis ? { axis } : {})}
+          height={200}
+          categories={["Mon", "Tue", "Wed"]}
+          series={[{ id: "a", label: "Requests", values: [4, 9, 7] }]}
+        />,
+      );
+    const labels = (root: HTMLElement) => [...root.querySelectorAll("svg text")].map((x) => x.textContent);
+    const { container, unmount } = bars();
+    expect(labels(container)).toEqual(expect.arrayContaining(["10", "Mon", "Wed"]));
+    expect(labels(container)).not.toContain("5");
+    unmount();
+    expect(labels(bars("beside").container)).toContain("5");
+    const { container: line } = render(
+      <TimeseriesChart
+        aria-label="Requests by day"
+        height={200}
+        series={[{ id: "a", label: "Requests", points: [1, 2, 3, 4].map((d) => ({ t: new Date(Date.UTC(2026, 9, d)), v: d * 10 })) }]}
+      />,
+    );
+    expect(line.querySelector("svg text[paint-order=stroke]")).not.toBeNull();
+  });
+
+  it("on a phone, names the lowest line of values under zero too, each line once", () => {
+    phone();
+    const labels = (values: number[]) => {
+      const { container, unmount } = render(
+        <BarChart aria-label="Change" height={200} categories={["Mon", "Tue", "Wed"]} series={[{ id: "a", label: "Change", values }]} />,
+      );
+      const written = [...container.querySelectorAll("svg text")].map((x) => x.textContent ?? "").filter((x) => /\d/.test(x));
+      unmount();
+      return written;
+    };
+    const warned = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(labels([-8, 4, 10])).toEqual(["-10", "15"]);
+    expect(labels([-8, -4, -10])).toEqual(["-12"]);
+    expect(labels([8, 4, 10])).toEqual(["12"]);
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it("shows a bar chart or its table as the page says, without a legend or a toggle of its own", () => {
+    const chart = (view: "chart" | "table") => (
+      <BarChart
+        aria-label="Requests"
+        view={view}
+        hideLegend
+        height={200}
+        categories={["Mon", "Tue"]}
+        series={["OpenAI", "Anthropic"].map((label) => ({ id: label, label, values: [4, 9] }))}
+      />
+    );
+    const { rerender } = render(chart("chart"));
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(chart("table"));
+    expect(screen.getByRole("columnheader", { name: "Anthropic" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "View as chart" })).toBeNull();
+  });
+
   it("writes its values on their lines inside the plot, with a date at each end of its steps, for a chart as wide as a phone", () => {
     const [now] = series(days(14));
     const { container } = render(

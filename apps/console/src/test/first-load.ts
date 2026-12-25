@@ -1,11 +1,14 @@
 // The Platform API as first-load/ serves it to the built console, with something on every page it opens.
-import { signedIn, signedOut } from "./fixtures";
+import { PROJECT, signedIn, signedOut } from "./fixtures";
 import { fetchStub, on, page, resetNetwork } from "./network";
 import { agents } from "./fixtures/agents";
-import { instanceSettings, updates } from "./fixtures/instance-account";
-import { logRow, logsData } from "./fixtures/project-logs";
+import { instanceSettings, key as ownKey, updates } from "./fixtures/instance-account";
+import { errorGroup, logRow, logsData } from "./fixtures/project-logs";
 import { apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
 import { methods } from "./fixtures/public";
+import { createdKey } from "./fixtures/shell";
+
+export { OLDER_MAC_APP, olderMacApp } from "./fixtures/older-mac-app";
 
 const unanswered = new Set<string>();
 
@@ -18,6 +21,7 @@ export function serve(origin: string, signed: boolean): void {
   resetNetwork();
   unanswered.clear();
   on("GET", "auth/methods", methods());
+  on("POST", "auth/methods", methods());
   if (!signed) return signedOut();
   signedIn();
   on("GET", "instance/settings", instanceSettings());
@@ -25,6 +29,7 @@ export function serve(origin: string, signed: boolean): void {
   on("GET", "instance/orgs", page([]));
   on("GET", "instance/updates", updates());
   on("GET", "me/agents/catalogue", agents);
+  on("GET", "me/keys", page([ownKey({ project_id: PROJECT, expires_at: new Date(Date.now() + 86_400_000).toISOString() })]));
   on("GET", "orgs/:org/audit-log", page([]));
   on("GET", "orgs/:org/credentials", page([]));
   on("GET", "orgs/:org/groups", page([]));
@@ -37,8 +42,13 @@ export function serve(origin: string, signed: boolean): void {
   on("GET", "orgs/:org/projects/:project/usage", { data: [usageRow()] });
   on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [] });
   modelsApi();
-  projectData({ limits: [limit()], keys: [apiKey()], models: [catalogueModel()] });
-  logsData({ rows: [logRow()] });
+  projectData({
+    limits: [limit()],
+    keys: [apiKey(), ...Array.from({ length: 60 }, (_, i) => apiKey({ id: `key_${i}`, name: `nightly-batch-${i}` }))],
+    models: [catalogueModel()],
+  });
+  on("POST", "orgs/:org/projects/:project/keys", createdKey());
+  logsData({ rows: [logRow()], errors: [errorGroup()] });
 }
 
 export async function answer(url: string, method: string, body: string | null): Promise<{ status: number; headers: Record<string, string>; body: string }> {

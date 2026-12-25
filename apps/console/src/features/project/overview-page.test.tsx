@@ -20,6 +20,7 @@ import {
 import { logRow } from "~/test/fixtures/project-logs";
 import { auditEvent } from "~/test/fixtures/shell";
 import { apiError, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const USAGE = "orgs/:org/projects/:project/usage";
@@ -422,6 +423,20 @@ describe("the project overview", () => {
     // It polls every few seconds, so it asks only for the rows it shows.
     const asked = requests("GET", "orgs/:org/projects/:project/logs").map((r) => r.query.get("limit"));
     expect(asked[0]).toBe("7");
+  });
+
+  it("on a phone, keeps the days shown behind one button in the bar, and leads from the budget to where it is raised", async () => {
+    asPhone();
+    signedIn();
+    projectData({ limits: [limit({ id: "lim_spend", kind: "spend_budget", period: "month", amount: "110", used: "105" })] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage({});
+    const { user, router } = await renderApp(projectPath());
+    expect(await screen.findByRole("link", { name: "Spend budget" })).toHaveAttribute("href", projectPath("limits"));
+    await user.click(screen.getByRole("button", { name: "14d, Days shown" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Last 30 days" }));
+    expect(await screen.findByRole("button", { name: "30d, Days shown" })).toBeInTheDocument();
+    expect(router.state.location.searchStr).toContain("30");
   });
 
   it("on a phone, writes figures in the millions short instead of cutting them", async () => {

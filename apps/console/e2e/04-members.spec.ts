@@ -48,7 +48,8 @@ test("an invited person accepts and joins the organization and the project they 
   await invitee.getByLabel("Password", { exact: true }).fill(NEW_PASSWORD);
   await invitee.getByRole("button", { name: "Create account and join" }).click();
   await expectSignedIn(invitee);
-  await expect(invitee.getByRole("button", { name: OWNER.org, description: "Switch or open settings", exact: true })).toBeVisible();
+  // With one organization, and no right to create another, there is nothing to switch: its picture opens no menu.
+  await expect(invitee.getByRole("img", { name: OWNER.org, exact: true })).toBeVisible();
   await expect(invitee.getByRole("navigation", { name: "Console" }).getByText(FIRST_PROJECT, { exact: true })).toBeVisible();
   await other.close();
 });

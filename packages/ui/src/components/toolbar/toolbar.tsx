@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useMemo, useRef, type HTMLAttributes, type KeyboardEvent } from "react";
+import { usePhone } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
-import { useInset } from "../../utils/inset.js";
+import { useGutterPadded, useInset } from "../../utils/inset.js";
 import { arrowFocus, rowItems } from "../../utils/arrow-focus.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { observeResize } from "../../utils/observe-resize.js";
@@ -31,7 +32,10 @@ export interface ToolbarProps extends HTMLAttributes<HTMLDivElement> {
 
 const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: sizeProp, overflow = "wrap", className, onKeyDown, onFocus, ...props }, ref) {
   const inset = useInset();
-  const size = sizeProp ?? (inset ? "inset" : "md");
+  const phone = usePhone();
+  // On a phone a settings page's lists and their controls run to its edges, so its own padding is theirs.
+  const padded = useGutterPadded() && phone;
+  const size = sizeProp ?? (inset || padded ? "inset" : "md");
   const own = useRef<HTMLDivElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
   const current = useRef<HTMLElement | null>(null);
@@ -76,7 +80,12 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar({ size: s
       ref={refs}
       role="toolbar"
       aria-orientation="horizontal"
-      className={cn("flex shrink-0 items-center", KAESO_TOOLBAR_VARIANTS.size[size].classes, KAESO_TOOLBAR_VARIANTS.overflow[overflow].classes, className)}
+      className={cn(
+        "max-sm:phone-ends-flush phone-controls-soft flex shrink-0 items-center",
+        KAESO_TOOLBAR_VARIANTS.size[size].classes,
+        KAESO_TOOLBAR_VARIANTS.overflow[overflow].classes,
+        className,
+      )}
       onFocus={(e) => {
         onFocus?.(e);
         const bar = own.current;

@@ -35,7 +35,10 @@ interface ThemeContextValue {
   setTheme: (theme: ThemePreference) => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+const ThemeContext = createContext<(ThemeContextValue & { sheetsOnPhone: boolean }) | null>(null);
+
+/** Whether menus, selects and popovers come from the foot of a phone's screen, as `sheetsOnPhone` says. */
+export const usePhoneSheets = (): boolean => useContext(ThemeContext)?.sheetsOnPhone ?? true;
 
 function readStored(fallback: ThemePreference): ThemePreference {
   try {
@@ -55,6 +58,8 @@ export interface ThemeProviderProps {
   children: ReactNode;
   defaultTheme?: ThemePreference | undefined;
   target?: (() => HTMLElement) | undefined;
+  /** `false` keeps menus, selects and popovers beside their button on a phone; by default they come from the foot of its screen. */
+  sheetsOnPhone?: boolean | undefined;
 }
 
 // Every color changes at once; without this, each control's color transition replays the switch on its own,
@@ -69,7 +74,7 @@ function holdTransitions(el: HTMLElement): () => void {
   };
 }
 
-export function ThemeProvider({ children, defaultTheme = "system", target }: ThemeProviderProps) {
+export function ThemeProvider({ children, defaultTheme = "system", target, sheetsOnPhone = true }: ThemeProviderProps) {
   const [chosen, setThemeState] = useState<ThemePreference | null>(null);
   const [system, setSystem] = useState<ResolvedTheme>("light");
   const theme = chosen ?? defaultTheme;
@@ -116,7 +121,10 @@ export function ThemeProvider({ children, defaultTheme = "system", target }: The
     window.dispatchEvent(new CustomEvent<ThemePreference>(THEME_EVENT, { detail: next }));
   }, []);
 
-  const value = useMemo<ThemeContextValue>(() => ({ theme, resolvedTheme: theme === "system" ? system : theme, setTheme }), [theme, system, setTheme]);
+  const value = useMemo(
+    () => ({ theme, resolvedTheme: theme === "system" ? system : theme, setTheme, sheetsOnPhone }),
+    [theme, system, setTheme, sheetsOnPhone],
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 ThemeProvider.displayName = "ThemeProvider";

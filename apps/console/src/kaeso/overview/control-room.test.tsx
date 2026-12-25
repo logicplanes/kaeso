@@ -8,6 +8,8 @@ import { member, usageRow as orgRow } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, externalSource, limit, listed, projectData, projectPath, serviceAccount, usageRow } from "~/test/fixtures/project";
 import { PROJECT_SERVERS, projectServer } from "~/test/fixtures/mcp";
 import { apiError, on, page, requests } from "~/test/network";
+import { chosenFigure } from "~/test/charted";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const USAGE = "orgs/:org/projects/:project/usage";
@@ -47,7 +49,6 @@ function usage(path: string, now: Rows, before: Rows = {}, from = "2026-10-01"):
 
 const cell = (title: string | RegExp) => screen.getByRole("heading", { name: title }).closest("section") as HTMLElement;
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
-const headline = () => document.querySelector("[data-metric-headline]") as HTMLElement;
 const view = async (name: string) => fireEvent.click(await screen.findByRole("tab", { name }));
 
 const THIS_PERIOD: Rows = {
@@ -88,7 +89,7 @@ describe("the analytics control room", () => {
     usage(USAGE, { day: [usageRow({ key: "2026-10-13", requests: 40 })] });
     on("GET", `${USAGE}/timeline`, { data: [] });
     await renderApp(projectPath(`analytics?${PERIOD}`));
-    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
     expect(within(screen.getByRole("tablist", { name: "Metric to chart" })).getAllByRole("tab")).toHaveLength(4);
     expect(screen.queryByRole("tab", { name: /^Tool calls/ })).not.toBeInTheDocument();
   });
@@ -100,7 +101,7 @@ describe("the analytics control room", () => {
     on("GET", USAGE, () => new Promise(() => {}));
     on("GET", `${USAGE}/timeline`, () => new Promise(() => {}));
     await renderApp(projectPath(`analytics?${PERIOD}`));
-    const chart = cell("Requests per day, UTC");
+    const chart = cell("Per day, UTC");
     const placeholder = chart.querySelector("span[aria-hidden].inline-block");
     expect(placeholder).toBeInTheDocument();
     // Two lines' room on a phone, loading as loaded, so a note that wraps there doesn't push the chart down.
@@ -110,36 +111,35 @@ describe("the analytics control room", () => {
       within(chart)
         .getAllByRole("listitem")
         .map((i) => i.textContent),
-    ).toEqual(["This period", "vs. prior 14 days"]);
+    ).toEqual(["vs. prior 14 days"]);
   });
 
-  it("keeps the lines of the note, the legend and View as table when the period and the one before had no requests", async () => {
+  it("keeps the line of the note and the place of View as table when the period and the one before had no requests", async () => {
     signedIn();
     projectData({});
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage(USAGE, {});
     on("GET", `${USAGE}/timeline`, { data: [] });
     await renderApp(projectPath(`analytics?${PERIOD}`));
-    const chart = cell("Requests per day, UTC");
+    const chart = cell("Per day, UTC");
     await waitFor(() => expect(chart).toHaveTextContent("No requests in this period"));
     expect(within(chart).queryByText("This period", { selector: "li > span" })).toBeNull();
     expect(chart.querySelector(".line-clamp-2")?.textContent).toBe("\u00a0");
-    expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
-    expect(within(chart).queryByRole("button", { name: "View as table" })).toBeNull();
-    expect(chart.querySelector("figure span.ml-auto[aria-hidden]")).toHaveClass("h-28");
+    // Beside the chart's title, so nothing under it moves; it has nothing to show yet.
+    expect(within(chart).getByRole("button", { name: "View as table" })).toBeDisabled();
   });
 
-  it("keeps the legend's line on a period without a comparison, so the chart sits where it does for the others", async () => {
+  it("names no earlier period on one without a comparison, in a line that stays as high", async () => {
     signedIn();
     projectData({});
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage(USAGE, {});
     on("GET", `${USAGE}/timeline`, { data: [] });
     await renderApp(projectPath("analytics?period=all"));
-    const chart = (await screen.findByText(/^Requests per /)).closest("section") as HTMLElement;
+    const chart = (await screen.findByText(/^Per /)).closest("section") as HTMLElement;
     await waitFor(() => expect(chart).toHaveTextContent("No requests in this period"));
     expect(within(chart).queryByText(/^vs\. /, { selector: "li > span" })).toBeNull();
-    expect(chart.querySelector("span[aria-hidden].text-small")?.textContent).toBe("\u00a0");
+    expect(within(chart).getByRole("button", { name: "View as table" }).parentElement).toHaveClass("h-24");
   });
 
   it("leads with the totals and their change, charts the chosen one by the day and ranks what drives it", async () => {
@@ -150,17 +150,17 @@ describe("the analytics control room", () => {
     on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z")] });
     const { user, router } = await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    expect(await screen.findByRole("heading", { name: "Requests per day, UTC" })).toBeInTheDocument();
-    await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+    expect(await screen.findByRole("heading", { name: "Per day, UTC" })).toBeInTheDocument();
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
     expect(requests("GET", `${USAGE}/timeline`).map((r) => r.query.get("step"))).toEqual(expect.arrayContaining(["hour"]));
-    const chart = cell("Requests per day, UTC");
+    const chart = cell("Per day, UTC");
     expect(chart).toHaveTextContent("3 per day on average; highest 40, 13 Oct");
     expect(within(chart).getByText("3 per day on average; highest 40, 13 Oct")).toHaveClass("line-clamp-2", "min-h-36");
     expect(
       within(chart)
         .getAllByRole("listitem")
         .map((i) => i.textContent),
-    ).toEqual(["This period", "vs. prior 14 days"]);
+    ).toEqual(["vs. prior 14 days"]);
     expect(chart).not.toHaveTextContent("Failed requests");
 
     const keys = within(cell("Keys by requests")).getByRole("list");
@@ -181,17 +181,17 @@ describe("the analytics control room", () => {
     );
 
     await user.click(tab(/^Tokens/));
-    expect(await screen.findByRole("heading", { name: "Tokens per day, UTC" })).toBeInTheDocument();
+    expect(await screen.findByRole("figure", { name: "Tokens" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Models by tokens" })).toBeInTheDocument();
 
     await user.click(tab(/^Cost(?! and)/));
     expect(await screen.findByRole("heading", { name: "Models by cost" })).toBeInTheDocument();
     expect(cell("Models by cost")).toHaveTextContent(/Claude Sonnet 4\.5.*75%.*\$1\.50/);
-    expect(headline()).toHaveTextContent(/^\$2\.00$/);
+    expect(chosenFigure()).toHaveTextContent(/^Cost.*\$2\.00$/);
 
     await user.click(tab(/^Error rate/));
-    expect(await screen.findByRole("heading", { name: "Error rate per day, UTC" })).toBeInTheDocument();
-    expect(cell("Error rate per day, UTC")).toHaveTextContent("Highest: 10%, 13 Oct");
+    expect(await screen.findByRole("figure", { name: "Error rate" })).toBeInTheDocument();
+    expect(cell("Per day, UTC")).toHaveTextContent("Highest: 10%, 13 Oct");
     expect(cell("Models by failed requests")).toHaveTextContent(/Claude Sonnet 4\.5.*10%.*↑200% worse.*3/);
 
     await user.click(tab(/^Tool calls/));
@@ -245,6 +245,35 @@ describe("the analytics control room", () => {
     });
   });
 
+  it("shows the chart's numbers as a table from the line over it, and keeps that when another figure is chosen", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()], keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD, BEFORE);
+    on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z")] });
+    const { user } = await renderApp(projectPath(`analytics?${PERIOD}`));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
+    await user.click(screen.getByRole("button", { name: "View as table" }));
+    expect(within(screen.getByRole("figure", { name: "Requests" })).getByRole("cell", { name: "13 Oct" })).toBeInTheDocument();
+    await user.click(tab(/^Tokens/));
+    expect(within(await screen.findByRole("figure", { name: "Tokens" })).getByRole("cell", { name: "13 Oct" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View as chart" }));
+    expect(screen.getByRole("group", { name: "Tokens" })).toBeInTheDocument();
+  });
+
+  it("on a phone, leads from the figures straight to the rankings, whose own titles say what they rank", async () => {
+    asPhone();
+    signedIn();
+    projectData({ models: [catalogueModel()], keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD, BEFORE);
+    on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z")] });
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    expect(await screen.findByRole("heading", { name: "Models by requests", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Top usage" })).toBeNull();
+    expect(screen.getByText("vs. prior 14 days", { selector: "li > span" })).toBeInTheDocument();
+  });
+
   it("counts the requests the spend leaves out because no price covers them", async () => {
     signedIn();
     projectData({ models: [catalogueModel()], keys: [apiKey()] });
@@ -253,8 +282,8 @@ describe("the analytics control room", () => {
     on("GET", `${USAGE}/timeline`, () => ({ data: [bucket("2026-10-13T09:00:00Z")] }));
     await renderApp(projectPath(`analytics?${PERIOD}`));
 
-    await view("Cost");
-    await waitFor(() => expect(headline()).toHaveTextContent(/\$2\.00.*3 requests unknown/));
+    fireEvent.click(await screen.findByRole("tab", { name: /^Cost(?! and)/ }));
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/3 requests unknown.*\$2\.00/));
     await view("Cost and efficiency");
     expect(await waitFor(() => cell("Cost by model"))).toHaveTextContent("3 requests without a price aren't included.");
   });
@@ -288,8 +317,8 @@ describe("the analytics control room", () => {
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     usage(USAGE, THIS_PERIOD);
     const { user, router } = await renderApp(projectPath(`analytics?${PERIOD}&metric=tokens`));
-    expect(await screen.findByRole("heading", { name: "Tokens per day, UTC" })).toBeInTheDocument();
-    expect(within(cell("Tokens per day, UTC")).queryByText("vs. prior 14 days")).not.toBeInTheDocument();
+    expect(await screen.findByRole("figure", { name: "Tokens" })).toBeInTheDocument();
+    expect(within(cell("Per day, UTC")).queryByText("vs. prior 14 days")).not.toBeInTheDocument();
     const keys = within(cell("Keys by tokens")).getByRole("list");
     await user.click(await within(keys).findByRole("button", { name: /checkout-web/ }));
     await waitFor(() => expect(router.state.location.searchStr).toBe("?key=key_web&from=2026-10-01&to=2026-10-14&utc=true"));
@@ -408,8 +437,8 @@ describe("the analytics control room", () => {
       on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-15T10:00:00Z", { cost: null }), bucket("2026-10-15T11:00:00Z")] });
       await renderApp(projectPath("analytics?period=today"));
 
-      expect(await screen.findByRole("heading", { name: "Requests per hour, UTC" })).toBeInTheDocument();
-      await waitFor(() => expect(headline()).toHaveTextContent(/40.*So far today/));
+      expect(await screen.findByRole("heading", { name: "Per hour, UTC" })).toBeInTheDocument();
+      await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^RequestsSo far today40/));
       expect(new Set(requests("GET", `${USAGE}/timeline`).map((r) => r.query.get("step")))).toEqual(new Set(["hour"]));
       await view("Reliability");
       expect(await screen.findByRole("heading", { name: "Failed requests" })).toBeInTheDocument();
@@ -428,7 +457,11 @@ describe("the analytics control room", () => {
       );
       const { user } = await renderApp(projectPath("analytics?period=today"));
 
-      expect(await screen.findByRole("heading", { name: "Requests per day, the last 14 days, UTC" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Per day, the last 14 days, UTC" })).toBeInTheDocument();
+      // Two colours stand in this chart, so it names them.
+      await waitFor(() =>
+        expect(within(cell("Per day, the last 14 days, UTC")).getByRole("list", { name: "Legend" })).toHaveTextContent(/Earlier days.*15 Oct/),
+      );
       expect(requests("GET", `${USAGE}/timeline`)).toHaveLength(0);
       await view("Reliability");
       await waitFor(() => expect(cell("Failed requests by model")).toHaveTextContent(/gpt-5\.4-mini.*25%.*2/));
@@ -439,7 +472,7 @@ describe("the analytics control room", () => {
       expect(await screen.findByRole("heading", { name: "Cache hit" })).toBeInTheDocument();
       await view("Overview");
       await user.click(await screen.findByRole("tab", { name: /^Tokens/ }));
-      expect(await screen.findByRole("heading", { name: "Tokens per day, the last 14 days, UTC" })).toBeInTheDocument();
+      expect(await screen.findByRole("figure", { name: "Tokens" })).toBeInTheDocument();
     });
 
     it("charts days once the hourly log of the period has expired", async () => {
@@ -449,8 +482,8 @@ describe("the analytics control room", () => {
       usage(USAGE, { day: [usageRow({ key: "2026-06-01", requests: 40 }), usageRow({ key: "2026-06-02", requests: 30 })] }, {}, "2026-06-01");
       on("GET", `${USAGE}/timeline`, { data: [bucket("2026-06-02T10:00:00Z", { requests: 30 })] });
       await renderApp(projectPath("analytics?from=2026-06-01&to=2026-06-02"));
-      expect(await screen.findByRole("heading", { name: "Requests per day, UTC" })).toBeInTheDocument();
-      expect(headline()).toHaveTextContent(/^70$/);
+      expect(await screen.findByRole("heading", { name: "Per day, UTC" })).toBeInTheDocument();
+      expect(chosenFigure()).toHaveTextContent(/^Requests70/);
     });
 
     it("leaves the period before out once only its hourly log has expired", async () => {
@@ -462,8 +495,8 @@ describe("the analytics control room", () => {
         data: query.get("from")?.startsWith("2026-10-14") ? [bucket("2026-10-14T10:00:00Z")] : [],
       }));
       await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-14"));
-      const chart = await screen.findByRole("heading", { name: "Requests per hour, UTC" });
-      await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
+      const chart = await screen.findByRole("heading", { name: "Per hour, UTC" });
+      await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
       await waitFor(() => expect(within(chart.closest("section") as HTMLElement).queryAllByRole("listitem")).toHaveLength(0));
     });
 
@@ -477,9 +510,9 @@ describe("the analytics control room", () => {
         data: query.get("from")?.startsWith("2026-10-14") ? [bucket("2026-10-14T10:00:00Z")] : [bucket("2026-10-12T10:00:00Z")],
       }));
       await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-15"));
-      const chart = await screen.findByRole("heading", { name: "Requests per hour, UTC" });
-      await waitFor(() => expect(headline()).toHaveTextContent(/^40$/));
-      expect(within(chart.closest("section") as HTMLElement).getAllByRole("listitem")).toHaveLength(2);
+      const chart = await screen.findByRole("heading", { name: "Per hour, UTC" });
+      await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests40/));
+      expect(within(chart.closest("section") as HTMLElement).getAllByRole("listitem")).toHaveLength(1);
     });
 
     it("says there were no requests when those of the period before came only later than now", async () => {
@@ -489,8 +522,8 @@ describe("the analytics control room", () => {
       usage(USAGE, {}, { day: [usageRow({ key: "2026-10-13", requests: 5 })] }, "2026-10-14");
       on("GET", `${USAGE}/timeline`, { data: [] });
       await renderApp(projectPath("analytics?from=2026-10-14&to=2026-10-15"));
-      await waitFor(() => expect(cell("Requests per hour, UTC")).toHaveTextContent("No requests in this period"));
-      expect(within(cell("Requests per hour, UTC")).queryAllByRole("listitem")).toHaveLength(0);
+      await waitFor(() => expect(cell("Per hour, UTC")).toHaveTextContent("No requests in this period"));
+      expect(within(cell("Per hour, UTC")).queryAllByRole("listitem")).toHaveLength(0);
     });
 
     it("says there were no requests when those of the period before fall in a week the chart has no place for", async () => {
@@ -499,7 +532,7 @@ describe("the analytics control room", () => {
       on("GET", "orgs/:org/projects/:project/logs", listed([]));
       usage(USAGE, {}, { week: [usageRow({ key: "2026-06-01", requests: 20 })] }, "2026-06-02");
       await renderApp(projectPath("analytics?from=2026-06-02&to=2026-09-09"));
-      await waitFor(() => expect(cell("Requests per week, UTC")).toHaveTextContent("No requests in this period"));
+      await waitFor(() => expect(cell("Per week, UTC")).toHaveTextContent("No requests in this period"));
     });
 
     it("draws the period before when this one had no requests", async () => {
@@ -509,9 +542,9 @@ describe("the analytics control room", () => {
       usage(USAGE, {}, BEFORE);
       on("GET", `${USAGE}/timeline`, { data: [] });
       await renderApp(projectPath(`analytics?${PERIOD}`));
-      await waitFor(() => expect(headline()).toHaveTextContent(/^0$/));
-      expect(cell("Requests per day, UTC")).toHaveTextContent("This period");
-      expect(cell("Requests per day, UTC")).not.toHaveTextContent("No requests in this period");
+      await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Requests0/));
+      expect(cell("Per day, UTC")).toHaveTextContent("This period");
+      expect(cell("Per day, UTC")).not.toHaveTextContent("No requests in this period");
     });
 
     it("falls back to days when the timeline can't load", async () => {
@@ -521,7 +554,7 @@ describe("the analytics control room", () => {
       usage(USAGE, { day: [usageRow({ key: "2026-10-14", requests: 40 })] }, {}, "2026-10-09");
       on("GET", `${USAGE}/timeline`, () => apiError(500, "api_error", "ClickHouse is down."));
       await renderApp(projectPath("analytics?period=7d"));
-      expect(await screen.findByRole("heading", { name: "Requests per day, UTC" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Per day, UTC" })).toBeInTheDocument();
       await view("Reliability");
       expect(await screen.findByRole("heading", { name: "Failed requests by model" })).toBeInTheDocument();
     });
@@ -539,7 +572,7 @@ describe("the analytics control room", () => {
       });
       await renderApp(projectPath("analytics?period=6m"));
 
-      expect(await screen.findByRole("heading", { name: "Requests per week, UTC" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Per week, UTC" })).toBeInTheDocument();
       expect(requests("GET", `${USAGE}/timeline`)).toHaveLength(0);
       await view("Cost and efficiency");
       const spend = (await screen.findByRole("heading", { name: "Forecast for October" })).closest("section") as HTMLElement;
@@ -819,7 +852,8 @@ describe("the analytics views", () => {
   it("says when an organization's view doesn't exist", async () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/analytics/routes`);
-    expect(await screen.findByText(/doesn't exist|not found/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Not found" })).toBeInTheDocument();
+    expect(screen.getByText("This page doesn't exist")).toBeInTheDocument();
   });
 
   it("tells people without the right that they can't see an organization's usage", async () => {
@@ -1170,6 +1204,7 @@ describe("the analytics views", () => {
     signedIn();
     projectData();
     await renderApp(projectPath("analytics/routes"));
-    expect(await screen.findByText(/doesn't exist|not found/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Not found" })).toBeInTheDocument();
+    expect(screen.getByText("This page doesn't exist")).toBeInTheDocument();
   });
 });

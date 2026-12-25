@@ -5,6 +5,7 @@ import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, apiKey, catalogueModel, externalSource, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { errorGroup, listPage, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { logColumns } from "./columns";
 
@@ -139,22 +140,17 @@ describe("LogsPage", () => {
   });
 
   it("on a phone, folds a request into two lines and Add filter into an icon", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-      addListener() {},
-      removeListener() {},
-    }));
+    asPhone();
     signedIn();
     projectData({ keys: [apiKey()], members: [projectMember()] });
     logsData({ rows: [logRow()] });
     await renderApp(projectPath("logs"));
 
-    const row = await screen.findByRole("row", { name: /200 OK/ });
+    const row = await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    // Among thousands of requests 200 says nothing: only what failed or still runs names its status.
+    expect(row).not.toHaveTextContent("200");
     const folded = within(row).getAllByRole("gridcell");
-    expect(folded[0]).toHaveTextContent(/gpt-5\.4-mini.*200.*\d{1,2} [A-Z][a-z]{2,3},? \d{2}:\d{2}/);
+    expect(folded[0]).toHaveTextContent(/gpt-5\.4-mini.*\d{1,2} [A-Z][a-z]{2,3},? \d{2}:\d{2}/);
     expect(folded.at(-1)).toHaveTextContent(/^\$[\d.]+120 \/ 48$/);
     expect(within(requestsTable()).getAllByRole("columnheader")[0]).toHaveTextContent(/^Request$/);
     const add = screen.getByRole("button", { name: "Add filter" });
@@ -162,42 +158,116 @@ describe("LogsPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("on a phone, shows Export and Add to dataset as icons named by their labels, and still says why they're blocked", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
+  it("on a phone, finds a filter by its name and shows the chart as a table", async () => {
+    asPhone();
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    logsData({ rows: [logRow()] });
+    const hour = new Date(Date.now() - (Date.now() % 3_600_000)).toISOString();
+    on("GET", "orgs/:org/projects/:project/usage/timeline", page([{ start: hour, requests: 40, errors: 4 }]));
+    const { user, router } = await renderApp(projectPath("logs"));
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    await user.click(await screen.findByRole("button", { name: "View as table" }));
+    await user.click(await screen.findByRole("button", { name: "View as chart" }));
+    expect(await screen.findByRole("button", { name: "View as table" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    const panel = await screen.findByRole("dialog", { name: "Add filter" });
+    const filters = () => within(panel).queryAllByRole("gridcell").length;
+    const all = filters();
+    await user.type(within(panel).getByRole("searchbox", { name: "Find a filter" }), "provider");
+    await waitFor(() => expect(filters()).toBeLessThan(all));
+    expect(within(panel).getByText("Provider")).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Clear search" }));
+    await waitFor(() => expect(filters()).toBe(all));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add filter" })).not.toBeInTheDocument());
+
+    for (const live of [true, undefined]) {
+      await user.click(screen.getByRole("button", { name: "Live" }));
+      await waitFor(() => expect(router.state.location.search.live).toBe(live));
+    }
+  });
+
+  it("on a phone, keeps Export and Add to dataset behind one button, and says why they're blocked", async () => {
+    asPhone();
     signedIn();
     projectData();
     logsData();
     const { user } = await renderApp(projectPath("logs"));
 
     expect(await screen.findByText("No requests in this range")).toBeInTheDocument();
-    const header = screen.getByRole("heading", { level: 1, name: "Request logs" }).closest("header") as HTMLElement;
-    for (const name of ["Export", "Add to dataset"]) {
-      const action = within(header).getByRole("button", { name });
-      expect(action).not.toHaveTextContent(name);
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    for (const name of [/^Export/, /^Add to dataset/]) {
+      const action = await screen.findByRole("menuitem", { name });
       expect(action).toHaveAttribute("aria-disabled", "true");
+      expect(action).toHaveTextContent("No requests match these filters");
     }
-    await hoverReason(user, within(header).getByRole("button", { name: "Add to dataset" }), "No requests match these filters");
-    vi.unstubAllGlobals();
+  });
+
+  it("on a phone, marks the count of a list of failures as failed, and leaves out what someone may not do", async () => {
+    asPhone();
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn({ projectRights: without("logs.export", "datasets.logs.add") });
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })] });
+    on("GET", "orgs/:org/projects/:project/usage/timeline", page([{ start: new Date(Date.now() - 3_600_000).toISOString(), requests: 1, errors: 1 }]));
+    await renderApp(projectPath("logs?failed=true"));
+    const volume = await screen.findByRole("region", { name: "Requests over time" });
+    expect(await within(volume).findByText("1 request")).toBeInTheDocument();
+    expect(within(volume).queryByRole("button", { name: /failed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
+  });
+
+  it("on a phone, opens the export and the copy into a dataset from that menu", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    logsData({ rows: [logRow()] });
+    const { user } = await renderApp(projectPath("logs"));
+
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Export" }));
+    await screen.findByRole("dialog", { name: /Export/ });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Add to dataset" }));
+    expect(await screen.findByRole("dialog", { name: /dataset/i })).toBeInTheDocument();
+  });
+
+  it("on a phone, finds a filter by its name among the many, and says when none has it", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    logsData({ rows: [logRow()] });
+    const { user } = await renderApp(projectPath("logs"));
+
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    const sheet = await screen.findByRole("dialog", { name: "Add filter" });
+    const search = within(sheet).getByRole("searchbox", { name: "Find a filter" });
+    await user.type(search, "nothing like it");
+    expect(within(sheet).getByText("No filter by that name")).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, "fell");
+    await user.click(within(sheet).getByText("Fell back"));
+    expect(await screen.findByRole("button", { name: "Remove the Fell back filter" })).toBeInTheDocument();
+    // The button says how many are set, as in every other list.
+    expect(screen.getByRole("button", { name: "Add filter, 1 set" })).toHaveTextContent("1");
   });
 
   it("on a phone, keeps the seconds when the range is a single hour", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
+    asPhone();
     signedIn();
     projectData({ keys: [apiKey()], members: [projectMember()] });
     logsData({ rows: [logRow()] });
     await renderApp(projectPath("logs?range=1h"));
 
-    const row = await screen.findByRole("row", { name: /200 OK/ });
+    const row = await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
     expect(within(row).getByText(/^\d{1,2}:\d{2}:\d{2}$/)).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
@@ -525,15 +595,31 @@ describe("LogsPage", () => {
     expect(screen.queryByRole("button", { name: /^Show (all|the most common)/ })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["shuts the room fewer errors leave when they arrive before the requests", "logs", "hidden"],
+    ["keeps that room when the requests stand there first, so they don't jump", "errors", "invisible"],
+  ])("on a phone, %s", async (_, late, room) => {
+    asPhone();
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })], errors: [errorGroup({ example: "", provider: "" })] });
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const path = late === "logs" ? "orgs/:org/projects/:project/logs" : "orgs/:org/projects/:project/logs/errors";
+    const answer = late === "logs" ? listPage([logRow({ status: 429 })]) : page([errorGroup({ example: "", provider: "" })]);
+    on("GET", path, () => arrived.then(() => answer));
+    await renderApp(projectPath("logs?failed=true"));
+    if (late === "logs") await waitFor(() => expect(screen.getByRole("list", { name: "Most common errors" })).toHaveTextContent("429"));
+    else await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    act(() => arrive());
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    await waitFor(() => expect(screen.getByRole("list", { name: "Most common errors" })).toHaveTextContent("429"));
+    expect(screen.getByText(/^Show all/).closest("div")).toHaveClass(room);
+  });
+
   it("on a phone, names a common error by its message, status and provider", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-      addListener() {},
-      removeListener() {},
-    }));
+    asPhone();
     onTestFinished(() => void vi.unstubAllGlobals());
     signedIn();
     projectData();

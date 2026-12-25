@@ -25,6 +25,19 @@ const saveName = () => screen.getByRole("button", { name: "Save project name" })
 const saveLifetime = () => screen.getByRole("button", { name: "Save key lifetime" });
 
 describe("project settings", () => {
+  it.each([
+    ["everyone who may change them", undefined, ["API keys", "Content logging", "Requests"]],
+    ["someone who may only see the project", ["project.view"], ["Content logging", "Requests"]],
+  ])("hold the place of the rows that come for %s", async (_, rights, sections) => {
+    setUp(rights ? { rights } : {});
+    on("GET", "orgs/:org/projects/:project/response-cache", () => new Promise(() => {}));
+    await renderApp(projectPath("settings"));
+    await screen.findByRole("heading", { name: "Settings", level: 1 });
+    await waitFor(() => expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(expect.arrayContaining(sections)));
+    expect(screen.queryByRole("heading", { level: 2, name: "API keys" }) !== null).toBe(!rights);
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
   it("shows the project's name, id and creation date", async () => {
     setUp();
     await renderApp(projectPath("settings"));

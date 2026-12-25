@@ -6,6 +6,7 @@ import { apiKey, grant, listed, projectData, projectMember, projectPath, service
 import { createdKey } from "~/test/fixtures/shell";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { asPhone } from "~/test/phone";
 
 const ACCOUNTS = "orgs/:org/projects/:project/service-accounts";
 const ACCOUNT = `${ACCOUNTS}/:account`;
@@ -101,6 +102,16 @@ describe("ServiceAccountsPage", () => {
     await user.click(screen.getByRole("tab", { name: "Active" }));
     await waitFor(() => expect(screen.queryByRole("gridcell", { name: /old-batch/ })).not.toBeInTheDocument());
     expect(router.state.location.search).toEqual({});
+  });
+
+  it("on a phone, says a service account's keys under its role, in the place of the day it was made", async () => {
+    asPhone();
+    signedIn();
+    projectData({ accounts: [serviceAccount()], keys: [apiKey({ principal: { kind: "service_account", id: "sa_deploy" } })] });
+    await renderApp(projectPath("service-accounts"));
+    const row = await screen.findByRole("gridcell", { name: /ci-deploy/ });
+    await waitFor(() => expect(row).toHaveTextContent(/Developer1 key$/));
+    expect(row).not.toHaveTextContent("Oct 2026");
   });
 
   it("lists only the archived service accounts under Archived, and says when there are none", async () => {

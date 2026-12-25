@@ -547,5 +547,6 @@
   "instance.signInPage": "登录页面",
   "instance.timeAndCurrencies": "时区和货币",
   "instance.sendTestEmailHint": "发送给您，或您输入的地址。",
-  "instance.sendTestEmailShort": "发送"
+  "instance.sendTestEmailShort": "发送",
+  "instance.memberCount": "{count, plural, other {# 名成员}}"
 }

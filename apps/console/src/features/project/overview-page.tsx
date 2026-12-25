@@ -13,10 +13,12 @@ import type { FiguresLayout } from "~/kaeso/overview/home-figures";
 import { HomeChart, PeriodSwitch } from "~/kaeso/overview/home-parts";
 import { ProjectHeader } from "~/shell/project-header";
 import { projectPath } from "~/shell/pages";
+import { useBar } from "~/shell/use-phone";
 import { HomeFigures, Limit, ProjectGlance, ProjectStep, ShareCard } from "./overview-parts";
 
 export function OverviewPage({ org, project, search }: { org: string; project: string; search: HomeSearch }) {
   const rights = useProjectRights(org, project);
+  const bar = useBar();
   const home = useHome(
     { org, project, canUsage: true, showCost: rights.has("costs.view"), ranks: rights.has("models.view"), analytics: `${projectPath(org, project)}/analytics` },
     search,
@@ -35,10 +37,11 @@ export function OverviewPage({ org, project, search }: { org: string; project: s
         page={t("project.overview.title", "Overview")}
         actions={
           <>
+            {bar && <PeriodSwitch home={home} />}
             <Suspense fallback={null}>
               <ShareCard org={org} project={project} from={home.from} to={home.today} />
             </Suspense>
-            <PeriodSwitch home={home} />
+            {!bar && <PeriodSwitch home={home} />}
           </>
         }
       />
@@ -59,7 +62,7 @@ export function OverviewPage({ org, project, search }: { org: string; project: s
               monthExtra={
                 spend && (
                   <Suspense fallback={null}>
-                    <Limit limit={spend} />
+                    <Limit limit={spend} href={`${projectPath(org, project)}/limits`} />
                   </Suspense>
                 )
               }

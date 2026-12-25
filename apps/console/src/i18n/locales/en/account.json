@@ -296,7 +296,7 @@
   "account.securityFailed": "Your security settings couldn't load",
   "account.securityHint": "How you sign in: your password, a second factor and single sign-on.",
   "account.sendConfirmation": "Send confirmation link",
-  "account.sessionDetail": "{address} · signed in {signedIn} · used {used}",
+  "account.sessionDetail": "{address} · signed in {signedIn} · used {used}",
   "account.sessionEnded": "Session ended",
   "account.sessions": "Sessions",
   "account.sessionsFailed": "Your sessions couldn't load",

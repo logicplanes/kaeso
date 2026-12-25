@@ -1,19 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  CellInset,
-  DataTable,
-  Dashboard,
-  DashboardCell,
-  Delta,
-  Empty,
-  ModelLabel,
-  RankList,
-  Text,
-  col,
-  wholeShares,
-  type RankItem,
-} from "@logicplanes/kaeso-ui";
+import { CellInset, DataTable, Dashboard, DashboardCell, Delta, Empty, RankList, Text, col, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
@@ -28,7 +15,7 @@ import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
 import { cacheHit, change, type Dimension, formatRate, formatShare, type MetricId } from "./metrics";
-import { logsRange } from "./parts";
+import { logsRange, RankModel } from "./parts";
 import { keyLogFilter } from "~/features/project/sources/names";
 
 const VALUE_MAX = 168;
@@ -172,7 +159,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       const model = rest.join("/");
       if (!model) return <Text tone="secondary">{name}</Text>;
       return (
-        <ModelLabel
+        <RankModel
           className="min-w-0"
           provider={provider}
           providerName={o.providers.name(provider)}

@@ -6,6 +6,7 @@ import { externalSource, projectData, projectPath, serviceAccount } from "~/test
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { WATCH_MS } from "./connection";
+import { asPhone } from "~/test/phone";
 
 const SOURCES = "orgs/:org/projects/:project/sources";
 const SOURCE = `${SOURCES}/:source`;
@@ -46,6 +47,21 @@ describe("SourcesPage", () => {
     expect(screen.getByRole("grid", { name: "Sources" })).toHaveTextContent("Old Codex");
     await user.click(screen.getByRole("tab", { name: "All" }));
     await waitFor(() => expect(within(screen.getByRole("grid", { name: "Sources" })).getAllByRole("gridcell")).toHaveLength(3));
+  });
+
+  it("on a phone, ends a source's row in two pieces: what was refused, else its recent events, over its state", async () => {
+    asPhone();
+    signedIn();
+    const activity = (refused: number) => [{ day: "2026-10-15", requests: 5, tool_calls: 0, refused, duplicates: 0 }];
+    projectData({
+      sources: [externalSource({ name: "calm", activity: activity(0) }), externalSource({ id: "src_two", name: "refusing", activity: activity(2) })],
+    });
+    await renderApp(projectPath("sources"));
+    const refusing = within(await screen.findByRole("gridcell", { name: /refusing/ }));
+    expect(refusing.getByText("2 refused")).toBeInTheDocument();
+    expect(refusing.queryByRole("group", { name: /^Events a day/ })).toBeNull();
+    expect(refusing.getByText("Connected")).toBeInTheDocument();
+    expect(within(screen.getByRole("gridcell", { name: /calm/ })).getByRole("group", { name: /^Events a day/ })).toBeInTheDocument();
   });
 
   it("offers to add the first source, and says when none is archived", async () => {

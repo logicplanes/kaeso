@@ -52,18 +52,18 @@ test("a preset stays itself in the address, through a reload", async ({ page }) 
   await pick(page, "Last 6 months");
   await expect.poll(() => search(page).get("period")).toBe("6m");
   expect(search(page).get("from")).toBeNull();
-  await expect(page.getByText("Requests per week, UTC")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Per week, UTC" })).toBeVisible();
   await page.reload();
   expect(search(page).get("period")).toBe("6m");
   await expect(trigger(page)).toHaveText("Last 6 months");
-  await expect(page.getByText("Requests per week, UTC")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Per week, UTC" })).toBeVisible();
   await openPicker(page);
   await expect(popover(page).getByRole("grid").last()).toHaveAccessibleName(thisMonth());
   await page.keyboard.press("Escape");
 
   await pick(page, "Last 12 months");
   await expect.poll(() => search(page).get("period")).toBe("12m");
-  await expect(page.getByText("Requests per week, UTC")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Per week, UTC" })).toBeVisible();
 
   await pick(page, "All time");
   await expect.poll(() => search(page).get("period")).toBe("all");
@@ -74,7 +74,7 @@ test("a preset stays itself in the address, through a reload", async ({ page }) 
 
   await pick(page, "Last 7 days");
   await expect.poll(() => search(page).get("period")).toBe("7d");
-  await expect(page.getByText("Requests per day, UTC")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Per day, UTC" })).toBeVisible();
 });
 
 test("custom days go into the address as days, and an unknown preset is the default period", async ({ page }) => {
@@ -102,17 +102,17 @@ test("custom days go into the address as days, and an unknown preset is the defa
 
   await page.goto(`${new URL(page.url()).pathname}?period=5y`);
   await expect(trigger(page)).toHaveText("Last 30 days");
-  await expect(page.getByText("Requests per day, UTC")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Per day, UTC" })).toBeVisible();
 });
 
 test("the organization's analytics take the same periods", async ({ page }) => {
   await signInToProject(page);
   const org = /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
   await page.goto(`/orgs/${org}/analytics?period=12m`);
-  await expect(page.getByText("Requests per week, UTC")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Per week, UTC" })).toBeVisible();
   await pick(page, "Last 90 days");
   await expect.poll(() => search(page).get("period")).toBe("90d");
-  await expect(page.getByText("Requests per day, UTC")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Per day, UTC" })).toBeVisible();
   await page.goto(`/settings/orgs/${org}/usage?period=all`);
   await expect.poll(() => new URL(page.url()).pathname).toBe(`/orgs/${org}/analytics`);
   expect(search(page).get("period")).toBe("all");

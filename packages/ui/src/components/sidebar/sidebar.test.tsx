@@ -6,7 +6,9 @@ import { createRef, forwardRef, useState } from "react";
 import { LinkProvider, type LinkComponentProps } from "../../utils/link-provider.js";
 import { Menu } from "../menu/menu.js";
 import { icons } from "../../icons/vocabulary.js";
-import { BrandWordmark, KAESO_SIDEBAR_VARIANTS, Sidebar, useSidebar } from "./sidebar.js";
+import { Sidebar } from "./sidebar.js";
+import { BrandWordmark, useSidebar } from "./sidebar-state.js";
+import { KAESO_SIDEBAR_VARIANTS } from "./sidebar-parts.js";
 
 function State() {
   const { collapsed } = useSidebar();

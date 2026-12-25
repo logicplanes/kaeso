@@ -6,6 +6,7 @@ import { signedIn, whoAmI } from "~/test/fixtures";
 import { instanceOrg, instanceUser } from "~/test/fixtures/instance-account";
 import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { apiError, json, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { atFixtureTime } from "~/test/clock";
 /** The search field's own clear circle, which shares its name with the empty state's Clear search. */
@@ -58,6 +59,21 @@ describe("instance organizations list", () => {
     expect(within(table()).getByText("12")).toBeInTheDocument();
     expect(within(table()).getAllByText("15 Oct 2026")).toHaveLength(4);
     expect(orgQueries()[0]).toEqual({ limit: "100" });
+  });
+
+  it("on a phone, says an organization in two lines: its name over how people sign in, and what is wrong over its members", async () => {
+    asPhone();
+    signedIn();
+    orgs([{ ...NORTHWIND, avatar_url: "/avatars/northwind.webp" }, CONTOSO, FABRIKAM, ORPHAN]);
+    await renderApp(PATH);
+    const row = async (name: RegExp) => await screen.findByRole("row", { name });
+    const [contoso, end] = within(await row(/Contoso/)).getAllByRole("gridcell");
+    expect(contoso).toHaveTextContent(/ContosoNone$/);
+    expect(end).toHaveTextContent(/12 members$/);
+    expect(end).toHaveTextContent(/delet/i);
+    expect(await row(/Orphanage/)).toHaveTextContent("No owner");
+    // What is as usual isn't said.
+    expect(await row(/Northwind Labs/)).not.toHaveTextContent("Active");
   });
 
   it("keeps the state as narrow as its words, leaving the names room, until an organization is scheduled for deletion", async () => {

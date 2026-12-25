@@ -32,6 +32,7 @@ import { Input } from "../input/input.js";
 import { focusDialogSection, initialDialogControl } from "./focus.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
+import { usePhoneLayer } from "../../utils/phone-layer.js";
 
 export const KAESO_DIALOG_VARIANTS = {
   size: {
@@ -47,8 +48,9 @@ export const KAESO_DIALOG_VARIANTS = {
 export const KAESO_DIALOG_DEFAULT_VARIANTS = { size: "md", anchor: "center" } as const;
 
 const BACKDROP = "fixed inset-0 z-50 bg-overlay backdrop-motion";
-const DIALOG_VIEWPORT = "fixed inset-0 z-50 flex justify-center p-16";
-const DIALOG_POPUP = "relative flex dialog-limits flex-col overflow-hidden rounded-dialog bg-raised text-fg shadow-dialog outline-none dialog-motion";
+const DIALOG_VIEWPORT = "max-sm:phone-dialog-room fixed inset-0 z-50 flex justify-center p-16";
+const DIALOG_POPUP =
+  "relative flex dialog-limits flex-col overflow-hidden rounded-dialog bg-raised text-fg shadow-dialog outline-none dialog-motion max-sm:phone-dialog";
 
 const DialogBusy = createContext(false);
 const LayerSlots = createContext({ toolbar: true, footerStart: true });
@@ -156,7 +158,9 @@ function DialogFrame({
         data-dialog-frame=""
         className={cn(
           "@container flex min-h-0 flex-col",
-          inline ? "rounded-dialog bg-raised shadow-dialog" : cn("flex-1 self-center", anchor === "top" ? "dialog-limits-top" : "dialog-limits"),
+          inline
+            ? "rounded-dialog bg-raised shadow-dialog"
+            : cn("max-sm:phone-dialog-frame flex-1 self-center", anchor === "top" ? "dialog-limits-top" : "dialog-limits"),
           KAESO_DIALOG_VARIANTS.size[size].classes,
           className,
         )}
@@ -169,10 +173,12 @@ function DialogFrame({
       >
         <div
           data-dialog-header=""
+          data-layer-handle=""
           {...(bar ? { "data-bar": "" } : {})}
           className={cn(
-            "flex shrink-0 flex-wrap items-start gap-x-12 px-24 pb-16 transition-control",
+            "flex shrink-0 flex-wrap items-start gap-x-12 px-24 max-sm:px-16 pb-16 transition-control",
             bar ? "pt-16" : "pt-20",
+            !inline && "max-sm:phone-layer-grip",
             scrolled && !toolbar && "hairline-b-strong",
           )}
         >
@@ -195,7 +201,7 @@ function DialogFrame({
           <div
             data-dialog-toolbar=""
             hidden={!slots.toolbar}
-            className={cn("flex shrink-0 flex-wrap items-center gap-8 px-24 pb-12 transition-control", scrolled && "hairline-b-strong")}
+            className={cn("flex shrink-0 flex-wrap items-center gap-8 px-24 max-sm:px-16 pb-12 transition-control", scrolled && "hairline-b-strong")}
           >
             {toolbar}
           </div>
@@ -204,7 +210,10 @@ function DialogFrame({
           <div
             ref={ref}
             data-dialog-body=""
-            className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-24 pt-4 scrollbar-quiet", footer || footerStart ? "pb-8" : "pb-24")}
+            className={cn(
+              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-24 max-sm:px-16 pt-4 scrollbar-quiet",
+              footer || footerStart ? "pb-8" : "pb-24",
+            )}
           >
             <GutterContent>
               <RaisedContent>{children}</RaisedContent>
@@ -215,7 +224,7 @@ function DialogFrame({
           <div
             data-dialog-footer=""
             className={cn(
-              "flex shrink-0 flex-wrap items-center justify-end gap-8 px-24 pb-24 dialog-narrow:*:flex-auto dialog-narrow:**:data-shortcut:hidden transition-control",
+              "flex shrink-0 flex-wrap items-center justify-end gap-8 px-24 max-sm:px-16 pb-24 dialog-narrow:*:flex-auto dialog-narrow:**:data-shortcut:hidden transition-control",
               children ? "pt-16" : "pt-8",
               under && "hairline-t-strong",
             )}
@@ -254,6 +263,8 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
   const container = usePortalContainer();
   const overSheet = use(OverNonModalSheet);
   const settled = useScopedDialog(inline ? false : open);
+  const layer = usePhoneLayer<HTMLDivElement>();
+  const popupRef = useMemo(() => mergeRefs(layer.ref, ref), [layer.ref, ref]);
   if (inline) return <DialogFrame {...props} rootRef={ref} />;
   return (
     <BaseDialog.Root
@@ -273,10 +284,11 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
     >
       {trigger && <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal container={container}>
-        <BaseDialog.Backdrop className={BACKDROP} forceRender={overSheet} />
+        <BaseDialog.Backdrop data-backdrop="" className={BACKDROP} forceRender={overSheet} />
         <BaseDialog.Viewport className={cn(DIALOG_VIEWPORT, KAESO_DIALOG_VARIANTS.anchor[anchor].classes)} onMouseDown={keepFocusOnBackdrop}>
           <BaseDialog.Popup
-            ref={ref}
+            ref={popupRef}
+            data-phone-layer=""
             initialFocus={focus.initialFocus}
             finalFocus={focus.finalFocus}
             className={cn(DIALOG_POPUP, KAESO_DIALOG_VARIANTS.size[size].classes, anchor === "top" && "dialog-limits-top")}
@@ -378,9 +390,12 @@ function AlertFrame({
   return (
     <div
       ref={frameRef}
-      className={cn("@container flex min-h-0 w-440 flex-col", inline ? "rounded-dialog bg-raised shadow-dialog" : "self-center dialog-limits")}
+      className={cn(
+        "@container flex min-h-0 w-440 flex-col",
+        inline ? "rounded-dialog bg-raised shadow-dialog" : "max-sm:phone-dialog-frame self-center dialog-limits",
+      )}
     >
-      <div data-dialog-body="" className="flex min-h-0 flex-col gap-20 overflow-y-auto overscroll-contain px-24 pt-24 pb-8 scrollbar-quiet">
+      <div data-dialog-body="" className="flex min-h-0 flex-col gap-20 overflow-y-auto overscroll-contain px-24 max-sm:px-16 pt-24 pb-8 scrollbar-quiet">
         <div className="flex flex-col gap-8">
           <Title className="text-title font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
           <Description className="text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
@@ -406,7 +421,7 @@ function AlertFrame({
       </div>
       <div
         data-dialog-footer=""
-        className="flex shrink-0 flex-wrap items-center justify-end gap-8 px-24 pt-16 pb-24 dialog-narrow:*:flex-auto dialog-narrow:**:data-shortcut:hidden"
+        className="flex shrink-0 flex-wrap items-center justify-end gap-8 px-24 max-sm:px-16 pt-16 pb-24 dialog-narrow:*:flex-auto dialog-narrow:**:data-shortcut:hidden"
       >
         {inline ? <Button>{cancelLabel}</Button> : <BaseAlertDialog.Close render={<Button disabled={busy || !!loading}>{cancelLabel}</Button>} />}
         <Button ref={confirmRef} variant={tone === "danger" ? "danger" : "primary"} onClick={confirm} disabled={!ok} loading={busy || loading}>
@@ -431,6 +446,8 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
   const container = usePortalContainer();
   const overSheet = use(OverNonModalSheet);
   const settled = useScopedDialog(inline ? false : isOpen);
+  const layer = usePhoneLayer<HTMLDivElement>();
+  const popupRef = useMemo(() => mergeRefs(layer.ref, ref), [layer.ref, ref]);
   if (inline) return <AlertFrame {...props} close={() => undefined} busy={busy} setBusy={setBusy} rootRef={ref} />;
   return (
     <BaseAlertDialog.Root
@@ -443,9 +460,15 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
     >
       {trigger && <BaseAlertDialog.Trigger render={trigger} />}
       <BaseAlertDialog.Portal container={container}>
-        <BaseAlertDialog.Backdrop className={BACKDROP} forceRender={overSheet} />
+        <BaseAlertDialog.Backdrop data-backdrop="" className={BACKDROP} forceRender={overSheet} />
         <BaseAlertDialog.Viewport className={cn(DIALOG_VIEWPORT, KAESO_DIALOG_VARIANTS.anchor.center.classes)} onMouseDown={keepFocusOnBackdrop}>
-          <BaseAlertDialog.Popup ref={ref} initialFocus={focus.initialFocus} finalFocus={focus.finalFocus} className={cn(DIALOG_POPUP, "w-440")}>
+          <BaseAlertDialog.Popup
+            ref={popupRef}
+            data-phone-layer=""
+            initialFocus={focus.initialFocus}
+            finalFocus={focus.finalFocus}
+            className={cn(DIALOG_POPUP, "w-440")}
+          >
             <InsetContent inset={false}>
               <AlertFrame {...props} close={() => setOpen(false)} busy={busy} setBusy={setBusy} confirmRef={confirmRef} />
             </InsetContent>
@@ -575,6 +598,7 @@ export const LayerDialog = forwardRef<HTMLDivElement, LayerDialogProps>(function
       >
         {stack.map((l, i) => (
           <div
+            data-dialog-layer=""
             key={i}
             ref={(el) => {
               sections.current[i] = el;

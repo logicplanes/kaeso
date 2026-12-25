@@ -99,6 +99,21 @@ describe("Banner, details", () => {
     expect(screen.getByRole("alert")).toHaveClass("bg-fill-1");
     expect(container.querySelector(".text-danger-text svg, svg.text-danger-text")).not.toBeNull();
   });
+  it("keeps an action on the line of a title that says it all, and under a title that explains itself", () => {
+    const show = <button type="button">Show</button>;
+    const row = () => screen.getByRole("button", { name: "Show" }).parentElement?.parentElement;
+    const { rerender } = render(<Banner tone="warning" title="2 models shut down soon" actions={show} />);
+    // Both on one line while they fit; a title too long for that takes the line above.
+    expect(row()).toHaveClass("flex-wrap");
+    expect(row()).not.toHaveClass("flex-col");
+    expect(screen.getByText("2 models shut down soon").parentElement?.parentElement).toHaveClass("flex-auto");
+    rerender(
+      <Banner tone="warning" title="2 models shut down soon" actions={show}>
+        Their providers retire them.
+      </Banner>,
+    );
+    expect(row()).toHaveClass("flex-col");
+  });
   it("keeps one height whether or not it has an action, and an outline in forced colours", () => {
     render(<Banner>Maintenance is planned for Sunday.</Banner>);
     expect(screen.getByRole("status")).toHaveClass("min-h-56", "forced-colors:outline");
