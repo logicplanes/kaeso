@@ -949,7 +949,7 @@
   }
 }
 @utility indicator-motion {
-  transition-property: transform, width, height, translate, left, top;
+  transition-property: transform, width, height, translate, left, top, background-color;
   transition-duration: var(--k-duration-indicator);
   transition-timing-function: var(--k-ease-move);
 }

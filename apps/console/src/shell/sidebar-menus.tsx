@@ -1,15 +1,15 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { AppSidebar, AppSidebarSectionAction, Avatar, Menu, Text, icons, type IconData } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
-import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
+import { orgProjectsQuery } from "~/api/queries/projects";
 import { toastApiError } from "~/api/toast-error";
 import type { LegalLinksView } from "~/api/generated/types";
 import { loadedProjectRights, useProjectRights } from "~/auth/rights";
 import { useViewAs } from "~/auth/view-as";
-import { everyProjectRights, projectRightsQuery, useMemberships, useOrgRights, useRequestLogs, useSession } from "~/auth/session";
+import { everyProjectRights, useMemberships, useOrgRights, useRequestLogs, useSession } from "~/auth/session";
 import { useCreateAction } from "./create-action";
 import { t } from "~/i18n";
 import { deletionCaption } from "./org-switcher";
@@ -340,27 +340,10 @@ export function GatewayCreate({ org, project }: { org: string; project: string }
 const sameElsewhere = (org: string, project: string, next: string) =>
   placeOf(window.location.pathname).project ? samePage(org, project, next, window.location) : projectPath(org, next);
 
-/** Opens another project on the page people are on, or on its overview where they may not open that. */
-export function useSwitchProject(org: string, project: string): (next: string) => Promise<void> {
+/** Opens another project on the page people are on, at once; the page's own gate leads on where they may not open that one. */
+export function useSwitchProject(org: string, project: string): (next: string) => void {
   const navigate = useNavigate();
-  const client = useQueryClient();
-  const session = useSession();
-  const choice = useRef(0);
-  return async (next: string) => {
-    const href = sameElsewhere(org, project, next);
-    const mine = ++choice.current;
-    const from = window.location.href;
-    const right = PROJECT_PAGES.find((p) => p.path === href.split(/[/?]/)[5])?.right;
-    // The page's gate waits for both; asked for together, the page comes one answer sooner.
-    void client.prefetchQuery(projectQuery(org, next));
-    const rights = await client.ensureQueryData(projectRightsQuery(session, org, next)).then(
-      (a) => a.rights,
-      () => undefined,
-    );
-    // While the rights were on their way the person went elsewhere, or chose another project.
-    if (mine !== choice.current || window.location.href !== from) return;
-    await navigate({ href: !right || !rights || rights.has(right) ? href : projectPath(org, next) });
-  };
+  return (next: string) => void navigate({ href: sameElsewhere(org, project, next) });
 }
 
 /** The project's name over its pages; it opens the list of the organization's projects, which loads only then. */
@@ -380,7 +363,7 @@ export function ProjectTitle({ org, project, name, action }: { org: string; proj
         placeholder: t("shell.searchProjects", "Search projects"),
         options: list?.map((p) => ({ value: p.id, label: p.name, href: sameElsewhere(org, project, p.id), leading: <ProjectPicture org={org} project={p} /> })),
         value: project,
-        onValueChange: (next) => void go(next),
+        onValueChange: go,
         onOpenChange: setOpen,
         all: { label: t("shell.allProjects", "All projects"), onSelect: () => void navigate({ href: `${orgPath(org)}/projects` }) },
       }}
