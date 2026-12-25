@@ -25,10 +25,11 @@ function leave(popup: HTMLElement) {
   const duration = ms(getComputedStyle(root).getPropertyValue("--k-duration-close-overlay"));
   const parts = [...copy.querySelectorAll<HTMLElement>("[data-backdrop], [data-phone-layer]")].map((el) => [el, el.hasAttribute("data-phone-layer")] as const);
   copy.inert = true;
-  for (const el of [copy, ...copy.querySelectorAll("*")]) for (const name of ["id", "role", "data-open", "data-phone-layer", "autofocus"]) el.removeAttribute(name);
+  for (const el of [copy, ...copy.querySelectorAll("*")])
+    for (const name of ["id", "role", "data-open", "data-phone-layer", "autofocus"]) el.removeAttribute(name);
   queueMicrotask(() => {
     if (popup.isConnected || !place.isConnected) return;
-    for (const [el] of parts) el.style.transition = "none";
+    for (const [el] of parts) el.style.setProperty("transition-duration", "0s", "important");
     place.append(copy);
     copy.querySelectorAll<HTMLInputElement>(PAIRED).forEach((el, i) => {
       const look = looks[i];
@@ -36,7 +37,9 @@ function leave(popup: HTMLElement) {
       if ("value" in el) el.value = look.value;
       el.scrollTop = look.top;
     });
-    const runs = parts.map(([el, isPopup]) => el.animate([{}, isPopup ? awayOf(el) : { opacity: 0 }], { duration, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" }));
+    const runs = parts.map(([el, isPopup]) =>
+      el.animate([{}, isPopup ? awayOf(el) : { opacity: 0 }], { duration, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" }),
+    );
     void Promise.allSettled(runs.map((run) => run.finished)).then(() => copy.remove());
   });
 }

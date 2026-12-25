@@ -942,7 +942,7 @@
   &[data-instant],
   &[data-swiping],
   :root:not([data-k-pointer]) & {
-    transition-duration: 0ms;
+    transition-duration: 0ms !important;
   }
 }
 @utility sheet-motion {
@@ -1235,9 +1235,6 @@
     animation-duration: 0s !important;
   }
   /* What happens at once without reduced motion stays at once with it, against the fast fade above. */
-  .popup-motion[data-instant],
-  :root:not([data-k-pointer]) :is(.dialog-motion, .backdrop-motion, .sheet-motion),
-  .sheet-motion[data-swiping],
   .collapse-motion[data-ending-style] {
     transition-duration: 0ms !important;
   }
@@ -1539,7 +1536,7 @@
   box-shadow: var(--k-shadow-dialog);
   /* A menu closed by a press or a key goes at once beside its button; across a whole screen it would only vanish. */
   &[data-instant]:not([data-swiping]) {
-    transition-duration: var(--k-duration-sheet);
+    transition-duration: var(--k-duration-sheet) !important;
   }
 }
 /* A sheet beside a page fills a phone's screen. */
