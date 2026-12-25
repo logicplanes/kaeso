@@ -15,7 +15,7 @@ import { LocaleSync } from "~/i18n/sync";
 export { openFeedback } from "./feedback-host";
 
 // In a window with tabs the pages behind the one in front take no room.
-const pageBody = () => [...document.querySelectorAll<HTMLElement>("main [data-frame-body]")].find((el) => el.clientHeight > 0);
+const pageBody = () => [...document.querySelectorAll<HTMLElement>("main [data-frame-body]")].find((el) => el.checkVisibility?.() ?? true);
 /** How long a list may take to come back before its place is given up. */
 const PLACE_MS = 6000;
 
@@ -54,7 +54,8 @@ function takePlace(place: number): () => void {
   let held = 0;
   const step = () => {
     const body = pageBody();
-    if (body && body.scrollHeight - body.clientHeight >= place - 1) {
+    if (body) {
+      // A page still too short for it goes as far as it can, which also has a long list ask for its next rows.
       if (Math.abs(body.scrollTop - place) > 1) body.scrollTop = place;
       else held += 1;
     }
@@ -84,23 +85,33 @@ function BackClosesLayers() {
     });
   }, [router, phone]);
   // Opened from the home screen or a link, the first page has none before it, so back would leave the console with a layer
-  // still open. Once a layer opens there, the page gets an entry of its own over the first one, which back then passes by.
+  // still open. Once a layer opens there, the browser gets one more entry for the same page. The router doesn't hear of
+  // it: it would load the page again, and on a slow line show its loading shape in place of what was just opened.
   useEffect(() => {
     if (!phone) return;
-    const index = () => (window.history.state as { __TSR_index?: number } | null)?.__TSR_index ?? 0;
-    let guarded = false;
+    const state = () => (window.history.state ?? {}) as { __TSR_index?: number; held?: boolean };
+    let held = state().held === true;
     const opened = () =>
       setTimeout(() => {
-        if (guarded || index() > 0 || !hasTopLayer()) return;
-        guarded = true;
-        router.history.push(router.history.location.href);
+        if (state().held || (state().__TSR_index ?? 0) > 0 || !hasTopLayer()) return;
+        held = true;
+        History.prototype.pushState.call(window.history, { ...state(), held }, "", window.location.href);
       }, 80);
+    const popped = (e: PopStateEvent) => {
+      const from = held;
+      held = state().held === true;
+      if (!from || held || (state().__TSR_index ?? 0) > 0) return;
+      e.stopImmediatePropagation();
+      // With nothing left to close, the person wants to leave, and the first entry would only show the same page again.
+      if (!closeTopLayer()) window.history.back();
+    };
     document.addEventListener("click", opened, true);
-    const passed = router.history.subscribe(({ action }) => {
-      if (guarded && action.type === "BACK" && index() === 0) window.history.back();
-    });
-    return () => (document.removeEventListener("click", opened, true), passed());
-  }, [router, phone]);
+    window.addEventListener("popstate", popped, true);
+    return () => {
+      document.removeEventListener("click", opened, true);
+      window.removeEventListener("popstate", popped, true);
+    };
+  }, [phone]);
   return null;
 }
 

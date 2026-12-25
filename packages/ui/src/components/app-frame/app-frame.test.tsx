@@ -1,5 +1,7 @@
-import { createRef, useLayoutEffect, useRef, type ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createRef, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFrame } from "./app-frame.js";
@@ -10,16 +12,26 @@ import { Button } from "../button/button.js";
 import { Banner } from "../banner/banner.js";
 import { Menu } from "../menu/menu.js";
 import { Dialog } from "../dialog/dialog.js";
+import { List } from "../list/list.js";
+import { Tabs } from "../tabs/tabs.js";
+import { Toolbar } from "../toolbar/toolbar.js";
+import { phone } from "../../../test/phone.js";
 import { icons } from "../../icons/vocabulary.js";
 import { LocaleProvider, type UiMessages } from "../../i18n/index.js";
 import de from "../../i18n/locales/de.js";
 import zhCN from "../../i18n/locales/zh-CN.js";
 
-function Page(props: { description?: string }) {
+const setViewport = (width: number) =>
+  (window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }).happyDOM.setViewport({ width, height: 800 });
+
+beforeEach(() => setViewport(1280));
+afterEach(() => void vi.restoreAllMocks());
+
+function Page({ children = <p>Rows</p>, ...props }: { description?: string; place?: string; children?: ReactNode }) {
   return (
     <Sidebar.Provider shortcut={false}>
       <AppFrame.Settings title="Members" actions={<Button size="sm">Invite member</Button>} {...props}>
-        <p>Rows</p>
+        {children}
       </AppFrame.Settings>
     </Sidebar.Provider>
   );
@@ -43,8 +55,7 @@ describe("AppFrame.Settings", () => {
   it("lets a long title take the room beside the actions instead of wrapping onto a line of its own above them", () => {
     render(<Page />);
     const title = screen.getByRole("heading", { level: 1, name: "Members" });
-    expect(title).toHaveClass("sm:flex-1", "min-w-0");
-    expect(title).not.toHaveClass("flex-1");
+    expect(title).toHaveClass("flex-1", "min-w-0");
   });
   it("makes the actions' line no taller than the title's, so a header with actions is as tall as one without", () => {
     render(<Page description="People in the organization and their rights in it." />);
@@ -57,13 +68,24 @@ describe("AppFrame.Settings", () => {
     const line = screen.getByRole("heading", { level: 1, name: "Members" }).parentElement!;
     expect(line).toContainElement(screen.getByRole("button", { name: "Invite member" }));
   });
-  it("on a phone, keeps the actions beside the title and the description under both, and starts 16px under the bar", () => {
-    render(<Page description="People in the organization and their rights in it." />);
-    const actions = screen.getByRole("button", { name: "Invite member" }).parentElement!;
-    expect(actions.previousElementSibling).toBe(screen.getByRole("heading", { level: 1 }));
-    expect(actions.nextElementSibling).toHaveTextContent("People in the organization and their rights in it.");
-    expect(actions).toHaveClass("shrink-0");
-    expect(screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement).toHaveClass("pt-16", "lg:pt-56");
+  it("on a phone, puts the title over its place and the actions in the page's bar, and starts the page with the description", () => {
+    phone();
+    render(<Page description="People in the organization and their rights in it." place="Northwind Labs" />);
+    const bar = screen.getByRole("heading", { level: 1, name: "Members" }).closest<HTMLElement>("[data-page-bar]")!;
+    expect(within(bar).getByText("Northwind Labs")).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Invite member" })).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByText("People in the organization and their rights in it.").closest("[data-frame-body]")).not.toBeNull();
+  });
+  it("on a phone, runs a list from edge to edge instead of in a card", () => {
+    const list = <List aria-label="Members" items={[{ id: "a", title: "Ada Okafor" }]} />;
+    const { unmount } = render(<Page>{list}</Page>);
+    expect(screen.getByRole("grid", { name: "Members" })).toHaveClass("rounded-group");
+    unmount();
+    phone();
+    render(<Page>{list}</Page>);
+    expect(screen.getByRole("grid", { name: "Members" })).not.toHaveClass("rounded-group");
   });
   it("without the sidebar, spans the panel on the phone bar's gutter, and beside it centres a column of its own", () => {
     render(<Page />);
@@ -322,11 +344,11 @@ describe("AppFrame's phone bar", () => {
     await userEvent.click(within(sheet).getByRole("button", { name: "Close navigation" }));
     await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "false"));
   });
-  it("leaves the page header's menu button to wide screens with a collapsed sidebar", () => {
+  it("shows the page header's menu button beside a wide window's sidebar only once that is collapsed", () => {
     render(<Shell />);
     const header = screen.getByRole("heading", { level: 1, name: "Request logs" }).closest("header")!;
     const menu = within(header).getByRole("button", { hidden: true });
-    expect(menu).toHaveClass("hidden");
+    expect(menu).toHaveClass("lg:hidden");
     expect(menu).not.toHaveClass("lg:inline-flex");
   });
 });
@@ -527,10 +549,97 @@ describe("AppFrame's panel", () => {
   });
 });
 
-describe("AppFrame's band", () => {
-  const setViewport = (width: number) =>
-    (window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }).happyDOM.setViewport({ width, height: 800 });
+describe("the page's own bar in a small window", () => {
+  const Tabbed = ({ body = "list" }: { body?: string }) => {
+    const [tab, setTab] = useState("active");
+    return (
+      <Sidebar.Provider shortcut={false}>
+        <AppFrame sidebar={<Sidebar aria-label="Console">{null}</Sidebar>}>
+          <PageHeader
+            start={<AppFrame.MenuButton />}
+            title="API keys"
+            place="Checkout assistant"
+            tabs={
+              <Tabs variant="pill" value={tab} onValueChange={setTab}>
+                <Tabs.List aria-label="Keys">
+                  <Tabs.Tab value="active">Active</Tabs.Tab>
+                  <Tabs.Tab value="archived">Archived</Tabs.Tab>
+                </Tabs.List>
+              </Tabs>
+            }
+          />
+          {body === "none" ? null : (
+            <AppFrame.Body key={tab} top={<Toolbar aria-label="Filters">Search</Toolbar>}>
+              <p>{tab} keys</p>
+            </AppFrame.Body>
+          )}
+        </AppFrame>
+      </Sidebar.Provider>
+    );
+  };
+  const bodyOf = (el: HTMLElement) => el.closest("[data-frame-body]");
 
+  it("takes the place of the frame's bar, except in a desktop app's window", () => {
+    const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
+    expect(css).toMatch(/:root:not\(\[data-shell\]\) \[data-app-frame\]:has\(\[data-page-bar\]\) > \[data-phone-bar\]:not\(:has\(\[data-frame-band\]\)\) \{\s+display: none;/);
+  });
+
+  it("opens the navigation from the page's menu button, says so, and gives it the focus back", async () => {
+    phone();
+    render(<Tabbed />);
+    const bar = document.querySelector<HTMLElement>("[data-page-bar]")!;
+    const menu = within(bar).getByRole("button", { name: "Open navigation" });
+    expect(menu).toHaveAttribute("aria-haspopup", "dialog");
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    menu.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("dialog", { name: "Navigation" })).toBeInTheDocument();
+    expect(menu).toHaveAttribute("aria-expanded", "true");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(menu).toHaveFocus());
+  });
+
+  it("scrolls its tabs and what stands over the content away with the page; beside the sidebar they stand still", () => {
+    const { unmount } = render(<Tabbed />);
+    expect(bodyOf(screen.getByRole("tablist"))).toBeNull();
+    expect(bodyOf(screen.getByRole("toolbar"))).toBeNull();
+    expect(screen.queryByText("Checkout assistant")).toBeNull();
+    unmount();
+    phone();
+    render(<Tabbed />);
+    expect(bodyOf(screen.getByRole("tablist"))).not.toBeNull();
+    expect(bodyOf(screen.getByRole("toolbar"))).not.toBeNull();
+    expect(screen.getByRole("tablist").compareDocumentPosition(screen.getByRole("toolbar")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Checkout assistant")).toBeInTheDocument();
+  });
+
+  it("keeps the tabs and the keyboard's place in them when a tab brings a body of its own", async () => {
+    phone();
+    render(<Tabbed />);
+    const tabs = screen.getByRole("tablist");
+    await userEvent.click(screen.getByRole("tab", { name: "Archived" }));
+    expect(await screen.findByText("archived keys")).toBeInTheDocument();
+    expect(screen.getByRole("tablist")).toBe(tabs);
+    expect(bodyOf(tabs)).toBe(bodyOf(screen.getByText("archived keys")));
+    expect(screen.getByRole("tab", { name: "Archived" })).toHaveFocus();
+  });
+
+  it("keeps the tabs under the bar on a page without a body", () => {
+    phone();
+    render(<Tabbed body="none" />);
+    expect(screen.getByRole("tablist").closest("[data-page-bar]")).not.toBeNull();
+  });
+
+  it("draws the sidebar only beside a wide window's page, and in a small one only when asked", async () => {
+    phone();
+    render(<Shell />);
+    expect(screen.queryByRole("navigation", { name: "Console", hidden: true })).toBeNull();
+    await userEvent.click(within(document.querySelector<HTMLElement>("[data-page-bar]")!).getByRole("button", { name: "Open navigation" }));
+    expect(await screen.findByRole("navigation", { name: "Console" })).toBeInTheDocument();
+  });
+});
+
+describe("AppFrame's band", () => {
   it("lies over the card above its top edge in a wide window, starting clear of the window's own buttons", () => {
     setViewport(1280);
     const card = (left: number, top: number, width: number) => ({ offsetLeft: left, offsetTop: top, offsetWidth: width });

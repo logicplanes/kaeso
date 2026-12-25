@@ -25,10 +25,12 @@ const short = (n: number) => (n < 100_000 ? formatNumber(n) : formatTokens(n));
 const PeriodMenu = lazy(() => import("./period-menu").then((m) => ({ default: m.PeriodMenu })));
 
 export function PeriodSwitch({ home }: { home: Home }) {
+  // Held here, so a press before the menu's code is in, or as it arrives, opens it all the same.
+  const [open, setOpen] = useState(false);
   if (useBar())
     return (
-      <Suspense fallback={periodButton(home)}>
-        <PeriodMenu home={home} />
+      <Suspense fallback={periodButton(home, () => setOpen(true))}>
+        <PeriodMenu home={home} open={open} onOpenChange={setOpen} />
       </Suspense>
     );
   return (

@@ -8,5 +8,7 @@ export const PagePending = lazyPending(() => import("./page-pending").then((m) =
 export function RoutePending() {
   // The router also shows this outside every match, while something above them all still waits.
   const route = useMatch({ strict: false, shouldThrow: false })?.routeId;
-  return route?.startsWith("/_app/") ? <PagePending /> : <SessionPending />;
+  if (route?.startsWith("/_app/")) return <PagePending />;
+  // In a small window the shape of the page stands there already (index.html).
+  return document.documentElement.dataset["boot"] && window.matchMedia("(max-width: 1023px)").matches ? null : <SessionPending />;
 }

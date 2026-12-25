@@ -702,5 +702,8 @@
   "kaeso.filtersSet": "筛选，已设置 {count} 项",
   "kaeso.rowUsage.costPhone": "30 天费用",
   "kaeso.rowUsage.requestsPhone": "30 天请求数",
-  "kaeso.home.lastDays": "最近 {count} 天"
+  "kaeso.home.lastDays": "最近 {count} 天",
+  "kaeso.createKey.now": "立即创建",
+  "kaeso.createKey.nowHint": "立即创建：密钥在 {count, plural, other {# 天}}后过期，可调用模型 API。",
+  "kaeso.createKey.nowHintAsIs": "立即创建：按后续步骤的设置，可调用模型 API。"
 }

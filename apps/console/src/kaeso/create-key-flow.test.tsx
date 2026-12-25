@@ -6,6 +6,7 @@ import { hoverReason, notifications } from "~/test/fixtures/org";
 import { access, apiKey, catalogueModel, keyProvision, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { createdKey, model } from "~/test/fixtures/shell";
 import { apiError, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { cachedText } from "~/test/cache";
 
@@ -59,6 +60,20 @@ describe("CreateKeyDialog", () => {
     await user.click(within(screen.getByRole("dialog", { name: "Key created" })).getByRole("button", { name: "Finish" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Did you copy the key?" })).getByRole("button", { name: "Close without copying" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Key created" })).not.toBeInTheDocument());
+  });
+
+  it("on a phone, creates the key from the first step with the usual answers, and says what they are", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    on("POST", KEYS, createdKey());
+    const { user, dialog } = await openDialog();
+    expect(within(dialog).queryByRole("button", { name: "Create now" })).not.toBeInTheDocument();
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "checkout-web");
+    expect(within(dialog).getByText("Create now: it expires in 90 days and calls the model API.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Create now" }));
+    expect(await screen.findByRole("dialog", { name: "Key created" })).toBeInTheDocument();
+    expect(requests("POST", KEYS).map((r) => r.body)).toEqual([{ name: "checkout-web", access: "inference", expires_in_days: 90 }]);
   });
 
   it("lets a key call the project's tools too", async () => {

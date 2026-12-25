@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { Button, Link, icons } from "@logicplanes/kaeso-ui";
+import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { PlaygroundModel } from "~/api/queries/playground";
 import {
   DecisionResponse,
@@ -54,8 +55,12 @@ const imageOf = (turn: Turn): DecisionImage | undefined => {
 };
 
 // Someone who can open the request log gets a link instead of the id in the message.
-const errorOf = (r: ResponseState, linked: boolean) =>
-  r.error ? (r.requestId && !linked ? t("playground.errorWithRequest", "{error} Request {id}", { error: r.error, id: r.requestId }) : r.error) : undefined;
+// The gateway writes a time as machines read it.
+const TIME = /\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g;
+const errorOf = (r: ResponseState, linked: boolean) => {
+  const error = r.error?.replace(TIME, (at) => formatDate(at, { time: true }));
+  return error && r.requestId && !linked ? t("playground.errorWithRequest", "{error} Request {id}", { error, id: r.requestId }) : error;
+};
 
 // A turn that finished keeps its object while the newest one streams, so only the newest renders
 // again on each frame of a reply.

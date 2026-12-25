@@ -5,9 +5,9 @@ import { WINDOWS, type Window } from "./home-search";
 import { periodButton } from "./period-button";
 
 /** The overview's periods behind one quiet button, for the bar of a small window. */
-export function PeriodMenu({ home }: { home: Home }) {
+export function PeriodMenu({ home, open, onOpenChange }: { home: Home; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
-    <Menu>
+    <Menu open={open} onOpenChange={onOpenChange}>
       <Menu.Trigger>{periodButton(home)}</Menu.Trigger>
       <Menu.Content align="end" title={t("kaeso.home.window", "Days shown")}>
         <Menu.RadioGroup value={home.window} onValueChange={(v) => home.setWindow(v as Window)}>

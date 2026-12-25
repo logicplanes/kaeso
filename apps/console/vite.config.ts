@@ -332,6 +332,12 @@ export default defineConfig({
               test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](use-phone|keyboard)-[\w-]+|icons[\\/](menu|chevron-down))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled)|react[\\/](internals[\\/](serializeValue|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
               includeDependenciesRecursively: false,
             },
+            // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.
+            {
+              name: "shell",
+              test: /[\\/]src[\\/](shell[\\/](org-header|project-header|use-phone|lazy-ready|create-action|whats-new-request|view-as-host|recent|palette-store|params|project-pages|early-keys)|api[\\/](in-time|queries[\\/](providers|credentials|whats-new|limits))|kaeso[\\/](provider-marks|org-money|tokens|usage-panels)|format[\\/](period|zone|buckets))\.tsx?$/,
+              includeDependenciesRecursively: false,
+            },
             // What every sheet on a phone shares, without what it imports. Split, each lazy part names two small files in place of
             // one, and those lists load with every page.
             {

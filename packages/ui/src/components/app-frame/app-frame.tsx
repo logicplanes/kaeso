@@ -92,7 +92,8 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         )}
       >
         <SkipLink target={mainId} />
-        <div className="hidden h-full lg:flex">{sidebar}</div>
+        {/* In a small window the sheet draws it when asked, so a phone neither renders nor loads what it would hide. */}
+        {wide && <div className="hidden h-full lg:flex">{sidebar}</div>}
         <PhoneBar
           banner={fill === "screen"}
           wordmark={wordmark}

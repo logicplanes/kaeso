@@ -33,7 +33,7 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ["scripts/demo-page.mjs", "scripts/shots-page.mjs"],
+    files: ["scripts/demo-page.mjs", "scripts/shots-page.mjs", "src/boot.js"],
     languageOptions: { globals: globals.browser },
   },
   {

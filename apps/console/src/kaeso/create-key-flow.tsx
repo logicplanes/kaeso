@@ -14,6 +14,7 @@ import {
   SettingsGroup,
   Select,
   StepDialog,
+  Text,
   icons,
   type CodeTab,
   type StepDialogResult,
@@ -33,6 +34,7 @@ import { catalogueModelOption, keepChosen } from "./model-options";
 import { useModelPickerProviders } from "./providers";
 import { useEdited, useShownOnce } from "./unsaved";
 import { t } from "~/i18n";
+import { usePhone } from "~/shell/use-phone";
 import { ExpiryPicker, defaultExpiry, expiryRequest, type Expiry } from "./expiry-picker";
 import { useOrgCurrency } from "./org-money";
 import { useOrgPrices } from "./org-prices";
@@ -133,6 +135,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
   // A model the key can't call leaves its limits' scopes; the providers they name stay.
   const keptLimits = limits.map((l) => (l.models.every((m) => allowed.has(m)) ? l : { ...l, models: l.models.filter((m) => allowed.has(m)) }));
   const maxDays = projectView.data?.max_key_lifetime_days ?? orgView.data?.max_key_lifetime_days ?? null;
+  const phone = usePhone();
   const expiry: Expiry = picked ?? defaultExpiry(maxDays);
 
   const problems = keptLimits.map((l) => limitProblem(l, currency)).filter(Boolean);
@@ -241,8 +244,19 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                   maxLength={100}
                 />
                 {forStep}
+                {phone && !forMember && (
+                  <Text variant="small" tone="secondary">
+                    {Number(expiry)
+                      ? t("kaeso.createKey.nowHint", "Create now: it expires in {count, plural, one {# day} other {# days}} and calls the model API.", {
+                          count: Number(expiry),
+                        })
+                      : t("kaeso.createKey.nowHintAsIs", "Create now: it calls the model API, as the next steps are set.")}
+                  </Text>
+                )}
               </div>
             ),
+            // Who sees a member's secret is a question of its own, so that key goes through every step.
+            finishLabel: forMember ? undefined : t("kaeso.createKey.now", "Create now"),
           },
           {
             id: "expiry",

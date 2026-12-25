@@ -15,6 +15,16 @@ const a = project("proj_z", "2026-01-01T00:00:00Z");
 const b = project("proj_y", "2026-02-01T00:00:00Z");
 const c = project("proj_x", "2026-03-01T00:00:00Z");
 
+describe("useProjectColors", () => {
+  it("gives the colours out once for a list of projects, however many pictures ask", async () => {
+    on("GET", "orgs/:org/projects", page([listed({ id: "proj_1" }), listed({ id: "proj_2" })]));
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result } = renderHook(() => [useProjectColors(ORG), useProjectColors(ORG)] as const, { wrapper });
+    await waitFor(() => expect(result.current[0].size).toBe(2));
+    expect(result.current[0]).toBe(result.current[1]);
+  });
+});
+
 describe("projectColors", () => {
   it("gives projects the swatches in the order they were created, whatever order the list arrives in", () => {
     const colors = projectColors([c, a, b]);

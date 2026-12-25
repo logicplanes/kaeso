@@ -1,7 +1,8 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { apiKey, projectData, projectMember, projectPath } from "~/test/fixtures/project";
+import { requests } from "~/test/network";
 import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
@@ -40,5 +41,36 @@ describe("the back gesture on a phone", () => {
 
     act(() => router.history.back());
     await waitFor(() => expect(window.location.pathname).toBe(projectPath("limits")));
+  });
+
+  it("closes the menu too where the console was opened on this very page, instead of leaving the console with it", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    const { user, router } = await renderApp(projectPath("keys"));
+    await screen.findByRole("gridcell", { name: /checkout-web/ });
+    const asked = requests("GET").length;
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await screen.findByRole("menu");
+    const held = () => (window.history.state as { held?: boolean } | null)?.held;
+    await waitFor(() => expect(held()).toBe(true));
+    // The page behind the menu isn't loaded again for it.
+    expect(requests("GET")).toHaveLength(asked);
+
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(router.state.location.pathname).toBe(projectPath("keys"));
+
+    // The next one leaves: it passes by the page's first entry, which would show the same page once more.
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await screen.findByRole("menu");
+    await waitFor(() => expect(held()).toBe(true));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    const left = vi.spyOn(window.history, "back");
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate", { state: {} })));
+    expect(left).not.toHaveBeenCalled();
+    act(() => window.history.back());
+    await waitFor(() => expect(left).toHaveBeenCalledTimes(2));
   });
 });

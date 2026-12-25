@@ -20,9 +20,14 @@ async function app(): Promise<{ router: AppRouter; routers: () => readonly AppRo
   const shell = window.kaesoShell;
   if (shell?.tabs && typeof shell.post === "function") return (await import("./shell/tabs/start")).startWindowTabs(shell.tabs, shell.post);
   const router = createAppRouter();
-  // The shape index.html shows gives way to the first page that is drawn, whatever became of it.
-  const drawn = () => (document.documentElement.removeAttribute("data-boot"), document.getElementById("boot")?.remove());
-  router.subscribe("onRendered", drawn);
+  // The shape index.html shows gives way to the first page that has its name, before it is painted.
+  const drawn = new MutationObserver(() => {
+    if (!document.querySelector("#root h1")) return;
+    drawn.disconnect();
+    document.documentElement.removeAttribute("data-boot");
+    document.getElementById("boot")?.remove();
+  });
+  drawn.observe(document.body, { childList: true, subtree: true });
   return { router, routers: () => [router], view: <RouterProvider router={router} /> };
 }
 

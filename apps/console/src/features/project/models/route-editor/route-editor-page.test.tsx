@@ -4,6 +4,7 @@ import { ORG, PROJECT, USER, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, apiKey, catalogueModel, modelRoute, modelsApi, projectData, projectMember, projectPath } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const ALIASES = "orgs/:org/projects/:project/aliases";
@@ -751,6 +752,20 @@ describe("RouteEditorPage", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Fall back to a model" }));
     await user.click(screen.getByRole("tab", { name: "Test" }));
     expect(await screen.findByText("Fix the steps marked on the route first.")).toBeInTheDocument();
+  });
+
+  it("on a phone, moves the chosen step from its settings, without the menu on the canvas", async () => {
+    asPhone();
+    setUp({ one: planned() });
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+    await user.click((await screen.findAllByRole("treeitem", { name: stepName(/Claude Sonnet 4\.5/) }))[0] as HTMLElement);
+    const names = () => screen.getAllByRole("treeitem").map((e) => e.getAttribute("aria-label"));
+    const before = names();
+    expect(screen.queryByRole("button", { name: "Try earlier" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Try later" }));
+    expect(names()).not.toEqual(before);
+    await user.click(await screen.findByRole("button", { name: "Try earlier" }));
+    expect(names()).toEqual(before);
   });
 
   it("moves a fallback earlier or later and swaps a condition's branches from a step's actions", async () => {

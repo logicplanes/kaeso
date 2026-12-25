@@ -208,14 +208,14 @@ describe("ModelsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
-  it("on a phone, checks the models' availability from the menu beside the title", async () => {
+  it("on a phone, checks the models' availability from the bar, where the one thing to do has its own button", async () => {
     asPhone();
     setUp();
     on("POST", "orgs/:org/projects/:project/models/check", { checked: 0, unavailable: 0, failed: [] });
     const { user } = await renderApp(projectPath("models"));
     await screen.findByRole("gridcell", { name: /claude-haiku-4-5/ });
-    await user.click(screen.getByRole("button", { name: "More actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Check availability" }));
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check availability" }));
     await waitFor(() => expect(requests("POST", "orgs/:org/projects/:project/models/check")).toHaveLength(1));
   });
 

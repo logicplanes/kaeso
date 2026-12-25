@@ -18,9 +18,9 @@ export function Limit({ limit, href }: { limit: LimitView; href?: string | undef
       kind={money ? "spend" : limit.kind === "request_rate" || limit.kind === "tool_call_rate" ? "requests" : "tokens"}
       scope={
         phone && href ? (
-          <Link href={href} className="relative inline-flex min-w-0 items-center gap-4 text-body text-fg tap-target">
+          <Link href={href} variant="standalone" className="relative inline-flex min-w-0 items-center gap-4 tap-target">
             {label}
-            <Icon icon={icons.chevronRight} size="xs" className="text-fg-secondary" />
+            <Icon icon={icons.chevronRight} size="xs" />
           </Link>
         ) : (
           label
