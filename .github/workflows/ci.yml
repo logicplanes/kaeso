@@ -161,6 +161,7 @@ jobs:
               - .github/workflows/**
               - .github/actions/**
               - deploy/*.Dockerfile
+              - deploy/licenses/**
               - .oss-scanner/Dockerfile
               - scripts/**
               - apps/**
