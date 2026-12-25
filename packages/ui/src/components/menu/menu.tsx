@@ -22,7 +22,7 @@ import { useLinkComponent } from "../../utils/link-provider.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { Kbd } from "../kbd/kbd.js";
 import { icons } from "../../icons/vocabulary.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { openerName, PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
 import { usePhoneSheets } from "../../theme/theme-provider.js";
 import { anchorWidthStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
@@ -61,7 +61,7 @@ const TriggerContext = createContext<RefObject<HTMLElement | null> | null>(null)
 
 function Root({ open, defaultOpen, onOpenChange, modal = false, children }: MenuProps) {
   const trigger = useRef<HTMLElement | null>(null);
-  const phone = usePhone();
+  const phone = usePhoneSheet();
   const sheet = usePhoneSheets();
   return (
     <BaseMenu.Root

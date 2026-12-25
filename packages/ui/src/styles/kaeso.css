@@ -31,6 +31,34 @@
 @custom-variant invalid (&[aria-invalid="true"], &[data-invalid], &[data-force~="invalid"]);
 @custom-variant readonly (&[readonly], &[data-readonly], &[aria-readonly="true"]);
 @custom-variant coarse (@media (pointer: coarse));
+/* A phone, as hooks/use-phone.ts says it: a finger, and a screen narrower than 640px or, held sideways, lower than 480px. */
+@custom-variant phone {
+  @media (pointer: coarse) and (max-width: 639px), (pointer: coarse) and (max-height: 479px) {
+    @slot;
+  }
+}
+/* What stands beside the page: its sidebar (`beside`), or nothing, and then its header is the bar that opens the navigation
+   (`bar`). A frame whose sidebar has a rail says so itself (`data-frame-nav`); any other goes by its window's width. */
+@custom-variant bar {
+  &:where([data-frame-nav="phone"], [data-frame-nav="phone"] *) {
+    @slot;
+  }
+  @media (width < 64rem) {
+    &:where(:not([data-frame-nav], [data-frame-nav] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant beside {
+  &:where([data-frame-nav="sidebar"], [data-frame-nav="sidebar"] *) {
+    @slot;
+  }
+  @media (width >= 64rem) {
+    &:where(:not([data-frame-nav], [data-frame-nav] *)) {
+      @slot;
+    }
+  }
+}
 @custom-variant focus-within-visible (:root:not([data-k-pointer]) &:has(:focus-visible), &[data-force~="focus"]);
 @custom-variant dragging (&[data-dragging], &[data-force~="dragging"]);
 @custom-variant reduced (@media (prefers-reduced-motion: reduce));
@@ -662,8 +690,8 @@
 
 /* A page's header: one 52px line. Under 1024px it is the page's one bar, 48px: the title over the place it belongs to. */
 @utility page-head {
-  @apply min-h-48 flex-wrap gap-8 lg:h-52 lg:flex-nowrap lg:gap-12;
-  @media (width < 64rem) {
+  @apply min-h-48 flex-wrap gap-8 beside:h-52 beside:flex-nowrap beside:gap-12;
+  @variant bar {
     row-gap: 0;
     /* One line of 48px whatever it holds; only tabs that no body takes in stand in a second. */
     & > :not(:has(> .phone-tabs), .tabs-room) {
@@ -681,8 +709,8 @@
 }
 
 /* While the keyboard is open over the frame, the frame stands in what is left of the screen (utils/keyboard.ts). */
-@media (width < 64rem) {
-  :root[data-k-keyboard] [data-app-frame="screen"] {
+:root[data-k-keyboard] [data-app-frame="screen"] {
+  @variant bar {
     height: var(--k-view-height);
     translate: 0 var(--k-view-top);
     & > [data-sidebar-follows] {
@@ -700,7 +728,7 @@
     & > [data-phone-bar]:not(:has([data-frame-band])) {
       display: none;
     }
-    @media (width < 64rem) {
+    @variant bar {
       &:not(:has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] {
         padding-top: env(safe-area-inset-top, 0px);
       }
@@ -709,10 +737,10 @@
 }
 /* A frame's bar that stays has the button that opens the navigation, and so does the one on a page whose header doesn't
    start with it. */
-@media (width < 64rem) {
-  [data-app-frame]:is([data-keeps-bar], :has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] [data-sidebar-expand],
-  :root[data-shell="macos"] [data-sidebar-expand],
-  [data-sidebar-expand]:not([data-page-bar] *) {
+[data-app-frame]:is([data-keeps-bar], :has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] [data-sidebar-expand],
+:root[data-shell="macos"] [data-sidebar-expand],
+[data-sidebar-expand]:not([data-page-bar] *) {
+  @variant bar {
     display: none;
   }
 }
@@ -741,7 +769,7 @@
   }
 }
 @utility page-head-actions {
-  @apply max-lg:phone-ends-flush max-sm:phone-primary-round phone-controls-soft;
+  @apply bar:phone-ends-flush max-sm:phone-primary-round phone-controls-soft;
 }
 
 /* The phone bar's one line: its picture and its button's drawing stand on the gutter, where the page's text starts and
@@ -1210,7 +1238,7 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 @utility safe-area-panel {
-  @media (width < 64rem) {
+  @variant bar {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -1395,7 +1423,7 @@
    Beside an app sidebar's panel the two are one card, so the page is square where they meet. Important, so the card stays one in an app for Mac
    that rounds the page itself. */
 @utility frame-panel {
-  @media (width >= 64rem) {
+  @variant beside {
     [data-app-frame]:not(:has(.sidebar-motion:not([data-collapsed]))) > & {
       margin-left: 8px;
     }
@@ -2687,24 +2715,26 @@
   }
 }
 /* The page behind moves a little along with it. */
-@media (width < 64rem) {
-  [data-app-frame] > :is([data-phone-bar], [data-sidebar-follows]) {
-    transition: transform var(--k-duration-close-screen) var(--k-ease-drawer);
-  }
-  [data-app-frame][data-nav-open] > :is([data-phone-bar], [data-sidebar-follows]) {
-    transform: translateX(calc(56px * (1 - var(--k-nav-out, 0))));
-    transition-duration: var(--k-duration-screen);
-  }
-  [data-app-frame][data-nav-dragged] > :is([data-phone-bar], [data-sidebar-follows]) {
-    transition: none;
-  }
-  :root:not([data-k-pointer]) [data-app-frame] > :is([data-phone-bar], [data-sidebar-follows]) {
-    transition-duration: 0ms;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [data-app-frame] > :is([data-phone-bar], [data-sidebar-follows]) {
-      transform: none !important;
+[data-app-frame] {
+  @variant bar {
+    & > :is([data-phone-bar], [data-sidebar-follows]) {
+      transition: transform var(--k-duration-close-screen) var(--k-ease-drawer);
+    }
+    &[data-nav-open] > :is([data-phone-bar], [data-sidebar-follows]) {
+      transform: translateX(calc(56px * (1 - var(--k-nav-out, 0))));
+      transition-duration: var(--k-duration-screen);
+    }
+    &[data-nav-dragged] > :is([data-phone-bar], [data-sidebar-follows]) {
       transition: none;
+    }
+    :root:not([data-k-pointer]) & > :is([data-phone-bar], [data-sidebar-follows]) {
+      transition-duration: 0ms;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      & > :is([data-phone-bar], [data-sidebar-follows]) {
+        transform: none !important;
+        transition: none;
+      }
     }
   }
 }
@@ -2757,14 +2787,16 @@
   height: var(--k-panel-head-height);
   padding-inline: 8px var(--k-panel-head-end);
 }
-@media (width >= 64rem) {
-  /* Beside a rail the page keeps its place while the panel is hidden, and the button that brings the panel back stands with its
-     picture, not its box, on the edge of the page's content. */
-  [data-app-frame]:has([data-sidebar-rail]) > [data-sidebar-follows] {
-    margin-left: 0 !important;
-  }
-  [data-app-frame]:has([data-sidebar-rail]) [data-sidebar-expand] {
-    margin-left: -8px;
+/* Beside a rail the page keeps its place while the panel is hidden, and the button that brings the panel back stands with its
+   picture, not its box, on the edge of the page's content. */
+[data-app-frame]:has([data-sidebar-rail]) {
+  @variant beside {
+    & > [data-sidebar-follows] {
+      margin-left: 0 !important;
+    }
+    & [data-sidebar-expand] {
+      margin-left: -8px;
+    }
   }
 }
 /* Apps for Mac from before the rail draw the glass style's pane with room of its own at the sides and the foot, which would

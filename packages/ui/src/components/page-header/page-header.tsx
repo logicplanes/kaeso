@@ -37,7 +37,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
     >
       {start}
       {title && (
-        <div className="flex min-w-0 flex-auto flex-col lg:contents">
+        <div className="flex min-w-0 flex-auto flex-col beside:contents">
           <Heading className="flex min-w-0 items-center gap-8 text-title-sm font-semibold text-fg">
             {icon && <Icon icon={icon} size="sm" className="shrink-0 text-fg-secondary" />}
             <Text truncate variant="title-sm" tone="inherit">

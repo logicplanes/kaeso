@@ -30,7 +30,7 @@ export function ShortcutsHost() {
       if (tile) {
         e.preventDefault();
         // Held down it would go on hiding and showing; where the sidebar isn't docked, there is no panel to hide.
-        if (e.repeat || (tile.hasAttribute("aria-current") && !window.matchMedia("(min-width: 1024px)").matches)) return;
+        if (e.repeat || (tile.hasAttribute("aria-current") && isPhone())) return;
         const inRail = document.activeElement?.closest("[data-sidebar-rail]");
         tile.click();
         // The focus goes along, so its ring never marks the area people have left.

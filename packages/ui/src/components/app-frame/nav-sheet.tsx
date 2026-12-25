@@ -42,14 +42,6 @@ export const NavSheet = forwardRef<HTMLDivElement, NavSheetProps>(function NavSh
   const t = useUiText();
   useEffect(() => () => clearTimeout(leave.current), []);
   const sheet = useMemo(() => ({ close: () => onOpenChange(false), peek, open }), [onOpenChange, peek, open]);
-  useEffect(() => {
-    if (!open || peek || typeof window === "undefined") return;
-    const wide = window.matchMedia("(min-width: 1024px)");
-    const onChange = () => wide.matches && onOpenChange(false);
-    onChange();
-    wide.addEventListener("change", onChange);
-    return () => wide.removeEventListener("change", onChange);
-  }, [open, peek, onOpenChange]);
   const popup = useRef<HTMLDivElement | null>(null);
   const [contained, setContained] = useState(false);
   const [swiped, setSwiped] = useState<HTMLDivElement | null>(null);

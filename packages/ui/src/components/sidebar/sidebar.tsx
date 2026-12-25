@@ -75,7 +75,7 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
       data-sidebar-root=""
       className={cn(
         "relative flex h-full shrink-0 flex-col text-fg",
-        floating ? "bg-panel" : "bg-panel lg:bg-chrome",
+        floating ? "bg-panel" : "bg-panel beside:bg-chrome",
         rail ? KAESO_SIDEBAR_VARIANTS.mode.rail.classes : KAESO_SIDEBAR_VARIANTS.mode.expanded.classes,
         className,
       )}

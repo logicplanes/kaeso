@@ -13,7 +13,7 @@ import {
 } from "react";
 import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { cn } from "../../utils/cn.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { useCompact } from "../../hooks/use-phone.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button, buttonClasses } from "../button/button.js";
 import { useSidebar, BrandWordmark, PhoneBarLead } from "../sidebar/sidebar-state.js";
@@ -59,6 +59,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   ref,
 ) {
   const wide = useWide();
+  const { railed } = useSidebar();
   const card = useRef<HTMLElement | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const [navBuilt, setNavBuilt] = useState(false);
@@ -117,18 +118,20 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
       <div
         ref={ref}
         data-app-frame={fill}
+        // What stands beside the page or in its place; the styles go by it, and so do the desktop apps around the console.
+        {...(railed ? { "data-frame-nav": wide ? "sidebar" : "phone" } : {})}
         // What only the frame's bar can show keeps that bar on every page.
         {...(phoneLead || phoneActions ? { "data-keeps-bar": "" } : {})}
         {...(phoneScreen && navOpen ? { "data-nav-open": "" } : {})}
         className={cn(
-          "relative isolate flex w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row lg:bg-chrome",
+          "relative isolate flex w-full flex-col overflow-hidden bg-panel text-fg beside:flex-row beside:bg-chrome",
           KAESO_APP_FRAME_VARIANTS.fill[fill].classes,
           className,
         )}
       >
         <SkipLink target={mainId} />
         {/* In a small window the sheet draws it when asked, so a phone neither renders nor loads what it would hide. */}
-        {wide && <div className="hidden h-full lg:flex">{sidebar}</div>}
+        {wide && <div className="hidden h-full beside:flex">{sidebar}</div>}
         <PhoneBar
           banner={fill === "screen"}
           wordmark={wordmark}
@@ -147,7 +150,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           }}
           id={mainId}
           data-sidebar-follows=""
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-panel lg:my-8 lg:mr-8 lg:rounded-panel lg:shadow-panel"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-panel beside:my-8 beside:mr-8 beside:rounded-panel beside:shadow-panel"
         >
           {children}
         </Main>
@@ -244,7 +247,7 @@ function PhoneBar({
     </>
   );
   return (
-    <Bar data-phone-bar="" className="shrink-0 bg-panel safe-area-bar lg:hidden">
+    <Bar data-phone-bar="" className="shrink-0 bg-panel safe-area-bar beside:hidden">
       {band ? (
         // A desktop app's tabs take the bar's room; the organization's switcher stays in the navigation sheet.
         <div className={cn("mt-8 flex h-52 items-center px-gutter", wordmark ? "justify-between" : "justify-end")}>
@@ -316,6 +319,10 @@ function FrameSheet({
     setIdle(false);
     dismiss();
   })?.NavSheet;
+  // A window that becomes wide has the sidebar itself.
+  useEffect(() => {
+    if (wide && navOpen) setNavOpen(false);
+  }, [wide, navOpen, setNavOpen]);
   const pending = (navOpen || peeking) && !NavSheet;
   // Known until it has closed, since only then the focus goes back: to the button that opened it, and nowhere after a peek.
   const [asked, setAsked] = useState(false);
@@ -421,7 +428,7 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
         }
       }}
       // In the bar its picture, not its box, stands on the gutter.
-      className={cn("max-lg:-ml-8 lg:hidden", collapsed && "lg:inline-flex", className)}
+      className={cn("bar:-ml-8 beside:hidden", collapsed && "beside:inline-flex", className)}
     />
   );
 });
@@ -514,13 +521,13 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
   { title, place, description, actions, className, children, ...props },
   ref,
 ) {
-  const phone = usePhone();
+  const phone = useCompact();
   const wide = useWide();
-  const about = description && <p className="basis-full text-body text-fg-secondary lg:text-body-lg lg:font-regular">{description}</p>;
+  const about = description && <p className="basis-full text-body text-fg-secondary beside:text-body-lg beside:font-regular">{description}</p>;
   const page = (
     <Body ref={ref} className="relative">
       {wide && <MenuButton className="absolute top-10 left-gutter z-10" />}
-      <div className={cn("settings-column w-full px-gutter pt-8 pb-96 lg:pt-56", className)} {...props}>
+      <div className={cn("settings-column w-full px-gutter pt-8 pb-96 beside:pt-56", className)} {...props}>
         {wide ? (
           <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
             <h1 className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">{title}</h1>

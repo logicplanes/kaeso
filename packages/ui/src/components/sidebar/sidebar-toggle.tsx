@@ -8,21 +8,22 @@ import { SidebarSheetContext } from "./sidebar-context.js";
 import { useSidebar } from "./sidebar-state.js";
 
 export const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function SidebarCollapseToggle({ className }, ref) {
-  const { collapsed, setCollapsed, shortcut, railed, peeking } = useSidebar();
+  const { collapsed, setCollapsed, shortcut, railed, peeking, overlaid } = useSidebar();
   const sheet = useContext(SidebarSheetContext);
   const t = useUiText();
   const label =
     sheet && !sheet.peek
       ? t("sidebar.closeNavigation", "Close navigation")
-      : sheet || (railed && collapsed)
+      : sheet || (railed && collapsed && !overlaid)
         ? t("sidebar.keepOpen", "Keep sidebar open")
-        : collapsed
+        : collapsed && !overlaid
           ? t("sidebar.expand", "Expand sidebar")
           : t("sidebar.collapse", "Collapse sidebar");
   const onClick = (e: MouseEvent<HTMLButtonElement>) => {
     if (sheet?.peek) setCollapsed(false, { animate: false });
     else if (sheet) sheet.close();
     // A panel that already lies over the page has nowhere to slide in from.
+    else if (overlaid) setCollapsed(true);
     else setCollapsed(!collapsed, { animate: e.detail > 0 && !(collapsed && peeking) });
   };
   return (
@@ -32,7 +33,7 @@ export const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string
         type="button"
         data-sidebar-collapse=""
         aria-label={label}
-        {...(sheet ? {} : { "aria-expanded": !collapsed })}
+        {...(sheet ? {} : { "aria-expanded": !collapsed || (overlaid && peeking) })}
         onClick={onClick}
         className={cn(
           "relative inline-flex size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",

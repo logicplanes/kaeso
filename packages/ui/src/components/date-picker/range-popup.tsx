@@ -1,7 +1,7 @@
 import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import type { DateRange } from "react-day-picker";
 import { Calendar, type CalendarProps } from "../calendar/calendar.js";
-import { usePhone } from "../../hooks/use-phone.js";
+import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { Popover } from "../popover/popover.js";
 import { Button } from "../button/button.js";
@@ -48,7 +48,7 @@ const sameDay = (a: Date | undefined, b: Date | undefined) => a?.toDateString() 
 
 export function RangePopup({ range, preset, presets, onPick, onClose, weekStartsOn, disabledDays }: RangePopupProps) {
   const wide = useWide();
-  const phone = usePhone();
+  const phone = usePhoneSheet();
   const t = useUiText();
   const months = wide ? 2 : 1;
   const [draft, setDraft] = useState<DateRange | undefined>(range ?? undefined);

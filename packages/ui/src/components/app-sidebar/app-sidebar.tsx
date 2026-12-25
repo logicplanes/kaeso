@@ -119,7 +119,7 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
         ref={navRef}
         aria-label={ariaLabel ?? t("sidebar.main", "Main")}
         data-sidebar-root=""
-        className={cn("relative flex h-full text-fg", floating ? "bg-chrome" : "w-full lg:bg-chrome", className)}
+        className={cn("relative flex h-full text-fg", floating ? "bg-chrome" : "w-full beside:bg-chrome", className)}
         style={{ ["--k-sidebar-width" as string]: `${width}px`, ...style } as CSSProperties}
         onKeyDownCapture={mod?.onSidebarKey}
         {...props}
@@ -216,7 +216,7 @@ const RailItem = forwardRef<HTMLElement, AppSidebarRailItemProps>(function AppSi
   { icon, label, href, external, onClick, area, mark, shortcut, className, "data-force": force },
   ref,
 ) {
-  const { collapsed, setCollapsed, peek, peeking } = useSidebar();
+  const { collapsed, setCollapsed, peek, peeking, overlaid, held } = useSidebar();
   const t = useUiText();
   const [rests, setRests] = useState(false);
   const floating = useContext(SidebarFloatingContext);
@@ -234,13 +234,18 @@ const RailItem = forwardRef<HTMLElement, AppSidebarRailItemProps>(function AppSi
       if (!sheet || sheet.peek) return;
       e.preventDefault();
       peek(area);
+    } else if (collapsed && area !== at.shown && (e.nativeEvent as PointerEvent).pointerType === "touch") {
+      // A finger can't rest on the area to see its pages: the first press shows them, and the next one goes there.
+      e.preventDefault();
+      peek(area, overlaid);
+    } else if (active && overlaid) {
+      e.preventDefault();
+      setCollapsed(held);
     } else if (active) {
       e.preventDefault();
       // A panel that already lies over the page has nowhere to slide in from.
       setCollapsed(!collapsed, { animate: e.detail > 0 && !(collapsed && peeking) });
     }
-    // A finger can't rest on the area to see its pages.
-    else if (collapsed && (e.nativeEvent as PointerEvent).pointerType === "touch") peek();
   };
   const common = {
     className: cn(TILE, "press-tile", KAESO_APP_SIDEBAR_VARIANTS.area[chosen ? "active" : area && area === at.shown ? "shown" : "default"].classes, className),
