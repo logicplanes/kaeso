@@ -2,8 +2,10 @@ import { Badge, Empty, List, Section } from "@logicplanes/kaeso-ui";
 import type { RoleView } from "~/api/generated/types";
 import { t } from "~/i18n";
 import { roleSize, rolesOfScope, useRoles } from "~/kaeso/roles";
-import { RoleDialog, draftFrom, type RoleDraft } from "./role-dialog";
-import { RoleSheet } from "./role-sheet";
+import { INSIDE_REACH, Reach } from "~/shell/on-press";
+import { RoleDialog } from "./member-parts";
+import { draftFrom, type RoleDraft } from "./role-draft";
+import { RoleBody, RoleSheet } from "./role-sheet";
 import { PageSection } from "~/shell/settings-page";
 
 const held = (count: number) => (count ? t("org.roles.heldBy", "Held by {count}", { count }) : t("org.roles.nobodyYet", "Nobody yet"));
@@ -44,14 +46,17 @@ export function RolesPanel({
         title={t("org.roles.orgRoles", "Organization roles")}
         description={t("org.roles.orgRolesHint", "One per member: their rights in the organization, and in every project.")}
       >
-        <List
-          density="comfortable"
-          aria-label={t("org.roles.orgRoles", "Organization roles")}
-          items={rows(rolesOfScope(roles ?? [], "org"))}
-          loading={!roles}
-          wrapSubtitle
-          onOpen={(item) => open(item.id)}
-        />
+        <Reach opens={[RoleBody]}>
+          <List
+            className={INSIDE_REACH}
+            density="comfortable"
+            aria-label={t("org.roles.orgRoles", "Organization roles")}
+            items={rows(rolesOfScope(roles ?? [], "org"))}
+            loading={!roles}
+            wrapSubtitle
+            onOpen={(item) => open(item.id)}
+          />
+        </Reach>
       </PageSection>
       {/* It comes with the roles, so the first list growing to its length moves nothing. */}
       {roles && (
@@ -60,14 +65,17 @@ export function RolesPanel({
           title={t("org.roles.projectRoles", "Project roles")}
           description={t("org.roles.projectRolesHint", "One per member or service account in each project they're in.")}
         >
-          <List
-            density="comfortable"
-            aria-label={t("org.roles.projectRoles", "Project roles")}
-            items={rows(rolesOfScope(roles, "project"))}
-            wrapSubtitle
-            onOpen={(item) => open(item.id)}
-            empty={<Empty title={t("org.roles.noProjectRoles", "No project roles")} />}
-          />
+          <Reach opens={[RoleBody]}>
+            <List
+              className={INSIDE_REACH}
+              density="comfortable"
+              aria-label={t("org.roles.projectRoles", "Project roles")}
+              items={rows(rolesOfScope(roles, "project"))}
+              wrapSubtitle
+              onOpen={(item) => open(item.id)}
+              empty={<Empty title={t("org.roles.noProjectRoles", "No project roles")} />}
+            />
+          </Reach>
         </Section>
       )}
       <RoleSheet

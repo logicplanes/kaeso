@@ -7,9 +7,10 @@ import { groupsQuery } from "~/api/queries/groups";
 import { useOrgRights } from "~/auth/session";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
-import { CreateGroupDialog } from "./group-dialog";
-import { GroupSheet } from "./group-sheet";
+import { INSIDE_REACH, Reach } from "~/shell/on-press";
+import { GroupBody, GroupSheet } from "./group-sheet";
 import { LoadFailed } from "./load-failed";
+import { CreateGroupDialog } from "./member-parts";
 import { PageFilters } from "~/shell/settings-page";
 
 export function groupSourceLabel(source: string): string {
@@ -84,32 +85,35 @@ export function GroupsPanel({
           />
         </div>
       </PageFilters>
-      <List
-        density="comfortable"
-        aria-label={t("org.groups.title", "Groups")}
-        items={items}
-        wrapSubtitle
-        loading={groups.isPending}
-        ghost={!groups.isError && { meta: 2 }}
-        onOpen={(item) => onGroup(item.id)}
-        empty={
-          groups.isError ? (
-            <LoadFailed query={groups} title={t("org.groups.loadFailed", "The groups couldn't load")} size="md" />
-          ) : words ? (
-            <Empty
-              title={t("org.groups.noneMatch", "No groups match “{query}”", { query: query.trim() })}
-              description={t("org.groups.searchAnother", "Search by another name or identity provider id.")}
-              actions={<Button onClick={() => setQuery("")}>{t("org.groups.clearSearch", "Clear search")}</Button>}
-            />
-          ) : (
-            <Empty
-              icon={icons.members}
-              title={t("org.groups.none", "No groups yet")}
-              description={t("org.groups.noneHint", "Groups arrive through SCIM or a sign-in's group claim, or you make one here.")}
-            />
-          )
-        }
-      />
+      <Reach opens={[GroupBody]}>
+        <List
+          className={INSIDE_REACH}
+          density="comfortable"
+          aria-label={t("org.groups.title", "Groups")}
+          items={items}
+          wrapSubtitle
+          loading={groups.isPending}
+          ghost={!groups.isError && { meta: 2 }}
+          onOpen={(item) => onGroup(item.id)}
+          empty={
+            groups.isError ? (
+              <LoadFailed query={groups} title={t("org.groups.loadFailed", "The groups couldn't load")} size="md" />
+            ) : words ? (
+              <Empty
+                title={t("org.groups.noneMatch", "No groups match “{query}”", { query: query.trim() })}
+                description={t("org.groups.searchAnother", "Search by another name or identity provider id.")}
+                actions={<Button onClick={() => setQuery("")}>{t("org.groups.clearSearch", "Clear search")}</Button>}
+              />
+            ) : (
+              <Empty
+                icon={icons.members}
+                title={t("org.groups.none", "No groups yet")}
+                description={t("org.groups.noneHint", "Groups arrive through SCIM or a sign-in's group claim, or you make one here.")}
+              />
+            )
+          }
+        />
+      </Reach>
       <GroupSheet org={org} groupId={group} onClose={() => onGroup(undefined)} />
       {creating && (
         <CreateGroupDialog

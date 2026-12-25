@@ -12,8 +12,9 @@ import { useOrgRights } from "~/auth/session";
 import { inviteStateLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
-import { InviteDialog, type InviteDraft } from "./invite-dialog";
+import type { InviteDraft } from "./invite-dialog";
 import { LoadFailed } from "./load-failed";
+import { InviteDialog } from "./member-parts";
 import { PageFilters } from "~/shell/settings-page";
 
 const HOUR = 3_600_000;

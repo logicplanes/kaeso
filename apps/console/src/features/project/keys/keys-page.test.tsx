@@ -360,6 +360,21 @@ describe("KeysPage", () => {
     expect(screen.getByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
   });
 
+  it("holds an owner's place in a wide window until their name is in", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn();
+    projectData({ keys: [apiKey({ principal: { kind: "user", id: "usr_grace" } })] });
+    let arrive = (_: unknown) => {};
+    on("GET", "orgs/:org/projects/:project/members", () => new Promise((resolve) => (arrive = resolve)));
+    await renderApp(projectPath("keys"));
+    const row = await screen.findByRole("row", { name: /checkout-web/ });
+    expect(within(row).getByRole("status")).toBeInTheDocument();
+    arrive(listed([projectMember()]));
+    await waitFor(() => expect(within(row).queryByRole("status")).not.toBeInTheDocument());
+    expect(row).toHaveTextContent("Grace Hopper");
+  });
+
   it("shows the one command that connects coding tools to this project, from the header and the empty page", async () => {
     // The test window is 1024px wide; the header shows every button from 1280px.
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));

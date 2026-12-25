@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ModelBody } from "~/features/project/models/model-sheet";
 import type { Capability } from "@logicplanes/kaeso-ui";
 import { inTime } from "~/api/in-time";
 import { aliasesQuery, catalogueQuery, retiringQuery } from "~/api/queries/models";
@@ -28,7 +29,8 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/models")
   // The tabs count the catalogue, the aliases and the retiring models, and the retiring warning sits above the list: all three
   // are in before the first frame, or the tabs widen and the list slides down when they arrive. The retiring ones get only a
   // moment more than the others: their callers are counted from the project's requests, which takes seconds where there are millions.
-  loader: async ({ context: { queryClient }, params: { org, project } }) => {
+  loader: async ({ context: { queryClient }, params: { org, project }, location }) => {
+    if (modelsSearch(location.search).model) ModelBody.preload();
     const retiring = inTime(queryClient, retiringQuery(org, project));
     await Promise.all([queryClient.prefetchQuery(catalogueQuery(org, project)), queryClient.prefetchQuery(aliasesQuery(org, project))]);
     await Promise.race([retiring, new Promise((resolve) => setTimeout(resolve, RETIRING_WAIT_MS))]);

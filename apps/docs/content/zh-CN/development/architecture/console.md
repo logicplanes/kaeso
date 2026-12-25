@@ -47,7 +47,7 @@ order: 2
 
 ## 打包
 
-路由器会拆分路由（`autoCodeSplitting`），所以页面自己的代码随页面一起加载。构建会把来自 `@logicplanes/kaeso-ui` 的导入改写为库中各组件的入口，并把每个 `icons.name` 改写为该图标自己的导入（`vite.config.ts` 中的 `uiEntryImports`）。这样页面只携带它实际绘制的组件和图标。
+路由器会拆分路由（`autoCodeSplitting`），所以页面自己的代码随页面一起加载。构建会把来自 `@logicplanes/kaeso-ui` 的导入改写为库中各组件的入口，并把每个 `icons.name` 改写为该图标自己的导入（`vite.config.ts` 中的 `uiEntryImports`）。这样页面只携带它实际绘制的组件和图标。页面打开时处于关闭状态的部分（对话框、侧边面板的内容或未显示的标签页）不由页面导入：`src/shell/on-press.tsx` 中的 `onPress` 和 `onTab` 在首次打开时加载它们。包在按钮或列表外的 `Reach` 会提前获取：页面没有其他内容需要加载时在后台进行，或在指针、手指或焦点到达时立即开始。
 
 首次绘制不需要的部分在使用时才加载：
 

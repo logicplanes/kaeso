@@ -12,14 +12,15 @@ import { userStateLabel } from "~/format/labels";
 import { grantLabel } from "~/kaeso/grant";
 import { rolesOfScope, useRoles } from "~/kaeso/roles";
 import { GroupsPanel } from "./groups-panel";
-import { InviteDialog } from "./invite-dialog";
 import { InvitesPanel } from "./invites-panel";
-import { emptyDraft, type RoleDraft } from "./role-dialog";
+import { CreateGroupDialog, InviteDialog, RoleDialog } from "./member-parts";
+import { emptyDraft, type RoleDraft } from "./role-draft";
 import { RolesPanel } from "./roles-page";
-import { OrgMemberSheet } from "./member-sheet";
+import { MemberBody, OrgMemberSheet } from "./member-sheet";
 import { usePhone } from "~/shell/use-phone";
 import { phoneLines } from "~/kaeso/two-lines";
 import { usePageCreateAction } from "~/shell/create-action";
+import { INSIDE_REACH, Reach, useReach } from "~/shell/on-press";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { PageFilters } from "~/shell/settings-page";
@@ -46,6 +47,10 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
       ? t("org.groups.create", "Create group")
       : t("org.members.invite", "Invite members");
   usePageCreateAction(can ? { label: createLabel, run } : null);
+  const creates = roles ? RoleDialog : groups ? CreateGroupDialog : InviteDialog;
+  // Not a `Reach` around the button: a narrow row of filters draws the button itself anew, as its icon alone.
+  const reach = useReach(can ? [creates] : []);
+  const opening = [InviteDialog.useWaiting(), CreateGroupDialog.useWaiting(), RoleDialog.useWaiting()].some(Boolean);
 
   const setSearch = (patch: SearchPatch<OrgMembersSearch>) => {
     void navigate({ to: "/settings/orgs/$org/members", params: { org }, search: patchSearch(search, patch, ["invite", "create"]), replace: true });
@@ -59,7 +64,7 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
       right="members.view"
       actions={
         can ? (
-          <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={run}>
+          <Button size="sm" variant="primary" leadingIcon={icons.add} loading={opening} onClick={run} {...reach}>
             {createLabel}
           </Button>
         ) : null
@@ -204,33 +209,36 @@ function MembersPanel({
           />
         </div>
       </PageFilters>
-      <List
-        density="comfortable"
-        aria-label={common.members()}
-        items={items}
-        loading={members.isPending}
-        ghost={!members.isError && { leading: true, meta: 1 }}
-        onOpen={(item) => onOpen(item.id)}
-        empty={
-          members.isError ? (
-            <LoadFailed query={members} title={t("org.members.loadFailed", "The members couldn't load")} size="md" />
-          ) : words ? (
-            <Empty
-              title={t("org.members.noneMatch", "No members match “{query}”", { query: query.trim() })}
-              description={t("org.members.searchAnother", "Search by another name or email address.")}
-              actions={<Button onClick={() => setQuery("")}>{t("org.members.clearSearch", "Clear search")}</Button>}
-            />
-          ) : role ? (
-            <Empty
-              title={t("org.members.noneWithRole", "No members with the {role} role", { role: roles.find((r) => r.id === role)?.name ?? role })}
-              description={t("org.members.noneWithRoleHint", "Choose another role, or every role, to see the others.")}
-              actions={<Button onClick={() => onRole(undefined)}>{t("org.members.clearFilters", "Clear filters")}</Button>}
-            />
-          ) : (
-            <Empty title={t("org.members.none", "No members")} />
-          )
-        }
-      />
+      <Reach opens={[MemberBody]}>
+        <List
+          className={INSIDE_REACH}
+          density="comfortable"
+          aria-label={common.members()}
+          items={items}
+          loading={members.isPending}
+          ghost={!members.isError && { leading: true, meta: 1 }}
+          onOpen={(item) => onOpen(item.id)}
+          empty={
+            members.isError ? (
+              <LoadFailed query={members} title={t("org.members.loadFailed", "The members couldn't load")} size="md" />
+            ) : words ? (
+              <Empty
+                title={t("org.members.noneMatch", "No members match “{query}”", { query: query.trim() })}
+                description={t("org.members.searchAnother", "Search by another name or email address.")}
+                actions={<Button onClick={() => setQuery("")}>{t("org.members.clearSearch", "Clear search")}</Button>}
+              />
+            ) : role ? (
+              <Empty
+                title={t("org.members.noneWithRole", "No members with the {role} role", { role: roles.find((r) => r.id === role)?.name ?? role })}
+                description={t("org.members.noneWithRoleHint", "Choose another role, or every role, to see the others.")}
+                actions={<Button onClick={() => onRole(undefined)}>{t("org.members.clearFilters", "Clear filters")}</Button>}
+              />
+            ) : (
+              <Empty title={t("org.members.none", "No members")} />
+            )
+          }
+        />
+      </Reach>
     </>
   );
 }

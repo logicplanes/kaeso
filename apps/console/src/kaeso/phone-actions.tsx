@@ -1,5 +1,6 @@
 import { Button, Menu, icons, type IconData } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
+import type { useReach } from "~/shell/on-press";
 
 export interface PhoneAction {
   label: string;
@@ -11,8 +12,12 @@ export interface PhoneAction {
   onClick: (() => void) | undefined;
 }
 
-/** What a page can do besides its one visible action: in the bar of a small window it waits behind one button, and a single one stands there itself. */
-export function PhoneActions({ items }: { items: readonly PhoneAction[] }) {
+/**
+ * What a page can do besides its one visible action: in the bar of a small window it waits behind one button, and a single one
+ * stands there itself. `reach` comes from `useReach`, for what the actions open; a `Reach` around them would take the room a
+ * last button gives back.
+ */
+export function PhoneActions({ items, reach }: { items: readonly PhoneAction[]; reach?: ReturnType<typeof useReach> }) {
   const [only] = items;
   if (!only) return null;
   if (items.length === 1)
@@ -22,6 +27,7 @@ export function PhoneActions({ items }: { items: readonly PhoneAction[] }) {
         variant="ghost"
         icon={only.icon}
         aria-label={only.label}
+        {...reach}
         disabled={only.disabled ?? false}
         {...(only.disabled && only.reason ? { disabledReason: only.reason } : {})}
         {...(only.onClick ? { onClick: only.onClick } : {})}
@@ -30,7 +36,7 @@ export function PhoneActions({ items }: { items: readonly PhoneAction[] }) {
   return (
     <Menu>
       <Menu.Trigger>
-        <Button size="sm" variant="ghost" icon={icons.more} aria-label={t("kaeso.moreActions", "More actions")} />
+        <Button size="sm" variant="ghost" icon={icons.more} aria-label={t("kaeso.moreActions", "More actions")} {...reach} />
       </Menu.Trigger>
       <Menu.Content align="end">
         {items.map(({ label, icon, disabled = false, reason, onClick }) => (

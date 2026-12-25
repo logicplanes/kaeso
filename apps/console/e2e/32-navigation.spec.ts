@@ -111,6 +111,9 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
   const org = orgOf(page);
   const project = await projectWithRequests(page, org);
   await secondOrg(page);
+  // A page whose code is still on its way when the next load cuts it off is loaded anew by the router, across that load.
+  await expect(heading(page, "Overview")).toBeVisible();
+  await settled(page);
   await page.goto(`/orgs/${org}`);
   await expect(heading(page, "Overview")).toBeVisible();
   await settled(page);

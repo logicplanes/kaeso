@@ -40,7 +40,7 @@ import { startedColumn, startedText } from "./columns";
 import { ReportedBy } from "../sources/reported-by";
 import { useSourceNames } from "../sources/names";
 import { PhoneActions } from "~/kaeso/phone-actions";
-import { ToolCallsExportDialog } from "./export-dialog";
+import { onPress } from "~/shell/on-press";
 import { NotLogged } from "./not-logged";
 import { useLiveToolCalls } from "./live";
 import {
@@ -90,6 +90,11 @@ export function KindSwitch({ value, onChange }: { value: "models" | "tools"; onC
     </div>
   );
 }
+
+const ToolCallsExportDialog = onPress(
+  () => import("./export-dialog"),
+  (m) => m.ToolCallsExportDialog,
+);
 
 type ToolFilterId = "key" | "member" | "source" | "server" | "tool" | "status" | "error";
 const TOOL_FILTER_IDS: ToolFilterId[] = ["key", "member", "source", "server", "tool", "status", "error"];
@@ -276,7 +281,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
           }}
           canContent={rights.has("logs.content.view")}
           open={exporting}
-          onOpenChange={setExporting}
+          onClose={() => setExporting(false)}
         />
       )}
       <AppFrame.Body

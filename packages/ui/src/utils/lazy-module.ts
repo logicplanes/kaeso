@@ -31,6 +31,9 @@ const WEBKIT_FAILED_FETCH = /^Importing a module script failed\.$/;
 const FAILED_FETCH = [CHROMIUM_FAILED_FETCH, FIREFOX_FAILED_FETCH, WEBKIT_FAILED_FETCH];
 const IMPORTED = /\bimport\(\s*(["'`])([^"'`$]+)\1\s*\)/;
 
+// A bundler that puts a module into a file with others has its loader pick it out: `import("./x.js").then((e) => e.t)`.
+const PICKED = /=>\s*[\w$]+\.([\w$]+)\)/g;
+
 const downloadFailed = (error: unknown) => error instanceof Error && FAILED_FETCH.some((failed) => failed.test(error.message));
 
 function failedAddress(error: unknown, load: () => unknown, base: (() => string) | undefined): string | undefined {
@@ -52,7 +55,12 @@ export function lazyModule<T>(load: () => Promise<T>, { base, reimport = (url) =
   let failures = 0;
   let address: string | undefined;
   const attempt = () =>
-    address ? reimport(fresh(address, failures)).catch((error: unknown) => (downloadFailed(error) ? Promise.reject(error) : load())) : load();
+    address
+      ? reimport(fresh(address, failures)).then(
+          (file) => [...String(load).matchAll(PICKED)].reduce((from, [, name]) => (from as Record<string, unknown>)[name!], file as unknown) as T,
+          (error: unknown) => (downloadFailed(error) ? Promise.reject(error) : load()),
+        )
+      : load();
   return {
     current: () => mod,
     load: () =>

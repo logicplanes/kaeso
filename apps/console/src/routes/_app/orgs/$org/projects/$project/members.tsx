@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { projectMembersQuery } from "~/api/queries/members";
+import { MemberBody } from "~/features/project/members/member-sheet";
 import { MembersPage, type MembersSearch } from "~/features/project/members/members-page";
 
 const membersSearch = (s: Record<string, unknown>): MembersSearch => ({
@@ -10,7 +11,10 @@ const membersSearch = (s: Record<string, unknown>): MembersSearch => ({
 
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/members")({
   validateSearch: membersSearch,
-  loader: ({ context, params }) => context.queryClient.prefetchQuery(projectMembersQuery(params.org, params.project)),
+  loader: ({ context, params, location }) => {
+    if (membersSearch(location.search).member) MemberBody.preload();
+    return context.queryClient.prefetchQuery(projectMembersQuery(params.org, params.project));
+  },
   component: Members,
 });
 
