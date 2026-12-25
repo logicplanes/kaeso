@@ -53,21 +53,23 @@ export function RolesPanel({
           onOpen={(item) => open(item.id)}
         />
       </PageSection>
-      <Section
-        spacing="settings"
-        title={t("org.roles.projectRoles", "Project roles")}
-        description={t("org.roles.projectRolesHint", "One per member or service account in each project they're in.")}
-      >
-        <List
-          density="comfortable"
-          aria-label={t("org.roles.projectRoles", "Project roles")}
-          items={rows(rolesOfScope(roles ?? [], "project"))}
-          loading={!roles}
-          wrapSubtitle
-          onOpen={(item) => open(item.id)}
-          empty={<Empty title={t("org.roles.noProjectRoles", "No project roles")} />}
-        />
-      </Section>
+      {/* It comes with the roles, so the first list growing to its length moves nothing. */}
+      {roles && (
+        <Section
+          spacing="settings"
+          title={t("org.roles.projectRoles", "Project roles")}
+          description={t("org.roles.projectRolesHint", "One per member or service account in each project they're in.")}
+        >
+          <List
+            density="comfortable"
+            aria-label={t("org.roles.projectRoles", "Project roles")}
+            items={rows(rolesOfScope(roles, "project"))}
+            wrapSubtitle
+            onOpen={(item) => open(item.id)}
+            empty={<Empty title={t("org.roles.noProjectRoles", "No project roles")} />}
+          />
+        </Section>
+      )}
       <RoleSheet
         org={org}
         roleKey={role}
