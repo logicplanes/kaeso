@@ -210,6 +210,7 @@ function Usage({ v }: { v: SharedView }) {
                 return {
                   id,
                   label: METRICS[id].label(),
+                  trendColor: METRICS[id].color,
                   value: METRICS[id].format(metricTotal(id, rows), money),
                 };
               })}

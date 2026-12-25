@@ -948,6 +948,11 @@
     transition-duration: 0ms;
   }
 }
+/* The line under the chosen figure goes to the next one and takes its colour on the way. */
+@utility figure-line {
+  transition: var(--k-duration-indicator) var(--k-ease-move);
+  transition-property: transform, width, background-color;
+}
 @utility indicator-motion {
   transition-property: transform, width, height, translate, left, top;
   transition-duration: var(--k-duration-indicator);

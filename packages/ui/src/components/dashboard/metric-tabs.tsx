@@ -84,70 +84,102 @@ export const MetricTabs = forwardRef<
     }) as const;
   const root = useRef<HTMLDivElement | null>(null);
   const ind = useIndicator(root, '[aria-selected="true"]', `${value}|${items.length}`);
-  const odd = items.length % 2 === 1;
   const row = useRef<HTMLDivElement | null>(null);
   useAllOrNone(row, items);
   if (withFigures)
     return (
-      <div ref={ref} className={cn("@container min-w-0", className)}>
-        <div
-          ref={row}
-          role="tablist"
-          aria-label={ariaLabel}
-          aria-orientation="horizontal"
-          // Two by two until the row has room for each figure with its change.
-          className="grid data-bare:[&_[data-change]]:invisible min-w-0 grid-cols-2 gap-4 @figures:auto-cols-fr @figures:grid-flow-col @figures:grid-cols-none"
-        >
-          {items.map((item, i) => {
-            const selected = item.id === value;
-            // The change stands here too: it gives way where its figure leaves it no room.
-            const about =
-              loading || !item.about
-                ? undefined
-                : item.change
-                  ? t("metricTabs.change", "{change}: {about}", { change: changeLabel(item.change, t, locale), about: item.about })
-                  : item.about;
-            return (
-              <Tooltip key={item.id} content={about} shape="multiline" side="bottom" disabled={!about}>
-                <button
-                  {...tab(item, i)}
-                  className={cn(
-                    "flex min-w-0 cursor-pointer flex-col items-start rounded-cell-lg px-12 py-8 text-left transition-control focus-ring-inset",
-                    // The last of an odd number has a phone's row to itself: its name at the left, its figure at the right.
-                    odd &&
-                      i === items.length - 1 &&
-                      "@max-figures:col-span-2 @max-figures:flex-row @max-figures:items-center @max-figures:justify-between @max-figures:gap-12",
-                    selected ? "bg-fill-2" : "hover:bg-fill-1 active:bg-fill-2",
-                  )}
-                >
-                  {/* What stands beside the name is there whole or not at all. */}
-                  <span className="flex h-18 max-w-full min-w-0 flex-wrap items-baseline gap-x-8 overflow-hidden text-small">
-                    <span className={cn("shrink-0 font-medium transition-control", selected ? "text-fg" : "text-fg-secondary")}>{item.label}</span>
-                    {!loading && item.detail && <span className="whitespace-nowrap text-fg-tertiary">{item.detail}</span>}
-                  </span>
-                  <span className={cn("mt-2 flex h-32 max-w-full min-w-0 items-center overflow-hidden", odd && i === items.length - 1 && "@max-figures:mt-0")}>
-                    {loading ? (
-                      // On the chosen one's plate the usual bar would have the plate's own colour.
-                      <Skeleton shape="line" className={cn("h-20 w-96", selected && "bg-line-strong")} />
-                    ) : (
-                      // A change without room beside its figure wraps out of sight, and the others go with it (`useAllOrNone`); the figure
-                      // itself is never cut short for it.
-                      <span className="flex h-32 min-w-0 flex-wrap items-baseline gap-8">
-                        <SwapValue text={textOf(item.value)} className={cn("truncate text-title font-medium text-fg @tabs-4:text-metric", figures(item.value))}>
-                          {item.value}
-                        </SwapValue>
-                        {item.change && (
-                          <span data-change="">
-                            <Delta {...item.change} />
-                          </span>
-                        )}
-                      </span>
+      <div ref={ref} className={cn("@container -mt-8 min-w-0 foot:-mx-12", className)}>
+        <div ref={root} className="relative isolate">
+          <div
+            ref={row}
+            role="tablist"
+            aria-label={ariaLabel}
+            aria-orientation="horizontal"
+            // Two by two until the row has room for each figure with its change.
+            className="grid min-w-0 auto-rows-fr grid-cols-2 data-bare:[&_[data-change]]:invisible @figures:auto-cols-fr @figures:grid-flow-col @figures:grid-cols-none"
+          >
+            {items.map((item, i) => {
+              const selected = item.id === value;
+              const strength = selected ? "text-fg" : "text-fg-secondary group-hover:text-fg";
+              // The change stands here too: it gives way where its figure leaves it no room.
+              const about =
+                loading || !item.about
+                  ? undefined
+                  : item.change
+                    ? t("metricTabs.change", "{change}: {about}", { change: changeLabel(item.change, t, locale), about: item.about })
+                    : item.about;
+              return (
+                <Tooltip key={item.id} content={about} shape="multiline" side="bottom" disabled={!about}>
+                  <button
+                    {...tab(item, i)}
+                    className={cn(
+                      "group relative my-4 flex min-w-0 cursor-pointer flex-col items-start rounded-cell-lg px-12 py-10 text-left transition-control focus-ring-inset",
+                      // Under the pointer the rule gets stronger below the column; the chosen one has its line there.
+                      !selected &&
+                        "after:absolute after:inset-x-12 after:-bottom-4 after:h-1 after:bg-fg-tertiary after:opacity-0 hover:after:opacity-100 active:opacity-80",
                     )}
-                  </span>
-                </button>
-              </Tooltip>
-            );
-          })}
+                  >
+                    {/* What stands beside the name is there whole or not at all. */}
+                    <span className="flex h-18 max-w-full min-w-0 flex-wrap items-baseline gap-x-8 overflow-hidden text-small">
+                      <span className={cn("shrink-0 font-medium transition-control", strength)}>{item.label}</span>
+                      {!loading && item.detail && <span className="whitespace-nowrap text-fg-tertiary">{item.detail}</span>}
+                    </span>
+                    <span className="mt-2 flex h-32 max-w-full min-w-0 items-center overflow-hidden">
+                      {loading ? (
+                        <Skeleton shape="line" className="h-20 w-96" />
+                      ) : (
+                        // A change without room beside its figure wraps out of sight, and the others go with it (`useAllOrNone`); the figure
+                        // itself is never cut short for it.
+                        <span className="flex h-32 min-w-0 flex-wrap items-baseline gap-8">
+                          <SwapValue
+                            text={textOf(item.value)}
+                            className={cn("truncate text-title font-medium transition-control @tabs-4:text-metric", strength, figures(item.value))}
+                          >
+                            {item.value}
+                          </SwapValue>
+                          {item.change && (
+                            <span data-change="">
+                              <Delta {...item.change} />
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </span>
+                    {/* Two by two the line would fly across the figures, so there each has its own, which fades, or with reduced motion is
+                        there at once. */}
+                    <span
+                      aria-hidden
+                      data-line=""
+                      className={cn(
+                        "absolute inset-x-12 -bottom-4 h-2 bg-fg transition-control @figures:hidden",
+                        !selected && "opacity-0 motion-reduce:invisible motion-reduce:opacity-100",
+                      )}
+                      style={{ backgroundColor: item.trendColor }}
+                    />
+                  </button>
+                </Tooltip>
+              );
+            })}
+          </div>
+          {/* One rule under each row, from edge to edge of the cell. */}
+          {Array.from({ length: Math.ceil(items.length / 2) }, (_, n) => (
+            <span
+              key={n}
+              aria-hidden
+              className={cn("absolute -inset-x-8 -z-10 h-1 bg-line foot:inset-x-12", n > 0 && "@figures:hidden")}
+              style={{ bottom: `${(n * 100) / Math.ceil(items.length / 2)}%` }}
+            />
+          ))}
+          <span
+            aria-hidden
+            data-line=""
+            className={cn(
+              "pointer-events-none absolute bottom-0 left-0 hidden h-2 bg-fg @figures:block",
+              ind.animate && "figure-line",
+              !ind.ready && "opacity-0",
+            )}
+            style={{ transform: `translateX(${ind.x + 12}px)`, width: ind.w - 24, backgroundColor: items.find((item) => item.id === value)?.trendColor }}
+          />
         </div>
       </div>
     );

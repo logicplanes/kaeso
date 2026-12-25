@@ -38,13 +38,13 @@ export const docs = {
   },
   MetricTabs: {
     description:
-      "The head of a `Dashboard`'s lead chart: a row of quiet pills names the metrics, and under it the chosen one's total stands alone and large, with its change and note. With `figures` every total stands under its name instead, for a page people read at a glance. It decides what the chart below draws; arrow keys, Home and End move between them, and the row of pills scrolls sideways where it doesn't fit. Never a grid of boxed totals: only the chosen one has a fill.",
+      "The head of a `Dashboard`'s lead chart: a row of quiet pills names the metrics, and under it the chosen one's total stands alone and large, with its change and note. With `figures` every total stands under its name instead, for a page people read at a glance. It decides what the chart below draws; arrow keys, Home and End move between them, and the row of pills scrolls sideways where it doesn't fit. Never a grid of boxed totals: a pill that is chosen has a fill, and a chosen figure stands at full strength over a line in its curve's colour.",
     props: {
       "aria-label": 'The tabs\' accessible name, such as "Metric to chart".',
       controls: "The id of the chart the tabs drive.",
-      figures: "Every total under its name with its change, in one row of equal columns, two by two on a phone. Put it in a `DashboardCell`'s `lead`.",
+      figures: "Every total under its name with its change, in one row of equal columns, two by two on a phone, over a rule from edge to edge. The chosen one's line slides along the row to the next. Put it in a `DashboardCell`'s `lead`.",
       items:
-        'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days"; with `figures`, `about` says in a tooltip and to screen readers what the change compares, or why there is none.',
+        'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days"; with `figures`, `about` says in a tooltip and to screen readers what the change compares, or why there is none, and `trendColor` is the colour of its curve, for the chosen one's line.',
       loading: "While the totals load: the pills stay usable, and the headline keeps its height and shows the number's shape.",
       orientation:
         "Pills over one headline (`horizontal`), or totals in a side column (`vertical`) from 1280px and a two-by-two grid below it, each tab with its number on its own line and its trend underneath.",
