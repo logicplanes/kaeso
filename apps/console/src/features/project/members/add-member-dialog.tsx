@@ -49,7 +49,7 @@ export function AddMemberDialog({ org, project, existing, onClose }: { org: stri
       unsaved={unsaved}
       size="md"
       title={t("project.members.add", "Add member")}
-      description={t("project.members.addHint", "Someone who is already in the organization; others are invited there first.")}
+      description={t("project.members.addHint", "Add someone who is already in the organization; invite others to the organization first.")}
       onSubmit={submit}
       footer={
         <>

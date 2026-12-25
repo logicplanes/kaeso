@@ -30,6 +30,7 @@ import { hostOf, portalUrl } from "~/kaeso/mcp-servers";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
+import { common } from "~/i18n/common";
 
 const VSCODE_CONFIG = ".vscode/mcp.json";
 const CLIENTS: readonly ClientMark[] = ["claude", "chatgpt", "cursor", "github-copilot"];
@@ -127,11 +128,12 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
       <Dialog
         open={client !== null}
         onOpenChange={(open) => !open && setClient(null)}
+        size={shown === "claude" ? "md" : "sm"}
         title={t("project.tools.connectTitle", "Add this portal to {client}", { client: clientName(shown) })}
         description={t("project.tools.connectLead", "The client asks you to sign in to Kaeso and to allow it.")}
         footer={
           <Dialog.Close>
-            <Button variant="primary">{t("common.finish", "Finish")}</Button>
+            <Button>{common.close()}</Button>
           </Dialog.Close>
         }
       >

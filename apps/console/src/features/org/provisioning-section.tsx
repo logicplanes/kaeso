@@ -126,7 +126,7 @@ function TokenDialog({ token, onClose }: { token: string | null; onClose: () => 
         onOpenChange={(o) => !o && once.done()}
         title={t("org.scim.created", "SCIM token created")}
         description={t("org.scim.createdHint", "Copy it into your identity provider; a replaced token works 24 more hours.")}
-        footer={<Button onClick={once.done}>{common.finish()}</Button>}
+        footer={<Button onClick={once.done}>{common.close()}</Button>}
       >
         {token && <SecretReveal secret={token} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />}
       </Dialog>

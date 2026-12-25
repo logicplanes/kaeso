@@ -195,7 +195,7 @@ export function AgentGrantEditor({
       anchor="top"
       footer={
         <Dialog.Close>
-          <Button variant="primary">{t("common.finish", "Finish")}</Button>
+          <Button variant="primary">{t("kaeso.agents.done", "Done")}</Button>
         </Dialog.Close>
       }
     >

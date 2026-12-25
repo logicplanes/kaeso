@@ -712,7 +712,7 @@
   "models.prices.cancelTitle": "Diesen geplanten Preis zurückziehen?",
   "models.prices.cancelled": "Geplanter Preis zurückgezogen",
   "models.prices.change": "Preis ändern",
-  "models.prices.changeTitle": "Preis des Projekts ändern",
+  "models.prices.changeTitle": "Preis ändern",
   "models.prices.chooseDay": "Wählen Sie den Tag, an dem er beginnt.",
   "models.prices.chooseFile": "Datei wählen",
   "models.prices.chooseFileFirst": "Wählen Sie zuerst eine Datei.",
@@ -778,7 +778,7 @@
   "models.prices.scheduledToast": "Preis geplant",
   "models.prices.set": "Preis festlegen",
   "models.prices.setBy": "Gesetzt von {name} am {date}",
-  "models.prices.setTitle": "Preis des Projekts festlegen",
+  "models.prices.setTitle": "Preis festlegen",
   "models.prices.since": "Seit {date}",
   "models.prices.starts": "Beginnt",
   "models.prices.startsHint": "Anfragen ab dann kosten ihn; frühere behalten ihre Kosten.",
@@ -795,6 +795,6 @@
   "models.source.project": "Projektpreis",
   "models.prices.keptHint": "Die über die API festgelegten Preise für lange Prompts und pro Einheit bleiben beim neuen Preis, in seiner Währung.",
   "models.prices.importUnchanged": "{count, plural, one {# Zeile wiederholt einen Preis des Projekts und bleibt, wie er ist.} other {# Zeilen wiederholen Preise des Projekts und bleiben, wie sie sind.}}",
-  "models.prices.followsTokens": "Sobald Sie einen Eingabe-, Ausgabe- oder Cache-Preis festlegen, folgen die leeren Reasoning-, Bild-, Audio-, Langprompt- und Einheitspreise Ihren Tokenpreisen statt denen von KPMR.",
+  "models.prices.followsTokens": "Leere Preise für Reasoning, Bilder, Audio, lange Prompts und Einheiten folgen Ihren Token-Preisen, nicht denen von KPMR.",
   "models.retiring.showShort": "Anzeigen"
 }

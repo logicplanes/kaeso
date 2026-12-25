@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, Field, Input, Radio, RadioGroup } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, Input, Radio, RadioGroup } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import { groupsKey } from "~/api/queries/groups";
@@ -44,6 +44,7 @@ export function CreateGroupDialog({ org, onClose, onCreated }: { org: string; on
       busy={create.isPending}
       size="sm"
       title={t("org.groups.create", "Create group")}
+      description={t("org.groups.createHint", "Add members by hand, or let sign-ins set them for one of your identity provider's groups.")}
       onSubmit={submit}
       footer={
         <>
@@ -66,16 +67,10 @@ export function CreateGroupDialog({ org, onClose, onCreated }: { org: string; on
           maxLength={256}
           autoFocus
         />
-        <Field label={t("org.groups.whoSets", "Who sets its members")}>
-          <RadioGroup aria-label={t("org.groups.whoSets", "Who sets its members")} value={kind} onValueChange={(v) => setKind(v as Kind)}>
-            <Radio value="manual" label={t("org.groups.byHand", "You, by hand")} />
-            <Radio
-              value="sso"
-              label={t("org.groups.bySignIns", "Sign-ins")}
-              description={t("org.groups.bySignInsHint", "From the group claim of your identity provider.")}
-            />
-          </RadioGroup>
-        </Field>
+        <RadioGroup aria-label={t("org.groups.whoSets", "Who sets its members")} value={kind} onValueChange={(v) => setKind(v as Kind)}>
+          <Radio value="manual" label={t("org.groups.byHand", "You, by hand")} />
+          <Radio value="sso" label={t("org.groups.bySignIns", "Sign-ins, from the identity provider's group claim")} />
+        </RadioGroup>
         {kind === "sso" && (
           <Input
             label={t("org.groups.externalId", "Identity provider id")}

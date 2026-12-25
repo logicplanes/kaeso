@@ -344,7 +344,7 @@ function usePlatformKeyReveal(org: string, created: CreatedKey_OrgKeyView | null
         description:
           heading?.description ??
           t("org.platformKeys.createdHint", "Copy the key for {name} now; it's shown once and Kaeso stores only a hash.", { name: created.name }),
-        footer: <Button onClick={once.done}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.close()}</Button>,
         content: (
           <SecretReveal
             secret={created.secret}

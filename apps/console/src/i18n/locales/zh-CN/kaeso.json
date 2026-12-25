@@ -339,6 +339,7 @@
   "kaeso.agents.summaryFutureOnly": "仅在您以后加入的组织中操作。",
   "kaeso.agents.summaryInstanceManage": "还可协助管理实例。",
   "kaeso.agents.summaryInstanceRead": "还可读取实例。",
+  "kaeso.agents.done": "完成",
   "kaeso.agents.summaryNothing": "可以读取您的个人资料，无法访问您组织中的任何内容。",
   "kaeso.agents.topic.audit": "审计日志",
   "kaeso.agents.topic.keys": "密钥",

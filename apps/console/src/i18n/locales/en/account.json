@@ -85,7 +85,7 @@
   "account.connectClaudePlugin": "Optional: the plugin adds Kaeso's skill, which teaches your agent how to use the tools.",
   "account.connectClaudeServer": "In Claude Code, connect the server, then run /mcp to sign in.",
   "account.connectClient": "Add to {client}",
-  "account.connectDocs": "Read the documentation",
+  "account.connectDocs": "Documentation",
   "account.connectGrokBuildHint": "Or install Kaeso from the Grok Build Marketplace and enter {origin} as KAESO_URL.",
   "account.connectGrokBuildSignIn": "Grok Build (formerly Cursor) adds the server and asks you to sign in in its MCP settings.",
   "account.connectLead": "Your agent signs in through your browser, and you choose what it may do.",

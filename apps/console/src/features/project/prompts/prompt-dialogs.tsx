@@ -185,6 +185,7 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
       </div>
       <Input
         label={t("project.prompts.note", "What changed")}
+        optional
         value={draft.note}
         onChange={(e) => set({ ...draft, note: e.target.value })}
         error={err("note")}
@@ -231,7 +232,7 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
       busy={create.isPending}
       size="lg"
       anchor="top"
-      title={t("project.prompts.add", "New prompt")}
+      title={t("project.prompts.create", "Create prompt")}
       description={
         <CodeText text={t("project.prompts.addHint", "Apps name it in a header or in the Responses `prompt` field; its first version starts here.")} />
       }
@@ -248,7 +249,7 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
             loading={create.isPending}
             onClick={() => create.mutate()}
           >
-            {t("project.prompts.addSubmit", "Add prompt")}
+            {t("project.prompts.create", "Create prompt")}
           </Button>
         </>
       }
@@ -266,6 +267,7 @@ export function NewPromptDialog({ org, project, open, onClose }: { org: string; 
         />
         <Input
           label={t("project.prompts.description", "Description")}
+          optional
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           error={fieldError(create.error, "description")}
@@ -317,7 +319,7 @@ export function NewVersionDialog({
       busy={create.isPending}
       size="lg"
       anchor="top"
-      title={t("project.prompts.newVersion", "New version of {name}", { name: prompt.name })}
+      title={t("project.prompts.addVersion", "Add version")}
       description={
         from
           ? t("project.prompts.newVersionFrom", "Starts from {version}; versions never change, so this adds the next one.", {

@@ -34,6 +34,7 @@ import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
+import { common } from "~/i18n/common";
 
 export function SecurityPage() {
   const me = useQuery(meQuery);
@@ -456,7 +457,7 @@ function TwoFactorDialog({
             {...(stored ? {} : { disabledReason: t("account.confirmCodesStored", "Tick “I stored these codes” first") })}
             onClick={onClose}
           >
-            {t("common.finish", "Finish")}
+            {common.close()}
           </Button>
         }
       >

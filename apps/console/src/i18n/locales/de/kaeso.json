@@ -339,6 +339,7 @@
   "kaeso.agents.summaryFutureOnly": "Handelt nur in Organisationen, denen Sie später beitreten.",
   "kaeso.agents.summaryInstanceManage": "Hilft außerdem, die Instanz zu verwalten.",
   "kaeso.agents.summaryInstanceRead": "Liest außerdem die Instanz.",
+  "kaeso.agents.done": "Fertig",
   "kaeso.agents.summaryNothing": "Liest Ihr Profil, nichts in Ihren Organisationen.",
   "kaeso.agents.topic.audit": "Audit-Logs",
   "kaeso.agents.topic.keys": "Schlüssel",

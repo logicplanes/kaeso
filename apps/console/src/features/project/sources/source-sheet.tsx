@@ -381,17 +381,17 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
       <StepDialog
         open
         onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
-        title={t("project.sources.rotateTitle", "Give {name} a new key?", { name: source.name })}
-        submitLabel={t("project.sources.rotate", "Give it a new key")}
+        title={t("project.sources.rotateTitle", "Rotate key?")}
+        submitLabel={t("project.sources.rotateKey", "Rotate key")}
         submitting={rotate.isPending}
         onSubmit={() => rotate.mutate()}
         result={
           secret
             ? {
                 size: "lg",
-                title: t("project.sources.rotated", "New key for {name}", { name: source.name }),
+                title: t("project.sources.rotated", "Key rotated"),
                 description: t("project.sources.rotatedHint", "Copy it now, it's shown once; the old key stopped working, so update the client."),
-                footer: <Button onClick={once.done}>{common.finish()}</Button>,
+                footer: <Button onClick={once.done}>{common.close()}</Button>,
                 content: (
                   <SecretReveal
                     secret={secret}
@@ -407,9 +407,12 @@ function RotateDialog({ org, project, source, onClose }: { org: string; project:
         steps={[
           {
             id: "confirm",
-            title: t("project.sources.rotateConfirm", "Replace the key"),
-            description: t("project.sources.rotateConfirmHint", "The old key stops at once; events the client sends with it are refused until you update it."),
-            content: <Text tone="secondary">{t("project.sources.rotateNote", "Its logged requests and settings stay as they are.")}</Text>,
+            description: tRich(
+              "project.sources.rotateConfirmHint",
+              "The old key of {name} stops at once: what the client sends is refused until it has the new one.",
+              { name: <Named>{source.name}</Named> },
+            ),
+            content: null,
           },
         ]}
       />

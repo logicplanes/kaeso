@@ -28,7 +28,7 @@ export function CreateProjectDialog({ org, onClose }: { org: string; onClose: ()
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("orgHome.createProject", "Create project")}
-      description={t("orgHome.createProjectHint", "You become its admin and can add members, models and keys inside it.")}
+      description={t("orgHome.createProjectHint", "You become its admin.")}
       onSubmit={() => !reason && create.mutate()}
       footer={
         <>

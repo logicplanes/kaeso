@@ -164,7 +164,7 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
       {!archived && (
         <div>
           {canManage && (
-            <Button variant="danger" leadingIcon={icons.delete} onClick={() => setOpen("archive")}>
+            <Button variant="danger-secondary" leadingIcon={icons.delete} onClick={() => setOpen("archive")}>
               {t("project.prompts.archive", "Archive prompt")}
             </Button>
           )}

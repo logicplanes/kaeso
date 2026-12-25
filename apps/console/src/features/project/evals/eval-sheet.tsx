@@ -125,7 +125,7 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
         {isOpen(e) &&
           !e.cancel_requested_at &&
           (canRun ? (
-            <Button size="sm" variant="danger" leadingIcon={icons.stop} loading={cancel.isPending} onClick={() => setCancelling(true)}>
+            <Button size="sm" leadingIcon={icons.stop} loading={cancel.isPending} onClick={() => setCancelling(true)}>
               {t("project.evals.cancel", "Cancel eval")}
             </Button>
           ) : null)}

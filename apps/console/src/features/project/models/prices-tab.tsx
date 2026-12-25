@@ -380,11 +380,6 @@ function PriceBody({
           <Button size="sm" leadingIcon={icons.edit} onClick={() => onEdit(row)}>
             {t("models.prices.change", "Change price")}
           </Button>
-          {row.current && (
-            <Button size="sm" variant="danger" leadingIcon={icons.delete} onClick={() => setRemoving(true)}>
-              {t("models.prices.remove", "Remove price")}
-            </Button>
-          )}
         </div>
       )}
       {row.model_id && dims.length > 0 && (
@@ -449,6 +444,13 @@ function PriceBody({
           />
         )}
       </Section>
+      {canManage && row.current && (
+        <div>
+          <Button size="sm" variant="danger-secondary" leadingIcon={icons.delete} onClick={() => setRemoving(true)}>
+            {t("models.prices.remove", "Remove price")}
+          </Button>
+        </div>
+      )}
       <DialogScope open={removing}>
         {removing && (
           <RemoveDialog
@@ -655,8 +657,7 @@ function PriceDialog({
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
       busy={save.isPending}
-      size="lg"
-      title={existing?.current ? t("models.prices.changeTitle", "Change the project's price") : t("models.prices.setTitle", "Set the project's price")}
+      title={existing?.current ? t("models.prices.changeTitle", "Change price") : t("models.prices.setTitle", "Set price")}
       description={t("models.prices.dialogHint", "A price left empty costs KPMR's, at the percentage when you set one.")}
       onSubmit={() => !problem && save.mutate()}
       footer={
@@ -741,12 +742,14 @@ function PriceDialog({
                 </Button>
               </div>
             )}
-            <Text variant="small" tone="secondary">
-              {t(
-                "models.prices.followsTokens",
-                "Once you set an input, output or cache price, the reasoning, image, audio, long-prompt and unit prices you leave empty follow your token prices instead of KPMR's.",
-              )}
-            </Text>
+            {MAIN_PRICES.some((k) => draft[k]) && (
+              <Text variant="small" tone="secondary">
+                {t(
+                  "models.prices.followsTokens",
+                  "Prices you leave empty for reasoning, images, audio, long prompts and units follow your token prices, not KPMR's.",
+                )}
+              </Text>
+            )}
             {keeps ? (
               <Text variant="small" tone="secondary">
                 {t("models.prices.keptHint", "The long-prompt and unit prices set through the API stay with the new price, in its currency.")}
@@ -766,6 +769,7 @@ function PriceDialog({
         <StartsField value={starts} onChange={setStarts} day={day} onDayChange={setDay} />
         <Input
           label={t("models.prices.note", "Note")}
+          optional
           description={t("models.prices.noteHint", "Such as the contract it comes from.")}
           value={draft.note}
           onChange={(e) => set({ note: e.target.value })}
@@ -876,6 +880,7 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
       open
       onOpenChange={(o) => !o && onClose()}
       busy={upload.isPending}
+      size="sm"
       title={t("models.prices.importTitle", "Import prices")}
       description={t("models.prices.importHint", "CSV in the export's columns, one model or provider a line; one bad line imports none.")}
       onSubmit={() => !reason && upload.mutate()}
@@ -911,7 +916,7 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
           }}
         />
         <div className="flex flex-wrap items-center gap-12">
-          <Button leadingIcon={icons.upload} onClick={() => picker.current?.click()}>
+          <Button autoFocus leadingIcon={icons.upload} onClick={() => picker.current?.click()}>
             {t("models.prices.chooseFile", "Choose file")}
           </Button>
           {file && <Text tone="secondary">{file.name}</Text>}

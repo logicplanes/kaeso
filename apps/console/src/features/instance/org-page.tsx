@@ -309,7 +309,7 @@ function AppointOwnerDialog({
       open={open}
       onOpenChange={setOpen}
       size="sm"
-      title={t("instance.addOwnerTitle", "Add an owner")}
+      title={t("instance.addOwnerSubmit", "Add owner")}
       description={t("instance.addOwnerHint", "They manage it with every right; it's recorded in its audit log.")}
       onSubmit={() => add(user)}
       footer={
@@ -432,7 +432,7 @@ function RenameDialog({ o, open, onOpenChange }: { o: InstanceOrgView; open: boo
       open={open}
       onOpenChange={onOpenChange}
       size="sm"
-      title={t("instance.renameOrg", "Rename the organization")}
+      title={t("instance.renameOrg", "Rename organization")}
       description={t("instance.renameOrgHint", "Its members see the new name at once.")}
       onSubmit={() => !reason && rename.mutate()}
       footer={
@@ -452,7 +452,7 @@ function RenameDialog({ o, open, onOpenChange }: { o: InstanceOrgView; open: boo
         </>
       }
     >
-      <Input aria-label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus />
+      <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus />
     </Dialog>
   );
 }

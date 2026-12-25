@@ -46,6 +46,7 @@ import { scopeModels } from "./limit-scope";
 import { useProjectRights } from "~/auth/rights";
 import { useNeedsRight } from "~/auth/needs-right";
 import { toast } from "~/shell/toast";
+import { common } from "~/i18n/common";
 
 type Access = "inference" | "platform" | "both";
 type Delivery = "claim" | "direct";
@@ -408,7 +409,7 @@ export function useKeyReveal(
         size: "lg",
         title: heading?.title ?? t("kaeso.createKey.created", "Key created"),
         description: heading?.description ?? t("kaeso.createKey.createdHint", "Copy the key now: it's shown once, and Kaeso keeps only a hash of it."),
-        footer: <Button onClick={once.done}>{t("common.finish", "Finish")}</Button>,
+        footer: <Button onClick={once.done}>{common.close()}</Button>,
         content: (
           <SecretReveal
             secret={created.key.secret}

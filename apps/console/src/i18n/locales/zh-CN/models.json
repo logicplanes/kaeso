@@ -712,7 +712,7 @@
   "models.prices.cancelTitle": "取消此计划的价格？",
   "models.prices.cancelled": "已取消计划的价格",
   "models.prices.change": "更改价格",
-  "models.prices.changeTitle": "更改项目的价格",
+  "models.prices.changeTitle": "更改价格",
   "models.prices.chooseDay": "请选择生效日期。",
   "models.prices.chooseFile": "选择文件",
   "models.prices.chooseFileFirst": "请先选择文件。",
@@ -778,7 +778,7 @@
   "models.prices.scheduledToast": "已计划价格",
   "models.prices.set": "设置价格",
   "models.prices.setBy": "由 {name} 于 {date} 设置",
-  "models.prices.setTitle": "设置项目的价格",
+  "models.prices.setTitle": "设置价格",
   "models.prices.since": "自 {date} 起",
   "models.prices.starts": "生效时间",
   "models.prices.startsHint": "此后的请求按此价格计费；之前的请求保持其费用。",
@@ -795,6 +795,6 @@
   "models.source.project": "项目价格",
   "models.prices.keptHint": "通过 API 设置的长提示词价格和按单位价格会保留在新价格中，货币不变。",
   "models.prices.importUnchanged": "{count, plural, other {# 行与项目现有价格相同，保持不变。}}",
-  "models.prices.followsTokens": "一旦设置了输入、输出或缓存价格，留空的推理、图像、音频、长提示词和按单位价格改为按您的 Token 价格计算，而不是 KPMR 的价格。",
+  "models.prices.followsTokens": "您留空的推理、图像、音频、长提示词和单位价格将跟随您的 token 价格，而不是 KPMR 的价格。",
   "models.retiring.showShort": "查看"
 }

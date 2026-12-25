@@ -61,7 +61,7 @@
   "account.connectClient": "添加到 {client}",
   "account.connectGrokBuildHint": "也可以从 Grok Build Marketplace 安装 Kaeso，并将 {origin} 填为 KAESO_URL。",
   "account.connectGrokBuildSignIn": "Grok Build（原 Cursor）会添加该服务器，并在其 MCP 设置中请您登录。",
-  "account.connectDocs": "阅读文档",
+  "account.connectDocs": "文档",
   "account.connectLead": "您的智能体通过浏览器登录，由您选择它可以做什么。",
   "account.connectTitle": "将 Kaeso 添加到 {client}",
   "account.copyAccountId": "复制账户 ID",

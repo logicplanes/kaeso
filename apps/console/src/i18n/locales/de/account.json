@@ -61,7 +61,7 @@
   "account.connectClient": "Zu {client} hinzufügen",
   "account.connectGrokBuildHint": "Oder installieren Sie Kaeso aus dem Grok Build Marketplace und geben Sie {origin} als KAESO_URL ein.",
   "account.connectGrokBuildSignIn": "Grok Build (früher Cursor) fügt den Server hinzu und bittet Sie in seinen MCP-Einstellungen um die Anmeldung.",
-  "account.connectDocs": "Dokumentation lesen",
+  "account.connectDocs": "Dokumentation",
   "account.connectLead": "Ihr Agent meldet sich über Ihren Browser an, und Sie wählen, was er darf.",
   "account.connectTitle": "Kaeso zu {client} hinzufügen",
   "account.copyAccountId": "Konto-ID kopieren",

@@ -89,7 +89,7 @@ export default function ShareDialog({
     ? {
         title: t("kaeso.share.made", "Link created"),
         description: madeHint(),
-        footer: <Button onClick={once.done}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.close()}</Button>,
         content: (
           <div className="flex" onCopy={() => window.getSelection()?.toString().includes(url) && once.onCopied()}>
             <CopyButton display="field" value={url} label={t("kaeso.share.copy", "Copy link")} onCopy={once.onCopied} className="flex-1" />

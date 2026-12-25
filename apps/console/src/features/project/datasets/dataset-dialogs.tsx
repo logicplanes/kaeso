@@ -69,7 +69,8 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
       busy={create.isPending}
-      title={t("project.datasets.add", "New dataset")}
+      size="sm"
+      title={t("project.datasets.create", "Create dataset")}
       description={t("project.datasets.addHint", "Add items by hand, from a JSON Lines file or from the request log.")}
       onSubmit={() => !reason && create.mutate()}
       footer={
@@ -84,7 +85,7 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
             loading={create.isPending}
             onClick={() => create.mutate()}
           >
-            {t("project.datasets.addSubmit", "Add dataset")}
+            {t("project.datasets.create", "Create dataset")}
           </Button>
         </>
       }
@@ -101,6 +102,7 @@ export function NewDatasetDialog({ org, project, open, onClose }: { org: string;
         />
         <Input
           label={t("project.datasets.description", "Description")}
+          optional
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           error={fieldError(create.error, "description")}
@@ -148,7 +150,8 @@ export function EditDatasetDialog({
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
       busy={save.isPending}
-      title={t("project.datasets.edit", "Edit {name}", { name: dataset.name })}
+      size="sm"
+      title={t("project.datasets.edit", "Edit dataset")}
       onSubmit={() => !reason && save.mutate()}
       footer={
         <>
@@ -165,6 +168,7 @@ export function EditDatasetDialog({
         <Input label={common.name()} value={name} onChange={(e) => setName(e.target.value)} error={fieldError(save.error, "name")} maxLength={100} autoFocus />
         <Input
           label={t("project.datasets.description", "Description")}
+          optional
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           error={fieldError(save.error, "description")}
@@ -282,13 +286,14 @@ export function AddItemDialog({
       <div className="flex flex-col gap-24">
         <Textarea
           label={t("project.datasets.system", "System message")}
-          placeholder={t("project.datasets.systemPlaceholder", "Optional; left out when an eval fills in a prompt")}
+          placeholder={t("project.datasets.systemPlaceholder", "Left out when an eval fills in a prompt")}
           value={system}
           onChange={(e) => setSystem(e.target.value)}
         />
         <Textarea label={t("project.datasets.message", "Message")} value={message} onChange={(e) => setMessage(e.target.value)} error={inputError} autoFocus />
         <Textarea
           label={t("project.datasets.expected", "Expected reply")}
+          optional
           description={t("project.datasets.expectedHint", "What a good reply holds; text, or JSON for replies with structure.")}
           value={expected}
           onChange={(e) => setExpected(e.target.value)}
@@ -368,12 +373,12 @@ export function ItemDialog({
         busy={save.isPending}
         size="lg"
         anchor="top"
-        title={t("project.datasets.item", "Item")}
+        title={t("project.datasets.item", "Edit item")}
         onSubmit={() => !blocked && save.mutate()}
         footer={
           <>
             {canManage && (
-              <Button variant="danger" leadingIcon={icons.delete} onClick={() => setRemoving(true)}>
+              <Button className="mr-auto" variant="danger-secondary" onClick={() => setRemoving(true)}>
                 {t("project.datasets.removeItem", "Remove item")}
               </Button>
             )}
@@ -470,6 +475,7 @@ export function UploadDialog({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       busy={upload.isPending}
+      size="sm"
       title={t("project.datasets.upload", "Upload items")}
       description={t("project.datasets.uploadHint", "JSON Lines, one item per line as the export writes it; one bad line adds none.")}
       onSubmit={() => !reason && upload.mutate()}
@@ -507,7 +513,7 @@ export function UploadDialog({
           }}
         />
         <div className="flex flex-wrap items-center gap-12">
-          <Button leadingIcon={icons.upload} onClick={() => picker.current?.click()}>
+          <Button autoFocus leadingIcon={icons.upload} onClick={() => picker.current?.click()}>
             {t("project.datasets.chooseFile", "Choose file")}
           </Button>
           {file && <Text tone="secondary">{file.name}</Text>}

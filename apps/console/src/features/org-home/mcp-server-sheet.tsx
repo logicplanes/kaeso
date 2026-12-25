@@ -507,7 +507,7 @@ function EditServerDialog({ org, server, open, onClose }: { org: string; server:
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
       size="sm"
-      title={t("orgHome.mcp.editTitle", "Edit {name}", { name: server.name })}
+      title={t("orgHome.mcp.editTitle", "Edit MCP server")}
       onSubmit={() => !blocked && save.mutate()}
       footer={
         <>
@@ -579,8 +579,8 @@ function ServerProjectsDialog({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       size="sm"
-      title={t("orgHome.mcp.projectsTitle", "Projects that use {name}", { name: server.name })}
-      description={t("orgHome.mcp.projectsHint", "Each project still chooses which of its tools to offer.")}
+      title={t("orgHome.mcp.projectsTitle", "Projects that use it")}
+      description={tRich("orgHome.mcp.projectsHint", "Each project still chooses which tools of {name} it offers.", { name: <Named>{server.name}</Named> })}
       onSubmit={() => save.mutate()}
       footer={
         <>
@@ -633,8 +633,10 @@ function ReplaceSecretDialog({ org, server, open, onClose }: { org: string; serv
       onOpenChange={(o) => !o && onClose()}
       unsaved={unsaved}
       size="sm"
-      title={t("orgHome.mcp.replaceTitle", "Replace the secret of {name}", { name: server.name })}
-      description={t("orgHome.mcp.replaceHint", "Kaeso sends the new header with every call from now on.")}
+      title={t("orgHome.mcp.replaceTitle", "Replace secret")}
+      description={tRich("orgHome.mcp.replaceHint", "Kaeso sends the new header with every call to {name} from now on.", {
+        name: <Named>{server.name}</Named>,
+      })}
       onSubmit={() => !blocked && save.mutate()}
       footer={
         <>

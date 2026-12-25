@@ -314,7 +314,6 @@ function CreateOrgDialog({ onClose }: { onClose: () => void }) {
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("instance.createOrg", "Create organization")}
-      description={t("instance.createOrgHint", "Without an owner chosen you become its owner; with one, you stay outside it.")}
       onSubmit={() => !reason && create.mutate()}
       footer={
         <>
@@ -336,7 +335,9 @@ function CreateOrgDialog({ onClose }: { onClose: () => void }) {
       <div className="flex flex-col gap-16">
         <Input label={t("common.name", "Name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
         <Combobox
-          label={t("instance.ownerOptional", "Owner (optional)")}
+          label={t("instance.owner", "Owner")}
+          optional
+          description={t("instance.createOrgHint", "You, if you leave it empty; with someone else you stay outside it.")}
           placeholder={t("instance.searchUsers", "Search users")}
           options={options}
           loading={users.isFetching}

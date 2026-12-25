@@ -307,7 +307,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
         description: t("org.webhooks.createdHint", "Copy the signing secret for {name} now; it's shown only once.", {
           name: secret.name,
         }),
-        footer: <Button onClick={once.done}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.close()}</Button>,
         content: <SecretReveal secret={secret.secret} name={secret.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />,
       }
     : undefined;
@@ -414,20 +414,23 @@ function RotateDialog({ org, webhook, onClose }: { org: string; webhook: Webhook
                 size: "lg",
                 title: t("org.webhooks.rotated", "New signing secret"),
                 description: t("org.webhooks.rotatedHint", "Deliveries are signed with it from now on; update your receiver."),
-                footer: <Button onClick={once.done}>{common.finish()}</Button>,
+                footer: <Button onClick={once.done}>{common.close()}</Button>,
                 content: <SecretReveal secret={secret} name={webhook.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />,
               }
             : undefined
         }
-        title={t("org.webhooks.rotateTitle", "Rotate the secret of {name}", { name: webhook.name })}
+        title={t("org.webhooks.rotateTitle", "Rotate signing secret?")}
         submitLabel={t("org.webhooks.rotate", "Rotate secret")}
         submitting={rotate.isPending}
         onSubmit={() => rotate.mutate()}
         steps={[
           {
             id: "confirm",
-            title: t("org.webhooks.rotateConfirm", "Replace the signing secret?"),
-            description: t("org.webhooks.rotateConfirmHint", "The old secret stops signing at once, so its receiver rejects deliveries until updated."),
+            description: tRich(
+              "org.webhooks.rotateConfirmHint",
+              "The receiver of {name} rejects deliveries until it has the new secret; the old one stops at once.",
+              { name: <Named>{webhook.name}</Named> },
+            ),
             content: null,
           },
         ]}

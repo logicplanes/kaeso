@@ -773,11 +773,7 @@ function RenameKeyDialog({ org, credential, onClose }: { org: string; credential
       open
       onOpenChange={(o) => !o && onClose()}
       size="sm"
-      title={
-        editing
-          ? t("orgHome.editKey", "Edit {title}", { title: keyTitle(credential, providers) })
-          : t("orgHome.renameKey", "Rename {title}", { title: keyTitle(credential, providers) })
-      }
+      title={editing ? t("orgHome.editKey", "Edit provider key") : t("orgHome.renameKey", "Rename provider key")}
       onSubmit={() => !blocked && rename.mutate()}
       footer={
         <>
@@ -861,11 +857,17 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
       open
       onOpenChange={(o) => !o && onClose()}
       size="sm"
-      title={t("orgHome.assignKey", "Assign {title}", { title: keyTitle(credential, providers) })}
+      title={t("orgHome.assignKey", "Assign to projects")}
       description={
         credential.is_default
-          ? t("orgHome.assignDefaultKeyHint", "These projects keep it for {provider} even when another key becomes the default.", { provider: label })
-          : t("orgHome.assignKeyHint", "These projects use it for {provider} instead of the default, beside their other keys.", { provider: label })
+          ? tRich("orgHome.assignDefaultKeyHint", "These projects keep {title} for {provider} even when another key becomes the default.", {
+              provider: label,
+              title: <Named>{keyTitle(credential, providers)}</Named>,
+            })
+          : tRich("orgHome.assignKeyHint", "These projects use {title} for {provider} instead of the default, beside their other keys.", {
+              provider: label,
+              title: <Named>{keyTitle(credential, providers)}</Named>,
+            })
       }
       onSubmit={() => save.mutate()}
       footer={
@@ -880,7 +882,7 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
             disabledReason={badWeight ? t("orgHome.keyWeightBlocked", "Give each weight from 1 to 100") : undefined}
             onClick={() => save.mutate()}
           >
-            {t("common.save", "Save")}
+            {t("orgHome.assign", "Assign")}
           </Button>
         </>
       }
