@@ -691,9 +691,7 @@ describe("the project's name", () => {
     const nav = await screen.findByRole("navigation", { name: "Console" });
     await user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" }));
     let asked = 0;
-    on("GET", "orgs/:org/projects/:project/my-rights", () =>
-      asked++ ? myRights(ALL_PROJECT_RIGHTS, OTHER_PROJECT) : apiError(403, "permission_denied", "Not now"),
-    );
+    on("GET", "orgs/:org/projects/:project/my-rights", () => (asked++ ? myRights(ALL_PROJECT_RIGHTS, OTHER_PROJECT) : apiError(409, "conflict", "Not now")));
     await user.type(await screen.findByRole("combobox", { name: "Search projects" }), "supp{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
     expect(asked).toBeGreaterThan(0);
