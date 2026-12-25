@@ -21,11 +21,11 @@ final class WindowStateTests: XCTestCase {
         let contoso = harness.show(1)
         XCTAssertEqual(contoso.webView.pageZoom, 1)
 
-        harness.press("1", [.control, .command])
+        harness.press("1")
         XCTAssertTrue(harness.controller.currentPage === northwind)
         XCTAssertEqual(northwind.webView.pageZoom, 1.1)
         XCTAssertEqual(harness.string("location.pathname"), "/requests")
-        harness.press("2", [.control, .command])
+        harness.press("2")
         XCTAssertTrue(harness.controller.currentPage === contoso)
         XCTAssertEqual(contoso.webView.pageZoom, 1)
     }

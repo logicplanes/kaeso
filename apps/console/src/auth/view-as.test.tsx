@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
-import type { RoleView } from "~/api/generated/types";
+import type { MemberUser, RoleView } from "~/api/generated/types";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { ORG, PROJECT, roles, signedIn, whoAmI } from "~/test/fixtures";
@@ -53,6 +53,11 @@ describe("the rights a preview stands for", () => {
     expect(projectRightsAs(ORG, PROJECT, view)).toEqual({ rights: new Set(["usage.view", "project.view", "logs.view"]), member: true });
     expect(projectRightsAs(ORG, "proj_other", view)).toEqual({ rights: new Set(["usage.view"]), member: false });
     expect(projectsAs(ORG, [{ id: PROJECT }, { id: "proj_other" }], view)).toEqual([{ id: PROJECT }]);
+  });
+
+  it("previews a member whose address and picture the person may not see", () => {
+    const view = viewAsMember(ORG, { id: OTHER_USER, name: "Grace Hopper" } as MemberUser, graceRights);
+    expect(sessionAs(whoAmI(), view).user).toMatchObject({ id: OTHER_USER, name: "Grace Hopper", email: null, avatar_url: null });
   });
 
   it("gives a role its rights in every project", () => {

@@ -204,7 +204,5 @@
   "shell.feedback.tooLongReason": "Kürzen Sie zuerst die Nachricht",
   "shell.feedback.writeFirst": "Schreiben Sie zuerst eine Nachricht",
   "shell.usageReport.decline": "Nicht senden",
-  "shell.usageReport.agree": "Bericht senden",
-  "shell.tabs.linkCopied": "Link kopiert",
-  "shell.tabs.untitled": "Kaeso"
+  "shell.usageReport.agree": "Bericht senden"
 }

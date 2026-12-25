@@ -96,7 +96,7 @@ node apps/console/scripts/stack.mjs up --e2e
 KAESO_E2E_STACK=running pnpm --filter kaeso-console e2e
 ```
 
-各个 spec 前后依赖，从设置实例的 `01-public` 开始。CI 分五部分运行它们；除非 `.github/workflows/ci.yml` 中的 `PART_1`、`PART_2`、`PART_3` 或 `PART_4` 列出了新的 spec，它都会在第 5 部分运行。各部分的耗时应大致相同。自带数据的 spec 可以在任何部分运行，所以较长的 spec 会拆分成多个文件，并列在较短的部分中，例如手机宽度和布局偏移检查就按区域和宽度拆分。浏览器报告的任何错误（包括 `console.error`）都会让测试失败，所以 spec 从 `apps/console/e2e/support.ts` 导入 `test` 和 `expect`。每个 spec 都在 Chromium 中运行，导航 spec 还会在 Mac 应用所用的 WebKit 中运行，并在控制台为应用窗口绘制的标签页中再运行一次。
+各个 spec 前后依赖，从设置实例的 `01-public` 开始。CI 分五部分运行它们；除非 `.github/workflows/ci.yml` 中的 `PART_1`、`PART_2`、`PART_3` 或 `PART_4` 列出了新的 spec，它都会在第 5 部分运行。各部分的耗时应大致相同。自带数据的 spec 可以在任何部分运行，所以较长的 spec 会拆分成多个文件，并列在较短的部分中，例如手机宽度和布局偏移检查就按区域和宽度拆分。浏览器报告的任何错误（包括 `console.error`）都会让测试失败，所以 spec 从 `apps/console/e2e/support.ts` 导入 `test` 和 `expect`。每个 spec 都在 Chromium 中运行，导航 spec 还会在 Mac 应用所用的 WebKit 中运行。
 
 端到端套件运行的是开发服务器，它没有构建把控制台拆分成的那些文件。首次加载套件在构建产物中为每一类页面各打开一个，使用 Chromium 和 WebKit、单元测试的数据，不需要网关，并让文件以每一种有影响的顺序到达：加载框架的文件在页面等待期间 React 的每一步到达，其他每个文件则最后到达。每次加载都必须以页面内容结束，并且不抛出任何错误：
 

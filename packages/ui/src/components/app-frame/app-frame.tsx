@@ -50,7 +50,9 @@ export interface AppFrameProps {
   wordmark?: boolean | undefined;
   phoneLead?: ReactNode | undefined;
   phoneActions?: ReactNode | undefined;
+  /** @deprecated The next minor release removes it; the page's own header is the title bar of a desktop app's window. */
   band?: ReactNode | undefined;
+  /** @deprecated The next minor release removes it with `band`. */
   bandStart?: number | undefined;
   className?: string | undefined;
 }
