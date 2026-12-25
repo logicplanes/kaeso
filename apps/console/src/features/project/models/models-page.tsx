@@ -390,8 +390,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                 {t("models.prices.set", "Set price")}
               </Button>
             ) : undefined
-          ) : (tab === "catalogue" && bare) || (tab === "aliases" && aliases.isSuccess && aliasCount === 0) ? undefined : phone &&
-            tab === "catalogue" ? (
+          ) : (tab === "catalogue" && bare) || (tab === "aliases" && aliases.isSuccess && aliasCount === 0) ? undefined : phone && tab === "catalogue" ? (
             <>
               {canManage && (
                 <PhoneActions

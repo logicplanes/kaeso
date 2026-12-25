@@ -37,8 +37,7 @@ export const offeredLinesQuery = (org: string, project: string, provider: string
 export const aliasListQuery = (org: string, project: string) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "aliases"],
-    queryFn: async (): Promise<AliasList> =>
-      data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/aliases", { params: { path: { org, project } } })),
+    queryFn: async (): Promise<AliasList> => data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/aliases", { params: { path: { org, project } } })),
     staleTime: 60_000,
   });
 

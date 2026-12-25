@@ -105,84 +105,84 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
               ) : undefined,
             })),
             ...list.map((a) => {
-            const removed = a.models.some((m) => !m.target);
-            const clash = a.spelled_like.length > 0;
-            const wrong = [
-              ...(removed ? [{ label: t("models.alias.modelRemoved", "Model removed"), hint: undefined }] : []),
-              ...(a.shadows_model ? [{ label: t("models.alias.shadowsModel", "Shadows a model"), hint: shadowText(a.name) }] : []),
-              ...(clash ? [{ label: t("models.alias.nameClash", "Name clash"), hint: clashText(a.spelled_like) }] : []),
-            ];
-            return {
-              id: a.id,
-              textValue: a.name,
-              title: <Text mono>{a.name}</Text>,
-              subtitle: (
-                <Text variant="small" tone="secondary" truncate>
-                  {routeSummary(a.route, models)}
-                </Text>
-              ),
-              ...(wrong.length
-                ? {
-                    meta: (
-                      <span className="flex items-center gap-6">
-                        {(phone ? wrong.slice(0, 1) : wrong).map(({ label, hint }) =>
-                          hint ? (
-                            <Tooltip key={label} content={<CodeText text={hint} />}>
-                              <Badge tone="warning" tabIndex={0}>
+              const removed = a.models.some((m) => !m.target);
+              const clash = a.spelled_like.length > 0;
+              const wrong = [
+                ...(removed ? [{ label: t("models.alias.modelRemoved", "Model removed"), hint: undefined }] : []),
+                ...(a.shadows_model ? [{ label: t("models.alias.shadowsModel", "Shadows a model"), hint: shadowText(a.name) }] : []),
+                ...(clash ? [{ label: t("models.alias.nameClash", "Name clash"), hint: clashText(a.spelled_like) }] : []),
+              ];
+              return {
+                id: a.id,
+                textValue: a.name,
+                title: <Text mono>{a.name}</Text>,
+                subtitle: (
+                  <Text variant="small" tone="secondary" truncate>
+                    {routeSummary(a.route, models)}
+                  </Text>
+                ),
+                ...(wrong.length
+                  ? {
+                      meta: (
+                        <span className="flex items-center gap-6">
+                          {(phone ? wrong.slice(0, 1) : wrong).map(({ label, hint }) =>
+                            hint ? (
+                              <Tooltip key={label} content={<CodeText text={hint} />}>
+                                <Badge tone="warning" tabIndex={0}>
+                                  {label}
+                                </Badge>
+                              </Tooltip>
+                            ) : (
+                              <Badge key={label} tone="danger">
                                 {label}
                               </Badge>
-                            </Tooltip>
-                          ) : (
-                            <Badge key={label} tone="danger">
-                              {label}
-                            </Badge>
-                          ),
-                        )}
-                        {/* The worst leads in a phone's row; how many more there are says to open it. */}
-                        {phone && wrong.length > 1 && (
-                          <>
-                            <Badge aria-hidden>{`+${wrong.length - 1}`}</Badge>
-                            <VisuallyHidden>
-                              {wrong
-                                .slice(1)
-                                .map((w) => w.label)
-                                .join(", ")}
-                            </VisuallyHidden>
-                          </>
-                        )}
-                      </span>
-                    ),
-                  }
-                : {}),
-              date: formatRelative(a.updated_at),
-              actions: canManage ? (
-                <Menu>
-                  <Menu.Trigger>
-                    <Button variant="ghost" icon={icons.more} aria-label={t("models.alias.actionsFor", "Actions for {name}", { name: a.name })} size="xs" />
-                  </Menu.Trigger>
-                  <Menu.Content align="end">
-                    <Menu.Item icon={icons.edit} onClick={() => open(a.id)}>
-                      {t("models.alias.editRoute", "Edit route")}
-                    </Menu.Item>
-                    <Menu.Item
-                      icon={icons.copy}
-                      onClick={() =>
-                        void navigate({
-                          to: "/orgs/$org/projects/$project/models/aliases/$alias",
-                          params: { org, project, alias: "new" },
-                          search: { from: a.id },
-                        })
-                      }
-                    >
-                      {t("models.alias.duplicate", "Duplicate")}
-                    </Menu.Item>
-                    <Menu.Item icon={icons.delete} variant="danger" onClick={() => askToDelete(a)}>
-                      {common.delete()}
-                    </Menu.Item>
-                  </Menu.Content>
-                </Menu>
-              ) : undefined,
-            };
+                            ),
+                          )}
+                          {/* The worst leads in a phone's row; how many more there are says to open it. */}
+                          {phone && wrong.length > 1 && (
+                            <>
+                              <Badge aria-hidden>{`+${wrong.length - 1}`}</Badge>
+                              <VisuallyHidden>
+                                {wrong
+                                  .slice(1)
+                                  .map((w) => w.label)
+                                  .join(", ")}
+                              </VisuallyHidden>
+                            </>
+                          )}
+                        </span>
+                      ),
+                    }
+                  : {}),
+                date: formatRelative(a.updated_at),
+                actions: canManage ? (
+                  <Menu>
+                    <Menu.Trigger>
+                      <Button variant="ghost" icon={icons.more} aria-label={t("models.alias.actionsFor", "Actions for {name}", { name: a.name })} size="xs" />
+                    </Menu.Trigger>
+                    <Menu.Content align="end">
+                      <Menu.Item icon={icons.edit} onClick={() => open(a.id)}>
+                        {t("models.alias.editRoute", "Edit route")}
+                      </Menu.Item>
+                      <Menu.Item
+                        icon={icons.copy}
+                        onClick={() =>
+                          void navigate({
+                            to: "/orgs/$org/projects/$project/models/aliases/$alias",
+                            params: { org, project, alias: "new" },
+                            search: { from: a.id },
+                          })
+                        }
+                      >
+                        {t("models.alias.duplicate", "Duplicate")}
+                      </Menu.Item>
+                      <Menu.Item icon={icons.delete} variant="danger" onClick={() => askToDelete(a)}>
+                        {common.delete()}
+                      </Menu.Item>
+                    </Menu.Content>
+                  </Menu>
+                ) : undefined,
+              };
             }),
           ]}
         />
