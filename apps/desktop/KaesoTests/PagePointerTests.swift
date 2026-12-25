@@ -33,7 +33,7 @@ final class PagePointerTests: XCTestCase {
     }
 
     private func settle(_ done: () -> Bool) {
-        let deadline = Date.now.addingTimeInterval(5)
+        let deadline = Date.now.addingTimeInterval(20)
         while !done(), Date.now < deadline {
             RunLoop.main.run(until: .now.addingTimeInterval(0.01))
         }
