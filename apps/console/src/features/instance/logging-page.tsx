@@ -18,10 +18,7 @@ export function InstanceLoggingPage() {
   const settings = useQuery({ ...instanceSettingsQuery, enabled: requestLogs });
   const s = settings.data;
   return (
-    <InstancePage
-      title={t("shell.settings.logging", "Logging")}
-      description={t("instance.loggingHint", "How long request logs are kept, for new organizations and at most.")}
-    >
+    <InstancePage title={t("shell.settings.logging", "Logging")}>
       {!requestLogs ? (
         <Empty
           icon={icons.requestLog}

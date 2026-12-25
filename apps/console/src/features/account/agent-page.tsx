@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertDialog, Banner, Button, Code, Empty, GrantSummary, Input, Section, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
-import { formatRelative } from "@logicplanes/kaeso-ui/format";
+import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import type { AgentActivityView, AgentCatalogue, AgentView, Grantable } from "~/api/generated/types";
@@ -10,7 +10,7 @@ import { agentActivityQuery, agentCatalogueQuery, agentQuery, grantableQuery } f
 import { useApiMutation } from "~/auth/mutation";
 import { useSession } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
-import { agentDates, agentLabel } from "~/format/agent";
+import { modelLabel } from "~/format/agent";
 import { t } from "~/i18n";
 import { leaveUnsaved, useUnsaved } from "~/kaeso/unsaved";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
@@ -64,8 +64,7 @@ export function AgentPage({ agent, search }: { agent: string; search: AgentSearc
 
 function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: AgentCatalogue; grantable: Grantable; search: AgentSearch }) {
   const navigate = useNavigate();
-  const label = agentLabel(agent);
-  const dates = agentDates(agent);
+  const model = modelLabel(agent.model);
   const saved = fromGrant(agent.grant, grantable);
   const askedFor = rightLabels(cat, [search.add ?? ""]);
   const [requested] = useState(() => (search.add ? withRequested(cat, grantable, saved, search.add, search.org, search.project) : null));
@@ -121,16 +120,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
   };
 
   return (
-    <SettingsPage
-      title={agent.name}
-      context={t("account.agents", "Agents")}
-      description={label ? t("account.agentLabelAndDates", "{label} · {dates}", { label, dates }) : dates}
-      actions={
-        <Button size="sm" variant="danger-secondary" onClick={() => setRevoking(true)}>
-          {t("account.revokeAgent", "Revoke")}
-        </Button>
-      }
-    >
+    <SettingsPage title={agent.name} context={t("account.agents", "Agents")}>
       {unsaved.confirm}
       {requested && (
         <Banner
@@ -164,6 +154,24 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
               >
                 <Input aria-label={t("common.name", "Name")} size="sm" value={name} onChange={(e) => draftName.edit(e.target.value)} maxLength={100} />
               </SavedField>
+            }
+          />
+          {agent.client && agent.client !== agent.name && (
+            <SettingsRow title={t("account.agentApp", "App")} control={<Text tone="secondary">{agent.client}</Text>} />
+          )}
+          {model && <SettingsRow title={t("account.agentModelFamily", "Model family")} control={<Text tone="secondary">{model}</Text>} />}
+          <SettingsRow title={t("account.agentAdded", "Added")} control={<Text tone="secondary">{formatDate(agent.created_at)}</Text>} />
+          <SettingsRow
+            title={t("common.lastUsed", "Last used")}
+            control={<Text tone="secondary">{agent.last_used_at ? formatRelative(agent.last_used_at) : t("common.never", "Never")}</Text>}
+          />
+          <SettingsRow
+            title={t("account.revokeAgentTitle", "Revoke agent")}
+            description={t("account.revokeAgentHint", "It's signed out at once and can't act for you any more.")}
+            control={
+              <Button size="sm" variant="danger-secondary" onClick={() => setRevoking(true)}>
+                {t("account.revokeAgent", "Revoke")}
+              </Button>
             }
           />
         </SettingsGroup>

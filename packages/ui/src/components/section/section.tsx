@@ -1,5 +1,6 @@
 import { Children, forwardRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
+import { useStarts } from "../../utils/inset.js";
 import { NavWordmark } from "../logo/nav-wordmark.js";
 import { SectionHeader, SettingsHeader } from "./section-header.js";
 
@@ -30,9 +31,10 @@ export const Section = forwardRef<HTMLElement, SectionProps>(function Section(
   { title, description, actions, rule, spacing = "default", children, className },
   ref,
 ) {
+  const starts = useStarts() && spacing === "settings";
   const Header = spacing === "settings" ? SettingsHeader : SectionHeader;
   return (
-    <section ref={ref} className={cn(KAESO_SECTION_VARIANTS.spacing[spacing].classes, className)}>
+    <section ref={ref} className={cn(KAESO_SECTION_VARIANTS.spacing[spacing].classes, starts && "first:mt-16", className)}>
       {(title || actions) && <Header title={title} description={description} actions={actions} rule={rule} />}
       {children}
     </section>

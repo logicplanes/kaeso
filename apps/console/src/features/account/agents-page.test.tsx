@@ -101,7 +101,9 @@ describe("the agents tab", () => {
     expect(screen.getByRole("button", { name: "Copy the CLI sign-in command" })).toBeInTheDocument();
     await user.click(entry);
     expect(await screen.findByRole("heading", { name: "Kaeso CLI" })).toBeInTheDocument();
-    expect(screen.getByText(/^Added .* · used .+$/)).toBeInTheDocument();
+    expect(screen.getByText("Added")).toBeInTheDocument();
+    expect(screen.queryByText("Model family")).not.toBeInTheDocument();
+    expect(screen.queryByText("App")).not.toBeInTheDocument();
     expect(screen.queryByText(/Unknown model/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText("Name"));
@@ -113,7 +115,7 @@ describe("the agents tab", () => {
     agentApi();
     on("GET", "me/agents", { data: [], has_more: false, next_cursor: null });
     await renderApp("/settings/account/agents");
-    expect(await screen.findByText("No agents yet; sign in from Kaeso CLI or connect an MCP client.")).toBeInTheDocument();
+    expect(await screen.findByText("None yet; agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")).toBeInTheDocument();
   });
 
   it("keeps the registered client visible after a CLI sign-in is renamed", async () => {
@@ -123,7 +125,8 @@ describe("the agents tab", () => {
     const entry = await screen.findByRole("link", { name: /Build machine/ });
     expect(entry).toHaveTextContent("Kaeso CLI");
     await user.click(entry);
-    expect(await screen.findByText(/^Kaeso CLI · Added /)).toBeInTheDocument();
+    expect(await screen.findByText("App")).toBeInTheDocument();
+    expect(screen.getByText("Kaeso CLI")).toBeInTheDocument();
   });
 
   it("renames an agent and shows its tool calls", async () => {
@@ -220,7 +223,9 @@ describe("the agents tab", () => {
     signedIn();
     agentApi(agentView({ last_used_at: null }));
     await renderApp(`/settings/account/agents/${AGENT}`);
-    expect(await screen.findByText(/^Claude · Added .* · used never$/)).toBeInTheDocument();
+    expect(await screen.findByText("Model family")).toBeInTheDocument();
+    expect(screen.getByText("Claude")).toBeInTheDocument();
+    expect(screen.getByText("Never")).toBeInTheDocument();
   });
 
   it("says when an agent is gone", async () => {

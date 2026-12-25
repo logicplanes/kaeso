@@ -10,7 +10,6 @@ import {
   DateRangePicker,
   DiffView,
   Empty,
-  FilterRow,
   Input,
   KeyValue,
   Link,
@@ -45,6 +44,7 @@ import { PhoneFilters, type PhoneFilter } from "~/kaeso/phone-filters";
 import { usePhone } from "~/shell/use-phone";
 import { NameOnItsWay } from "./by-id";
 import { phoneLines } from "./two-lines";
+import { PageFilters } from "~/shell/settings-page";
 
 const dateTag = () => (locale() === "en" ? "en-GB" : locale());
 const shortTime = (v: string) =>
@@ -322,7 +322,7 @@ export function AuditLog({
   );
   return (
     <>
-      <FilterRow filtersLabel={t("kaeso.audit.filters", "Filter the audit log")}>
+      <PageFilters filtersLabel={t("kaeso.audit.filters", "Filter the audit log")}>
         {phone ? (
           <>
             {targetField}
@@ -331,7 +331,7 @@ export function AuditLog({
         ) : (
           others
         )}
-      </FilterRow>
+      </PageFilters>
       {phone && !failed ? (
         <>
           <List

@@ -55,8 +55,6 @@ export function OrgAuditLogPage({ org, search }: { org: string; search: AuditSea
       title={t("org.auditLog.title", "Audit log")}
       hidden={t("org.auditLog.hidden", "You can't see the audit log here")}
       right="audit_log.view"
-      plain
-      description={t("org.auditLog.description", "Every change in the organization: who made it, when and what.")}
       actions={rights.has("audit_log.export") ? <AuditExportButton scope={{ org }} filters={filtersOf(search)} /> : undefined}
     >
       <AuditLog
