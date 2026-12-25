@@ -71,16 +71,11 @@ export function OrgSwitcher() {
   );
 }
 
-export function ProjectPlace({ force }: { force?: string }) {
+export function ProjectPlace() {
   const [current, setCurrent] = useState(projects[0]!.id);
   const name = projects.find((p) => p.id === current)!.name;
   return (
-    <Sidebar.Place
-      avatar={<Avatar name={name} kind="org" size={20} decorative />}
-      label={name}
-      aria-label="Switch project"
-      {...(force ? { "data-force": force } : {})}
-    >
+    <Sidebar.Place avatar={<Avatar name={name} kind="org" size={20} decorative />} label={name} aria-label="Switch project">
       <Menu.Group label="Projects">
         <Menu.RadioGroup value={current} onValueChange={setCurrent}>
           {projects.map((p, i) => (
@@ -160,6 +155,14 @@ export function Rail() {
   return <Console rail />;
 }
 
+function ForcedPlace({ force }: { force: string | undefined }) {
+  return (
+    <div className="contents" ref={force ? forceIn("button", force) : undefined}>
+      <ProjectPlace />
+    </div>
+  );
+}
+
 function DeletionOrgs() {
   const [current, setCurrent] = useState(org.id);
   return (
@@ -221,7 +224,7 @@ function Still({
             ) : groups ? (
               <>
                 <div className="flex flex-col gap-4">
-                  <ProjectPlace {...(place ? { force: place } : {})} />
+                  <ForcedPlace force={place} />
                   <Sidebar.Group>
                     <Sidebar.Item icon={icons.requestLog} active count={128}>
                       Request logs
@@ -260,7 +263,7 @@ function Still({
               </>
             ) : (
               <div className="flex flex-col gap-4">
-                <ProjectPlace {...(place ? { force: place } : {})} />
+                <ForcedPlace force={place} />
                 <Sidebar.Group>
                   <Sidebar.Item icon={icons.overview}>Overview</Sidebar.Item>
                   <Sidebar.Item icon={icons.requestLog} active count={128}>

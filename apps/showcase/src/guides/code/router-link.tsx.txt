@@ -1,0 +1,10 @@
+import { LinkProvider, type LinkComponentProps } from "@logicplanes/kaeso-ui";
+import { Link } from "react-router";
+
+function RouterLink({ href, ...props }: LinkComponentProps) {
+  return <Link to={href} {...props} />;
+}
+
+export function Links({ children }: { children: React.ReactNode }) {
+  return <LinkProvider component={RouterLink}>{children}</LinkProvider>;
+}

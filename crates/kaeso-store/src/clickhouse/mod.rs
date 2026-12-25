@@ -13,6 +13,7 @@ use sqlx::PgPool;
 use url::Url;
 
 pub use answer::{MissingRight, OtherAnswer};
+pub(crate) use answer::{says_disk_full, says_password_refused};
 
 use crate::StoreError;
 use crate::pg::{locks, with_advisory_lock};
@@ -484,7 +485,7 @@ impl ClickHouse {
                     continue;
                 };
                 return Err(match self.explain(e.into()).await {
-                    e if e.is_unavailable() => e,
+                    e if e.is_unavailable() || e.is_clickhouse_disk_full() => e,
                     StoreError::ClickHouse(e) => StoreError::ClickHouseMigrate(format!(
                         "migration {} ({}) failed: {e}",
                         migration.version, migration.name

@@ -180,6 +180,8 @@ Schema `Message`.
 | `usage.output_tokens` | `usage.output_tokens` | Includes thinking. |
 | `usage.output_tokens_details.thinking_tokens` | `usage.reasoning_tokens` | |
 | `usage.server_tool_use.web_search_requests` | `usage.web_searches` | The searches Anthropic bills per search; a stream's last usage counts every search of the reply. |
+| `usage.iterations` of type `compaction` | `usage.passes`, and added to the token counts | Anthropic bills a compaction but leaves it out of the counts at the top. Every other iteration is in them already. |
+| `usage.speed: "fast"`, `usage.inference_geo: "us"`, an `advisor_message` iteration | `usage.billed_as`: `fast`, `us`, `advisor_message` | What isn't billed at the model's list price. |
 | the whole `usage` (with `server_tool_use`, `service_tier`, `inference_geo`, `iterations` and unknown keys) | `usage.raw` (bound to its origin) | Written again with the same keys and values for Anthropic replies. |
 
 With a pricer in `EncodeCtx`, the encoder writes the request's cost into `usage` as `cost`, `cost_partial`, `cost_currency`, `cost_in_currency`, and into a stream's last usage event ([cost in usage](cross-format.md#cost-in-usage)).
