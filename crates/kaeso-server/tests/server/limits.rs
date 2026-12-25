@@ -2160,16 +2160,10 @@ async fn requests_are_refused_while_the_limits_cannot_be_loaded() {
     );
 }
 
-async fn counter_exists(env: &Env, limit: &Value) -> bool {
-    let id: kaeso_core::id::LimitId = limit["id"].as_str().unwrap().parse().unwrap();
+async fn counted(env: &Env, counter: &str) -> Option<i64> {
     let mut conn = env.services.valkey.conn();
-    redis::cmd("HEXISTS")
-        .arg(
-            env.app
-                .state
-                .valkey
-                .key(&format!("lim:{}:total", id.uuid())),
-        )
+    redis::cmd("HGET")
+        .arg(counter)
         .arg("v")
         .query_async(&mut conn)
         .await
@@ -2237,13 +2231,25 @@ async fn a_budget_charge_without_an_answer_is_dropped_at_once_and_rebuilt() {
     let lim_id = lim["id"].as_str().unwrap();
     assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
     used(&env, lim_id, "28").await;
+    let raw: kaeso_core::id::LimitId = lim_id.parse().unwrap();
+    let counter = env
+        .app
+        .state
+        .valkey
+        .key(&format!("lim:{}:total", raw.uuid()));
+    assert_eq!(counted(&env, &counter).await, Some(28));
     let second =
-        answer_with_outage_in_flight(&env, &secret, || valkey.drop_before_next_reply()).await;
+        answer_with_outage_in_flight(&env, &secret, || valkey.drop_reply_to(&counter)).await;
     assert_eq!(second.status, StatusCode::OK, "{}", second.text());
-    common::eventually("the counter being dropped", || async {
-        !counter_exists(&env, &lim).await
-    })
-    .await;
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    while let Some(counted) = counted(&env, &counter).await {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the counter was not dropped: it holds {counted}, {} remembered",
+            env.app.state.distrusted.len()
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
     assert!(env.app.state.distrusted.is_empty());
     env.app.state.in_flight.settled().await;
     kaeso_server::services::usage::flush(&env.app.state)
