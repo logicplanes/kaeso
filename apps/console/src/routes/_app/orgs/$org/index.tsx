@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { inTime } from "~/api/in-time";
+import { orgCredentialsQuery } from "~/api/queries/credentials";
+import { mcpServersQuery } from "~/api/queries/mcp-servers";
 import { orgProjectsQuery, orgRetirementsQuery } from "~/api/queries/projects";
 import { monthByProjectQuery } from "~/api/queries/usage";
 import { whatsNewQuery } from "~/api/queries/whats-new";
@@ -18,13 +20,18 @@ export const Route = createFileRoute("/_app/orgs/$org/")({
     const news = queryClient.prefetchQuery(whatsNewQuery);
     const projects = inTime(queryClient, orgProjectsQuery(org, true));
     const session = queryClient.getQueryData(sessionQuery.queryKey);
-    const spend = session && orgRights(session, org).has("costs.org.view") && inTime(queryClient, monthByProjectQuery(org, utcDay(new Date())));
+    const rights = session && orgRights(session, org);
+    const spend = rights?.has("costs.org.view") && inTime(queryClient, monthByProjectQuery(org, utcDay(new Date())));
+    // Without any, their cells hold a sentence instead of a list, and on a phone everything under them would move up.
+    const servers = rights?.has("mcp_servers.view") && inTime(queryClient, mcpServersQuery(org));
+    const keys = rights?.has("provider_credentials.view") && inTime(queryClient, orgCredentialsQuery(org));
     void import("@logicplanes/kaeso-ui/charts/sparkline");
     // The retiring-models warning sits above the figures, so the page waits for this short list: arriving after the first
     // frame, it pushed everything under it down. What's new decides whether the release banner stands above it, and the
-    // number of projects, and of those with spend, how the figures stand beside their list, so it waits for those and for the figures' code. The
-    // layout route waits for the providers meanwhile, so none of them costs an extra trip.
-    await Promise.allSettled([HomeFigures.preload(), queryClient.prefetchQuery(orgRetirementsQuery(org)), news, projects, spend]);
+    // number of projects, and of those with spend, how the figures
+    // stand beside their list, so it waits for those and for the figures' code. The layout route waits for the providers
+    // meanwhile, so none of them costs an extra trip.
+    await Promise.allSettled([HomeFigures.preload(), queryClient.prefetchQuery(orgRetirementsQuery(org)), news, projects, spend, servers, keys]);
     if (queryClient.getQueryData(orgRetirementsQuery(org).queryKey)?.data.length) await Promise.allSettled([RetiringProjects.preload()]);
   },
   component: Overview,

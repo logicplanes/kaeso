@@ -326,6 +326,38 @@ describe("the organization overview", () => {
     expect(list.nextElementSibling).toBeNull();
   });
 
+  it("keeps as many rows for the projects' usage as there are projects, so nothing under them moves", async () => {
+    signedIn({ projects: fourProjects.slice(0, 3) });
+    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) =>
+      query.get("group_by") === "project" && query.get("from") !== "2026-10-01" ? new Promise(() => {}) : { data: [] },
+    );
+    on("GET", "orgs/:org/usage/timeline", { data: [] });
+    models(0);
+    await renderApp(`/orgs/${ORG}`);
+    const list = await screen.findByRole("list", { name: "Projects" });
+    expect(list).toHaveAttribute("aria-busy", "true");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it.each([
+    ["MCP servers", "orgs/:org/mcp-servers", "MCP servers", "No MCP server yet; one gives your apps tools to call"],
+    ["provider keys", "orgs/:org/credentials", "Providers", "No provider key yet; Kaeso needs one to call models"],
+  ])("never draws rows for %s an organization doesn't have", async (_, path, list, sentence) => {
+    signedIn();
+    usage();
+    models(0);
+    on("GET", "orgs/:org/mcp-servers", page([]));
+    on("GET", "orgs/:org/credentials", page([]));
+    on("GET", path, () => new Promise((resolve) => setTimeout(() => resolve(page([])), 1_000)));
+    let rows = false;
+    const watch = new MutationObserver(() => (rows ||= !!document.querySelector(`ol[aria-label="${list}"][aria-busy]`)));
+    watch.observe(document.body, { childList: true, subtree: true });
+    await renderApp(`/orgs/${ORG}`);
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    watch.disconnect();
+    expect(rows).toBe(false);
+  });
+
   it("writes the projects' shares so that they add up", async () => {
     signedIn({ projects: fourProjects.slice(0, 3) });
     on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => ({

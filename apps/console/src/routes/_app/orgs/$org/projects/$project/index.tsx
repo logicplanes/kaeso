@@ -16,12 +16,18 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/")({
     const session = queryClient.getQueryData(sessionQuery.queryKey);
     const access = session && queryClient.getQueryData(projectRightsQuery(session, org, project).queryKey);
     const limits = access?.rights.has("limits.view") ? queryClient.prefetchQuery(limitsQuery(org, project, { level: "project" })) : undefined;
-    const latest = session?.request_logs && access?.rights.has("logs.metadata.view") ? inTime(queryClient, latestLogsQuery(org, project)) : undefined;
+    const newest = latestLogsQuery(org, project);
+    const latest = session?.request_logs && access?.rights.has("logs.metadata.view") ? inTime(queryClient, newest) : undefined;
+    const empty = latest?.then(() =>
+      access && queryClient.getQueryData(newest.queryKey)?.length === 0
+        ? import("~/features/project/empty-cells").then((m) => m.emptyCells(queryClient, org, project, access.rights))
+        : undefined,
+    );
     void import("@logicplanes/kaeso-ui/charts/sparkline");
     // The share button sits before the period in the header, and a monthly spend budget's meter grows the month's cell:
     // drawn after the first frame, they pushed what is beside and under them, as the figures' own code would. Whether there is any request yet decides how the
     // figures stand beside the newest ones.
-    await Promise.allSettled([ShareCard.preload(), HomeFigures.preload(), limits, latest]);
+    await Promise.allSettled([ShareCard.preload(), HomeFigures.preload(), limits, empty]);
     if (monthSpendBudget(queryClient.getQueryData(limitsQuery(org, project, { level: "project" }).queryKey))) await Promise.allSettled([Limit.preload()]);
   },
   component: Overview,
