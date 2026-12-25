@@ -73,7 +73,7 @@ describe("PageHeader", () => {
     expect(heading.className).not.toMatch(/shrink-/);
     expect(screen.getByRole("tablist").closest(".tabs-room")).toHaveClass("flex-1");
     // The box around a back button and the title steps aside, so the back button never shrinks under the tabs.
-    expect(heading.parentElement).toHaveClass("lg:contents");
+    expect(heading.parentElement).toHaveClass("beside:contents");
   });
 });
 
@@ -100,7 +100,7 @@ describe("PageHeader in a small window", () => {
     expect(bar().firstElementChild).toBe(screen.getByRole("button", { name: "Back to aliases" }));
     expect(bar()).toContainElement(screen.getByRole("button", { name: "Save" }));
     const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
-    expect(css).toMatch(/@utility page-head \{\s+@apply min-h-48 /);
+    expect(css).toMatch(/@utility page-head \{\s+@apply h-52 min-h-48 [^}]*@variant bar \{\s+height: auto;/);
   });
 
   it("leaves the place to the sidebar beside a wide window's page", () => {

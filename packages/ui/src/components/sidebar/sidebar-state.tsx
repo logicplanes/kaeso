@@ -103,7 +103,7 @@ export interface SidebarProviderProps {
 // Under this an app's panel would leave the page too little room beside the rail.
 const DOCKS_FROM = 960;
 
-const useNarrow = (below = 0) => useMediaQuery(`(max-width: ${below - 1}px)`);
+const useNarrow = (below = 1) => useMediaQuery(`(max-width: ${below - 1}px)`);
 
 export function SidebarState({
   railed = false,

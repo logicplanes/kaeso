@@ -7,15 +7,15 @@ import { useCallback, useSyncExternalStore } from "react";
 const UPRIGHT = "(pointer: coarse) and (max-width: 639px)";
 export const PHONE = `${UPRIGHT}, (pointer: coarse) and (max-height: 479px)`;
 
-const matches = (query: string) => window.matchMedia(query).matches;
+const matches = (query: string) => !!window.matchMedia?.(query).matches;
 
 /** Whether a media query holds, and again when that changes; `onServer` is what a page rendered ahead assumes. */
 export function useMediaQuery(query: string, onServer = false): boolean {
   const watch = useCallback(
     (change: () => void) => {
-      const media = window.matchMedia(query);
-      media.addEventListener("change", change);
-      return () => media.removeEventListener("change", change);
+      const media = window.matchMedia?.(query);
+      media?.addEventListener("change", change);
+      return () => media?.removeEventListener("change", change);
     },
     [query],
   );

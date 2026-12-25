@@ -83,12 +83,28 @@ describe("MetricTabs, with their figures", () => {
     expect(screen.getByRole("tab", { name: "Requests" })).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("tab", { name: "Requests" })).not.toHaveAccessibleDescription();
   });
+  it("shows every figure's change or none, since they stand beside each other to be compared", () => {
+    let narrow = true;
+    // The second change has no room beside its figure and stands a line under it.
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return narrow && this.matches("[data-change]") && !!this.closest("[role=tab]")?.textContent?.startsWith("Tokens") ? 40 : 0;
+    });
+    const items = [tabs[0]!, { ...tabs[1]!, change: { value: 0.02 } }];
+    const { unmount } = show({ items });
+    expect(screen.getByRole("tablist")).toHaveAttribute("data-bare");
+    expect(screen.getByRole("tablist")).toHaveClass("data-bare:[&_[data-change]]:invisible");
+    unmount();
+    narrow = false;
+    show({ items });
+    expect(screen.getByRole("tablist")).not.toHaveAttribute("data-bare");
+    vi.restoreAllMocks();
+  });
   it("gives the last of an odd number a phone's row to itself, and leaves an even number two by two", () => {
     const { unmount } = show();
-    expect(screen.getAllByRole("tab").map((tab) => tab.classList.contains("max-sm:col-span-2"))).toEqual([false, false, true]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.classList.contains("@max-[640px]:col-span-2"))).toEqual([false, false, true]);
     unmount();
     show({ items: tabs.slice(0, 2) });
-    expect(screen.getAllByRole("tab").some((tab) => tab.classList.contains("max-sm:col-span-2"))).toBe(false);
+    expect(screen.getAllByRole("tab").some((tab) => tab.classList.contains("@max-[640px]:col-span-2"))).toBe(false);
   });
 });
 
@@ -393,7 +409,7 @@ describe("RankList", () => {
     const rows = screen.getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Claude Haiku 5.553%↑12%31,629");
     expect(rows[0]).not.toHaveTextContent(/better|worse/);
-    expect(screen.getByText("53%")).toHaveClass("max-sm:hidden");
+    expect(screen.getByText("53%")).toHaveClass("foot:hidden");
     expect(rows[1]).toHaveTextContent("↓30% better");
     expect(rows[2]).toHaveTextContent("GPT-6 SolNew12");
     expect(rows[3]).toHaveTextContent(/^Whisper2$/);

@@ -217,7 +217,7 @@ describe("Sheet", () => {
       </Sheet>,
     );
     const sheet = await screen.findByRole("dialog", { name: "Request" });
-    expect(sheet).toHaveClass("top-8", "right-8", "bottom-8", "max-sm:inset-0", "max-sm:w-auto", "max-sm:max-w-none", "max-sm:rounded-none");
+    expect(sheet).toHaveClass("top-8", "right-8", "bottom-8", "foot:phone-whole");
   });
 });
 
