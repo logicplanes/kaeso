@@ -90,7 +90,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
             ref={ref}
             aria-label={title}
             className={cn(
-              "flex max-w-full-bleed-4 flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion",
+              "flex max-w-(--available-width) flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion",
               KAESO_PICKER_POPOVER_VARIANTS.width[width].classes,
             )}
           >
