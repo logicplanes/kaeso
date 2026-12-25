@@ -585,7 +585,9 @@ describe("the page's own bar in a small window", () => {
 
   it("takes the place of the frame's bar, except in a desktop app's window", () => {
     const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
-    expect(css).toMatch(/:root:not\(\[data-shell\]\) \[data-app-frame\]:has\(\[data-page-bar\]\) > \[data-phone-bar\]:not\(:has\(\[data-frame-band\]\)\) \{\s+display: none;/);
+    expect(css).toMatch(
+      /:root:not\(\[data-shell\]\) \[data-app-frame\]:has\(\[data-page-bar\]\) > \[data-phone-bar\]:not\(:has\(\[data-frame-band\]\)\) \{\s+display: none;/,
+    );
   });
 
   it("opens the navigation from the page's menu button, says so, and gives it the focus back", async () => {

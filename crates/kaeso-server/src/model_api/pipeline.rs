@@ -51,6 +51,7 @@ use crate::services::cooldowns;
 use crate::services::credentials::{self, ResolveError as CredentialError};
 use crate::services::guardrails::rules::LogMasks;
 use crate::services::log_media::Keep;
+use crate::services::log_parts;
 use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
 use crate::services::unbound_thinking;
@@ -337,8 +338,9 @@ impl Recording {
         self.state.in_flight.finish(async move {
             if let Some(logging) = logging {
                 match logging.await.and_then(|logged| logged) {
-                    Ok((body, left)) => {
-                        o.request_body = Some(body);
+                    Ok((read, left)) => {
+                        o.request_body = Some(read.text);
+                        o.request_cuts = read.split.into();
                         o.request_logged = Some(left);
                     }
                     Err(e) => {
@@ -517,6 +519,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         upstream_request_id: None,
         request_body: None,
         request_logged: None,
+        request_cuts: log_parts::Cuts::Unread,
         reply: None,
         cancelled: false,
         stream_progress: None,
@@ -1256,20 +1259,20 @@ pub(crate) fn in_place<T>(bytes: usize, work: impl FnOnce() -> T) -> T {
     }
 }
 
-type LoggedEarly = tokio::task::JoinHandle<Result<(Bytes, Keep), tokio::task::JoinError>>;
+type LoggedEarly = tokio::task::JoinHandle<Result<(log_parts::Read, Keep), tokio::task::JoinError>>;
 
 // A large body is written as the log keeps it on a blocking thread while the request is
 // decoded, so the raw body is let go once both are done instead of being held for the whole
 // call. The allowance it leaves goes with it, so the record writes only the reply.
-fn logged_early(body: Bytes, keep_media: bool) -> LoggedEarly {
+fn logged_early(body: Bytes, ingress: DialectId, keep_media: bool) -> LoggedEarly {
     let write = move || {
         let mut keep = if keep_media {
             Keep::media()
         } else {
             Keep::nothing()
         };
-        let logged = crate::services::log_media::shared_body(body, &mut keep);
-        (logged, keep)
+        let read = log_parts::read(body, log_parts::history_keys(ingress), Some(&mut keep));
+        (read, keep)
     };
     tokio::spawn(crate::off_thread::compute(write))
 }
@@ -1696,7 +1699,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             if decoded.len() < OFF_THREAD_BYTES {
                 rec.outcome().request_body = Some(decoded.clone());
             } else {
-                rec.logging = Some(logged_early(decoded.clone(), keep_media));
+                rec.logging = Some(logged_early(decoded.clone(), ingress, keep_media));
             }
         }
         let request_bytes = decoded.len();

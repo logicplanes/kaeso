@@ -37,7 +37,7 @@ The **Share** button is where each view is shown:
 | Shared | Where | What the link shows |
 | --- | --- | --- |
 | Analytics | **Analytics** of the organization or a project | The totals of the period, the chart of the metric you choose against the days before, and the usage by project, model, key, member, route and client |
-| Member stats | A member's sheet under **Organization settings** → **Members** | One member's requests, tokens, cost, cache hits and trend, by model and project |
+| Member stats | A member's sheet under **Organization settings** › **Members** | One member's requests, tokens, cost, cache hits and trend, by model and project |
 | Budget status | A project's **Limits** | The project's limits and budgets with what they used and where they are heading |
 | Project summary | A project's **Overview** | The period the overview shows: requests, cost, error rate and top models |
 
@@ -64,9 +64,9 @@ The page opens at `https://kaeso.example.com/share/…` in the viewer's language
 
 ## Manage links
 
-**Organization settings** → **Shared links** lists the links that still work, with their audience, maker, views, last opening and expiry. **Revoke** stops a link at once. Without `usage.share.manage` you see and revoke only your own links.
+**Organization settings** › **Shared links** lists the links that still work, with their audience, maker, views, last opening and expiry. **Revoke** stops a link at once. Without `usage.share.manage` you see and revoke only your own links.
 
-Under **Organization settings** → **Security**, **Shared links** sets **Allow shared links** (**Off**, **Members only** or **Anyone with the link**) and the **Longest expiry**. Tightening the policy applies to links made before: with **Off** they stop working, and with **Members only** they need a member's sign-in that meets the organization's sign-in rules, such as two-factor authentication or single sign-on. Instance admins can turn shared links off for the whole install ([instance administration](instance-administration.md#change-install-settings)).
+Under **Organization settings** › **Security**, **Shared links** sets **Allow shared links** (**Off**, **Members only** or **Anyone with the link**) and the **Longest expiry**. Tightening the policy applies to links made before: with **Off** they stop working, and with **Members only** they need a member's sign-in that meets the organization's sign-in rules, such as two-factor authentication or single sign-on. Instance admins can turn shared links off for the whole install ([instance administration](instance-administration.md#change-install-settings)).
 
 Making, opening and revoking a link are in the audit log. Holders of `usage.share.manage` get an email when someone shares a link, and the organization's webhooks for **Security settings changed** get a `share.created` event ([webhooks](webhooks.md)).
 

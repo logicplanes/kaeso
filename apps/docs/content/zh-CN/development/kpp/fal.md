@@ -30,7 +30,7 @@ sequenceDiagram
     F-->>K: 模型的输出
 ```
 
-Kaeso 只跟随 fal 返回的 URL，并且只在 `queue.fal.run` 和 `queue.falrun.com` 上；它保留这些 URL 的路径，并发送到提供商的基础 URL。fal 只给出结果 URL 时，状态 URL 是结果 URL 后接 `/status`。每个请求都带 `X-Fal-Store-IO: 0`，使 fal 不在账号的请求历史中保存输入和输出。
+Kaeso 只跟随 fal 返回的 URL，并且只在 `queue.fal.run` 和 `queue.falrun.com` 上；它保留这些 URL 的路径，并发送到服务商的基础 URL。fal 只给出结果 URL 时，状态 URL 是结果 URL 后接 `/status`。每个请求都带 `X-Fal-Store-IO: 0`，使 fal 不在账号的请求历史中保存输入和输出。
 
 图片请求在请求的时间限制内等待结果。视频任务是 [Videos API](../../api/videos.md) 的任务：它在 fal 的 id 是结果路径，每次查询都询问状态 URL，下载时从结果 URL 取得视频的链接。
 
