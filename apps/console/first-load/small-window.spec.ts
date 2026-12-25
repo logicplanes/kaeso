@@ -9,6 +9,8 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 const TABLET = { viewport: { width: 1180, height: 820 }, hasTouch: true } satisfies BrowserContextOptions;
 
 const bar = (tab: Page) => tab.locator("[data-page-bar]");
+// While one page gives way to the next, both stand in the document for a moment, the leaving one hidden.
+const pageBody = (tab: Page) => tab.locator("main [data-frame-body]").filter({ visible: true });
 const heading = (tab: Page, name: string) => tab.getByRole("heading", { level: 1, name, exact: true });
 const layer = (tab: Page) => tab.locator("[data-phone-layer][data-open]");
 const number = (el: Locator, read: string) => el.evaluate((node, name) => (node as unknown as Record<string, number>)[name] ?? 0, read);
@@ -156,7 +158,7 @@ test.describe("turning a tablet, across 1024 and 640px and back", () => {
   test("keeps a list where it was scrolled to", async ({ browser, answers }) => {
     const tab = await open(browser, answers, `${project}/keys`, TABLET);
     await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
-    const body = tab.locator("main [data-frame-body]");
+    const body = pageBody(tab);
     await body.evaluate((el) => ((el as unknown as { scrollTop: number }).scrollTop = 900));
     await turn(tab, async (at) => expect(await number(body, "scrollTop"), at).toBeGreaterThan(600));
     await tab.context().close();
@@ -313,11 +315,14 @@ test("back returns to a list's place, also after the page after it was loaded an
   for (const reload of [false, true]) {
     const tab = await open(browser, answers, `${project}/keys`, { viewport: { width: 1440, height: 700 } });
     await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
-    const body = tab.locator("main [data-frame-body]");
+    // What remembers a list's place loads after the page; nobody scrolls and leaves before it is in, but a test does.
+    await tab.waitForLoadState("networkidle");
+    const body = pageBody(tab);
     await body.evaluate((el) => ((el as unknown as { scrollTop: number }).scrollTop = 900));
     await tab.locator(`a[href="${project}/limits"]`).first().click();
     await expect(heading(tab, "Limits")).toBeVisible();
     if (reload) {
+      await tab.waitForLoadState("networkidle");
       await tab.reload();
       await expect(heading(tab, "Limits")).toBeVisible();
     }
