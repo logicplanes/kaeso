@@ -9,7 +9,7 @@ export const KAESO_TEXT_VARIANTS = {
     caption: { classes: "text-caption font-medium", description: "12/16 500: group labels, badges, table headers" },
     small: { classes: "text-small", description: "13/18: descriptions, secondary cells, hints" },
     body: { classes: "text-body", description: "14/20: the default" },
-    "body-lg": { classes: "text-body-lg font-medium", description: "15/22 500: settings row titles, dialog body" },
+    "body-lg": { classes: "text-body-lg font-medium", description: "15/22 500: lead sentences, dialog body" },
     "title-sm": { classes: "text-title-sm font-semibold", description: "17/24 600: section and dialog titles" },
     title: { classes: "text-title font-semibold", description: "20/26 600, -0.022em: empty-state and compact page titles" },
     "title-lg": { classes: "text-title-lg font-semibold", description: "28/32 600, -0.032em: settings page titles, auth screens" },

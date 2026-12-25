@@ -146,6 +146,7 @@
   "logs.noMatchHint": "移除筛选条件或扩大时间范围。",
   "logs.off": "此安装已关闭请求日志",
   "logs.offHint": "用量、限额和预算仍会统计每个请求。",
+  "logs.keyNotId": "这是密钥，不是 ID",
   "logs.openById": "按 ID 打开请求",
   "logs.param.audio": "音频输出",
   "logs.param.modalities": "输出模态",
@@ -273,6 +274,7 @@
   "logs.inspector.costMeasured": "按音频时长计算，时长由 Kaeso 从文件中读取",
   "logs.inspector.costUnasked": "Kaeso 无法向服务商询问任务的结果",
   "logs.inspector.costUnknown": "所生成内容没有价格",
+  "logs.media.audioLength": "音频 {duration}",
   "logs.media.hint": "{label}：{units}",
   "logs.media.images": "{count, plural, other {# 张图片}}",
   "logs.media.imagesSent": "已发送 {count, plural, other {# 张图片}}",
@@ -506,5 +508,12 @@
   "logs.stop.bySomeone": "有人停止了它",
   "logs.inspector.onlyGroup": "仅显示来自此组的请求",
   "logs.inspector.searchCap": "网页搜索",
-  "logs.inspector.searchCapSet": "因支出预算，Kaeso 将其限制为 {count, plural, other {# 次搜索}}"
+  "logs.inspector.searchCapSet": "因支出预算，Kaeso 将其限制为 {count, plural, other {# 次搜索}}",
+  "logs.range.shortHour": "1 小时",
+  "logs.range.shortDay": "24 小时",
+  "logs.range.shortWeek": "7 天",
+  "logs.range.shortMonth": "30 天",
+  "logs.findFilter": "查找筛选条件",
+  "logs.noSuchFilter": "没有这个名称的筛选条件",
+  "logs.addFilterSet": "添加筛选，已设置 {count} 项"
 }

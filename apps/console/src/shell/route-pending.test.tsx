@@ -1,9 +1,12 @@
-import { use } from "react";
-import { act, render, screen } from "@testing-library/react";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { expect, it, vi } from "vitest";
+import { Suspense, use } from "react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { asPhone } from "~/test/phone";
+import { endsWithItsTest } from "~/test/render";
 import { lazyPending } from "./lazy-pending";
 import { RoutePending } from "./route-pending";
+import { RoutePending as Loading } from "./route-pending-load";
 
 type View = typeof RoutePending;
 
@@ -19,6 +22,7 @@ async function open(frame: () => Promise<View>) {
     history: createMemoryHistory({ initialEntries: ["/"] }),
     defaultPendingComponent: lazyPending(frame),
   });
+  endsWithItsTest(router);
   const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)));
   render(<RouterProvider router={router} />);
   await settle();
@@ -31,6 +35,17 @@ async function open(frame: () => Promise<View>) {
 it("shows a frame before there is a match, then the page", async () => {
   expect(await open(() => Promise.resolve(RoutePending))).toContain("Opening Kaeso…");
   expect(screen.getByRole("heading", { name: "Limits" })).toBeInTheDocument();
+});
+
+it("leaves a small window the shape that stands there already, and only says that the console opens", async () => {
+  asPhone();
+  document.documentElement.dataset["boot"] = "list";
+  onTestFinished(() => document.documentElement.removeAttribute("data-boot"));
+  let said: string | null = null;
+  const shown = open(() => Promise.resolve(RoutePending));
+  await waitFor(() => expect((said = screen.getByRole("status").textContent)).toBe("Opening Kaeso…"));
+  expect(screen.getByRole("status")).toHaveClass("sr-only");
+  expect(await shown).toBe(said);
 });
 
 it.each<[string, () => Promise<View>]>([
@@ -46,4 +61,32 @@ it.each<[string, () => Promise<View>]>([
 ])("shows the page after a frame that %s", async (_, frame) => {
   await open(frame);
   expect(screen.getByRole("heading", { name: "Limits" })).toBeInTheDocument();
+});
+
+it("is in with the sidebar's menus, so the first slow page a press opens never leaves its place empty", async () => {
+  await import("./sidebar-menus");
+  await vi.dynamicImportSettled();
+  const root = createRootRoute();
+  const app = createRoute({ getParentRoute: () => root, id: "_app" });
+  const page = createRoute({
+    getParentRoute: () => app,
+    path: "/orgs/$org/providers",
+    component: () => (
+      <Suspense fallback={<p>Nothing</p>}>
+        <Loading />
+      </Suspense>
+    ),
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([app.addChildren([page])]),
+    history: createMemoryHistory({ initialEntries: ["/orgs/org_1/providers"] }),
+  });
+  let empty = false;
+  const watch = new MutationObserver(() => (empty ||= !!screen.queryByText("Nothing")));
+  watch.observe(document.body, { childList: true, subtree: true });
+  onTestFinished(() => watch.disconnect());
+  render(<RouterProvider router={router} />);
+  expect(await screen.findByRole("heading", { name: "Providers" })).toBeInTheDocument();
+  expect(screen.getByRole("grid", { name: "Loading" })).toBeInTheDocument();
+  expect(empty).toBe(false);
 });

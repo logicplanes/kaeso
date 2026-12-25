@@ -37,19 +37,38 @@ export function SecurityPage() {
   const me = useQuery(meQuery);
   const m = me.data;
   return (
-    <SettingsPage
-      title={t("account.security", "Security")}
-      context={t("account.title", "Account")}
-      description={t("account.securityHint", "How you sign in: your password, a second factor and single sign-on.")}
-    >
+    <SettingsPage title={t("account.security", "Security")} context={t("account.title", "Account")}>
       {me.isError ? (
         <LoadFailed query={me} title={t("account.securityFailed", "Your security settings couldn't load")} />
       ) : !m ? (
-        <SettingsLoading rows={2} />
+        <SettingsLoading
+          sections={[
+            {
+              title: t("account.signIn", "Sign-in"),
+              description: t("account.signInHint", "Single sign-on leaves the second factor to your provider."),
+              rows: [
+                { title: t("account.password", "Password"), hint: t("account.passwordHint", "Changing it signs out your other sessions."), control: "button" },
+                {
+                  title: t("account.twoFactor", "Two-factor authentication"),
+                  hint: t("account.authenticatorOff", "Off; signing in needs only the password or a sign-in link."),
+                  control: "button",
+                },
+              ],
+            },
+          ]}
+        />
       ) : (
         <>
-          <PasswordSection hasPassword={m.has_password} email={m.email} />
-          <TwoFactorSection enabled={m.totp_enabled} codesLeft={m.recovery_codes_left} />
+          <Section
+            spacing="settings"
+            title={t("account.signIn", "Sign-in")}
+            description={t("account.signInHint", "Single sign-on leaves the second factor to your provider.")}
+          >
+            <SettingsGroup>
+              <PasswordRow hasPassword={m.has_password} email={m.email} />
+              <TwoFactorRows enabled={m.totp_enabled} codesLeft={m.recovery_codes_left} />
+            </SettingsGroup>
+          </Section>
           <SingleSignOnSection />
         </>
       )}
@@ -57,7 +76,7 @@ export function SecurityPage() {
   );
 }
 
-function PasswordSection({ hasPassword, email }: { hasPassword: boolean; email: string | null | undefined }) {
+function PasswordRow({ hasPassword, email }: { hasPassword: boolean; email: string | null | undefined }) {
   const [open, setOpen] = useState(false);
   const { session, managed_by: managedBy } = useSession();
   const confinedSso = session.method === "oidc" && (!managedBy || session.sso_org !== managedBy.org);
@@ -65,29 +84,31 @@ function PasswordSection({ hasPassword, email }: { hasPassword: boolean; email: 
   const control = linkTo ? (
     <EmailPasswordLink email={linkTo} />
   ) : (
-    <Button size="sm" onClick={() => setOpen(true)}>
-      {hasPassword ? t("account.changePassword", "Change password") : t("account.setPassword", "Set password")}
+    <Button
+      size="sm"
+      aria-label={hasPassword ? t("account.changePassword", "Change password") : t("account.setPassword", "Set password")}
+      onClick={() => setOpen(true)}
+    >
+      {hasPassword ? t("account.change", "Change") : t("account.set", "Set")}
     </Button>
   );
   return (
-    <Section spacing="settings" title={t("account.password", "Password")}>
-      <SettingsGroup>
-        <SettingsRow
-          title={t("account.password", "Password")}
-          description={
-            hasPassword
-              ? t("account.passwordHint", "Changing it signs out your other sessions.")
-              : linkTo
-                ? t("account.passwordByEmail", "Not set; set one through a link sent to your email.")
-                : t("account.passwordNotSet", "Not set; you sign in with a link or SSO.")
-          }
-          control={control}
-        />
-      </SettingsGroup>
+    <>
+      <SettingsRow
+        title={t("account.password", "Password")}
+        description={
+          hasPassword
+            ? t("account.passwordHint", "Changing it signs out your other sessions.")
+            : linkTo
+              ? t("account.passwordByEmail", "Not set; set one through a link sent to your email.")
+              : t("account.passwordNotSet", "Not set; you sign in with a link or SSO.")
+        }
+        control={control}
+      />
       <DialogScope open={open}>
         <PasswordDialog hasPassword={hasPassword} email={email} open={open} onOpenChange={setOpen} />
       </DialogScope>
-    </Section>
+    </>
   );
 }
 
@@ -206,7 +227,7 @@ interface TwoFactorState {
 
 const TWO_FACTOR_CLOSED: TwoFactorState = { open: false, codes: null };
 
-function TwoFactorSection({ enabled, codesLeft }: { enabled: boolean; codesLeft: number }) {
+function TwoFactorRows({ enabled, codesLeft }: { enabled: boolean; codesLeft: number }) {
   const queryClient = useQueryClient();
   const [twoFactor, setTwoFactor] = useState<TwoFactorState>(TWO_FACTOR_CLOSED);
   const [turningOff, setTurningOff] = useState(false);
@@ -217,45 +238,39 @@ function TwoFactorSection({ enabled, codesLeft }: { enabled: boolean; codesLeft:
   }, []);
   const closeTwoFactor = useCallback(() => setTwoFactor(TWO_FACTOR_CLOSED), []);
   return (
-    <Section
-      spacing="settings"
-      title={t("account.twoFactor", "Two-factor authentication")}
-      description={t("account.twoFactorHint", "A code at each password or link sign-in; SSO leaves it to your provider.")}
-    >
-      <SettingsGroup>
-        {enabled ? (
-          <>
-            <SettingsRow
-              title={t("account.authenticatorApp", "Authenticator app")}
-              description={t("account.authenticatorOn", "On, so organizations that require it accept your sign-ins.")}
-              control={
-                <Button size="sm" variant="danger-secondary" onClick={() => setTurningOff(true)}>
-                  {t("account.turnOff", "Turn off")}
-                </Button>
-              }
-            />
-            <SettingsRow
-              title={t("account.recoveryCodes", "Recovery codes")}
-              description={t("account.recoveryCodesLeft", "{count} of 10 left; each works for one sign-in.", { count: codesLeft })}
-              control={
-                <Button size="sm" onClick={() => setRegenerating(true)}>
-                  {t("account.regenerate", "Regenerate")}
-                </Button>
-              }
-            />
-          </>
-        ) : (
+    <>
+      {enabled ? (
+        <>
           <SettingsRow
-            title={t("account.authenticatorApp", "Authenticator app")}
-            description={t("account.authenticatorOff", "Off; signing in needs only the password or a sign-in link.")}
+            title={t("account.twoFactor", "Two-factor authentication")}
+            description={t("account.authenticatorOn", "On, so organizations that require it accept your sign-ins.")}
             control={
-              <Button size="sm" variant="primary" onClick={() => setTwoFactor({ open: true, codes: null })}>
-                {t("account.setUp", "Set up")}
+              <Button size="sm" variant="danger-secondary" onClick={() => setTurningOff(true)}>
+                {t("account.turnOff", "Turn off")}
               </Button>
             }
           />
-        )}
-      </SettingsGroup>
+          <SettingsRow
+            title={t("account.recoveryCodes", "Recovery codes")}
+            description={t("account.recoveryCodesLeft", "{count} of 10 left; each works for one sign-in.", { count: codesLeft })}
+            control={
+              <Button size="sm" onClick={() => setRegenerating(true)}>
+                {t("account.regenerate", "Regenerate")}
+              </Button>
+            }
+          />
+        </>
+      ) : (
+        <SettingsRow
+          title={t("account.twoFactor", "Two-factor authentication")}
+          description={t("account.authenticatorOff", "Off; signing in needs only the password or a sign-in link.")}
+          control={
+            <Button size="sm" onClick={() => setTwoFactor({ open: true, codes: null })}>
+              {t("account.setUp", "Set up")}
+            </Button>
+          }
+        />
+      )}
       <DialogScope open={twoFactor.open}>
         <TwoFactorDialog
           open={twoFactor.open}
@@ -273,7 +288,7 @@ function TwoFactorSection({ enabled, codesLeft }: { enabled: boolean; codesLeft:
       <DialogScope open={regenerating}>
         <RegenerateDialog open={regenerating} onOpenChange={setRegenerating} onRegenerated={regenerated} />
       </DialogScope>
-    </Section>
+    </>
   );
 }
 

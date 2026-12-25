@@ -15,6 +15,7 @@ import {
   Sheet,
   Skeleton,
   Status,
+  Text,
   Toolbar,
   col,
   icons,
@@ -35,10 +36,11 @@ import { ProjectHeader } from "~/shell/project-header";
 import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import type { LogsSearch } from "./logs-page";
-import { startedColumn } from "./columns";
+import { startedColumn, startedText } from "./columns";
 import { ReportedBy } from "../sources/reported-by";
 import { useSourceNames } from "../sources/names";
-import { ToolCallsExportDialog } from "./export-dialog";
+import { PhoneActions } from "~/kaeso/phone-actions";
+import { onPress } from "~/shell/on-press";
 import { NotLogged } from "./not-logged";
 import { useLiveToolCalls } from "./live";
 import {
@@ -89,6 +91,11 @@ export function KindSwitch({ value, onChange }: { value: "models" | "tools"; onC
   );
 }
 
+const ToolCallsExportDialog = onPress(
+  () => import("./export-dialog"),
+  (m) => m.ToolCallsExportDialog,
+);
+
 type ToolFilterId = "key" | "member" | "source" | "server" | "tool" | "status" | "error";
 const TOOL_FILTER_IDS: ToolFilterId[] = ["key", "member", "source", "server", "tool", "status", "error"];
 const SEARCH_OF: Record<ToolFilterId, keyof LogsSearch> = {
@@ -107,7 +114,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
   const phone = usePhone();
   const rights = useProjectRights(org, project);
   const [exporting, setExporting] = useState(false);
-  const { keyName, keyOptions, memberOptions } = usePartyFilters(org, project);
+  const { keyName, memberName, keyChoices, memberChoices } = usePartyFilters(org, project);
   const sources = useSourceNames(org, project);
   const tools = useQuery(projectToolsQuery(org, project));
   const servers = useQuery(projectServersQuery(org, project));
@@ -131,9 +138,9 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
     const value = search[SEARCH_OF[id]] as string | undefined;
     switch (id) {
       case "key":
-        return { id, label: t("logs.filter.key", "Key"), value, values: keyOptions, valueLabel: keyName, searchable: true };
+        return { id, label: t("logs.filter.key", "Key"), value, withValues: keyChoices, valueLabel: keyName, searchable: true };
       case "member":
-        return { id, label: t("logs.filter.member", "Member"), value, values: memberOptions, searchable: true };
+        return { id, label: t("logs.filter.member", "Member"), value, withValues: memberChoices, valueLabel: memberName, searchable: true };
       case "source":
         return {
           id,
@@ -182,33 +189,36 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
   const timeZone = formatTimeZone();
   const sourceOf = sources.source;
   const columns = useMemo(
-    () => [
-      startedColumn<ToolCallView>(spansDays, phone ? "phone" : "wide", timeZone),
-      col.mono({ id: "tool", header: t("logs.tools.tool", "Tool"), size: 240, minWidth: 112, grow: phone, priority: 1 }, (r: ToolCallView) => r.tool),
-      col.status({ id: "status", header: common.status(), size: phone ? 96 : 120, priority: 1 }, (r: ToolCallView) => statusOf(r.status)),
-      col.text({ id: "caller", header: t("logs.tools.caller", "Caller"), size: 180, priority: 2 }, (r: ToolCallView) => partyName(r.caller)),
-      col.text({ id: "client", header: t("logs.tools.client", "Client"), size: 160, priority: 3 }, (r: ToolCallView) => r.client || "—"),
-      // A call a source reported names its server as the client wrote it, with no server of Kaeso's.
-      col.text({ id: "mcp_server", header: t("logs.tools.server", "MCP server"), size: 160, priority: 3 }, (r: ToolCallView) =>
-        r.server ? serverName(r.server) : (r.server_name ?? "—"),
-      ),
-      ...(anyReported
-        ? [
-            col.custom(
-              { id: "source", header: t("logs.filter.reportedBy", "Reported by"), size: 184, priority: 4 },
-              (r: ToolCallView) => r.source_id ?? null,
-              (v) => (v ? <ReportedBy source={sourceOf(v)} /> : "—"),
+    () =>
+      phone
+        ? phoneToolColumns({ spansDays, timeZone, partyName, serverName })
+        : [
+            startedColumn<ToolCallView>(spansDays, "wide", timeZone),
+            col.mono({ id: "tool", header: t("logs.tools.tool", "Tool"), size: 240, minWidth: 112, priority: 1 }, (r: ToolCallView) => r.tool),
+            col.status({ id: "status", header: common.status(), size: 120, priority: 1 }, (r: ToolCallView) => statusOf(r.status)),
+            col.text({ id: "caller", header: t("logs.tools.caller", "Caller"), size: 180, priority: 2 }, (r: ToolCallView) => partyName(r.caller)),
+            col.text({ id: "client", header: t("logs.tools.client", "Client"), size: 160, priority: 3 }, (r: ToolCallView) => r.client || "—"),
+            // A call a source reported names its server as the client wrote it, with no server of Kaeso's.
+            col.text({ id: "mcp_server", header: t("logs.tools.server", "MCP server"), size: 160, priority: 3 }, (r: ToolCallView) =>
+              r.server ? serverName(r.server) : (r.server_name ?? "—"),
             ),
-          ]
-        : []),
-      col.duration({ id: "duration", header: t("logs.column.duration", "Duration"), size: 112, priority: 2 }, (r: ToolCallView) => r.duration_ms),
-      col.custom(
-        { id: "server", header: t("logs.tools.serverTime", "Server time"), size: 120, priority: 3 },
-        (r: ToolCallView) => r.upstream_ms ?? null,
-        (v) => (v === null ? "—" : formatDuration(v)),
-        { align: "end" },
-      ),
-    ],
+            ...(anyReported
+              ? [
+                  col.custom(
+                    { id: "source", header: t("logs.filter.reportedBy", "Reported by"), size: 184, priority: 4 },
+                    (r: ToolCallView) => r.source_id ?? null,
+                    (v) => (v ? <ReportedBy source={sourceOf(v)} /> : "—"),
+                  ),
+                ]
+              : []),
+            col.duration({ id: "duration", header: t("logs.column.duration", "Duration"), size: 112, priority: 2 }, (r: ToolCallView) => r.duration_ms),
+            col.custom(
+              { id: "server", header: t("logs.tools.serverTime", "Server time"), size: 120, priority: 3 },
+              (r: ToolCallView) => r.upstream_ms ?? null,
+              (v) => (v === null ? "—" : formatDuration(v)),
+              { align: "end" },
+            ),
+          ],
     [spansDays, phone, partyName, serverName, anyReported, sourceOf, timeZone],
   );
   const unavailable = calls.error && isApiError(calls.error) && calls.error.type === "unavailable";
@@ -222,16 +232,35 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
         page={t("logs.title", "Request logs")}
         path="logs"
         actions={
-          canExport && (
-            <Button
-              size="sm"
-              leadingIcon={icons.download}
-              disabled={nothingToExport}
-              disabledReason={nothingToExport ? t("logs.tools.noMatch", "No tool calls match these filters") : undefined}
-              onClick={() => showExportProgress() || setExporting(true)}
-            >
-              {common.export()}
-            </Button>
+          phone ? (
+            <>
+              <LiveButton live={!!search.live} onChange={(on) => setSearch({ live: on || undefined })} />
+              {canExport && (
+                <PhoneActions
+                  items={[
+                    {
+                      icon: icons.download,
+                      label: common.export(),
+                      disabled: nothingToExport,
+                      reason: t("logs.tools.noMatch", "No tool calls match these filters"),
+                      onClick: () => void (showExportProgress() || setExporting(true)),
+                    },
+                  ]}
+                />
+              )}
+            </>
+          ) : (
+            canExport && (
+              <Button
+                size="sm"
+                leadingIcon={icons.download}
+                disabled={nothingToExport}
+                disabledReason={nothingToExport ? t("logs.tools.noMatch", "No tool calls match these filters") : undefined}
+                onClick={() => showExportProgress() || setExporting(true)}
+              >
+                {common.export()}
+              </Button>
+            )
           )
         }
       />
@@ -242,7 +271,7 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
           filters={filters}
           names={{
             key: filters.key && keyName(filters.key),
-            member: memberOptions.find((m) => m.value === filters.member)?.label,
+            member: filters.member && memberName(filters.member),
             server: filters.server && serverName(filters.server),
             source: filters.source_id && sources.name(filters.source_id),
           }}
@@ -252,23 +281,32 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
           }}
           canContent={rights.has("logs.content.view")}
           open={exporting}
-          onOpenChange={setExporting}
+          onClose={() => setExporting(false)}
         />
       )}
-      <Toolbar aria-label={t("logs.tools.filtersLabel", "Filter tool calls")}>
-        <KindSwitch value="tools" onChange={(kind) => setSearch({ kind, call: undefined })} />
-        <RangeControls value={search} onChange={setSearch} />
-        <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-        <Toolbar.Spacer />
-        <IdSearch
-          label={t("logs.tools.openById", "Open a tool call by id")}
-          placeholder={t("logs.tools.callId", "Call id")}
-          onOpen={(id) => setSearch({ call: id })}
-        />
-        <LiveButton live={!!search.live} onChange={(on) => setSearch({ live: on || undefined })} />
-        <DisplayOptions rows={[densityRow(density, setDensity)]} />
-      </Toolbar>
-      <AppFrame.Body padding="none">
+      <AppFrame.Body
+        padding="none"
+        top={
+          <Toolbar aria-label={t("logs.tools.filtersLabel", "Filter tool calls")}>
+            <KindSwitch value="tools" onChange={(kind) => setSearch({ kind, call: undefined })} />
+            {phone && <Toolbar.Spacer />}
+            <RangeControls value={search} onChange={setSearch} />
+            <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
+            {!phone && <Toolbar.Spacer />}
+            <IdSearch
+              label={t("logs.tools.openById", "Open a tool call by id")}
+              placeholder={t("logs.tools.callId", "Call id")}
+              onOpen={(id) => setSearch({ call: id })}
+            />
+            {!phone && (
+              <>
+                <LiveButton live={!!search.live} onChange={(on) => setSearch({ live: on || undefined })} />
+                <DisplayOptions rows={[densityRow(density, setDensity)]} />
+              </>
+            )}
+          </Toolbar>
+        }
+      >
         <div ref={scroller} className="flex min-h-0 flex-col">
           {pending.length > 0 && (
             <div className="my-8 flex justify-center">
@@ -282,7 +320,8 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
             data={rows}
             columns={columns}
             getRowId={(r) => r.id}
-            density={density}
+            density={phone ? "comfortable" : density}
+            listOnPhone
             loading={calls.isPending}
             error={calls.isError && !unavailable && rows.length === 0 ? t("logs.tools.loadFailed", "Tool calls couldn't load") : undefined}
             onRetry={() => void calls.refetch()}
@@ -317,6 +356,49 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
       <ToolCallSheet org={org} project={project} callId={search.call} onClose={() => setSearch({ call: undefined })} />
     </>
   );
+}
+
+/** A phone's row: the tool over when and by whom it was called, and at its end how it went over how long it took. */
+function phoneToolColumns({
+  spansDays,
+  timeZone,
+  partyName,
+  serverName,
+}: {
+  spansDays: boolean;
+  timeZone: string | undefined;
+  partyName: (party: ToolCallView["caller"]) => string;
+  serverName: (id: string) => string;
+}) {
+  return [
+    col.custom(
+      { id: "tool", header: t("logs.tools.tool", "Tool"), size: 200, minWidth: 112, grow: true, priority: 1 },
+      (r: ToolCallView) => r.tool,
+      (_v, r) => (
+        <span className="flex w-full min-w-0 flex-col gap-2">
+          <Text mono variant="small" truncate>
+            {r.tool}
+          </Text>
+          <Text variant="small" tone="secondary" tabular truncate>
+            {[startedText(r.started_at, spansDays, timeZone), partyName(r.caller), r.server ? serverName(r.server) : r.server_name].filter(Boolean).join(" · ")}
+          </Text>
+        </span>
+      ),
+    ),
+    col.custom(
+      { id: "status", header: common.status(), size: 104, priority: 1 },
+      (r: ToolCallView) => r.status,
+      (_v, r) => (
+        <span className="flex min-w-0 flex-col items-end gap-2">
+          <Status tone={statusOf(r.status).tone}>{statusOf(r.status).label}</Status>
+          <Text variant="small" tone="tertiary" tabular>
+            {formatDuration(r.duration_ms)}
+          </Text>
+        </span>
+      ),
+      { align: "end" },
+    ),
+  ];
 }
 
 function ToolCallSheet({ org, project, callId, onClose }: { org: string; project: string; callId: string | undefined; onClose: () => void }) {

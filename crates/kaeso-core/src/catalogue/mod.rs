@@ -146,6 +146,14 @@ pub struct Fields {
     )]
     #[cfg_attr(feature = "openapi", schema(value_type = Option<String>, example = "12.00"))]
     pub output_audio_price: Option<Decimal>,
+    #[doc = "USD per million cached audio input tokens; absent means the cache-read price."]
+    #[serde(
+        default,
+        deserialize_with = "price",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "openapi", schema(value_type = Option<String>))]
+    pub cache_read_audio_price: Option<Decimal>,
     #[doc = "USD per million reasoning tokens, the share of output the provider reports as\n\
         reasoning; absent means the output price."]
     #[serde(
@@ -157,7 +165,11 @@ pub struct Fields {
     pub reasoning_price: Option<Decimal>,
     #[doc = "Prices per image, megapixel, second, minute, hour or million characters, for\n\
         models a provider bills by unit; they add to the token prices."]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "crate::stored::known_items",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub unit_prices: Option<Vec<UnitPrice>>,
     #[doc = "The currency of the prices this entry sets, an ISO 4217 code such as `EUR`;\n\
         absent means `USD`. Kaeso keeps them as entered and costs requests in USD at\n\
@@ -525,6 +537,7 @@ macro_rules! each_field {
             cache_read_image_price,
             input_audio_price,
             output_audio_price,
+            cache_read_audio_price,
             reasoning_price,
             unit_prices,
             currency,
@@ -562,6 +575,7 @@ pub const FIELD_NAMES: &[&str] = &[
     "cache_read_image_price",
     "input_audio_price",
     "output_audio_price",
+    "cache_read_audio_price",
     "reasoning_price",
     "unit_prices",
     "currency",
@@ -616,15 +630,23 @@ impl Fields {
                 kpmr.output_image_price = None;
                 kpmr.cache_read_image_price = None;
             }
-            if self.input_audio_price.is_none() && self.output_audio_price.is_none() {
+            if self.input_audio_price.is_none()
+                && self.output_audio_price.is_none()
+                && self.cache_read_audio_price.is_none()
+            {
                 kpmr.input_audio_price = None;
                 kpmr.output_audio_price = None;
+                kpmr.cache_read_audio_price = None;
             }
             if self.reasoning_price.is_none() {
                 kpmr.reasoning_price = None;
             }
+            // A web search is billed on top of the tokens, so a price for these leaves it be.
             if self.unit_prices.is_none() {
-                kpmr.unit_prices = None;
+                kpmr.unit_prices = kpmr
+                    .unit_prices
+                    .map(|units| units.into_iter().filter(|u| u.per == "search").collect())
+                    .filter(|units: &Vec<UnitPrice>| !units.is_empty());
             }
         }
         // A one-hour price set by hand holds for long prompts too, where KPMR's tiers name none.
@@ -680,6 +702,7 @@ impl Fields {
             cache_read_image_price: pricing.cache_read_image,
             input_audio_price: pricing.input_audio,
             output_audio_price: pricing.output_audio,
+            cache_read_audio_price: pricing.cache_read_audio,
             reasoning_price: pricing.reasoning,
             unit_prices: (!pricing.per_unit.is_empty() || !pricing.per_unit_strict.is_empty())
                 .then(|| {
@@ -766,6 +789,7 @@ impl Fields {
             &mut self.cache_read_image_price,
             &mut self.input_audio_price,
             &mut self.output_audio_price,
+            &mut self.cache_read_audio_price,
             &mut self.reasoning_price,
         ] {
             convert(p);
@@ -940,6 +964,7 @@ impl Fields {
             ("cache_read_image_price", self.cache_read_image_price),
             ("input_audio_price", self.input_audio_price),
             ("output_audio_price", self.output_audio_price),
+            ("cache_read_audio_price", self.cache_read_audio_price),
             ("reasoning_price", self.reasoning_price),
         ]
         .into_iter()

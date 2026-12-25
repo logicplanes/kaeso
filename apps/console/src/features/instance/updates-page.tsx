@@ -28,7 +28,7 @@ import { updateJobsQuery, updatesQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { httpsHref } from "~/format/links";
 import { toast } from "~/shell/toast";
-import { SettingsLoading } from "~/shell/settings-page";
+import { PageSection, RowsLoading, SettingsLoading } from "~/shell/settings-page";
 import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
 import { UpdateDialog, type Opened } from "./update-dialog";
@@ -54,37 +54,63 @@ export function InstanceUpdatesPage() {
   });
   const u = updates.data;
   return (
-    <InstancePage
-      title={t("instance.updates.title", "Updates")}
-      description={
-        u && !updaterInstalls(u)
-          ? t("instance.updates.hintByHand", "The version this install runs, and how to update it.")
-          : u && manual(u)
-            ? t("instance.updates.hintManual", "The version this install runs; you install new releases here.")
-            : t("instance.updates.hint", "The version this install runs; new releases install by themselves.")
-      }
-      actions={<StarOnGitHub stars={u?.github_stars} loading={!u && updates.isPending} />}
-    >
-      {updates.isError && !u ? (
-        <LoadFailed query={updates} title={t("instance.updates.failed", "The update status couldn't load")} />
-      ) : !u ? (
-        <SettingsLoading rows={3} />
-      ) : (
-        <>
+    <InstancePage title={t("instance.updates.title", "Updates")} actions={<StarOnGitHub stars={u?.github_stars} loading={!u && updates.isPending} />}>
+      <PageSection title={t("instance.version", "Version")}>
+        {updates.isError && !u ? (
+          <LoadFailed query={updates} title={t("instance.updates.failed", "The update status couldn't load")} />
+        ) : !u ? (
+          <RowsLoading rows={[{ control: "field" }]} />
+        ) : (
           <UpdateState u={u} onUpdate={(release) => show({ release })} onProgress={(job) => show({ job })} />
+        )}
+      </PageSection>
+      {u ? (
+        <>
           <UpdateSettings u={u} />
           {u.latest && <Latest u={u} latest={u.latest} />}
           <History />
           <UsageReportSettings />
           <FeedbackSettings />
         </>
+      ) : (
+        !updates.isError && (
+          <SettingsLoading
+            sections={[
+              {
+                title: t("common.settings", "Settings"),
+                rows: [
+                  {
+                    title: t("instance.updates.channel", "Releases"),
+                    hint: t("instance.updates.channelHint", "Which releases this install is offered."),
+                    control: "field",
+                  },
+                  {
+                    title: t("instance.updates.checks", "Release checks"),
+                    hint: t("instance.updates.checksHint", "Kaeso looks for new releases every 5 minutes."),
+                    control: "button",
+                  },
+                  {
+                    title: t("instance.updates.mode", "How updates install"),
+                    hint: t("instance.updates.automaticHint", "In the update window; major versions wait for you."),
+                    control: "field",
+                  },
+                  {
+                    title: t("instance.updates.window", "Update window"),
+                    hint: t("instance.updates.windowHint", "When updates install by themselves, in {zone} time.", { zone: "UTC" }),
+                    control: "field",
+                  },
+                ],
+              },
+            ]}
+          />
+        )
       )}
       <DialogScope open={open}>{opened && u && <UpdateDialog opened={opened} retry={retryOf(u)} open={open} onOpenChange={setOpen} />}</DialogScope>
     </InstancePage>
   );
 }
 
-// In the header from the first frame, its count's place held while the status loads, so the header's height never changes.
+// There from the first frame, its count's place held while the status loads, so it never moves.
 function StarOnGitHub({ stars, loading }: { stars: number | null | undefined; loading: boolean }) {
   const count = starsText(stars);
   return (
@@ -177,14 +203,14 @@ function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (r
   const job = u.job;
   return (
     <>
-      <SettingsGroup className="mt-40">
+      <SettingsGroup>
         <SettingsRow
           title={t("instance.updates.runningVersion", "Kaeso {version}", { version: u.current })}
           description={description}
           control={
             <div className="flex min-w-0 flex-wrap items-center gap-8">
               <Button size="sm" variant="ghost" onClick={showWhatsNew}>
-                {t("instance.updates.whatsNew", "See what's new")}
+                {t("instance.updates.whatsNew", "What's new")}
               </Button>
               {status}
               {!running && latest && u.can_apply && (

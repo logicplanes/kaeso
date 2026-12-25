@@ -105,7 +105,7 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     const next = await screen.findByText("40.4.3 installs next");
-    expect(next.parentElement, "on a phone, the status moves under See what's new instead of past the edge").toHaveClass("flex-wrap");
+    expect(next.parentElement, "on a phone, the status moves under What's new instead of past the edge").toHaveClass("flex-wrap");
     expect(screen.getByText("Next update window 16 Oct 2026, 03:00.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Kaeso 40.4.3" })).toBeInTheDocument();
     const notes = screen.getByRole("region", { name: "Release notes of 40.4.3" });
@@ -269,7 +269,6 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("Kaeso 40.4.3 waits for you to install it.")).toBeInTheDocument();
-    expect(screen.getByText("The version this install runs; you install new releases here.")).toBeInTheDocument();
     expect(screen.getByText("40.4.3 available")).toBeInTheDocument();
     expect(screen.queryByText("40.4.3 installs next")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update now" })).toHaveClass("material-primary");
@@ -619,8 +618,6 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("This install runs on Kubernetes; update it with Helm.")).toBeInTheDocument();
-    expect(screen.getByText("The version this install runs, and how to update it.")).toBeInTheDocument();
-    expect(screen.queryByText("The version this install runs; new releases install by themselves.")).not.toBeInTheDocument();
     expect(screen.getByText("Update with Helm, with your release's name and namespace")).toBeInTheDocument();
     expect(document.body.textContent).toContain(
       "helm upgrade kaeso oci://ghcr.io/logicplanes/charts/kaeso --namespace kaeso --version 40.4.3 --reset-then-reuse-values",
@@ -754,7 +751,6 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("Checking is off in the gateway's configuration.")).toBeInTheDocument();
-    expect(screen.getByText("The version this install runs, and how to update it."), "with checks off nothing installs by itself").toBeInTheDocument();
     expect(screen.queryByText("Up to date")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Releases" })).toBeEnabled();
     expect(screen.getByRole("combobox", { name: "How often" })).toBeEnabled();
@@ -782,12 +778,12 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", updates());
     history();
     const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "See what's new" }));
+    await user.click(await screen.findByRole("button", { name: "What's new" }));
     const dialog = await screen.findByRole("dialog", { name: "What's new in Kaeso" });
     expect(within(dialog).getByText("Published 1 Oct 2026")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "What's new in Kaeso" })).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "See what's new" }));
+    await user.click(screen.getByRole("button", { name: "What's new" }));
     expect(await screen.findByRole("dialog", { name: "What's new in Kaeso" })).toBeInTheDocument();
   });
 
@@ -934,7 +930,7 @@ describe("instance updates page", () => {
     expect(screen.getByRole("link", { name: "Star on GitHub (opens in a new tab)" })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
   });
 
-  it("holds the GitHub count's place while the update status loads, so the header never changes height", async () => {
+  it("holds the GitHub count's place while the update status loads, so it never moves", async () => {
     signedIn();
     let answer: (value: unknown) => void = () => undefined;
     const late = new Promise((resolve) => (answer = resolve));
@@ -1116,7 +1112,8 @@ describe("instance updates page", () => {
     signedIn();
     on("GET", "instance/updates", updates());
     history();
-    on("GET", "instance/usage-report", usageReport({ enabled: false, sending: false, next_at: null }));
+    let current = usageReport({ enabled: false, sending: false, next_at: null });
+    on("GET", "instance/usage-report", () => current);
     let answer: (value: unknown) => void = () => undefined;
     on("PATCH", "instance/usage-report", () => new Promise((resolve) => (answer = resolve)));
     const { user } = await renderApp(PATH);
@@ -1124,8 +1121,11 @@ describe("instance updates page", () => {
     const toggle = screen.getByRole("switch", { name: "Send the usage report" });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
-    await waitFor(() => expect(screen.getByRole("switch", { name: "Send the usage report" })).toBeChecked());
-    answer(usageReport({ last_sent_at: "2026-10-15T11:00:00Z" }));
+    await waitFor(() => expect(toggle).toHaveAttribute("data-saving", "on"));
+    expect(toggle, "nothing is sent yet").not.toBeChecked();
+    current = usageReport({ last_sent_at: "2026-10-15T11:00:00Z" });
+    answer(current);
+    await waitFor(() => expect(toggle).toBeChecked());
     await waitFor(() => expect(requests("PATCH", "instance/usage-report").map((r) => r.body)).toEqual([{ enabled: true }]));
     expect(await notifications().findByText("Kaeso sends the usage report once a day")).toBeInTheDocument();
   });

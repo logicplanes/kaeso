@@ -16,7 +16,7 @@ use crate::platform::audit::Action;
 use crate::platform::auth::password::{Attempts, CODES_BEFORE_LOCK, failed_code};
 use crate::platform::auth::setup::hash_password;
 use crate::platform::auth::start_session_until;
-use crate::platform::error::{ApiError, ApiResult};
+use crate::platform::error::{ApiError, ApiResult, SERVER_CLOCK_WRONG};
 use crate::platform::json::Body;
 use crate::state::AppState;
 
@@ -75,6 +75,8 @@ pub(crate) async fn require_second_factor(
             let failed = failed_code(state, ctx, user).await?;
             Err(if app_code && failed >= CODES_BEFORE_LOCK {
                 app_codes_locked()
+            } else if app_code && state.server_clock.off().is_some() {
+                ApiError::invalid("code", SERVER_CLOCK_WRONG)
             } else {
                 ApiError::invalid("code", "That code isn't valid or was already used.")
             })
@@ -335,6 +337,9 @@ pub async fn totp_confirm(
     match check_code(&state, user_id, &req.code, true).await {
         Ok(()) => attempts.succeeded(&state).await,
         Err(SecondFactorError::Invalid) => {
+            if state.server_clock.off().is_some() {
+                return Err(ApiError::invalid("code", SERVER_CLOCK_WRONG));
+            }
             return Err(ApiError::invalid(
                 "code",
                 "That code isn't valid; check your device's clock and try the next one.",

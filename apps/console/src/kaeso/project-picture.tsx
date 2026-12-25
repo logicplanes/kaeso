@@ -63,10 +63,31 @@ export function useProjectColors(org: string): Map<string, string> {
     for (const url of key.split(" ")) if (url) measure(url);
   }, [key]);
   useSyncExternalStore(subscribe, measuredSoFar);
-  return projectColors(projects, (url) => nearest.get(url) ?? undefined);
+  return projects ? colorsOf(projects) : NONE;
 }
 
-export function ProjectPicture({ org, project }: { org: string; project: Pick<ProjectView, "id" | "name" | "avatar_url"> | undefined }) {
+const NONE = new Map<string, string>();
+const colored = new WeakMap<readonly Listed[], { at: number; colors: Map<string, string> }>();
+
+// Every picture in a list asks for its colour, and giving them out sorts all projects: once for a list of them and the
+// pictures measured so far, not once a picture.
+function colorsOf(projects: readonly Listed[]): Map<string, string> {
+  const known = colored.get(projects);
+  if (known?.at === measured) return known.colors;
+  const colors = projectColors(projects, (url) => nearest.get(url) ?? undefined);
+  colored.set(projects, { at: measured, colors });
+  return colors;
+}
+
+export function ProjectPicture({
+  org,
+  project,
+  size = 20,
+}: {
+  org: string;
+  project: Pick<ProjectView, "id" | "name" | "avatar_url"> | undefined;
+  size?: 20 | 24;
+}) {
   const color = useProjectColors(org).get(project?.id ?? "");
   return (
     <Avatar
@@ -74,7 +95,7 @@ export function ProjectPicture({ org, project }: { org: string; project: Pick<Pr
       {...(project?.avatar_url ? { src: project.avatar_url } : {})}
       {...(color ? { color } : {})}
       kind="org"
-      size={20}
+      size={size}
       decorative
     />
   );

@@ -14,6 +14,7 @@ import { GuardrailDialog, SecretDialog } from "./guardrail-dialog";
 import { GuardrailTestDialog } from "./guardrail-test-dialog";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
+import { PageSection } from "~/shell/settings-page";
 
 export function phaseWords(g: Pick<GuardrailView, "phases" | "streams">): string {
   const request = g.phases.includes("request");
@@ -115,7 +116,6 @@ export function GuardrailsPage({ org }: { org: string }) {
       title={t("org.guardrails.title", "Guardrails")}
       hidden={t("org.guardrails.hidden", "You can't see the guardrails here")}
       right="guardrails.view"
-      description={t("org.guardrails.description", "Services that check requests before a model gets them, and replies.")}
       actions={
         canManage ? (
           <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
@@ -124,22 +124,31 @@ export function GuardrailsPage({ org }: { org: string }) {
         ) : null
       }
     >
-      <List
-        aria-label={t("org.guardrails.title", "Guardrails")}
-        items={items}
-        loading={guardrails.isPending}
-        ghost={!guardrails.isError && { meta: 1 }}
-        empty={
-          guardrails.isError ? (
-            <LoadFailed query={guardrails} title={t("org.guardrails.loadFailed", "The guardrails couldn't load")} size="md" />
-          ) : (
-            <Empty
-              title={t("org.guardrails.none", "No guardrails yet")}
-              description={t("org.guardrails.noneHint", "Add one, then choose the projects it checks under each project's settings.")}
-            />
-          )
+      <PageSection
+        count={
+          guardrails.data?.length
+            ? t("org.guardrails.count", "{count, plural, one {# guardrail} other {# guardrails}}", { count: guardrails.data.length })
+            : undefined
         }
-      />
+      >
+        <List
+          stackOnPhone
+          aria-label={t("org.guardrails.title", "Guardrails")}
+          items={items}
+          loading={guardrails.isPending}
+          ghost={!guardrails.isError && { meta: 1 }}
+          empty={
+            guardrails.isError ? (
+              <LoadFailed query={guardrails} title={t("org.guardrails.loadFailed", "The guardrails couldn't load")} size="md" />
+            ) : (
+              <Empty
+                title={t("org.guardrails.none", "No guardrails yet")}
+                description={t("org.guardrails.noneHint", "Services that check requests and replies; add one, then choose it in each project.")}
+              />
+            )
+          }
+        />
+      </PageSection>
       {adding && <GuardrailDialog org={org} onClose={() => setAdding(false)} />}
       {editing && <GuardrailDialog org={org} guardrail={editing} onClose={() => setEditing(null)} />}
       {testing && <GuardrailTestDialog org={org} guardrail={testing} onClose={() => setTesting(null)} />}

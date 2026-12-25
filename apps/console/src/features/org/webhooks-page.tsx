@@ -40,6 +40,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
+import { PageSection } from "~/shell/settings-page";
 
 /** The notices a webhook can receive, in the order of the notification settings. */
 export const WEBHOOK_KINDS = [
@@ -150,7 +151,6 @@ export function WebhooksPage({ org }: { org: string }) {
       title={t("org.webhooks.title", "Webhooks")}
       hidden={t("org.webhooks.hidden", "You can't see the webhooks here")}
       right="webhooks.view"
-      description={t("org.webhooks.description", "Send the organization's notices, signed, to chat and on-call tools.")}
       actions={
         canManage ? (
           <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
@@ -159,23 +159,28 @@ export function WebhooksPage({ org }: { org: string }) {
         ) : null
       }
     >
-      <List
-        aria-label={t("org.webhooks.title", "Webhooks")}
-        items={items}
-        loading={hooks.isPending}
-        ghost={!hooks.isError && { meta: 1 }}
-        onOpen={(item) => setOpen(item.id)}
-        empty={
-          hooks.isError ? (
-            <LoadFailed query={hooks} title={t("org.webhooks.loadFailed", "The webhooks couldn't load")} size="md" />
-          ) : (
-            <Empty
-              title={t("org.webhooks.none", "No webhooks yet")}
-              description={t("org.webhooks.noneHint", "Add one to post budget alerts, refused provider keys and more to a URL of yours.")}
-            />
-          )
-        }
-      />
+      <PageSection
+        count={hooks.data?.length ? t("org.webhooks.count", "{count, plural, one {# webhook} other {# webhooks}}", { count: hooks.data.length }) : undefined}
+      >
+        <List
+          stackOnPhone
+          aria-label={t("org.webhooks.title", "Webhooks")}
+          items={items}
+          loading={hooks.isPending}
+          ghost={!hooks.isError && { meta: 1 }}
+          onOpen={(item) => setOpen(item.id)}
+          empty={
+            hooks.isError ? (
+              <LoadFailed query={hooks} title={t("org.webhooks.loadFailed", "The webhooks couldn't load")} size="md" />
+            ) : (
+              <Empty
+                title={t("org.webhooks.none", "No webhooks yet")}
+                description={t("org.webhooks.noneHint", "Add one to post budget alerts, refused provider keys and more to a URL of yours.")}
+              />
+            )
+          }
+        />
+      </PageSection>
       {creating && <CreateWebhookDialog org={org} onClose={() => setCreating(false)} />}
       {rotating && <RotateDialog org={org} webhook={rotating} onClose={() => setRotating(null)} />}
       <DialogScope open={!!deleting}>{deleting && <DeleteDialog org={org} webhook={deleting} onClose={() => setDeleting(null)} />}</DialogScope>

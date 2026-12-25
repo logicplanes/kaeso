@@ -40,9 +40,9 @@ export function InstanceGate() {
   return <Outlet />;
 }
 
-export function InstancePage({ title, description, actions, children }: { title: string; description?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function InstancePage({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <SettingsPage title={title} context={t("instance.title", "Instance")} {...(description ? { description } : {})} {...(actions ? { actions } : {})}>
+    <SettingsPage title={title} context={t("instance.title", "Instance")} {...(actions ? { actions } : {})}>
       {children}
     </SettingsPage>
   );

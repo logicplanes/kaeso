@@ -36,7 +36,7 @@ Railway 的私有网络使用 IPv6，2025 年 10 月 16 日之后创建的环境
    其余由模板填写：`KAESO_MASTER_KEYS` 填入新的主密钥，由 Railway 的 `secret()` 函数生成的 32 个随机字节；`KAESO_PUBLIC_URL` 填入边缘服务的 Railway 域名。
 
 3. 部署，并等待五个服务全部在线。网关会把一次性设置链接发送到 `KAESO_SETUP_EMAIL`；打开它创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。
-4. 把 `kaeso-gateway` 变量中的 `KAESO_MASTER_KEYS` 复制到密码管理器。Kaeso 用它加密提供商密钥，没有它就无法读取数据库备份（[备份和主密钥](../backups.md)）。
+4. 把 `kaeso-gateway` 变量中的 `KAESO_MASTER_KEYS` 复制到密码管理器。Kaeso 用它加密服务商密钥，没有它就无法读取数据库备份（[备份和主密钥](../backups.md)）。
 5. 要使用您自己的域名，在 `kaeso-edge` 的 **Settings** 下添加它，把 `kaeso-gateway` 的 `KAESO_PUBLIC_URL` 设为 `https://` 加该域名，并重新部署网关。
 
 > [!NOTE]

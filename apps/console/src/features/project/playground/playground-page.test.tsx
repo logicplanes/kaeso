@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { ORG, PROJECT, signedIn, without } from "~/test/fixtures";
+import { ORG, PROJECT, exchangeRates, myMembership, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { eventStream, playgroundModel, sse } from "~/test/fixtures/project-logs";
 
@@ -477,6 +478,53 @@ describe("PlaygroundPage", () => {
     click.mockRestore();
   });
 
+  it("on a phone, exports and clears the conversation from the one button of its bar", async () => {
+    asPhone();
+    signedIn();
+    on("GET", MODELS, page([playgroundModel()]));
+    on("POST", RESPONSES, () => reply("Hello there"));
+    const { user } = await renderApp(PLAYGROUND);
+    await screen.findByText("gpt-5.4-mini");
+    await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Hello there");
+    const types: string[] = [];
+    const created = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => (types.push((blob as Blob).type), "blob:export"));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    for (const name of ["Markdown", "JSON", "Clear"]) {
+      await user.click(screen.getByRole("button", { name: "More actions" }));
+      await user.click(await screen.findByRole("menuitem", { name }));
+    }
+    expect(types).toEqual(["text/markdown", "application/json"]);
+    expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+    created.mockRestore();
+    click.mockRestore();
+  });
+
+  it.each([
+    ["in the organization's currency", exchangeRates(), "Cost€0.00001", "2 out · €0.000010"],
+    ["as a dash while the currency has no rate", exchangeRates({}, true), "Cost—", "2 out · —"],
+  ])("writes what a reply cost %s, on the page and in the export", async (_, rates, shown, written) => {
+    signedIn({ memberships: [myMembership({ org_currency: "EUR" })] });
+    on("GET", "me/exchange-rates", rates);
+    on("GET", MODELS, page([playgroundModel()]));
+    on("POST", RESPONSES, () => reply("Hello there"));
+    const { user } = await renderApp(PLAYGROUND);
+    await screen.findByText("gpt-5.4-mini");
+    await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect((await screen.findByText("Hello there")).closest("article")).toHaveTextContent(shown);
+
+    let saved: Blob | undefined;
+    const created = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => ((saved = blob as Blob), "blob:export"));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Markdown" }));
+    expect(await saved?.text()).toContain(written);
+    created.mockRestore();
+    click.mockRestore();
+  });
+
   it("links every finished reply to its entry in the request log", async () => {
     signedIn();
     on("GET", MODELS, page([playgroundModel()]));
@@ -504,7 +552,7 @@ describe("PlaygroundPage", () => {
     signedIn({ projectRights: without("logs.metadata.view") });
     on("GET", MODELS, page([playgroundModel()]));
     on("POST", RESPONSES, () => {
-      const refused = apiError(429, "rate_limit", "Rate limit reached.");
+      const refused = apiError(429, "rate_limit", "Rate limit reached until 2027-01-01T00:00:00.000Z.");
       refused.headers.set("kaeso-request-id", "req_01rate");
       return refused;
     });
@@ -512,7 +560,7 @@ describe("PlaygroundPage", () => {
     await screen.findByText("gpt-5.4-mini");
     await user.type(screen.getByRole("textbox", { name: "Prompt" }), "Hi");
     await user.click(screen.getByRole("button", { name: "Send" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Rate limit reached. Request req_01rate");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^.*Rate limit reached until 1 Jan 2027, \d\d:\d\d\. Request req_01rate/);
     expect(screen.queryByRole("link", { name: "View in request log" })).not.toBeInTheDocument();
   });
 

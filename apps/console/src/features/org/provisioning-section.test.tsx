@@ -41,11 +41,11 @@ describe("provisioning", () => {
     on("GET", "orgs/:org/security", security({ sso: sso() }));
     on("GET", "orgs/:org/scim", apiError(404, "not_found", "No SCIM here."));
     await renderApp(PATH);
-    expect(await screen.findByText("SCIM base URL")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Provisioning" })).toBeInTheDocument();
     await waitFor(() => expect(requests("GET", "orgs/:org/scim")).toHaveLength(2));
     await new Promise((r) => setTimeout(r, 300));
     expect(requests("GET", "orgs/:org/scim")).toHaveLength(2);
-    expect(screen.getByText("SCIM base URL")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Provisioning" })).toBeInTheDocument();
   });
 
   it("creates a token, shows it once, and deletes it", async () => {
@@ -63,7 +63,7 @@ describe("provisioning", () => {
     });
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("No token: the identity provider can't provision.")).toBeInTheDocument();
-    expect(screen.getByText("Enter it at the provider with the token below.")).toBeInTheDocument();
+    expect(screen.getByText("Your identity provider adds and removes members here.")).toBeInTheDocument();
     expect(screen.getAllByText(BASE)).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Create token" }));
     const dialog = await screen.findByRole("dialog", { name: "SCIM token created" });

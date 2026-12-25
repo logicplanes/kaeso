@@ -68,13 +68,13 @@ export const columnLabel = (id: ColumnId): string =>
     upstream: t("logs.column.upstreamRequest", "Upstream request"),
     feedback: t("logs.feedback.title", "Feedback"),
   })[id];
-const DAY_TIME_WIDTH: Record<Locale, number> = { en: 148, de: 156, "zh-CN": 164 };
+const DAY_TIME_WIDTH: Record<Locale, number> = { en: 148, de: 156, "zh-CN": 160 };
 const SHORT_DAY_TIME_WIDTH: Record<Locale, number> = { en: 128, de: 136, "zh-CN": 144 };
 const TIME_WIDTH: Record<Locale, number> = { en: 128, de: 128, "zh-CN": 144 };
 const STACKED_WIDTH: Record<Locale, number> = { en: 88, de: 88, "zh-CN": 96 };
 const PHONE_TIME_WIDTH = 96;
 const PROVIDER_WIDTH = 144;
-const MODEL_WIDTH = 280;
+const MODEL_WIDTH = 276;
 const NARROW_MODEL_WIDTH = 160;
 const NARROW_BELOW = 800;
 const PHONE_FIGURES_WIDTH = 120;
@@ -161,13 +161,10 @@ export function startedColumn<T extends { started_at: string }>(spansDays: boole
   const stacked = layout === "phone" && spansDays;
   const zone = timeZone ? { timeZone } : {};
   const format = (iso: string, parts: Intl.DateTimeFormatOptions) => dateFormatter({ ...parts, hourCycle: "h23", ...zone }, locale())(iso);
+  const clock = (iso: string) => format(iso, { hour: "2-digit", minute: "2-digit", ...(layout === "narrow" && spansDays ? {} : { second: "2-digit" }) });
+  // Joined here: Safari's English says "25 Dec at 09:41", and the column would cut the minutes.
   const time = (iso: string) =>
-    format(iso, {
-      ...(spansDays ? { day: "numeric", month: "short" } : {}),
-      hour: "2-digit",
-      minute: "2-digit",
-      ...(layout === "narrow" && spansDays ? {} : { second: "2-digit" }),
-    });
+    spansDays ? `${format(iso, { day: "numeric", month: "short" })}${locale() === "zh-CN" ? " " : ", "}${clock(iso)}` : clock(iso);
   return col.custom(
     {
       id: "time",
@@ -231,13 +228,14 @@ export function logColumns({
       (r: LiveRow) => r.status,
       (v, r) => (r.running ? <RunningStatus running={r.running} /> : <StatusCode code={v} />),
     ),
-    endpoint: col.mono({ id: "endpoint", header: columnLabel("endpoint"), size: 152, priority: 3 }, (r: LiveRow) => r.endpoint),
+    endpoint: col.mono({ id: "endpoint", header: columnLabel("endpoint"), size: phone ? 184 : 152, priority: 3 }, (r: LiveRow) => r.endpoint),
     model: col.custom(
       {
         id: "model",
         header: phone ? t("logs.inspector.title", "Request") : columnLabel("model"),
         size: layout === "narrow" || phone ? NARROW_MODEL_WIDTH : MODEL_WIDTH,
-        minWidth: 104,
+        // On two lines the endpoint gives way before a model's name is cut.
+        minWidth: phone ? 232 : 104,
         priority: 1,
         grow: true,
       },
@@ -363,7 +361,7 @@ function Cost({ row }: { row: LiveRow }) {
   return <Text tabular>{cost.money.request(cost.amount)}</Text>;
 }
 
-function startedText(iso: string, spansDays: boolean, timeZone = formatTimeZone()): string {
+export function startedText(iso: string, spansDays: boolean, timeZone = formatTimeZone()): string {
   return dateFormatter(
     {
       ...(spansDays ? { day: "numeric", month: "short" } : { second: "2-digit" }),
@@ -399,6 +397,8 @@ function PhoneRequest({
   started: string;
 }) {
   const took = row.duration_ms ?? null;
+  // On a list of thousands, 200 beside a model says nothing; what went wrong or still runs does. The open request always says it.
+  const status = shown.includes("status") && (!!row.running || row.status >= 400 || !shown.includes("model"));
   return (
     <span className="flex w-full min-w-0 flex-col gap-2">
       <span className="flex min-w-0 items-center gap-8">
@@ -413,14 +413,16 @@ function PhoneRequest({
         )}
       </span>
       <span className="flex min-w-0 whole-pieces items-center gap-x-6">
-        <span className="flex max-w-full min-w-0 items-center gap-6">
-          {shown.includes("status") && (row.running ? <RunningStatus running={row.running} /> : <StatusCode code={row.status} />)}
-          {row.error_kind && (
-            <Text variant="small" tone="secondary" truncate>
-              {errorKindLabel(row.error_kind)}
-            </Text>
-          )}
-        </span>
+        {(status || row.error_kind) && (
+          <span className="flex max-w-full min-w-0 items-center gap-6">
+            {status && (row.running ? <RunningStatus running={row.running} /> : <StatusCode code={row.status} />)}
+            {row.error_kind && (
+              <Text variant="small" tone="secondary" truncate>
+                {errorKindLabel(row.error_kind)}
+              </Text>
+            )}
+          </span>
+        )}
         {shown.includes("time") && (
           <Text variant="small" tone={row.error_kind ? "tertiary" : "secondary"} tabular className="shrink-0">
             <time dateTime={row.started_at}>{started}</time>
@@ -496,12 +498,12 @@ function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessa
         </Badge>
       )}
       {row.source === "observed" && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @cell-md:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
+        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
           {t("logs.source.observed", "Observed")}
         </Tag>
       )}
       {(row.source === "playground" || row.source === "eval" || row.source === "route") && (
-        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @cell-md:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
+        <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @min-[272px]:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
           {sourceLabel(row.source)}
         </Tag>
       )}

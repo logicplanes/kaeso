@@ -1,5 +1,6 @@
 import { Suspense, lazy, type ReactNode } from "react";
 import { useLeaveGoneOrg } from "./rights";
+import { Contained } from "~/shell/late";
 import { useMembership } from "./session";
 
 const loadAccess = () => import("./org-access");
@@ -32,7 +33,11 @@ export function OrgGuard({ org, children }: { org: string; children: ReactNode }
     );
   return (
     <Suspense fallback={null}>
-      {membership?.org_state === "scheduled_for_deletion" && <ScheduledForDeletion org={org} />}
+      {membership?.org_state === "scheduled_for_deletion" && (
+        <Contained>
+          <ScheduledForDeletion org={org} />
+        </Contained>
+      )}
       {children}
     </Suspense>
   );

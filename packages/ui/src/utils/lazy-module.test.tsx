@@ -53,6 +53,20 @@ describe("lazyModule", () => {
   });
 
   it.each([
+    ["one name", "() => o(() => import(`./nav-sheet.C1a2b3.js`).then(e => e.t), __vite__mapDeps([0, 1]))", { t: "sheet" }],
+    ["a name in another", "() => o(() => import(`./nav-sheet.C1a2b3.js`).then(e=>e.n).then(e=>e.c), [])", { n: { c: "sheet" } }],
+    ["no name", "() => import(`./nav-sheet.C1a2b3.js`)", "sheet"],
+  ])("picks a module that shares its file with others out of the fresh one, under %s, as its loader does", async (_, source, file) => {
+    const load = Object.assign(
+      vi.fn((): Promise<unknown> => Promise.reject(new TypeError("Importing a module script failed."))),
+      { toString: () => source },
+    );
+    const m = lazyModule(load, { base, reimport: () => Promise.resolve(file) });
+    await expect(m.load()).rejects.toThrow("Importing a module script failed.");
+    await expect(m.load()).resolves.toBe("sheet");
+  });
+
+  it.each([
     ["WebKit", () => new TypeError("Importing a module script failed.")],
     ["Firefox", () => new TypeError(`error loading dynamically imported module: ${chunk}?retry=1`)],
   ])("asks for no other address while the fresh one fails to download in %s", async (_, failure) => {

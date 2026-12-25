@@ -1,20 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Avatar,
-  Button,
-  Combobox,
-  Dialog,
-  DialogScope,
-  CopyButton,
-  Input,
-  KeyValue,
-  SettingsGroup,
-  SettingsRow,
-  Section,
-  StepDialog,
-  Text,
-} from "@logicplanes/kaeso-ui";
+import { Avatar, Button, Combobox, Dialog, DialogScope, Input, KeyValue, SettingsGroup, SettingsRow, Section, StepDialog, Text } from "@logicplanes/kaeso-ui";
 import { SettingsLoading } from "~/shell/settings-page";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -26,6 +12,7 @@ import { common } from "~/i18n/common";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
+import { CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { CurrencySelect } from "./currency-select";
 import { currencyName } from "~/format/prices";
 import { offsetOf, timeZoneNames } from "~/format/time-zones";
@@ -39,36 +26,68 @@ export function OrgGeneralPage({ org }: { org: string }) {
   const rights = useOrgRights(org);
   const view = useQuery(orgQuery(org));
   const o = view.data;
+  const transfers = rights.has("org.ownership.transfer");
+  const deletes = rights.has("org.delete") && o?.state === "active" && session.org_deletion.allowed;
   return (
-    <OrgPage
-      org={org}
-      title={t("org.general.title", "General")}
-      description={t("org.general.hint", "The organization's name, picture and id, who owns it, and its deletion.")}
-      hidden={t("org.general.hidden", "You can't see the general settings here")}
-      right="org.view"
-    >
+    <OrgPage org={org} title={t("org.general.title", "General")} hidden={t("org.general.hidden", "You can't see the general settings here")} right="org.view">
       {view.isError ? (
         <LoadFailed query={view} title={t("org.general.loadFailed", "The organization couldn't load")} />
       ) : !o ? (
-        <SettingsLoading rows={4} />
+        <SettingsLoading
+          sections={[
+            {
+              title: common.organization(),
+              rows: [
+                { title: t("org.general.picture", "Picture"), control: "select" },
+                { title: common.name(), control: "field" },
+                { title: t("org.general.id", "Organization id"), control: "id" },
+                { title: common.created(), control: "value" },
+              ],
+            },
+            {
+              title: t("org.general.currencyAndZone", "Currency and time zone"),
+              rows: [
+                {
+                  title: t("org.general.currency", "Currency"),
+                  hint: t("org.general.currencyHint", "Spend, prices and budgets show in it, at the ECB's rates."),
+                  control: "select",
+                },
+                {
+                  title: t("org.general.limitsZone", "Time zone for limits"),
+                  hint: t("org.general.limitsZoneHint", "Daily, weekly and monthly limits start over in it."),
+                  control: "field",
+                },
+              ],
+            },
+          ]}
+        />
       ) : (
         <>
           <Section spacing="settings" title={common.organization()}>
             <SettingsGroup>
               <PictureRow org={org} name={o.name} src={o.avatar_url} canUpdate={rights.has("org.update")} />
-              <NameRow key={o.name} org={org} name={o.name} canUpdate={rights.has("org.update")} />
-              <CurrencyRow org={org} currency={o.currency} canUpdate={rights.has("org.update")} />
-              <LimitsZoneRow org={org} zone={o.limits_time_zone ?? null} canUpdate={rights.has("org.update")} />
+              <NameRow org={org} name={o.name} canUpdate={rights.has("org.update")} />
               <SettingsRow
                 title={t("org.general.id", "Organization id")}
-                description={t("org.general.idHint", "For the Platform API and support.")}
-                control={<CopyButton display="inline" value={o.id} label={t("org.general.copyId", "Copy organization id")} />}
+                control={<CopyValue value={o.id} label={t("org.general.copyId", "Copy organization id")} />}
               />
               <SettingsRow title={common.created()} control={<Text tone="secondary">{formatDate(o.created_at)}</Text>} />
             </SettingsGroup>
           </Section>
-          {rights.has("org.ownership.transfer") && <TransferOwnership org={org} />}
-          {rights.has("org.delete") && o.state === "active" && session.org_deletion.allowed && <DeleteOrg org={org} name={o.name} />}
+          <Section spacing="settings" title={t("org.general.currencyAndZone", "Currency and time zone")}>
+            <SettingsGroup>
+              <CurrencyRow org={org} currency={o.currency} canUpdate={rights.has("org.update")} />
+              <LimitsZoneRow org={org} zone={o.limits_time_zone ?? null} canUpdate={rights.has("org.update")} />
+            </SettingsGroup>
+          </Section>
+          {(transfers || deletes) && (
+            <Section spacing="settings">
+              <SettingsGroup>
+                {transfers && <TransferOwnership org={org} />}
+                {deletes && <DeleteOrg org={org} name={o.name} />}
+              </SettingsGroup>
+            </Section>
+          )}
         </>
       )}
     </OrgPage>
@@ -91,7 +110,6 @@ function PictureRow({ org, name, src, canUpdate }: { org: string; name: string; 
   return (
     <SettingsRow
       title={t("org.general.picture", "Picture")}
-      description={t("org.general.pictureHint", "Shown in the sidebar and to members, cropped to a square.")}
       control={
         <PictureControl
           name={name}
@@ -109,47 +127,38 @@ function PictureRow({ org, name, src, canUpdate }: { org: string; name: string; 
 
 function NameRow({ org, name, canUpdate }: { org: string; name: string; canUpdate: boolean }) {
   const needs = useNeedsRight(org);
-  const [draft, setDraft] = useState(name);
+  const draft = useDraft(name);
   const save = useApiMutation({
     mutationFn: async (next: string) => data(await api.PATCH("/platform/v1/orgs/{org}", { params: { path: { org } }, body: { name: next } })),
     invalidates: [orgViewKey(org), ["session"], ["me", "memberships"]],
     onSuccess: () => toast.success(t("org.general.nameSaved", "Name saved")),
   });
-  const next = draft.trim();
-  const reason = !canUpdate
-    ? needs("org.update")
-    : !next
-      ? t("org.general.enterName", "Enter a name")
-      : next === name
-        ? t("org.noChange", "No change to save")
-        : undefined;
+  const next = draft.value.trim();
   return (
     <SettingsRow
       title={common.name()}
-      description={t("org.general.nameHint", "Shown to members and in emails.")}
+      description={canUpdate ? undefined : needs("org.update")}
       control={
-        <div className="flex min-w-0 items-center gap-8">
-          <div className="w-full min-w-0 sm:w-240">
-            <Input
-              aria-label={t("org.general.name", "Organization name")}
-              size="sm"
-              value={draft}
-              maxLength={100}
-              disabled={!canUpdate}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && !reason && !save.isPending && save.mutate(next)}
-            />
-          </div>
-          <Button
+        <SavedField
+          changed={draft.changed}
+          reason={next ? undefined : t("org.general.enterName", "Enter a name")}
+          error={save.variables === next ? refusal(save.error) : undefined}
+          saving={save.isPending}
+          onSave={() => {
+            draft.edit(next);
+            if (next !== name) save.mutate(next);
+          }}
+          onReset={draft.reset}
+        >
+          <Input
+            aria-label={t("org.general.name", "Organization name")}
             size="sm"
-            disabled={!!reason}
-            {...(reason && canUpdate ? { disabledReason: reason } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate(next)}
-          >
-            {common.save()}
-          </Button>
-        </div>
+            value={draft.value}
+            maxLength={100}
+            disabled={!canUpdate}
+            onChange={(e) => draft.edit(e.target.value)}
+          />
+        </SavedField>
       }
     />
   );
@@ -236,22 +245,20 @@ function TransferOwnership({ org }: { org: string }) {
   const candidates = (members.data ?? []).filter((m) => m.user.id !== session.user.id && m.user.state === "active");
   const [open, setOpen] = useState(false);
   return (
-    <Section spacing="settings" title={t("org.ownership.title", "Ownership")}>
-      <SettingsGroup>
-        <SettingsRow
-          title={t("org.ownership.transfer", "Transfer ownership")}
-          description={t("org.ownership.transferHint", "Make another member an owner; you become an admin.")}
-          control={
-            <Button size="sm" onClick={() => setOpen(true)}>
-              {t("org.ownership.transfer", "Transfer ownership")}
-            </Button>
-          }
-        />
-      </SettingsGroup>
+    <>
+      <SettingsRow
+        title={t("org.ownership.transfer", "Transfer ownership")}
+        description={t("org.ownership.transferHint", "Make another member an owner; you become an admin.")}
+        control={
+          <Button size="sm" aria-label={t("org.ownership.transfer", "Transfer ownership")} onClick={() => setOpen(true)}>
+            {t("org.ownership.transferShort", "Transfer")}
+          </Button>
+        }
+      />
       <DialogScope open={open}>
         <TransferDialog org={org} candidates={candidates} loading={members.isPending} open={open} onOpenChange={setOpen} />
       </DialogScope>
-    </Section>
+    </>
   );
 }
 
@@ -329,23 +336,20 @@ function DeleteOrg({ org, name }: { org: string; name: string }) {
   const [open, setOpen] = useState(false);
   const grace = t("org.days", "{count, plural, one {# day} other {# days}}", { count: session.org_deletion.grace_days });
   return (
-    <Section spacing="settings" title={t("org.delete.title", "Delete organization")}>
-      <SettingsGroup>
-        <SettingsRow
-          danger
-          title={t("org.delete.row", "Delete this organization")}
-          description={t("org.delete.rowHint", "Keys stop at once; it stays restorable for {grace}.", { grace })}
-          control={
-            <Button size="sm" variant="danger-secondary" onClick={() => setOpen(true)}>
-              {t("org.delete.title", "Delete organization")}
-            </Button>
-          }
-        />
-      </SettingsGroup>
+    <>
+      <SettingsRow
+        title={t("org.delete.title", "Delete organization")}
+        description={t("org.delete.rowHint", "Keys stop at once; it stays restorable for {grace}.", { grace })}
+        control={
+          <Button size="sm" variant="danger-secondary" aria-label={t("org.delete.title", "Delete organization")} onClick={() => setOpen(true)}>
+            {common.delete()}
+          </Button>
+        }
+      />
       <DialogScope open={open}>
         <DeleteOrgDialog org={org} name={name} grace={grace} open={open} onOpenChange={setOpen} />
       </DialogScope>
-    </Section>
+    </>
   );
 }
 

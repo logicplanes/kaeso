@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Empty, NumberInput, Section, SettingsGroup, SettingsRow, icons } from "@logicplanes/kaeso-ui";
+import { Empty, NumberInput, Section, SettingsGroup, SettingsRow, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { instanceSettingsQuery } from "~/api/queries/instance";
@@ -10,6 +10,7 @@ import { toast } from "~/shell/toast";
 import { SettingsLoading } from "~/shell/settings-page";
 import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
+import { SavedField, refusal } from "~/kaeso/setting-controls";
 import { t } from "~/i18n";
 
 export function InstanceLoggingPage() {
@@ -17,10 +18,7 @@ export function InstanceLoggingPage() {
   const settings = useQuery({ ...instanceSettingsQuery, enabled: requestLogs });
   const s = settings.data;
   return (
-    <InstancePage
-      title={t("shell.settings.logging", "Logging")}
-      description={t("instance.loggingHint", "How long request logs are kept, for new organizations and at most.")}
-    >
+    <InstancePage title={t("shell.settings.logging", "Logging")}>
       {!requestLogs ? (
         <Empty
           icon={icons.requestLog}
@@ -30,7 +28,31 @@ export function InstanceLoggingPage() {
       ) : settings.isError ? (
         <LoadFailed query={settings} title={t("instance.settingsFailed", "The instance settings couldn't load")} />
       ) : !s ? (
-        <SettingsLoading rows={4} />
+        <SettingsLoading
+          sections={[
+            {
+              title: t("instance.retention", "Request log retention"),
+              rows: [
+                {
+                  title: t("instance.metadataDefault", "Metadata, by default"),
+                  hint: t("instance.metadataHint", "Timing, tokens, cost and errors."),
+                  control: "number",
+                },
+                { title: t("instance.contentDefault", "Content, by default"), hint: t("instance.contentHint", "Request and reply bodies."), control: "number" },
+                {
+                  title: t("instance.metadataMax", "Metadata, at most"),
+                  hint: t("instance.metadataMaxHint", "No organization keeps metadata longer."),
+                  control: "number",
+                },
+                {
+                  title: t("instance.contentMax", "Content, at most"),
+                  hint: t("instance.contentMaxHint", "No organization keeps bodies longer."),
+                  control: "number",
+                },
+              ],
+            },
+          ]}
+        />
       ) : (
         <Retention settings={s} />
       )}
@@ -50,7 +72,7 @@ function Retention({ settings }: { settings: SettingsView }) {
     invalidates: [["instance", "settings"]],
     onSuccess: (saved, body) => {
       queryClient.setQueryData(instanceSettingsQuery.queryKey, saved);
-      setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([field]) => !(field in body))));
+      setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([field, typed]) => body[field as RetentionField] !== Number(typed))));
       toast.success(t("instance.retentionSaved", "Retention saved"));
     },
   });
@@ -59,51 +81,40 @@ function Retention({ settings }: { settings: SettingsView }) {
     const v = Number(draft(field));
     const s = next(field);
     if (!Number.isInteger(v) || v < 1) return t("instance.wholeDays", "Enter whole days, at least 1");
-    if (v === settings[field]) return t("instance.noChange", "No change to save");
     if (s.metadata_retention_days > s.max_metadata_retention_days) return t("instance.metadataAboveMax", "The default metadata retention is above its maximum");
     if (s.content_retention_days > s.max_content_retention_days) return t("instance.contentAboveMax", "The default content retention is above its maximum");
     if (s.content_retention_days > s.metadata_retention_days || s.max_content_retention_days > s.max_metadata_retention_days)
       return t("instance.contentLongerThanMetadata", "Content can't be kept longer than metadata");
     return undefined;
   };
-  const control = (field: RetentionField, label: string, saveLabel: string) => {
-    const why = reason(field);
-    return (
-      <div className="flex min-w-0 items-center gap-8">
-        <div className="w-160 min-w-0">
-          <NumberInput
-            aria-label={label}
-            size="sm"
-            integer
-            value={draft(field)}
-            onValueChange={(v) => setDrafts((d) => ({ ...d, [field]: v }))}
-            min="1"
-            step="1"
-            unit={t("instance.daysUnit", "days")}
-          />
-        </div>
-        <Button
-          size="sm"
-          aria-label={saveLabel}
-          disabled={!!why}
-          {...(why ? { disabledReason: why } : {})}
-          loading={save.isPending && saving === field}
-          onClick={() => {
-            setSaving(field);
-            save.mutate({ [field]: Number(draft(field)) });
-          }}
-        >
-          {t("common.save", "Save")}
-        </Button>
-      </div>
-    );
-  };
-  return (
-    <Section
-      spacing="settings"
-      title={t("instance.retention", "Request log retention")}
-      description={t("instance.retentionHint", "Defaults for new organizations, and the most any organization may choose.")}
+  const control = (field: RetentionField, label: string, saveLabel: string) => (
+    <SavedField
+      number
+      changed={draft(field) !== String(settings[field])}
+      reason={reason(field)}
+      error={save.variables?.[field] === Number(draft(field)) ? refusal(save.error) : undefined}
+      saving={save.isPending && saving === field}
+      saveLabel={saveLabel}
+      onSave={() => {
+        setSaving(field);
+        save.mutate({ [field]: Number(draft(field)) });
+      }}
+      onReset={() => setDrafts(({ [field]: _, ...others }) => others)}
     >
+      <NumberInput
+        aria-label={label}
+        size="sm"
+        integer
+        value={draft(field)}
+        onValueChange={(v) => setDrafts((d) => ({ ...d, [field]: v }))}
+        min="1"
+        step="1"
+        unit={t("instance.daysUnit", "days")}
+      />
+    </SavedField>
+  );
+  return (
+    <Section spacing="settings" title={t("instance.retention", "Request log retention")}>
       <SettingsGroup>
         <SettingsRow
           title={t("instance.metadataDefault", "Metadata, by default")}

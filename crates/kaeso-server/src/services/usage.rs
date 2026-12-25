@@ -8,7 +8,7 @@ use futures::future::BoxFuture;
 use kaeso_core::catalogue::prices::{PriceOrigin, PriceSource};
 use kaeso_core::cost;
 use kaeso_core::id::OrgId;
-use kaeso_core::limits::{self, Limit, Since, Subject};
+use kaeso_core::limits::{self, Limit, Past, Since, Subject};
 use kaeso_core::notifications::Kind;
 use kaeso_kpp::Usage;
 use kaeso_mail::{Budget, BudgetAlert, LimitKind, LimitMeasure, LimitPeriod};
@@ -43,8 +43,6 @@ type BatchKey = (
     Option<Uuid>,
 );
 
-// Rows a flush took stay counted until PostgreSQL has them: a limit counter rebuilt while the
-// write is under way would otherwise miss them for the rest of its period.
 const SHARDS: usize = 16;
 
 type Open = HashMap<BatchKey, UsageRow>;
@@ -90,6 +88,80 @@ struct Rows {
     // Oldest first: a write under way, or one that failed and goes again under the same id.
     taken: Vec<Taken>,
     open: Uuid,
+    // Writes that ended while a `Reading` was open, with the turn they ended at: the sums it read
+    // may be from before them.
+    ended: Vec<(u64, Taken)>,
+    // The turns the open readings began at.
+    readings: Vec<u64>,
+    turn: u64,
+}
+
+impl Rows {
+    fn next_turn(&mut self) -> u64 {
+        self.turn += 1;
+        self.turn
+    }
+}
+
+/// Reads what a limit has used from PostgreSQL and from memory, each write once. A write may end
+/// between the two, so while a reading is open what it held stays here, and PostgreSQL says with
+/// the sums which writes they hold.
+#[derive(Debug)]
+pub struct Reading<'a> {
+    batch: &'a Batch,
+    began: u64,
+}
+
+impl Reading<'_> {
+    /// The writes PostgreSQL may hold by now, to ask for in the statement that reads the sums.
+    pub fn writes(&self) -> Vec<Uuid> {
+        let state = lock(&self.batch.rows);
+        std::iter::once(state.open)
+            .chain(state.taken.iter().map(|t| t.id))
+            .chain(state.ended.iter().map(|(_, t)| t.id))
+            .collect()
+    }
+
+    /// Hands `each` the rows `l` counts that the sums don't hold: `project`'s, or for an
+    /// organization's or a group's limit those of the projects it counts. `false`, before any
+    /// row, when a write began since `asked` was: whether the sums hold it is unknown, so they
+    /// are to be read again.
+    pub fn each_unwritten(
+        &self,
+        asked: &[Uuid],
+        beside: &store::Beside,
+        (project, l): (Uuid, &limits::Limit),
+        each: impl FnMut(&UsageRow),
+    ) -> bool {
+        let state = lock(&self.batch.rows);
+        let sent = || state.taken.iter().chain(state.ended.iter().map(|(_, t)| t));
+        if sent().any(|t| !asked.contains(&t.id)) {
+            return false;
+        }
+        let open: Vec<std::sync::MutexGuard<'_, Shard>> =
+            self.batch.open.iter().map(lock).collect();
+        open.iter()
+            .flat_map(|o| o.rows.values())
+            .chain(
+                sent()
+                    .filter(|t| !beside.written.contains(&t.id))
+                    .flat_map(|t| &t.rows),
+            )
+            .filter(|r| counts(l, project, &beside.members, r))
+            .for_each(each);
+        true
+    }
+}
+
+impl Drop for Reading<'_> {
+    fn drop(&mut self) {
+        let mut state = lock(&self.batch.rows);
+        if let Some(at) = state.readings.iter().position(|t| *t == self.began) {
+            state.readings.swap_remove(at);
+        }
+        let first = state.readings.iter().min().copied().unwrap_or(u64::MAX);
+        state.ended.retain(|(turn, _)| *turn > first);
+    }
 }
 
 /// Usage taken for one write to PostgreSQL, under the id the write records with it.
@@ -267,6 +339,9 @@ impl Batch {
             rows: Mutex::new(Rows {
                 taken: Vec::new(),
                 open,
+                ended: Vec::new(),
+                readings: Vec::new(),
+                turn: 0,
             }),
             writing: tokio::sync::Mutex::new(()),
             journal: journal.map(Arc::new),
@@ -444,13 +519,27 @@ impl Batch {
         }
     }
 
+    /// Opens a [`Reading`].
+    pub fn reading(&self) -> Reading<'_> {
+        let mut state = lock(&self.rows);
+        let began = state.next_turn();
+        state.readings.push(began);
+        Reading { batch: self, began }
+    }
+
     // Done: PostgreSQL has it, or it can never be written. Gives the spool file to remove once
     // nothing from it waits any longer, and the folder of a gateway it was read from once nothing
     // from that waits either.
     fn done(&self, id: Uuid) -> Option<(Arc<spool::Source>, Option<Arc<spool::Adopted>>)> {
         let mut state = lock(&self.rows);
         let at = state.taken.iter().position(|t| t.id == id)?;
-        let from = state.taken.remove(at).from?;
+        let mut taken = state.taken.remove(at);
+        let from = taken.from.take();
+        if !state.readings.is_empty() {
+            let turn = state.next_turn();
+            state.ended.push((turn, taken));
+        }
+        let from = from?;
         let uses_file = state
             .taken
             .iter()
@@ -491,85 +580,37 @@ impl Batch {
             .collect();
         state.taken.splice(0..0, fresh);
     }
-
-    /// What `l` counts of the usage not yet written: `project`'s, or for an organization's
-    /// limit that of the projects it counts.
-    pub fn pending(&self, project: Uuid, l: &limits::Limit, since: Since) -> store::Used {
-        let mut used = store::Used::default();
-        self.each_pending(project, l, |r| {
-            let counts = match since {
-                Since::Ever => true,
-                Since::Days(day) => r.day >= day,
-                Since::At(at) => quarter_of(r) >= whole(at, 900),
-            };
-            if counts {
-                used.add(&used_of(r));
-            }
-        });
-        used
-    }
-
-    /// [`Batch::pending`] by UTC hour from `from` on, for a rolling window.
-    pub fn pending_by_hour(
-        &self,
-        project: Uuid,
-        l: &limits::Limit,
-        from: OffsetDateTime,
-    ) -> Vec<(i64, store::Used)> {
-        let from = whole(from, 3600);
-        let mut hours: std::collections::BTreeMap<i64, store::Used> =
-            std::collections::BTreeMap::new();
-        self.each_pending(project, l, |r| {
-            let hour = whole(quarter_of(r), 3600);
-            if hour >= from {
-                hours
-                    .entry(hour.unix_timestamp())
-                    .or_default()
-                    .add(&used_of(r));
-            }
-        });
-        hours.into_iter().collect()
-    }
-
-    fn each_pending(&self, project: Uuid, l: &limits::Limit, mut each: impl FnMut(&UsageRow)) {
-        let state = lock(&self.rows);
-        let open: Vec<std::sync::MutexGuard<'_, Shard>> = self.open.iter().map(lock).collect();
-        for r in open
-            .iter()
-            .flat_map(|o| o.rows.values())
-            .chain(state.taken.iter().flat_map(|t| &t.rows))
-            .filter(|r| match l.subject {
-                Subject::Org(org) => {
-                    r.org_id == org && (l.projects.is_empty() || l.projects.contains(&r.project_id))
-                }
-                Subject::Project(_) => r.project_id == project,
-                Subject::User(u) => r.project_id == project && r.user_id == Some(u),
-                Subject::ServiceAccount(s) => {
-                    r.project_id == project && r.service_account_id == Some(s)
-                }
-                Subject::Key(k) => r.project_id == project && r.api_key_id == Some(k),
-                // Only the member a group's limit is bound to is known here: a counter rebuilt
-                // for the whole group reads what is stored and leaves out what isn't written yet.
-                Subject::Group(_) => {
-                    l.bound.is_some_and(|u| r.user_id == Some(u))
-                        && l.bound_org == Some(r.org_id)
-                        && (l.projects.is_empty() || l.projects.contains(&r.project_id))
-                }
-            })
-            .filter(|r| {
-                l.scope.matches(limits::Target {
-                    model: r.catalogue_model_id,
-                    model_id: &r.model_id,
-                    provider: &r.provider,
-                })
-            })
-        {
-            each(r);
-        }
-    }
 }
 
-fn whole(at: OffsetDateTime, secs: i64) -> OffsetDateTime {
+// Whether `l` counts a row: one of `project`, or for an organization's or a group's limit one of
+// the projects it counts. `members` are those of the group whose limit it is.
+fn counts(l: &Limit, project: Uuid, members: &[Uuid], r: &UsageRow) -> bool {
+    let of_projects = || l.projects.is_empty() || l.projects.contains(&r.project_id);
+    let subject = match l.subject {
+        Subject::Org(org) => r.org_id == org && of_projects(),
+        Subject::Project(_) => r.project_id == project,
+        Subject::User(u) => r.project_id == project && r.user_id == Some(u),
+        Subject::ServiceAccount(s) => r.project_id == project && r.service_account_id == Some(s),
+        Subject::Key(k) => r.project_id == project && r.api_key_id == Some(k),
+        // With `each`, the limit counts the one member it is bound to.
+        Subject::Group(_) => {
+            r.user_id.is_some_and(|u| match l.bound {
+                Some(bound) if l.each => u == bound,
+                _ => members.contains(&u),
+            }) && l.bound_org.is_none_or(|org| r.org_id == org)
+                && of_projects()
+        }
+    };
+    subject
+        && l.scope.matches(limits::Target {
+            model: r.catalogue_model_id,
+            model_id: &r.model_id,
+            provider: &r.provider,
+        })
+}
+
+/// The start of the `secs` long part of a UTC day `at` falls in.
+pub fn whole(at: OffsetDateTime, secs: i64) -> OffsetDateTime {
     OffsetDateTime::from_unix_timestamp(at.unix_timestamp().div_euclid(secs) * secs).unwrap_or(at)
 }
 
@@ -578,7 +619,26 @@ fn quarter_of(r: &UsageRow) -> OffsetDateTime {
         .unwrap_or_else(|| r.day.with_time(time::Time::MIDNIGHT).assume_utc())
 }
 
-fn used_of(r: &UsageRow) -> store::Used {
+/// Whether a row falls in the usage a counter is built from.
+pub fn is_in(r: &UsageRow, past: Past) -> bool {
+    past.until.is_none_or(|until| quarter_of(r) < until)
+        && match past.since {
+            Since::Ever => true,
+            Since::Days(day) => r.day >= day,
+            Since::At(at) => quarter_of(r) >= whole(at, 900),
+        }
+}
+
+/// The UTC hour a row fell in, in a rolling window from its first hour on.
+pub fn hour_in(
+    r: &UsageRow,
+    (from, until): (OffsetDateTime, Option<OffsetDateTime>),
+) -> Option<OffsetDateTime> {
+    let hour = whole(quarter_of(r), 3600);
+    (hour >= whole(from, 3600) && until.is_none_or(|until| hour < until)).then_some(hour)
+}
+
+pub fn used_of(r: &UsageRow) -> store::Used {
     store::Used {
         tokens: r
             .input_tokens
@@ -882,12 +942,15 @@ pub async fn flush_at_shutdown(state: &AppState, wait: Duration) -> AtShutdown {
 }
 
 /// Whether the provider served the request, so it may cost something. A request Kaeso refused
-/// before sending it, or one the provider refused or failed, costs nothing: none of the
-/// providers bills a failed request. An app that disconnects is billed for what the provider
-/// was sent, and a realtime session (status 101) for what it spoke or heard before it ended.
+/// before sending it, or one the provider refused, costs nothing: none of the providers bills a
+/// request it answers with an error. One that ended early costs what the provider had done by
+/// then, whoever ended it: the app, the provider, a timeout, a stopped session, a guardrail that
+/// blocked the reply or a restart. A realtime session (status 101) costs what it spoke or heard.
 pub fn served(outcome: &Outcome) -> bool {
     !outcome.is_error()
-        || (outcome.status == 499 && (outcome.ttfb.is_some() || outcome.usage_estimated))
+        || outcome.answered
+        || outcome.usage_estimated
+        || (outcome.status == 499 && outcome.ttfb.is_some())
 }
 
 /// Whether the request's cost is known; the start of a video job or an image generation is
@@ -919,6 +982,9 @@ pub fn cost_known(outcome: &Outcome) -> bool {
     }
     if charged_by_provider(outcome, &usage).is_some() {
         return true;
+    }
+    if cost::served_unpriced(outcome.provider, &usage) {
+        return false;
     }
     cost::is_priced(&usage, outcome.prices.as_ref(), outcome.media.as_ref())
 }
@@ -961,7 +1027,13 @@ pub fn logged_prices(outcome: &Outcome) -> String {
         return String::new();
     }
     let usage = usage_of(outcome);
-    let chosen = cost::prices_for_prompt(prices, usage.total_input_tokens());
+    let prices = cost::as_served(Cow::Borrowed(prices), outcome.provider, &usage);
+    let prompt = if usage.passes.is_empty() {
+        usage.total_input_tokens()
+    } else {
+        usage.without_passes().total_input_tokens()
+    };
+    let chosen = cost::prices_for_prompt(&prices, prompt);
     let token = cost::token_prices(&chosen);
     if token.is_empty() {
         return String::new();
@@ -1054,7 +1126,10 @@ pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
                 outcome.price_origin.as_ref(),
             )
         },
-        |p| cost::cost_with_media(&usage, p, outcome.media.as_ref()),
+        |p| {
+            let p = cost::as_served(Cow::Borrowed(p), outcome.provider, &usage);
+            cost::cost_with_media(&usage, &p, outcome.media.as_ref())
+        },
     );
     (usage, c)
 }
@@ -1121,10 +1196,15 @@ impl<'a> ShownCost<'a> {
             && usage.input_tokens == 0
             && usage.output_tokens == 0;
         match (self.prices.as_deref(), self.observed) {
-            (Some(prices), _) => Some((
-                cost::cost_with_media(usage, prices, media),
-                unmeasured || !cost::is_priced(usage, Some(prices), media),
-            )),
+            (Some(prices), _) => {
+                let prices = cost::as_served(Cow::Borrowed(prices), self.provider, usage);
+                Some((
+                    cost::cost_with_media(usage, &prices, media),
+                    unmeasured
+                        || cost::served_unpriced(self.provider, usage)
+                        || !cost::is_priced(usage, Some(&prices), media),
+                ))
+            }
             (None, Some(observed)) => {
                 Some((at_share(observed, self.origin.as_deref()), unmeasured))
             }
@@ -1286,8 +1366,8 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: Offs
         state,
         &caller,
         target,
-        &format!("{}:settled", session.request_id),
-        at,
+        session.limits.as_deref(),
+        (&format!("{}:settled", session.request_id), at),
         charge,
     )
     .await;
@@ -1335,14 +1415,16 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
     };
     let request_id = outcome.request_id.to_string();
     let at = outcome.budget_at.unwrap_or(outcome.started_at);
+    let known = outcome.limits.as_deref();
     if served(outcome) && billed_when_done(outcome) && !outcome.job_billed {
         let target = limits::Target::new(
             entry,
             outcome.model_id.as_deref().unwrap_or_default(),
             outcome.provider_id(),
         );
-        let counted = engine::charge_started_job(state, &caller, target, &request_id, at).await;
-        let held = engine::hold_job(state, &caller, target, &request_id, at).await;
+        let request = (request_id.as_str(), at);
+        let counted = engine::charge_started_job(state, &caller, target, known, request).await;
+        let held = engine::hold_job(state, &caller, target, known, request).await;
         drop(finishing);
         if let Err(e) = held {
             metrics::counter!(crate::metrics::VALKEY_FAILURES, "operation" => "reservation")
@@ -1371,8 +1453,15 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         outcome.provider_id(),
     );
     let session = outcome.limit_session.as_ref();
-    let charged =
-        engine::charge_session(state, &caller, (target, session), &request_id, at, charge).await;
+    let charged = engine::charge_session(
+        state,
+        &caller,
+        (target, session),
+        known,
+        (&request_id, at),
+        charge,
+    )
+    .await;
     drop(finishing);
     let session_id = session
         .and(outcome.client_session.as_deref())
@@ -1915,9 +2004,15 @@ mod tests {
         o.response_cache = None;
         o.status = 502;
         assert_eq!(
+            costed(&o).1,
+            rust_decimal::Decimal::new(5, 2),
+            "a stream that broke off may have run them all"
+        );
+        o.usage_estimated = false;
+        assert_eq!(
             costed(&o),
             (Cow::Owned(Usage::new(0, 0)), Decimal::ZERO),
-            "a failed request costs nothing"
+            "a request the provider answered with an error costs nothing"
         );
     }
 
@@ -1954,6 +2049,18 @@ mod tests {
         );
     }
 
+    fn unwritten(batch: &Batch, project: Uuid) -> store::Used {
+        let reading = batch.reading();
+        let mut used = store::Used::default();
+        assert!(reading.each_unwritten(
+            &reading.writes(),
+            &store::Beside::default(),
+            (project, &every_request(project)),
+            |r| used.add(&used_of(r)),
+        ));
+        used
+    }
+
     fn every_request(project: Uuid) -> Limit {
         Limit {
             id: Uuid::nil(),
@@ -1982,11 +2089,7 @@ mod tests {
     fn rows_being_written_still_count_until_they_are_written() {
         let batch = Batch::default();
         let project = Uuid::from_u128(1);
-        let pending = || {
-            batch
-                .pending(project, &every_request(project), Since::Ever)
-                .tokens
-        };
+        let pending = || unwritten(&batch, project).tokens;
         batch.add(row(1, 1, "a"));
         let first = batch.take().unwrap();
         assert_eq!(pending(), 2, "taken for a write that has not finished");
@@ -2014,11 +2117,7 @@ mod tests {
     fn while_writes_fail_new_usage_joins_the_write_no_try_has_reached() {
         let batch = Batch::default();
         let project = Uuid::from_u128(1);
-        let pending = || {
-            batch
-                .pending(project, &every_request(project), Since::Ever)
-                .tokens
-        };
+        let pending = || unwritten(&batch, project).tokens;
         batch.add(row(1, 1, "a"));
         let tried = batch.take().unwrap();
         batch.fix(tried.id);
@@ -2166,7 +2265,7 @@ mod tests {
             t.join().unwrap();
         }
         let project = Uuid::from_u128(1);
-        let pending = batch.pending(project, &every_request(project), Since::Ever);
+        let pending = unwritten(&batch, project);
         assert_eq!(
             (pending.tokens, pending.cost, pending.succeeded),
             (1600, Decimal::ZERO, 800)

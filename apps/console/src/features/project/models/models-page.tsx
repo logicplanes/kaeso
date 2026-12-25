@@ -10,7 +10,6 @@ import {
   Link,
   List,
   ModelLabel,
-  Popover,
   ProviderBadge,
   ProviderPicker,
   Select,
@@ -29,6 +28,7 @@ import type { CatalogueModelView, RetiringModelView } from "~/api/generated/type
 import { api, data } from "~/api/client";
 import { aliasesQuery, catalogueQuery, retiringQuery } from "~/api/queries/models";
 import { projectCatalogue } from "~/api/queries/invalidation";
+import { projectPricesQuery } from "~/api/queries/prices";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
 import { useProviderOptions, useProviders } from "~/kaeso/providers";
@@ -39,17 +39,30 @@ import { useRowUsage } from "~/kaeso/row-usage";
 import { monthLabel } from "~/format/period";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
-import { AddModelsDialog } from "./add-models-dialog";
-import { AliasesTab } from "./aliases-tab";
-import { PricesTab } from "./prices-tab";
 import { capabilities, capabilityOptions, contextLabel, overriddenFields, priceLabel } from "./model-fields";
-import { ModelSheet } from "./model-sheet";
+import { Reach, onPress, onTab, useReach } from "~/shell/on-press";
+import { ModelBody, ModelSheet } from "./model-sheet";
 import { RetiringBanner, RetiringTab, shutdownLabel } from "./retiring";
 import { checkFailureLabel } from "./availability";
 import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
+import { PhoneActions } from "~/kaeso/phone-actions";
+import { PhoneFilters, type PhoneFilter } from "~/kaeso/phone-filters";
 import { common } from "~/i18n/common";
 import { patchSearch, type SearchPatch } from "~/search";
+
+const AddModelsDialog = onPress(
+  () => import("./add-models-dialog"),
+  (m) => m.AddModelsDialog,
+);
+const AliasesTab = onTab(
+  () => import("./aliases-tab"),
+  (m) => m.AliasesTab,
+);
+const PricesTab = onTab(
+  () => import("./prices-tab"),
+  (m) => m.PricesTab,
+);
 
 export type ModelsSort = "model" | "price" | "release";
 /** What a catalogue model's badges say: the provider doesn't serve it, KPMR deprecated it, or
@@ -93,6 +106,9 @@ function sorted(list: CatalogueModelView[], sort: ModelsSort): CatalogueModelVie
   return [...list].sort(by);
 }
 
+/** The name a model has beside its id; one without shows its id, in the ids' typeface. */
+const ownName = ({ model_id: id, effective: { display_name: name } }: CatalogueModelView) => (name && name !== id ? name : undefined);
+
 /** A model as the usage groups name it. */
 const usageKey = (m: CatalogueModelView) => `${m.provider}/${m.model_id}`;
 
@@ -102,7 +118,17 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
   const canManage = rights.has("models.manage");
   const canPrice = rights.has("prices.manage");
   const tab = search.tab ?? "catalogue";
-  const [adding, setAdding] = useState(!!search.add && tab === "catalogue");
+  const phone = usePhone();
+  const ownPrices = useQuery({ ...projectPricesQuery(org, project), enabled: phone && tab === "prices" });
+  const [pricing, setPricing] = useState(false);
+  const asks = !!search.add && tab === "catalogue";
+  const [adding, setAdding] = useState(asks);
+  // Asked for from another tab, the page is already there and only its address changes.
+  const [asked, setAsked] = useState(asks);
+  if (asked !== asks) {
+    setAsked(asks);
+    if (asks) setAdding(true);
+  }
   const catalogue = useQuery(catalogueQuery(org, project));
   const aliases = useQuery(aliasesQuery(org, project));
   const retiring = useQuery(retiringQuery(org, project));
@@ -117,6 +143,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
           run: () => void navigate({ to: "/orgs/$org/projects/$project/models/aliases/$alias", params: { org, project, alias: "new" } }),
         }
       : { label: t("models.addModels", "Add models"), run: () => setAdding(true) };
+  const opening = AddModelsDialog.useWaiting();
   usePageCreateAction(canManage && tab !== "prices" ? { ...create } : null);
 
   const setSearch = (patch: SearchPatch<ModelsSearch>) => {
@@ -127,7 +154,6 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
   const providerIds = useMemo(() => [...new Set(all.map((m) => m.provider))], [all]);
   const providers = useProviderOptions(org, providerIds);
   const catalog = useProviders(org);
-  const phone = usePhone();
   const filtered = useMemo(
     () =>
       all.filter(
@@ -167,23 +193,27 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
       items: items.map((m) => ({
         id: m.id,
         textValue: m.model_id,
-        title: (
+        title: (phone && ownName(m)) || (
           <ModelLabel
             provider={m.provider}
             providerName={catalog.name(m.provider)}
             model={m.model_id}
             mark={false}
             capabilities={capabilities(m.effective)}
-            {...(m.effective.display_name && m.effective.display_name !== m.model_id ? { name: m.effective.display_name } : {})}
+            name={ownName(m)}
           />
         ),
+        ...(phone && ownName(m)
+          ? {
+              subtitle: (
+                <Text mono variant="caption" tone="secondary" truncate>
+                  {m.model_id}
+                </Text>
+              ),
+            }
+          : {}),
         meta: phone ? (
-          <PhoneMeta
-            m={m}
-            prices={prices}
-            shutdown={retiringById.get(m.id)}
-            usage={usage.cells(usageKey(m), m.effective.display_name ?? m.model_id, !!m.line_target)}
-          />
+          usage.cells(usageKey(m), m.effective.display_name ?? m.model_id, !!m.line_target)
         ) : (
           <ModelMeta
             m={m}
@@ -192,7 +222,15 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
             usage={usage.cells(usageKey(m), m.effective.display_name ?? m.model_id, !!m.line_target)}
           />
         ),
-        date: dated && m.effective.release_date ? monthLabel(m.effective.release_date) : undefined,
+        date: phone ? (
+          <PhoneFact m={m} prices={prices} shutdown={retiringById.get(m.id)} sort={sort} />
+        ) : dated ? (
+          m.effective.release_date ? (
+            monthLabel(m.effective.release_date)
+          ) : (
+            "—"
+          )
+        ) : undefined,
       })),
     };
   });
@@ -227,10 +265,14 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
 
   const filtering = !!(search.provider || search.cap || search.status || search.overridden);
   const bare = catalogue.isSuccess && all.length === 0 && !filtering;
+  // Not a `Reach` around the tabs: on a phone their strip runs from edge to edge only as the header's own child.
+  const reachTabs = useReach([AliasesTab, PricesTab]);
   const addButton = canManage ? (
-    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={create.run}>
-      {create.label}
-    </Button>
+    <Reach opens={[AddModelsDialog]}>
+      <Button size="sm" variant="primary" leadingIcon={icons.add} loading={opening} onClick={create.run}>
+        {create.label}
+      </Button>
+    </Reach>
   ) : null;
 
   const filters = (stacked: boolean) => (
@@ -266,7 +308,48 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
       </Button>
     </>
   );
-  const activeFilters = [search.provider, search.cap, search.status, search.overridden].filter(Boolean).length;
+  const recheck = canManage && (
+    <Button
+      size="sm"
+      leadingIcon={icons.refresh}
+      loading={check.isPending}
+      disabled={all.length === 0}
+      {...(all.length === 0 ? { disabledReason: t("models.checkNothing", "Add a model first; there is nothing to check yet.") } : {})}
+      onClick={() => check.mutate()}
+    >
+      {t("models.checkAvailability", "Check availability")}
+    </Button>
+  );
+  const order = (
+    <Select
+      aria-label={t("models.sort", "Sort")}
+      size="sm"
+      {...(phone ? { fullWidth: true } : {})}
+      icon={icons.sort}
+      value={sort}
+      onValueChange={(v) => setSearch({ sort: v === "price" || v === "release" ? v : undefined })}
+      options={[
+        { value: "model", label: t("models.modelId", "Model id") },
+        { value: "price", label: t("models.field.inputPrice", "Input price") },
+        { value: "release", label: t("models.newestRelease", "Newest release") },
+      ]}
+    />
+  );
+  const filtersSet: PhoneFilter[] = [
+    ...(search.provider
+      ? [{ id: "provider", label: common.provider(), value: catalog.name(search.provider), onRemove: () => setSearch({ provider: undefined }) }]
+      : []),
+    // The address holds only values these lists have.
+    ...capabilityOptions()
+      .filter((c) => c.value === search.cap)
+      .map((c) => ({ id: "cap", label: t("models.capability", "Capability"), value: c.label, onRemove: () => setSearch({ cap: undefined }) })),
+    ...statusOptions()
+      .filter((s) => s.value === search.status)
+      .map((s) => ({ id: "status", label: t("models.status", "Status"), value: s.label, onRemove: () => setSearch({ status: undefined }) })),
+    ...(search.overridden
+      ? [{ id: "overridden", label: t("models.onlyOverridden", "Only overridden"), onRemove: () => setSearch({ overridden: undefined }) }]
+      : []),
+  ];
   return (
     <>
       <ProjectHeader
@@ -282,7 +365,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
               setSearch({ tab: v === "aliases" || v === "retiring" || v === "prices" ? v : undefined, model: undefined, price: undefined, set: undefined })
             }
           >
-            <Tabs.List aria-label={common.models()}>
+            <Tabs.List aria-label={common.models()} {...reachTabs}>
               <Tabs.Tab value="catalogue" {...(catalogue.data ? { count: catalogue.data.length } : {})}>
                 {t("models.catalogue", "Catalogue")}
               </Tabs.Tab>
@@ -290,8 +373,8 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                 {t("models.aliases", "Aliases")}
               </Tabs.Tab>
               <Tabs.Tab value="prices">{t("models.prices.title", "Prices")}</Tabs.Tab>
-              {(retiring.data?.data.length ?? 0) > 0 && (
-                <Tabs.Tab value="retiring" count={retiring.data?.data.length}>
+              {(tab === "retiring" || (retiring.data?.data.length ?? 0) > 0) && (
+                <Tabs.Tab value="retiring" {...(retiring.data ? { count: retiring.data.data.length } : {})}>
                   {t("models.retiring.title", "Retiring")}
                 </Tabs.Tab>
               )}
@@ -299,109 +382,118 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
           </Tabs>
         }
         actions={
-          tab === "prices" || (tab === "catalogue" && bare) || (tab === "aliases" && aliases.isSuccess && aliases.data.length === 0) ? undefined : addButton
+          tab === "prices" ? (
+            // Beside the sentence on a wide window; on a phone the round button is always what the open tab makes.
+            phone && canPrice && !!ownPrices.data?.length ? (
+              <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setPricing(true)}>
+                {t("models.prices.set", "Set price")}
+              </Button>
+            ) : undefined
+          ) : (tab === "catalogue" && bare) || (tab === "aliases" && aliases.isSuccess && aliases.data.length === 0) ? undefined : phone &&
+            tab === "catalogue" ? (
+            <>
+              {canManage && (
+                <PhoneActions
+                  items={[
+                    {
+                      label: t("models.checkAvailability", "Check availability"),
+                      icon: icons.refresh,
+                      disabled: check.isPending,
+                      onClick: () => check.mutate(),
+                    },
+                  ]}
+                />
+              )}
+              {addButton}
+            </>
+          ) : (
+            addButton
+          )
         }
       />
       {tab === "catalogue" ? (
         <>
-          {!bare && (
-            <Toolbar aria-label={t("models.filter", "Filter models")}>
-              {phone ? (
-                <Popover>
-                  <Popover.Trigger>
-                    <Button size="sm" leadingIcon={icons.filter}>
-                      {activeFilters ? t("models.filtersCount", "Filters · {count}", { count: activeFilters }) : t("models.filters", "Filters")}
-                    </Button>
-                  </Popover.Trigger>
-                  <Popover.Content aria-label={t("models.filter", "Filter models")}>
-                    <div className="flex w-280 max-w-full flex-col gap-12">{filters(true)}</div>
-                  </Popover.Content>
-                </Popover>
-              ) : (
-                filters(false)
-              )}
-              <Toolbar.Spacer />
-              {canManage && (
-                <Button
-                  size="sm"
-                  {...(phone
-                    ? { icon: icons.refresh, "aria-label": t("models.checkAvailability", "Check availability") }
-                    : { leadingIcon: icons.refresh, children: t("models.checkAvailability", "Check availability") })}
-                  loading={check.isPending}
-                  disabled={all.length === 0}
-                  {...(all.length === 0 ? { disabledReason: t("models.checkNothing", "Add a model first; there is nothing to check yet.") } : {})}
-                  onClick={() => check.mutate()}
-                />
-              )}
-              <Select
-                aria-label={t("models.sort", "Sort")}
-                size="sm"
-                icon={icons.sort}
-                value={sort}
-                onValueChange={(v) => setSearch({ sort: v === "price" || v === "release" ? v : undefined })}
-                options={[
-                  { value: "model", label: t("models.modelId", "Model id") },
-                  { value: "price", label: t("models.field.inputPrice", "Input price") },
-                  { value: "release", label: t("models.newestRelease", "Newest release") },
-                ]}
-              />
-            </Toolbar>
-          )}
-          <AppFrame.Body padding="list">
-            <RetiringBanner count={retiring.data?.soon ?? 0} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
+          <AppFrame.Body
+            padding="list"
+            top={
+              !bare && (
+                <Toolbar aria-label={t("models.filter", "Filter models")}>
+                  {phone ? (
+                    <PhoneFilters alone set={filtersSet}>
+                      {filters(true)}
+                      {order}
+                    </PhoneFilters>
+                  ) : (
+                    <>
+                      {filters(false)}
+                      <Toolbar.Spacer />
+                      {recheck}
+                      {order}
+                    </>
+                  )}
+                </Toolbar>
+              )
+            }
+          >
+            <RetiringBanner org={org} project={project} onShow={() => setSearch({ tab: "retiring", model: undefined })} />
             {catalogue.isError ? (
               <LoadFailed query={catalogue} title={t("models.catalogueFailed", "The catalogue couldn't load")} />
             ) : (
-              <List
-                aria-label={common.models()}
-                groups={groups}
-                loading={catalogue.isPending}
-                headings={{
-                  title: t("models.heading.model", "Model"),
-                  meta: (
-                    <span className="flex items-center gap-24">
-                      {usage.headings}
-                      <span className="hidden items-center gap-8 md:flex">
-                        <span className="min-w-48 text-right">{t("models.field.context", "Context")}</span>
-                        <span className="min-w-120 text-right">{t("models.heading.price", "Price per 1M")}</span>
+              <Reach opens={[ModelBody]}>
+                <List
+                  aria-label={common.models()}
+                  groups={groups}
+                  loading={catalogue.isPending}
+                  headings={{
+                    title: t("models.heading.model", "Model"),
+                    meta: (
+                      <span className="flex items-center gap-24">
+                        {usage.headings}
+                        <span className="hidden items-center gap-8 md:flex">
+                          <span className="min-w-48 text-right">{t("models.field.context", "Context")}</span>
+                          <span className="min-w-120 text-right">{t("models.heading.price", "Price per 1M")}</span>
+                        </span>
                       </span>
-                    </span>
-                  ),
-                  date: dated ? t("models.field.released", "Released") : undefined,
-                }}
-                onOpen={(item) => setSearch({ model: item.id })}
-                ghost={{ leading: true, meta: 2 }}
-                empty={
-                  filtering ? (
-                    <Empty
-                      title={t("models.noMatches", "No models match these filters")}
-                      description={t("models.noMatchesHint", "Clear the filters to see the whole catalogue.")}
-                      actions={
-                        <Button onClick={() => setSearch({ provider: undefined, cap: undefined, status: undefined, overridden: undefined })}>
-                          {t("models.clearFilters", "Clear filters")}
-                        </Button>
-                      }
-                    />
-                  ) : (
-                    <Empty
-                      title={t("models.empty", "No models yet")}
-                      description={t("models.emptyHint", "Apps may call only the models listed here, each with its provider and price.")}
-                      actions={
-                        <>
-                          {canManage && (
-                            <Button variant="primary" leadingIcon={icons.add} onClick={create.run}>
-                              {create.label}
-                            </Button>
-                          )}
-                          <Link variant="action" href={docsPage("/console/models-and-aliases")} external>
-                            {t("models.readAbout", "Read about models")}
-                          </Link>
-                        </>
-                      }
-                    />
-                  )
-                }
-              />
+                    ),
+                    date: dated ? t("models.field.released", "Released") : undefined,
+                    phone: usage.phoneHeading,
+                  }}
+                  onOpen={(item) => setSearch({ model: item.id })}
+                  ghost={{ leading: true, meta: 2 }}
+                  empty={
+                    filtering ? (
+                      <Empty
+                        title={t("models.noMatches", "No models match these filters")}
+                        description={t("models.noMatchesHint", "Clear the filters to see the whole catalogue.")}
+                        actions={
+                          <Button onClick={() => setSearch({ provider: undefined, cap: undefined, status: undefined, overridden: undefined })}>
+                            {t("models.clearFilters", "Clear filters")}
+                          </Button>
+                        }
+                      />
+                    ) : (
+                      <Empty
+                        title={t("models.empty", "No models yet")}
+                        description={t("models.emptyHint", "Apps may call only the models listed here, each with its provider and price.")}
+                        actions={
+                          <>
+                            {canManage && (
+                              <Reach opens={[AddModelsDialog]}>
+                                <Button variant="primary" leadingIcon={icons.add} loading={opening} onClick={create.run}>
+                                  {create.label}
+                                </Button>
+                              </Reach>
+                            )}
+                            <Link variant="action" href={docsPage("/console/models-and-aliases")} external>
+                              {t("models.readAbout", "Read about models")}
+                            </Link>
+                          </>
+                        }
+                      />
+                    )
+                  }
+                />
+              </Reach>
             )}
           </AppFrame.Body>
         </>
@@ -415,6 +507,8 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
             org={org}
             project={project}
             canManage={canPrice}
+            setting={pricing}
+            onSettingEnd={() => setPricing(false)}
             opened={search.price}
             onOpen={(price) => setSearch({ price })}
             asked={search.set}
@@ -438,24 +532,12 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
   );
 }
 
-function PhoneMeta({ m, prices, shutdown, usage }: { m: CatalogueModelView; prices: Prices; shutdown?: RetiringModelView | undefined; usage: ReactNode }) {
+/** Under a phone's cost: what needs attention, else what the list is ordered by, else the price per million tokens. */
+function PhoneFact({ m, prices, shutdown, sort }: { m: CatalogueModelView; prices: Prices; shutdown?: RetiringModelView | undefined; sort: string }) {
+  if (MODEL_STATUSES.some((status) => hasStatus(m, status)) || shutdown) return <StatusBadges m={m} shutdown={shutdown} urgent />;
   const f = m.effective;
-  const facts = [
-    ...(f.input_price || f.output_price ? [t("models.pricePer1M", "{price} per 1M", { price: priceLabel(f, prices) })] : []),
-    ...(f.context_limit ? [t("models.contextOf", "{tokens} context", { tokens: contextLabel(f.context_limit) })] : []),
-    ...(f.release_date ? [monthLabel(f.release_date)] : []),
-  ];
-  return (
-    <span className="flex w-480 min-w-0 flex-col items-start gap-4">
-      {facts.length > 0 && (
-        <Text variant="small" tone="secondary" tabular truncate className="max-w-full">
-          {facts.join(" · ")}
-        </Text>
-      )}
-      {usage}
-      {MODEL_STATUSES.some((status) => hasStatus(m, status)) || shutdown ? <StatusBadges m={m} shutdown={shutdown} /> : null}
-    </span>
-  );
+  if (sort === "release" && f.release_date) return monthLabel(f.release_date);
+  return f.input_price || f.output_price ? t("models.pricePer1M", "{price} per 1M", { price: priceLabel(f, prices) }) : null;
 }
 
 function ModelMeta({ m, prices, shutdown, usage }: { m: CatalogueModelView; prices: Prices; shutdown?: RetiringModelView | undefined; usage: ReactNode }) {
@@ -529,26 +611,45 @@ function ModelMeta({ m, prices, shutdown, usage }: { m: CatalogueModelView; pric
   );
 }
 
-function StatusBadges({ m, shutdown }: { m: CatalogueModelView; shutdown?: RetiringModelView | undefined }) {
+/** What is wrong with a model, all of it, or with `urgent` the first alone, for a row with room for one: what fails now goes first. */
+function StatusBadges({ m, shutdown, urgent = false }: { m: CatalogueModelView; shutdown?: RetiringModelView | undefined; urgent?: boolean }) {
+  const stops = shutdown && shutdownLabel(shutdown);
+  const badges = [
+    m.availability === "unavailable" && (
+      <Badge key="unavailable" tone="danger">
+        {t("models.unavailable", "Unavailable")}
+      </Badge>
+    ),
+    stops ? (
+      <Tooltip
+        key="shutdown"
+        content={
+          shutdown.lifecycle.replacement
+            ? t("models.retiring.replaceWith", "Replace with {model}", { model: shutdown.lifecycle.replacement })
+            : t("models.retiring.noReplacement", "No replacement named")
+        }
+      >
+        <Badge tone={shutdown.state === "retired" ? "danger" : "warning"} tabIndex={0}>
+          {stops}
+        </Badge>
+      </Tooltip>
+    ) : (
+      m.deprecated && (
+        <Badge key="deprecated" tone="warning">
+          {t("models.deprecated", "Deprecated")}
+        </Badge>
+      )
+    ),
+    !m.listed && !m.custom && (
+      <Badge key="delisted" tone="warning">
+        {t("models.delisted", "No longer listed")}
+      </Badge>
+    ),
+  ].filter(Boolean);
   return (
-    <span className="flex items-center gap-8">
-      {m.availability === "unavailable" && <Badge tone="danger">{t("models.unavailable", "Unavailable")}</Badge>}
-      {shutdown && shutdownLabel(shutdown) ? (
-        <Tooltip
-          content={
-            shutdown.lifecycle.replacement
-              ? t("models.retiring.replaceWith", "Replace with {model}", { model: shutdown.lifecycle.replacement })
-              : t("models.retiring.noReplacement", "No replacement named")
-          }
-        >
-          <Badge tone={shutdown.state === "retired" ? "danger" : "warning"} tabIndex={0}>
-            {shutdownLabel(shutdown)}
-          </Badge>
-        </Tooltip>
-      ) : (
-        m.deprecated && <Badge tone="warning">{t("models.deprecated", "Deprecated")}</Badge>
-      )}
-      {!m.listed && !m.custom && <Badge tone="warning">{t("models.delisted", "No longer listed")}</Badge>}
+    // In a small tablet's row two of them stand over each other: side by side they push it past the edge in German.
+    <span className="flex items-center gap-8 sm:max-md:max-w-160 sm:max-md:flex-wrap sm:max-md:justify-end sm:max-md:gap-y-2">
+      {urgent ? badges[0] : badges}
     </span>
   );
 }

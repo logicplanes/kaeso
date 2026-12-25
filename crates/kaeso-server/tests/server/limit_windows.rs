@@ -8,6 +8,7 @@ use common::v1::{Answer, Env, call};
 use kaeso_core::clock::Clock;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
+use time::macros::datetime;
 
 async fn ask(env: &Env, key: &str) -> Answer {
     call(
@@ -459,6 +460,132 @@ async fn a_window_that_starts_on_the_half_hour_leaves_out_what_came_before_it() 
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
 }
 
+// As after an update from a release without quarter hours, which ran at `since`.
+async fn quarters_began(env: &Env, since: OffsetDateTime) {
+    let pg = &env.app.state.pg;
+    sqlx::query("DELETE FROM usage_quarter_hours WHERE quarter < $1")
+        .bind(since)
+        .execute(pg)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE usage_quarter_hours_since SET since = $1")
+        .bind(since)
+        .execute(pg)
+        .await
+        .unwrap();
+}
+
+fn request_budget(amount: u32, window: &Value) -> Value {
+    let mut body = json!({ "level": "project", "kind": "request_budget", "amount": amount });
+    body.as_object_mut()
+        .unwrap()
+        .extend(window.as_object().unwrap().clone());
+    body
+}
+
+// Quarter hours are kept since the release that brought them, so on the day it was installed only
+// the day's total holds what was used before.
+#[tokio::test]
+async fn budgets_count_what_was_used_on_the_day_quarter_hours_began() {
+    let env = common::v1::env(None, None).await;
+    let day = tomorrow(&env);
+    set_zone(&env, json!("Europe/Berlin")).await;
+    for hour in [8, 9] {
+        env.app.clock.set(utc(day, hour, 5));
+        assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+        settle(&env).await;
+    }
+    quarters_began(&env, utc(day, 10, 0)).await;
+    env.app.clock.set(utc(day, 10, 20));
+    assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+    settle(&env).await;
+
+    for window in [
+        json!({ "period": "day" }),
+        json!({ "period": "month" }),
+        json!({ "period": "day", "rolling": 3 }),
+    ] {
+        let lim = limit(&env, request_budget(4, &window)).await;
+        assert_eq!(lim["used"], "3", "{window}");
+    }
+    // A window that starts later that day knows only the quarter hours.
+    let lim = limit(&env, request_budget(4, &json!({ "period": "hour" }))).await;
+    assert_eq!(lim["used"], "1");
+
+    // The counters admission reads are built from the same usage.
+    assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+    settle(&env).await;
+    let r = ask(&env, &env.key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+}
+
+// An install set up or updated in the first hour of a UTC day has quarters from that midnight on,
+// which hold the whole day.
+#[tokio::test]
+async fn budgets_count_a_day_whose_quarter_hours_began_at_its_midnight_once() {
+    let env = common::v1::env(None, None).await;
+    let before = tomorrow(&env);
+    let day = before.next_day().unwrap();
+    for at in [utc(before, 12, 5), utc(day, 0, 5), utc(day, 1, 5)] {
+        env.app.clock.set(at);
+        assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+        settle(&env).await;
+    }
+    quarters_began(&env, utc(day, 0, 0)).await;
+    env.app.clock.set(utc(day, 2, 20));
+
+    let midnight = json!({ "period": "hour", "rolling": 3 });
+    let lim = limit(&env, request_budget(3, &midnight)).await;
+    assert_eq!(at(&lim["window_start"]), utc(day, 0, 0));
+    assert_eq!(lim["used"], "2");
+    let day_before = json!({ "period": "hour", "rolling": 27 });
+    let lim = limit(&env, request_budget(100, &day_before)).await;
+    assert_eq!(at(&lim["window_start"]), utc(before, 0, 0));
+    assert_eq!(lim["used"], "3");
+    // Berlin's day begins within the day before, which is known only as a whole and left out.
+    set_zone(&env, json!("Europe/Berlin")).await;
+    let lim = limit(&env, request_budget(100, &json!({ "period": "day" }))).await;
+    assert!(at(&lim["window_start"]) < utc(day, 0, 0));
+    assert_eq!(lim["used"], "2");
+
+    // The counter of the budget from midnight on lets through only what is left of it.
+    assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+    settle(&env).await;
+    let r = ask(&env, &env.key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+}
+
+#[tokio::test]
+async fn a_window_leaves_out_what_a_clock_that_ran_ahead_recorded_after_it() {
+    let env = common::v1::env(None, None).await;
+    let day = tomorrow(&env);
+    for at in [day + time::Duration::days(2), day] {
+        env.app.clock.set(utc(at, 12, 5));
+        assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+    }
+    env.app.state.in_flight.settled().await;
+    let mut limits = Vec::new();
+    for (zone, window, counted) in [
+        (Value::Null, json!({ "period": "day" }), "1"),
+        (Value::Null, json!({ "period": "hour", "rolling": 3 }), "1"),
+        (Value::Null, json!({ "period": "total" }), "2"),
+        (json!("Europe/Berlin"), json!({ "period": "hour" }), "1"),
+    ] {
+        set_zone(&env, zone).await;
+        let lim = limit(&env, request_budget(100, &window)).await;
+        assert_eq!(lim["used"], counted, "{window}, not written yet");
+        limits.push((lim["id"].as_str().unwrap().to_owned(), window, counted));
+    }
+    settle(&env).await;
+    for (id, window, counted) in limits {
+        let r = env
+            .app
+            .get(&format!("{}/limits/{id}", base(&env)), &env.owner.cookie)
+            .await;
+        assert_eq!(r.body["used"], counted, "{window}, written");
+    }
+}
+
 #[tokio::test]
 async fn a_time_zone_that_comes_back_counts_what_was_used_meanwhile() {
     let env = common::v1::env(None, None).await;
@@ -565,8 +692,8 @@ async fn a_rolling_budget_says_when_a_request_that_fits_it_can_try_again() {
         &env.app.state,
         &caller(ids.0, ids.1, ids.2),
         kaeso_core::limits::Target::new(uuid::Uuid::nil(), "", ""),
-        &first.to_string(),
-        at,
+        None,
+        (&first.to_string(), at),
         kaeso_server::services::limits::Charge {
             tokens: 60,
             input: 60,
@@ -719,4 +846,67 @@ async fn a_time_zone_edit_that_leaves_the_window_in_place_keeps_what_is_held() {
         "{}",
         refused.message
     );
+}
+
+// Berlin's 31 October 2027 has 25 hours and ends its month: 02:30 comes twice, and both the day
+// and the month end at 23:00 UTC, an hour later than the day before.
+#[tokio::test]
+async fn every_request_counts_once_in_its_day_and_month_where_the_clocks_change() {
+    let env = common::v1::env(None, None).await;
+    env.app.clock.set(datetime!(2027-10-30 21:50 UTC));
+    // The setup's requests left the session in the cache as it was ten months before.
+    let sessions: Vec<Vec<u8>> = sqlx::query_scalar(
+        "UPDATE sessions SET expires_at = '2100-01-01', last_used_at = '2027-10-30' RETURNING token_hash",
+    )
+    .fetch_all(&env.app.state.pg)
+    .await
+    .unwrap();
+    kaeso_server::auth::sessions::forget(&env.app.state, &sessions).await;
+    set_zone(&env, json!("Europe/Berlin")).await;
+    let (secret, key) = key_of(&env, "autumn", json!({})).await;
+    let mut ids = Vec::new();
+    for period in ["day", "month"] {
+        let lim = limit(
+            &env,
+            json!({ "level": "key", "key": key, "kind": "token_budget", "period": period, "amount": 1000 * TOKENS }),
+        )
+        .await;
+        ids.push(lim["id"].as_str().unwrap().to_owned());
+    }
+    let counted = async |day: i64, month: i64| {
+        used(&env, &ids[0], &(day * TOKENS).to_string()).await;
+        used(&env, &ids[1], &(month * TOKENS).to_string()).await;
+    };
+    for (now, day, month) in [
+        (datetime!(2027-10-30 21:50 UTC), 1, 1),
+        (datetime!(2027-10-30 22:10 UTC), 1, 2),
+        (datetime!(2027-10-31 00:30 UTC), 2, 3),
+        (datetime!(2027-10-31 01:30 UTC), 3, 4),
+        (datetime!(2027-10-31 22:50 UTC), 4, 5),
+        (datetime!(2027-10-31 23:10 UTC), 1, 1),
+    ] {
+        env.app.clock.set(now);
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK, "{now}");
+        settle(&env).await;
+        counted(day, month).await;
+        // Counted again from the stored usage, it is the same.
+        crate::limits::lose_valkey(&env).await;
+        counted(day, month).await;
+    }
+    let r = env
+        .app
+        .get(
+            &format!("{}/limits/{}", base(&env), ids[1]),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(at(&r.body["window_start"]), datetime!(2027-10-31 23:00 UTC));
+    assert_eq!(at(&r.body["resets_at"]), datetime!(2027-11-30 23:00 UTC));
+    let stored: i64 = sqlx::query_scalar(
+        "SELECT sum(requests)::bigint FROM usage_daily WHERE api_key_id IS NOT NULL",
+    )
+    .fetch_one(&env.app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(stored, 6);
 }

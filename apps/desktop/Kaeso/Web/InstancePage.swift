@@ -12,13 +12,6 @@ protocol InstancePageDelegate: AnyObject {
     func page(_ page: InstancePage, choosesAutomaticUpdates automatic: Bool)
     func pageChecksForUpdates(_ page: InstancePage)
     func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool)
-    func pageDidChangeTabs(_ page: InstancePage)
-    func pageRequestsCloseWindow(_ page: InstancePage)
-}
-
-extension InstancePageDelegate {
-    func pageDidChangeTabs(_ page: InstancePage) {}
-    func pageRequestsCloseWindow(_ page: InstancePage) {}
 }
 
 @MainActor
@@ -57,14 +50,11 @@ final class InstancePage: NSView {
 
     private(set) var shellFrame = ShellFrame()
     var hasFrame: Bool { shellFrame.present }
-    var sidebarCollapsed: Bool { shellFrame.collapsed }
+    var sidebarShown: Bool { sidebarWidth > 0 && (!shellFrame.collapsed || shellFrame.over) }
     // CSS pixels scale with the page zoom; the window lays out in points.
-    var sidebarWidth: CGFloat { hasFrame && !shellFrame.collapsed ? CGFloat(shellFrame.sidebarWidth) * webView.pageZoom : 0 }
+    var sidebarWidth: CGFloat { hasFrame ? CGFloat(shellFrame.sidebarWidth) * webView.pageZoom : 0 }
     var panelColor: NSColor? { CSSColor.parse(shellFrame.panel) }
     private(set) var theme: String?
-    // The console's tabs as it last posted them; nil for a console that draws none, such as an older install's.
-    private(set) var tabs: WindowTabs?
-    private var shell: (geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates?, tabs: ShellTabs?)
     var revealed = false
     var titlebarHeight: CGFloat = 0 { didSet { placeWebView() } }
     private var webTop: NSLayoutConstraint!
@@ -92,19 +82,19 @@ final class InstancePage: NSView {
         updates: ShellUpdates? = nil,
         methods: AuthMethodsReader = AuthMethodsReader(),
         defaults: UserDefaults = .standard,
-        start: URL? = nil,
-        tabs savedTabs: String? = nil
+        start: URL? = nil
     ) {
         self.instance = instance
         methodsReader = methods
         self.defaults = defaults
-        shell = (geometry, appearance, updates, savedTabs.map { ShellTabs(saved: $0, origin: InstanceAddress.origin(of: instance.url)) })
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: instance.id)
         configuration.applicationNameForUserAgent = UserAgent.applicationName
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.preferences.isTextInteractionEnabled = true
-        configuration.userContentController.addUserScript(Self.shellScript(shell, instance: instance.url))
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance, updates: updates, instance: instance.url), injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
         configuration.userContentController.add(bridge, name: ShellScript.handlerName)
         webView = ShellWebView(frame: .zero, configuration: configuration)
         super.init(frame: .zero)
@@ -221,61 +211,12 @@ final class InstancePage: NSView {
         webView.evaluateJavaScript(ShellScript.updatesEvent(updates, at: instance.url))
     }
 
-    private static func shellScript(_ shell: (geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates?, tabs: ShellTabs?), instance: URL) -> WKUserScript {
-        WKUserScript(
-            source: ShellScript.source(geometry: shell.geometry, appearance: shell.appearance, updates: shell.updates, tabs: shell.tabs, instance: instance),
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: true
-        )
+    func dim(_ dimmed: Bool) {
+        webView.evaluateJavaScript(ShellScript.activeEvent(!dimmed))
     }
 
-    // WebKit runs the shell script at the start of every document with the values it was given. It's replaced whenever the
-    // window's geometry, its look, the update choice or the console's tabs change, or a reload, or the console coming back
-    // after a sign-in elsewhere, would start with the values of when the page was made.
-    func refreshShellScript(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates?) {
-        shell.geometry = geometry
-        shell.appearance = appearance
-        shell.updates = updates
-        installShellScript()
-    }
-
-    private func installShellScript() {
-        let scripts = webView.configuration.userContentController
-        scripts.removeAllUserScripts()
-        scripts.addUserScript(Self.shellScript(shell, instance: instance.url))
-    }
-
-    private func keep(_ next: WindowTabs) {
-        tabs = next
-        webView.offersTabs = true
-        guard var kept = shell.tabs else { return }
-        kept.saved = next.saved
-        shell.tabs = kept
-        installShellScript()
-    }
-
-    // Commands for the console's tabs and their histories, only while the page in the window is the console that drew them.
-    @discardableResult
-    func tabCommand(_ action: String, _ fields: [String: any Sendable] = [:]) -> Bool {
-        guard drawsTabs else { return false }
-        webView.evaluateJavaScript(ShellScript.tabEvent(action, fields))
-        return true
-    }
-
-    @discardableResult
-    func historyCommand(_ action: String, _ fields: [String: any Sendable] = [:]) -> Bool {
-        guard drawsTabs else { return false }
-        webView.evaluateJavaScript(ShellScript.historyEvent(action, fields))
-        return true
-    }
-
-    var drawsTabs: Bool {
-        guard tabs != nil, let url = webView.url else { return false }
-        return instance.owns(url)
-    }
-
-    func toggleSidebar() {
-        webView.evaluateJavaScript(ShellScript.toggleSidebarEvent)
+    func toggleSidebar(byPointer pointer: Bool) {
+        webView.evaluateJavaScript(ShellScript.toggleSidebarEvent(byPointer: pointer))
     }
 
     func measure() {
@@ -370,7 +311,8 @@ final class InstancePage: NSView {
     }
 
     private func handle(_ received: ScriptBridge.Received) {
-        guard let message = ShellMessage(received.body) else { return }
+        // A window the page opened runs the same script with the same handler; only the page itself speaks for this window.
+        guard received.webView === webView, let message = ShellMessage(received.body) else { return }
         if message.needsInstanceOrigin && !(received.isMainFrame && received.fromInstance(instance)) { return }
         switch message {
         case .drag:
@@ -392,11 +334,6 @@ final class InstancePage: NSView {
             delegate?.pageRequestsSwitch(self)
         case .browserSignIn(let recent):
             delegate?.pageRequestsBrowserSignIn(self, recent: recent)
-        case .tabs(let next):
-            keep(next)
-            delegate?.pageDidChangeTabs(self)
-        case .closeWindow:
-            delegate?.pageRequestsCloseWindow(self)
         }
     }
 }
@@ -405,7 +342,7 @@ extension InstancePage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
         Log.web.debug("navigation \(action.navigationType.rawValue) to \(action.request.url?.absoluteString ?? "", privacy: .private)")
         if action.shouldPerformDownload { return (.download, preferences) }
-        if opensInTab(action, newWindow: action.targetFrame == nil) || opensInBrowser(action, newWindow: action.targetFrame == nil) { return (.cancel, preferences) }
+        if opensInBrowser(action, newWindow: action.targetFrame == nil) { return (.cancel, preferences) }
         let target = action.request.url
         let page = webView.url
         let isMainFrame = action.targetFrame?.isMainFrame ?? true
@@ -474,7 +411,7 @@ extension InstancePage: WKNavigationDelegate {
 
 extension InstancePage: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if opensInTab(action, newWindow: true) || opensInBrowser(action, newWindow: true) { return nil }
+        if opensInBrowser(action, newWindow: true) { return nil }
         let decision = NavigationPolicy.newWindow(for: action.request.url, instance: instance.url, clickedLink: action.navigationType == .linkActivated)
         switch decision {
         case .openExternally:
@@ -527,6 +464,7 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
     @MainActor
     struct Received {
         let body: Any
+        let webView: WKWebView?
         let isMainFrame: Bool
         let origin: WKSecurityOrigin
 
@@ -536,7 +474,7 @@ final class ScriptBridge: NSObject, WKScriptMessageHandler {
     var receive: ((Received) -> Void)?
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        receive?(Received(body: message.body, isMainFrame: message.frameInfo.isMainFrame, origin: message.frameInfo.securityOrigin))
+        receive?(Received(body: message.body, webView: message.webView, isMainFrame: message.frameInfo.isMainFrame, origin: message.frameInfo.securityOrigin))
     }
 }
 

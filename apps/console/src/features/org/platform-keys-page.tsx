@@ -5,7 +5,6 @@ import {
   Button,
   DialogScope,
   Empty,
-  FilterRow,
   Input,
   KeyDisplay,
   KeyValue,
@@ -44,12 +43,13 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
+import { PageFilters } from "~/shell/settings-page";
 import { LastUsed } from "~/kaeso/last-used";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
-const AllowedNetworksSection = lazyReady(() => import("~/kaeso/allowed-networks-section").then((m) => m.AllowedNetworksSection));
-void Promise.allSettled([AllowedNetworksSection.preload()]);
+const AllowedNetworks = lazyReady(() => import("~/kaeso/allowed-networks").then((m) => m.AllowedNetworks));
+void Promise.allSettled([AllowedNetworks.preload()]);
 
 // Beyond its own right, creating, rotating or limiting a key needs every Admin right, which a custom role can hold too:
 // the API answers that in `can_mint_platform_keys`, so never decide it by the role's name.
@@ -160,7 +160,6 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
       title={t("org.platformKeys.title", "Platform keys")}
       hidden={t("org.platformKeys.hidden", "You can't see the platform keys here")}
       right="platform_keys.view"
-      description={t("org.platformKeys.description", "Keys for scripts that act with Admin rights and never call models.")}
       actions={
         canCreate && (
           <Button
@@ -176,8 +175,9 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
         )
       }
     >
-      <FilterRow tabs={<ScopeTabs label={t("org.platformKeys.title", "Platform keys")} value={scope} onChange={setScope} />} />
+      <PageFilters tabs={<ScopeTabs label={t("org.platformKeys.title", "Platform keys")} value={scope} onChange={setScope} />} />
       <List
+        stackOnPhone
         aria-label={t("org.platformKeys.title", "Platform keys")}
         items={items}
         loading={keys.isPending}
@@ -275,7 +275,7 @@ function CreatePlatformKeyDialog({ org, onClose }: { org: string; onClose: () =>
           {
             id: "name",
             title: t("org.platformKeys.whatUses", "What uses it?"),
-            description: t("org.platformKeys.whatUsesHint", "A script or tool, like Terraform; it acts with the Admin role's rights in this organization."),
+            description: t("org.platformKeys.whatUsesHint", "A script or tool, like Terraform; it has the Admin role's rights here and never calls models."),
             blockedReason: name.trim() ? undefined : t("org.platformKeys.nameIt", "Give the key a name"),
             content: (
               <Input aria-label={common.name()} placeholder="Terraform" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
@@ -422,7 +422,8 @@ function PlatformKeyDetails({ org, k }: { org: string; k: OrgKeyView }) {
           { label: t("keys.id", "Id"), value: k.id, copy: k.id, mono: true },
         ]}
       />
-      <AllowedNetworksSection
+      <AllowedNetworks
+        as="section"
         networks={k.allowed_networks}
         empty={t("org.platformKeys.networksEmpty", "No list of its own; the organization's networks apply.")}
         hint={t("org.platformKeys.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}

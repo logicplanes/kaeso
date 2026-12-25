@@ -26,13 +26,6 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     // Moving around also runs in Safari's engine, which the app for Mac uses.
     { name: "webkit", testMatch: /32-navigation\.spec\.ts$/, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } } },
-    // And in the tabs the console draws for the app for Mac's windows.
-    {
-      name: "tabs",
-      testMatch: /32-navigation\.spec\.ts$/,
-      metadata: { tabs: true },
-      use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
-    },
   ],
   webServer: [
     consoleServer(CONSOLE_PORT, CONSOLE_URL, STACK_URLS.gateway, "node_modules/.vite-e2e"),

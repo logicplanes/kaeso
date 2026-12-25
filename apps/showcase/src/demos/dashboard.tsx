@@ -34,10 +34,31 @@ const BEFORE = NOW.map((v, i) => Math.round(v * 0.86 + ((i * 37) % 120) - 60));
 const points = (values: number[]) => values.map((v, i) => ({ t: START + i * 86_400_000, v }));
 
 const TABS = [
-  { id: "requests", label: "Requests", value: "59,415", change: { value: 0.17, better: "none" as const }, detail: "vs. prior 30 days" },
-  { id: "tokens", label: "Tokens", value: "137.1M", change: { value: 0.19, better: "none" as const }, detail: "vs. prior 30 days" },
-  { id: "cost", label: "Cost", value: "$62.19", change: { value: 0.18, better: "none" as const }, detail: "vs. prior 30 days" },
-  { id: "errors", label: "Error rate", value: "0.7%", change: { value: 0.23, better: "down" as const }, detail: "vs. prior 30 days" },
+  {
+    id: "requests",
+    trendColor: "var(--k-viz-1)",
+    label: "Requests",
+    value: "59,415",
+    change: { value: 0.17, better: "none" as const },
+    detail: "vs. prior 30 days",
+  },
+  {
+    id: "tokens",
+    trendColor: "var(--k-viz-2)",
+    label: "Tokens",
+    value: "137.1M",
+    change: { value: 0.19, better: "none" as const },
+    detail: "vs. prior 30 days",
+  },
+  { id: "cost", trendColor: "var(--k-viz-3)", label: "Cost", value: "$62.19", change: { value: 0.18, better: "none" as const }, detail: "vs. prior 30 days" },
+  {
+    id: "errors",
+    trendColor: "var(--k-viz-4)",
+    label: "Error rate",
+    value: "0.7%",
+    change: { value: 0.23, better: "down" as const },
+    detail: "vs. prior 30 days",
+  },
 ];
 
 const MODELS = [
@@ -91,6 +112,20 @@ export function Overview() {
   );
 }
 
+function Figures({ count = TABS.length, loading }: { count?: number; loading?: boolean }) {
+  const [metric, setMetric] = useState("requests");
+  return (
+    <MetricTabs
+      figures
+      aria-label="Metric to chart"
+      items={TABS.slice(0, count).map(({ detail: _detail, ...tab }) => tab)}
+      value={metric}
+      onValueChange={setMetric}
+      loading={loading}
+    />
+  );
+}
+
 export function States() {
   return (
     <>
@@ -102,6 +137,33 @@ export function States() {
           <Dashboard aria-label="Three totals">
             <MetricTabs aria-label="Metric to chart" items={TABS.slice(0, 3)} value="tokens" onValueChange={() => {}} />
           </Dashboard>
+        </div>
+      </StateSection>
+      <StateSection title="Totals as tabs over the chart they pick, each a card of its own">
+        <div className="flex w-full flex-col gap-24">
+          <Dashboard aria-label="Totals as tabs" surface="cards" columns={3}>
+            <DashboardCell className="col-span-full" title="Per day, UTC" lead={<Figures />}>
+              <CellInset grow>
+                <TimeseriesChart
+                  aria-label="Requests per day"
+                  kind="area"
+                  hideLegend
+                  height={200}
+                  timeZone="UTC"
+                  view="chart"
+                  series={[{ id: "now", label: "This period", color: "var(--k-viz-1)", points: points(NOW) }]}
+                />
+              </CellInset>
+            </DashboardCell>
+          </Dashboard>
+          <Dashboard aria-label="Totals while they load" surface="cards" columns={3}>
+            <DashboardCell className="col-span-full" title="Per day, UTC" lead={<Figures loading />} />
+          </Dashboard>
+          <div className="w-400 max-w-full">
+            <Dashboard aria-label="Three totals in a narrow card" surface="cards" columns={3}>
+              <DashboardCell className="col-span-full" title="Per day, UTC" lead={<Figures count={3} />} />
+            </Dashboard>
+          </div>
         </div>
       </StateSection>
       <StateSection title="Rows: loading, plain, empty, failed">

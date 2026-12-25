@@ -24,10 +24,10 @@ describe("model retirement settings", () => {
     on("GET", LIFECYCLE, () => new Promise((r) => held.push(r)));
     await renderApp(projectPath("settings"));
     await waitFor(() => expect(requests("GET", LIFECYCLE)).toHaveLength(1));
-    expect(screen.queryByRole("heading", { name: "Archive" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Archive project" })).not.toBeInTheDocument();
     held.splice(0).forEach((r) => r({ move_on_shutdown: true, serve_replacement: false }));
-    expect(await screen.findByRole("heading", { name: "Archive" })).toBeInTheDocument();
-    expect(screen.getByText("On the shutdown day, aliases move to the replacement.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Archive project" })).toBeInTheDocument();
+    expect(screen.getByText("They move to the replacement; off, they keep the model.")).toBeInTheDocument();
   });
 
   it("turn each switch on and off", async () => {
@@ -36,13 +36,13 @@ describe("model retirement settings", () => {
     on("GET", LIFECYCLE, () => current);
     on("PUT", LIFECYCLE, ({ body }: { body: ModelLifecycleSettings }) => (current = body));
     const { user } = await renderApp(projectPath("settings"));
-    expect(await screen.findByText("Aliases keep the model; move them yourself.")).toBeInTheDocument();
-    expect(screen.getByText("Requests to a retired model fail with 410.")).toBeInTheDocument();
+    expect(await screen.findByText("They move to the replacement; off, they keep the model.")).toBeInTheDocument();
+    expect(screen.getByText("Off, requests to a retired model fail with 410.")).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: MOVE }));
     expect(await notifications().findByText("Model retirement settings saved")).toBeInTheDocument();
-    expect(await screen.findByText("On the shutdown day, aliases move to the replacement.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("switch", { name: MOVE })).toBeChecked());
     await user.click(screen.getByRole("switch", { name: SERVE }));
-    expect(await screen.findByText("Apps that name a retired model get its replacement.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("switch", { name: SERVE })).toBeChecked());
     expect(requests("PUT", LIFECYCLE).map((r) => r.body)).toEqual([
       { move_on_shutdown: true, serve_replacement: false },
       { move_on_shutdown: true, serve_replacement: true },
@@ -58,6 +58,18 @@ describe("model retirement settings", () => {
     await user.click(move);
     await waitFor(() => expect(move).toHaveAttribute("aria-busy", "true"));
     expect(screen.getByRole("switch", { name: SERVE })).not.toHaveAttribute("aria-busy");
+  });
+
+  it("keeps the first change when the other switch is pressed while it is saved", async () => {
+    setUp();
+    on("GET", LIFECYCLE, { move_on_shutdown: false, serve_replacement: false });
+    on("PUT", LIFECYCLE, () => new Promise(() => undefined));
+    const { user } = await renderApp(projectPath("settings"));
+    await user.click(await screen.findByRole("switch", { name: MOVE }));
+    await waitFor(() => expect(requests("PUT", LIFECYCLE)).toHaveLength(1));
+    await user.click(screen.getByRole("switch", { name: SERVE }));
+    await waitFor(() => expect(requests("PUT", LIFECYCLE).at(-1)?.body).toEqual({ move_on_shutdown: true, serve_replacement: true }));
+    expect(screen.getByRole("switch", { name: MOVE })).toHaveAttribute("data-saving", "on");
   });
 
   it("can't change in an archived project", async () => {
@@ -76,7 +88,7 @@ describe("model retirement settings", () => {
   it("is left out without the right to see the models", async () => {
     setUp({ rights: ["project.view"] });
     await renderApp(projectPath("settings"));
-    expect(await screen.findByRole("switch", { name: "Allow responses stored at the provider" })).toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: "Stored responses" })).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: MOVE })).not.toBeInTheDocument();
   });
 });

@@ -39,6 +39,9 @@ function libraryEntries(): string[] {
   });
 }
 
+// What runs before the page is drawn: the theme, and the shape of the page that is on its way.
+const earlyScript = themeScript + readFileSync(new URL("./src/boot.js", import.meta.url), "utf8").replace(/^\/\/.*\n/gm, "\n");
+
 function themeInit(): Plugin {
   const file = "theme-init.js";
   return {
@@ -46,11 +49,11 @@ function themeInit(): Plugin {
     configureServer(server) {
       server.middlewares.use(`/${file}`, (_req, res) => {
         res.setHeader("content-type", "text/javascript");
-        res.end(themeScript);
+        res.end(earlyScript);
       });
     },
     generateBundle() {
-      this.emitFile({ type: "asset", fileName: file, source: themeScript });
+      this.emitFile({ type: "asset", fileName: file, source: earlyScript });
     },
     transformIndexHtml: () => [{ tag: "script", attrs: { src: `/${file}` }, injectTo: "head-prepend" }],
   };
@@ -162,7 +165,7 @@ function uiEntryImports(): Plugin {
       entries.clear();
       scanFile("theme.js", "@logicplanes/kaeso-ui/theme");
       scanFile("utils.js", "@logicplanes/kaeso-ui/utils");
-      scan("components/kaeso", "@logicplanes/kaeso-ui/kaeso/");
+      for (const part of ["kaeso", "charts", "dashboard", "playground"]) scan(`components/${part}`, `@logicplanes/kaeso-ui/${part}/`);
       scan("components", "@logicplanes/kaeso-ui/");
       scan("blocks", "@logicplanes/kaeso-ui/blocks/");
     },
@@ -176,7 +179,7 @@ function uiEntryImports(): Plugin {
         icons.add(name);
         return `__icon_${name}`;
       });
-      out = out.replace(/import\s*\{([^}]*)\}\s*from\s*["']@logicplanes\/kaeso-ui["'];?/g, (whole, list: string) => {
+      out = out.replace(/import\s*\{([^}]*)\}\s*from\s*["'](@logicplanes\/kaeso-ui(?:\/playground)?)["'];?/g, (whole, list: string, module: string) => {
         const groups = new Map<string, string[]>();
         for (const raw of list
           .split(",")
@@ -185,7 +188,7 @@ function uiEntryImports(): Plugin {
           if (raw.startsWith("type ")) continue;
           if (raw === "icons" && icons.size && !/\bicons\b(?!\.)/.test(out.replace(whole, ""))) continue;
           const name = raw.split(/\s+as\s+/)[0] ?? raw;
-          const from = entries.get(name) ?? "@logicplanes/kaeso-ui";
+          const from = entries.get(name) ?? module;
           groups.set(from, [...(groups.get(from) ?? []), raw]);
         }
         const iconImport = icons.size ? `import { ${[...icons].map((i) => `${i} as __icon_${i}`).join(", ")} } from "@logicplanes/kaeso-ui/drawings";` : "";
@@ -309,16 +312,49 @@ export default defineConfig({
           chunk.isDynamicEntry || chunk.name === "framework" || chunk.name === "ui" ? "assets/[name]-[hash:7].js" : "assets/[hash:7].js",
         codeSplitting: {
           groups: [
-            { name: "framework", test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]|[\\/]src[\\/](api|auth|format)[\\/]/, tags: ["$initial"] },
+            {
+              name: "framework",
+              test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]|[\\/]src[\\/]((api|auth|format)[\\/]|kaeso[\\/]key-sort\.ts)/,
+              tags: ["$initial"],
+            },
             {
               name: "ui",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](cn|button|logo|text|section|input-group|field)-[\w-]+\.js$|[\\/]src[\\/]shell[\\/](title\.ts|public-page\.tsx)$|[\\/]core-free-icons[\\/]dist[\\/]esm[\\/](Search01Icon|ArrowUpRight01Icon|Cancel01Icon)\.js$/,
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](cn|button|logo|text|section|input-group|field|use-phone)-[\w-]+\.js$|[\\/]src[\\/]shell[\\/](title\.ts|public-page\.tsx)$|[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](alert|close|search)\.js$/,
             },
             { name: "gates", test: /[\\/]src[\\/](auth[\\/](route-gates|recent-sign-in-store)|shell[\\/](last|place)|api[\\/]queries[\\/]projects)\.ts$/ },
             // The browser sign-in and the app's bridge load together everywhere but on the Desktop page; split, they cost sign-in 0.2 kB.
             { name: "bridge", test: /[\\/]src[\\/](auth[\\/]app-sign-in|shell[\\/]desktop)\.ts$/ },
             // The request logs' ranking shares the overviews' lists; split, they cost each overview 0.3 kB.
-            { name: "dashboard", test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+\.js$/ },
+            // So do the drawings of the button that swaps a chart for its table, which Analytics shares with them.
+            {
+              name: "dashboard",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+|icons[\\/](trend|list))\.js$/,
+            },
+            // Every signed-in page loads the frame, and dialogs that load late need parts of it: split, those cost each page 0.9 kB.
+            {
+              name: "frame",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](app-frame|page-header|sidebar-state|sidebar-context|when-idle)-[\w-]+\.js$/,
+              includeDependenciesRecursively: false,
+            },
+            // Small helpers of Base UI that every signed-in page loads: a file of its own costs each about 0.1 kB, more than some hold.
+            {
+              name: "controls",
+              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](keyboard|move-focus)-[\w-]+|icons[\\/](menu|chevron-down|home|more|switcher|retry))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|stateAttributesMapping|TransitionStatusDataAttributes|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/]item[\\/](CompositeItem|useCompositeItem)|labelable-provider[\\/]useAriaLabelledBy)|field[\\/](item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$/,
+              includeDependenciesRecursively: false,
+            },
+            // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.
+            {
+              name: "shell",
+              test: /[\\/]src[\\/](shell[\\/](areas|org-header|project-header|use-phone|lazy-ready|create-action|whats-new-request|view-as-host|recent|palette-store|params|project-pages|early-keys|shown-place)|api[\\/](in-time|queries[\\/](providers|credentials|whats-new|limits))|kaeso[\\/](provider-marks|org-money|tokens|usage-panels)|format[\\/](collate|docs|period|zone|buckets))\.tsx?$/,
+              includeDependenciesRecursively: false,
+            },
+            // What every sheet on a phone shares, without what it imports. Split, each lazy part names two small files in place of
+            // one, and those lists load with every page.
+            {
+              name: "sheets",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](phone-layer|swipe-dismiss)-[\w-]+\.js$/,
+              includeDependenciesRecursively: false,
+            },
           ],
         },
       },

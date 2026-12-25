@@ -720,7 +720,7 @@ pub(crate) async fn delete_as(
         };
         // Deleting a job at its provider doesn't stop its bill everywhere (Google's delete
         // removes only the record), so a job Kaeso can still reach is kept until it is billed.
-        let given_up = row.created_at <= state.clock.now() - super::media::GIVEN_UP_AFTER;
+        let given_up = row.created_at <= super::media::given_up_before(state);
         if row.accounted_at.is_none() && reached.is_ok() && !given_up {
             return Err(still_running());
         }
@@ -991,7 +991,7 @@ async fn refresh(asking: &Asking<'_>, row: VideoRow) -> Result<VideoRow, KppErro
             // job younger than a minute may not be visible at its provider yet.
             Err(e)
                 if (e.kind == ErrorKind::NotFound || e.status == Some(404))
-                    && row.created_at <= state.clock.now() - super::media::ASKED_AFTER =>
+                    && !super::media::is_new(state, row.created_at) =>
             {
                 metrics::counter!(crate::metrics::MEDIA_JOBS_GIVEN_UP, "kind" => "video")
                     .increment(1);
@@ -1030,18 +1030,14 @@ fn owner_of(row: &VideoRow) -> Caller {
 pub(crate) async fn look_after(
     state: &AppState,
 ) -> Result<(usize, usize), kaeso_store::StoreError> {
-    use super::media::{ASK_TIMEOUT, ASKED_AFTER, ASKED_AT_ONCE, ASKED_PER_RUN, GIVEN_UP_AFTER};
+    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN};
     use futures::stream::{self, StreamExt as _};
-    let now = state.clock.now();
-    super::media::renew_holds(
-        state,
-        store::unsettled_requests(&state.pg, now - GIVEN_UP_AFTER).await?,
-    )
-    .await;
+    let given_up = super::media::given_up_before(state);
+    super::media::renew_holds(state, store::unsettled_requests(&state.pg, given_up).await?).await;
     let rows = store::unsettled(
         &state.pg,
-        now - GIVEN_UP_AFTER,
-        now - ASKED_AFTER,
+        given_up,
+        super::media::asked_again(state),
         ASKED_PER_RUN,
     )
     .await?;
@@ -1065,7 +1061,7 @@ pub(crate) async fn look_after(
         .collect()
         .await;
     let done = billed.iter().filter(|b| **b).count();
-    let ended = end_overdue(state, now).await?;
+    let ended = end_overdue(state, given_up).await?;
     Ok((done + ended, billed.len() - done))
 }
 
@@ -1077,11 +1073,11 @@ const GAVE_UP: &str = "expired";
 /// still runs, or can't be asked about, ends as failed. Returns how many it ended.
 async fn end_overdue(
     state: &AppState,
-    now: OffsetDateTime,
+    given_up: OffsetDateTime,
 ) -> Result<usize, kaeso_store::StoreError> {
-    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN, GIVEN_UP_AFTER};
+    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN};
     use futures::stream::{self, StreamExt as _};
-    let rows = store::overdue(&state.pg, now - GIVEN_UP_AFTER, ASKED_PER_RUN).await?;
+    let rows = store::overdue(&state.pg, given_up, ASKED_PER_RUN).await?;
     let ended: Vec<bool> = stream::iter(rows)
         .map(|row| async move {
             let viewer = Viewer {
@@ -1205,14 +1201,17 @@ async fn settle(state: &AppState, mut row: VideoRow, job: VideoJob) -> Result<Vi
             .map_err(failed_store)?;
     } else {
         let units = units_of_job(&row, &job);
-        let prices = row
-            .prices
-            .as_ref()
-            .and_then(|p| serde_json::from_value::<Fields>(p.clone()).ok());
+        let prices = crate::services::catalogue::stored_prices(row.prices.as_ref());
         let usage = job.usage.clone().unwrap_or_default();
         let (prices, reported) = billed_by(&row, &job, prices, &usage, &units);
         let origin = crate::services::catalogue::stored_origin(row.price_origin.as_ref());
-        let cost = (job.status == VideoStatus::Completed)
+        let billed = row
+            .dialect
+            .parse()
+            .map_or(job.status == VideoStatus::Completed, |d| {
+                dispatch::video_billed(d, &job)
+            });
+        let cost = billed
             .then(|| {
                 prices
                     .as_ref()
@@ -1234,7 +1233,7 @@ async fn settle(state: &AppState, mut row: VideoRow, job: VideoJob) -> Result<Vi
         .await
         .map_err(failed_store)?;
         if won {
-            if job.status == VideoStatus::Completed {
+            if billed {
                 record_completion(state, &row, &job, units.clone(), prices, reported).await;
             }
             super::media::release_hold(state, row.request_id).await;
@@ -1349,6 +1348,15 @@ async fn record_completion(
     o.usage = job.usage.clone();
     o.media = Some(units);
     o.video = Some(VideoCall::Completed);
+    // One the provider made and withheld costs what a finished one does.
+    if let Some(e) = job
+        .error
+        .as_ref()
+        .filter(|_| job.status == VideoStatus::Failed)
+    {
+        o.error_kind = Some(ErrorKind::ContentFiltered.as_str().to_owned());
+        o.error_message = Some(kaeso_core::secret::redact_tokens(&e.message));
+    }
     state.sink.finish(state, o).await;
 }
 

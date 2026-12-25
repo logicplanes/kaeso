@@ -56,7 +56,6 @@ export function InstanceAuditLogPage({ search }: { search: AuditSearch }) {
   return (
     <InstancePage
       title={t("instance.auditLog", "Audit log")}
-      description={t("instance.auditLogHint", "Changes to users, organizations and the install's settings.")}
       // Instance admins hold every instance right, `instance.audit_log.export` included.
       actions={<AuditExportButton scope={{ instance: true }} filters={filters} />}
     >

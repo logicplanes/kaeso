@@ -103,6 +103,8 @@ export function kaesoMergeConfig() {
       shrink: [{ shrink: ["", isNumber, ...arbitrary] }],
       order: [{ order: [isInteger, "first", "last", "none", ...arbitrary] }],
       "grid-cols": [{ "grid-cols": tracks }],
+      "auto-cols": [{ "auto-cols": ["auto", "min", "max", "fr"] }],
+      "grid-flow": [{ "grid-flow": ["row", "col", "dense", "row-dense", "col-dense"] }],
       "col-start-end": [{ col: span }],
       "col-start": [{ "col-start": lineOrPosition }],
       "grid-rows": [{ "grid-rows": tracks }],

@@ -1143,16 +1143,32 @@ async fn a_provider_response_beyond_the_limit_fails_in_the_apps_format() {
     );
 }
 
+// What Kaeso counts for a Messages request no usage came for: its words, not its bytes.
+#[allow(clippy::unwrap_used)]
+fn sent_tokens(body: &[u8]) -> u64 {
+    let request = kaeso_codecs::dispatch::decode_request(
+        kaeso_kpp::DialectId::AnthropicMessages,
+        kaeso_kpp::RequestKind::Generate,
+        body,
+        &kaeso_codecs::HeaderList::new(),
+    )
+    .unwrap();
+    let tokens = kaeso_core::estimate::sent_tokens(&request, body.len() as u64);
+    assert!(tokens < kaeso_core::estimate::tokens_of_bytes(body.len() as u64));
+    tokens
+}
+
 #[tokio::test]
 async fn a_request_cancelled_while_the_provider_works_is_charged_its_input() {
     let env = env().await;
     let mut gate = env.mock.gate();
     let held = messages("claude-haiku-4-5", &format!("Hi {}", gate.marker()));
     let mut sent = Box::pin(call(&env, "/v1/messages", Some(&env.key), true, Some(held)));
-    tokio::select! {
-        r = &mut sent => panic!("the held request answered: {}", r.text()),
-        () = gate.wait_for(1) => {}
-    }
+    let early = tokio::select! {
+        r = &mut sent => Some(r.text()),
+        () = gate.wait_for(1) => None,
+    };
+    assert!(early.is_none(), "the held request answered: {early:?}");
     drop(sent);
     common::eventually("the provider request is cancelled", || async {
         env.mock.abandoned() == 1
@@ -1172,10 +1188,7 @@ async fn a_request_cancelled_while_the_provider_works_is_charged_its_input() {
     let usage = o.usage.unwrap();
     assert_eq!(
         (usage.input_tokens, usage.output_tokens),
-        (
-            kaeso_core::estimate::tokens_of_bytes(upstream.body.len() as u64),
-            0
-        )
+        (sent_tokens(&upstream.body), 0)
     );
     gate.open();
 }
@@ -1185,10 +1198,11 @@ async fn cancel_while_the_provider_works(env: &Env, text: &str) -> Option<kaeso_
     let mut gate = env.mock.gate();
     let held = messages("claude-haiku-4-5", &format!("{text} {}", gate.marker()));
     let mut sent = Box::pin(call(env, "/v1/messages", Some(&env.key), true, Some(held)));
-    tokio::select! {
-        r = &mut sent => panic!("the held request answered: {}", r.text()),
-        () = gate.wait_for(1) => {}
-    }
+    let early = tokio::select! {
+        r = &mut sent => Some(r.text()),
+        () = gate.wait_for(1) => None,
+    };
+    assert!(early.is_none(), "the held request answered: {early:?}");
     drop(sent);
     common::eventually("the cancelled request is recorded", || async {
         env.outcomes().await.len() > before
@@ -1227,8 +1241,7 @@ async fn a_cancelled_request_prices_what_its_key_just_sent_the_model_as_cache_re
     let usage = cancel_while_the_provider_works(&env, "Hi, and a longer follow-up question")
         .await
         .unwrap();
-    let estimate =
-        kaeso_core::estimate::tokens_of_bytes(env.mock.last().unwrap().body.len() as u64);
+    let estimate = sent_tokens(&env.mock.last().unwrap().body);
     assert!(estimate > earlier, "{estimate} {earlier}");
     assert_eq!(
         (usage.cache_read_tokens, usage.input_tokens),

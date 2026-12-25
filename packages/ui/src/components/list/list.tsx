@@ -31,6 +31,7 @@ import { lazyModule, useLazyModuleRetried } from "../../utils/lazy-module.js";
 import { selectsText } from "../../utils/selects-text.js";
 import { RowCheckbox } from "./row-checkbox.js";
 import { useUiText } from "../../i18n/context.js";
+import { useCompact } from "../../hooks/use-phone.js";
 import { useHydrating } from "../../hooks/use-hydrating.js";
 
 const virtualRows = lazyModule(() => import("./virtual-rows.js"), { base: () => import.meta.url });
@@ -93,6 +94,8 @@ export interface ListHeadings {
   title?: ReactNode | undefined;
   meta?: ReactNode | undefined;
   date?: ReactNode | undefined;
+  /** What the figures at the end of a phone's rows are, such as "Cost, 30 days"; a phone draws no headings without it. */
+  phone?: ReactNode | undefined;
 }
 
 export interface ListProps {
@@ -106,6 +109,7 @@ export interface ListProps {
   idWidth?: 48 | 64 | 80 | 96 | 120 | undefined;
   density?: keyof typeof KAESO_LIST_VARIANTS.density | undefined;
   wrapSubtitle?: boolean | undefined;
+  stackOnPhone?: boolean | undefined;
   inset?: boolean | undefined;
   virtualizeAbove?: number | undefined;
   selectionActions?: ReactNode | undefined;
@@ -119,6 +123,9 @@ export interface ListProps {
 }
 
 const ID_W = { 48: "w-48", 64: "w-64", 80: "w-80", 96: "w-96", 120: "w-120" } as const;
+
+// On a phone a row runs from edge to edge, its text on the gutter: inside content that pads itself, it takes that padding back.
+const pageRow = (padded: boolean) => (padded ? "px-0 max-sm:-mx-16" : "px-gutter max-sm:px-0");
 
 const NARROW = 520;
 const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex], [contenteditable=true]";
@@ -146,6 +153,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     idWidth,
     density = "default",
     wrapSubtitle = false,
+    stackOnPhone = false,
     inset: insetProp,
     virtualizeAbove = 100,
     selectionActions,
@@ -180,7 +188,8 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const refs = useMemo(() => mergeRefs(root, ref), [ref]);
   const bar = useRef<HTMLDivElement | null>(null);
   const width = useLayoutWidth(root);
-  const narrow = !!width && width < NARROW;
+  const phone = useCompact();
+  const narrow = phone || (!!width && width < NARROW);
 
   const flat = useMemo<Flat[]>(() => {
     const rows = (list: ListItemData[]): Flat[] =>
@@ -196,12 +205,22 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const none = groups ? groups.every((g) => g.items.length === 0) : (items ?? []).length === 0;
   // An empty list on a page or in a card draws faint rows behind its message; in a sheet or a dialog the message stands alone.
   const ghosted = none && !!empty && !loading && !!ghost && (inset || !padded);
-  const headed = !!headings && !narrow && (!none || ghosted);
+  const headed = !!headings && (!narrow || (phone && !!headings.phone)) && (!none || ghosted);
 
   const virtual = flat.length > virtualizeAbove;
   const coarse = useCoarsePointer();
   const estimateSize = (i: number) =>
-    flat[i]?.kind === "header" ? (i === 0 ? 36 : 52) : narrow || density === "comfortable" ? 64 : density === "compact" && !coarse ? 36 : 44;
+    flat[i]?.kind === "header"
+      ? i === 0
+        ? 36
+        : 52
+      : phone && !wrapSubtitle && !stackOnPhone
+        ? 56
+        : narrow || density === "comfortable"
+          ? 64
+          : density === "compact" && !coarse
+            ? 36
+            : 44;
   const [rowsModule, retryRows] = useLazyModuleRetried(virtualRows, virtual);
   const VirtualRows = rowsModule?.VirtualRows;
   const scrollTo = useRef<((index: number) => void) | null>(null);
@@ -393,6 +412,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         density={density}
         wrapSubtitle={wrapSubtitle}
         narrow={narrow}
+        phone={phone && !stackOnPhone}
         dated={dated}
         active={i === tabStop}
         selected={selected.has(f.item.id)}
@@ -437,12 +457,21 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
           onWheel={retryRows}
           className={cn("relative flex flex-col outline-none", inset && "overflow-hidden rounded-group bg-raised shadow-xs first:mt-16", className)}
         >
-          {headed && <Headings headings={headings} dated={dated || (ghosted && ghost.date !== false)} selectable={!!selectable} ruled={!groups} />}
+          {headed && (
+            <Headings
+              headings={phone ? { title: headings.title, meta: headings.phone } : headings}
+              dated={!phone && (dated || (ghosted && ghost.date !== false))}
+              selectable={!!selectable}
+              ruled={!groups}
+            />
+          )}
           {loading && (none || flat.length === 0) ? (
             <LoadingRows density={density} grouped={!!groups} />
           ) : none && empty ? (
             <div role="row">
-              <div role="gridcell">{ghosted ? ghostAround(ghostRows(ghost, density, narrow, inset, padded), empty) : empty}</div>
+              <div role="gridcell">
+                {ghosted ? ghostAround(ghostRows(ghost, density, narrow, inset, padded), <div className={cn(!inset && "max-sm:px-16")}>{empty}</div>) : empty}
+              </div>
             </div>
           ) : null}
           {(loading && (none || flat.length === 0)) || (none && empty) ? null : virtual && VirtualRows ? (
@@ -477,8 +506,8 @@ function Headings({ headings, dated, selectable, ruled }: { headings: ListHeadin
   const card = useInset();
   const padded = useGutterPadded();
   return (
-    <div role="row" aria-rowindex={1} className={card || padded ? "px-0" : "px-gutter"}>
-      <div className={cn("flex h-32 items-center gap-12 text-small text-fg-tertiary", card ? "px-20" : "px-12", ruled && !card && "row-rule")}>
+    <div role="row" aria-rowindex={1} className={card ? "px-0" : pageRow(padded)}>
+      <div className={cn("flex h-32 items-center gap-12 text-small text-fg-tertiary", card ? "px-20" : "px-12 max-sm:px-16", ruled && !card && "row-rule")}>
         {selectable && <span aria-hidden className="size-18 shrink-0" />}
         <span role="columnheader" className="min-w-0 flex-1 truncate">
           {headings.title}
@@ -543,15 +572,15 @@ function LoadingRows({ density, grouped }: { density: keyof typeof KAESO_LIST_VA
   return (
     <div role="presentation">
       {grouped && (
-        <div role="presentation" className={padded ? "px-0" : "px-gutter"}>
-          <div className="flex h-36 items-center px-12">
+        <div role="presentation" className={pageRow(padded)}>
+          <div className="flex h-36 items-center px-12 max-sm:px-16">
             <Skeleton shape="line" className="w-80" />
           </div>
         </div>
       )}
       {[62, 48, 70, 54, 40, 58].map((w, i) => (
-        <div key={i} role="presentation" className={padded ? "px-0" : "px-gutter"}>
-          <div className={cn("flex items-center gap-12 px-12", KAESO_LIST_VARIANTS.density[density].classes)}>
+        <div key={i} role="presentation" className={pageRow(padded)}>
+          <div className={cn("flex items-center gap-12 px-12 max-sm:px-16", KAESO_LIST_VARIANTS.density[density].classes)}>
             <Skeleton shape="line" className="min-w-0" style={{ width: `${w}%` }} />
             <span className="flex-1" />
             <Skeleton shape="line" className="w-64 shrink-0" />
@@ -566,18 +595,19 @@ const GHOST_TITLE = [136, 176, 112, 160, 128, 184, 104, 152, 120, 168];
 const GHOST_LINE = [184, 128, 216, 152, 200, 120, 168, 232, 144, 192];
 
 function Bar({ w, faint }: { w: number; faint?: boolean | undefined }) {
-  return <span className={cn("h-8 shrink-0 rounded-bar", faint ? "bg-fill-1" : "bg-fill-2")} style={{ width: w }} />;
+  return <span className={cn("h-8 rounded-bar", faint ? "bg-fill-1" : "bg-fill-2")} style={{ width: w }} />;
 }
 
-// Still bars in the places of a row's text, as many rows as fill a page (three in a card), each with its rule.
+// Still bars in the places of a row's text, as many rows as fill a page (three in a card), each with its rule. They give way
+// where the row is too short for them, so the page never scrolls sideways.
 function ghostRows(shape: ListGhost, density: keyof typeof KAESO_LIST_VARIANTS.density, narrow: boolean, card: boolean, padded: boolean) {
   const count = card ? 3 : 10;
   return GHOST_TITLE.slice(0, count).map((w, i) => (
-    <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : padded ? "" : "px-gutter"} style={{ opacity: ghostOpacity(i, count) }}>
+    <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : pageRow(padded)} style={{ opacity: ghostOpacity(i, count) }}>
       <div
         className={cn(
           "flex items-center gap-12",
-          card ? cn("px-20", density === "comfortable" ? "h-64" : "h-48") : cn("px-12 row-rule", KAESO_LIST_VARIANTS.density[density].classes),
+          card ? cn("px-20", density === "comfortable" ? "h-64" : "h-48") : cn("px-12 row-rule max-sm:px-16", KAESO_LIST_VARIANTS.density[density].classes),
         )}
       >
         {shape.leading && <span className={cn("shrink-0 rounded-avatar bg-fill-1", density === "comfortable" ? "size-32" : "size-20")} />}
@@ -613,6 +643,7 @@ export interface ListRowProps {
   density?: keyof typeof KAESO_LIST_VARIANTS.density | undefined;
   wrapSubtitle?: boolean | undefined;
   narrow?: boolean | undefined;
+  phone?: boolean | undefined;
   dated?: boolean | undefined;
   active?: boolean | undefined;
   selected?: boolean | undefined;
@@ -634,6 +665,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     density = "default",
     wrapSubtitle = false,
     narrow = false,
+    phone = false,
     dated = false,
     active,
     selected,
@@ -650,7 +682,9 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   const padded = useGutterPadded();
   const t = useUiText();
   const headed = useContext(Headed);
-  const roomy = density === "comfortable" && !(narrow && wrapSubtitle);
+  // Two lines on both sides: on a phone every list's, beyond it only a comfortable one's.
+  const paired = narrow && !wrapSubtitle && (phone || density === "comfortable");
+  const roomy = paired || (density === "comfortable" && !(narrow && wrapSubtitle));
   const lines = narrow && !roomy && !!(item.meta || item.date);
   const stacked = (card || lines || roomy) && !!item.subtitle;
   const wraps = stacked && wrapSubtitle;
@@ -660,7 +694,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     <div
       role="row"
       aria-rowindex={index !== undefined ? index + (headed ? 2 : 1) : undefined}
-      className={card ? cn("px-0", index !== undefined && index > 0 && "hairline-t") : padded ? "px-0" : "px-gutter"}
+      className={card ? cn("px-0", index !== undefined && index > 0 && "hairline-t") : pageRow(padded)}
     >
       <div
         ref={ref}
@@ -680,14 +714,16 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
         {...(force ? { "data-force": force } : {})}
         className={cn(
           "group/row relative flex cursor-pointer items-center gap-12 text-body transition-control focus-ring-inset",
-          card ? "px-20" : "px-12 row-rule",
-          density === "comfortable"
-            ? KAESO_LIST_VARIANTS.density.comfortable.classes
-            : stacked || lines || wraps
-              ? "min-h-56 py-8"
-              : card && density === "default"
-                ? "h-48"
-                : KAESO_LIST_VARIANTS.density[density].classes,
+          card ? "px-20" : "px-12 row-rule max-sm:px-16",
+          paired && density !== "comfortable"
+            ? "min-h-56 py-8"
+            : density === "comfortable"
+              ? KAESO_LIST_VARIANTS.density.comfortable.classes
+              : stacked || lines || wraps
+                ? "min-h-56 py-8"
+                : card && density === "default"
+                  ? "h-48"
+                  : KAESO_LIST_VARIANTS.density[density].classes,
           rowTone(card, !!selected),
           off && "pointer-events-none text-fg-disabled",
         )}
@@ -792,14 +828,14 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             </span>
           )}
         </span>
-        {roomy && narrow && (item.meta || item.date) && (
+        {paired && (item.meta || item.date) && (
           <span className={cn("flex max-w-1/2 shrink-0 flex-col items-end gap-4", off && "opacity-50")}>
-            {item.meta && <span className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-4">{item.meta}</span>}
-            {item.date && <span className={cn("text-small whitespace-nowrap text-fg-secondary", figures(item.date))}>{item.date}</span>}
+            {item.meta && <span className="row-end-pieces flex max-w-full min-w-0 flex-wrap items-center justify-end gap-4">{item.meta}</span>}
+            {item.date && <span className={cn("max-w-full truncate text-small text-fg-secondary", figures(item.date))}>{item.date}</span>}
           </span>
         )}
-        {roomy && narrow && item.actions && <span className="flex shrink-0 items-center gap-2">{item.actions}</span>}
-        {!lines && !(roomy && narrow) && (item.meta || item.actions) && (
+        {paired && item.actions && <span className="flex shrink-0 items-center gap-2">{item.actions}</span>}
+        {!lines && !paired && (item.meta || item.actions) && (
           <span className="relative flex shrink-0 items-center gap-6 row-gives:min-w-0 row-gives:shrink">
             <span
               className={cn(
@@ -822,7 +858,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             )}
           </span>
         )}
-        {!lines && !(roomy && narrow) && (item.date || dated) && (
+        {!lines && !paired && (item.date || dated) && (
           <span
             className={cn("shrink-0 text-right text-small whitespace-nowrap", figures(item.date), off ? "text-fg-disabled" : "text-fg-secondary")}
             style={{ minWidth: "max(112px, var(--k-list-date, 0px))" }}
@@ -867,9 +903,9 @@ export const GroupHeader = forwardRef<HTMLDivElement, GroupHeaderProps>(function
       role="row"
       aria-rowindex={index !== undefined ? index + (headed ? 2 : 1) : undefined}
       onFocus={onFocus}
-      className={card ? cn("group/gh bg-fill-1", !first && "hairline-t") : cn("group/gh", !first && "pt-16", padded ? "px-0" : "px-gutter")}
+      className={card ? cn("group/gh bg-fill-1", !first && "hairline-t") : cn("group/gh", !first && "pt-16", pageRow(padded))}
     >
-      <div role="gridcell" className={cn("flex h-36 items-center gap-4", card && "pr-12 pl-8")}>
+      <div role="gridcell" className={cn("flex h-36 items-center gap-4", card ? "pr-12 pl-8" : "max-sm:pr-16")}>
         <button
           type="button"
           aria-expanded={!collapsed}
@@ -877,7 +913,7 @@ export const GroupHeader = forwardRef<HTMLDivElement, GroupHeaderProps>(function
           tabIndex={active === false ? -1 : 0}
           onClick={onToggle}
           className={cn(
-            "relative flex h-28 min-w-0 cursor-pointer items-center gap-8 rounded-pill px-12 text-small transition-control focus-ring tap-target",
+            "relative flex h-28 min-w-0 cursor-pointer items-center gap-8 rounded-pill px-12 text-small transition-control focus-ring tap-target max-sm:px-16",
             card ? "hover:bg-fill-2 active:bg-fill-3" : "hover:bg-fill-1 active:bg-fill-2",
           )}
         >

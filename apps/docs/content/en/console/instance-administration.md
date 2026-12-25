@@ -6,7 +6,7 @@ order: 25
 
 Instance admins run the install. The first user, created with the setup link, is one, and can make others instance admins. Being an instance admin gives no rights inside organizations: you see their metadata, never their keys, logs or content.
 
-The pages are under **Instance**, in the menu at the foot of the sidebar.
+The pages are under **Instance**, in the menu of your picture at the foot of the sidebar. On a phone, they are under **Settings** in the menu.
 
 ## Manage users
 
@@ -45,7 +45,7 @@ Under **General**:
 | Allowed domains | The domains for the two settings above. `*.example.com` covers subdomains |
 | Single sign-on for instance admins | **None**, or an organization with single sign-on whose provider may sign its managed instance admins in to administer the instance ([instance admins](../self-hosting/single-sign-on-accounts.md#instance-admins)) |
 | Time zone | The install's time zone. Every time in the console shows in it, for everyone, the request log and audit log filter by its days, and the update window follows it. **Use this zone** switches to your browser's |
-| Exchange rates | Whether the install fetches the ECB's reference rates each working day, the day of the latest and why the last fetch failed. Off keeps the rates it has ([currencies](../concepts/currencies.md)) |
+| Fetch exchange rates | Whether the install fetches the ECB's reference rates each working day, the day of the latest and why the last fetch failed. Off keeps the rates it has ([currencies](../concepts/currencies.md)) |
 | Shared links | **Allow shared links** lets organizations [share usage](share-usage.md); off, every link stops working. **Made with Kaeso** shows a small mark at the foot of shared pages |
 | Deleting organizations | Whether organizations can be deleted at all, and the grace period, 1 to 90 days |
 
@@ -70,10 +70,14 @@ Only an instance admin's console session changes the policy; no agent can. An ag
 
 **System** shows the gateway's version and state, and whether PostgreSQL, ClickHouse and Valkey are up. ClickHouse shows as off when the install keeps no request logs. It also shows the request log buffer, the storage and how the gateway sends email. The page refreshes every 10 seconds.
 
-When a setting is likely a mistake, the page starts with **Settings to check**. The gateway logs the same as a warning, `a setting to check`: at its start, for a proxy with the first request that comes through it, and for the connections again a few minutes later, once it has counted every gateway.
+When something is wrong with the gateway's server or stores, or a setting is likely a mistake, the page starts with **What to check** and says what to do. With several gateways, it names what the one that answers has found. The gateway logs the same as a warning, `a setting to check`: at its start, for the clock as soon as it finds it wrong, for a proxy with the first request that comes through it, and for the connections again a few minutes later, once it has counted every gateway.
 
 | Setting | When Kaeso names it |
 | --- | --- |
+| Server clock | The server's clock is more than a minute off, compared with the servers Kaeso asks for model data and releases. Codes from authenticator apps and single sign-on can then fail, and times in logs and usage are wrong. Turn on the server's time synchronization (NTP) |
+| PostgreSQL | PostgreSQL's disk was full within the last 10 minutes, so new entries can't be saved. Make room or enlarge the disk |
+| ClickHouse | ClickHouse's disk is full, so request logs wait in the gateway's memory. Make room or enlarge the disk |
+| `KAESO_CLICKHOUSE_URL` | ClickHouse refuses the user or the password, so no request logs are written |
 | `KAESO_TRUSTED_PROXIES` | An address on a private network passes requests on for others and isn't listed, so [allowed networks](api-keys.md#allowed-networks) and limits per address see it instead of the caller. If it is your proxy, add its exact address ([your own reverse proxy](../self-hosting/domains-and-tls.md#use-your-own-reverse-proxy)); if not, leave the list as it is. Or the list holds every address, so a caller can choose the address Kaeso sees |
 | `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS`, `KAESO_MCP_SERVERS_ALLOWED_NETWORKS`, `KAESO_WEBHOOKS_ALLOWED_NETWORKS`, `KAESO_GUARDRAILS_ALLOWED_NETWORKS` | The list holds every address, `0.0.0.0/0` or `::/0` |
 | `KAESO_VALKEY_URL` | Valkey has a `maxmemory` and may evict keys, limit counters among them; it needs `maxmemory-policy noeviction` |
@@ -101,7 +105,7 @@ The history lists every update, with who started it, or **Automatically**, and h
 
 **Feedback from the console** shows whether people can send feedback from the account menu, the fingerprint of the key the install signs it with, and when feedback last went out. **Let people send feedback** hides **Send feedback** for everyone ([feedback from the console](../self-hosting/feedback.md)).
 
-After an update, everyone who opens the console sees **What's new in Kaeso** once. It shows the new version on its own artwork, which never changes, with its improvements, and **Next** leads through every release they missed, pre-releases only if the install takes them. **Continue**, Escape or a click outside closes it. **See what's new** on **Updates**, or **What's new in Kaeso** on **About** at the end of the settings, shows the running version's notes again.
+After an update, everyone who opens the console sees **What's new in Kaeso** once. It shows the new version on its own artwork, which never changes, with its improvements, and **Next** leads through every release they missed, pre-releases only if the install takes them. **Continue**, Escape or a click outside closes it. **What's new** on **Updates**, or **What's new in Kaeso** on **About** at the end of the settings, shows the running version's notes again.
 
 ## Read the audit log
 

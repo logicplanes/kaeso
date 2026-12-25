@@ -51,6 +51,16 @@ final class PopupWindowController: NSWindowController, NSWindowDelegate, WKUIDel
         close()
     }
 
+    // Not told by window.opener: a sign-in page of another site cuts that tie, and the instance's page comes back without it.
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        webView.evaluateJavaScript(ShellScript.popupEvent)
+    }
+
+    // The page's script starts with what the main window last told it, which lies behind this one, and no one tells it more.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.evaluateJavaScript(ShellScript.activeEvent(true))
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
         let url = action.request.url
         switch NavigationPolicy.popupNavigation(to: url) {

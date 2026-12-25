@@ -7,7 +7,9 @@ import { ORG, PROJECT, USER, signedIn, whoAmI, without } from "~/test/fixtures";
 import { alias, apiKey, catalogueModel, externalSource, me, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { logContent, logEntry, logRow, logsData, playgroundModel } from "~/test/fixtures/project-logs";
 import { notifications } from "~/test/fixtures/org";
+import { readRecent } from "~/shell/recent";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const sheet = () => screen.findByRole("dialog", { name: /^\d{3}/ });
@@ -39,6 +41,34 @@ const kppReply = {
 };
 
 describe("LogInspector", () => {
+  it("on a phone, says under the title that a request streamed, where a wide sheet has a badge", async () => {
+    asPhone();
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    logsData({ rows: [logRow()], entries: [logEntry({ id: "req_0042", endpoint: "/v1/messages", stream: true })] });
+    await renderApp(projectPath("logs?log=req_0042"));
+    await waitFor(async () => expect(await sheet()).toHaveTextContent("/v1/messages · Streamed · req_0042"));
+  });
+
+  it("heads a request with its model's name, or with the id of one without a name in the ids' typeface", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    const named = logEntry({ id: "req_named", provider: "anthropic", model: "claude-sonnet-4-5" });
+    logsData({
+      rows: [logRow()],
+      entries: [named, { ...named, id: "req_plain", model: "text-embedding-3" }, { ...named, id: "req_none", model: "", endpoint: "/v1/files" }],
+    });
+    const first = await renderApp(projectPath("logs?log=req_named"));
+    expect(await within(await sheet()).findByText("Claude Sonnet 4.5", { selector: "h2 *" })).not.toHaveClass("mono");
+    first.unmount();
+    const second = await renderApp(projectPath("logs?log=req_plain"));
+    expect(await within(await sheet()).findByText("text-embedding-3", { selector: "h2 *" })).toHaveClass("mono");
+    second.unmount();
+    // A request without a model is headed by its endpoint, which isn't an id.
+    await renderApp(projectPath("logs?log=req_none"));
+    expect(await within(await sheet()).findByText("/v1/files", { selector: "h2 *" })).not.toHaveClass("mono");
+  });
+
   it("sums up a failed streamed request from the playground", async () => {
     signedIn();
     projectData({ accounts: [serviceAccount()], models: [catalogueModel()] });
@@ -106,6 +136,15 @@ describe("LogInspector", () => {
     const usage = section(dialog, "Usage");
     expect(usage).toHaveTextContent("Estimated");
     expect(usage).toHaveTextContent("The stream ended before the provider's final count; cost and limits use these numbers.");
+  });
+
+  it("remembers a request opened by a link with its project's name, before the organization's list of projects is in", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry()] });
+    on("GET", "orgs/:org/projects", () => new Promise(() => {}));
+    await renderApp(projectPath("logs?log=req_0001"));
+    await waitFor(() => expect(readRecent().find((r) => r.kind === "request")?.detail).toMatch(/^Checkout assistant, /));
   });
 
   it("names a replaced key as replaced", async () => {

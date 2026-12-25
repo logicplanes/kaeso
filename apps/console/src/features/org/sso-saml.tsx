@@ -3,6 +3,7 @@ import { Badge, CopyButton, Field, Input, Segmented, Select, SettingsRow, Switch
 import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { SamlCertificate, SamlView, SsoView } from "~/api/generated/types";
 import { t } from "~/i18n";
+import { CopyRow, CopyValue } from "~/kaeso/setting-controls";
 
 export type Protocol = "oidc" | "saml";
 export type NameIdFormat = "email" | "persistent" | "unspecified";
@@ -39,7 +40,7 @@ function CertificateRow({ cert, spare, now }: { cert: SamlCertificate; spare: bo
     <SettingsRow
       title={
         <span className="flex min-w-0 items-center gap-8">
-          <CopyButton display="inline" value={fingerprint(cert.sha256)} label={t("org.sso.copyFingerprint", "Copy SHA-256 fingerprint")} />
+          <CopyValue value={fingerprint(cert.sha256)} label={t("org.sso.copyFingerprint", "Copy SHA-256 fingerprint")} />
           {badge}
         </span>
       }
@@ -73,19 +74,23 @@ export function SamlRows({ saml }: { saml: SamlView }) {
           </Text>
         }
       />
-      <SettingsRow
-        title={t("org.sso.metadata", "Metadata")}
-        description={
-          saml.metadata_url
-            ? saml.metadata_read_at
+      {saml.metadata_url ? (
+        <CopyRow
+          title={t("org.sso.metadata", "Metadata")}
+          hint={
+            saml.metadata_read_at
               ? t("org.sso.metadataRead", "Last read {when}; read again every six hours.", { when: formatRelative(saml.metadata_read_at) })
               : t("org.sso.metadataAddress", "Read from its address every six hours.")
-            : t("org.sso.metadataPasted", "Pasted; paste it again when the certificate changes.")
-        }
-        control={
-          saml.metadata_url ? <CopyButton display="inline" value={saml.metadata_url} label={t("org.sso.copyMetadataUrl", "Copy metadata URL")} /> : undefined
-        }
-      />
+          }
+          value={saml.metadata_url}
+          label={t("org.sso.copyMetadataUrl", "Copy metadata URL")}
+        />
+      ) : (
+        <SettingsRow
+          title={t("org.sso.metadata", "Metadata")}
+          description={t("org.sso.metadataPasted", "Pasted; paste it again when the certificate changes.")}
+        />
+      )}
       <SettingsRow
         title={t("org.sso.certificates", "Signing certificates")}
         description={t("org.sso.certificatesHint", "Answers must be signed with one of these.")}
@@ -133,15 +138,17 @@ export function SamlRows({ saml }: { saml: SamlView }) {
 export function SamlAddresses({ acsUrl, entityId }: { acsUrl: string; entityId: string }) {
   return (
     <>
-      <SettingsRow
+      <CopyRow
         title={t("org.sso.acsUrl", "ACS URL")}
-        description={t("org.sso.acsUrlHint", "Register it at the provider as the reply address.")}
-        control={<CopyButton display="inline" value={acsUrl} label={t("org.sso.copyAcsUrl", "Copy ACS URL")} />}
+        hint={t("org.sso.acsUrlHint", "Register it at the provider as the reply address.")}
+        value={acsUrl}
+        label={t("org.sso.copyAcsUrl", "Copy ACS URL")}
       />
-      <SettingsRow
+      <CopyRow
         title={t("org.sso.entityId", "Entity id")}
-        description={t("org.sso.entityIdHint", "Register it as the audience; it serves Kaeso's metadata.")}
-        control={<CopyButton display="inline" value={entityId} label={t("org.sso.copyEntityId", "Copy entity id")} />}
+        hint={t("org.sso.entityIdHint", "Register it as the audience; it serves Kaeso's metadata.")}
+        value={entityId}
+        label={t("org.sso.copyEntityId", "Copy entity id")}
       />
     </>
   );

@@ -6,6 +6,7 @@ const mode = (light: string, dark: string): Mode => ({ light, dark });
 export const neutral = {
   "bg-panel": mode(brand.color.light.canvas, brand.color.dark.canvas),
   "bg-chrome": mode("#f5f5f5", brand.color.dark.surface),
+  "bg-side": mode(brand.color.light.surface, "#0d0d0d"),
   "bg-raised": mode("#ffffff", "#111111"),
   "fill-1": mode(brand.color.light.muted, brand.color.dark.muted),
   "fill-2": mode("#ebebeb", "#1c1c1c"),
@@ -285,6 +286,16 @@ export const providerMark = {
   "amazon-bedrock-layers": mode("#5c596a", "#b8b2c7"),
   "fal-lens": mode("#275d85", "#9ac7ec"),
   "qianfan-sails": mode("#965526", "#e1ab79"),
+  // The owners' own colours, which their permission leaves unchanged in both themes; Docker's are its approved pairs.
+  cartesia: mode("#309d4b", "#309d4b"),
+  "docker-model-runner": mode("#101010", "#fffdfa"),
+  "docker-model-runner-ground": mode("#fffdfa", "#101010"),
+  siliconflow: mode("#6e29f5", "#6e29f5"),
+  standardcompute: mode("#e2c07f", "#e2c07f"),
+  "xinference-orange": mode("#e9a85e", "#e9a85e"),
+  "xinference-pink": mode("#f52b76", "#f52b76"),
+  "xinference-violet": mode("#6a0cf5", "#6a0cf5"),
+  "xinference-lilac": mode("#ab66f3", "#ab66f3"),
 } as const;
 
 export const type = {
@@ -292,6 +303,7 @@ export const type = {
   caption: { size: 12, lineHeight: 16, weight: 500, tracking: 0 },
   small: { size: 13, lineHeight: 18, weight: 400, tracking: 0 },
   body: { size: 14, lineHeight: 20, weight: 400, tracking: 0 },
+  touch: { size: 16, lineHeight: 22, weight: 400, tracking: -0.01 },
   "body-lg": { size: 15, lineHeight: 22, weight: 500, tracking: -0.005 },
   "title-sm": { size: 17, lineHeight: 24, weight: 600, tracking: -0.014 },
   title: { size: 20, lineHeight: 26, weight: 600, tracking: -0.022 },
@@ -307,7 +319,7 @@ export const weight = {
 } as const;
 
 export const font = {
-  sans: '"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+  sans: '"Inter Variable", Inter, "Inter Fallback", "Inter Fallback Roboto", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
   mono: '"Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
   features: '"cv11", "ss01", "ss03"',
 } as const;
@@ -340,8 +352,8 @@ export const chrome = { header: 52, toolbar: 48, sidebar: 248, sidebarMin: 232, 
 export const space = [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96] as const;
 
 export const lengths = [
-  0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 34, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 96, 112, 120, 140, 160, 180, 200, 220, 240, 248,
-  260, 280, 320, 360, 400, 440, 480, 560, 640, 720, 760, 800,
+  0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28, 30, 32, 34, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 96, 112, 120, 140, 160, 180, 200, 220, 240,
+  248, 260, 280, 320, 360, 400, 440, 480, 560, 640, 720, 760, 800,
 ] as const;
 
 export const radius = {
@@ -421,6 +433,8 @@ export const motion = {
     dialog: 200,
     "close-sheet": 200,
     sheet: 260,
+    "close-screen": 200,
+    screen: 240,
     "toast-in": 220,
     "toast-out": 160,
     indicator: 180,
@@ -456,7 +470,9 @@ export const width = {
   // A summary under a title: about 70 characters of Inter a line, where 68ch ran to 90.
   summary: "52ch",
   settings: 760,
+  /** @deprecated Settings pages have one width, `settings`; goes with the next minor release. */
   settingsWide: 1040,
+  /** @deprecated Settings pages have one width, `settings`; goes with the next minor release. */
   settingsSplit: 968,
   auth: 400,
   menuMin: 220,
@@ -482,6 +498,8 @@ export const width = {
 export const dashboard = {
   columns: { 2: 768, 3: 960, 4: 1024, 5: 1280, 6: 1536, 12: 960 },
   tabs: { 3: 576, 4: 768, 5: 960, 6: 1152 },
+  /** From this width of their own, an overview's figures stand in one row, each with its change; under it two by two. */
+  figures: 640,
 } as const;
 
 export const breakpoint = { sidebar: 1024 } as const;

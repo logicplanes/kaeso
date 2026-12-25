@@ -1,11 +1,12 @@
-import { Suspense, lazy, useState } from "react";
+import { lazy, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DialogScope } from "@logicplanes/kaeso-ui";
 import { securityQuery } from "~/api/queries/orgs";
 import { useMembership, useOrgRights } from "~/auth/session";
-import { orgProjectsQuery } from "~/api/queries/projects";
+import { projectQuery } from "~/api/queries/projects";
 import { t } from "~/i18n";
 import { ShareTrigger } from "./share";
+import { Late } from "~/shell/late";
 
 const ShareDialog = lazy(() => import("./share-dialog"));
 
@@ -32,22 +33,32 @@ export function expiryLabel(d: number | typeof NEVER): string {
   return d === NEVER ? t("kaeso.share.never", "Never") : t("kaeso.share.afterDays", "After {count, plural, one {# day} other {# days}}", { count: d });
 }
 
-/** Opens the dialog that shares what the page shows as a read-only link; `compact` leaves only its icon on a phone, for a crowded header. */
-export function ShareButton({ org, target, compact = false }: { org: string; target: ShareTarget; compact?: boolean | undefined }) {
+/** Opens the dialog that shares what the page shows as a read-only link; `compact` leaves only its icon on a phone, for a crowded header, and `quiet` everywhere, without a ring. */
+export function ShareButton({
+  org,
+  target,
+  compact = false,
+  quiet,
+}: {
+  org: string;
+  target: ShareTarget;
+  compact?: boolean | undefined;
+  quiet?: boolean | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const rights = useOrgRights(org);
   const policy = useQuery({ ...securityQuery(org), enabled: rights.has("usage.share") }).data?.shared_links;
-  const projects = useQuery({ ...orgProjectsQuery(org), enabled: target.scope === undefined }).data;
+  const project = useQuery({ ...projectQuery(org, target.project ?? ""), enabled: target.scope === undefined && !!target.project }).data;
   const orgName = useMembership(org)?.org_name;
-  const scope = target.scope ?? (target.project ? projects?.find((p) => p.id === target.project)?.name : orgName) ?? "";
+  const scope = target.scope ?? (target.project ? project?.name : orgName) ?? "";
   const reason = policy?.allow === "off" ? t("kaeso.share.off", "This organization doesn't allow shared links; ask one of its admins") : undefined;
   if (!rights.has("usage.share")) return null;
   return (
     <>
-      <ShareTrigger compact={compact} disabled={!!reason || !policy} disabledReason={reason} onClick={() => setOpen(true)} />
+      <ShareTrigger compact={compact} quiet={quiet} disabled={!!reason || !policy} disabledReason={reason} onClick={() => setOpen(true)} />
       <DialogScope open={open}>
         {open && policy && (
-          <Suspense fallback={null}>
+          <Late onFail={() => setOpen(false)}>
             <ShareDialog
               org={org}
               target={{ ...target, scope }}
@@ -55,7 +66,7 @@ export function ShareButton({ org, target, compact = false }: { org: string; tar
               maxDays={policy.max_days ?? null}
               onClose={() => setOpen(false)}
             />
-          </Suspense>
+          </Late>
         )}
       </DialogScope>
     </>

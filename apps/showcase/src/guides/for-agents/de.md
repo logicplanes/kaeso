@@ -89,26 +89,26 @@ export function Providers({ children }: { children: React.ReactNode }) {
 9. **Das Symbolvokabular verwenden**: `icons.key`, `icons.model`, nie ein Symbol, das nach Aussehen gewählt wurde.
 10. **Texte folgen der Stimme**: Satzanfang groß, auf Buttons zuerst das Verb, keine Ausrufezeichen oder Emoji, Fehler, die sagen, was als Nächstes zu tun ist.
 11. **Raum lassen.** Das Panel atmen lassen: Die Komponenten bringen ihre eigenen Abstände mit, also Ansichten nicht mit zusätzlichen Hüllen, Rahmen oder Überschriften füllen. Weniger Elemente, jedes klar.
-12. **Eine Kante pro Seite.** Jede Fläche, vom Button bis zur Hover-Fläche einer Zeile, beginnt am 24px-Seitenrand (16px auf Telefonen), der Text in einer Fläche 12px weiter innen. Listen, Tabellen, Logs und Dashboards haben diesen Rand an der Fläche; eine Einstellungsseite oder ein Formular (`AppFrame.Settings`) hat ihn an einer Spalte (760px, bis 1040px, wo Abschnittstitel neben ihren Zeilen Platz haben), die neben der Seitenleiste mittig steht, mitsamt ihrem Titel. Nie eine Komponente mit negativem Außenabstand in den Seitenrand ziehen.
+12. **Eine Kante pro Seite.** Jede Fläche, vom Button bis zur Hover-Fläche einer Zeile, beginnt am 24px-Seitenrand (16px auf Telefonen), der Text in einer Fläche 12px weiter innen. Listen, Tabellen, Logs und Dashboards haben diesen Rand an der Fläche; eine Einstellungsseite oder ein Formular (`AppFrame.Settings`) hat ihn an einer 760px breiten Spalte, die neben der Seitenleiste mittig steht, mitsamt ihrem Titel. Nie eine Komponente mit negativem Außenabstand in den Seitenrand ziehen.
 
 ## Welche Komponente für welche Aufgabe
 
-| Aufgabe                                          | Verwenden                                                                                       |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| App-Layout                                       | `AppFrame` mit `Sidebar`, `PageHeader`, `AppFrame.Body`                                         |
-| Einstellungsseite oder Formular                  | `AppFrame.Settings` (eine Spalte mittig neben der Seitenleiste), `SettingsGroup`, `SettingsRow` |
-| Eine Sammlung, die man überfliegt und bearbeitet | `List` mit Gruppenköpfen                                                                        |
-| Eine Sammlung, die man spaltenweise vergleicht   | `DataTable` (virtualisiert, sortierbar)                                                         |
-| Filter über einer Sammlung                       | `Toolbar` mit `FilterChip`, `Input type="search"`, `DisplayOptions`                             |
-| Eine Wahl zwischen 2–4 Ansichten                 | `Segmented`; Seitenansichten: `Tabs variant="pill"`; Detailabschnitte: `Tabs`                   |
-| Eine von vielen Optionen                         | `Select`; durchsuchbar: `Combobox`                                                              |
-| Eine Bestätigung einer unumkehrbaren Aktion      | `AlertDialog`; Löschen: `tone="danger"`, und `confirmText` für eine Ressource, die viel enthält |
-| Eine Aufgabe in mehreren Schritten               | `StepDialog`                                                                                    |
-| Ein Dialog, der jedes Mal frisch öffnet          | `DialogScope` um die Komponente, die seinen Zustand hält                                        |
-| Rückmeldung nach einer Aktion                    | `toast()`, mit Rückgängig für umkehrbare Aktionen                                               |
-| Ein Geheimnis, das einmal gezeigt wird           | `SecretReveal`                                                                                  |
-| Zahlen auf einen Blick                           | `StatGroup` mit `Stat variant="tile"`; im Zeitverlauf: `TimeseriesChart`                        |
-| Noch nichts zu zeigen                            | `Empty` mit einer Aktion                                                                        |
+| Aufgabe                                          | Verwenden                                                                                                                                                                                                  |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App-Layout                                       | `AppFrame` mit `Sidebar`, `PageHeader`, `AppFrame.Body`                                                                                                                                                    |
+| Einstellungsseite oder Formular                  | `AppFrame.Settings` (eine Spalte mittig neben der Seitenleiste; ihre `description` ist veraltet: Das nächste Minor-Release entfernt sie, beginnen Sie also mit dem Inhalt), `SettingsGroup`, `SettingsRow` |
+| Eine Sammlung, die man überfliegt und bearbeitet | `List` mit Gruppenköpfen                                                                                                                                                                                   |
+| Eine Sammlung, die man spaltenweise vergleicht   | `DataTable` (virtualisiert, sortierbar)                                                                                                                                                                    |
+| Filter über einer Sammlung                       | `Toolbar` mit `FilterChip`, `Input type="search"`, `DisplayOptions`                                                                                                                                        |
+| Eine Wahl zwischen 2–4 Ansichten                 | `Segmented`; Seitenansichten: `Tabs variant="pill"`; Detailabschnitte: `Tabs`                                                                                                                              |
+| Eine von vielen Optionen                         | `Select`; durchsuchbar: `Combobox`                                                                                                                                                                         |
+| Eine Bestätigung einer unumkehrbaren Aktion      | `AlertDialog`; Löschen: `tone="danger"`, und `confirmText` für eine Ressource, die viel enthält                                                                                                            |
+| Eine Aufgabe in mehreren Schritten               | `StepDialog`                                                                                                                                                                                               |
+| Ein Dialog, der jedes Mal frisch öffnet          | `DialogScope` um die Komponente, die seinen Zustand hält                                                                                                                                                   |
+| Rückmeldung nach einer Aktion                    | `toast()`, mit Rückgängig für umkehrbare Aktionen                                                                                                                                                          |
+| Ein Geheimnis, das einmal gezeigt wird           | `SecretReveal`                                                                                                                                                                                             |
+| Zahlen auf einen Blick                           | `StatGroup` mit `Stat variant="tile"`; im Zeitverlauf: `TimeseriesChart`                                                                                                                                   |
+| Noch nichts zu zeigen                            | `Empty` mit einer Aktion                                                                                                                                                                                   |
 
 ## Eine Ansicht
 

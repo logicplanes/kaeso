@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Code, SettingsGroup, SettingsRow, Section, Status, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
+import { Button, SettingsGroup, SettingsRow, Section, Status, Text, Tooltip } from "@logicplanes/kaeso-ui";
 import { api, data as body } from "~/api/client";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
@@ -52,18 +52,6 @@ function ModelData({ data }: { data: ModelDataView }) {
       spacing="settings"
       title={t("instance.modelData", "Model data")}
       description={t("instance.modelDataHint", "Model names, limits and prices from KPMR, Kaeso's model registry.")}
-      actions={
-        <Button
-          size="sm"
-          leadingIcon={icons.refresh}
-          loading={sync.isPending}
-          disabled={!data.sync_enabled}
-          {...(data.sync_enabled ? {} : { disabledReason: t("instance.syncOff", "Sync is off; set KAESO_KPMR_SYNC=true to fetch model data") })}
-          onClick={() => sync.mutate()}
-        >
-          {t("instance.syncNow", "Sync now")}
-        </Button>
-      }
     >
       <SettingsGroup>
         <SettingsRow
@@ -73,9 +61,13 @@ function ModelData({ data }: { data: ModelDataView }) {
               ? t("instance.snapshot", "Snapshot, {when}", { when: formatRelative(data.fetched_at) })
               : t("instance.fetched", "Fetched {when}", { when: formatRelative(data.fetched_at) })
           }
-          control={<Text tabular>{t("instance.modelCount", "{count, plural, one {# model} other {# models}}", { count: data.model_count })}</Text>}
+          control={
+            <Text tabular tone="secondary">
+              {t("instance.modelCount", "{count, plural, one {# model} other {# models}}", { count: data.model_count })}
+            </Text>
+          }
         />
-        <SettingsRow title={t("instance.source", "Source")} description={data.url} control={<Text>KPMR</Text>} />
+        <SettingsRow title={t("instance.source", "Source")} description={data.url} control={<Text tone="secondary">KPMR</Text>} />
         <SettingsRow
           title={t("instance.autoSync", "Automatic sync")}
           description={t("instance.gatewaySetting", "Gateway setting")}
@@ -84,7 +76,20 @@ function ModelData({ data }: { data: ModelDataView }) {
         <SettingsRow
           title={t("instance.lastSync", "Last sync")}
           description={data.last_attempt_at ? formatRelative(data.last_attempt_at) : undefined}
-          control={lastSync}
+          control={
+            <div className="flex items-center gap-12">
+              {lastSync}
+              <Button
+                size="sm"
+                loading={sync.isPending}
+                disabled={!data.sync_enabled}
+                {...(data.sync_enabled ? {} : { disabledReason: t("instance.syncOff", "Sync is off; set KAESO_KPMR_SYNC=true to fetch model data") })}
+                onClick={() => sync.mutate()}
+              >
+                {t("instance.syncNow", "Sync now")}
+              </Button>
+            </div>
+          }
         />
       </SettingsGroup>
     </Section>
@@ -105,15 +110,31 @@ export function InstanceSystemPage() {
     );
   const logsOff = s?.clickhouse === "off";
   return (
-    <InstancePage
-      title={t("instance.system", "System")}
-      description={t("instance.systemHint", "Live state of the gateway and its services, refreshed every 10 seconds.")}
-    >
+    <InstancePage title={t("instance.system", "System")}>
       {/* A refetch without data puts the query back to pending; keep saying it failed until it succeeds. */}
       {!s && (system.isError || system.errorUpdatedAt > 0) ? (
         <LoadFailed query={system} title={t("instance.systemFailed", "The system status couldn't load")} />
       ) : !s ? (
-        <SettingsLoading rows={4} />
+        <SettingsLoading
+          sections={[
+            {
+              title: t("instance.gateway", "Gateway"),
+              rows: [
+                { title: t("common.status", "Status"), control: "value" },
+                { title: t("instance.version", "Version"), control: "value" },
+              ],
+            },
+            {
+              title: t("instance.services", "Services"),
+              description: t("instance.servicesHint", "Refreshed every 10 seconds."),
+              rows: [
+                { title: SERVICE.postgres, hint: t("instance.postgresHint", "Users, organizations, keys, settings and usage."), control: "value" },
+                { title: SERVICE.clickhouse, hint: t("instance.clickhouseHint", "Request logs."), control: "value" },
+                { title: SERVICE.valkey, hint: t("instance.valkeyHint", "Limits and caches."), control: "value" },
+              ],
+            },
+          ]}
+        />
       ) : (
         <>
           {/* A gateway of the version before, still running during an update, lists none. */}
@@ -121,10 +142,10 @@ export function InstanceSystemPage() {
           <Section spacing="settings" title={t("instance.gateway", "Gateway")}>
             <SettingsGroup>
               <SettingsRow title={t("common.status", "Status")} control={<Status tone={status.tone}>{status.label}</Status>} />
-              <SettingsRow title={t("instance.version", "Version")} control={<Code>{s.version}</Code>} />
+              <SettingsRow title={t("instance.version", "Version")} control={<Text tone="secondary">{s.version}</Text>} />
             </SettingsGroup>
           </Section>
-          <Section spacing="settings" title={t("instance.services", "Services")}>
+          <Section spacing="settings" title={t("instance.services", "Services")} description={t("instance.servicesHint", "Refreshed every 10 seconds.")}>
             <SettingsGroup>
               <SettingsRow
                 title={SERVICE.postgres}
@@ -145,7 +166,11 @@ export function InstanceSystemPage() {
                 <SettingsRow
                   title={t("instance.waiting", "Waiting")}
                   description={t("instance.waitingHint", "Entries this instance holds until ClickHouse takes them.")}
-                  control={<Text tabular>{formatNumber(s.log_buffer.rows)}</Text>}
+                  control={
+                    <Text tabular tone="secondary">
+                      {formatNumber(s.log_buffer.rows)}
+                    </Text>
+                  }
                 />
                 <SettingsRow
                   title={t("instance.dropped", "Dropped since start")}
@@ -155,7 +180,7 @@ export function InstanceSystemPage() {
                       : t("instance.droppedNone", "Every request since the start was logged.")
                   }
                   control={
-                    <Text tabular tone={s.log_buffer.dropped > 0 ? "danger" : "default"}>
+                    <Text tabular tone={s.log_buffer.dropped > 0 ? "danger" : "secondary"}>
                       {formatNumber(s.log_buffer.dropped)}
                     </Text>
                   }
@@ -169,14 +194,30 @@ export function InstanceSystemPage() {
             description={t("instance.storageHint", "The whole install; each organization shows its own on its Logging page.")}
           >
             <SettingsGroup>
-              <SettingsRow title={SERVICE.postgres} control={<Text tabular>{size(s.storage.postgres_bytes)}</Text>} />
+              <SettingsRow
+                title={SERVICE.postgres}
+                control={
+                  <Text tabular tone="secondary">
+                    {size(s.storage.postgres_bytes)}
+                  </Text>
+                }
+              />
               {!logsOff && (
                 <>
-                  <SettingsRow title={SERVICE.clickhouse} control={<Text tabular>{size(s.storage.clickhouse_bytes_on_disk)}</Text>} />
+                  <SettingsRow
+                    title={SERVICE.clickhouse}
+                    control={
+                      <Text tabular tone="secondary">
+                        {size(s.storage.clickhouse_bytes_on_disk)}
+                      </Text>
+                    }
+                  />
                   <SettingsRow
                     title={t("instance.logEntries", "Request log entries")}
                     control={
-                      <Text tabular>{s.storage.request_log_rows == null ? t("common.unknown", "Unknown") : formatNumber(s.storage.request_log_rows)}</Text>
+                      <Text tabular tone="secondary">
+                        {s.storage.request_log_rows == null ? t("common.unknown", "Unknown") : formatNumber(s.storage.request_log_rows)}
+                      </Text>
                     }
                   />
                 </>

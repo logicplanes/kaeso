@@ -1,4 +1,5 @@
-import { LAST_PLACE_KEY } from "~/shell/last";
+import { AREAS_KEY } from "~/shell/areas";
+import { LAST_PLACE_KEY, PROJECT_ROWS_KEY, RECENT_PROJECTS_KEY } from "~/shell/last";
 import { RECENT_KEY } from "~/shell/recent";
 import { forget } from "~/shell/session-memory";
 import { writeStored } from "~/storage";
@@ -23,7 +24,7 @@ function storedDrafts(): string[] {
 }
 
 export function forgetUserData(): void {
-  for (const key of [RECENT_KEY, LAST_PLACE_KEY, ...storedDrafts()]) writeStored(key, null);
+  for (const key of [RECENT_KEY, LAST_PLACE_KEY, AREAS_KEY, PROJECT_ROWS_KEY, RECENT_PROJECTS_KEY, ...storedDrafts()]) writeStored(key, null);
   writeStored(INVITE_KEY, null, "session");
   writeStored(AGENT_REQUEST_KEY, null, "session");
   writeStored(APP_SIGN_IN_KEY, null, "session");

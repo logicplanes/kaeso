@@ -2,6 +2,7 @@ use axum::http::StatusCode;
 use kaeso_server::model_api::hooks::{GaveUp, GenerationCall, Outcome, VideoCall};
 use serde_json::{Value, json};
 
+use crate::common::kpmr_says;
 use crate::common::v1::Env;
 use crate::images::{flows, start, with_elevenlabs};
 use crate::videos::{at_noon, charged_env, create, retrieve, run_media_jobs};
@@ -44,6 +45,15 @@ async fn a_day_later(env: &Env) {
     env.app.clock.advance(time::Duration::minutes(2));
     run_media_jobs(env).await;
     env.app.clock.advance(time::Duration::days(1));
+    // Not while it may be this server's clock that is a day ahead.
+    run_media_jobs(env).await;
+    assert_eq!(ends(env).await.len(), 0, "nobody has said the time yet");
+    let state = &env.app.state;
+    let now = state.clock.now();
+    kpmr_says(state, now - time::Duration::days(1));
+    run_media_jobs(env).await;
+    assert_eq!(ends(env).await.len(), 0, "KPMR says it is a day earlier");
+    kpmr_says(state, now);
     run_media_jobs(env).await;
 }
 

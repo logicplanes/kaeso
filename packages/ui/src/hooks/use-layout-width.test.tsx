@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Activity, useRef } from "react";
+import { useRef } from "react";
 import { useLayoutWidth } from "./use-layout-width.js";
 import { Combobox } from "../components/combobox/combobox.js";
 
@@ -66,30 +66,6 @@ describe("useLayoutWidth", () => {
     });
     await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
     expect(anchor).toHaveTextContent("312.5");
-  });
-  it("keeps its width when a page hidden by Activity is shown again, without laying the page out", () => {
-    const { rerender } = render(
-      <Activity mode="visible">
-        <Probe />
-      </Activity>,
-    );
-    act(() =>
-      rerender(
-        <Activity mode="hidden">
-          <Probe />
-        </Activity>,
-      ),
-    );
-    const styles = vi.spyOn(window, "getComputedStyle");
-    act(() =>
-      rerender(
-        <Activity mode="visible">
-          <Probe />
-        </Activity>,
-      ),
-    );
-    expect(styles).not.toHaveBeenCalled();
-    expect(screen.getByTestId("anchor")).toHaveTextContent("312.5");
   });
 });
 

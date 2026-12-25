@@ -205,6 +205,9 @@ fn mail_transport(config: &Config) -> Transport {
     }
 }
 
+const PASSWORD_HELP: &str =
+    "https://docs.kaeso.app/self-hosting/troubleshooting#postgresql-refuses-the-gateways-password";
+
 async fn migrate_postgres(pool: &sqlx::PgPool, stop: &CancellationToken) -> Result<(), ServeError> {
     let deadline = tokio::time::Instant::now() + STORE_STARTUP_WAIT;
     loop {
@@ -223,7 +226,11 @@ async fn migrate_postgres(pool: &sqlx::PgPool, stop: &CancellationToken) -> Resu
             Ok(()) => return Ok(()),
             Err(e @ StoreError::Migrate(_)) => return Err(e.into()),
             Err(e) if tokio::time::Instant::now() < deadline => {
-                tracing::warn!(error = %e, "PostgreSQL is not reachable yet; retrying");
+                if e.is_postgres_password_refused() {
+                    tracing::warn!(error = %e, "PostgreSQL refuses the user or password of KAESO_POSTGRES_URL; it keeps the password it was first set up with, so use that one or change it in PostgreSQL ({PASSWORD_HELP}); retrying");
+                } else {
+                    tracing::warn!(error = %e, "PostgreSQL is not reachable yet; retrying");
+                }
                 tokio::select! {
                     () = stop.cancelled() => return Err(ServeError::Stopped),
                     () = tokio::time::sleep(STORE_RETRY_WAIT) => {}
@@ -282,6 +289,7 @@ pub fn spawn_clickhouse_migrations(state: AppState, shutdown: CancellationToken)
                 Ok(()) => {
                     // An insert before the migrations may have kept the old columns.
                     clickhouse.client().clear_cached_metadata().await;
+                    state.logs.note_disk(Ok(()));
                     state.set_clickhouse_migrated();
                     return;
                 }
@@ -289,6 +297,7 @@ pub fn spawn_clickhouse_migrations(state: AppState, shutdown: CancellationToken)
                     tracing::warn!(error = %e, "ClickHouse is not reachable; retrying its migrations")
                 }
                 Err(e) => {
+                    state.logs.note_disk(Err(&e));
                     tracing::error!(error = %e, "ClickHouse migrations failed; request logs are not written")
                 }
             }
@@ -313,8 +322,11 @@ pub fn spawn_usage_flusher(state: AppState, draining: CancellationToken, stop: C
                 () = draining.cancelled(), if !draining.is_cancelled() => {}
                 () = tokio::time::sleep(every) => {}
             }
-            if let Err(e) = crate::services::usage::flush(&state).await {
-                tracing::warn!(error = %e, retry_in = ?USAGE_FLUSH_INTERVAL, "cannot write usage; retrying");
+            match crate::services::usage::flush(&state).await {
+                Ok(_) => crate::services::limits::settle_owed(&state).await,
+                Err(e) => {
+                    tracing::warn!(error = %e, retry_in = ?USAGE_FLUSH_INTERVAL, "cannot write usage; retrying");
+                }
             }
         }
     });

@@ -3,9 +3,21 @@
 use crate::common;
 use crate::limits::{MOCK_OUTPUT_TOKENS, TOKENS, base, capped, limits_of};
 
-use axum::http::{Method, StatusCode};
+use std::collections::BTreeMap;
+
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode, header};
+use common::statements::Statements;
 use common::v1::{Answer, Env, call, messages};
+use common::{App, uuid};
+use kaeso_core::clock::Clock;
+use kaeso_server::platform::orgs::limits::OrgLimitModel;
+use kaeso_server::platform::pagination::List;
+use kaeso_server::services::catalogue;
+use kaeso_store::pg::projects;
 use serde_json::{Value, json};
+use time::Duration;
+use uuid::Uuid;
 
 fn org_path(env: &Env) -> String {
     format!("/orgs/{}/limits", env.owner.org_id)
@@ -719,6 +731,327 @@ async fn the_models_offered_are_those_of_the_projects_whose_catalogue_the_member
     assert_eq!(offered(billing).await, first);
 }
 
+/// The answer put together from each project's catalogue as a request to that project uses it,
+/// one project after the other.
+async fn offered_one_by_one(app: &App, projects: &[Uuid]) -> Vec<u8> {
+    let state = &app.state;
+    let snapshot = state.kpmr.current();
+    let mut projects = projects.to_vec();
+    projects.sort();
+    let mut found: BTreeMap<(String, String), OrgLimitModel> = BTreeMap::new();
+    for project in projects {
+        catalogue::forget(state, project).await;
+        let listed = catalogue::project_models(state, project).await.unwrap();
+        for entry in listed.catalogue.entries() {
+            let Some(eff) = catalogue::effective(state, entry, &listed.providers) else {
+                continue;
+            };
+            let provider = eff.provider.id().to_owned();
+            found
+                .entry((provider.clone(), eff.model_id.clone()))
+                .or_insert_with(|| OrgLimitModel {
+                    model: format!("{provider}/{}", eff.model_id),
+                    provider,
+                    model_id: eff.model_id.clone(),
+                    name: eff
+                        .fields
+                        .display_name
+                        .clone()
+                        .filter(|n| *n != eff.model_id),
+                    deprecated: entry.is_deprecated(&snapshot.snapshot),
+                });
+        }
+    }
+    serde_json::to_vec(&List::complete(found.into_values().collect())).unwrap()
+}
+
+async fn offered(env: &Env, app: &App, cookie: &str) -> Vec<u8> {
+    let request = Request::builder()
+        .uri(format!("/platform/v1{}/models", org_path(env)))
+        .header(header::COOKIE, format!("__Host-kaeso_session={cookie}"))
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, body) = app.raw_bytes(request).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    body
+}
+
+async fn created(env: &Env, project: &str, what: &str, body: Value) -> Value {
+    let path = format!("/orgs/{}/projects/{project}/{what}", env.owner.org_id);
+    let r = env.app.post(&path, body, Some(&env.owner.cookie)).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    r.body
+}
+
+/// `n` copies of a project and of its models, as other projects of its organization.
+async fn copies(env: &Env, project: &str, n: i32) -> Vec<Uuid> {
+    let pg = &env.app.state.pg;
+    let ids: Vec<Uuid> = sqlx::query_scalar(
+        "INSERT INTO projects SELECT (jsonb_populate_record(p, jsonb_build_object( \
+         'id', gen_random_uuid(), 'name', 'Copy ' || n))).* \
+         FROM projects p, generate_series(1, $2) n WHERE p.id = $1 RETURNING id",
+    )
+    .bind(uuid(project))
+    .bind(n)
+    .fetch_all(pg)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO catalogue_models SELECT (jsonb_populate_record(m, jsonb_build_object( \
+         'id', gen_random_uuid(), 'project_id', copy, \
+         'overrides', jsonb_build_object('display_name', 'Named in ' || copy)))).* \
+         FROM catalogue_models m, unnest($2::uuid[]) copy WHERE m.project_id = $1",
+    )
+    .bind(uuid(project))
+    .bind(&ids)
+    .execute(pg)
+    .await
+    .unwrap();
+    ids
+}
+
+#[tokio::test]
+async fn the_models_offered_are_the_same_as_read_project_by_project() {
+    let env = common::v1::env(None, None).await;
+    let org = &env.owner.org_id;
+    let (support, _) = second_project(&env).await;
+    let hidden = common::create_project(&env.app, org, &env.owner.cookie, "Hidden").await;
+    env.app
+        .post(
+            &format!("/orgs/{org}/custom-providers"),
+            json!({
+                "id": "lab",
+                "name": "Lab",
+                "base_url": "https://lab.example.com/v1",
+                "auth": "bearer",
+                "generation": "openai_chat",
+            }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let own = |model: &str, name: &str| {
+        json!({
+            "provider": "lab",
+            "model_id": model,
+            "custom": true,
+            "overrides": {
+                "display_name": name,
+                "input_modalities": ["text"],
+                "output_modalities": ["text"],
+                "context_limit": 32768,
+                "output_limit": 4096,
+                "input_price": "0.10",
+                "output_price": "0.20",
+                "egress_dialect": "openai_chat",
+            },
+        })
+    };
+    created(&env, &support, "models", own("llama", "Our Llama")).await;
+    created(&env, &support, "models", own("plain", "plain")).await;
+    created(&env, &hidden, "models", own("llama", "Hidden Llama")).await;
+    created(&env, &hidden, "models", own("secret", "Secret")).await;
+    let named = created(
+        &env,
+        &support,
+        "models",
+        json!({
+            "provider": "openai",
+            "model_id": "gpt-5.5",
+            "overrides": { "display_name": "Support model", "input_price": "0.80" },
+        }),
+    )
+    .await;
+    created(
+        &env,
+        &hidden,
+        "models",
+        json!({
+            "provider": "openai",
+            "model_id": "gpt-5.5",
+            "overrides": { "display_name": "Hidden model" },
+        }),
+    )
+    .await;
+    for name in ["chat", "support"] {
+        let route = json!({ "type": "model", "model": named["id"] });
+        created(
+            &env,
+            &support,
+            "aliases",
+            json!({ "name": name, "route": route }),
+        )
+        .await;
+    }
+    // One model unavailable to the provider's key, and one its provider no longer lists, which
+    // KPMR last knew as deprecated.
+    let pg = &env.app.state.pg;
+    sqlx::query(
+        "UPDATE catalogue_models SET availability = 'unavailable', availability_checked_at = now() \
+         WHERE model_id = 'claude-haiku-4-5'",
+    )
+    .execute(pg)
+    .await
+    .unwrap();
+    let gone = created(
+        &env,
+        &support,
+        "models",
+        json!({ "provider": "openai", "model_id": "gpt-5.4-mini" }),
+    )
+    .await;
+    let mut known = serde_json::to_value(
+        env.app
+            .state
+            .kpmr
+            .current()
+            .snapshot
+            .model("openai", "gpt-5.4-mini")
+            .unwrap(),
+    )
+    .unwrap();
+    known["name"] = json!("Last known");
+    known["status"] = json!("deprecated");
+    sqlx::query(
+        "UPDATE catalogue_models SET model_id = 'gpt-gone', delisted_at = now(), last_known = $1 \
+         WHERE id = $2",
+    )
+    .bind(known)
+    .bind(uuid(gone["id"].as_str().unwrap()))
+    .execute(pg)
+    .await
+    .unwrap();
+    // `gpt-5.4` retires, which both catalogues have.
+    for project in [&env.project, &support] {
+        let model = json!({ "provider": "openai", "model_id": "gpt-5.4" });
+        created(&env, project, "models", model).await;
+    }
+    let shutdown = env.app.clock.now().date() + Duration::days(20);
+    crate::model_lifecycle::publish(&env, &[("gpt-5.4", shutdown, None)]).await;
+
+    let (viewer, _) = common::join(
+        &env.app,
+        &env.owner,
+        json!({
+            "email": "viewer@example.com",
+            "role": "billing",
+            "project_roles": [
+                { "project_id": env.project, "role": "viewer" },
+                { "project_id": support, "role": "viewer" },
+            ],
+        }),
+        "Viewer",
+    )
+    .await;
+    let (first, support, hidden) = (uuid(&env.project), uuid(&support), uuid(&hidden));
+    let every = [first, support, hidden];
+    let seen = offered(&env, &env.app, &viewer).await;
+    assert_eq!(seen, offered_one_by_one(&env.app, &[first, support]).await);
+    let all = offered(&env, &env.app, &env.owner.cookie).await;
+    assert_eq!(all, offered_one_by_one(&env.app, &every).await);
+
+    let of = |body: &[u8], model: &str| {
+        let body: Value = serde_json::from_slice(body).unwrap();
+        let mut found = body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|m| m["model"] == model);
+        let one = found
+            .next()
+            .map(|m| (m["name"].clone(), m["deprecated"].clone()));
+        assert!(found.next().is_none(), "{model} is listed twice");
+        one
+    };
+    for body in [&seen, &all] {
+        for (model, name, deprecated) in [
+            ("lab/llama", json!("Our Llama"), false),
+            ("lab/plain", Value::Null, false),
+            ("openai/gpt-5.5", json!("Support model"), false),
+            ("openai/gpt-gone", json!("Last known"), true),
+        ] {
+            assert_eq!(of(body, model), Some((name, json!(deprecated))), "{model}");
+        }
+        assert_eq!(
+            of(body, "openai/gpt-5.4"),
+            Some((json!("GPT-5.4"), json!(true)))
+        );
+        assert_eq!(of(body, "anthropic/claude-haiku-4-5").unwrap().1, false);
+        assert_eq!(of(body, "openai/support"), None);
+    }
+    assert_eq!(of(&seen, "lab/secret"), None);
+    assert!(of(&all, "lab/secret").is_some());
+
+    // With custom providers turned off, their models are in neither.
+    let off = App::start_with(
+        &env.services,
+        &[("KAESO_CUSTOM_PROVIDERS_ENABLED", "false")],
+    )
+    .await;
+    let without = offered(&env, &off, &env.owner.cookie).await;
+    assert_eq!(without, offered_one_by_one(&off, &every).await);
+    assert_eq!(of(&without, "lab/llama"), None);
+    assert!(of(&without, "openai/gpt-5.5").is_some());
+
+    // More projects than are read at a time, in no order of their making.
+    let mut more = copies(&env, &env.project, 120).await;
+    more.extend(every);
+    let many = offered(&env, &env.app, &env.owner.cookie).await;
+    assert_eq!(many, offered_one_by_one(&env.app, &more).await);
+}
+
+#[tokio::test]
+async fn the_models_offered_take_one_statement_for_a_hundred_projects() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let env = common::v1::env(None, None).await;
+    let statements = Statements::about(&[
+        "catalogue_models",
+        "custom_providers",
+        "aliases",
+        "project_prices",
+        "model_access",
+        "api_keys",
+        "service_accounts",
+        "FROM projects",
+    ]);
+    // With a single subscriber, a test on another thread could switch sqlx's events off for
+    // every thread; a second one keeps them on.
+    let _second = tracing::Dispatch::new(tracing_subscriber::registry());
+    let _counted =
+        tracing::subscriber::set_default(tracing_subscriber::registry().with(statements.clone()));
+    let asked = async || {
+        offered(&env, &env.app, &env.owner.cookie).await;
+        env.app.state.in_flight.settled().await;
+        // Nothing read project by project may hide in the cache.
+        let org = uuid(&env.owner.org_id);
+        let projects = projects::ids_of_org(&env.app.state.pg, org).await.unwrap();
+        for project in projects {
+            catalogue::forget(&env.app.state, project).await;
+        }
+        statements.taken();
+        offered(&env, &env.app, &env.owner.cookie).await;
+        statements.taken()
+    };
+    let for_one = asked().await;
+    assert_eq!(
+        for_one.len(),
+        3,
+        "the custom providers, the projects and their models: {for_one:#?}"
+    );
+    let of_models = for_one
+        .iter()
+        .find(|s| s.contains("catalogue_models"))
+        .unwrap()
+        .clone();
+    copies(&env, &env.project, 99).await;
+    assert_eq!(asked().await, for_one, "a hundred projects");
+    copies(&env, &env.project, 1).await;
+    let mut for_more = for_one;
+    for_more.push(of_models);
+    assert_eq!(asked().await, for_more, "a hundred and one projects");
+}
+
 /// Grace, a developer of the project with a key of her own, and a group of her and the owner.
 async fn group_of_two(env: &Env) -> (String, String, String) {
     let (grace_cookie, grace) = common::join_first_project(
@@ -845,6 +1178,27 @@ async fn a_groups_limit_counts_its_members_together_or_each_on_their_own() {
         claude(&env, &env.key).await.status,
         StatusCode::TOO_MANY_REQUESTS
     );
+}
+
+#[tokio::test]
+async fn a_groups_counter_is_built_with_what_every_member_used_a_moment_ago() {
+    let env = common::v1::env(None, None).await;
+    let (group, _, grace_key) = group_of_two(&env).await;
+    org_limit(
+        &env,
+        json!({ "group": group, "kind": "request_budget", "period": "month", "amount": 3 }),
+    )
+    .await;
+    for key in [&env.key, &grace_key] {
+        assert_eq!(claude(&env, key).await.status, StatusCode::OK);
+    }
+    // Neither request is written yet when the counter is built again, for one of the two.
+    env.app.state.in_flight.settled().await;
+    crate::limits::lose_counters(&env).await;
+    assert_eq!(claude(&env, &env.key).await.status, StatusCode::OK);
+    env.app.state.in_flight.settled().await;
+    let r = claude(&env, &grace_key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
 }
 
 #[tokio::test]

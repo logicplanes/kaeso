@@ -134,11 +134,12 @@ pub async fn get(
 }
 
 /// Up to `limit` image generations nobody has billed yet, started after `since` and not asked about
-/// since `until`, those asked about least recently first.
+/// since `until`, those asked about least recently first. A time after `ahead` is one to come,
+/// which a clock that was wrong noted, and counts as long ago.
 pub async fn unsettled(
     db: impl PgExecutor<'_>,
     since: OffsetDateTime,
-    until: OffsetDateTime,
+    (until, ahead): (OffsetDateTime, OffsetDateTime),
     limit: i64,
 ) -> Result<Vec<ImageGenerationRow>, StoreError> {
     Ok(sqlx::query_as!(
@@ -149,12 +150,13 @@ pub async fn unsettled(
          error_message, units, cost, created_at, completed_at, accounted_at, tags, user_agent, \
          alias, line \
          FROM image_generations \
-         WHERE accounted_at IS NULL AND created_at > $1 AND created_at <= $2 \
-         AND (checked_at IS NULL OR checked_at <= $2) \
+         WHERE accounted_at IS NULL AND created_at > $1 AND (created_at <= $2 OR created_at > $4) \
+         AND (checked_at IS NULL OR checked_at <= $2 OR checked_at > $4) \
          ORDER BY checked_at NULLS FIRST, created_at, id LIMIT $3",
         since,
         until,
-        limit
+        limit,
+        ahead
     )
     .fetch_all(db)
     .await?)

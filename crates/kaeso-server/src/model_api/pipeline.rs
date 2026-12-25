@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -51,6 +52,7 @@ use crate::services::cooldowns;
 use crate::services::credentials::{self, ResolveError as CredentialError};
 use crate::services::guardrails::rules::LogMasks;
 use crate::services::log_media::Keep;
+use crate::services::log_parts;
 use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
 use crate::services::unbound_thinking;
@@ -121,7 +123,9 @@ pub(super) struct Recording {
     // A key of a pool can give way before its limits are asked, so a later try can't take a
     // reservation for granted.
     admitted: bool,
-    sent_input: Option<u64>,
+    // What the current attempt sent its provider, until the provider refuses it: what the request
+    // is charged when it ends without an answer.
+    sent: Option<SentInput>,
     held: Option<super::memory::Held>,
     keep_in_cache: Option<response_cache::Slot>,
     // A response the provider keeps for the project, recorded once the request succeeded.
@@ -314,6 +318,10 @@ impl Recording {
         tokio::sync::oneshot::Receiver<()>,
     ) {
         let (done, charged) = tokio::sync::oneshot::channel();
+        // The start of a job costs nothing, answered or not.
+        let unanswered = self.sent.take().filter(|_| {
+            o.is_error() && o.usage.is_none() && !crate::services::usage::billed_when_done(&o)
+        });
         self.state.recent_input.note(&o, self.state.clock.now());
         let noted = if o.sources_noted {
             None
@@ -331,8 +339,9 @@ impl Recording {
         self.state.in_flight.finish(async move {
             if let Some(logging) = logging {
                 match logging.await.and_then(|logged| logged) {
-                    Ok((body, left)) => {
-                        o.request_body = Some(body);
+                    Ok((read, left)) => {
+                        o.request_body = Some(read.text);
+                        o.request_cuts = read.split.into();
                         o.request_logged = Some(left);
                     }
                     Err(e) => {
@@ -341,6 +350,9 @@ impl Recording {
                 }
             }
             crate::services::guardrails::rules::mask_logged(&mut o).await;
+            if let Some(sent) = unanswered {
+                sent.charge(&state, &mut o).await;
+            }
             sink.finish_charged(&state, *o, done).await;
             if let Some((at, sample)) = sample {
                 state
@@ -406,18 +418,44 @@ impl Drop for Recording {
                 o.status = 499;
             }
             o.duration = self.started.elapsed();
-            if let Some(input) = self.sent_input
-                && o.usage.is_none()
-            {
-                let mut usage = kaeso_kpp::Usage::new(input, 0);
-                self.state
-                    .recent_input
-                    .price_as_cached(&o, &mut usage, self.state.clock.now());
-                o.usage = Some(usage);
-                o.usage_estimated = true;
-            }
             drop(self.hand_over(o));
         }
+    }
+}
+
+// OpenAI's transcription models cost $0.006 a minute at $6 a million audio tokens:
+// https://developers.openai.com/api/docs/pricing#transcription-and-speech
+const AUDIO_TOKENS_PER_MINUTE: u64 = 1_000;
+
+struct SentInput {
+    request: Arc<Request>,
+    bytes: u64,
+}
+
+impl SentInput {
+    // A provider that got a request bills its input, also when no answer to it comes. Counting
+    // walks the request, so it waits until one ends that way.
+    async fn charge(self, state: &AppState, o: &mut Outcome) {
+        let window = o.prices.as_ref().and_then(|p| p.context_limit);
+        let size = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let mut usage = kaeso_kpp::Usage::default();
+        if let Request::Transcription(_) = self.request.as_ref() {
+            let heard = o.media.as_ref().map_or(0, |m| m.input_ms);
+            usage.input_tokens = heard.saturating_mul(AUDIO_TOKENS_PER_MINUTE) / 60_000;
+            usage.input_audio_tokens = Some(usage.input_tokens);
+        } else {
+            let tokens = off_thread(size, move || {
+                estimate::sent_tokens(&self.request, self.bytes)
+            })
+            .await
+            .unwrap_or_default();
+            usage.input_tokens = window.map_or(tokens, |w| tokens.min(w));
+        }
+        state
+            .recent_input
+            .price_as_cached(o, &mut usage, state.clock.now());
+        o.usage = Some(usage);
+        o.usage_estimated = true;
     }
 }
 
@@ -482,10 +520,12 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         upstream_request_id: None,
         request_body: None,
         request_logged: None,
+        request_cuts: log_parts::Cuts::Unread,
         reply: None,
         cancelled: false,
         stream_progress: None,
         usage_estimated: false,
+        answered: false,
         searches_held: 0,
         search_cap: 0,
         content_kept: false,
@@ -521,6 +561,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         client_session: None,
         tool_calls: 0,
         limit_session: None,
+        limits: None,
         workspace: None,
         watch_session: false,
         agent_signals: crate::services::agent_protection::Signals::default(),
@@ -535,6 +576,8 @@ pub enum Stage {
     Catalogue,
     UnknownModel(String),
     AmbiguousModel(String),
+    /// An alias whose route only a newer release can read.
+    UnreadableAlias,
     ModelAccess(String),
     Setup,
     CustomProvidersOff,
@@ -690,7 +733,7 @@ async fn serve_attached(
         waited: Duration::ZERO,
         reservation: Reservation::default(),
         admitted: false,
-        sent_input: None,
+        sent: None,
         held: None,
         keep_in_cache: None,
         kept: None,
@@ -1220,20 +1263,20 @@ pub(crate) fn in_place<T>(bytes: usize, work: impl FnOnce() -> T) -> T {
     }
 }
 
-type LoggedEarly = tokio::task::JoinHandle<Result<(Bytes, Keep), tokio::task::JoinError>>;
+type LoggedEarly = tokio::task::JoinHandle<Result<(log_parts::Read, Keep), tokio::task::JoinError>>;
 
 // A large body is written as the log keeps it on a blocking thread while the request is
 // decoded, so the raw body is let go once both are done instead of being held for the whole
 // call. The allowance it leaves goes with it, so the record writes only the reply.
-fn logged_early(body: Bytes, keep_media: bool) -> LoggedEarly {
+fn logged_early(body: Bytes, ingress: DialectId, keep_media: bool) -> LoggedEarly {
     let write = move || {
         let mut keep = if keep_media {
             Keep::media()
         } else {
             Keep::nothing()
         };
-        let logged = crate::services::log_media::shared_body(body, &mut keep);
-        (logged, keep)
+        let read = log_parts::read(body, log_parts::history_keys(ingress), Some(&mut keep));
+        (read, keep)
     };
     tokio::spawn(crate::off_thread::compute(write))
 }
@@ -1367,6 +1410,21 @@ fn no_such_model(model: &str) -> KppError {
 
 pub(super) fn usable(alias: &Alias, access: &Access<'_>) -> bool {
     alias.route.models().iter().any(|m| access.allows(m.uuid()))
+}
+
+// Refused rather than answered by the model whose name the alias may hide. A key that may use none
+// of its models isn't told of the alias, as with any other.
+pub(super) fn unreadable_alias(
+    model: &str,
+    refused: &ResolveError,
+    models: &BTreeSet<CatalogueModelId>,
+    access: &Access<'_>,
+) -> KppError {
+    if !models.is_empty() && !models.iter().any(|m| access.allows(m.uuid())) {
+        return no_such_model(model);
+    }
+    // The kind apps try again after: in a rolling update another gateway may read the alias.
+    error(ErrorKind::Overloaded, 503, refused.to_string()).with_param("model")
 }
 
 // Only aliases with a model the key may use are named, as `/v1/models` lists only those.
@@ -1660,7 +1718,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             if decoded.len() < OFF_THREAD_BYTES {
                 rec.outcome().request_body = Some(decoded.clone());
             } else {
-                rec.logging = Some(logged_early(decoded.clone(), keep_media));
+                rec.logging = Some(logged_early(decoded.clone(), ingress, keep_media));
             }
         }
         let request_bytes = decoded.len();
@@ -1875,6 +1933,15 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                     ),
                     Stage::UnknownModel(name.clone()),
                 ),
+                ResolveError::Unreadable { models: uses, .. } => Failure::new(
+                    unreadable_alias(
+                        req.model(),
+                        &e,
+                        uses,
+                        &models.access(caller.key_id, caller.user_id, caller.service_account_id),
+                    ),
+                    Stage::UnreadableAlias,
+                ),
             })?,
     };
     if let Resolved::Model(entry, _) = &target
@@ -1928,6 +1995,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     if let (Some(_), Request::Speech(r)) = (&guards, &req) {
         rec.outcome().media = Some(super::media::units_of_speech(r));
     }
+    rec.outcome().limits.clone_from(&pre.limits);
     let sh = Shared {
         ingress,
         kind,
@@ -1945,7 +2013,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         timeout,
         guards: guards.as_ref(),
         restored_text,
-        limits: pre.limits.as_ref(),
+        limits: pre.limits.as_deref(),
         responses: &pre.responses,
         protection: pre
             .protection
@@ -1985,7 +2053,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
 struct Preloaded {
     kept: crate::services::logs::Kept,
     models: Option<Arc<ProjectModels>>,
-    limits: Option<crate::services::limits::Applying>,
+    limits: Option<Arc<crate::services::limits::Applying>>,
     responses: response_cache::Settings,
     // Read only for a request in an agent session, the only kind its rules brake.
     protection: Option<Arc<kaeso_core::agent_protection::Protection>>,
@@ -2011,7 +2079,7 @@ async fn preload(
         Preloaded {
             kept,
             models: models.ok(),
-            limits: limits.ok(),
+            limits: limits.ok().map(Arc::new),
             responses,
             protection,
         }
@@ -2273,7 +2341,7 @@ fn sent_effort(req: &Request) -> Option<String> {
 
 fn begin_attempt(rec: &mut Recording) {
     rec.attempts = rec.attempts.saturating_add(1);
-    rec.sent_input = None;
+    rec.sent = None;
     rec.sent_at = None;
     rec.busy = None;
     rec.measuring = None;
@@ -2294,6 +2362,7 @@ fn begin_attempt(rec: &mut Recording) {
     o.cache_breakpoints = None;
     o.response_cache = None;
     o.reasoning_effort = None;
+    o.answered = false;
 }
 
 /// A step as it is tried: where it sits in its route and what it calls, for its entries in the
@@ -3202,7 +3271,7 @@ async fn attempt(
                         crate::services::stored_responses::Keeping::earlier_tokens,
                     )
                     .saturating_add(restored_tokens),
-                &eff.fields,
+                &kaeso_core::cost::as_asked(&eff.fields, eff.provider.id(), plan.dialect, &req),
                 &eff.provider,
                 provider_run.clone().unwrap_or_default(),
                 eff.input_limit,
@@ -3576,7 +3645,13 @@ async fn attempt(
         _ => base,
     };
     let provider = eff.provider.metric_label();
-    rec.sent_input = Some(estimate::tokens_of_bytes(sent));
+    // No provider bills a token count.
+    if kind != RequestKind::CountTokens {
+        rec.sent = Some(SentInput {
+            request: Arc::clone(&app_req),
+            bytes: sent,
+        });
+    }
     let sent_at = Instant::now();
     rec.sent_at = Some(sent_at);
     rec.outcome().overhead = Some(rec.own_time(sent_at));
@@ -3658,6 +3733,10 @@ async fn attempt(
     };
     let resp = sent.map_err(|e| {
         count_upstream_error(transport_kind(&e), provider);
+        // A provider that is only slow has the request and may still work on it.
+        if !matches!(e, UpstreamError::Timeout(of) if of != "connect") {
+            rec.sent = None;
+        }
         if let UpstreamError::Refused(r) = &e {
             tracing::warn!(provider = eff.provider.id(), host = %r.host, "a custom provider's address is not allowed on this install");
         }
@@ -3713,6 +3792,9 @@ async fn attempt(
         .with_created_at(u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0));
     let status = resp.status;
     let success = (200..300).contains(&status);
+    if !success {
+        rec.sent = None;
+    }
     let learnt = |availability: Availability| Answer {
         org_id: caller.org_id,
         project_id: caller.project_id,
@@ -3761,6 +3843,9 @@ async fn attempt(
             .map_err(|g| match g {
                 stream::Gathered::Transport(e) => {
                     count_upstream_error(transport_kind(&e), provider);
+                    if !matches!(e, UpstreamError::Timeout(_)) {
+                        rec.sent = None;
+                    }
                     Failure {
                         dropped: dropped(&e),
                         not_found_in_request: false,
@@ -3769,6 +3854,7 @@ async fn attempt(
                 }
                 stream::Gathered::Provider(err) => {
                     count_upstream_error(err.kind.as_str(), provider);
+                    rec.sent = None;
                     let (stage, err) = provider_failed(account, err);
                     fail(stage)(err)
                 }
@@ -3893,6 +3979,7 @@ async fn attempt(
                 // Output came, or Kaeso stopped waiting for it at the keepalive interval.
                 rec.first_output = Some(Instant::now());
                 if let Some(mut err) = peek_err {
+                    rec.sent = None;
                     redact_key_fragments(&mut err);
                     count_upstream_error(err.kind.as_str(), provider);
                     let (stage, mut err) = provider_failed(account, err);
@@ -3925,9 +4012,7 @@ async fn attempt(
                     && let Err(e) =
                         in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, true)).await
                 {
-                    if let Reply::Generate(r) = &reply {
-                        rec.outcome().usage = Some(r.usage.clone());
-                    }
+                    record_usage(rec, &reply, counter).await;
                     return Err(fail(Stage::Guardrail)(e));
                 }
                 kaeso_upstream::ByteStream::replay(held)
@@ -3969,7 +4054,7 @@ async fn attempt(
                 waited: rec.waited,
                 reservation: std::mem::take(&mut rec.reservation),
                 admitted: rec.admitted,
-                sent_input: None,
+                sent: None,
                 held: rec.held.take(),
                 keep_in_cache: None,
                 kept: rec.kept.take(),
@@ -4411,6 +4496,7 @@ fn classify(f: &Failure) -> Next {
         | Stage::Catalogue
         | Stage::UnknownModel(_)
         | Stage::AmbiguousModel(_)
+        | Stage::UnreadableAlias
         | Stage::ModelAccess(_)
         | Stage::Reply
         | Stage::Guardrail
@@ -5086,6 +5172,7 @@ pub(crate) fn declared_key_refusal(provider: &ProviderRef, mut err: KppError) ->
 }
 
 async fn record_usage(rec: &mut Recording, reply: &Reply, counter: InputCounter) {
+    rec.outcome().answered = true;
     if let (Reply::Generate(r), Some(kept)) = (reply, rec.kept.as_mut()) {
         kept.response_id = Some(r.id.clone());
     }

@@ -40,6 +40,9 @@ const catalogs: Record<Exclude<Locale, "en">, () => Promise<Catalog>> = {
   "zh-CN": () => import("virtual:kaeso-catalog/zh-CN"),
 };
 
+/** A file that doesn't arrive is asked for once more. */
+export const twice = <T>(get: () => Promise<T>): Promise<T> => get().catch(get);
+
 export interface Loaded {
   locale: Locale;
   messages: UiMessages;
@@ -48,24 +51,32 @@ export interface Loaded {
 }
 
 let provider: typeof LocaleProvider | undefined;
-let routes: () => readonly AnyRouter[] = () => [];
+let routes: AnyRouter | undefined;
+// What was asked for last. The console shows English instead while the texts for it can't be loaded.
+let wanted: Locale = "en";
+let show: (next: Locale, instead?: "en") => Promise<void> = async () => undefined;
 
-/** The routers whose pages are on screen, so a change of language loads their texts first: one, or a window's tabs. */
-export function translateRoutes(routers: () => readonly AnyRouter[]): void {
-  routes = routers;
+export const missing = (): boolean => current !== wanted;
+
+/** Shows the whole console in the language that was asked for last, loaded anew, or in English instead until the next page. */
+export const showAgain = (instead?: "en"): Promise<void> => show(wanted, instead);
+
+export function showsWith(run: typeof show): void {
+  show = run;
 }
 
-/** `started` is the app's start, which names its routers: read before that, they would be none and their pages stay in English. */
-export async function load(next: Locale, started?: Promise<unknown>): Promise<Loaded> {
+export function translateRoutes(router: AnyRouter): void {
+  routes = router;
+}
+
+export async function load(next: Locale, instead?: "en"): Promise<Loaded> {
+  wanted = next;
   const english: Loaded = { locale: "en", messages: {}, ui: {}, provider };
-  if (next === "en") return english;
+  if (next === "en" || instead) return english;
   try {
-    const translated = import("./translated");
-    const own = Promise.all([catalogs[next](), started]).then(
-      ([catalog]) => catalog,
-      () => undefined,
-    );
-    const loaded = await (await translated).translate(next, own, () => routes());
+    const translated = twice(() => import("./translated"));
+    const own = twice(catalogs[next]).catch(() => undefined);
+    const loaded = await (await translated).translate(next, own, routes);
     provider = loaded.provider;
     return loaded;
   } catch {

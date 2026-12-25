@@ -242,7 +242,7 @@ pub(crate) async fn view(
             project,
             l.subject,
             &l.scope,
-            l.since(now),
+            l.past(now),
         )
         .await
         {
@@ -854,14 +854,14 @@ pub(crate) async fn preview_of(
     let used = if l.kind.is_rate() || l.period == Period::Session {
         None
     } else {
-        let since = l.since(now);
-        let mut used = match (l.subject, project) {
-            (Subject::Org(org), _) => store::used_of_org(&state.pg, org, l, since, false).await?,
-            (Subject::Group(_), _) => store::used_of_group(&state.pg, l, since, false).await?,
-            (_, Some(p)) => engine::used_by(state, p, l, since).await?,
-            (_, None) => store::Used::default(),
-        };
-        used.add(&state.usage.pending(project.unwrap_or_default(), l, since));
+        // An organization's or a group's limit has no project of its own, and names none here.
+        let project = project.unwrap_or_default();
+        let used = engine::used_by(state, project, l, l.past(now))
+            .await
+            .map_err(|e| match e {
+                engine::LimitsError::Store(e) => ApiError::from(e),
+                e => ApiError::internal(e),
+            })?;
         Some(figure(
             &Money::of(state, l.currency()),
             l,

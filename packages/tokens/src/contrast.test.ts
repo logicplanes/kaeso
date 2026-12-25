@@ -49,7 +49,7 @@ function ratio(foreground: string, background: string): number {
   return contrast(fg, bg);
 }
 
-const surfaces = ["bg-panel", "bg-chrome", "bg-raised", "fill-1", "fill-2"] as const;
+const surfaces = ["bg-panel", "bg-chrome", "bg-side", "bg-raised", "fill-1", "fill-2"] as const;
 const neutralRules: readonly (readonly [keyof typeof neutral, keyof typeof neutral, number])[] = [
   ...(["text", "text-secondary"] as const).flatMap((fg) => surfaces.map((bg) => [fg, bg, 4.5] as const)),
   ...surfaces.map((bg) => ["text-tertiary", bg, 4.5] as const),
@@ -155,9 +155,11 @@ describe.each(MODES)("contrast in %s mode", (mode) => {
   });
 });
 
-// The Linux Foundation's trademark policy wants OpenTelemetry's logo in its official orange and blue, so it keeps them
-// unchanged; Kaeso's own drawings take colours that stand out on both tiles.
-const exact = (token: string) => token.startsWith("opentelemetry-");
+// The Linux Foundation's trademark policy wants OpenTelemetry's logo in its official orange and blue, and the owners who
+// allowed Kaeso their marks allowed them unchanged, so these keep their colours; the name beside a mark says the same in words.
+// Kaeso's own drawings take colours that stand out on both tiles.
+const EXACT = ["opentelemetry", "cartesia", "docker-model-runner", "siliconflow", "standardcompute", "xinference"];
+const exact = (token: string) => EXACT.some((owner) => token === owner || token.startsWith(`${owner}-`));
 const recoloured = Object.entries(providerMark).filter(([token]) => !exact(token));
 
 it.each(recoloured)("provider mark colour %s stands out from white in light mode and from its tile in dark mode", (_, colour) => {
@@ -174,6 +176,19 @@ it.each(recoloured)("provider mark colour %s is legible on its tile in both them
 it("keeps OpenTelemetry's official orange and blue in both themes", () => {
   expect(providerMark["opentelemetry-orange"]).toEqual({ light: "#f5a800", dark: "#f5a800" });
   expect(providerMark["opentelemetry-blue"]).toEqual({ light: "#425cc7", dark: "#425cc7" });
+});
+
+it("keeps the colours of the marks whose owners allowed them, the same in both themes, and Docker's in pairs it approves", () => {
+  const same = (hex: string) => ({ light: hex, dark: hex });
+  expect(providerMark.cartesia).toEqual(same("#309d4b"));
+  expect(providerMark.siliconflow).toEqual(same("#6e29f5"));
+  expect(providerMark.standardcompute).toEqual(same("#e2c07f"));
+  expect(providerMark["xinference-orange"]).toEqual(same("#e9a85e"));
+  expect(providerMark["xinference-pink"]).toEqual(same("#f52b76"));
+  expect(providerMark["xinference-violet"]).toEqual(same("#6a0cf5"));
+  expect(providerMark["xinference-lilac"]).toEqual(same("#ab66f3"));
+  expect(providerMark["docker-model-runner"]).toEqual({ light: "#101010", dark: "#fffdfa" });
+  expect(providerMark["docker-model-runner-ground"]).toEqual({ light: "#fffdfa", dark: "#101010" });
 });
 
 describe.each(MODES)("the off switch in %s mode", (mode) => {

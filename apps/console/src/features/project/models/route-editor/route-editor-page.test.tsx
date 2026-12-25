@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { ORG, PROJECT, USER, signedIn, without } from "~/test/fixtures";
+import { ORG, OTHER_PROJECT, PROJECT, USER, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, apiKey, catalogueModel, modelRoute, modelsApi, projectData, projectMember, projectPath } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const ALIASES = "orgs/:org/projects/:project/aliases";
@@ -181,6 +182,22 @@ describe("RouteEditorPage", () => {
     ).toEqual(["See its requests", "ChangesNothing has changed since the last save.", "Show as JSON", "Duplicate", "Delete alias"]);
     await user.click(within(menu).getByRole("menuitem", { name: "Show as JSON" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Actions for fast" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete alias" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("fast");
+  });
+
+  it("on a phone or a tablet, shows what changed since the last save from that menu", async () => {
+    width(false);
+    setUp();
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+    await user.type(await screen.findByRole("textbox", { name: "Name" }), "er");
+    await user.click(await screen.findByRole("button", { name: /^Actions for/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Changes" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("offers no changes for a new alias", async () => {
@@ -342,6 +359,43 @@ describe("RouteEditorPage", () => {
     const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
     await user.click(within(ask).getByRole("button", { name: "Leave" }));
     await waitFor(() => expect(window.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/models`));
+  });
+
+  it("asks as soon as another project is chosen, and stays under the project's own name until the answer", async () => {
+    // The window as it is, in which the sidebar stands beside the page.
+    vi.unstubAllGlobals();
+    setUp();
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+    await user.click(await step(/Claude Haiku 4\.5/));
+    await user.click(screen.getByRole("button", { name: "Remove step" }));
+    const name = () => screen.findByRole("button", { name: "Checkout assistant", description: "Switch project" });
+    const before = requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}/my-rights`).length;
+    await user.click(await name());
+    await user.click(await screen.findByRole("option", { name: "Support triage" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    // Nothing of the other project is asked for before the answer.
+    expect(requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}/my-rights`)).toHaveLength(before);
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(ask).not.toBeInTheDocument());
+    expect(await name()).toBeInTheDocument();
+    expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast"));
+  });
+
+  it("goes one page back after Leave, however often Back was pressed while it asked", async () => {
+    setUp();
+    const { user, router } = await renderApp(projectPath("limits"));
+    await act(() => router.navigate({ href: projectPath("keys") }));
+    await act(() => router.navigate({ href: projectPath("models/aliases/al_fast") }));
+    await user.click(await step(/Claude Haiku 4\.5/));
+    await user.click(screen.getByRole("button", { name: "Remove step" }));
+    act(() => router.history.back());
+    const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    // The address is the editor's again while it asks, so another Back asks the same question.
+    await waitFor(() => expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast")));
+    act(() => router.history.back());
+    await waitFor(() => expect(window.location.pathname).toBe(projectPath("models/aliases/al_fast")));
+    await user.click(within(ask).getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("keys")));
   });
 
   it("shows the route as JSON", async () => {
@@ -734,6 +788,24 @@ describe("RouteEditorPage", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Fall back to a model" }));
     await user.click(screen.getByRole("tab", { name: "Test" }));
     expect(await screen.findByText("Fix the steps marked on the route first.")).toBeInTheDocument();
+  });
+
+  it("on a phone, moves the chosen step from its settings, without the menu on the canvas", async () => {
+    asPhone();
+    setUp({ one: planned() });
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+    await user.click((await screen.findAllByRole("treeitem", { name: stepName(/Claude Sonnet 4\.5/) }))[0] as HTMLElement);
+    const names = () => screen.getAllByRole("treeitem").map((e) => e.getAttribute("aria-label"));
+    const before = names();
+    expect(screen.queryByRole("button", { name: "Try earlier" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Try later" }));
+    expect(names()).not.toEqual(before);
+    // The step is the last now, so the button just pressed is gone and the other one has the focus.
+    expect(screen.queryByRole("button", { name: "Try later" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try earlier" })).toHaveFocus());
+    await user.keyboard("{Enter}");
+    expect(names()).toEqual(before);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try later" })).toHaveFocus());
   });
 
   it("moves a fallback earlier or later and swaps a condition's branches from a step's actions", async () => {

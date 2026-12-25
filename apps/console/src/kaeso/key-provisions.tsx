@@ -1,16 +1,21 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Dialog, DialogScope, List, Section, Text } from "@logicplanes/kaeso-ui";
+import { Button, DialogScope, List, Section, Text } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
-import type { CreatedKey_KeyView, KeyProvisionView } from "~/api/generated/types";
+import type { KeyProvisionView } from "~/api/generated/types";
 import { myKeyProvisionsQuery, projectKeyProvisionsKey, projectKeyProvisionsQuery } from "~/api/queries/key-provisions";
 import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
-import { useKeyReveal } from "./create-key-flow";
+import { Reach, onPress } from "~/shell/on-press";
+
+const ClaimDialog = onPress(
+  () => import("./claim-dialog"),
+  (m) => m.ClaimDialog,
+);
 
 function provisionStateLabel(p: KeyProvisionView): string {
   switch (p.state) {
@@ -29,6 +34,7 @@ export function WaitingKeys({ project }: { project?: string | undefined }) {
   const waiting = useQuery(myKeyProvisionsQuery);
   const [claiming, setClaiming] = useState<KeyProvisionView | null>(null);
   const [open, setOpen] = useState(false);
+  const opening = ClaimDialog.useWaiting();
   const mine = (waiting.data ?? []).filter((p) => p.state === "pending" && (!project || p.project_id === project));
   if (mine.length === 0 && !open) return null;
   const title = t("kaeso.keyProvisions.yours", "Keys waiting for you");
@@ -49,74 +55,23 @@ export function WaitingKeys({ project }: { project?: string | undefined }) {
             </Text>
           ),
           actions: (
-            <Button
-              size="sm"
-              onClick={() => {
-                setClaiming(p);
-                setOpen(true);
-              }}
-            >
-              {t("kaeso.keyProvisions.claim", "Claim key")}
-            </Button>
+            <Reach opens={[ClaimDialog]}>
+              <Button
+                size="sm"
+                loading={opening && claiming?.id === p.id}
+                onClick={() => {
+                  setClaiming(p);
+                  setOpen(true);
+                }}
+              >
+                {t("kaeso.keyProvisions.claim", "Claim key")}
+              </Button>
+            </Reach>
           ),
         }))}
       />
       <DialogScope open={open}>{claiming && <ClaimDialog provision={claiming} open={open} onClose={() => setOpen(false)} />}</DialogScope>
     </Section>
-  );
-}
-
-function ClaimDialog({ provision: p, open, onClose }: { provision: KeyProvisionView; open: boolean; onClose: () => void }) {
-  const [created, setCreated] = useState<{ key: CreatedKey_KeyView; models: string[] } | null>(null);
-  const reveal = useKeyReveal(p.org_id, p.project_id, created, onClose, {
-    title: t("kaeso.keyProvisions.claimedTitle", "Key claimed"),
-    description: t("kaeso.createKey.createdHint", "Copy the key now: it's shown once, and Kaeso keeps only a hash of it."),
-  });
-  const claim = useApiMutation({
-    mutationFn: async () =>
-      data(
-        await api.POST("/platform/v1/orgs/{org}/projects/{project}/key-provisions/{provision}/claim", {
-          params: { path: { org: p.org_id, project: p.project_id, provision: p.id } },
-        }),
-      ),
-    invalidates: [
-      ["me", "key-provisions"],
-      ["me", "keys"],
-      ["orgs", p.org_id, "projects", p.project_id, "keys"],
-      projectKeyProvisionsKey(p.org_id, p.project_id),
-    ],
-    onSuccess: (key) => setCreated({ key, models: p.models ?? [] }),
-  });
-  return (
-    <>
-      <Dialog
-        open={open}
-        onOpenChange={(o) => !o && !claim.isPending && (created ? reveal.done() : onClose())}
-        size={reveal.result?.size ?? "md"}
-        title={reveal.result?.title ?? t("kaeso.keyProvisions.claimTitle", "Claim {name}", { name: p.name })}
-        description={
-          reveal.result?.description ??
-          t("kaeso.keyProvisions.claimHint", "{issuer} set this key up for you; claiming creates it and shows its secret once.", {
-            issuer: p.provisioned_by.name,
-          })
-        }
-        footer={
-          reveal.result?.footer ?? (
-            <>
-              <Button disabled={claim.isPending} onClick={onClose}>
-                {t("common.cancel", "Cancel")}
-              </Button>
-              <Button variant="primary" loading={claim.isPending} onClick={() => claim.mutate()}>
-                {t("kaeso.keyProvisions.claim", "Claim key")}
-              </Button>
-            </>
-          )
-        }
-      >
-        {reveal.result?.content}
-      </Dialog>
-      {reveal.confirm}
-    </>
   );
 }
 

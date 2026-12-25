@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, Code, CopyButton, Dialog, DialogScope, SecretReveal, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Code, Dialog, DialogScope, SecretReveal, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { ScimStatus } from "~/api/generated/types";
 import { instanceOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
+import { CopyRow } from "~/kaeso/setting-controls";
 import { useShownOnce } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -39,17 +40,16 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
   const s = status.data;
   const reason = !connected ? t("org.sso.connectFirst", "Connect an identity provider first") : undefined;
   return (
-    <Section
-      spacing="settings"
-      title={t("org.scim.title", "Provisioning")}
-      description={t("org.scim.hint", "Your identity provider adds and removes members through SCIM.")}
-    >
+    <Section spacing="settings" title={t("org.scim.title", "Provisioning")}>
       <SettingsGroup>
-        <SettingsRow
-          title={t("org.scim.baseUrl", "SCIM base URL")}
-          description={t("org.scim.baseUrlHint", "Enter it at the provider with the token below.")}
-          control={s ? <CopyButton display="inline" value={s.base_url} label={t("org.scim.copyBaseUrl", "Copy SCIM base URL")} /> : undefined}
-        />
+        {s && (
+          <CopyRow
+            title={t("org.scim.baseUrl", "SCIM base URL")}
+            hint={t("org.scim.baseUrlHint", "Your identity provider adds and removes members here.")}
+            value={s.base_url}
+            label={t("org.scim.copyBaseUrl", "Copy SCIM base URL")}
+          />
+        )}
         <SettingsRow
           title={t("org.scim.token", "Token")}
           description={

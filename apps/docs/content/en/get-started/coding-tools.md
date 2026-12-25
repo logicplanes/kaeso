@@ -88,4 +88,4 @@ See [Count each person's chats as theirs](../coding-agents/open-webui.md#count-e
 
 ## Next steps
 
-[Coding agents](../coding-agents/index.md) has every tool and what Kaeso records for each.
+- [Coding agents](../coding-agents/index.md): Every tool, and what Kaeso records for each.

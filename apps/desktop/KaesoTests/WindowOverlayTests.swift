@@ -26,9 +26,9 @@ final class WindowOverlayTests: XCTestCase {
         <div class="viewport"><div class="dialog-limits" id="dialog"><h2>Create key</h2><div style="height: 3000px"></div></div></div>
         """
 
-    private func open(size: NSSize) {
+    private func open(size: NSSize, rail: Bool = false) {
         harness = WindowHarness(style: .solid, size: size)
-        harness.html = { FakeConsole.html(title: $0.name, content: Self.overlays) }
+        harness.html = { FakeConsole.html(title: $0.name, rail: rail, content: Self.overlays) }
         harness.show()
     }
 
@@ -59,6 +59,48 @@ final class WindowOverlayTests: XCTestCase {
     func testAWideWindowKeepsSheetsBesideTheWindowButtons() {
         open(size: NSSize(width: 1320, height: 860))
         XCTAssertEqual(top("sheet"), 8)
+    }
+
+    func testBesideARailTheLoadingBarRunsBetweenThePagesRoundCorners() throws {
+        open(size: NSSize(width: 1240, height: 700), rail: true)
+        let bar = try XCTUnwrap(harness.window.contentView!.subviews.lazy.compactMap { $0 as? LoadProgressBar }.first)
+        let width = harness.window.contentView!.bounds.width
+        XCTAssertEqual(bar.frame.minX, Card.rail + 248, "square beside the panel")
+        XCTAssertEqual(bar.frame.maxX, width - Card.inset - Card.radius)
+        harness.controller.toggleSidebar(nil)
+        harness.settle { bar.frame.minX == Card.rail + Card.radius }
+        XCTAssertEqual(bar.frame.minX, Card.rail + Card.radius)
+        XCTAssertEqual(bar.frame.maxX, width - Card.inset - Card.radius)
+    }
+
+    func testTheShapeOfAPageOnItsWayStandsUnderTheLineToo() {
+        harness = WindowHarness(style: .solid, size: NSSize(width: 700, height: 700))
+        let boot = "<div id='boot'><style>#boot { position: fixed; inset: 0; } #boot::after { content: ''; position: absolute; top: 16px; left: 8px; width: 36px; height: 36px; }</style><div class='boot-bar'><i></i></div></div>"
+        harness.html = { FakeConsole.html(title: $0.name, rail: true, content: boot) }
+        harness.show()
+        harness.evaluate("document.documentElement.setAttribute('data-boot', ''); document.body.append(document.getElementById('boot')); document.querySelector('[data-app-frame]').remove()")
+        harness.settle { harness.string("String(document.documentElement.hasAttribute('data-shell-beside') && !document.querySelector('[data-app-frame]'))") == "true" }
+        XCTAssertEqual(harness.string("getComputedStyle(document.getElementById('boot'), '::after').top"), "60px")
+        XCTAssertEqual(harness.string("getComputedStyle(document.querySelector('.boot-bar')).height"), "52px")
+        XCTAssertEqual(harness.string("String(innerHeight - document.getElementById('boot').getBoundingClientRect().bottom)"), "8")
+    }
+
+    // The widest sheet is 800px, and zoomed out more of it fits beside the window's buttons, which keep their size.
+    func testBesideARailNoSheetReachesTheWindowsButtonsAtAnyWidth() {
+        open(size: NSSize(width: 600, height: 700), rail: true)
+        let left = { CGFloat(Double(self.harness.string("String(document.getElementById('sheet').getBoundingClientRect().left)")) ?? .nan) }
+        harness.evaluate("document.getElementById('sheet').style.width = '800px'")
+        let page = harness.controller.currentPage!
+        let forward = { self.harness.fromTop(self.harness.titlebarButton(#selector(MainWindowController.goForward(_:)))).maxX }
+        for (level, width, under) in [(1, 600, true), (1, 1000, true), (1, 1024, false), (1, 1440, false), (0.75, 780, true), (0.75, 870, false)] as [(CGFloat, CGFloat, Bool)] {
+            while page.webView.pageZoom != level { page.zoom(by: level < page.webView.pageZoom ? -1 : 1) }
+            harness.resize(to: NSSize(width: width, height: 700))
+            let band = (harness.titlebar.height / level).rounded()
+            harness.settle { self.harness.string("String(innerWidth)") == "\(Int(width / level))" && self.top("sheet") == (under ? band : 8) }
+            XCTAssertEqual(top("sheet"), under ? band : 8, "\(width) at \(level)")
+            if !under { XCTAssertGreaterThanOrEqual(left() * level, forward(), "\(width) at \(level)") }
+        }
+        page.zoom(by: nil)
     }
 
     func testATallDialogInAShortWindowStaysBelowTheWindowButtons() {

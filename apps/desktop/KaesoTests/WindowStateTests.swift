@@ -21,11 +21,11 @@ final class WindowStateTests: XCTestCase {
         let contoso = harness.show(1)
         XCTAssertEqual(contoso.webView.pageZoom, 1)
 
-        harness.press("1", [.control, .command])
+        harness.press("1")
         XCTAssertTrue(harness.controller.currentPage === northwind)
         XCTAssertEqual(northwind.webView.pageZoom, 1.1)
         XCTAssertEqual(harness.string("location.pathname"), "/requests")
-        harness.press("2", [.control, .command])
+        harness.press("2")
         XCTAssertTrue(harness.controller.currentPage === contoso)
         XCTAssertEqual(contoso.webView.pageZoom, 1)
     }
@@ -189,6 +189,25 @@ final class WindowStateTests: XCTestCase {
         inFront = true
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: harness.window)
         XCTAssertEqual([sidebar, back, forward].map(\.contentTintColor), [.labelColor, .labelColor, .tertiaryLabelColor])
+    }
+
+    // On one line with the page's title, which alone is as strong as text.
+    func testBesideARailTheButtonsAreQuieterThanTheTitle() {
+        harness = WindowHarness()
+        harness.html = { FakeConsole.html(title: $0.name, rail: true) }
+        let page = harness.show()
+        harness.settle { page.shellFrame.rail && !harness.controller.placementQueued }
+        let button = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:)))
+        button.isInFront = { _ in true }
+        NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: harness.window)
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            let look = NSAppearance(named: name)!
+            let share = resolved(button.contentTintColor!, in: look).alphaComponent / resolved(.labelColor, in: look).alphaComponent
+            XCTAssertEqual(share, 0.72, accuracy: 0.01, name.rawValue)
+        }
+        button.increasesContrast = { true }
+        button.viewDidChangeEffectiveAppearance()
+        XCTAssertEqual(button.contentTintColor, .labelColor, "at full strength where the system asks for more contrast")
     }
 
     private func resolved(_ color: NSColor, in appearance: NSAppearance) -> NSColor {

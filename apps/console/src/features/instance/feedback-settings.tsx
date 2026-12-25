@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Code, Link, Section, SettingsGroup, SettingsRow, Status, Switch } from "@logicplanes/kaeso-ui";
+import { Link, Section, SettingsGroup, SettingsRow, Status, Text } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { InstanceFeedbackView } from "~/api/generated/types";
@@ -7,9 +7,10 @@ import { instanceFeedbackQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { docsPage } from "~/format/docs";
 import { LoadFailed } from "~/features/org/load-failed";
-import { SettingsLoading } from "~/shell/settings-page";
+import { RowsLoading } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const FEEDBACK_DOCS = "/self-hosting/feedback";
 
@@ -47,7 +48,21 @@ export function FeedbackSettings() {
       {query.isError && !f ? (
         <LoadFailed query={query} title={t("instance.feedback.failed", "The feedback settings couldn't load")} />
       ) : !f ? (
-        <SettingsLoading rows={2} />
+        <RowsLoading
+          rows={[
+            {
+              title: t("instance.feedback.allow", "Let people send feedback"),
+              hint: t("instance.feedback.onHint", "In the account menu; this install signs and sends it."),
+              control: "switch",
+            },
+            {
+              title: t("instance.feedback.key", "Signing key"),
+              hint: t("instance.feedback.keyHint", "Made at the first feedback; it signs what people send."),
+              control: "value",
+            },
+            { title: t("instance.feedback.lastSent", "Last sent"), control: "value" },
+          ]}
+        />
       ) : (
         <FeedbackRows f={f} />
       )}
@@ -58,6 +73,7 @@ export function FeedbackSettings() {
 function FeedbackRows({ f }: { f: InstanceFeedbackView }) {
   const save = useApiMutation({
     mutationFn: async (enabled: boolean) => data(await api.PATCH("/platform/v1/instance/feedback", { body: { enabled } })),
+    answers: instanceFeedbackQuery,
     invalidates: [["instance", "feedback"], ["session"]],
     onSuccess: (v) =>
       toast.success(
@@ -66,7 +82,6 @@ function FeedbackRows({ f }: { f: InstanceFeedbackView }) {
           : t("instance.feedback.turnedOff", "Send feedback is hidden for everyone"),
       ),
   });
-  const on = save.isPending && save.variables !== undefined ? save.variables : f.enabled;
   const stopped = f.stopped_by !== null;
   return (
     <SettingsGroup>
@@ -74,26 +89,30 @@ function FeedbackRows({ f }: { f: InstanceFeedbackView }) {
         title={t("instance.feedback.allow", "Let people send feedback")}
         description={switchText(f)}
         control={
-          <Switch
+          <SavedSwitch
             aria-label={t("instance.feedback.allow", "Let people send feedback")}
-            checked={on && !stopped}
-            disabled={stopped || save.isPending}
-            onCheckedChange={(next) => save.mutate(next)}
+            checked={f.enabled && !stopped}
+            disabled={stopped}
+            save={(next) => save.mutateAsync(next)}
           />
         }
       />
       <SettingsRow
         title={t("instance.feedback.key", "Signing key")}
         description={t("instance.feedback.keyHint", "Made at the first feedback; it signs what people send.")}
-        control={f.key ? <Code>{f.key.fingerprint}</Code> : <Status tone="neutral">{t("instance.feedback.noKey", "Not made yet")}</Status>}
+        control={
+          f.key ? (
+            <Text mono variant="caption" weight="regular" tone="secondary">
+              {f.key.fingerprint}
+            </Text>
+          ) : (
+            <Status tone="neutral">{t("instance.feedback.noKey", "Not made yet")}</Status>
+          )
+        }
       />
       <SettingsRow
         title={t("instance.feedback.lastSent", "Last sent")}
-        control={
-          <Status tone={f.last_sent_at ? "success" : "neutral"}>
-            {f.last_sent_at ? formatDate(f.last_sent_at, { time: true }) : t("instance.feedback.never", "Not yet")}
-          </Status>
-        }
+        control={<Status tone="neutral">{f.last_sent_at ? formatDate(f.last_sent_at, { time: true }) : t("instance.feedback.never", "Not yet")}</Status>}
       />
     </SettingsGroup>
   );

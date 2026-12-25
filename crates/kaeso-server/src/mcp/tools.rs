@@ -9,6 +9,12 @@ use crate::platform::PREFIX;
 use crate::services::agents::MODELS;
 
 pub const AGENT_MODEL: &str = "agent_model";
+// In every tool, and so in every model call; what it is for stands once, in the server's instructions.
+pub const AGENT_MODEL_IS: &str = "The model family you are; `unknown` if none of these fits.";
+
+// The console names many things at once with a list's `ids`. An agent gets one by its id with that thing's own tool, so the
+// lists' tools leave it out. A route that only takes ids keeps it.
+const NARROWS_TO_IDS: &str = "ids";
 
 #[derive(Clone, Debug)]
 pub struct Tool {
@@ -275,6 +281,9 @@ fn input_schema(doc: &Value, path: &str, op: &Value) -> (Value, Vec<String>, Vec
         if place != "path" && place != "query" {
             continue;
         }
+        if name == NARROWS_TO_IDS && p["required"].as_bool() != Some(true) {
+            continue;
+        }
         let mut schema = p["schema"].clone();
         rewrite_refs(&mut schema, &mut refs);
         if let (Some(obj), Some(d)) = (schema.as_object_mut(), p["description"].as_str()) {
@@ -307,7 +316,7 @@ fn input_schema(doc: &Value, path: &str, op: &Value) -> (Value, Vec<String>, Vec
         json!({
             "type": "string",
             "enum": MODELS,
-            "description": "The model family you are; `unknown` if none of these fits. Kaeso shows it next to what you do.",
+            "description": AGENT_MODEL_IS,
         }),
     );
     required.push(AGENT_MODEL.to_owned());
@@ -894,6 +903,37 @@ mod tests {
         }
         let longest = tools.all().iter().map(|t| t.name.len()).max().unwrap();
         assert!(longest <= MAX_NAME, "{longest}");
+    }
+
+    #[test]
+    fn a_lists_ids_are_the_consoles_and_an_agent_gets_one_by_its_own_tool() {
+        for (list, one) in [
+            ("get_org_members", "get_org_member"),
+            ("get_project_members", "get_project_member"),
+            ("get_project_keys", "get_project_key"),
+            (
+                "get_project_service_accounts",
+                "get_project_service_account",
+            ),
+        ] {
+            assert!(
+                tool(list).input_schema["properties"]["ids"].is_null(),
+                "{list}"
+            );
+            assert!(
+                !tool(list).query_params.iter().any(|p| p == "ids"),
+                "{list}"
+            );
+            assert!(!tool(one).path_params.is_empty(), "{one}");
+        }
+        let by_id = &tool("get_org_service_accounts").input_schema;
+        assert!(by_id["properties"]["ids"].is_object());
+        assert!(
+            by_id["required"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("ids"))
+        );
     }
 
     #[test]

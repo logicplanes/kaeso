@@ -23,7 +23,7 @@ interface DialogProps {
   project: string;
   canContent: boolean;
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
 }
 
 interface ExportDialogProps extends DialogProps {
@@ -86,18 +86,18 @@ interface StepsProps extends DialogProps {
   request: (format: ExportFormat) => ReturnType<typeof exportRequest>;
 }
 
-function ExportSteps({ org, project, canContent, open, onOpenChange, title, summary, applied, jsonlHint, contentHint, progress, done, request }: StepsProps) {
+function ExportSteps({ org, project, canContent, open, onClose, title, summary, applied, jsonlHint, contentHint, progress, done, request }: StepsProps) {
   const [format, setFormat] = useState<ExportFormat>("csv");
   const needs = useNeedsRight(org, project);
   return (
     <StepDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => !next && onClose()}
       title={title}
       submitLabel={common.export()}
       onSubmit={() => {
         startExport({ title: progress, done, ...request(format) });
-        onOpenChange(false);
+        onClose();
       }}
       steps={[
         {

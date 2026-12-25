@@ -1,9 +1,10 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { apiKey, catalogueModel, projectData, projectPath, retiringModel, retiringReplacement, retiringUsage, serviceAccount } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import type { RetiringModelView } from "~/api/generated/types";
 
@@ -50,7 +51,36 @@ describe("retiring models", () => {
     expect(screen.getAllByText("12 requests in 30 days")).toHaveLength(3);
   });
 
-  it("are counted in the tabs and warned about from the page's first frame, however late their list arrives", async () => {
+  it("on a phone, warn in one line, and list the requests that still need a move over the day they stop", async () => {
+    asPhone();
+    setUp(
+      [
+        retiringModel(),
+        retiringModel({ id: "model_gone", model_id: "gpt-4", state: "retired", days_left: -3 }),
+        retiringModel({ id: "model_old", model_id: "gpt-3.5-turbo", days_left: null, lifecycle: { ...retiringModel().lifecycle, shutdown_on: null } }),
+      ],
+      { soon: 2 },
+    );
+    const { user } = await renderApp(projectPath("models"));
+    expect(await screen.findByText("2 models shut down soon")).toBeInTheDocument();
+    expect(screen.queryByText(/Their providers retire them/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    expect(await screen.findByText("in 20 days")).toHaveClass("text-warning-text");
+    expect(screen.getByText("retired 3 days ago")).toHaveClass("text-danger-text");
+    expect(within(screen.getByRole("gridcell", { name: /gpt-3\.5-turbo/ })).getByText("Deprecated")).toBeInTheDocument();
+    expect(within(screen.getByRole("gridcell", { name: /gpt-4o/ })).getByText("12")).toBeInTheDocument();
+  });
+
+  it("on a phone, hold the banner's place at the page's margin while the answer takes long", async () => {
+    asPhone();
+    setUp([]);
+    on("GET", RETIRING, () => new Promise(() => {}));
+    await renderApp(projectPath("models"));
+    const checking = await screen.findByText("Checking which models shut down soon", {}, { timeout: 10_000 });
+    expect(checking.closest(".mx-16")).not.toBeNull();
+  });
+
+  it("are counted in the tabs and warned about from the page's first frame, when their list arrives shortly after", async () => {
     setUp([]);
     let answer: (value: unknown) => void = () => undefined;
     const late = new Promise((resolve) => (answer = resolve));
@@ -65,6 +95,57 @@ describe("retiring models", () => {
     expect(screen.getByRole("tab", { name: /Aliases/ })).toHaveTextContent(/0$/);
     expect(screen.getByRole("tab", { name: /Retiring/ })).toHaveTextContent(/1$/);
     expect(screen.getByText("1 model shuts down soon")).toBeInTheDocument();
+  });
+
+  it("are there from the first frame when they come just after a slow catalogue", async () => {
+    setUp([]);
+    const answers: Record<string, () => void> = {};
+    const held = (name: string, value: unknown) => () => new Promise((resolve) => (answers[name] = () => resolve(value)));
+    on("GET", "orgs/:org/projects/:project/aliases", held("aliases", { data: [], has_more: false, next_cursor: null }));
+    on("GET", RETIRING, held("retiring", { data: [retiringModel()], soon: 1 }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const drawn = renderApp(projectPath("models"));
+    await vi.waitFor(() => expect(Object.keys(answers)).toHaveLength(2));
+    await vi.advanceTimersByTimeAsync(500);
+    answers.aliases?.();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(screen.queryByRole("tab", { name: /Catalogue/ })).not.toBeInTheDocument();
+    answers.retiring?.();
+    await drawn;
+    await screen.findByRole("tab", { name: /Catalogue/ });
+    expect(screen.getByText("1 model shuts down soon")).toBeInTheDocument();
+  });
+
+  it("have their tab, chosen, while a link to it still waits for the list", async () => {
+    setUp([]);
+    on("GET", RETIRING, () => new Promise(() => {}));
+    await renderApp(projectPath("models?tab=retiring"));
+    expect(await screen.findByRole("tab", { name: "Retiring" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("don't hold the catalogue back where counting their callers takes long", async () => {
+    setUp([]);
+    let answer: (value: unknown) => void = () => undefined;
+    on("GET", RETIRING, () => new Promise((resolve) => (answer = resolve)));
+    await renderApp(projectPath("models"));
+    expect(await screen.findByRole("tab", { name: /Catalogue/ })).toHaveTextContent(/3$/);
+    const checking = screen.getByText("Checking which models shut down soon");
+    expect(checking).toBeInTheDocument();
+    answer({ data: [retiringModel()], soon: 2 });
+    expect(await screen.findByRole("button", { name: "Show retiring models" })).toBeInTheDocument();
+    expect(checking).not.toBeInTheDocument();
+  });
+
+  it("keep the place of their warning when none shuts down soon after all, so the list doesn't move", async () => {
+    setUp([]);
+    let answer: (value: unknown) => void = () => undefined;
+    on("GET", RETIRING, () => new Promise((resolve) => (answer = resolve)));
+    await renderApp(projectPath("models"));
+    await screen.findByText("Checking which models shut down soon");
+    answer({ data: [], soon: 0 });
+    expect(await screen.findByText("No model shuts down soon")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show retiring models" })).not.toBeInTheDocument();
   });
 
   it("show who still calls a model and move its aliases to the replacement", async () => {

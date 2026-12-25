@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { LogBody } from "~/features/project/logs/log-inspector";
 import type { LogRange } from "~/api/queries/logs";
 import { sessionQuery, useRequestLogs } from "~/auth/session";
 import { LogsOff } from "~/features/project/logs/logs-off";
@@ -103,6 +104,7 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/logs")({
     // its header from the row, and `log` isn't a loader dependency, so a click doesn't wait for this; nor does a
     // filter changed beside an open request.
     const log = validateLogsSearch(location.search).log;
+    if (log && deps.kind !== "tools") LogBody.preload();
     if (log && deps.kind !== "tools" && cause !== "stay")
       await Promise.allSettled([prefetch.then((m) => m.prefetchLogEntry(context.queryClient, params.org, params.project, log))]);
   },

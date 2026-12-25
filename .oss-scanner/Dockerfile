@@ -39,7 +39,7 @@ ENV CARGO_PROFILE_DEV_DEBUG=line-tables-only \
 COPY .node-version package.json /tmp/node/
 RUN rustup component add rustfmt clippy llvm-tools \
     && rustup toolchain install nightly --profile minimal \
-    && cargo install --locked cargo-nextest --version 0.9.151 \
+    && cargo install --locked cargo-nextest --version 0.9.154 \
     && cargo install --locked cargo-fuzz --version 0.13.2 \
     && rm -rf "$CARGO_HOME/registry" \
     && cd /tmp/node \

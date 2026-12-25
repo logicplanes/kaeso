@@ -5,6 +5,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useMembership, useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { SettingsPage } from "~/shell/settings-page";
+import { Contained } from "~/shell/late";
 
 const ScheduledForDeletion = lazy(() => import("~/auth/org-access").then((m) => ({ default: m.ScheduledForDeletion })));
 
@@ -13,7 +14,6 @@ export function OrgPage({
   title,
   hidden,
   right,
-  description,
   actions,
   children,
 }: {
@@ -21,7 +21,6 @@ export function OrgPage({
   title: string;
   hidden: string;
   right: string;
-  description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -39,9 +38,13 @@ export function OrgPage({
     );
   }
   return (
-    <SettingsPage title={title} context={context} {...(description ? { description } : {})} {...(actions ? { actions } : {})}>
+    <SettingsPage title={title} context={context} {...(actions ? { actions } : {})}>
       <Suspense fallback={null}>
-        {membership?.org_state === "scheduled_for_deletion" && <ScheduledForDeletion org={org} layout="inline" />}
+        {membership?.org_state === "scheduled_for_deletion" && (
+          <Contained>
+            <ScheduledForDeletion org={org} layout="inline" />
+          </Contained>
+        )}
         {children}
       </Suspense>
     </SettingsPage>

@@ -112,11 +112,7 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
   });
 
   return (
-    <SettingsPage
-      title={t("account.apiKeys", "API keys")}
-      context={t("account.title", "Account")}
-      description={t("account.apiKeysHint", "Your own keys in every project; each opens in its project.")}
-    >
+    <SettingsPage title={t("account.apiKeys", "API keys")} context={t("account.title", "Account")}>
       <WaitingKeys />
       <FilterRow tabs={<ScopeTabs label={t("account.yourKeys", "Your keys")} value={scope} onChange={setScope} />}>
         <Select
@@ -127,7 +123,7 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
           onValueChange={(v) => void navigate({ to: "/settings/account/keys", search: isKeySort(v) ? { sort: v } : {}, replace: true })}
           options={keySortOptions()}
         />
-        <div className="min-w-0 flex-1 sm:w-240 sm:flex-none">
+        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
           <Input
             type="search"
             size="sm"

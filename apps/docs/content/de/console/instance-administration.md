@@ -6,7 +6,7 @@ order: 25
 
 Instanz-Admins betreiben die Installation. Der erste Benutzer, angelegt über den Einrichtungslink, ist einer und kann weitere zu Instanz-Admins machen. Instanz-Admin zu sein gibt keine Rechte in Organisationen: Sie sehen deren Metadaten, nie ihre Schlüssel, Protokolle oder Inhalte.
 
-Die Seiten finden Sie unter **Instanz** im Menü am Fuß der Seitenleiste.
+Die Seiten finden Sie unter **Instanz** im Menü Ihres Bildes, unten in der Seitenleiste. Auf einem Smartphone stehen sie im Menü unter **Einstellungen**.
 
 ## Benutzer verwalten
 
@@ -45,7 +45,7 @@ Unter **Allgemein**:
 | Erlaubte Domains | Die Domains für die beiden Einstellungen darüber. `*.example.com` umfasst Subdomains |
 | Single Sign-on für Instanz-Admins | **Keine** oder eine Organisation mit Single Sign-on, deren Anbieter ihre verwalteten Instanz-Admins zur Verwaltung der Instanz anmelden darf ([Instanz-Admins](../self-hosting/single-sign-on-accounts.md#instanz-admins)) |
 | Zeitzone | Die Zeitzone der Installation. Die Konsole zeigt jede Zeit darin, für alle, Anfrageprotokoll und Audit-Log filtern nach ihren Tagen, und das Update-Fenster richtet sich nach ihr. **Diese Zone verwenden** wechselt zu der Ihres Browsers |
-| Wechselkurse | Ob die Installation die Referenzkurse der EZB an jedem Arbeitstag holt, der Tag der neuesten und warum der letzte Abruf fehlschlug. Aus behält die vorhandenen Kurse ([Währungen](../concepts/currencies.md)) |
+| Wechselkurse holen | Ob die Installation die Referenzkurse der EZB an jedem Arbeitstag holt, der Tag der neuesten und warum der letzte Abruf fehlschlug. Aus behält die vorhandenen Kurse ([Währungen](../concepts/currencies.md)) |
 | Geteilte Links | **Geteilte Links erlauben** lässt Organisationen [Nutzung ablesen und teilen](share-usage.md); aus, funktioniert kein Link mehr. **Erstellt mit Kaeso** zeigt ein kleines Zeichen am Fuß geteilter Seiten |
 | Löschen von Organisationen | Ob sich Organisationen überhaupt löschen lassen, und die Schonfrist, 1 bis 90 Tage |
 
@@ -70,10 +70,14 @@ Nur die Konsolensitzung eines Instanz-Admins ändert die Richtlinie; kein Agent 
 
 **System** zeigt Version und Zustand des Gateways und ob PostgreSQL, ClickHouse und Valkey laufen. ClickHouse erscheint als aus, wenn die Installation keine Anfrageprotokolle speichert. Es zeigt außerdem den Puffer der Anfrageprotokolle, den Speicher und wie das Gateway E-Mails sendet. Die Seite aktualisiert sich alle 10 Sekunden.
 
-Ist eine Einstellung wahrscheinlich ein Versehen, beginnt die Seite mit **Zu prüfende Einstellungen**. Das Gateway protokolliert dasselbe als Warnung, `a setting to check`: beim Start, bei einem Proxy mit der ersten Anfrage, die über ihn kommt, und bei den Verbindungen einige Minuten später noch einmal, wenn es alle Gateways gezählt hat.
+Stimmt am Server oder an den Speichern des Gateways etwas nicht oder ist eine Einstellung wahrscheinlich ein Versehen, beginnt die Seite mit **Was zu prüfen ist** und sagt, was zu tun ist. Bei mehreren Gateways steht dort, was das antwortende gefunden hat. Das Gateway protokolliert dasselbe als Warnung, `a setting to check`: beim Start, bei der Uhr, sobald es sie falsch findet, bei einem Proxy mit der ersten Anfrage, die über ihn kommt, und bei den Verbindungen einige Minuten später noch einmal, wenn es alle Gateways gezählt hat.
 
 | Einstellung | Wann Kaeso sie nennt |
 | --- | --- |
+| Uhr des Servers | Die Uhr des Servers weicht mehr als eine Minute von den Servern ab, bei denen Kaeso Modelldaten und Releases abfragt. Codes aus Authenticator-Apps und Single Sign-on können dann fehlschlagen, und Zeiten in Protokollen und Nutzung sind falsch. Schalten Sie die Zeitsynchronisierung (NTP) des Servers ein |
+| PostgreSQL | Die Festplatte von PostgreSQL war in den letzten 10 Minuten voll, neue Einträge lassen sich dann nicht speichern. Schaffen Sie Platz oder vergrößern Sie die Festplatte |
+| ClickHouse | Die Festplatte von ClickHouse ist voll, Anfrageprotokolle warten deshalb im Speicher des Gateways. Schaffen Sie Platz oder vergrößern Sie die Festplatte |
+| `KAESO_CLICKHOUSE_URL` | ClickHouse lehnt den Benutzer oder das Passwort ab, deshalb werden keine Anfrageprotokolle geschrieben |
 | `KAESO_TRUSTED_PROXIES` | Eine Adresse in einem privaten Netzwerk leitet Anfragen für andere weiter und steht nicht in der Liste, sodass [erlaubte Netzwerke](api-keys.md#erlaubte-netzwerke) und Limits pro Adresse sie statt des Aufrufers sehen. Ist sie Ihr Proxy, ergänzen Sie seine genaue Adresse ([eigener Reverse Proxy](../self-hosting/domains-and-tls.md#eigenen-reverse-proxy-verwenden)); wenn nicht, lassen Sie die Liste, wie sie ist. Oder die Liste umfasst jede Adresse, sodass ein Aufrufer die Adresse wählen kann, die Kaeso sieht |
 | `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS`, `KAESO_MCP_SERVERS_ALLOWED_NETWORKS`, `KAESO_WEBHOOKS_ALLOWED_NETWORKS`, `KAESO_GUARDRAILS_ALLOWED_NETWORKS` | Die Liste umfasst jede Adresse, `0.0.0.0/0` oder `::/0` |
 | `KAESO_VALKEY_URL` | Valkey hat ein `maxmemory` und darf Schlüssel verdrängen, auch die Zähler der Limits; es braucht `maxmemory-policy noeviction` |
@@ -101,7 +105,7 @@ Der Verlauf listet jedes Update mit der Person, die es gestartet hat, oder **Aut
 
 **Feedback aus der Konsole** zeigt, ob Personen im Kontomenü Feedback senden können, den Fingerabdruck des Schlüssels, mit dem die Installation es signiert, und wann zuletzt Feedback hinausging. **Feedback erlauben** blendet **Feedback senden** für alle aus ([Feedback aus der Konsole](../self-hosting/feedback.md)).
 
-Nach einem Update sieht jeder, der die Konsole öffnet, einmal **Neu in Kaeso**. Der Dialog zeigt die neue Version auf ihrem eigenen Artwork, das sich nie ändert, mit ihren Verbesserungen, und **Nächstes** führt durch jedes verpasste Release, durch Vorabversionen nur, wenn die Installation sie bezieht. **Weiter zur Konsole**, Escape oder ein Klick daneben schließt den Dialog. **Neuigkeiten ansehen** unter **Updates** oder **Neu in Kaeso** unter **Info** am Ende der Einstellungen zeigt die Notizen der laufenden Version erneut.
+Nach einem Update sieht jeder, der die Konsole öffnet, einmal **Neu in Kaeso**. Der Dialog zeigt die neue Version auf ihrem eigenen Artwork, das sich nie ändert, mit ihren Verbesserungen, und **Nächstes** führt durch jedes verpasste Release, durch Vorabversionen nur, wenn die Installation sie bezieht. **Weiter zur Konsole**, Escape oder ein Klick daneben schließt den Dialog. **Neuigkeiten** unter **Updates** oder **Neu in Kaeso** unter **Info** am Ende der Einstellungen zeigt die Notizen der laufenden Version erneut.
 
 ## Audit-Log lesen
 

@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ORG, PROJECT, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, catalogueModel, modelsApi, projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { queryClient } from "~/query";
 
@@ -82,7 +83,7 @@ describe("ModelsPage", () => {
       "Claude Sonnet 4.5claude-sonnet-4-5Overridden 1fast+2200K$3 / $15Sep 2025",
       "OpenAI2",
       "GPT-5gpt-5——Aug 2025",
-      "text-embedding-3Custom—$0.13",
+      "text-embedding-3Custom—$0.13—",
     ]);
     expect(screen.getByRole("tab", { name: /Catalogue/ })).toHaveTextContent("4");
     expect(await screen.findByRole("tab", { name: /Aliases/ })).toHaveTextContent("1");
@@ -108,7 +109,7 @@ describe("ModelsPage", () => {
     await renderApp(projectPath("models"));
 
     await screen.findByText("claude-opus-4-1");
-    expect(cells()).toEqual(["Anthropic2", "claude-opus-4-1200K$3 / $15", "claude-sonnet-4-5200K— / $5"]);
+    expect(cells()).toEqual(["Anthropic2", "claude-opus-4-1200K$3 / $15—", "claude-sonnet-4-5200K— / $5—"]);
   });
 
   it("explains each price with its cache prices", async () => {
@@ -171,31 +172,58 @@ describe("ModelsPage", () => {
     await waitFor(() => expect(rowsOf("Anthropic")).toEqual(["claude-opus-4-1", "claude-sonnet-4-5", "claude-3-haiku", "claude-haiku-4-5"]));
   });
 
-  it("on a phone, gathers the filters under one Filters button that counts them", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-      addListener() {},
-      removeListener() {},
-    }));
+  it("on a phone, says when a model came out where the list is ordered by it", async () => {
+    asPhone();
+    setUp();
+    await renderApp(projectPath("models?sort=release"));
+    expect(await screen.findByText("Aug 2025")).toBeInTheDocument();
+  });
+
+  it("on a phone, gathers the filters under one Filters button that counts them, and shows those set as chips a tap takes away", async () => {
+    asPhone();
     setUp();
     const { user, router } = await renderApp(projectPath("models"));
 
-    await screen.findByText("claude-haiku-4-5");
+    await screen.findByRole("gridcell", { name: /claude-haiku-4-5/ });
     expect(screen.queryByRole("button", { description: "Provider" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Filters" }));
-    const panel = await screen.findByRole("dialog", { name: "Filter models" });
+    const panel = await screen.findByRole("dialog", { name: "Filters" });
     await user.click(within(panel).getByRole("button", { name: "Only overridden" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ overridden: true }));
-    expect(screen.getByRole("button", { name: "Filters · 1" })).toBeInTheDocument();
     await user.click(within(panel).getByRole("combobox", { name: "Status" }));
     await user.click(await screen.findByRole("option", { name: "Deprecated" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ overridden: true, status: "deprecated" }));
-    expect(screen.getByRole("button", { name: "Filters · 2" })).toBeInTheDocument();
     expect(within(panel).getByRole("button", { description: "Provider" })).toHaveTextContent("All providers");
-    vi.unstubAllGlobals();
+    // The order hides nothing, so it isn't counted.
+    await user.click(within(panel).getByRole("combobox", { name: "Sort" }));
+    await user.click(await screen.findByRole("option", { name: "Input price" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ sort: "price" }));
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("button", { name: "Filters · 2" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove the Status filter" }));
+    await user.click(screen.getByRole("button", { name: "Remove the Only overridden filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ sort: "price" }));
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+  });
+
+  it("on a phone, takes away a provider and a capability from the address too", async () => {
+    asPhone();
+    setUp();
+    const { user, router } = await renderApp(projectPath("models?provider=anthropic&cap=tools"));
+    await user.click(await screen.findByRole("button", { name: "Remove the Provider filter" }));
+    await user.click(screen.getByRole("button", { name: "Remove the Capability filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+  });
+
+  it("on a phone, checks the models' availability from the bar, where the one thing to do has its own button", async () => {
+    asPhone();
+    setUp();
+    on("POST", "orgs/:org/projects/:project/models/check", { checked: 0, unavailable: 0, failed: [] });
+    const { user } = await renderApp(projectPath("models"));
+    await screen.findByRole("gridcell", { name: /claude-haiku-4-5/ });
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check availability" }));
+    await waitFor(() => expect(requests("POST", "orgs/:org/projects/:project/models/check")).toHaveLength(1));
   });
 
   it("filters by provider, capability and overrides in the URL", async () => {
@@ -350,15 +378,8 @@ describe("ModelsPage", () => {
     ]);
   });
 
-  it("on a phone, still says which models are deprecated or unavailable, with every model's price, context and release", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-      addListener() {},
-      removeListener() {},
-    }));
+  it("on a phone, says a model's name over its id at the left and at the right what needs attention, else its price, or its release where that is the order", async () => {
+    asPhone();
     signedIn();
     projectData();
     modelsApi({
@@ -373,10 +394,25 @@ describe("ModelsPage", () => {
     await screen.findByText("claude-3-haiku");
     expect(screen.getByRole("gridcell", { name: /claude-3-haiku/ })).toHaveTextContent("Deprecated");
     expect(screen.getByRole("gridcell", { name: /claude-2/ })).toHaveTextContent("Unavailable");
-    expect(screen.getByRole("gridcell", { name: /claude-sonnet-4-5/ })).toHaveTextContent(
-      /^Claude Sonnet 4\.5claude-sonnet-4-5\$3 \/ \$15 per 1M · 200K context · Sep 2025/,
-    );
+    expect(screen.getByRole("gridcell", { name: /claude-sonnet-4-5/ })).toHaveTextContent(/^Claude Sonnet 4\.5claude-sonnet-4-5.*\$3 \/ \$15 per 1M$/);
     vi.unstubAllGlobals();
+  });
+
+  it("shows a model without a name of its own in the ids' typeface, on a phone and in its sheet too", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    const nameless = catalogueModel({ id: "cm_tts", model_id: "tts-1", effective: { ...catalogueModel().effective, display_name: null } });
+    modelsApi({ models: [catalogueModel(), nameless] });
+    on("GET", "orgs/:org/projects/:project/models/:model", nameless);
+    const { user } = await renderApp(projectPath("models"));
+
+    const id = await screen.findByText("tts-1");
+    expect(id).toHaveClass("mono");
+    expect(screen.getByText("Claude Sonnet 4.5")).not.toHaveClass("mono");
+    await user.click(id);
+    const heading = within(await screen.findByRole("dialog")).findByRole("heading", { name: "tts-1" });
+    expect((await heading).querySelector(".mono")).toHaveTextContent("tts-1");
   });
 
   it("keeps the release column for a model without a release date, so the rows line up", async () => {
@@ -393,7 +429,7 @@ describe("ModelsPage", () => {
     const undated = await screen.findByRole("gridcell", { name: /tts-1/ });
     const dated = screen.getByRole("gridcell", { name: /claude-sonnet-4-5/ });
     expect(undated.lastElementChild?.className).toBe(dated.lastElementChild?.className);
-    expect(undated.lastElementChild).toHaveTextContent(/^$/);
+    expect(undated.lastElementChild).toHaveTextContent(/^—$/);
     expect(dated.lastElementChild).toHaveTextContent("Sep 2025");
   });
 
@@ -464,6 +500,16 @@ describe("ModelsPage", () => {
     expect(screen.queryByRole("toolbar", { name: "Filter models" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Read about models/ })).toHaveAttribute("href", "https://docs.kaeso.app/console/models-and-aliases");
     void user;
+  });
+
+  it("opens the form when a link asks for it from another tab of the page", async () => {
+    signedIn();
+    projectData();
+    modelsApi();
+    const { router } = await renderApp(projectPath("models?tab=aliases"));
+    await screen.findByRole("tab", { name: /^Aliases/, selected: true });
+    await act(() => router.navigate({ href: projectPath("models?add=true") }));
+    expect(await screen.findByRole("dialog", { name: "Add models" })).toBeInTheDocument();
   });
 
   it("offers no adding without Manage models", async () => {

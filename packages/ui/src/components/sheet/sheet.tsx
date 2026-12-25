@@ -10,6 +10,8 @@ import { icons } from "../../icons/vocabulary.js";
 import { Button } from "../button/button.js";
 import { useUiText } from "../../i18n/context.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
+import { usePhone } from "../../hooks/use-phone.js";
+import { useSidebar } from "../sidebar/sidebar-state.js";
 import { useScrolledUnder } from "../../hooks/use-scrolled-under.js";
 
 export const KAESO_SHEET_VARIANTS = {
@@ -20,11 +22,11 @@ export const KAESO_SHEET_VARIANTS = {
   },
   side: {
     right: {
-      classes: "top-8 right-8 bottom-8 sheet-limits-x max-sm:inset-0 max-sm:w-auto max-sm:max-w-none max-sm:rounded-none max-sm:safe-area-inset",
+      classes: "top-8 right-8 bottom-8 sheet-limits-x foot:phone-whole",
       description: "From the right (default); fills a phone's screen",
     },
     left: {
-      classes: "top-8 bottom-8 left-8 sheet-limits-x max-sm:inset-0 max-sm:w-auto max-sm:max-w-none max-sm:rounded-none max-sm:safe-area-inset",
+      classes: "top-8 bottom-8 left-8 sheet-limits-x foot:phone-whole",
       description: "From the left: the mobile sidebar; fills a phone's screen",
     },
     bottom: { classes: "right-8 bottom-safe-8 left-8 sheet-limits-y", description: "From the bottom: mobile menus" },
@@ -71,7 +73,7 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
       <div
         ref={headRef}
         data-sheet-header=""
-        className={cn("flex shrink-0 flex-wrap items-start gap-x-8 gap-y-1 px-24 pt-20 pb-16 transition-control", scrolled && "hairline-b-strong")}
+        className={cn("flex shrink-0 flex-wrap items-start gap-x-8 gap-y-1 px-24 foot:px-16 pt-20 pb-16 transition-control", scrolled && "hairline-b-strong")}
       >
         <div className="flex min-w-0 flex-1 flex-col pt-3 pe-4">
           <Title className="text-title font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
@@ -81,13 +83,13 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
         {/* Under the title and its actions alike, so an id on a phone keeps the header's whole width. */}
         {subtitle && <span className="min-w-0 basis-full mono text-small text-fg-secondary wrap-break-word">{subtitle}</span>}
       </div>
-      <div ref={ref} data-dialog-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-24 pt-4 pb-24 scrollbar-quiet">
+      <div ref={ref} data-dialog-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-24 foot:px-16 pt-4 pb-24 scrollbar-quiet">
         <GutterContent>{children}</GutterContent>
       </div>
       {footer && (
         <div
           data-sheet-footer=""
-          className={cn("flex shrink-0 flex-wrap items-center justify-end gap-8 px-24 pt-16 pb-24 transition-control", under && "hairline-t-strong")}
+          className={cn("flex shrink-0 flex-wrap items-center justify-end gap-8 px-24 foot:px-16 pt-16 pb-24 transition-control", under && "hairline-t-strong")}
         >
           {footer}
         </div>
@@ -112,6 +114,8 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
     side !== "bottom" && KAESO_SHEET_VARIANTS.size[size].classes,
   );
   const focus = useRestoreFocus(open, () => modal);
+  const { railed } = useSidebar();
+  const phone = usePhone();
   const container = usePortalContainer();
   const settled = useScopedDialog(inline ? false : open);
   if (inline)
@@ -131,13 +135,20 @@ export const Sheet = forwardRef<HTMLDivElement, SheetProps>(function Sheet(curre
     >
       {trigger && <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal container={container}>
-        {modal && <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-overlay opacity-50 backdrop-motion" />}
+        {modal && <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-40 bg-overlay opacity-50 backdrop-motion" />}
         <BaseDialog.Popup
           ref={ref}
           data-side={side}
+          data-phone-layer=""
           initialFocus={focus.initialFocus}
           finalFocus={focus.finalFocus}
-          className={cn("fixed z-40 sheet-motion", box, KAESO_SHEET_VARIANTS.side[side].classes, !modal && side !== "bottom" && "sheet-inspector")}
+          className={cn(
+            "fixed z-40 sheet-motion",
+            railed && !phone && "sheet-beside-rail",
+            box,
+            KAESO_SHEET_VARIANTS.side[side].classes,
+            !modal && side !== "bottom" && "sheet-inspector",
+          )}
         >
           <InsetContent inset={false}>
             <OverNonModalSheet value={!modal}>

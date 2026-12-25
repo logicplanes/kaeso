@@ -32,7 +32,7 @@ export async function syncDiagrams(dir: string, jobs: DiagramJob[], render: Rend
     }
     for (const job of jobs.filter((j) => j.key === result.key)) {
       const line = job.line + (result.line ?? 1);
-      problems.push(`${job.file}:${line}: the diagram doesn't parse: ${result.message}`);
+      problems.push(`${job.file}:${line}: the diagram can't be drawn: ${result.message}`);
     }
   }
   const removed = options.prune === false ? [] : staleDiagrams(dir, jobs);

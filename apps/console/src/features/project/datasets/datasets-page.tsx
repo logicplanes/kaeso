@@ -75,7 +75,12 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
         {!(datasets.isSuccess && datasets.data.length === 0) && (
           <FilterRow
             tabs={
-              <ScopeTabs label={t("project.datasets.title", "Datasets")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />
+              <ScopeTabs
+                nested={!!tabs}
+                label={t("project.datasets.title", "Datasets")}
+                value={scope}
+                onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })}
+              />
             }
           />
         )}

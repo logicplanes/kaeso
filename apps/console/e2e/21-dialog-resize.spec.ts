@@ -109,7 +109,21 @@ async function record(page: Page, act: () => Promise<unknown>): Promise<Motion> 
   return (await page.evaluate("window.kaesoResize.stop()")) as Motion;
 }
 
+// A phone's dialog stands at the foot of the screen, from edge to edge, and grows upwards.
+const onPhone = (page: Page) => page.evaluate<boolean>(`matchMedia("(pointer: coarse) and (max-width: 639px)").matches`);
+
+async function atTheFoot(dialog: Locator) {
+  await expect(dialog).not.toHaveAttribute("data-resizing");
+  const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
+  expect(Math.abs(g.bottom)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.cx)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.height - g.natural)).toBeLessThanOrEqual(1);
+  expect(g.fixed).toBe("");
+  return g;
+}
+
 async function centredAtNaturalSize(dialog: Locator) {
+  if (await onPhone(dialog.page())) return atTheFoot(dialog);
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
   expect(Math.abs(g.cy)).toBeLessThanOrEqual(1);
@@ -120,8 +134,10 @@ async function centredAtNaturalSize(dialog: Locator) {
 }
 
 const anchorTop = async (page: Page) => Number(await page.evaluate("Math.max(16, innerHeight * 0.12)"));
+const heldTop = async (page: Page) => ((await onPhone(page)) ? null : anchorTop(page));
 
 async function anchoredAtNaturalSize(page: Page, dialog: Locator) {
+  if (await onPhone(page)) return atTheFoot(dialog);
   await expect(dialog).not.toHaveAttribute("data-resizing");
   const g = await dialog.evaluate((box) => (globalThis as unknown as { kaesoResize: { geometry(el: typeof box): Geometry } }).kaesoResize.geometry(box));
   expect(Math.abs(g.top - (await anchorTop(page)))).toBeLessThanOrEqual(1);
@@ -165,13 +181,21 @@ function stepsBack({ samples }: Motion, key: "h" | "w") {
   return samples.slice(1).filter((s, i) => (s[key] - (samples[i]?.[key] ?? 0)) * towards < -1).length;
 }
 
-function expectCentredAndSmooth(motion: Motion, key: "h" | "w" = "h") {
-  for (const s of motion.samples) expect(Math.abs(s.cy)).toBeLessThanOrEqual(1);
+const footHeld = ({ samples }: Motion) => {
+  const foot = (samples[0]?.top ?? 0) + (samples[0]?.h ?? 0);
+  return samples.every((s) => Math.abs(s.top + s.h - foot) <= 1);
+};
+
+function expectCentredAndSmooth(motion: Motion, phone: boolean, key: "h" | "w" = "h") {
+  if (phone) expect(footHeld(motion)).toBe(true);
+  else for (const s of motion.samples) expect(Math.abs(s.cy)).toBeLessThanOrEqual(1);
   expectSmooth(motion, key);
 }
 
-function expectAnchoredAndSmooth(motion: Motion, top: number, key: "h" | "w" = "h") {
-  for (const s of motion.samples) expect(Math.abs(s.top - top)).toBeLessThanOrEqual(1);
+/** `top` is where the dialog's top edge stays; null on a phone, where its foot does. */
+function expectAnchoredAndSmooth(motion: Motion, top: number | null, key: "h" | "w" = "h") {
+  if (top === null) expect(footHeld(motion)).toBe(true);
+  else for (const s of motion.samples) expect(Math.abs(s.top - top)).toBeLessThanOrEqual(1);
   expectSmooth(motion, key);
 }
 
@@ -197,14 +221,18 @@ for (const viewport of [
 ]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test.describe(`${viewport.name}, ${colorScheme}`, () => {
-      test.use({ colorScheme });
+      // A phone is a finger, too: a window this narrow with a mouse has its dialogs where every window has them.
+      test.use({ colorScheme, hasTouch: viewport.name === "phone" });
 
-      test("creating a key: each step at its own height, the key shown once in the same dialog, with its top edge held throughout", async ({ page }) => {
+      test("creating a key: each step at its own height, the key shown once in the same dialog, with its top edge (on a phone its foot) held throughout", async ({
+        page,
+      }) => {
         await signInAsOwner(page);
         await openFirstProject(page);
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await page.goto(`${new URL(page.url()).pathname}/keys`);
         await page
+          .getByRole("main")
           .getByRole("button", { name: /^Create( key)?$/ })
           .first()
           .click();
@@ -216,12 +244,12 @@ for (const viewport of [
         for (const heading of ["When does it expire?", "What can it call?"]) {
           const motion = await record(page, () => footerButton(dialog, "Continue").click());
           await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
-          if (moved(motion)) expectAnchoredAndSmooth(motion, await anchorTop(page));
+          if (moved(motion)) expectAnchoredAndSmooth(motion, await heldTop(page));
           heights.push((await anchoredAtNaturalSize(page, dialog)).height);
         }
         const back = await record(page, () => footerButton(dialog, "Back").click());
-        const top = await anchorTop(page);
-        expect(back.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
+        const top = await heldTop(page);
+        expect(top === null ? footHeld(back) : back.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
         expect(Math.abs((await anchoredAtNaturalSize(page, dialog)).height - (heights[1] ?? 0))).toBeLessThanOrEqual(1);
         await footerButton(dialog, "Continue").click();
         await footerButton(dialog, "Continue").click();
@@ -250,6 +278,7 @@ test("a dialog that jumps to its new size in one frame fails the smoothness chec
   await openFirstProject(page);
   await page.goto(`${new URL(page.url()).pathname}/keys`);
   await page
+    .getByRole("main")
     .getByRole("button", { name: /^Create( key)?$/ })
     .first()
     .click();
@@ -279,7 +308,11 @@ for (const [viewport, colorScheme] of [
   [{ width: 1440, height: 900 }, "light"],
   [{ width: 375, height: 812 }, "dark"],
 ] as const) {
-  test(`two-factor setup turns into the recovery codes in the same centered dialog (${viewport.width}px, ${colorScheme})`, async ({ page }) => {
+  test.describe(() => {
+    test.use({ hasTouch: viewport.width < 640 });
+  test(`two-factor setup turns into the recovery codes in the same dialog, centered or on a phone at the foot (${viewport.width}px, ${colorScheme})`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme });
     await signInWithPassword(page, OWNER.email, NEW_PASSWORD);
     await expectSignedIn(page);
@@ -295,8 +328,9 @@ for (const [viewport, colorScheme] of [
       await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();
     });
     const codes = page.getByRole("dialog", { name: "Store your recovery codes" });
-    for (const s of motion.samples) expect(Math.abs(s.cy)).toBeLessThanOrEqual(1);
-    if (moved(motion)) expectCentredAndSmooth(motion);
+    if (viewport.width < 640) expect(footHeld(motion)).toBe(true);
+    else for (const s of motion.samples) expect(Math.abs(s.cy)).toBeLessThanOrEqual(1);
+    if (moved(motion)) expectCentredAndSmooth(motion, viewport.width < 640);
     await centredAtNaturalSize(codes);
     await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();
     const recovery = (await codes.locator("pre").first().innerText()).trim().split(/\s+/)[0] ?? "";
@@ -309,5 +343,6 @@ for (const [viewport, colorScheme] of [
     await off.getByLabel("Recovery code").fill(recovery);
     await off.getByRole("button", { name: "Turn off" }).click();
     await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();
+  });
   });
 }

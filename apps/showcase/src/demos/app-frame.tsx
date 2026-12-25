@@ -12,8 +12,8 @@ export const meta = {
   a11y: [
     "The sidebar is a nav landmark and the panel is main.",
     "The first Tab stop is Skip to content, shown only while it has focus; it moves the focus to the panel, so the next Tab reaches the page's first control without passing the navigation.",
-    "Below 1024px a bar above the panel shows the wordmark alone at the top left, on the page's gutter and 28px down, and the navigation toggle at the right; the toggle is named Open navigation, says whether the sheet is open (aria-expanded), and takes the focus back when the sheet closes. Without the wordmark, as in the console, the toggle keeps its place at the right.",
-    "With phoneLead, as in the console, the organization's switcher takes the wordmark's place in the bar: named by the organization's whole name however far its text is cut, it opens the same menu as the sidebar's switcher, under it, with the same keys.",
+    "Below 1024px the page's own header is the one bar: its menu button first, named Open navigation, which says whether the sheet is open (aria-expanded) and takes the focus back when the sheet closes, then the title, the page's only h1. The page's tabs keep the keyboard's place when a tab brings a page of its own.",
+    "On a page whose header doesn't start with the menu button, and in a frame with phoneLead or phoneActions, the frame draws a bar itself, with the wordmark or phoneLead at its left and the same button at its right.",
     "A collapsed sidebar peeks when its expand button is held under the pointer for 750ms; the peek closes when the pointer leaves for the page, never dims it, and stays inside an embedded frame.",
     "Expanding the sidebar with the button or [ gives the focus back to the item that collapsed it, or to its collapse button.",
   ],
@@ -100,7 +100,6 @@ export function App() {
         <AppFrame
           fill="parent"
           wordmark={false}
-          phoneLead={switcher}
           sidebar={
             <Sidebar aria-label="Main">
               <Sidebar.Brand lead={switcher} wordmark={false}>
@@ -143,16 +142,13 @@ export function SettingsMode() {
 }
 function MembersPage({ empty = false }: { empty?: boolean }) {
   return (
-    <AppFrame.Settings
-      title="Members"
-      description="People in the organization and their rights in it."
-      actions={
-        <Button size="sm" variant="primary" leadingIcon={icons.add}>
-          Invite member
-        </Button>
-      }
-    >
+    <AppFrame.Settings title="Members">
       <FilterRow
+        action={
+          <Button size="sm" variant="primary" leadingIcon={icons.add}>
+            Invite member
+          </Button>
+        }
         tabs={
           <Tabs variant="pill" defaultValue={empty ? "suspended" : "all"}>
             <Tabs.List aria-label="State">
@@ -217,7 +213,6 @@ function Frame({
         <AppFrame
           fill="parent"
           wordmark={wordmark}
-          phoneLead={lead}
           sidebar={
             <Sidebar aria-label="Main">
               <Sidebar.Brand lead={lead} wordmark={wordmark}>

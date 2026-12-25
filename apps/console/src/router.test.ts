@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { onScreen } from "./test/phone";
 import { createAppRouter, loadPageChunks } from "./router";
 
 function loadedFor(pathname: string) {
@@ -26,5 +27,16 @@ describe("loading a page's code at start", () => {
       { status: "rejected", reason: new Error("offline") },
       { status: "rejected", reason: new Error("offline") },
     ]);
+  });
+});
+
+describe("a page that takes a moment", () => {
+  it.each([
+    ["on a phone, where nothing else answers the press", { width: 390, height: 844, touch: true }, 150],
+    ["in a wide window, whose sidebar marks what was pressed", { width: 1440 }, 450],
+    ["in a small one, whose rail does", { width: 480 }, 450],
+  ])("shows its shape %s, and never holds the page back for it", (_, size, wait) => {
+    onScreen(size);
+    expect(createAppRouter().options).toMatchObject({ defaultPendingMs: wait, defaultPendingMinMs: 0 });
   });
 });

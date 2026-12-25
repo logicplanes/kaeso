@@ -1503,6 +1503,31 @@ async fn a_video_nobody_asks_about_is_billed_once_it_ends_and_frees_its_hold() {
     assert_eq!(completions(&env).await.len(), 1, "never billed twice");
 }
 
+// A server set to its local time as if that were UTC, and then set right.
+#[tokio::test]
+async fn a_video_started_by_a_clock_two_hours_ahead_is_billed_once_the_clock_is_right() {
+    let env = charged_env().await;
+    at_noon(&env);
+    let state = &env.app.state;
+    let noon = state.clock.now();
+    let two_hours = time::Duration::hours(2);
+    env.app.clock.advance(two_hours);
+    common::kpmr_says(state, noon);
+    let budget = hard_daily_budget(&env, "2.5").await;
+    assert_eq!(create(&env, grok("8")).await.status, StatusCode::OK);
+    env.app.clock.advance(time::Duration::minutes(2));
+    run_media_jobs(&env).await;
+    assert!(completions(&env).await.is_empty(), "still running");
+
+    env.app.clock.set(noon + time::Duration::minutes(4));
+    common::kpmr_says(state, state.clock.now());
+    run_media_jobs(&env).await;
+    assert_eq!(budget_used(&env, &budget).await, billed(&env).await);
+    env.app.clock.advance(two_hours);
+    run_media_jobs(&env).await;
+    assert_eq!(completions(&env).await.len(), 1, "never billed twice");
+}
+
 #[tokio::test]
 async fn a_running_video_is_deleted_once_it_has_ended() {
     let env = env().await;
@@ -1575,6 +1600,7 @@ async fn a_video_kaeso_gave_up_on_can_be_deleted() {
         .unwrap()
         .to_owned();
     env.app.clock.advance(time::Duration::hours(25));
+    common::kpmr_says(&env.app.state, env.app.state.clock.now());
     let r = send(
         &env,
         "DELETE",

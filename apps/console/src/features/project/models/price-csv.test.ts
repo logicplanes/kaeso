@@ -37,11 +37,11 @@ describe("price list files", () => {
     ]);
     const lines = text.trim().split("\n");
     expect(lines[0]).toBe(
-      "provider,model_id,starts_at,percent,currency,input_price,output_price,cache_read_price,cache_write_price,cache_write_1h_price,reasoning_price,input_image_price,output_image_price,cache_read_image_price,input_audio_price,output_audio_price,note",
+      "provider,model_id,starts_at,percent,currency,input_price,output_price,cache_read_price,cache_write_price,cache_write_1h_price,reasoning_price,input_image_price,output_image_price,cache_read_image_price,input_audio_price,output_audio_price,cache_read_audio_price,note",
     );
     expect(lines).toHaveLength(4);
-    expect(lines[1]).toBe('openai,gpt-4o,2026-12-01T00:00:00Z,,EUR,2.10,8,,,,,,,,,,"Contract, 2027"');
-    expect(lines[3]).toBe("openai,,2026-12-01T00:00:00Z,90,,,,,,,,,,,,,'=HYPERLINK(1)");
+    expect(lines[1]).toBe('openai,gpt-4o,2026-12-01T00:00:00Z,,EUR,2.10,8,,,,,,,,,,,"Contract, 2027"');
+    expect(lines[3]).toBe("openai,,2026-12-01T00:00:00Z,90,,,,,,,,,,,,,,'=HYPERLINK(1)");
 
     const back = parsePricesCsv(text, NOW);
     expect(back.problem).toBeNull();
@@ -100,6 +100,13 @@ describe("price list files", () => {
     ]);
     const dollars = exported.replace(",2.10,", ",2.00,").replace(",EUR,", ",USD,");
     expect(parsePricesCsv(dollars, NOW, known).sets[0]?.prices).toEqual({ input_price: "2.00", output_price: "8", currency: "USD" });
+  });
+
+  it("leave a provider's own percentage alone when the file repeats it, and take a new one", () => {
+    const known = [row({ model_id: null, current: version({ model_id: null, percent: "90" }) })];
+    const exported = pricesCsv(known);
+    expect(parsePricesCsv(exported, NOW, known)).toEqual({ sets: [], lines: [], unchanged: 1, problem: null });
+    expect(parsePricesCsv(exported.replace(",90,", ",85,"), NOW, known).sets).toEqual([{ provider: "openai", percent: "85" }]);
   });
 
   it("name a line by its place in the file, past empty lines and line breaks in quotes", () => {

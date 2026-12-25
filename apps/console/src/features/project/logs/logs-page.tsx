@@ -29,6 +29,7 @@ import { formatDuration, formatISODate, formatNumber, formatTimeZone } from "@lo
 import { DIALECTS, ERROR_KIND_IDS, dialectLabel, errorKindLabel, sourceLabel } from "~/format/labels";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { useOrgPrices } from "~/kaeso/org-prices";
+import { redactTokens } from "~/format/key-secret";
 import { catalogueModelOption } from "~/kaeso/model-options";
 import { useModelPickerProviders, useProviderFilterOptions, useProviders } from "~/kaeso/providers";
 import { showExportProgress } from "~/shell/export-job";
@@ -37,14 +38,14 @@ import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { useSourceNames } from "../sources/names";
 import { COLUMNS, columnLabel, drawnColumns, logColumns, logsLayout, providerInModel, storeColumns, storedColumns, type ColumnId } from "./columns";
-import { ExportDialog } from "./export-dialog";
-import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { cacheLabel, outcomeLabel } from "./export";
 import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
 import { RunningAnnouncer } from "./running-cells";
-import { LogInspector } from "./log-inspector";
+import { Reach, onPress, useReach } from "~/shell/on-press";
+import { LogBody, LogInspector } from "./log-inspector";
 import { LogVolume } from "./volume";
+import { PhoneActions } from "~/kaeso/phone-actions";
 import { useGroupNames } from "./groups";
 import { KindSwitch } from "./tool-calls";
 import {
@@ -64,6 +65,15 @@ import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { patchSearch, type SearchPatch } from "~/search";
+
+const ExportDialog = onPress(
+  () => import("./export-dialog"),
+  (m) => m.ExportDialog,
+);
+const FromLogsDialog = onPress(
+  () => import("../datasets/from-logs-dialog"),
+  (m) => m.FromLogsDialog,
+);
 
 export type LogsSearch = LogFilters & {
   log?: string;
@@ -335,7 +345,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   const { log, live, kind: _kind, call: _call, call_status: _status, call_tool: _tool, call_server: _server, call_error: _error, ...filters } = search;
   const money = useOrgMoney(org);
   const logs = useInfiniteQuery(logsInfiniteQuery(org, project, filters));
-  const { keyName, keyOptions, memberOptions } = usePartyFilters(org, project);
+  const { keyName, memberName, keyChoices, memberChoices } = usePartyFilters(org, project);
   const groupNames = useGroupNames(org);
   const catalogue = useQuery(catalogueQuery(org, project));
   // Someone who reads the log may not see the aliases; the chip then offers none.
@@ -371,7 +381,8 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
 
   const spansDays = filters.from ? filters.from !== filters.to : filters.range !== "1h";
   const phone = usePhone();
-  const errors = useGatewayErrors();
+  // Its texts are many, so they come with the first request that failed.
+  const errors = useGatewayErrors(logged.some((r) => !!r.error_message));
   const layout = logsLayout(width, phone, spansDays, columns);
   const withProvider = providerInModel(layout, columns);
   // Built again only when what they show changes: opening a request or a live row arriving keeps the columns, so the
@@ -404,79 +415,75 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   };
   const providerGroups = useProviderGroups(useMemo(() => providers.map(({ hint: _, ...p }) => p), [providers]));
   const choice = (id: ChoiceFilterId): FilterChipChoice[] =>
-    id === "key"
-      ? keyOptions
-      : id === "member"
-        ? memberOptions
-        : id === "group"
-          ? groupNames.choices(logged, filters.group)
-          : id === "status"
-            ? STATUSES.map((s) => ({ value: String(s), label: String(s) }))
-            : id === "error"
-              ? ERROR_KIND_IDS.map((k) => ({ value: k, label: errorKindLabel(k) }))
-              : id === "ingress" || id === "egress"
-                ? Object.keys(DIALECTS).map((d) => ({ value: d, label: dialectLabel(d) }))
-                : id === "alias"
-                  ? (aliases.data ?? []).map((a) => ({ value: a.name, label: a.name }))
-                  : id === "requested_model"
-                    ? requested
-                    : id === "tag"
-                      ? tagChoices(logged, filters.tag)
-                      : id === "route_label"
-                        ? labelChoices(logged, filters.route_label)
-                        : id === "feedback"
-                          ? feedbackChoices(logged, filters.feedback)
-                          : id === "prompt"
-                            ? promptChoices(logged, filters.prompt)
-                            : id === "prompt_version"
-                              ? promptVersions(logged, filters.prompt, filters.prompt_version)
-                              : id === "min_score" || id === "max_score"
-                                ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
-                                : id === "error_message"
-                                  ? messageChoices(commonErrors.data ?? [], filters.error_message)
-                                  : id === "client"
-                                    ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
-                                    : id === "client_session"
-                                      ? sessionChoices(logged, filters.client_session)
-                                      : id === "client_prompt"
-                                        ? sessionPromptChoices(logged, filters.client_session, filters.client_prompt)
-                                        : id === "client_agent"
-                                          ? sessionAgentChoices(logged, filters.client_session, filters.client_agent)
-                                          : id === "client_request_class"
-                                            ? requestClassChoices(filters.client_request_class)
-                                            : id === "repository"
-                                              ? valueChoices(
-                                                  logged.map((r) => r.repository),
-                                                  filters.repository,
-                                                )
-                                              : id === "branch"
-                                                ? valueChoices(
-                                                    logged.map((r) => r.branch),
-                                                    filters.branch,
-                                                  )
-                                                : id === "guardrail_action"
-                                                  ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
-                                                  : id === "endpoint"
-                                                    ? ENDPOINTS.map((e) => ({ value: e, label: e }))
-                                                    : id === "min_cost"
-                                                      ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
-                                                      : id === "failed"
-                                                        ? [
-                                                            { value: "true", label: outcomeLabel(true) },
-                                                            { value: "false", label: outcomeLabel(false) },
-                                                          ]
-                                                        : id === "response_cache"
-                                                          ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
-                                                          : id === "min_duration_ms"
-                                                            ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
-                                                            : id === "stream"
-                                                              ? [
-                                                                  { value: "true", label: t("logs.filter.streamed", "Streamed") },
-                                                                  { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
-                                                                ]
-                                                              : id === "source_id"
-                                                                ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
-                                                                : SOURCES.map((s) => ({ value: s, label: sourceLabel(s) }));
+    id === "group"
+      ? groupNames.choices(logged, filters.group)
+      : id === "status"
+        ? STATUSES.map((s) => ({ value: String(s), label: String(s) }))
+        : id === "error"
+          ? ERROR_KIND_IDS.map((k) => ({ value: k, label: errorKindLabel(k) }))
+          : id === "ingress" || id === "egress"
+            ? Object.keys(DIALECTS).map((d) => ({ value: d, label: dialectLabel(d) }))
+            : id === "alias"
+              ? (aliases.data ?? []).map((a) => ({ value: a.name, label: a.name }))
+              : id === "requested_model"
+                ? requested
+                : id === "tag"
+                  ? tagChoices(logged, filters.tag)
+                  : id === "route_label"
+                    ? labelChoices(logged, filters.route_label)
+                    : id === "feedback"
+                      ? feedbackChoices(logged, filters.feedback)
+                      : id === "prompt"
+                        ? promptChoices(logged, filters.prompt)
+                        : id === "prompt_version"
+                          ? promptVersions(logged, filters.prompt, filters.prompt_version)
+                          : id === "min_score" || id === "max_score"
+                            ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
+                            : id === "error_message"
+                              ? messageChoices(commonErrors.data ?? [], filters.error_message)
+                              : id === "client"
+                                ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
+                                : id === "client_session"
+                                  ? sessionChoices(logged, filters.client_session)
+                                  : id === "client_prompt"
+                                    ? sessionPromptChoices(logged, filters.client_session, filters.client_prompt)
+                                    : id === "client_agent"
+                                      ? sessionAgentChoices(logged, filters.client_session, filters.client_agent)
+                                      : id === "client_request_class"
+                                        ? requestClassChoices(filters.client_request_class)
+                                        : id === "repository"
+                                          ? valueChoices(
+                                              logged.map((r) => r.repository),
+                                              filters.repository,
+                                            )
+                                          : id === "branch"
+                                            ? valueChoices(
+                                                logged.map((r) => r.branch),
+                                                filters.branch,
+                                              )
+                                            : id === "guardrail_action"
+                                              ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
+                                              : id === "endpoint"
+                                                ? ENDPOINTS.map((e) => ({ value: e, label: e }))
+                                                : id === "min_cost"
+                                                  ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
+                                                  : id === "failed"
+                                                    ? [
+                                                        { value: "true", label: outcomeLabel(true) },
+                                                        { value: "false", label: outcomeLabel(false) },
+                                                      ]
+                                                    : id === "response_cache"
+                                                      ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
+                                                      : id === "min_duration_ms"
+                                                        ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
+                                                        : id === "stream"
+                                                          ? [
+                                                              { value: "true", label: t("logs.filter.streamed", "Streamed") },
+                                                              { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
+                                                            ]
+                                                          : id === "source_id"
+                                                            ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
+                                                            : SOURCES.map((s) => ({ value: s, label: sourceLabel(s) }));
   const current = (id: ChoiceFilterId): string | undefined => {
     const v = filters[id];
     return v === undefined ? undefined : String(v);
@@ -491,7 +498,11 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           ? formatDuration(Number(value))
           : id === "source_id"
             ? sources.name(value)
-            : (choice(id).find((c) => c.value === value)?.label ?? value);
+            : id === "key"
+              ? keyName(value)
+              : id === "member"
+                ? memberName(value)
+                : (choice(id).find((c) => c.value === value)?.label ?? value);
   // Reported by offers the project's sources, so it shows where there are some, or one is chosen.
   // A session's prompts and agents are offered once a session is chosen, as a prompt's versions are once a prompt is.
   const filterIds = FILTER_IDS.filter(
@@ -517,32 +528,36 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               }
             : id === "provider"
               ? { groups: providerGroups, width: "sm" as const }
-              : {
-                  values: choice(id),
-                  searchable:
-                    id === "key" ||
-                    id === "member" ||
-                    id === "group" ||
-                    id === "alias" ||
-                    id === "endpoint" ||
-                    id === "requested_model" ||
-                    id === "tag" ||
-                    id === "route_label" ||
-                    id === "feedback" ||
-                    id === "prompt" ||
-                    id === "source_id" ||
-                    id === "client_session",
-                  ...(id === "error_message"
-                    ? {
-                        operator: t("logs.filter.contains", "contains"),
-                        freeText: (text: string) => t("logs.filter.containsTyped", "Contains “{text}”", { text }),
-                      }
-                    : {}),
-                }),
+              : id === "key" || id === "member"
+                ? { withValues: id === "key" ? keyChoices : memberChoices, searchable: true }
+                : {
+                    values: choice(id),
+                    searchable:
+                      id === "group" ||
+                      id === "alias" ||
+                      id === "endpoint" ||
+                      id === "requested_model" ||
+                      id === "tag" ||
+                      id === "route_label" ||
+                      id === "feedback" ||
+                      id === "prompt" ||
+                      id === "source_id" ||
+                      id === "client_session",
+                    ...(id === "error_message"
+                      ? {
+                          operator: t("logs.filter.contains", "contains"),
+                          freeText: (text: string) => t("logs.filter.containsTyped", "Contains “{text}”", { text }),
+                        }
+                      : {}),
+                  }),
         },
   );
+  // A message from the list is what the gateway stored; a typed one can hold a key, which mustn't get into the address.
+  const messageOf = (v: string) => (choice("error_message").some((c) => c.value === v) ? v : redactTokens(v));
   const setFilter = (id: string, v: string | undefined) =>
-    isChoice(id) ? setSearch({ ...CHOICE_PATCH[id](v), log: undefined }) : setSearch({ [id]: v ? true : undefined, log: undefined });
+    isChoice(id)
+      ? setSearch({ ...CHOICE_PATCH[id](id === "error_message" && v ? messageOf(v) : v), log: undefined })
+      : setSearch({ [id]: v ? true : undefined, log: undefined });
   const filtered = filterDefs.some((f) => f.value !== undefined);
   const clearFilters = () =>
     setSearch(
@@ -551,6 +566,8 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
 
   const canExport = rights.has("logs.export");
   const nothingToExport = logs.isSuccess && logged.length === 0;
+  const opensFromLogs = [...(canExport ? [ExportDialog] : []), ...(rights.has("datasets.logs.add") ? [FromLogsDialog] : [])];
+  const reachFromBar = useReach(phone ? opensFromLogs : []);
   const unavailable = logs.error && isApiError(logs.error) && logs.error.type === "unavailable";
 
   return (
@@ -561,28 +578,59 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         page={t("logs.title", "Request logs")}
         path="logs"
         actions={
-          <>
-            {canExport && (
-              <HeaderAction
-                phone={phone}
-                icon={icons.download}
-                label={common.export()}
-                disabled={nothingToExport}
-                disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
-                onClick={() => showExportProgress() || setExporting(true)}
+          phone ? (
+            <>
+              <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />
+              <PhoneActions
+                reach={reachFromBar}
+                items={[
+                  ...(canExport
+                    ? [
+                        {
+                          icon: icons.download,
+                          label: common.export(),
+                          disabled: nothingToExport,
+                          reason: t("logs.noMatch", "No requests match these filters"),
+                          onClick: () => void (showExportProgress() || setExporting(true)),
+                        },
+                      ]
+                    : []),
+                  ...(rights.has("datasets.logs.add")
+                    ? [
+                        {
+                          icon: icons.list,
+                          label: t("logs.addToDataset", "Add to dataset"),
+                          disabled: nothingToExport,
+                          reason: t("logs.noMatch", "No requests match these filters"),
+                          onClick: () => setCopying(true),
+                        },
+                      ]
+                    : []),
+                ]}
               />
-            )}
-            {rights.has("datasets.logs.add") && (
-              <HeaderAction
-                phone={phone}
-                icon={icons.list}
-                label={t("logs.addToDataset", "Add to dataset")}
-                disabled={nothingToExport}
-                disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
-                onClick={() => setCopying(true)}
-              />
-            )}
-          </>
+            </>
+          ) : (
+            <Reach opens={opensFromLogs}>
+              {canExport && (
+                <HeaderAction
+                  icon={icons.download}
+                  label={common.export()}
+                  disabled={nothingToExport}
+                  disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
+                  onClick={() => showExportProgress() || setExporting(true)}
+                />
+              )}
+              {rights.has("datasets.logs.add") && (
+                <HeaderAction
+                  icon={icons.list}
+                  label={t("logs.addToDataset", "Add to dataset")}
+                  disabled={nothingToExport}
+                  disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
+                  onClick={() => setCopying(true)}
+                />
+              )}
+            </Reach>
+          )
         }
       />
       <DialogScope open={copying}>
@@ -595,7 +643,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           filters={filters}
           names={{
             key: filters.key && keyName(filters.key),
-            member: memberOptions.find((m) => m.value === filters.member)?.label,
+            member: filters.member && memberName(filters.member),
             group: filters.group && groupNames.name(filters.group),
             model: catalogue.data?.find((m) => m.model_id === filters.model)?.effective.display_name ?? undefined,
             provider: filters.provider && catalog.name(filters.provider),
@@ -604,34 +652,9 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           }}
           canContent={rights.has("logs.content.view")}
           open={exporting}
-          onOpenChange={setExporting}
+          onClose={() => setExporting(false)}
         />
       )}
-      <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")} overflow="scroll">
-        <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
-        <RangeControls value={filters} onChange={setSearch} />
-        <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
-        <Toolbar.Spacer />
-        <IdSearch
-          label={t("logs.openById", "Open a request by id")}
-          placeholder={t("logs.column.requestId", "Request id")}
-          onOpen={(id) => setSearch({ log: id })}
-        />
-        <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />
-        <DisplayOptions
-          rows={phone ? [] : [densityRow(density, setDensity)]}
-          properties={{
-            value: columns,
-            onChange: (v) => {
-              const next = v as ColumnId[];
-              setColumns(next);
-              storeColumns(next);
-            },
-            options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
-            hidden: squeezed,
-          }}
-        />
-      </Toolbar>
       <LogsBody
         org={org}
         project={project}
@@ -646,6 +669,35 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         columnsFor={columnsFor}
         keyName={keyName}
         setSearch={setSearch}
+        toolbar={
+          <Toolbar aria-label={t("logs.filtersLabel", "Filter requests")}>
+            <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
+            {phone && <Toolbar.Spacer />}
+            <RangeControls value={filters} onChange={setSearch} />
+            <FilterBar filters={filterDefs} onChange={setFilter} compact={phone} />
+            {!phone && <Toolbar.Spacer />}
+            <IdSearch
+              label={t("logs.openById", "Open a request by id")}
+              placeholder={t("logs.column.requestId", "Request id")}
+              onOpen={(id) => setSearch({ log: id })}
+            />
+            {!phone && <LiveButton live={!!live} onChange={(on) => setSearch({ live: on || undefined })} />}
+            <DisplayOptions
+              trigger={phone ? "ghost" : "secondary"}
+              rows={phone ? [] : [densityRow(density, setDensity)]}
+              properties={{
+                value: columns,
+                onChange: (v) => {
+                  const next = v as ColumnId[];
+                  setColumns(next);
+                  storeColumns(next);
+                },
+                options: COLUMNS.map((c) => ({ value: c, label: columnLabel(c) })),
+                hidden: squeezed,
+              }}
+            />
+          </Toolbar>
+        }
         above={
           <>
             <LogVolume org={org} project={project} filters={filters} live={!!live} onFailed={() => setSearch({ failed: true, log: undefined })} />
@@ -661,12 +713,13 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               </div>
             )}
             {filters.failed === true && (
-              <div className="mx-16 my-12">
+              <div className="mx-16 my-12 max-sm:my-0">
                 <CommonErrors
                   org={org}
                   project={project}
                   filters={filters}
                   providerName={catalog.name}
+                  listed={!logs.isPending}
                   onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
                 />
               </div>
@@ -707,14 +760,12 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
 }
 
 function HeaderAction({
-  phone,
   icon,
   label,
   disabled,
   disabledReason,
   onClick,
 }: {
-  phone: boolean;
   icon: IconData;
   label: string;
   disabled: boolean;
@@ -722,11 +773,7 @@ function HeaderAction({
   onClick: () => void;
 }) {
   const reason = disabledReason ? { disabledReason } : {};
-  // Beside a phone's title the two labels fit in Inter but not in the fallback font drawn before it, so the header would jump
-  // when Inter arrives; as icons they fit in any font and language.
-  return phone ? (
-    <Button size="sm" icon={icon} aria-label={label} disabled={disabled} {...reason} onClick={onClick} />
-  ) : (
+  return (
     <Button size="sm" leadingIcon={icon} disabled={disabled} {...reason} onClick={onClick}>
       {label}
     </Button>
@@ -755,6 +802,7 @@ function LogsBody({
   columnsFor,
   keyName,
   setSearch,
+  toolbar,
   above,
   table,
 }: {
@@ -771,6 +819,7 @@ function LogsBody({
   columnsFor: (output: ReadonlyMap<string, Output>) => LogColumn[];
   keyName: (id: string) => string;
   setSearch: (patch: SearchPatch<LogsSearch>) => void;
+  toolbar: ReactNode;
   above: ReactNode;
   table: TableProps;
 }) {
@@ -791,7 +840,7 @@ function LogsBody({
   const { error, ...rest } = table;
   return (
     <>
-      <AppFrame.Body padding="none">
+      <AppFrame.Body padding="none" top={toolbar}>
         <div ref={scroller} className="flex min-h-0 flex-col">
           {waiting > 0 && (
             <div className="my-8 flex justify-center">
@@ -802,17 +851,20 @@ function LogsBody({
           )}
           <RunningAnnouncer count={running.total} on={running.ready} />
           {above}
-          <DataTable
-            {...rest}
-            aria-label={common.requests()}
-            data={rows}
-            columns={columns}
-            getRowId={(r) => r.id}
-            error={rows.length === 0 ? error : undefined}
-            onRowClick={(r) => setSearch({ log: r.id })}
-            activeRowId={log}
-            freshRowIds={fresh}
-          />
+          <Reach opens={[LogBody]}>
+            <DataTable
+              {...rest}
+              aria-label={common.requests()}
+              data={rows}
+              columns={columns}
+              getRowId={(r) => r.id}
+              error={rows.length === 0 ? error : undefined}
+              onRowClick={(r) => setSearch({ log: r.id })}
+              activeRowId={log}
+              listOnPhone
+              freshRowIds={fresh}
+            />
+          </Reach>
         </div>
       </AppFrame.Body>
       <LogInspector

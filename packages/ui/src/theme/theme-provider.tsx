@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMediaQuery } from "../hooks/use-phone.js";
 
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -35,7 +36,10 @@ interface ThemeContextValue {
   setTheme: (theme: ThemePreference) => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+const ThemeContext = createContext<(ThemeContextValue & { sheetsOnPhone: boolean }) | null>(null);
+
+/** Whether menus, selects and popovers come from the foot of a phone's screen, as `sheetsOnPhone` says. */
+export const usePhoneSheets = (): boolean => useContext(ThemeContext)?.sheetsOnPhone ?? true;
 
 function readStored(fallback: ThemePreference): ThemePreference {
   try {
@@ -46,15 +50,12 @@ function readStored(fallback: ThemePreference): ThemePreference {
   }
 }
 
-function systemTheme(): ResolvedTheme {
-  if (typeof window === "undefined" || !window.matchMedia) return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
 export interface ThemeProviderProps {
   children: ReactNode;
   defaultTheme?: ThemePreference | undefined;
   target?: (() => HTMLElement) | undefined;
+  /** `false` keeps menus, selects and popovers beside their button on a phone; by default they come from the foot of its screen. */
+  sheetsOnPhone?: boolean | undefined;
 }
 
 // Every color changes at once; without this, each control's color transition replays the switch on its own,
@@ -69,9 +70,10 @@ function holdTransitions(el: HTMLElement): () => void {
   };
 }
 
-export function ThemeProvider({ children, defaultTheme = "system", target }: ThemeProviderProps) {
+export function ThemeProvider({ children, defaultTheme = "system", target, sheetsOnPhone = true }: ThemeProviderProps) {
   const [chosen, setThemeState] = useState<ThemePreference | null>(null);
-  const [system, setSystem] = useState<ResolvedTheme>("light");
+  const dark = useMediaQuery("(prefers-color-scheme: dark)");
+  const was = useRef(dark);
   const theme = chosen ?? defaultTheme;
   const root = useRef(target);
   root.current = target;
@@ -79,20 +81,15 @@ export function ThemeProvider({ children, defaultTheme = "system", target }: The
   useEffect(() => {
     installFocusModality();
     setThemeState(readStored(defaultTheme));
-    setSystem(systemTheme());
-    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      holdTransitions(root.current ? root.current() : document.documentElement);
-      setSystem(mq.matches ? "dark" : "light");
-    };
     const follow = (event: Event) => setThemeState((event as CustomEvent<ThemePreference>).detail);
-    mq?.addEventListener("change", onChange);
     window.addEventListener(THEME_EVENT, follow);
-    return () => {
-      mq?.removeEventListener("change", onChange);
-      window.removeEventListener(THEME_EVENT, follow);
-    };
+    return () => window.removeEventListener(THEME_EVENT, follow);
   }, [defaultTheme]);
+
+  useLayoutEffect(() => {
+    if (was.current !== dark) holdTransitions(root.current ? root.current() : document.documentElement);
+    was.current = dark;
+  }, [dark]);
 
   useEffect(() => {
     if (chosen === null) return;
@@ -116,7 +113,10 @@ export function ThemeProvider({ children, defaultTheme = "system", target }: The
     window.dispatchEvent(new CustomEvent<ThemePreference>(THEME_EVENT, { detail: next }));
   }, []);
 
-  const value = useMemo<ThemeContextValue>(() => ({ theme, resolvedTheme: theme === "system" ? system : theme, setTheme }), [theme, system, setTheme]);
+  const value = useMemo(
+    () => ({ theme, resolvedTheme: theme === "system" ? (dark ? "dark" : "light") : theme, setTheme, sheetsOnPhone }),
+    [theme, dark, setTheme, sheetsOnPhone],
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 ThemeProvider.displayName = "ThemeProvider";

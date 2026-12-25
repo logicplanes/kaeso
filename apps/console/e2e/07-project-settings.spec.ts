@@ -8,7 +8,7 @@ const orgOf = (page: Page) => /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathnam
 
 test("rename and content logging; provider keys are the organization's alone", async ({ page }) => {
   await signInToProject(page);
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Project settings" }).click();
   await expect(page).toHaveTitle(/^Settings · /);
 
   const name = page.getByRole("textbox", { name: "Project name" });
@@ -40,8 +40,7 @@ test("a project is archived after typing its name", async ({ page }) => {
   await create.getByLabel("Name").fill("Short-lived");
   await create.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("navigation", { name: "Console" }).getByText("Short-lived", { exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "All projects", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Project settings" }).click();
   await page.getByRole("button", { name: "Archive project" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Archive Short-lived?" });
   await expect(confirm.getByRole("button", { name: "Archive project" })).toBeDisabled();
@@ -60,7 +59,7 @@ test("a project is archived after typing its name", async ({ page }) => {
 
 test("a project's picture is uploaded, shown beside its name, and removed", async ({ page }) => {
   await signInToProject(page);
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Project settings" }).click();
   const sidebar = page.getByRole("navigation", { name: "Console" });
   const picture = (where: Locator) => where.locator('img[src*="/platform/v1/me/avatars/"]');
   await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeVisible();
@@ -78,8 +77,8 @@ test("a project's picture is uploaded, shown beside its name, and removed", asyn
   await expect(picture(sidebar)).toHaveCount(1);
 
   await row.click();
-  await expect(sidebar.getByRole("link", { name: "All projects", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(sidebar.getByRole("button", { name: FIRST_PROJECT, exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Project settings" }).click();
   await page.locator('input[type="file"]').setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a picture") });
   await expect(toastText(page, "Choose a PNG, JPEG or WebP image.")).toBeVisible();
 

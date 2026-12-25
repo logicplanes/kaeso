@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banner, Section, Select, SettingsGroup, SettingsRow, Status, Switch } from "@logicplanes/kaeso-ui";
+import { Banner, Section, Select, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { NotificationDelivery } from "~/api/generated/types";
@@ -7,8 +7,9 @@ import { notificationsQuery } from "~/api/queries/me";
 import { useApiMutation } from "~/auth/mutation";
 import { LoadFailed } from "~/features/org/load-failed";
 import { areaName, deliveryOptions, kindWords } from "~/kaeso/notification-kinds";
-import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
+import { SettingsLoading, headingLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 type Change = { kind: string; delivery: NotificationDelivery };
 
@@ -26,15 +27,11 @@ export function NotificationsPage() {
   const sends = settings?.sends_email ?? false;
   const pending = save.isPending ? save.variables : undefined;
   return (
-    <SettingsPage
-      title={t("account.notifications", "Notifications")}
-      context={t("account.title", "Account")}
-      description={t("account.notificationsPageHint", "The emails Kaeso sends you, and when they go out.")}
-    >
+    <SettingsPage title={t("account.notifications", "Notifications")} context={t("account.title", "Account")}>
       {current.isError ? (
         <LoadFailed query={current} title={t("account.notificationsFailed", "Your notification settings couldn't load")} />
       ) : !settings ? (
-        <SettingsLoading rows={4} />
+        <SettingsLoading sections={[2, 2, 8].map((rows) => ({ title: headingLoading, rows }))} />
       ) : (
         <>
           {!sends && (
@@ -57,11 +54,11 @@ export function NotificationsPage() {
                         kind.always ? (
                           <Status tone="neutral">{t("account.alwaysSent", "Always sent")}</Status>
                         ) : kind.scheduled ? (
-                          <Switch
+                          <SavedSwitch
                             aria-label={words.name}
-                            checked={value !== "off"}
-                            disabled={!sends || save.isPending}
-                            onCheckedChange={(on) => save.mutate({ kind: kind.kind, delivery: on ? "now" : "off" })}
+                            checked={kind.delivery !== "off"}
+                            disabled={!sends}
+                            save={(on) => save.mutateAsync({ kind: kind.kind, delivery: on ? "now" : "off" })}
                           />
                         ) : (
                           <Select

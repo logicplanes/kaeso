@@ -17,6 +17,7 @@ export const en = {
   "search.pages": "Pages",
   "search.headings": "On pages",
   "search.mentioned": "Also mentioned on",
+  "search.related": "Related",
   "search.theme": "Theme",
   "search.language": "Language",
   "search.loadFailed": "The search couldn't load; try again",

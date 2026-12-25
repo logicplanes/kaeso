@@ -2,8 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { allKeysQuery, keyFilter } from "~/api/queries/keys";
 import { unlessShown } from "~/api/unless-shown";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
+import { KeyBody } from "~/features/project/keys/key-sheet";
 import { KeysPage, type KeysSearch } from "~/features/project/keys/keys-page";
-import { ModelTokensPage } from "~/features/project/keys/model-tokens-page";
+import { ModelTokensPage } from "~/features/project/keys/model-tokens";
 import { isKeySort } from "~/kaeso/key-sort";
 
 const keysSearch = (s: Record<string, unknown>): KeysSearch => ({
@@ -21,14 +22,14 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
     const { owner, scope, tokenEntry } = keysSearch(search);
     return { owner, archived: !!scope, tokens: !!tokenEntry };
   },
-  loader: ({ context, params, deps, cause }) => {
+  loader: async ({ context, params, deps, cause, location }) => {
     if (deps.tokens) {
-      return context.queryClient.prefetchQuery(modelTokensQuery(params.org, params.project));
+      await Promise.all([ModelTokensPage.preload(), context.queryClient.prefetchQuery(modelTokensQuery(params.org, params.project))]);
+      return;
     }
-    // A key's sheet shows its allowed networks, split from the page.
-    void Promise.allSettled([import("~/kaeso/allowed-networks-section")]);
+    if (keysSearch(location.search).key) KeyBody.preload();
     const keys = allKeysQuery(params.org, params.project, keyFilter(deps));
-    return unlessShown(context.queryClient, cause, keys, keys.queryKey.slice(0, -1));
+    await unlessShown(context.queryClient, cause, keys, keys.queryKey.slice(0, -1));
   },
   component: Keys,
 });

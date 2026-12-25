@@ -25,12 +25,12 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertFalse(json.contains("0,1"))
     }
 
-    func testGeometryJSONIsWholePoints() throws {
-        XCTAssertEqual(geometry.json, #"{"titlebar":52,"leading":146,"control":28}"#)
-        let parsed = try object(ShellGeometry(titlebar: 60.9, leading: 146.2, control: 22.4).json)
-        XCTAssertEqual(parsed["titlebar"] as? Int, 60)
-        XCTAssertEqual(parsed["leading"] as? Int, 146)
-        XCTAssertEqual(parsed["control"] as? Int, 22)
+    func testGeometryJSONWritesAPointWhateverTheLocale() throws {
+        let whole = ShellGeometry(titlebar: 52, leading: 146, rail: 52, inset: 8, corner: 18, card: .always)
+        XCTAssertEqual(whole.json, #"{"titlebar":52,"leading":146,"rail":52,"inset":8,"corner":18,"card":"always"}"#)
+        let parsed = try object(ShellGeometry(titlebar: 42, leading: 157, rail: 78.4, inset: 6.4).json)
+        XCTAssertEqual(parsed["rail"] as? Double, 78.4)
+        XCTAssertEqual(parsed["inset"] as? Double, 6.4)
     }
 
     func testLiteralIsAJavaScriptStringOfTheText() throws {
@@ -52,14 +52,14 @@ final class ShellScriptTests: XCTestCase {
 
     func testEventsReachThePageAsCustomEvents() throws {
         let page = try ShellPage()
-        try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 152.4)))
+        try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 152, rail: 52, inset: 8, corner: 8)))
         try page.run(ShellScript.appearanceEvent(ShellAppearance(sidebar: "solid", transparency: 0.456, styles: ["translucent", "solid"])))
-        try page.run(ShellScript.toggleSidebarEvent)
+        try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
         try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2"), at: instance))
         XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell","kaeso:shell"]"#)
-        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"control":28}"#)
+        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"rail":52,"inset":8,"corner":8,"card":"never"}"#)
         XCTAssertEqual(page.json("dispatched[1].detail"), #"{"type":"appearance","sidebar":"solid","transparency":0.46,"styles":["translucent","solid"]}"#)
-        XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar"}"#)
+        XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar","pointer":false}"#)
         XCTAssertEqual(page.json("dispatched[3].detail"), #"{"type":"updates","automatic":false,"version":"1.4.2"}"#)
     }
 
@@ -83,41 +83,8 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(page.string("attributes['data-shell-sidebar']"), "glass")
         XCTAssertEqual(page.string("properties['--k-shell-titlebar']"), "52px")
         XCTAssertEqual(page.string("properties['--k-shell-leading']"), "146px")
-        XCTAssertEqual(page.string("properties['--k-shell-control']"), "28px")
         XCTAssertEqual(page.string("String(document.adoptedStyleSheets.length)"), "1")
         XCTAssertEqual(page.string("document.adoptedStyleSheets[0].text"), stylesheet)
-        XCTAssertEqual(page.string("typeof kaesoShell.tabs"), "undefined")
-    }
-
-    func testTheKeptTabsGoOnlyToTheInstancesOwnPages() throws {
-        let saved = #"{"current":"a1","tabs":[{"id":"a1","url":"/keys","title":"</script> \u2028 Keys"}]}"#
-        let tabs = ShellTabs(saved: saved, origin: "https://kaeso.example.com")
-        let own = try ShellPage()
-        try own.run(ShellScript.source(geometry: geometry, appearance: appearance, tabs: tabs, stylesheet: ""))
-        XCTAssertEqual(own.json("kaesoShell.tabs.saved"), #"{"current":"a1","tabs":[{"id":"a1","url":"/keys","title":"</script>   Keys"}]}"#)
-        XCTAssertEqual(own.string("String(Object.isFrozen(kaesoShell.tabs))"), "true")
-
-        let none = try ShellPage()
-        try none.run(ShellScript.source(geometry: geometry, appearance: appearance, tabs: ShellTabs(saved: "null", origin: "https://kaeso.example.com"), stylesheet: ""))
-        XCTAssertEqual(none.json("kaesoShell.tabs"), #"{"saved":null}"#, "a window without kept tabs still tells the console it may draw them")
-
-        let elsewhere = try ShellPage(origin: "https://sso.example.com")
-        try elsewhere.run(ShellScript.source(geometry: geometry, appearance: appearance, tabs: tabs, stylesheet: ""))
-        XCTAssertEqual(elsewhere.string("typeof kaesoShell.tabs"), "undefined", "a sign-in page of another site never reads the console's pages")
-        XCTAssertEqual(elsewhere.string("kaesoShell.platform"), "macos")
-    }
-
-    func testTheWindowsCommandsReachThePageAsEvents() throws {
-        let page = try ShellPage()
-        try page.run(ShellScript.tabEvent("new", ["url": "/keys?q=\"a\"", "inFront": true]))
-        try page.run(ShellScript.tabEvent("select", ["number": 9]))
-        try page.run(ShellScript.tabEvent("close"))
-        try page.run(ShellScript.historyEvent("go", ["delta": -2]))
-        try page.run(ShellScript.historyEvent("back", ["type": "drag"]))
-        XCTAssertEqual(page.json("dispatched.map(function (e) { return e.detail; })"), """
-        [{"action":"new","inFront":true,"type":"tab","url":"/keys?q=\\"a\\""},{"action":"select","number":9,"type":"tab"},\
-        {"action":"close","type":"tab"},{"action":"go","delta":-2,"type":"history"},{"action":"back","type":"history"}]
-        """)
     }
 
     func testTheShellOffersTheUpdateChoiceOnlyWhenTheAppUpdatesItself() throws {
@@ -213,6 +180,39 @@ final class ShellScriptTests: XCTestCase {
         }
     }
 
+    // The card of a page without a sidebar is for the instance's own pages, and comes and goes with what the app knows of its console.
+    func testOnlyTheInstancesPagesBecomeACard() throws {
+        let marked = "String('data-shell-card' in attributes)"
+        var card = geometry
+        card.card = .wide
+        for (origin, wanted) in [("https://kaeso.example.com", "true"), ("https://login.example.org", "false")] {
+            let page = try ShellPage(origin: origin)
+            try page.run(ShellScript.source(geometry: card, appearance: appearance, instance: instance, stylesheet: ""))
+            XCTAssertEqual(page.string(marked), wanted, origin)
+            try page.run(ShellScript.geometryEvent(geometry))
+            XCTAssertEqual(page.string(marked), "false", origin)
+            try page.run(ShellScript.geometryEvent(card))
+            XCTAssertEqual(page.string(marked), wanted, origin)
+        }
+    }
+
+    // What a page focuses by itself, or a sidebar opened with the pointer, draws no keyboard ring until a key is used.
+    func testTheInstancesPagesStartWithoutAKeyboardRing() throws {
+        let marked = "String('data-k-pointer' in attributes)"
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+        XCTAssertEqual(page.string(marked), "true")
+        try page.run("delete attributes['data-k-pointer'];")
+        try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
+        XCTAssertEqual(page.string(marked), "false")
+        try page.run(ShellScript.toggleSidebarEvent(byPointer: true))
+        XCTAssertEqual(page.string(marked), "true")
+
+        let other = try ShellPage(origin: "https://login.example.org")
+        try other.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+        XCTAssertEqual(other.string(marked), "false")
+    }
+
     func testAppearanceValuesReachThePageAsText() throws {
         let odd = #"solid"});alert(1);({"x":""#
         let page = try ShellPage()
@@ -256,13 +256,95 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(page.json("kaesoShell.appearance"), #"{"sidebar":"solid","transparency":0.25,"styles":["translucent","solid"]}"#)
         XCTAssertEqual(page.string("attributes['data-shell-sidebar']"), "solid")
 
+        XCTAssertEqual(page.string("properties['--k-shell-through']"), "0%")
+        for (transparency, through) in [(0.5, "0%"), (0.75, "50%"), (1, "100%")] {
+            try page.run(ShellScript.appearanceEvent(ShellAppearance(sidebar: "translucent", transparency: transparency, styles: ["translucent"])))
+            XCTAssertEqual(page.string("properties['--k-shell-through']"), through)
+        }
+
         try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 160)))
         XCTAssertEqual(page.string("properties['--k-shell-titlebar']"), "60px")
         XCTAssertEqual(page.string("properties['--k-shell-leading']"), "160px")
 
         try page.run("selectors['[data-sidebar-root] [data-sidebar-collapse]'] = { click: function () { clicks += 1; } };")
-        try page.run(ShellScript.toggleSidebarEvent)
+        try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
         XCTAssertEqual(page.string("String(clicks)"), "1")
+    }
+
+    // The panel's button only closes a panel over the page, and the page's opens it; a page without one leaves both to the panel's.
+    func testTheWindowsSidebarButtonPressesTheConsolesThatFits() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        let pressed = {
+            try page.run("pressed = '';")
+            try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
+            return page.string("pressed")
+        }
+        let hidden = "selectors['[data-panel-hidden]:not([data-panel-over])']"
+        try page.run("""
+        var pressed = "";
+        function button(name) { return { click: function () { pressed += name; } }; }
+        selectors['[data-sidebar-root] [data-sidebar-collapse]'] = button("panel");
+        selectors['[data-sidebar-expand]'] = button("page");
+        selectors['[data-phone-bar] button[aria-haspopup="dialog"]'] = button("bar");
+        """)
+        XCTAssertEqual(try pressed(), "panel", "a panel that shows is hidden, or put away")
+        try page.run("\(hidden) = {};")
+        XCTAssertEqual(try pressed(), "page", "a hidden panel comes")
+        try page.run("delete selectors['[data-sidebar-expand]'];")
+        XCTAssertEqual(try pressed(), "panel", "also on a page without a button of its own")
+        try page.run("lg.matches = false; selectors['[data-app-frame=\"screen\"]'] = { getAttribute: function () { return null; } };")
+        XCTAssertEqual(try pressed(), "bar", "an earlier console's narrow window has its bar")
+    }
+
+    func testThePageLearnsWhetherItsWindowIsInFront() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, active: false, stylesheet: ""))
+        XCTAssertEqual(page.string("String('data-shell-inactive' in attributes)"), "true")
+        try page.run(ShellScript.activeEvent(true))
+        XCTAssertEqual(page.string("String('data-shell-inactive' in attributes)"), "false")
+        try page.run(ShellScript.activeEvent(false))
+        XCTAssertEqual(page.string("String('data-shell-inactive' in attributes)"), "true")
+    }
+
+    // A popup runs the script of the page that opened it, which its opening puts behind another window; nothing tells it later.
+    func testAPopupNeverStartsDimmed() throws {
+        let popup = try ShellPage()
+        try popup.run("window.opener = {};")
+        try popup.run(ShellScript.source(geometry: geometry, appearance: appearance, active: false, stylesheet: ""))
+        XCTAssertEqual(popup.string("String('data-shell-inactive' in attributes)"), "false")
+    }
+
+    // The console says where its sidebar stands; an earlier one, which says nothing, has it from 64rem, and so has the card of a
+    // page without a console until the app knows of the rail. A window the page opened goes by 64rem alone.
+    func testTheTitleBarsLineIsThePagesWhereTheSidebarStandsBesideIt() throws {
+        let beside = "String('data-shell-beside' in attributes)"
+        let screen = { (nav: String) in "selectors['[data-app-frame=\"screen\"]'] = { getAttribute: function () { return \(nav); }, querySelector: function () { return null; } }; observers.forEach(function (o) { o.fn(); });" }
+        for wide in [true, false] {
+            let page = try ShellPage()
+            try page.run("lg.matches = \(wide);")
+            try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+            var geometry = geometry
+            for (card, shown) in [(ShellGeometry.ShowsCard.never, wide), (.wide, wide), (.always, true)] {
+                geometry.card = card
+                try page.run(ShellScript.geometryEvent(geometry))
+                XCTAssertEqual(page.string(beside), "\(shown)", "no console, the card \(card)")
+            }
+            try page.run(screen("null"))
+            XCTAssertEqual(page.string(beside), "\(wide)", "an earlier console")
+            try page.run("lg.matches = \(!wide); lg.change();")
+            XCTAssertEqual(page.string(beside), "\(!wide)", "an earlier console in a window of another width")
+            try page.run(screen("'phone'") + "lg.matches = false; lg.change();")
+            XCTAssertEqual(page.string(beside), "false")
+            try page.run(screen("'sidebar'"))
+            XCTAssertEqual(page.string(beside), "true", "beside a rail at any width")
+            try page.run(ShellScript.popupEvent)
+            XCTAssertEqual(page.string(beside), "false", "in a window the page opened")
+            try page.run(ShellScript.geometryEvent(geometry))
+            XCTAssertEqual(page.string("String('data-shell-card' in attributes)"), "false", "which its pages fill")
+            try page.run("delete selectors['[data-app-frame=\"screen\"]']; lg.matches = \(wide); lg.change();")
+            XCTAssertEqual(page.string(beside), "\(wide)", "a page without a sidebar there")
+        }
     }
 
     func testAskedToMeasureThePageReportsItsFrameAtOnceWithoutWaitingForAFrame() throws {
@@ -271,7 +353,7 @@ final class ShellScriptTests: XCTestCase {
         let frames = "posted.filter(function (m) { return m.type === 'frame'; })"
         XCTAssertEqual(page.json(frames), "[]")
         try page.run(ShellScript.measureEvent)
-        XCTAssertEqual(page.json(frames), #"[{"type":"frame","present":false,"collapsed":false,"width":0,"panel":"","content":null}]"#)
+        XCTAssertEqual(page.json(frames), #"[{"type":"frame","present":false,"collapsed":false,"over":false,"rail":false,"covered":false,"width":0,"panel":""}]"#)
     }
 
     // WebKit holds animation frames back while the window moves between spaces, as on the way out of full screen.
@@ -281,7 +363,7 @@ final class ShellScriptTests: XCTestCase {
         let frames = "posted.filter(function (m) { return m.type === 'frame'; }).map(function (m) { return m.present; })"
         let resize = "listeners.resize.forEach(function (fn) { fn(); });"
         try page.run(ShellScript.measureEvent)
-        try page.run("selectors['[data-app-frame=\"screen\"]'] = { querySelector: function () { return null; } };" + resize)
+        try page.run("selectors['[data-app-frame=\"screen\"]'] = { getAttribute: function () { return null; }, querySelector: function () { return null; } };" + resize)
         XCTAssertEqual(page.json(frames), "[false]", "no animation frame came")
         try page.run("runTimers();")
         XCTAssertEqual(page.json(frames), "[false,true]")
@@ -291,7 +373,7 @@ final class ShellScriptTests: XCTestCase {
 
     func testAPressInTheTitlebarBandAsksForADrag() throws {
         let page = try ShellPage()
-        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
         let drags = "String(posted.filter(function (m) { return m.type === 'drag'; }).length)"
 
         try page.run("press({ clientY: 20 });")
@@ -302,6 +384,24 @@ final class ShellScriptTests: XCTestCase {
         try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 146)))
         try page.run("press({ clientY: 55 });")
         XCTAssertEqual(page.string(drags), "2")
+    }
+
+    func testAnotherSitesPageNeverAsksForADrag() throws {
+        let page = try ShellPage(origin: "https://login.example.org")
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+        try page.run("press({ clientY: 20 });")
+        XCTAssertEqual(page.string("String(posted.filter(function (m) { return m.type === 'drag'; }).length)"), "0")
+    }
+
+    // The library keeps its mark through a key with a modifier, but ⌥Tab moves the focus.
+    func testATabWithAnyModifierShowsTheFocusAndNoOtherKeyDoes() throws {
+        let page = try ShellPage()
+        let marked = "String('data-k-pointer' in attributes)"
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
+        try page.run("listeners.keydown.forEach(function (fn) { fn({ key: 'k', metaKey: true }); });")
+        XCTAssertEqual(page.string(marked), "true")
+        try page.run("listeners.keydown.forEach(function (fn) { fn({ key: 'Tab', altKey: true }); });")
+        XCTAssertEqual(page.string(marked), "false")
     }
 }
 
@@ -320,7 +420,8 @@ private final class ShellPage {
     window.webkit = { messageHandlers: { kaesoShell: { postMessage: function (m) { posted.push(JSON.parse(JSON.stringify(m))); } } } };
     window.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
     window.dispatchEvent = function (e) { dispatched.push(e); (listeners[e.type] || []).forEach(function (fn) { fn(e); }); return true; };
-    window.matchMedia = function () { return { matches: true, addEventListener: function () {} }; };
+    var lg = { matches: true, addEventListener: function (type, fn) { lg.change = fn; } };
+    window.matchMedia = function () { return lg; };
     window.requestAnimationFrame = function () { return 0; };
     var timers = [];
     window.setTimeout = function (fn) { timers.push(fn); return timers.length; };
@@ -338,7 +439,10 @@ private final class ShellPage {
     var document = {
       documentElement: {
         setAttribute: function (k, v) { attributes[k] = String(v); },
+        toggleAttribute: function (k, on) { if (on) attributes[k] = ""; else delete attributes[k]; },
         getAttribute: function (k) { return k in attributes ? attributes[k] : null; },
+        hasAttribute: function (k) { return k in attributes; },
+        removeAttribute: function (k) { delete attributes[k]; },
         style: { setProperty: function (k, v) { properties[k] = v; } }
       },
       adoptedStyleSheets: [],
@@ -348,7 +452,9 @@ private final class ShellPage {
     function press(options) {
       var target = Object.create(Element.prototype);
       target.closest = function () { return options.interactive ? target : null; };
-      var event = { button: options.button || 0, clientY: options.clientY, metaKey: !!options.metaKey, ctrlKey: false, shiftKey: false, altKey: false, target: target };
+      target.matches = function () { return false; };
+      target.getBoundingClientRect = function () { return { left: 0, top: 0 }; };
+      var event = { button: options.button || 0, clientX: 0, clientY: options.clientY, metaKey: !!options.metaKey, ctrlKey: false, shiftKey: false, altKey: false, target: target };
       (documentListeners.mousedown || []).forEach(function (fn) { fn(event); });
     }
     """

@@ -19,7 +19,6 @@ flowchart TD
     runner[Compose 运行器]
     folder[(实例文件夹)]
     proxy[docker-proxy]
-    filter[docker-filter]
     socket[Docker 套接字]
     flag[(维护标志)]
     caddy[Caddy]
@@ -28,7 +27,7 @@ flowchart TD
   gateway --> postgres
   gateway -- 开始更新 --> updater
   github -- 版本文件、<br>证明和镜像 --> updater
-  updater -- 网络 docker --> proxy --> filter --> socket
+  updater -- 网络 docker --> proxy -- 仅通过 docker-filter --> socket
   updater -- 启动 --> runner
   folder -- 只读 --> runner
   runner -- 网络 docker --> proxy

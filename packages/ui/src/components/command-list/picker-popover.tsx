@@ -1,7 +1,10 @@
-import { forwardRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { forwardRef, useMemo, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { cn } from "../../utils/cn.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
+import { usePhoneSheet } from "../../hooks/use-phone.js";
+import { usePhoneLayer } from "../../utils/phone-layer.js";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
@@ -19,15 +22,6 @@ export const KAESO_PICKER_POPOVER_VARIANTS = {
   },
 } as const;
 
-const NARROW = "(max-width: 767px)";
-const subscribeNarrow = (onChange: () => void) => {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const q = window.matchMedia(NARROW);
-  q.addEventListener("change", onChange);
-  return () => q.removeEventListener("change", onChange);
-};
-const isNarrow = () => typeof window !== "undefined" && !!window.matchMedia?.(NARROW).matches;
-
 export interface PickerPopoverProps {
   trigger: ReactElement;
   title: string;
@@ -44,21 +38,31 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
 ) {
   const t = useUiText();
   const container = usePortalContainer();
-  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
-  const change = onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {};
-  const state = open !== undefined ? { open } : {};
-  if (narrow)
+  const phone = usePhoneSheet();
+  const layer = usePhoneLayer<HTMLDivElement>();
+  const refs = useMemo(() => mergeRefs(layer.ref, ref), [layer.ref, ref]);
+  // Held here, so one that is open stays open when a turned phone makes a sheet of it or a popover again.
+  const [own, setOwn] = useState(false);
+  const state = {
+    open: open ?? own,
+    onOpenChange: (o: boolean) => {
+      setOwn(o);
+      onOpenChange?.(o);
+    },
+  };
+  if (phone)
     return (
-      <BaseDialog.Root {...state} {...change}>
+      <BaseDialog.Root {...state}>
         <BaseDialog.Trigger render={trigger} />
         <BaseDialog.Portal container={container}>
-          <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay opacity-50 backdrop-motion" />
+          <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-50 bg-overlay opacity-50 backdrop-motion" />
           <BaseDialog.Popup
-            ref={ref}
+            ref={refs}
+            data-phone-layer=""
             data-side="bottom"
-            className="fixed inset-safe-8 z-50 flex flex-col overflow-hidden rounded-sheet bg-raised text-fg shadow-dialog outline-none sheet-motion"
+            className="phone-picker fixed z-50 flex flex-col overflow-hidden bg-raised text-fg shadow-dialog outline-none sheet-motion"
           >
-            <div className="flex min-h-60 shrink-0 items-center gap-12 px-24 py-12 hairline-b-strong">
+            <div data-layer-handle="" className="foot:phone-layer-grip relative flex min-h-60 shrink-0 items-center gap-12 px-16 pt-12 pb-4">
               <BaseDialog.Title className="min-w-0 flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</BaseDialog.Title>
               <BaseDialog.Close
                 render={<Button variant="ghost" size="sm" icon={icons.close} aria-label={t("pickerPopover.close", "Close")} tooltip={false} />}
@@ -70,7 +74,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
       </BaseDialog.Root>
     );
   return (
-    <BasePopover.Root {...state} {...change} modal={false}>
+    <BasePopover.Root {...state} modal={false}>
       <BasePopover.Trigger render={trigger} />
       <BasePopover.Portal container={container}>
         <BasePopover.Positioner
@@ -86,7 +90,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
             ref={ref}
             aria-label={title}
             className={cn(
-              "flex max-w-full-bleed-4 flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion",
+              "flex max-w-(--available-width) flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion",
               KAESO_PICKER_POPOVER_VARIANTS.width[width].classes,
             )}
           >

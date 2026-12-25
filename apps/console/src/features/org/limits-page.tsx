@@ -24,6 +24,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
+import { PageSection } from "~/shell/settings-page";
 
 const LIMITS_KEY = (org: string) => ["orgs", org, "limits"] as const;
 
@@ -170,7 +171,6 @@ export function OrgLimitsPage({ org }: { org: string }) {
       title={t("org.limits.title", "Limits")}
       hidden={t("org.limits.hidden", "You can't see the organization's limits here")}
       right="org.limits.view"
-      description={t("org.limits.description", "Limits and budgets across all projects, or the ones you choose.")}
       actions={
         canManage ? (
           <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => open()}>
@@ -179,22 +179,28 @@ export function OrgLimitsPage({ org }: { org: string }) {
         ) : null
       }
     >
-      <List
-        aria-label={t("org.limits.title", "Limits")}
-        items={items}
-        loading={limits.isPending}
-        ghost={!limits.isError && { subtitle: false, meta: 1 }}
-        empty={
-          limits.isError ? (
-            <LoadFailed query={limits} title={t("org.limits.loadFailed", "The organization's limits couldn't load")} size="md" />
-          ) : (
-            <Empty
-              title={t("org.limits.none", "No organization limits yet")}
-              description={t("org.limits.noneHint", "Add one to cap what every project spends together, such as $200 a month on Anthropic.")}
-            />
-          )
-        }
-      />
+      <PageSection
+        count={limits.data?.length ? t("org.limits.count", "{count, plural, one {# limit} other {# limits}}", { count: limits.data.length }) : undefined}
+      >
+        <List
+          stackOnPhone
+          aria-label={t("org.limits.title", "Limits")}
+          items={items}
+          loading={limits.isPending}
+          {...(canManage ? { onOpen: (item: { id: string }) => open(list.find((l) => l.id === item.id)) } : {})}
+          ghost={!limits.isError && { subtitle: false, meta: 1 }}
+          empty={
+            limits.isError ? (
+              <LoadFailed query={limits} title={t("org.limits.loadFailed", "The organization's limits couldn't load")} size="md" />
+            ) : (
+              <Empty
+                title={t("org.limits.none", "No organization limits yet")}
+                description={t("org.limits.noneHint", "Add one to cap what every project spends together, such as $200 a month on Anthropic.")}
+              />
+            )
+          }
+        />
+      </PageSection>
       <DialogScope open={dialogOpen}>
         <OrgLimitDialog
           org={org}

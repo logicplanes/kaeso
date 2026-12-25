@@ -22,6 +22,13 @@ export default tseslint.config(
       "kaeso/no-color": "error",
       "kaeso/no-literal-text": "error",
       "no-console": ["error", { allow: ["error"] }],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: 'JSXOpeningElement[name.name="Switch"] JSXAttribute[name.name="onCheckedChange"] CallExpression[callee.property.name=/^mutate/]',
+          message: "Use SavedSwitch (~/kaeso/saved-switch): a switch that saves shows on or off only once the server has answered.",
+        },
+      ],
     },
   },
   {
@@ -29,11 +36,11 @@ export default tseslint.config(
     rules: { "kaeso/no-literal-text": "off" },
   },
   {
-    files: ["scripts/**/*.mjs", "stack/**/*.mjs", "e2e/**/*.ts", "eslint/**/*.js", "*.config.{js,ts}"],
+    files: ["scripts/**/*.mjs", "stack/**/*.mjs", "e2e/**/*.ts", "first-load/**/*.ts", "eslint/**/*.js", "*.config.{js,ts}"],
     languageOptions: { globals: globals.node },
   },
   {
-    files: ["scripts/demo-page.mjs", "scripts/shots-page.mjs"],
+    files: ["scripts/demo-page.mjs", "scripts/shots-page.mjs", "first-load/browser.js", "src/boot.js"],
     languageOptions: { globals: globals.browser },
   },
   {

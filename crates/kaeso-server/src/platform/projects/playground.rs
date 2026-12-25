@@ -393,6 +393,7 @@ fn refusal(f: &Failure, ask: &Ask) -> ApiError {
             "model",
             format!("Several providers serve `{m}` here; name it as `provider/{m}`."),
         ),
+        Stage::UnreadableAlias => ApiError::Unavailable(e.message.clone()),
         Stage::ModelAccess(m) => ApiError::PermissionDenied(format!(
             "The model `{m}` is not among the models you may use in this project."
         )),

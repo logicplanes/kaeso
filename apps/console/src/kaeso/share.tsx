@@ -1,27 +1,48 @@
-import { Suspense, lazy } from "react";
+import { lazy } from "react";
 import { Button, icons } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
-import { usePhone } from "~/shell/use-phone";
+import { useBar, usePhone } from "~/shell/use-phone";
+import { PhoneActions } from "./phone-actions";
 import type { ShareTarget } from "./share-button";
+import { Late } from "~/shell/late";
 
 // The button loads with its page's other lazy parts, so the pages that offer it keep their bundle budgets.
 const ShareButton = lazy(() => import("./share-button").then((m) => ({ default: m.ShareButton })));
 
 export function ShareTrigger({
   compact,
+  quiet,
   disabled,
   disabledReason,
   onClick,
 }: {
   compact?: boolean | undefined;
+  quiet?: boolean | undefined;
   disabled: boolean;
   disabledReason?: string | undefined;
   onClick?: (() => void) | undefined;
 }) {
-  const phone = usePhone();
+  const bar = useBar();
+  const small = usePhone();
+  // In the bar of a small window sharing waits behind "…", with whatever else a page can do.
+  if (bar && (compact || quiet))
+    return (
+      <PhoneActions
+        items={[
+          {
+            label: t("kaeso.share.share", "Share"),
+            icon: icons.alias,
+            disabled,
+            ...(disabledReason ? { reason: disabledReason } : {}),
+            onClick,
+          },
+        ]}
+      />
+    );
   const state = { disabled, ...(disabledReason ? { disabledReason } : {}), ...(onClick ? { onClick } : {}) };
-  return compact && phone ? (
-    <Button size="sm" icon={icons.alias} aria-label={t("kaeso.share.share", "Share")} {...state} />
+  // Beside the rail of a small window its picture is enough, so the page keeps its name.
+  return quiet || (small && !bar) ? (
+    <Button size="sm" variant="quiet" icon={icons.alias} aria-label={t("kaeso.share.share", "Share")} {...state} />
   ) : (
     <Button size="sm" leadingIcon={icons.alias} {...state}>
       {t("kaeso.share.share", "Share")}
@@ -32,9 +53,9 @@ export function ShareTrigger({
 export function Share({ org, target, compact }: { org: string; target: ShareTarget; compact?: boolean | undefined }) {
   return (
     // While its code loads, the button stands disabled in its place, as it does until the link policy is in, so the header doesn't move.
-    <Suspense fallback={<ShareTrigger compact={compact} disabled />}>
+    <Late stays fallback={<ShareTrigger compact={compact} disabled />}>
       <ShareButton org={org} target={target} compact={compact} />
-    </Suspense>
+    </Late>
   );
 }
 

@@ -1,90 +1,106 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Badge, Sidebar, Text } from "@logicplanes/kaeso-ui";
+import { AppSidebar, AppSidebarFilter, Badge } from "@logicplanes/kaeso-ui";
 import { updatesQuery } from "~/api/queries/instance";
 import { prefetchSettingsLink } from "~/api/queries/settings-prefetch";
 import { waitsForAdmin } from "~/features/instance/update-status";
 import { useMemberships, useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
+import type { Area } from "./areas";
 import { readLast } from "./last";
-import { BackToApp } from "./app-sidebar";
 import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages, type SettingsPage } from "./settings-pages";
 import { useShellParams } from "./params";
-import { useRevealCurrent } from "./reveal-current";
 
-export function SettingsSidebar() {
-  const rows = useRevealCurrent();
+interface Group {
+  area: Area;
+  base: string;
+  /** Whose pages these are: a heading, or the panel's title over the first ones. */
+  owner: string | undefined;
+  label?: string;
+  pages: SettingsPage[];
+}
+
+// What people open most in an organization's settings, above the rest.
+const FIRST = new Set(["members", "limits", "audit-log"]);
+
+/** The settings of the organization and the instance, or the person's account. A search finds a page in all of them. */
+export function SettingsPanel({ area }: { area: Area }) {
   const params = useShellParams();
   const session = useSession();
   const memberships = useMemberships();
-  const last = readLast();
-  const org = params.org ?? last?.org ?? memberships[0]?.org_id ?? "";
-  const orgName = session.memberships.find((m) => m.org_id === org)?.org_name ?? t("common.organization", "Organization");
+  const org = params.org ?? readLast()?.org ?? memberships[0]?.org_id ?? "";
   const orgRights = useOrgRights(org);
   const [query, setQuery] = useState("");
   const pathname = useLocation({ select: (l) => l.pathname });
   const updates = useQuery({ ...updatesQuery, enabled: session.can_administer_instance });
-  const trailing = (p: SettingsPage) =>
-    p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
-  const match = (p: SettingsPage) => !query.trim() || p.label().toLowerCase().includes(query.trim().toLowerCase());
-  const ownPages = accountPages();
-  const orgPages = org ? ORG_SETTINGS_PAGES.filter((p) => !p.right || orgRights.has(p.right)) : [];
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const words = query.trim().toLowerCase();
+  const orgName = org ? (session.memberships.find((m) => m.org_id === org)?.org_name ?? t("common.organization", "Organization")) : undefined;
+  const orgPages = org ? ORG_SETTINGS_PAGES.filter((p) => !p.right || orgRights.has(p.right)) : [];
+  const orgBase = `/settings/orgs/${org}`;
+  const instance = t("shell.instance", "Instance");
+  const account = t("shell.account", "Account");
+  // A search lists each owner's pages once, under one heading.
+  const all: Group[] = [
+    ...(words
+      ? [{ area: "settings" as const, base: orgBase, owner: orgName, pages: orgPages }]
+      : [
+          { area: "settings" as const, base: orgBase, owner: orgName, pages: orgPages.filter((p) => FIRST.has(p.id)) },
+          {
+            area: "settings" as const,
+            base: orgBase,
+            owner: orgName,
+            label: t("common.settings", "Settings"),
+            pages: orgPages.filter((p) => !FIRST.has(p.id)),
+          },
+        ]),
+    { area: "settings", base: "/settings/instance", owner: instance, label: instance, pages: session.user.is_instance_admin ? INSTANCE_PAGES : [] },
+    { area: "account", base: "/settings/account", owner: account, pages: accountPages() },
+    { area: "account", base: "/settings", owner: undefined, pages: ABOUT_PAGES },
+  ];
+  const title = area === "account" ? account : orgPages.length ? orgName : instance;
+  const groups = all
+    .filter((g) => words || g.area === area)
+    .map((g) => ({ ...g, pages: g.pages.filter((p) => p.label().toLowerCase().includes(words)) }))
+    .filter((g) => g.pages.length);
+  const first = groups[0]?.pages[0] && `${groups[0].base}/${groups[0].pages[0].path}`;
+  const trailing = (p: SettingsPage): ReactNode =>
+    p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
   const prefetch = (e: SyntheticEvent) => {
     const href = (e.target as Element).closest("a")?.getAttribute("href");
     if (href) prefetchSettingsLink(queryClient, href);
   };
-  const matches = [
-    ...ownPages.filter(match).map((p) => `/settings/account/${p.path}`),
-    ...orgPages.filter(match).map((p) => `/settings/orgs/${org}/${p.path}`),
-    ...(session.user.is_instance_admin ? INSTANCE_PAGES.filter(match).map((p) => `/settings/instance/${p.path}`) : []),
-    ...ABOUT_PAGES.filter(match).map((p) => `/settings/${p.path}`),
-  ];
-  const anyMatch = matches.length > 0;
-  const group = (label: string | undefined, base: string, pages: SettingsPage[], extra?: (p: SettingsPage) => ReactNode) => {
-    const shown = pages.filter(match);
-    if (!shown.length) return null;
-    return (
-      <Sidebar.Group label={label} collapsible={false}>
-        {shown.map((p) => (
-          <Sidebar.Item
-            key={p.id}
-            icon={p.icon}
-            href={`${base}/${p.path}`}
-            active={pathname === `${base}/${p.path}` || pathname.startsWith(`${base}/${p.path}/`)}
-            trailing={extra?.(p)}
-          >
-            {p.label()}
-          </Sidebar.Item>
-        ))}
-      </Sidebar.Group>
-    );
-  };
   return (
-    <Sidebar aria-label={t("common.settings", "Settings")}>
-      <Sidebar.Brand lead={<BackToApp org={org} />}>
-        <Sidebar.CollapseToggle />
-      </Sidebar.Brand>
-      <Sidebar.Filter
+    <>
+      <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{title}</AppSidebar.Title>
+      <AppSidebarFilter
         label={t("shell.searchSettings", "Search settings")}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onClear={() => setQuery("")}
-        onKeyDown={(e) => e.key === "Enter" && query.trim() && matches[0] && void navigate({ href: matches[0] })}
+        onKeyDown={(e) => e.key === "Enter" && words && first && void navigate({ href: first })}
       />
-      <Sidebar.Content ref={rows} onPointerOver={prefetch} onFocus={prefetch}>
-        {group(t("shell.account", "Account"), "/settings/account", ownPages)}
-        {org && group(orgName, `/settings/orgs/${org}`, orgPages)}
-        {session.user.is_instance_admin && group(t("shell.instance", "Instance"), "/settings/instance", INSTANCE_PAGES, trailing)}
-        {group(undefined, "/settings", ABOUT_PAGES)}
-        {query.trim() && !anyMatch && (
-          <Text variant="small" tone="secondary" className="mx-12">
-            {t("shell.noSettingsMatch", "No settings match")}
-          </Text>
+      <AppSidebar.Content onPointerOver={prefetch} onFocus={prefetch}>
+        {groups.map((g) => (
+          <AppSidebar.Section key={`${g.base} ${g.label ?? ""}`} label={words ? g.owner : g.label === title ? undefined : g.label}>
+            {g.pages.map((p) => {
+              const href = `${g.base}/${p.path}`;
+              return (
+                <AppSidebar.Item key={p.id} icon={p.icon} href={href} active={pathname === href || pathname.startsWith(`${href}/`)} trailing={trailing(p)}>
+                  {p.label()}
+                </AppSidebar.Item>
+              );
+            })}
+          </AppSidebar.Section>
+        ))}
+        {words && !groups.length && (
+          <AppSidebar.Section>
+            <AppSidebar.Note>{t("shell.noSettingsMatch", "No settings match")}</AppSidebar.Note>
+          </AppSidebar.Section>
         )}
-      </Sidebar.Content>
-    </Sidebar>
+      </AppSidebar.Content>
+    </>
   );
 }

@@ -51,6 +51,7 @@ pub mod regional;
 pub mod response_cache;
 pub mod running;
 pub mod saml_metadata;
+pub mod server_clock;
 pub mod settings_to_check;
 pub mod spikes;
 pub mod sso;

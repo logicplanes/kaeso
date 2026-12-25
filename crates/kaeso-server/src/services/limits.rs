@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -6,7 +6,7 @@ use futures::future::BoxFuture;
 use kaeso_core::cost::Unpriced;
 use kaeso_core::currency::RateBook;
 use kaeso_core::limits::{
-    self, Kind, Level, Limit, Measure, Period, SessionKey, Since, Subject, Target,
+    self, Kind, Level, Limit, Measure, Past, Period, SessionKey, Since, Subject, Target,
 };
 use kaeso_store::StoreError;
 use kaeso_store::pg::limits as store;
@@ -18,6 +18,7 @@ use crate::model_api::hooks::{
     Admission, Caller, Counts, Left, Limits, Refusal, Reservation, Serving,
 };
 use crate::services::exchange_rates as rates;
+use crate::services::usage;
 use crate::state::AppState;
 
 mod flights;
@@ -625,7 +626,13 @@ fn job_retry() -> i64 {
 
 #[derive(Debug, Default)]
 pub struct Distrusted {
-    counters: Mutex<HashMap<String, Doubt>>,
+    doubts: Mutex<Doubts>,
+}
+
+#[derive(Debug, Default)]
+struct Doubts {
+    counters: HashMap<String, Doubt>,
+    owed: Vec<Owed>,
 }
 
 #[derive(Debug, Default)]
@@ -635,21 +642,108 @@ struct Doubt {
     holds: String,
 }
 
+/// A charge whose limits couldn't be read when its request ended, so counters it belongs to may
+/// lack it. Each is dropped once, before it is read again; PostgreSQL has the usage, or this
+/// gateway until it is written.
+#[derive(Clone, Debug)]
+struct Owed {
+    caller: Caller,
+    model: Option<Uuid>,
+    model_id: String,
+    provider: String,
+    requests: Vec<String>,
+    // The quarter hour it falls in, as no window begins within one.
+    at: OffsetDateTime,
+    // The start of a job counts in request budgets alone; the others go on holding its worst case.
+    starts_job: bool,
+    // The counters that have it, or were dropped for it.
+    dropped: HashSet<String>,
+}
+
+impl Owed {
+    fn new(
+        caller: &Caller,
+        target: Target<'_>,
+        request_id: &str,
+        at: OffsetDateTime,
+        starts_job: bool,
+    ) -> Owed {
+        Owed {
+            caller: caller.clone(),
+            model: target.model,
+            model_id: target.model_id.to_owned(),
+            provider: target.provider.to_owned(),
+            requests: vec![request_id.to_owned()],
+            at: usage::whole(at, 900),
+            starts_job,
+            dropped: HashSet::new(),
+        }
+    }
+
+    fn is_like(&self, o: &Owed) -> bool {
+        self.caller == o.caller
+            && self.model == o.model
+            && self.model_id == o.model_id
+            && self.provider == o.provider
+            && self.at == o.at
+            && self.starts_job == o.starts_job
+            && self.dropped == o.dropped
+    }
+
+    // Whether the charge may belong to a budget another request counts against. Who is in a
+    // shared group isn't known here, so any member's may.
+    fn may_count(&self, l: &Limit) -> bool {
+        let c = &self.caller;
+        let counts = match l.subject {
+            Subject::Org(org) => org == c.org_id && self.in_projects(l),
+            Subject::Group(_) => {
+                l.bound_org == Some(c.org_id)
+                    && self.in_projects(l)
+                    && c.user_id.is_some()
+                    && (!l.each || l.bound == c.user_id)
+            }
+            _ => l.counts(c.project_id, member_of(c), c.key_id),
+        };
+        counts
+            && l.scope.matches(Target {
+                model: self.model,
+                model_id: &self.model_id,
+                provider: &self.provider,
+            })
+            && self.is_charged_to(l)
+    }
+
+    fn in_projects(&self, l: &Limit) -> bool {
+        l.projects.is_empty() || l.projects.contains(&self.caller.project_id)
+    }
+
+    fn is_charged_to(&self, l: &Limit) -> bool {
+        !self.starts_job || l.kind == Kind::RequestBudget
+    }
+}
+
 impl Distrusted {
+    /// The counters to be dropped, those of charges whose limits aren't known not among them.
     pub fn len(&self) -> usize {
-        self.lock().len()
+        self.lock().counters.len()
+    }
+
+    /// The charges whose limits couldn't be read.
+    pub fn owed(&self) -> usize {
+        self.lock().owed.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.lock().is_empty()
+        let doubts = self.lock();
+        doubts.counters.is_empty() && doubts.owed.is_empty()
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Doubt>> {
-        self.counters.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self) -> std::sync::MutexGuard<'_, Doubts> {
+        self.doubts.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn add(&self, now: i64, doubts: Vec<(String, Doubt)>) {
-        let mut counters = self.lock();
+        let counters = &mut self.lock().counters;
         counters.retain(|_, d| d.until > now);
         for (key, doubt) in doubts {
             let known = counters.entry(key).or_default();
@@ -659,11 +753,53 @@ impl Distrusted {
         }
     }
 
+    fn owe(&self, owed: Owed) {
+        let list = &mut self.lock().owed;
+        match list.iter_mut().find(|o| o.is_like(&owed)) {
+            Some(known) => known.requests.extend(owed.requests),
+            None => list.push(owed),
+        }
+    }
+
+    // Forgets a charge whose counters are dropped, or keeps those that joined it since.
+    fn paid(&self, owed: &Owed) {
+        let list = &mut self.lock().owed;
+        let Some(at) = list.iter().position(|o| {
+            o.requests.first() == owed.requests.first() && o.starts_job == owed.starts_job
+        }) else {
+            return;
+        };
+        let mut rest = list.remove(at);
+        rest.requests
+            .drain(..owed.requests.len().min(rest.requests.len()));
+        if !rest.requests.is_empty() {
+            rest.dropped.clone_from(&owed.dropped);
+            list.push(rest);
+        }
+    }
+
     fn take(&self, keys: &[String]) -> Vec<(String, Doubt)> {
-        let mut counters = self.lock();
+        let counters = &mut self.lock().counters;
         keys.iter()
             .filter_map(|k| counters.remove(k).map(|d| (k.clone(), d)))
             .collect()
+    }
+
+    // The budgets of `applicable` that may lack charges, with their requests and time, each the
+    // first time it is asked about.
+    fn lacking<'l>(
+        &self,
+        applicable: &[&'l Limit],
+    ) -> Vec<(&'l Limit, Vec<String>, OffsetDateTime)> {
+        let mut found = Vec::new();
+        for owed in &mut self.lock().owed {
+            for l in applicable {
+                if owed.may_count(l) && owed.dropped.insert(l.counter(owed.at)) {
+                    found.push((*l, owed.requests.clone(), owed.at));
+                }
+            }
+        }
+        found
     }
 }
 
@@ -774,6 +910,7 @@ pub async fn org_limits(state: &AppState, org: Uuid) -> Result<Arc<Vec<Limit>>, 
 
 /// The limits a project's requests may count against: the project's own and its
 /// organization's, which [`Limit::counts`] narrows to those that count the project.
+#[derive(Clone, Debug)]
 pub struct Applying {
     project: Arc<Vec<Limit>>,
     org: Arc<Vec<Limit>>,
@@ -903,6 +1040,14 @@ pub async fn limits_for(
         org: org_list,
         groups,
     })
+}
+
+/// The limits a request starts under, kept with it for when they can't be read at its end.
+pub async fn known_to(state: &AppState, caller: &Caller) -> Option<Arc<Applying>> {
+    limits_for(state, caller.org_id, caller.project_id, caller.user_id)
+        .await
+        .ok()
+        .map(Arc::new)
 }
 
 /// The groups `user` is in, in `org`, as group limits read them.
@@ -1184,6 +1329,9 @@ async fn hard_spend(
         caller.key_id,
         Target::new(model, model_id, &provider.id),
     );
+    if let Err(e) = settle(state, &applicable, at).await {
+        tracing::warn!(error = %e, "cannot drop the budget counters of a failed charge");
+    }
     for l in applicable
         .into_iter()
         .filter(|l| l.kind == Kind::SpendBudget && l.enforced())
@@ -1451,19 +1599,83 @@ fn capitalise(s: &str) -> String {
 
 const AVERAGE_DAYS: i64 = 30;
 
-/// What `l` has used since `since` in PostgreSQL: across its organization's projects for an
-/// organization's limit, else in `project`.
+// Usage is written every few seconds and read in milliseconds, so a write that begins during a
+// read rarely does so during the next one as well.
+const READS: usize = 5;
+
+#[derive(Clone, Copy)]
+enum Span {
+    /// One sum, under 0.
+    Whole(Past),
+    /// A sum for each UTC hour from this one on, until the other.
+    Hours(OffsetDateTime, Option<OffsetDateTime>),
+}
+
+impl Span {
+    fn slot(self, r: &store::UsageRow) -> Option<i64> {
+        match self {
+            Span::Whole(past) => usage::is_in(r, past).then_some(0),
+            Span::Hours(from, until) => {
+                usage::hour_in(r, (from, until)).map(OffsetDateTime::unix_timestamp)
+            }
+        }
+    }
+}
+
+type Gate<'a> = Option<tokio::sync::RwLockWriteGuard<'a, ()>>;
+
+// What `l` has used: what PostgreSQL has and what this gateway has yet to write, each write once.
+// For a rebuild, the second is read under the gate it then sets the counter under.
+async fn read_used<'a>(
+    state: &'a AppState,
+    project: Uuid,
+    l: &Limit,
+    span: Span,
+    rebuilds: bool,
+) -> Result<(BTreeMap<i64, store::Used>, Gate<'a>), LimitsError> {
+    let (pg, project_id) = (&state.pg, Some(project));
+    let reading = state.usage.reading();
+    for _ in 0..READS {
+        let asked = reading.writes();
+        let (mut sums, beside) = match span {
+            Span::Whole(past) => {
+                let (used, beside) = store::used_beside(pg, project_id, l, past, &asked).await?;
+                (BTreeMap::from([(0, used)]), beside)
+            }
+            Span::Hours(from, until) => {
+                let (hours, beside) =
+                    store::used_by_hour(pg, project_id, l, (from, until), &asked).await?;
+                let hours = hours.into_iter().map(|h| (h.hour.unix_timestamp(), h.used));
+                (hours.collect(), beside)
+            }
+        };
+        let gate = if rebuilds {
+            Some(state.charging.rebuilding().await)
+        } else {
+            None
+        };
+        let whole = reading.each_unwritten(&asked, &beside, (project, l), |r| {
+            if let Some(slot) = span.slot(r) {
+                sums.entry(slot).or_default().add(&usage::used_of(r));
+            }
+        });
+        if whole {
+            return Ok((sums, gate));
+        }
+    }
+    Err(LimitsError::NotRebuilt)
+}
+
+/// What `l` has used in `past`: across its organization's projects for an organization's or
+/// a group's limit, else in `project`.
 pub async fn used_by(
     state: &AppState,
     project: Uuid,
     l: &Limit,
-    since: Since,
-) -> Result<store::Used, StoreError> {
-    match l.subject {
-        Subject::Org(org) => store::used_of_org(&state.pg, org, l, since, false).await,
-        Subject::Group(_) => store::used_of_group(&state.pg, l, since, false).await,
-        s => store::used(&state.pg, project, s, &l.scope, since).await,
-    }
+    past: Past,
+) -> Result<store::Used, LimitsError> {
+    let (sums, _) = read_used(state, project, l, Span::Whole(past), false).await?;
+    Ok(sums.into_values().next().unwrap_or_default())
 }
 
 async fn rebuild(
@@ -1476,10 +1688,8 @@ async fn rebuild(
     if l.rolling.is_some() {
         return rebuild_rolling(state, project, l, now, units).await;
     }
-    let since = l.since(now);
-    let mut used = used_by(state, project, l, since).await?;
-    let gate = state.charging.rebuilding().await;
-    used.add(&state.usage.pending(project, l, since));
+    let (sums, gate) = read_used(state, project, l, Span::Whole(l.past(now)), true).await?;
+    let used = sums.into_values().next().unwrap_or_default();
     let value = units(&used);
     let count = used.succeeded;
     let average = if count == 0 {
@@ -1509,8 +1719,12 @@ async fn average(
     now: OffsetDateTime,
     units: impl Fn(&store::Used) -> i64,
 ) -> Result<i64, LimitsError> {
-    let window = now.to_offset(time::UtcOffset::UTC).date() - time::Duration::days(AVERAGE_DAYS);
-    let history = used_by(state, project, l, Since::Days(window)).await?;
+    let first = now.to_offset(time::UtcOffset::UTC).date() - time::Duration::days(AVERAGE_DAYS);
+    let past = Past {
+        since: Since::Days(first),
+        until: Some(now + time::Duration::days(1)),
+    };
+    let (history, _) = store::used_beside(&state.pg, Some(project), l, past, &[]).await?;
     Ok(if history.succeeded > 0 {
         units(&history).saturating_add(history.succeeded - 1) / history.succeeded
     } else {
@@ -1527,16 +1741,14 @@ async fn rebuild_rolling(
     units: impl Fn(&store::Used) -> i64,
 ) -> Result<(), LimitsError> {
     let from = l.start(now).unwrap_or(now);
-    let mut hours: std::collections::BTreeMap<i64, store::Used> =
-        store::used_by_hour(&state.pg, Some(project), l, from)
-            .await?
-            .into_iter()
-            .map(|h| (h.hour.unix_timestamp(), h.used))
-            .collect();
-    let gate = state.charging.rebuilding().await;
-    for (hour, used) in state.usage.pending_by_hour(project, l, from) {
-        hours.entry(hour).or_default().add(&used);
-    }
+    let (hours, gate) = read_used(
+        state,
+        project,
+        l,
+        Span::Hours(from, l.past(now).until),
+        true,
+    )
+    .await?;
     let average = if hours.values().all(|u| u.succeeded == 0) {
         average(state, project, l, now, &units).await?
     } else {
@@ -2028,15 +2240,25 @@ pub async fn prepare_observed(
     }
 }
 
+/// Adds what a request used to the counters of its limits. `known` are the limits it was admitted
+/// under, for when PostgreSQL can't say which ones apply now.
 pub async fn charge(
     state: &AppState,
     caller: &Caller,
     target: Target<'_>,
-    request_id: &str,
-    at: OffsetDateTime,
+    known: Option<&Applying>,
+    (request_id, at): (&str, OffsetDateTime),
     usage: Charge,
 ) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
-    charge_session(state, caller, (target, None), request_id, at, usage).await
+    charge_session(
+        state,
+        caller,
+        (target, None),
+        known,
+        (request_id, at),
+        usage,
+    )
+    .await
 }
 
 /// Charges a request as [`charge`] does, and the limits of its session too.
@@ -2044,14 +2266,15 @@ pub async fn charge_session(
     state: &AppState,
     caller: &Caller,
     (target, session): (Target<'_>, Option<&SessionKey>),
-    request_id: &str,
-    at: OffsetDateTime,
+    known: Option<&Applying>,
+    (request_id, at): (&str, OffsetDateTime),
     usage: Charge,
 ) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
-    let all = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await?;
-    let sessions = all.of_session(caller, target, session);
+    let owed = || Owed::new(caller, target, request_id, at, false);
+    let all = limits_to_charge(state, caller, known, owed).await?;
+    let sessions = all.limits().of_session(caller, target, session);
     let applicable = limits::applicable(
-        all.iter(),
+        all.limits().iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
@@ -2062,13 +2285,67 @@ pub async fn charge_session(
         .filter(|l| l.kind != Kind::RequestRate)
         .chain(sessions.iter())
         .collect();
+    charge_all(state, &all, &charged, (request_id, at), usage, owed).await
+}
+
+// The limits a charge counts against.
+enum ToCharge<'a> {
+    Current(Applying),
+    // They can't be read: those its request was admitted under.
+    Known(&'a Applying),
+}
+
+impl ToCharge<'_> {
+    fn limits(&self) -> &Applying {
+        match self {
+            ToCharge::Current(all) => all,
+            ToCharge::Known(all) => all,
+        }
+    }
+}
+
+// The limits a charge counts against. When neither PostgreSQL nor its request says which they
+// are, the charge is owed: every counter it may belong to is dropped before it is read again.
+async fn limits_to_charge<'a>(
+    state: &AppState,
+    caller: &Caller,
+    known: Option<&'a Applying>,
+    owed: impl Fn() -> Owed,
+) -> Result<ToCharge<'a>, LimitsError> {
+    let e = match limits_for(state, caller.org_id, caller.project_id, caller.user_id).await {
+        Ok(all) => return Ok(ToCharge::Current(all)),
+        Err(e) => e,
+    };
+    if let Some(all) = known {
+        tracing::warn!(error = %e, "cannot read the limits a request counts against; charging those it was admitted under");
+        return Ok(ToCharge::Known(all));
+    }
+    tracing::warn!(error = %e, "cannot read the limits a request counts against; their counters are rebuilt before they are read again");
+    state.distrusted.owe(owed());
+    Err(e.into())
+}
+
+async fn charge_all(
+    state: &AppState,
+    all: &ToCharge<'_>,
+    charged: &[&Limit],
+    (request_id, at): (&str, OffsetDateTime),
+    usage: Charge,
+    owed: impl Fn() -> Owed,
+) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
+    // A limit set since the request was admitted isn't among those, so it is still owed.
+    if matches!(all, ToCharge::Known(_)) {
+        let mut owed = owed();
+        owed.dropped = charged.iter().map(|l| l.counter(at)).collect();
+        state.distrusted.owe(owed);
+    }
     if charged.is_empty() {
         return Ok(Vec::new());
     }
-    match run_charge(state, &charged, request_id, at, usage).await {
+    match run_charge(state, charged, request_id, at, usage).await {
         Ok(moved) => Ok(moved),
         Err(e) => {
-            distrust(state, &charged, request_id, at).await;
+            distrust(state, charged, &[request_id.to_owned()], at).await;
             Err(e)
         }
     }
@@ -2154,8 +2431,8 @@ pub async fn charge_started_job(
     state: &AppState,
     caller: &Caller,
     target: Target<'_>,
-    request_id: &str,
-    at: OffsetDateTime,
+    known: Option<&Applying>,
+    (request_id, at): (&str, OffsetDateTime),
 ) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
     let usage = Charge {
         tokens: 0,
@@ -2168,39 +2445,20 @@ pub async fn charge_started_job(
         requests: 1,
         tool_calls: 0,
     };
-    charge_where(state, caller, target, (request_id, at), usage, |l| {
-        l.kind == Kind::RequestBudget
-    })
-    .await
-}
-
-async fn charge_where(
-    state: &AppState,
-    caller: &Caller,
-    target: Target<'_>,
-    (request_id, at): (&str, OffsetDateTime),
-    usage: Charge,
-    counts: impl Fn(&Limit) -> bool,
-) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
-    let all = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await?;
+    let owed = || Owed::new(caller, target, request_id, at, true);
+    let all = limits_to_charge(state, caller, known, owed).await?;
     let applicable = limits::applicable(
-        all.iter(),
+        all.limits().iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
         target,
     );
-    let charged: Vec<&Limit> = applicable.into_iter().filter(|l| counts(l)).collect();
-    if charged.is_empty() {
-        return Ok(Vec::new());
-    }
-    match run_charge(state, &charged, request_id, at, usage).await {
-        Ok(moved) => Ok(moved),
-        Err(e) => {
-            distrust(state, &charged, request_id, at).await;
-            Err(e)
-        }
-    }
+    let charged: Vec<&Limit> = applicable
+        .into_iter()
+        .filter(|l| l.kind == Kind::RequestBudget)
+        .collect();
+    charge_all(state, &all, &charged, (request_id, at), usage, owed).await
 }
 
 async fn run_charge(
@@ -2257,12 +2515,15 @@ pub async fn hold_job(
     state: &AppState,
     caller: &Caller,
     target: Target<'_>,
-    request_id: &str,
-    at: OffsetDateTime,
+    known: Option<&Applying>,
+    (request_id, at): (&str, OffsetDateTime),
 ) -> Result<(), LimitsError> {
-    let all = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await?;
+    let all = match limits_for(state, caller.org_id, caller.project_id, caller.user_id).await {
+        Ok(all) => ToCharge::Current(all),
+        Err(e) => ToCharge::Known(known.ok_or(e)?),
+    };
     let held: Vec<&Limit> = limits::applicable(
-        all.iter(),
+        all.limits().iter(),
         caller.project_id,
         member_of(caller),
         caller.key_id,
@@ -2345,29 +2606,42 @@ pub async fn release_job(state: &AppState, request_id: &str) -> Result<(), Limit
     Ok(())
 }
 
-async fn distrust(state: &AppState, charged: &[&Limit], request_id: &str, at: OffsetDateTime) {
+// A session's counter has no past to be rebuilt from, so dropping it would forget the session.
+fn is_rebuilt(l: &Limit) -> bool {
+    !l.kind.is_rate() && l.period != Period::Session
+}
+
+fn doubt(
+    state: &AppState,
+    l: &Limit,
+    requests: Vec<String>,
+    at: OffsetDateTime,
+) -> (String, Doubt) {
     let now = state.clock.now().unix_timestamp();
-    // A session's counter has no past to be rebuilt from, so dropping it would forget the session.
+    (
+        state.valkey.key(&l.counter(at)),
+        Doubt {
+            until: now.saturating_add(ttl(l)),
+            requests,
+            holds: state.valkey.key(&l.holds(at)),
+        },
+    )
+}
+
+async fn distrust(state: &AppState, charged: &[&Limit], requests: &[String], at: OffsetDateTime) {
     let doubts: Vec<(String, Doubt)> = charged
         .iter()
-        .filter(|l| !l.kind.is_rate() && l.period != Period::Session)
-        .map(|l| {
-            (
-                state.valkey.key(&l.counter(at)),
-                Doubt {
-                    until: now.saturating_add(ttl(l)),
-                    requests: vec![request_id.to_owned()],
-                    holds: state.valkey.key(&l.holds(at)),
-                },
-            )
-        })
+        .filter(|l| is_rebuilt(l))
+        .map(|l| doubt(state, l, requests.to_vec(), at))
         .collect();
     if doubts.is_empty() {
         return;
     }
     if let Err(e) = invalidate(state, &doubts).await {
         tracing::warn!(error = %e, "cannot drop the budget counters of a failed charge; they are dropped before the next request they limit");
-        state.distrusted.add(now, doubts);
+        state
+            .distrusted
+            .add(state.clock.now().unix_timestamp(), doubts);
     }
 }
 
@@ -2379,12 +2653,22 @@ async fn settle(
     if state.distrusted.is_empty() {
         return Ok(());
     }
-    let keys: Vec<String> = applicable
+    let budgets: Vec<&Limit> = applicable
         .iter()
-        .filter(|l| !l.kind.is_rate() && l.period != Period::Session)
+        .copied()
+        .filter(|l| is_rebuilt(l))
+        .collect();
+    let keys: Vec<String> = budgets
+        .iter()
         .map(|l| state.valkey.key(&l.counter(at)))
         .collect();
-    let doubts = state.distrusted.take(&keys);
+    let mut doubts = state.distrusted.take(&keys);
+    let lacking = state.distrusted.lacking(&budgets);
+    doubts.extend(
+        lacking
+            .into_iter()
+            .map(|(l, requests, at)| doubt(state, l, requests, at)),
+    );
     if doubts.is_empty() {
         return Ok(());
     }
@@ -2395,6 +2679,35 @@ async fn settle(
         return Err(e);
     }
     Ok(())
+}
+
+/// Drops the counters that lack a charge whose limits couldn't be read, once they can be again:
+/// for limits no request of this gateway asks about, which another gateway may.
+pub async fn settle_owed(state: &AppState) {
+    for _ in 0..state.distrusted.owed() {
+        let Some(owed) = state.distrusted.lock().owed.first().cloned() else {
+            return;
+        };
+        let c = &owed.caller;
+        let Ok(all) = limits_for(state, c.org_id, c.project_id, c.user_id).await else {
+            return;
+        };
+        let target = Target {
+            model: owed.model,
+            model_id: &owed.model_id,
+            provider: &owed.provider,
+        };
+        let applicable =
+            limits::applicable(all.iter(), c.project_id, member_of(c), c.key_id, target);
+        let lacking: Vec<&Limit> = applicable
+            .into_iter()
+            .filter(|l| owed.is_charged_to(l) && !owed.dropped.contains(&l.counter(owed.at)))
+            .collect();
+        distrust(state, &lacking, &owed.requests, owed.at).await;
+        // Only now: a request admitted meanwhile must not read a counter that lacks it. Charges
+        // that joined it since are dropped with the next one.
+        state.distrusted.paid(&owed);
+    }
 }
 
 async fn invalidate(state: &AppState, doubts: &[(String, Doubt)]) -> Result<(), LimitsError> {
@@ -2469,9 +2782,9 @@ pub async fn current(
     if v.is_some() {
         return v;
     }
-    let used = used_by(state, project, l, l.since(now))
+    let used = used_by(state, project, l, l.past(now))
         .await
-        .map_err(|e| unreadable(&LimitsError::Store(e)))
+        .map_err(|e| unreadable(&e))
         .ok()?;
     Some(units_used(l, &used))
 }

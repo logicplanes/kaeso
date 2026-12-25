@@ -386,12 +386,18 @@ describe("FlowCanvas", () => {
     expect(screen.getByRole("treeitem", { name: "Add a fallback to claude-opus-4-1" })).toBeInTheDocument();
   });
 
+  it("on a phone keeps steps nearly full size, so their text is readable and their buttons take a finger", () => {
+    size(390, 400);
+    render(<FlowCanvas root={route} aria-label="Route" />);
+    expect(scale()).toBe(0.9);
+  });
+
   it("never fits below 67%: a route wider than the view keeps its start in the middle", () => {
-    size(400, 300);
+    size(700, 300);
     render(<FlowCanvas root={route} aria-label="Route" />);
     expect(scale()).toBe(0.67);
     const [x] = translate();
-    expect(x).toBe(64 + (400 - 64) / 2);
+    expect(x).toBe(64 + (700 - 64) / 2);
   });
 
   it("keeps a traced request's steps and lines strong, fades the rest and shows each step's badge", () => {

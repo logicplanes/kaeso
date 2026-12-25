@@ -227,6 +227,11 @@ pub(crate) fn decode_response(body: &[u8], ctx: &EgressCtx) -> Result<Reply, Kpp
             &response.model,
             &origin,
         )?;
+        let tier = extras
+            .fields
+            .get("service_tier")
+            .map(kaeso_kpp::RawJson::get);
+        crate::cost::note_tier(&mut response.usage, tier);
     }
     response.extras = extras;
     Ok(Reply::Generate(response))

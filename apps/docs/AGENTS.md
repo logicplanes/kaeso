@@ -38,7 +38,7 @@ pnpm --filter kaeso-docs licenses:check
 pnpm --filter kaeso-docs e2e
 ```
 
-`check:content` checks every page in every language without building, and that `lastmod.json` dates every page's current Markdown: after changing pages, run `pnpm --filter kaeso-docs lastmod`, which dates them today for the sitemap (the fixture pages: `KAESO_DOCS_CONTENT=e2e/fixtures/content pnpm --filter kaeso-docs lastmod`); `diagrams` draws the Mermaid blocks of the pages with Chromium and removes drawings no page uses; `lint` runs ESLint and then `check:content`. `test` runs Vitest with coverage thresholds. `build` fails on a content problem or a bundle budget (`scripts/budget.ts`); `licenses:check` then checks that every package whose code is in the build is MIT, ISC, BSD, 0BSD or Apache-2.0 licensed. `e2e` runs Playwright, axe included, against a production build of the fixture pages in `e2e/fixtures/content`. Then look at every page you changed in light and dark, at desktop and phone widths, in English, German and Chinese, fix what looks wrong, and put the pictures before and after into the pull request ([pictures](../../AGENTS.md#pictures)).
+`check:content` checks every page in every language without building; leave `lastmod.json` alone, a release dates the pages that changed ([dates](content/en/development/architecture/docs-site.md#dates)); `diagrams` draws the Mermaid blocks of the pages with Chromium and removes drawings no page uses; `lint` runs ESLint and then `check:content`. `test` runs Vitest with coverage thresholds. `build` fails on a content problem or a bundle budget (`scripts/budget.ts`); `licenses:check` then checks that every package whose code is in the build is MIT, ISC, BSD, 0BSD or Apache-2.0 licensed. `e2e` runs Playwright, axe included, against a production build of the fixture pages in `e2e/fixtures/content`. Then look at every page you changed in light and dark, at desktop and phone widths, in English, German and Chinese, fix what looks wrong, and put the pictures before and after into the pull request ([pictures](../../AGENTS.md#pictures)).
 
 ## Rules
 
@@ -48,7 +48,7 @@ pnpm --filter kaeso-docs e2e
 4. **A broken page fails the build** with its file: a link, an anchor, an image, a frontmatter field, a page missing in a language. Problems are never only warnings in a build.
 5. **Every page in three languages.** `content/en`, `content/de` and `content/zh-CN` hold the same files with the same `order`; a change to an English page changes both translations in the same commit, following [the translation rules](content/en/development/documentation.md#translating). The site's own words live in `src/i18n/messages`, typed so that a missing translation fails the typecheck.
 6. **Pages describe Kaeso as it is.** Every statement is checked against the code in this repository (the gateway, kpp and the console); never document a feature that doesn't exist. Examples use Kaeso's own placeholders (`kaeso.example.com`, `sk-kso-…`, `owner@example.com`) and other names under `example.com` or `.example` for everything else, and the current version is always `{{version}}`, which the build replaces with the root `package.json`'s version.
-7. **No real content in tests.** The unit tests and the e2e suite use `e2e/fixtures/content`, which reads as Kaeso's own data. `content/` holds only real pages.
+7. **No real content in tests.** The unit tests and the e2e suite use `e2e/fixtures/content`, which reads as Kaeso's own data. `content/` holds only real pages; one test reads them, `src/shell/search-pages.test.ts`, which holds that the search finds what people type.
 8. **The console's look and house rules**, everywhere:
    - the wordmark alone at the top left, 28px in and 28px down, the sidebar's labels on the same 28px line; the mark only for favicons;
    - no decorative icons, icon circles or badge dots; no serif type; no breadcrumbs; no setup checklists;
@@ -85,7 +85,7 @@ pnpm --filter kaeso-docs e2e
 | `content/<language>/`  | The pages. Folders are sidebar groups; a folder's `index.md` names and places it                                                            |
 | `scripts/content/`     | Frontmatter, slugs, compiling a page, one site per language, the translation checks, the Vite plugin, `check:content`                       |
 | `diagrams/`            | The drawn diagrams, a light and a dark SVG per Mermaid block, named by a hash of its source; written by `pnpm --filter kaeso-docs diagrams` |
-| `lastmod.json`         | The day each page's Markdown last changed, with its hash, for the sitemap's `<lastmod>`; written by `pnpm --filter kaeso-docs lastmod`      |
+| `lastmod.json`         | The day of the release each page's Markdown last changed with, and its hash, for the sitemap's `<lastmod>`; only a release writes it        |
 | `scripts/budget.ts`    | The bundle budgets `pnpm build` ends with                                                                                                   |
 | `src/markdown/`        | The page format (`ast.ts`) and its renderer (`render.tsx`), library components only                                                         |
 | `src/page/`            | A page: title, description, content, previous and next, Edit on GitHub and the legal links, On this page; not found; load error             |

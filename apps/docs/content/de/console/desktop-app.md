@@ -5,13 +5,13 @@ description: Nutzen Sie die Konsole in einem eigenen Mac-Fenster, wechseln Sie z
 order: 26
 ---
 
-Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit eigener Seitenleiste, eigenen Menüs und Tastenkürzeln. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit ⇧⌘O zwischen ihnen.
+Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit eigenen Menüs und Tastenkürzeln. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit ⇧⌘O zwischen ihnen.
 
-![Die Kaeso-App für den Mac zeigt die Übersicht einer Organisation, mit den Fensterknöpfen im Kopf der Seitenleiste der Konsole](images/mac-app-console.webp "Die App für den Mac: die Konsole in einem eigenen Fenster, mit den Fensterknöpfen im Kopf der Seitenleiste.")
+![Die Kaeso-App für den Mac zeigt die Übersicht einer Organisation, mit den Fensterknöpfen und dem Titel der Seite auf einer Linie](images/mac-app-console.webp "Die App für den Mac: die Konsole in einem eigenen Fenster, mit den Fensterknöpfen und dem Titel der Seite auf einer Linie.")
 
 ## Bevor Sie beginnen
 
-- Ein Mac mit macOS 14 Sonoma oder neuer. Die Seitenleiste in Liquid Glass braucht macOS 26 Tahoe oder neuer.
+- Ein Mac mit macOS 14 Sonoma oder neuer. Das Aussehen in Liquid Glass braucht macOS 26 Tahoe oder neuer.
 - Die Adresse einer Kaeso-Installation, etwa `kaeso.example.com`. Ohne eine probieren Sie die Demo aus.
 
 ## App installieren
@@ -57,11 +57,11 @@ Am Fuß der Auswahl fügt **Demo ausprobieren** die schreibgeschützte Demo von 
 
 ## Zwischen Instanzen wechseln
 
-Drücken Sie ⇧⌘O oder wählen Sie **Wechseln** im Kontomenü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie den Zeilenschalter. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
+Drücken Sie ⇧⌘O oder wählen Sie **Wechseln** im Menü Ihres Bildes, unten in der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie den Zeilenschalter. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
 
 ![Die Instanzauswahl über der Konsole mit der Instanz Example, ihrer Adresse und der Markierung Aktuell](images/mac-app-instance-selector.webp "Die Auswahl listet Ihre Instanzen; die, von der Sie kommen, ist mit Aktuell markiert.")
 
-Sie können eine Instanz auch im Menü **Instanz** öffnen, im Menü des Kaeso-Symbols im Dock oder mit ⌃⌘1 bis ⌃⌘9 für die ersten neun.
+Sie können eine Instanz auch im Menü **Instanz** öffnen, im Menü des Kaeso-Symbols im Dock oder mit ⌘1 bis ⌘9 für die ersten neun.
 
 Die vier zuletzt genutzten Instanzen bleiben geladen, sodass der Wechsel zurück sofort geht. Die App startet mit der zuletzt genutzten Instanz oder mit der Auswahl, wenn Sie sie offen gelassen haben.
 
@@ -111,9 +111,13 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 
 ## Konsole in der App nutzen
 
-Die Fensterknöpfe sitzen im Kopf der Seitenleiste, neben dem Knopf für die Seitenleiste. Die Uhr, Zurück und Vor stehen dort, wo die erste Zeile der Seitenleiste endet, oder neben dem Knopf für die Seitenleiste, solange sie ausgeblendet ist, und im Vollbild behalten diese Knöpfe ihren Platz über der Seitenleiste. Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
+Oben im Fenster steht alles auf einer Linie: die Fensterknöpfe, der Knopf für die Seitenleiste, Zurück und Vor und der Titel der Seite mit ihren Tabs und Knöpfen. Darunter liegen die schmale Leiste und eine Karte mit den Seiten und dem Inhalt. Ziehen Sie an einer leeren Stelle der Linie oder der schmalen Leiste, um das Fenster zu bewegen, oder doppelklicken Sie darauf, um es zu zoomen. Auch eine Einstellungsseite hat ihren Namen auf der Linie.
 
-- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser, ebenso jeder Link, für den Sie bei gedrückter Control-Taste **Link im Browser öffnen** wählen; einen Link der Konsole öffnet ⌘-Klick in einem neuen Tab. Eine Seite einer anderen Website im Fenster, etwa die eines Identitätsanbieters, zeigt ihre Adresse in einer Leiste oben. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung bei einem Anbieter, öffnen sich als kleine Fenster der App.
+Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die schmale Leiste stehen; auf der Linie bewegt sich dabei nichts. In einem Fenster unter 960 Pixeln ist neben dem Inhalt kein Platz für die Seiten: Der Knopf blendet sie über dem Inhalt ein, und ein zweiter Klick auf ihn oder auf eine der Seiten blendet sie wieder aus. Ist das Fenster wieder breiter, sind sie so, wie Sie sie gelassen haben. Im Vollbild behält alles außer den Fensterknöpfen seinen Platz.
+
+Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
+
+- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser, ebenso jeder Link, für den Sie bei gedrückter Control-Taste **Link im Browser öffnen** wählen. Eine Seite einer anderen Website im Fenster, etwa die eines Identitätsanbieters, zeigt ihre Adresse in einer Leiste oben. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung bei einem Anbieter, öffnen sich als kleine Fenster der App.
 - **Andere Apps.** Ein E-Mail-Link öffnet Ihre Mail-App. Ein Link zur Adresse einer anderen App, etwa **Zu VS Code hinzufügen**, zu einer Datei oder einer Netzwerkfreigabe, fragt zuerst mit **Diese Adresse in einer anderen App öffnen?** und der Adresse; es öffnet sich nichts, bis Sie **Öffnen** wählen.
 - **Downloads** landen in Ihrem Ordner „Downloads“. Eine Datei, deren Name schon vergeben ist, bekommt eine Nummer, etwa `usage 2.csv`.
 - **Zoomen** Sie mit ⌘+, ⌘- und ⌘0. Jede Instanz merkt sich ihren Zoom.
@@ -121,27 +125,12 @@ Die Fensterknöpfe sitzen im Kopf der Seitenleiste, neben dem Knopf für die Sei
 - **Im Browser öffnen** öffnet die Seite, auf der Sie sind, in Ihrem Standardbrowser, und **Adresse kopieren** kopiert ihre Adresse. Beides steht im Menü **Instanz**.
 - **Coding-Tools.** **Coding-Tool anbinden** auf der Seite **API-Schlüssel** eines Projekts zeigt den Befehl `kaeso setup`, den Sie in einem Terminal ausführen; die App ändert die Einstellungen Ihrer Coding-Tools nicht selbst ([Coding-Tools anbinden](../cli/setup.md)).
 
-## Seiten in Tabs öffnen
-
-Jede Instanz hält ihre Seiten in Tabs in der Titelleiste, ab dem linken Rand der Seite neben der Seitenleiste. Jeder Tab ist so breit wie die anderen, mit dem Symbol der Seite aus der Seitenleiste und ihrem Namen, bei der Seite eines Projekts gefolgt von dem des Projekts, und der Tab vorn hebt sich von der Leiste ab. Der Wechsel geschieht sofort, und die Seitenleiste bleibt, wie sie ist.
-
-- **Tab öffnen** mit ⌘T oder dem **+** nach den Tabs: Er öffnet sich am Ende der Reihe mit der Startseite der Instanz.
-- **Link in neuem Tab öffnen**: Klicken Sie bei gedrückter ⌘-Taste auf einen Link der Konsole, klicken Sie mit der mittleren Maustaste darauf, oder klicken Sie bei gedrückter Control-Taste darauf und wählen Sie **Link in neuem Tab öffnen**. Der Tab öffnet sich hinter dem vorderen; mit ⇧⌘-Klick kommt er nach vorn.
-- **Tabs wechseln** Sie per Klick, mit ⌃Tab und ⌃⇧Tab oder mit ⌘1 bis ⌘8 für einen Tab nach seinem Platz und ⌘9 für den letzten. Passen nicht alle Tabs in die Leiste, listet das **⌄** an ihrem Ende alle auf.
-- **Tab verschieben** Sie, indem Sie ihn entlang der Leiste ziehen.
-- **Tab schließen** mit seinem **×**, das erscheint, wenn der Zeiger darauf steht, mit der mittleren Maustaste oder mit ⌘W. ⇧⌘T öffnet den zuletzt geschlossenen Tab wieder. Wenn Sie den letzten Tab schließen, schließt sich das Fenster.
-- **Bei gedrückter Control-Taste auf einen Tab klicken** bietet **Tab schließen**, **Andere Tabs schließen**, **Tab duplizieren** und **Link kopieren**.
-
-Zurück und Vor und die Listen, die sie zeigen, wenn Sie sie gedrückt halten, folgen den Seiten des Tabs vorn. Die Uhr daneben listet die letzten 15 Seiten, die Sie in den Tabs der Instanz geöffnet haben; wählen Sie eine, um zu ihr zurückzukehren. In einem schmalen Fenster teilen sich die Tabs die Leiste der Konsole; die, die nicht passen, stehen im **⌄**.
-
-Jeder Tab behält seine Seite, wie Sie sie verlassen haben: ihre Filter, wie weit sie gescrollt war, eine geöffnete Anfrage und eine Antwort, die im Playground noch eintrifft. Die acht Tabs, die Sie zuletzt angesehen haben, bleiben bereit; ein anderer Tab baut seine Seite aus dem, was die App schon geladen hat, neu auf, wenn Sie ihn wählen, so weit gescrollt wie zuvor. Die Tabs teilen die Anmeldung der Instanz. Jede Instanz hat ihre eigenen Tabs, und die App öffnet sie beim nächsten Start wieder dort, wo Sie waren.
-
 ## Aussehen der Seitenleiste wählen
 
 In der App hat **Konto** › **Darstellung** zwei weitere Zeilen, die Browser nicht zeigen:
 
-- **Seitenleiste**: **Durchscheinend** lässt den Schreibtisch durch die Seitenleiste scheinen, wie im Finder. **Liquid Glass**, ab macOS 26, lässt die Seitenleiste als Glasfläche schweben, mit der Seite als Karte daneben. **Deckend** verwendet die eigenen Farben der Konsole.
-- **Transparenz**: wie viel vom Schreibtisch durch die Seitenleiste scheint, von 0 bis 100 %, anfangs 50 %. **Deckend** zeigt nichts davon.
+- **Seitenleiste**: wie die schmale Leiste und der Rand des Fensters aussehen, die den Inhalt einrahmen. **Durchscheinend** lässt den Schreibtisch hindurchscheinen, wie durch die Seitenleiste im Finder. **Liquid Glass**, ab macOS 26, macht aus ihnen eine einzige Glasfläche. **Deckend** verwendet die eigenen Farben der Konsole.
+- **Transparenz**: wie viel vom Schreibtisch hindurchscheint, von 0 bis 100 %, anfangs 50 %. **Deckend** zeigt nichts davon.
 
 ![Die Seite Darstellung in der App mit den Zeilen für Design, Sprache, Seitenleiste und Transparenz](images/mac-app-appearance.webp "Darstellung in der App: Seitenleiste und Transparenz sind die zwei Zeilen, die Browser nicht zeigen.")
 
@@ -169,7 +158,7 @@ Die eigenen Tastenkürzel der Konsole, etwa ⌘K, funktionieren auch in der App 
 | Tastenkürzel | Wirkung |
 | --- | --- |
 | ⇧⌘O | Instanz wechseln |
-| ⌃⌘1 bis ⌃⌘9 | Eine der ersten neun Instanzen öffnen |
+| ⌘1 bis ⌘9 | Eine der ersten neun Instanzen öffnen |
 | ⇧⌘N | Instanz hinzufügen |
 | ⌥⌘O | Seite im Browser öffnen |
 | ⌥⇧⌘C | Adresse der Seite kopieren |
@@ -187,16 +176,6 @@ Die eigenen Tastenkürzel der Konsole, etwa ⌘K, funktionieren auch in der App 
 | ⌘+, ⌘- und ⌘0 | Vergrößern, verkleinern und Originalgröße |
 | ⌘P | Seite drucken |
 
-### Tabs
-
-| Tastenkürzel | Wirkung |
-| --- | --- |
-| ⌘T | Neuen Tab öffnen |
-| ⌘W | Tab schließen |
-| ⇧⌘T | Zuletzt geschlossenen Tab wieder öffnen |
-| ⌃Tab und ⌃⇧Tab | Nächsten oder vorherigen Tab anzeigen |
-| ⌘1 bis ⌘9 | Einen Tab nach seinem Platz anzeigen, mit ⌘9 den letzten |
-
 ### Das Fenster
 
 | Tastenkürzel | Wirkung |
@@ -204,7 +183,7 @@ Die eigenen Tastenkürzel der Konsole, etwa ⌘K, funktionieren auch in der App 
 | ⌃⌘S | Seitenleiste ein- oder ausblenden |
 | ⌘, | Einstellungen zur Darstellung öffnen |
 | ⌃⌘F | Vollbild ein oder aus |
-| ⇧⌘W | Fenster schließen |
+| ⌘W | Fenster schließen |
 | ⌘? | Diese Seite öffnen |
 
 ### Die Instanzauswahl
@@ -218,7 +197,7 @@ Die eigenen Tastenkürzel der Konsole, etwa ⌘K, funktionieren auch in der App 
 
 ## Datenschutz
 
-Jede Instanz hat eigene Cookies, eigenen Speicher und Cache, getrennt von den anderen Instanzen und Ihren Browsern. Die Adressen und Titel der Tabs einer Instanz und die zuletzt darin geöffneten Seiten behält die App auf diesem Mac und vergisst sie, wenn Sie die Instanz entfernen. Sie können bei mehreren Installationen gleichzeitig angemeldet sein, auch als verschiedene Personen.
+Jede Instanz hat eigene Cookies, eigenen Speicher und Cache, getrennt von den anderen Instanzen und Ihren Browsern. Sie können bei mehreren Installationen gleichzeitig angemeldet sein, auch als verschiedene Personen.
 
 Wenn Sie eine Instanz entfernen, löscht die App ihre Cookies und ihren Speicher und vergisst ihre Adresse. Die Installation und Ihr Konto ändern sich nicht. Die Sitzung der App bleibt unter **Konto** › **Sitzungen**, bis sie abläuft; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
 

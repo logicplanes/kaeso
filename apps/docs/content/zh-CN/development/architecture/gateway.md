@@ -124,7 +124,7 @@ Platform API 请求通过会话 Cookie、具有平台访问权限的 API 密钥�
 | `cache_write_1h_price` | `pricing.cache_write_1h` | 保留一小时的缓存写入价格；缺省时，或覆盖值设置了输入价格时，为输入价格的两倍 |
 | `price_tiers` | `pricing.tiers` | 长提示词的价格：当请求的提示词（含缓存 Token）超过某一档的 `context_above` 个 Token 时，该请求的所有 Token（包括输出）均按该档价格计费。`kaeso_core::cost::prices_for_prompt` 选取提示词所超过的最高一档；该档未给出的价格沿用基础价格，其 1 小时缓存写入价格为该档输入价格的两倍，除非手动设置了该价格。覆盖值若设置了输入、输出、缓存读取或缓存写入价格而未设置档位，则会舍弃 KPMR 的档位；KPMR 中无法解析的某一档会被单独跳过 |
 | `input_image_price`、`output_image_price`、`cache_read_image_price` | `pricing.input_image`、`pricing.output_image`、`pricing.cache_read_image` | 每百万图片 Token 的价格。图片 Token 是服务商报告为图片的那部分输入、输出或缓存读取（`Usage::input_image_tokens` 等字段）；它们按这些价格计费，没有这些价格时按输入、输出或缓存读取价格计费。设置了图片输出价格时，`output_price` 是文本输出的价格。只设置 Token 价格而未设置任何图片价格的覆盖会丢弃 KPMR 的图片价格 |
-| `input_audio_price`、`output_audio_price` | `pricing.input_audio`、`pricing.output_audio` | 每百万音频 Token 的价格：服务商报告为音频的那部分输入和输出（`Usage::input_audio_tokens`、`output_audio_tokens`），例如转写模型的音频或 `gpt-4o-mini-tts` 的语音；没有这些价格时按输入和输出价格计费。只设置 Token 价格而未设置音频价格的覆盖会丢弃 KPMR 的音频价格 |
+| `input_audio_price`、`output_audio_price`、`cache_read_audio_price` | `pricing.input_audio`、`pricing.output_audio`、`pricing.cache_read_audio` | 每百万音频 Token 的价格：服务商报告为音频的那部分输入、输出和缓存读取（`Usage::input_audio_tokens`、`output_audio_tokens`、`cache_read_audio_tokens`），例如转写模型的音频或 `gpt-4o-mini-tts` 的语音；没有这些价格时按输入、输出和缓存读取价格计费。只设置 Token 价格而未设置音频价格的覆盖会丢弃 KPMR 的音频价格 |
 | `reasoning_price` | `pricing.reasoning` | 每百万推理 Token 的价格：服务商报告为推理的那部分输出（`Usage::reasoning_tokens`），在图像和音频输出之后计算；没有该价格时按输出价格计费。预算的最坏情况按两者中较贵的价格计算输出。只设置 Token 价格而未设置推理价格的覆盖会丢弃 KPMR 的推理价格 |
 | `unit_prices` | `pricing.per_unit` 和 `pricing.per_unit_strict` | 每张图片、每百万像素、每秒、每分钟、每小时、每百万字符、每个视频或每百万视频 Token 的价格，计量输入（`input`）、输出（`output`）或实时会话（`session`），适用于 `size`、`quality`、`resolution`、`audio`（带声音的视频）、`duration`（视频的秒数）、`mode`、`style`、`voice_control`、`input_video`、`max_pixels`（不超过该像素数的图片）和 `duration_above`（长于该秒数的片段）都匹配的请求；`minimum_seconds` 是一个请求的最低计费量，例如 Groq 的 10 秒。语音按字符数计，转写稿按音频时长计，音效或音乐按其时长计，视频任务按服务商报告的视频 Token 计，实时会话按其时长计。`kaeso_core::cost::media_cost` 用请求的 `MediaUnits` 乘以这些价格并加到其 Token 费用上。在已知条件匹配的价格中，它取匹配最多的一个，再取范围最窄的；对于请求未指明的条件，取与其余条件匹配最多者中的最低价格。`mode`、`style`、音色和 Kling 的 `sound` 来自请求的附加字段（`kaeso_core::cost::video_settings`、`image_style`）。只设置 Token 价格而未设置按单位价格的覆盖会丢弃 KPMR 的按单位价格，`per_unit` 中无法解析的单个按单位价格会被单独跳过；`per_unit_strict` 中带有 Kaeso 不认识的字段或单位的条目会使整个列表被丢弃（[严格的按单位计价](../../kpmr/catalogue.md#严格的按单位计价)）。 `per = "search"` 的价格是服务商每次执行网页搜索的费用（`Usage::web_searches`），例如 Anthropic 和 OpenAI 的 0.01 美元；有搜索但没有该价格的回复，其费用记为部分未知。`per = "query"` 的价格只能用于 `input`，是重排序请求每次查询的价格（`MediaUnits::queries`）：取回复报告的搜索单位，否则取 `cost::rerank_queries`，在按此计费的服务商每 100 个文档算一次，其他服务商每个请求算一次。`input` 的百万像素取自请求所上传图片的文件头（`cost::input_pixels`）；链接的图片则使其未知，因此费用部分未知，预算的最坏情况没有上限。 |
 | `decisions` | `kind`、`decisions` | 决策模型回答的内容：KPMR 类型 `decision` 对应 `only`，其后是 `question_types`、`max_questions`、`max_options`、`max_levels` 和 `max_images`。决策不遵循 `egress_dialect`：每个服务商的 `Provider.decisions` 表指明它接受决策的格式和配置，与媒体的 `images` 和 `videos` 相同，因此 `gpt-6-luna` 在同一个 ID 下既是聊天模型也是决策模型 |
@@ -158,13 +158,13 @@ cargo xtask kpmr
 | `exchange_rates` | 5 分钟 | 在上次成功获取 6 小时后、或上次失败 15 分钟后获取欧洲央行的参考汇率（[货币](../../concepts/currencies.md)） |
 | `model_lines` | 10 分钟 | 按各自的策略把每个项目的模型系列移到服务商最新的模型 |
 | `org_deletion` | 10 分钟 | 删除到期应删除的组织 |
-| `cleanup` | 1 小时 | 删除过期的会话、令牌和邀请、旧的智能体活动和 Webhook 投递，以及 30 天前的用量写入 ID，并撤销未使用的智能体 |
+| `cleanup` | 1 小时 | 删除过期的会话、令牌和邀请、旧的智能体活动和 Webhook 投递，以及 30 天前的用量写入 ID 和已存储响应的记录，并撤销未使用的智能体 |
 | `key_expiry_warnings` | 1 小时 | 在 API 密钥或平台密钥到期前 7 天和 1 天发送邮件 |
 | `model_lifecycle` | 1 小时 | 发送模型停用的公告和警告，并在停用当天迁移到替代模型或添加替代模型（[模型生命周期](../../concepts/model-lifecycle.md)） |
 
 ## 用量和请求日志
 
-模型 API 把每个结束的请求交给一个接收器。它把请求的用量加到内存中的一个批次里，按天、项目、密钥、成员、模型、路由以及付费的服务商密钥归类，并每 10 秒把该批次写入 PostgreSQL 的 `usage_daily`。同一个接收器还会在 Valkey 中计入限额计数器，这些计数器从 `usage_daily` 和该批次重建。重建会等待那些已加入批次但尚未计入计数器的请求（`limits::Charging`），因此每个请求只计一次。用量页面、Platform API 的 `usage` 端点以及实例中各组织的合计只读取 `usage_daily`。
+模型 API 把每个结束的请求交给一个接收器。它把请求的用量加到内存中的一个批次里，按天、项目、密钥、成员、模型、路由以及付费的服务商密钥归类，并每 10 秒把该批次写入 PostgreSQL 的 `usage_daily`。同一个接收器还会在 Valkey 中计入限额计数器，这些计数器从 `usage_daily` 和该批次重建。重建会等待那些已加入批次但尚未计入计数器的请求（`limits::Charging`），因此每个请求只计一次。读取合计的语句同时返回这些合计已包含该网关的哪些写入，重建再从内存中加上其余的写入（`usage::Reading`），因此期间完成的写入或丢失了应答的写入也只计一次。请求按其结束时生效的限额计入；如果届时无法读取限额，则按请求开始时的限额计入（`Outcome::limits`）；它可能涉及的其他限额，其计数器会在再次读取前丢弃（`Distrusted`）。用量页面、Platform API 的 `usage` 端点以及实例中各组织的合计只读取 `usage_daily`。
 
 每次 flush 是一个事务，带一个 UUID，由 `usage_writes` 最先记录（`add_usage_once`），同时写入一并统计的工具调用。写入的 ID 在其批次开启时就已确定：批次的每个分片在统计的内容旁保存这个 ID，每次 flush 都会关闭当前批次并开启下一个。因 PostgreSQL 不可用或冲突而失败的写入会保留它的行和 ID 并首先重试，因此一次丢失了应答的写入第二次不会再增加任何内容；有写入在等待时关闭的批次会并入下一个尚未尝试过的写入，因此等待的始终是两次写入，而不是每次 flush 多一次。PostgreSQL 因数据而拒绝的写入会拆成每行一次的写入，其 ID 由批次的 ID 推导得出。分片统计的每一行还会在同一个加锁步骤中以当前批次的 ID 交给日志（`services/usage/spool.rs`），一个任务每 50 毫秒把它们追加到暂存文件夹中的 `journal-<uuid>/<写入 ID>.jsonl` 并同步到磁盘；一次写入只有在它的行都已落盘后才会发往 PostgreSQL，写入完成后删除它的文件。网关运行期间一直锁定（`flock`）该文件夹的 `lock` 文件，因此无论进程以何种方式结束，锁都会释放。启动时在后台读取能拿到锁的日志，把每次写入的行累加为其网关当时取走的那次写入，并读取旧版本在关闭时写入的文件；文件中的每次写入都完成后删除该文件。关闭时，`usage::flush_at_shutdown` 先等待正在进行的写入，然后与请求日志的最后一次 flush 同时重试 10 秒，剩余部分留在日志中。
 
@@ -193,6 +193,17 @@ cargo xtask kpmr
 - **第一种形式没有版本字段。** `crates/kaeso-server/src/services/snapshots/` 中的快照为有代表性的回复固定了这种形式，KPP 类型的 serde 变化会让 `logged_replies_keep_the_v0_1_form` 失败。
 - **改变这种形式就是格式变更。** 从第一次变更起，网关会在回复中写入一个 `format` 编号，第二种形式为 `2`。控制台学会新形式，同时保留每种旧形式的渲染器。仅仅接受变化后的快照永远不够。
 - **控制台只读取它认识的内容。** 没有 `format` 的回复用当前渲染器绘制；带任何 `format` 值的回复则显示为存储的 JSON 并附上说明（`apps/console/src/features/project/logs/render.ts` 中的 `isKnownReplyForm`）。
+
+## 以 JSON 存储的设置
+
+价格、模型覆盖、别名路由、防护规则、智能体防护和自定义服务商的决策 API 以 JSON 形式存储在 PostgreSQL 中。它们可能由较新的版本写入：有人回退到本版本之后，以及滚动更新期间两个版本同时运行时。
+
+- **用 `kaeso_core::stored::read` 读取**，而不是 `serde_json::from_value`。它会略过本版本不认识的字段，而同一类型在 API 中会拒绝这些字段（`deny_unknown_fields`）。
+- **用 `stored::keeping` 写回**，它会在更新修改的内容中保留这些字段。
+- **限定适用范围的内容绝不会被单独略过**。带有未知条件的单位价格会整条略过，因此它所计价部分的费用为未知。限定价格档位的字段也是如此：新增这种字段时，请为 `price_tiers` 加上 `known_items`，因为目前档位中的未知字段会被略过。
+- **带有未知规则或步骤的路由无法读取，但其别名保留名称**。`Catalogue::resolve` 会拒绝它，因此不会有请求绕过别名到达同名模型。凡是要查询哪些别名使用某个模型，都通过 `ProjectAliases`；它根据 JSON 中的 ID 找出无法读取的路由所用的模型。
+- **类型新增字段、规则或步骤时，重命名 Valkey 中包含该类型的缓存**（`Caches::new`）：较旧版本写入的条目没有这些内容。
+- **有些 JSON 要么完整读取，要么不读取**：预置密钥的请求、评估运行所用的评分器，以及自带版本号的用量暂存文件。
 
 ## 错误消息
 

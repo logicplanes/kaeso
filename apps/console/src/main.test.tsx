@@ -17,14 +17,6 @@ vi.mock("react-dom/client", async (importOriginal) => {
   };
 });
 
-// The tabs' code comes after the German texts, as it can over a network.
-vi.mock("./shell/tabs/start", async (importOriginal) => {
-  await import("virtual:kaeso-catalog/de");
-  await import("./i18n/translated");
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  return importOriginal();
-});
-
 afterEach(() => {
   act(() => roots.splice(0).forEach((root) => root.unmount()));
   cleanup();
@@ -32,16 +24,28 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe("the console at start in a window that draws its pages in tabs", () => {
-  it("draws the page in German although the tabs' code arrives after the German texts", async () => {
+// Earlier versions of the app for Mac offer `kaesoShell.tabs`, a member the console no longer reads: such an app draws no tabs
+// either, and its back and forward buttons follow the web view's own history.
+describe("the console at start in an app that still offers tabs", () => {
+  it("draws the page alone, in the person's language, and tells the app nothing about tabs", async () => {
     signedIn();
     localStorage.setItem("kaeso:locale", "de");
     window.history.replaceState(null, "", "/settings/account/profile");
-    Object.assign(window, { kaesoShell: { platform: "macos", tabs: { saved: null }, post: () => {} } });
+    const post = vi.fn<(message: { type?: string }) => void>();
+    Object.assign(window, { kaesoShell: Object.freeze({ platform: "macos", tabs: Object.freeze({ saved: null }), post }) });
     const root = document.createElement("div");
     root.id = "root";
-    document.body.append(root);
+    // What index.html and boot.js leave for the first page in a small window; this start has to clear it away like a browser's.
+    const shape = document.createElement("div");
+    shape.id = "boot";
+    document.body.append(root, shape);
+    document.documentElement.dataset["boot"] = "list";
     await import("./main");
-    expect(await screen.findByText("Ihr Name, Ihr Bild und Ihre E-Mail-Adresse, wie Ihre Kollegen sie sehen.", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await screen.findByText("Sie verlassen alle Organisationen; nicht rückgängig zu machen.", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(shape.isConnected).toBe(false);
+    expect(document.documentElement).not.toHaveAttribute("data-boot");
+    expect(screen.queryByRole("tablist", { name: "Tabs" })).not.toBeInTheDocument();
+    expect(document.querySelector("[data-frame-band]")).toBeNull();
+    expect(post.mock.calls.map(([message]) => message.type).filter((type) => type === "tabs" || type === "close-window")).toEqual([]);
   });
 });

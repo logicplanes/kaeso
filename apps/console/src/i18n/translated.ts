@@ -1,5 +1,5 @@
 import type { AnyRoute, AnyRouter } from "@tanstack/react-router";
-import { locale, t, type Loaded, type Locale } from "./index";
+import { locale, missing, showAgain, t, twice, type Loaded, type Locale } from "./index";
 import { LocaleProvider, loadUiMessages } from "./library";
 
 export type Catalog = typeof import("virtual:kaeso-catalog/de");
@@ -7,7 +7,7 @@ export type Catalog = typeof import("virtual:kaeso-catalog/de");
 interface Language {
   catalog: Catalog;
   messages: Record<string, string>;
-  routes: Map<string, Promise<void>>;
+  routes: Map<string, Promise<boolean>>;
   errors: Promise<boolean> | undefined;
 }
 
@@ -15,18 +15,19 @@ const languages = new Map<Locale, Language>();
 // Once an error needed its texts, a change of language brings them along.
 let errorsUsed = false;
 const following = new WeakSet<AnyRoute>();
+const followed = new WeakSet<AnyRouter>();
 
-// A route's texts merge into its language's messages, which `t` reads once that language is applied. A catalog that
-// can't be fetched leaves the route in English, and the next visit asks again.
-function routeTexts(of: Locale, id: string): Promise<void> | undefined {
+// A route's texts merge into its language's messages, which `t` reads once that language is applied; whether they are in.
+// After a catalog that can't be fetched, the next visit asks again.
+function routeTexts(of: Locale, id: string): Promise<boolean> | undefined {
   const language = languages.get(of);
   const fetch = language?.catalog.routes[id];
   if (!language || !fetch) return undefined;
   let loading = language.routes.get(id);
   if (!loading) {
-    loading = fetch().then(
-      (texts) => void Object.assign(language.messages, texts.default),
-      () => void language.routes.delete(id),
+    loading = twice(fetch).then(
+      (texts) => !!Object.assign(language.messages, texts.default),
+      () => !language.routes.delete(id),
     );
     language.routes.set(id, loading);
   }
@@ -67,45 +68,82 @@ export async function gatewayMessage(message: string): Promise<string> {
   }
 }
 
-type BeforeLoad = (context: { matches: readonly { routeId: string }[] }) => unknown;
+type BeforeLoad = (context: { matches: readonly { routeId: string }[]; preload?: boolean }) => unknown;
+
+// The page whose texts couldn't be loaded last, so it isn't tried again as long as it shows.
+let tried: string | undefined;
 
 // Every route waits for its texts before its own beforeLoad, so nothing it draws, its pending and error views included,
 // is drawn in English first; the first route of a change of page also starts the texts of all the routes it reaches.
+// Without them the whole console turns English, and asks for the language again once another page has taken this one's place.
 function follow(router: AnyRouter): void {
+  if (!followed.has(router)) {
+    followed.add(router);
+    router.subscribe("onResolved", ({ toLocation }) => {
+      if (!missing() || toLocation.pathname === tried) return;
+      tried = toLocation.pathname;
+      void showAgain();
+    });
+  }
   for (const route of Object.values(router.routesById as Record<string, AnyRoute>)) {
     if (following.has(route)) continue;
     following.add(route);
     const before = route.options.beforeLoad as BeforeLoad | undefined;
     const beforeLoad: BeforeLoad = (context) => {
+      const { matches, preload } = context;
+      const go = () => before?.(context);
       const current = locale();
-      for (const match of context.matches) void routeTexts(current, match.routeId);
+      for (const match of matches) void routeTexts(current, match.routeId);
       const own = routeTexts(current, route.id);
-      return own ? own.then(() => before?.(context)) : before?.(context);
+      if (!own) return go();
+      return own
+        .then((loaded) => {
+          if (loaded || preload) return undefined;
+          tried = router.latestLocation.pathname;
+          return showAgain("en");
+        })
+        .then(go);
     };
     route.options.beforeLoad = beforeLoad;
   }
 }
 
-async function withRoutes(next: Locale, catalog: Catalog, routers: readonly AnyRouter[]): Promise<Record<string, string>> {
+// The routes on their way and, until those are there, the ones that still show.
+const reached = (router: AnyRouter): string[] => [
+  ...new Set([...router.getMatchedRoutes(router.latestLocation.pathname)[0].map((route) => route.id), ...router.state.matches.map((match) => match.routeId)]),
+];
+
+// Someone may open another page while the texts load, and its route went by while the console was still in the language
+// before, so this ends only once the texts of the routes of that moment are in.
+async function pageTexts(next: Locale, router: AnyRouter | undefined): Promise<void> {
+  if (!router) return;
+  let asked = "";
+  for (let ids = reached(router); ids.join() !== asked; ids = reached(router)) {
+    asked = ids.join();
+    if ((await Promise.all(ids.map((id) => routeTexts(next, id)))).includes(false)) throw new Error(`the ${next} texts of ${asked} couldn't be fetched`);
+  }
+}
+
+async function withRoutes(next: Locale, catalog: Catalog, router: AnyRouter | undefined): Promise<Record<string, string>> {
   let language = languages.get(next);
   if (!language) {
     language = { catalog, messages: { ...catalog.shell }, routes: new Map(), errors: undefined };
     languages.set(next, language);
   }
-  for (const router of routers) follow(router);
-  const routes = routers.flatMap((router) => router.getMatchedRoutes(router.latestLocation.pathname)[0].map((route) => routeTexts(next, route.id)));
-  await Promise.all(errorsUsed ? [...routes, errorsOf(language)] : routes);
+  await Promise.all([errorsUsed && errorsOf(language), pageTexts(next, router)]);
   return language.messages;
 }
 
 // The library's texts load beside the console's: neither waits for the other.
-export async function translate(next: Locale, own: Promise<Catalog | undefined>, routers: () => readonly AnyRouter[]): Promise<Loaded> {
+export async function translate(next: Locale, own: Promise<Catalog | undefined>, router: AnyRouter | undefined): Promise<Loaded> {
+  if (router) follow(router);
   const [messages, ui] = await Promise.all([
     own.then((catalog) => {
       if (!catalog) throw new Error(`the ${next} catalog couldn't be fetched`);
-      return withRoutes(next, catalog, routers());
+      return withRoutes(next, catalog, router);
     }),
-    loadUiMessages(next),
+    twice(() => loadUiMessages(next)),
   ]);
+  await pageTexts(next, router);
   return { locale: next, messages, ui, provider: LocaleProvider };
 }

@@ -1,37 +1,34 @@
 import { useQuery } from "@tanstack/react-query";
-import { Select, SettingsGroup, SettingsRow, Section, Switch } from "@logicplanes/kaeso-ui";
+import { Select, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { agentCatalogueQuery, instanceAgentPolicyQuery } from "~/api/queries/agents";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function AgentsSettings() {
   const policy = useQuery(instanceAgentPolicyQuery);
   const cat = useQuery(agentCatalogueQuery);
   const save = useApiMutation({
     mutationFn: async (next: { allowed: boolean; max: string }) => data(await api.PUT("/platform/v1/instance/settings/agents", { body: next })),
+    answers: instanceAgentPolicyQuery,
     invalidates: [["instance", "agent-policy"]],
     onSuccess: () => toast.success(t("instance.agents.saved", "Agent policy saved")),
   });
   const p = policy.data;
   if (!p) return null;
   return (
-    <Section
-      spacing="settings"
-      title={t("instance.agents.title", "Agents")}
-      description={t("instance.agents.description", "Agents sign in through the MCP server at /mcp and act for their user.")}
-    >
+    <Section spacing="settings" title={t("instance.agents.title", "Agents")}>
       <SettingsGroup>
         <SettingsRow
           title={t("instance.agents.allow", "Allow agents")}
           description={t("instance.agents.allowHint", "Off signs every agent out at its next call.")}
           control={
-            <Switch
+            <SavedSwitch
               aria-label={t("instance.agents.allow", "Allow agents")}
               checked={p.allowed}
-              loading={save.isPending}
-              onCheckedChange={(allowed) => save.mutate({ allowed, max: p.max })}
+              save={(allowed) => save.mutateAsync({ allowed, max: p.max })}
             />
           }
         />

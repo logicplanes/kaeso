@@ -8,7 +8,7 @@ Lassen Sie Ihre Mitglieder sich über den Identitätsanbieter Ihrer Organisation
 
 ## Identitätsanbieter verbinden
 
-Mit Single Sign-on melden sich Mitglieder über Ihren Identitätsanbieter an, per OpenID Connect oder SAML 2.0. Legen Sie zuerst beim Anbieter eine App für Kaeso an. Wählen Sie dann unter **Sicherheit** **Identitätsanbieter verbinden** und beantworten Sie fünf Schritte. Der erste Schritt wählt das Protokoll; diese Liste folgt OpenID Connect, die Schritte für SAML stehen unter [SAML-Single-Sign-on](../self-hosting/sign-in-saml.md):
+Mit Single Sign-on melden sich Mitglieder über Ihren Identitätsanbieter an, per OpenID Connect oder SAML 2.0. Legen Sie zuerst beim Anbieter eine App für Kaeso an. Wählen Sie dann unter **Sicherheit** neben **Identitätsanbieter** die Option **Verbinden** und beantworten Sie fünf Schritte. Der erste Schritt wählt das Protokoll; diese Liste folgt OpenID Connect, die Schritte für SAML stehen unter [SAML-Single-Sign-on](../self-hosting/sign-in-saml.md):
 
 1. **Wo ist Ihr Identitätsanbieter?** Der Schritt zeigt die **Weiterleitungs-URL**, die Sie in der App als Callback der Anmeldung eintragen. Geben Sie die Issuer-URL der App ein, etwa `https://login.example.com`.
 2. **Welche App meldet Personen an?** Geben Sie ihre Client-ID und ihr Client-Secret ein.
@@ -73,7 +73,7 @@ Unter **Sicherheit** legen Sie fest, wie Mitglieder in die Organisation gelangen
 
 - **Single Sign-on verlangen.** Konten an ihren bestätigten Domains melden sich nur per SSO an; Gäste behalten ihre eigene Anmeldung. Die Konten, die sie verwaltet, können sich nirgends auf der Installation mit Passwort oder Anmeldelink anmelden, und ihre anderen Sitzungen enden, samt den darin freigegebenen Agenten und Portal-Clients. Setzt einen verbundenen Anbieter voraus.
 - **Zwei-Faktor-Authentifizierung verlangen.** Mitglieder brauchen eine Anmeldung mit einem Code aus ihrer Authenticator-App, per Passwort oder Anmeldelink. Eine Anmeldung über Single Sign-on reicht ebenfalls, über den eigenen Anbieter der Organisation oder den der Organisation, die das Konto des Mitglieds verwaltet.
-- **Maximale Schlüssellaufzeit.** Die längste Laufzeit eines neuen Schlüssels in Tagen, oder **Kein Limit**. Bestehende Schlüssel behalten ihren Ablauf, und ein Projekt kann ein kürzeres Limit setzen.
+- **Maximale Schlüssellaufzeit.** Die längste Laufzeit eines neuen Schlüssels in Tagen, oder **Unbegrenzte Schlüssellaufzeit**. Bestehende Schlüssel behalten ihren Ablauf, und ein Projekt kann ein kürzeres Limit setzen.
 
 Wer **Zwei-Faktor-Authentifizierung verlangen** einschaltet, wird zuerst gefragt und sieht die aktiven Mitglieder ohne Authenticator-App, die es aussperren würde; Konten, die die Organisation verwaltet, während sie Single Sign-on verlangt, zählen nicht dazu.
 

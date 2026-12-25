@@ -1,11 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { LimitMeter, UsageBreakdown } from "./usage.js";
+import { phone } from "../../../test/phone.js";
 import { LocaleProvider, type UiMessages } from "../../i18n/index.js";
 import de from "../../i18n/locales/de.js";
 import zhCN from "../../i18n/locales/zh-CN.js";
 
 describe("UsageBreakdown", () => {
+  it("says no number while its tokens load, and keeps every kind in its place", () => {
+    const { container, rerender } = render(<UsageBreakdown loading tokens={{ input: 0, output: 0 }} />);
+    expect(container.firstElementChild).toHaveAttribute("aria-busy", "true");
+    expect([...container.querySelectorAll("dt")].map((e) => e.textContent)).toEqual(["Input", "Output"]);
+    expect([...container.querySelectorAll("dd")].map((e) => e.textContent)).toEqual(["", ""]);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    rerender(<UsageBreakdown tokens={{ input: 0, output: 0 }} />);
+    expect([...container.querySelectorAll("dd")].map((e) => e.textContent)).toEqual(["0", "0"]);
+  });
+
   it("names the kinds that were used and lists every kind it's given", () => {
     render(<UsageBreakdown tokens={{ input: 1_200_000, output: 300_000, cacheRead: 0, cacheWrite: 0, reasoning: 0 }} />);
     expect(screen.getByRole("img", { name: "Tokens: Input 1,200,000, Output 300,000" })).toBeInTheDocument();
@@ -51,6 +62,14 @@ describe("UsageBreakdown", () => {
 });
 
 describe("LimitMeter", () => {
+  it("on a phone says what happened, how much and when it starts over in whole lines, none beginning with a dot", () => {
+    phone();
+    render(<LimitMeter kind="spend" scope="Spend budget" window="Per month" used={7290} limit={90} valueLabel="$7,290.13 of $90.00" resets="Resets 1 Jan" />);
+    const over = screen.getByText("Over the limit, requests refused");
+    expect(over).toHaveClass("max-sm:block");
+    expect(over.parentElement).toHaveTextContent("Over the limit, requests refused$7,290.13 of $90.00 · Per month");
+    vi.restoreAllMocks();
+  });
   it("shows a hard limit with its window and reset", () => {
     const { container } = render(
       <LimitMeter kind="spend" scope="Production" window="per month" used={400} limit={500} valueLabel="$400.00 of $500.00" resets="Resets 1 Nov" />,

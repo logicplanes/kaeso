@@ -281,6 +281,16 @@ describe("organization members", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "roles" }));
   });
 
+  it("opens the dialog for a group straight away from ?create=true, and leaves the address with it", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged([]));
+    const { router, user } = await renderApp(`${PATH}?tab=groups&create=true`);
+    expect(await screen.findByRole("dialog", { name: "Create group" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create group" })).not.toBeInTheDocument());
+    expect(router.state.location.search).toEqual({ tab: "groups" });
+  });
+
   it("offers no inviting and no creating roles without the rights", async () => {
     withRights(["org.view", "members.view"], { role: "member" });
     on("GET", "orgs/:org/members", paged(people));

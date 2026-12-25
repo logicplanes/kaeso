@@ -1,22 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Code, CopyButton, Empty, Section, SettingsGroup, SettingsRow, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
 import { agentDates, agentLabel } from "~/format/agent";
 import { agentCatalogueQuery, agentsQuery, grantableQuery } from "~/api/queries/agents";
 import { instanceOrigin } from "~/auth/addresses";
 import { ConnectClients, mcpUrl } from "~/features/account/connect-client";
 import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
+import { CopyRow, EmptyRow } from "~/kaeso/setting-controls";
 import { fromGrant, summary } from "~/kaeso/agent-grant";
-import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
-
-function CopySnippet({ value, label }: { value: string; label: string }) {
-  return (
-    <span className="flex min-w-0 items-center gap-8">
-      <Code>{value}</Code>
-      <CopyButton value={value} label={label} size="xs" />
-    </span>
-  );
-}
+import { RowsLoading, SettingsPage } from "~/shell/settings-page";
 
 export function AgentsPage() {
   const login = `kaeso login ${instanceOrigin()}`;
@@ -25,36 +17,23 @@ export function AgentsPage() {
   const grantable = useQuery(grantableQuery);
   const list = agents.data ?? [];
   return (
-    <SettingsPage
-      title={t("account.agents", "Agents")}
-      context={t("account.title", "Account")}
-      description={t("account.agentsHint", "Manage the access you give Kaeso CLI and MCP clients.")}
-    >
-      <Section spacing="settings">
+    <SettingsPage title={t("account.agents", "Agents")} context={t("account.title", "Account")}>
+      <Section spacing="settings" title={t("account.connectAgent", "Connect an agent")}>
         <SettingsGroup>
-          <SettingsRow
-            title={t("account.mcpServer", "MCP server")}
-            description={<CopySnippet value={mcpUrl()} label={t("account.copyMcpUrl", "Copy the MCP server address")} />}
-            control={<ConnectClients />}
-          />
-          <SettingsRow
-            title={t("account.cli", "Sign in with Kaeso CLI")}
-            description={<CopySnippet value={login} label={t("account.copyCliLogin", "Copy the CLI sign-in command")} />}
-          />
+          <CopyRow title={t("account.mcpServer", "MCP server")} value={mcpUrl()} label={t("account.copyMcpUrl", "Copy the MCP server address")}>
+            <ConnectClients />
+          </CopyRow>
+          <CopyRow title={t("account.cli", "Sign in with Kaeso CLI")} value={login} label={t("account.copyCliLogin", "Copy the CLI sign-in command")} />
         </SettingsGroup>
       </Section>
-      {agents.isError ? (
-        <LoadFailed query={agents} title={t("account.agentsFailed", "Your agents couldn't load")} />
-      ) : agents.isPending ? (
-        <SettingsLoading rows={2} />
-      ) : list.length === 0 ? (
-        <Empty
-          icon={icons.agent}
-          title={t("account.noAgents", "No agents yet")}
-          description={t("account.noAgentsHint", "Sign in from Kaeso CLI or connect an MCP client to see it here.")}
-        />
-      ) : (
-        <Section spacing="settings">
+      <Section spacing="settings" title={t("account.connectedAgents", "Connected agents")}>
+        {agents.isError ? (
+          <LoadFailed query={agents} title={t("account.agentsFailed", "Your agents couldn't load")} />
+        ) : agents.isPending ? (
+          <RowsLoading rows={2} />
+        ) : list.length === 0 ? (
+          <EmptyRow>{t("account.noAgents", "None yet; agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")}</EmptyRow>
+        ) : (
           <SettingsGroup>
             {list.map((a) => {
               const label = agentLabel(a);
@@ -78,8 +57,8 @@ export function AgentsPage() {
               );
             })}
           </SettingsGroup>
-        </Section>
-      )}
+        )}
+      </Section>
     </SettingsPage>
   );
 }

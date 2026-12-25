@@ -14,6 +14,26 @@ pub struct Alias {
     pub route: Step,
 }
 
+/// An alias whose stored route this release can't read, because a newer one saved a step or a rule
+/// it doesn't know. It keeps its name: a request must not reach the model it may hide.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnreadableAlias {
+    pub id: Uuid,
+    pub name: String,
+    /// Every model the stored route names.
+    pub models: BTreeSet<CatalogueModelId>,
+}
+
+impl UnreadableAlias {
+    /// Why a request that names it is refused.
+    pub fn refused(&self) -> ResolveError {
+        ResolveError::Unreadable {
+            alias: self.name.clone(),
+            models: self.models.clone(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Via {
     Prefixed,
@@ -41,12 +61,20 @@ pub enum ResolveError {
     },
     #[error("`{name}` reads as several aliases: {}", .aliases.join(", "))]
     SpelledLikeSeveral { name: String, aliases: Vec<String> },
+    #[error(
+        "This version of Kaeso can't read the alias `{alias}`, which a newer one saved; update Kaeso to use it."
+    )]
+    Unreadable {
+        alias: String,
+        models: BTreeSet<CatalogueModelId>,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Catalogue {
     entries: Vec<Entry>,
     aliases: Vec<Alias>,
+    unreadable: Vec<UnreadableAlias>,
     by_id: HashMap<Uuid, usize>,
     by_alias: HashMap<String, usize>,
     by_spelling: HashMap<String, Vec<usize>>,
@@ -97,6 +125,7 @@ impl Catalogue {
         Catalogue {
             entries,
             aliases,
+            unreadable: Vec::new(),
             by_id,
             by_alias,
             by_spelling,
@@ -105,6 +134,16 @@ impl Catalogue {
             by_model,
             measured,
         }
+    }
+
+    /// With the aliases this release can't read, whose names no request gets past.
+    pub fn with_unreadable(mut self, unreadable: Vec<UnreadableAlias>) -> Catalogue {
+        self.unreadable = unreadable;
+        self
+    }
+
+    pub fn unreadable(&self) -> &[UnreadableAlias] {
+        &self.unreadable
     }
 
     /// Whether a route compares this model by its measurements, so every request it answers adds
@@ -153,6 +192,9 @@ impl Catalogue {
         if let Some(alias) = self.alias(name) {
             return Ok(Resolved::Alias(alias));
         }
+        if let Some(alias) = self.unreadable.iter().find(|a| a.name == name) {
+            return Err(alias.refused());
+        }
         match self.resolve_model(name) {
             Err(ResolveError::NotInCatalogue(_)) => self.spelled(name),
             found => found.map(|(e, via)| Resolved::Model(e, via)),
@@ -160,23 +202,31 @@ impl Catalogue {
     }
 
     fn spelled(&self, name: &str) -> Result<Resolved<'_>, ResolveError> {
+        let spelled = spelling(name);
         let alike = self
             .by_spelling
-            .get(&spelling(name))
+            .get(&spelled)
             .map_or(&[][..], Vec::as_slice);
-        match alike {
-            [] => Err(ResolveError::NotInCatalogue(name.to_owned())),
-            [one] => self
+        let unreadable: Vec<&UnreadableAlias> = self
+            .unreadable
+            .iter()
+            .filter(|a| spelling(&a.name) == spelled)
+            .collect();
+        match (alike, unreadable.as_slice()) {
+            ([], []) => Err(ResolveError::NotInCatalogue(name.to_owned())),
+            ([], [one]) => Err(one.refused()),
+            ([one], []) => self
                 .aliases
                 .get(*one)
                 .map(Resolved::Alias)
                 .ok_or_else(|| ResolveError::NotInCatalogue(name.to_owned())),
-            many => Err(ResolveError::SpelledLikeSeveral {
+            (many, unreadable) => Err(ResolveError::SpelledLikeSeveral {
                 name: name.to_owned(),
                 aliases: many
                     .iter()
                     .filter_map(|i| self.aliases.get(*i))
                     .map(|a| a.name.clone())
+                    .chain(unreadable.iter().map(|a| a.name.clone()))
                     .collect(),
             }),
         }

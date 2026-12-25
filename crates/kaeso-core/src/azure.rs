@@ -88,6 +88,19 @@ fn is_tenant(s: &str) -> bool {
 
 impl ServicePrincipal {
     pub fn parse(json: &str) -> Result<ServicePrincipal, Problem> {
+        ServicePrincipal::parse_with(json, serde_json::from_value)
+    }
+
+    /// A principal Kaeso stored, which a newer release may have given a field this one doesn't
+    /// know.
+    pub fn stored(json: &str) -> Result<ServicePrincipal, Problem> {
+        ServicePrincipal::parse_with(json, crate::stored::read)
+    }
+
+    fn parse_with(
+        json: &str,
+        read: fn(serde_json::Value) -> serde_json::Result<Stored>,
+    ) -> Result<ServicePrincipal, Problem> {
         let v: serde_json::Value = serde_json::from_str(json).map_err(|_| Problem::NotJson)?;
         if !v.is_object() {
             return Err(Problem::NotJson);
@@ -100,7 +113,7 @@ impl ServicePrincipal {
                 return Err(Problem::Missing(field));
             }
         }
-        let s: Stored = serde_json::from_value(v).map_err(|_| Problem::NotJson)?;
+        let s = read(v).map_err(|_| Problem::NotJson)?;
         let tenant_id = s.tenant_id.trim().to_ascii_lowercase();
         if !is_tenant(&tenant_id) {
             return Err(Problem::Malformed("tenant_id"));
@@ -184,6 +197,13 @@ mod tests {
             v["scope"] = s.into();
         }
         v.to_string()
+    }
+
+    #[test]
+    fn a_stored_principal_is_read_without_unknown_fields_and_a_given_one_refuses_them() {
+        let newer = r#"{"tenant_id":"contoso.onmicrosoft.com","client_id":"11111111-2222-3333-4444-555555555555","client_secret":"s3cret","tomorrow":1}"#;
+        assert_eq!(ServicePrincipal::parse(newer).err(), Some(Problem::NotJson));
+        assert!(ServicePrincipal::stored(newer).is_ok());
     }
 
     #[test]

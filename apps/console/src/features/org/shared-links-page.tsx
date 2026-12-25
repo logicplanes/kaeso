@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, DialogScope, Empty, List, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, DialogScope, Empty, List, Section, Text } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api } from "~/api/client";
 import type { SharedLinkView } from "~/api/generated/types";
@@ -60,11 +60,11 @@ export function SharedLinksPage({ org }: { org: string }) {
       ),
       subtitle: [kindLabel(l.kind), periodLabel(l), project ?? t("org.shared.wholeOrg", "Whole organization"), party({ kind: "user", id: l.created_by })]
         .filter(Boolean)
-        .join(" · "),
+        .join("\u00a0· "),
       meta: (
         <Text variant="small" tone="secondary">
           {t("org.shared.views", "{count, plural, one {# view} other {# views}}", { count: l.views })}
-          {" · "}
+          {"\u00a0· "}
           {l.expires_at ? t("org.shared.expires", "Expires {date}", { date: formatDate(l.expires_at) }) : t("org.shared.neverExpires", "Never expires")}
         </Text>
       ),
@@ -78,34 +78,26 @@ export function SharedLinksPage({ org }: { org: string }) {
     };
   });
   return (
-    <OrgPage
-      org={org}
-      title={t("org.shared.title", "Shared links")}
-      hidden={t("org.shared.hidden", "You can't see shared links here")}
-      right="usage.share"
-      description={
-        manages
-          ? t("org.shared.description", "Read-only links to the organization's usage that still work.")
-          : t("org.shared.descriptionOwn", "Your read-only links to the organization's usage that still work.")
-      }
-    >
-      <List
-        aria-label={t("org.shared.title", "Shared links")}
-        items={items}
-        wrapSubtitle
-        loading={links.isPending}
-        ghost={!links.isError && { meta: 1 }}
-        empty={
-          links.isError ? (
-            <LoadFailed query={links} title={t("org.shared.loadFailed", "The shared links couldn't load")} size="md" />
-          ) : (
-            <Empty
-              title={t("org.shared.none", "No shared links")}
-              description={t("org.shared.noneHint", "Share Analytics, a member's stats or a project's budgets from their pages.")}
-            />
-          )
-        }
-      />
+    <OrgPage org={org} title={t("org.shared.title", "Shared links")} hidden={t("org.shared.hidden", "You can't see shared links here")} right="usage.share">
+      <Section spacing="settings" {...(manages ? {} : { title: t("org.shared.yours", "Your links") })}>
+        <List
+          aria-label={t("org.shared.title", "Shared links")}
+          items={items}
+          wrapSubtitle
+          loading={links.isPending}
+          ghost={!links.isError && { meta: 1 }}
+          empty={
+            links.isError ? (
+              <LoadFailed query={links} title={t("org.shared.loadFailed", "The shared links couldn't load")} size="md" />
+            ) : (
+              <Empty
+                title={t("org.shared.none", "No shared links")}
+                description={t("org.shared.noneHint", "Share Analytics, a member's stats or a project's budgets from their pages.")}
+              />
+            )
+          }
+        />
+      </Section>
       <DialogScope open={!!revoking}>{revoking && <RevokeDialog org={org} link={revoking} onClose={() => setRevoking(null)} />}</DialogScope>
     </OrgPage>
   );

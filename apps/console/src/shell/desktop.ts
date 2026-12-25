@@ -20,14 +20,6 @@ interface DesktopShell {
   post: (message: Record<string, unknown>) => void;
   appearance?: DesktopAppearance;
   updates?: DesktopUpdates;
-  tabs?: DesktopTabs;
-}
-
-// An app that lets the console draw a window's tabs sets `kaesoShell.tabs` to `{ saved }`: the window's tabs as the console last
-// posted them, or null for a new window. The console posts `{ type: "tabs", … }` on every change (`shell/tabs/bridge.ts`), and
-// the app sends `kaeso:shell` events `{ type: "tab", action, … }` and `{ type: "history", action, … }` from its menus and buttons.
-export interface DesktopTabs {
-  saved: unknown;
 }
 
 const EVENT = "kaeso:shell";

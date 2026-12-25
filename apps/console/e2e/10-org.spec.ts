@@ -32,10 +32,10 @@ test("general: the organization is renamed and renamed back", async ({ page }) =
   await name.fill("Northwind");
   await name.press("Enter");
   await expect(toastText(page, "Name saved")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Settings" }).getByText("Northwind", { exact: true })).toBeVisible();
+  await expect(page.locator('nav[aria-label="Settings"] [data-sidebar-panel]').getByText("Northwind", { exact: true })).toBeVisible();
   await name.fill(OWNER.org);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "Settings" }).getByText(OWNER.org, { exact: true })).toBeVisible();
+  await expect(page.locator('nav[aria-label="Settings"] [data-sidebar-panel]').getByText(OWNER.org, { exact: true })).toBeVisible();
 });
 
 test("members: a member's organization role changes in the sheet", async ({ page }) => {
@@ -132,7 +132,7 @@ test("projects: the settings address opens the organization's Projects page; a p
   await page.goto(`/settings/orgs/${org}/projects`);
   await expect(page).toHaveURL(new RegExp(`/orgs/${org}/projects$`));
   await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Create project" }).click();
   const dialog = page.getByRole("dialog", { name: "Create project" });
   await dialog.getByLabel("Name").fill("Research");
   await dialog.getByRole("button", { name: "Create project" }).click();
@@ -296,13 +296,13 @@ test("security: the maximum key lifetime is set; requiring two-factor authentica
   await openOrgSettings(page, "Security");
   await expect(page.getByRole("switch", { name: "Require single sign-on" })).toHaveAttribute("aria-disabled", "true");
 
-  await page.getByRole("switch", { name: "No limit" }).click();
+  await page.getByRole("switch", { name: "Unlimited key lifetime" }).click();
   await expect(toastText(page, "Key lifetime saved")).toBeVisible();
   const days = page.getByRole("spinbutton", { name: "Maximum key lifetime" });
   await days.fill("30");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("New keys expire within 30 days at most.")).toBeVisible();
-  await page.getByRole("switch", { name: "No limit" }).click();
+  await expect(page.getByText("New keys expire within 30 days; projects can set less.")).toBeVisible();
+  await page.getByRole("switch", { name: "Unlimited key lifetime" }).click();
   await expect(page.getByText("Keys may never expire.")).toBeVisible();
 
   const tfa = page.getByRole("switch", { name: "Require two-factor authentication" });

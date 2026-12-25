@@ -1,5 +1,6 @@
 //! OpenAI's Realtime API over WebSocket, `GET /v1/realtime?model=…`, for OpenAI's realtime
-//! models. Sessions are billed by the usage of every `response.done`; events pass between the app
+//! models. Sessions are billed by the usage of every `response.done` and of the transcripts of
+//! what the app said, a response the session cut short included; events pass between the app
 //! and OpenAI as they are written, except the model a `session.update` names and the provider's
 //! error events, which lose key fragments.
 
@@ -27,6 +28,7 @@ use kaeso_upstream::ws::Socket;
 use secrecy::{ExposeSecret, SecretString};
 use time::OffsetDateTime;
 
+use super::conversation::Conversation;
 use super::{MAX_SESSION, Opened, Refused, Relay, ToApp, ToProvider};
 use crate::http::client_ip::ClientIp;
 use crate::model_api::errors::{Served, error, respond};
@@ -316,6 +318,14 @@ impl Opening {
                     &access,
                 ));
             }
+            Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
+                return Err(crate::model_api::pipeline::unreadable_alias(
+                    &self.model,
+                    e,
+                    models,
+                    &access,
+                ));
+            }
             _ => Vec::new(),
         };
         if steps.iter().all(|s| s.entry.is_none()) {
@@ -387,6 +397,7 @@ impl Opening {
         outcome.alias = alias_name;
         outcome.credential_id = Some(credential_id);
         outcome.fallbacks = fallbacks;
+        outcome.limits = crate::services::limits::known_to(state, &caller).await;
         outcome.chose = chose;
         let relay = Talking {
             opened_as: self.model.clone(),
@@ -398,6 +409,14 @@ impl Opening {
             event_ids: format!("event_kaeso_{}", self.request_id),
             refusals: 0,
             measured: Measured::default(),
+            conversation: Conversation::default(),
+            transcriber: Transcriber {
+                kpmr: self.state.kpmr.current(),
+                origin: eff.price.clone(),
+                model: None,
+            },
+            estimated: false,
+            app_left: false,
         };
         let opened = Opened {
             state: self.state,
@@ -602,6 +621,8 @@ fn add(total: &mut Usage, more: &Usage) {
     total.output_tokens = total.output_tokens.saturating_add(more.output_tokens);
     total.input_audio_tokens = sum(total.input_audio_tokens, more.input_audio_tokens);
     total.output_audio_tokens = sum(total.output_audio_tokens, more.output_audio_tokens);
+    total.cache_read_audio_tokens =
+        sum(total.cache_read_audio_tokens, more.cache_read_audio_tokens);
     total.input_image_tokens = sum(total.input_image_tokens, more.input_image_tokens);
     total.cache_read_image_tokens =
         sum(total.cache_read_image_tokens, more.cache_read_image_tokens);
@@ -628,6 +649,9 @@ struct Measured {
     /// Where the last response's words lie in `said`, and the response's id.
     last_response: Option<(std::ops::Range<usize>, String)>,
     logged_bytes: usize,
+    /// What the transcripts of the app's audio cost, and whether some have no price.
+    transcripts: rust_decimal::Decimal,
+    transcripts_unpriced: bool,
 }
 
 impl Measured {
@@ -679,6 +703,8 @@ impl Measured {
         MediaUnits {
             input_ms: self.input_ms,
             output_ms: self.output_ms,
+            beside: self.transcripts,
+            beside_unpriced: self.transcripts_unpriced,
             ..MediaUnits::default()
         }
     }
@@ -709,6 +735,36 @@ fn spoken(s: &rt::Said) -> Message {
     Message::new(role, vec![Block::text(s.text.clone())])
 }
 
+/// The model that transcribes what the app says. OpenAI bills it apart from the session's model,
+/// by its tokens or by the length of the audio, and says how much with each transcript.
+struct Transcriber {
+    kpmr: Arc<crate::services::kpmr::Loaded>,
+    origin: kaeso_core::catalogue::prices::PriceOrigin,
+    model: Option<String>,
+}
+
+impl Transcriber {
+    /// What a transcript cost at KPMR's price and the project's share of it; `None` without one.
+    fn cost(&self, took: &rt::Transcribed) -> Option<rust_decimal::Decimal> {
+        let units = MediaUnits {
+            input_ms: took.audio_ms,
+            ..MediaUnits::default()
+        };
+        let model = self
+            .kpmr
+            .snapshot
+            .model(PROVIDER, self.model.as_deref().unwrap_or_default());
+        let prices = model.map(kaeso_core::catalogue::Fields::from_kpmr);
+        if !kaeso_core::cost::is_priced(&took.usage, prices.as_ref(), Some(&units)) {
+            return None;
+        }
+        let cost = prices.map_or(rust_decimal::Decimal::ZERO, |p| {
+            kaeso_core::cost::cost_with_media(&took.usage, &p, Some(&units))
+        });
+        Some(crate::services::usage::at_share(cost, Some(&self.origin)))
+    }
+}
+
 /// What an OpenAI session does with its events: it keeps the session on its model, measures
 /// audio and usage, and keeps what was said for a log that keeps content.
 struct Talking {
@@ -721,6 +777,11 @@ struct Talking {
     event_ids: String,
     refusals: u64,
     measured: Measured,
+    conversation: Conversation,
+    transcriber: Transcriber,
+    /// Whether some of the session's tokens are Kaeso's count.
+    estimated: bool,
+    app_left: bool,
 }
 
 /// What becomes of an app's event.
@@ -752,11 +813,15 @@ impl Talking {
                 format!("A session keeps the model it opened with; open a new one for `{named}`."),
                 "session.model",
             )),
+            Err(ref e @ ResolveError::Unreadable { ref models, .. }) => Err(
+                crate::model_api::pipeline::unreadable_alias(named, e, models, &access)
+                    .with_param("session.model"),
+            ),
             Err(_) => Err(no_such_model(named).with_param("session.model")),
         }
     }
 
-    fn pass(&mut self, event: ClientEvent) -> Passed {
+    fn pass(&mut self, event: ClientEvent, text: &str) -> Passed {
         match event {
             ClientEvent::SessionUpdate(update) => {
                 match update.session.session_type {
@@ -787,16 +852,27 @@ impl Talking {
                 }
             }
             ClientEvent::AudioAppend(audio) => {
-                self.measured.input_ms = self
-                    .measured
-                    .input_ms
-                    .saturating_add(self.measured.input_format.milliseconds(audio.bytes));
+                let ms = self.measured.input_format.milliseconds(audio.bytes);
+                self.measured.input_ms = self.measured.input_ms.saturating_add(ms);
+                self.conversation.heard(ms);
                 Passed::On(None)
             }
             ClientEvent::ItemCreate(said) => {
+                self.conversation
+                    .added(&rt::added(text), self.measured.input_format);
                 if self.keeps_content {
                     self.measured.heard(said);
                 }
+                Passed::On(None)
+            }
+            ClientEvent::ResponseCreate(create) => {
+                self.conversation
+                    .added(&create.input, self.measured.input_format);
+                self.conversation.asked();
+                Passed::On(None)
+            }
+            ClientEvent::Other(ty) if ty == "input_audio_buffer.clear" => {
+                self.conversation.cleared();
                 Passed::On(None)
             }
             _ => Passed::On(None),
@@ -814,7 +890,7 @@ impl Talking {
 impl Relay for Talking {
     fn on_app(&mut self, text: ws::Utf8Bytes) -> ToProvider {
         match rt::read_client_event(text.as_str()) {
-            Ok(event) => match self.pass(event) {
+            Ok(event) => match self.pass(event, text.as_str()) {
                 Passed::On(None) => ToProvider::Send(super::passed(text)),
                 Passed::On(Some(renamed)) => {
                     ToProvider::Send(kaeso_upstream::ws::Message::text(renamed))
@@ -840,9 +916,21 @@ impl Relay for Talking {
         let mut cleaned = None;
         let mut settle = false;
         match rt::read_server_event(text.as_str()) {
-            Ok(ServerEvent::Session(session)) => self.measured.session(&session),
+            Ok(ServerEvent::Session(session)) => {
+                self.measured.session(&session);
+                self.conversation.stands(&session);
+                if session.transcription_model.is_some() {
+                    self.transcriber.model = session.transcription_model;
+                }
+            }
+            Ok(ServerEvent::ResponseCreated(id)) => self.conversation.began(id),
+            Ok(ServerEvent::SpeechStarted(ms)) => self.conversation.speech_started(ms),
+            Ok(ServerEvent::SpeechStopped(ms)) => self.conversation.speech_stopped(ms),
+            Ok(ServerEvent::InputCommitted) => self.conversation.committed(),
             Ok(ServerEvent::ResponseDone(done)) => {
                 settle = true;
+                self.conversation
+                    .ended(done.id.as_deref().unwrap_or_default(), done.usage.as_ref());
                 if let Some(usage) = &done.usage {
                     add(&mut self.measured.usage, usage);
                 }
@@ -853,14 +941,23 @@ impl Relay for Talking {
                     self.measured.responded(done.id, done.said);
                 }
             }
-            Ok(ServerEvent::Error(_)) => cleaned = scrubbed(text.as_str()),
-            Ok(ServerEvent::AudioDelta(audio)) => {
-                self.measured.output_ms = self
-                    .measured
-                    .output_ms
-                    .saturating_add(self.measured.output_format.milliseconds(audio.bytes));
+            Ok(ServerEvent::Error(_)) => {
+                self.conversation.refused();
+                cleaned = scrubbed(text.as_str());
             }
+            // Only what Kaeso passed on is measured.
+            Ok(ServerEvent::AudioDelta(_) | ServerEvent::TextDelta(_)) if self.app_left => {}
+            Ok(ServerEvent::AudioDelta(audio)) => {
+                let ms = self.measured.output_format.milliseconds(audio.bytes);
+                self.conversation.spoke(&rt::response_id(text.as_str()), ms);
+                self.measured.output_ms = self.measured.output_ms.saturating_add(ms);
+            }
+            Ok(ServerEvent::TextDelta(delta)) => self.conversation.wrote(&delta),
             Ok(ServerEvent::InputTranscript(said)) => {
+                match self.transcriber.cost(&rt::transcribed(text.as_str())) {
+                    Some(cost) => self.measured.transcripts += cost,
+                    None => self.measured.transcripts_unpriced = true,
+                }
                 if self.keeps_content {
                     self.measured.heard(vec![said]);
                 }
@@ -905,9 +1002,29 @@ impl Relay for Talking {
         rt::error_event(err, &format!("{}_closing", self.event_ids), None)
     }
 
+    fn cancels(&self) -> Vec<String> {
+        self.conversation
+            .unfinished()
+            .into_iter()
+            .map(rt::cancel_event)
+            .collect()
+    }
+
+    fn app_left(&mut self) {
+        self.app_left = true;
+    }
+
+    fn count_unfinished(&mut self) {
+        for usage in self.conversation.estimated() {
+            add(&mut self.measured.usage, &usage);
+            self.estimated = true;
+        }
+    }
+
     // The log keeps what was typed and the transcripts OpenAI made, never audio: the session's
     // last response as the reply, and what was said before it as the request.
     fn finish(self, out: &mut Outcome) {
+        out.usage_estimated = self.estimated;
         if !self.keeps_content {
             return;
         }

@@ -9,7 +9,6 @@ import {
   DataTable,
   Dialog,
   Empty,
-  FilterRow,
   Input,
   Menu,
   Select,
@@ -27,12 +26,14 @@ import { useApiMutation } from "~/auth/mutation";
 import { useSession } from "~/auth/session";
 import { usePageCreateAction } from "~/shell/create-action";
 import { toast } from "~/shell/toast";
+import { usePhone } from "~/shell/use-phone";
 import { InstancePage } from "./instance-page";
 import { orgSignIn } from "./sign-in";
 import { DeleteNowDialog, useRestoreOrg } from "./org-deletion";
 import { t } from "~/i18n";
 import { dayWithinYear } from "~/format/short-date";
 import { cellWidth, columnWidth } from "~/format/text-width";
+import { PageFilters } from "~/shell/settings-page";
 
 const STATE_MAX = 208;
 const BADGE_PADDING = 16;
@@ -86,64 +87,66 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
       badged.length ? cellWidth(new Set(badged), { min: 0, max: STATE_MAX }) + BADGE_PADDING : 0,
     ),
   );
+  const phone = usePhone();
   const columns = useMemo(
     () =>
-      [
-        col.custom(
-          { id: "name", header: t("common.name", "Name"), size: 192, priority: 1, grow: true },
-          (o: InstanceOrgView) => o.name,
-          (_v, o) => (
-            <span className="flex min-w-0 items-center gap-8">
-              <Avatar name={o.name} {...(o.avatar_url ? { src: o.avatar_url } : {})} kind="org" size={20} decorative />
-              <span className="truncate">{o.name}</span>
-            </span>
-          ),
-        ),
-        col.custom(
-          { id: "state", header: t("instance.state", "State"), size: stateWidth, priority: 1 },
-          (o: InstanceOrgView) => (o.state === "scheduled_for_deletion" ? (o.deletion_due_at ?? "") : "~"),
-          (_v, o) =>
-            o.state === "scheduled_for_deletion" ? (
-              <Badge tone="danger">{stateWord(o)}</Badge>
-            ) : o.owners === 0 ? (
-              <Badge tone="warning">{stateWord(o)}</Badge>
-            ) : (
-              <Text>{stateWord(o)}</Text>
+      phone
+        ? phoneColumns()
+        : [
+            col.custom(
+              { id: "name", header: t("common.name", "Name"), size: 192, priority: 1, grow: true },
+              (o: InstanceOrgView) => o.name,
+              (_v, o) => (
+                <span className="flex min-w-0 items-center gap-8">
+                  <Avatar name={o.name} {...(o.avatar_url ? { src: o.avatar_url } : {})} kind="org" size={20} decorative />
+                  <span className="truncate">{o.name}</span>
+                </span>
+              ),
             ),
-        ),
-        col.text({ id: "signIn", header: t("instance.signIn", "Sign-in"), size: 176, priority: 3 }, (o: InstanceOrgView) => orgSignIn(o)),
-        col.custom(
-          { id: "members", header: t("common.members", "Members"), size: 104, priority: 2 },
-          (o: InstanceOrgView) => o.members,
-          (v: number) => formatNumber(v),
-          { align: "end" },
-        ),
-        col.custom(
-          { id: "projects", header: t("common.projects", "Projects"), size: 104, priority: 2 },
-          (o: InstanceOrgView) => o.projects,
-          (v: number) => formatNumber(v),
-          { align: "end" },
-        ),
-        col.custom(
-          { id: "created", header: t("common.created", "Created"), size: 112, priority: 3 },
-          (o: InstanceOrgView) => o.created_at,
-          (v: string) => <time dateTime={v}>{formatDate(v)}</time>,
-        ),
-      ].map((c) => ({ ...c, enableSorting: c.id === "state" })),
-    [stateWidth],
+            col.custom(
+              { id: "state", header: t("instance.state", "State"), size: stateWidth, priority: 1 },
+              (o: InstanceOrgView) => (o.state === "scheduled_for_deletion" ? (o.deletion_due_at ?? "") : "~"),
+              (_v, o) =>
+                o.state === "scheduled_for_deletion" ? (
+                  <Badge tone="danger">{stateWord(o)}</Badge>
+                ) : o.owners === 0 ? (
+                  <Badge tone="warning">{stateWord(o)}</Badge>
+                ) : (
+                  <Text>{stateWord(o)}</Text>
+                ),
+            ),
+            col.text({ id: "signIn", header: t("instance.signIn", "Sign-in"), size: 176, priority: 3 }, (o: InstanceOrgView) => orgSignIn(o)),
+            col.custom(
+              { id: "members", header: t("common.members", "Members"), size: 104, priority: 2 },
+              (o: InstanceOrgView) => o.members,
+              (v: number) => formatNumber(v),
+              { align: "end" },
+            ),
+            col.custom(
+              { id: "projects", header: t("common.projects", "Projects"), size: 104, priority: 2 },
+              (o: InstanceOrgView) => o.projects,
+              (v: number) => formatNumber(v),
+              { align: "end" },
+            ),
+            col.custom(
+              { id: "created", header: t("common.created", "Created"), size: 112, priority: 3 },
+              (o: InstanceOrgView) => o.created_at,
+              (v: string) => <time dateTime={v}>{formatDate(v)}</time>,
+            ),
+          ].map((c) => ({ ...c, enableSorting: c.id === "state" })),
+    [stateWidth, phone],
   );
 
   return (
     <InstancePage
       title={t("instance.orgs", "Organizations")}
-      description={t("instance.orgsHint", "Every organization on this install: metadata only, not keys or logs.")}
       actions={
         <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
           {t("instance.createOrg", "Create organization")}
         </Button>
       }
     >
-      <FilterRow
+      <PageFilters
         tabs={
           <Tabs variant="pill" value={byDeletion ? "deletion" : "created"} onValueChange={(v) => show({ sort: v === "deletion" ? "deletion" : undefined })}>
             <Tabs.List aria-label={t("instance.orgOrder", "Order")}>
@@ -153,7 +156,7 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
           </Tabs>
         }
       >
-        <div className="min-w-0 flex-1 sm:w-240 sm:flex-none">
+        <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
           <Input
             type="search"
             size="sm"
@@ -181,11 +184,13 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
             { value: "without", label: t("instance.ssoWithout", "Without single sign-on") },
           ]}
         />
-      </FilterRow>
+      </PageFilters>
       <DataTable
         aria-label={t("instance.orgs", "Organizations")}
         data={rows}
         columns={columns}
+        listOnPhone
+        density={phone ? "comfortable" : "default"}
         getRowId={(o) => o.id}
         loading={orgs.isPending}
         error={orgs.isError && rows.length === 0 ? t("instance.orgsFailed", "Organizations couldn't load") : undefined}
@@ -242,6 +247,42 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
       {deleting && <DeleteNowDialog org={deleting} onClose={() => setDeleting(null)} inTable />}
     </InstancePage>
   );
+}
+
+/** A phone's row: the organization over how one signs in, and at its end what is not as usual over its members. */
+function phoneColumns() {
+  return [
+    col.custom(
+      { id: "name", header: t("common.name", "Name"), size: 192, priority: 1, grow: true },
+      (o: InstanceOrgView) => o.name,
+      (_v, o) => (
+        <span className="flex w-full min-w-0 items-center gap-12">
+          <Avatar name={o.name} {...(o.avatar_url ? { src: o.avatar_url } : {})} kind="org" size={32} decorative />
+          <span className="flex min-w-0 flex-1 flex-col gap-2">
+            <Text weight="medium" truncate>
+              {o.name}
+            </Text>
+            <Text variant="small" tone="secondary" truncate>
+              {orgSignIn(o)}
+            </Text>
+          </span>
+        </span>
+      ),
+    ),
+    col.custom(
+      { id: "state", header: t("instance.state", "State"), size: 144, priority: 1 },
+      (o: InstanceOrgView) => o.state,
+      (_v, o) => (
+        <span className="flex min-w-0 flex-col items-end gap-2">
+          {o.state === "scheduled_for_deletion" ? <Badge tone="danger">{stateWord(o)}</Badge> : o.owners === 0 && <Badge tone="warning">{stateWord(o)}</Badge>}
+          <Text variant="small" tone="secondary" tabular>
+            {t("instance.memberCount", "{count, plural, one {# member} other {# members}}", { count: o.members })}
+          </Text>
+        </span>
+      ),
+      { align: "end" as const },
+    ),
+  ].map((c) => ({ ...c, enableSorting: false }));
 }
 
 function CreateOrgDialog({ onClose }: { onClose: () => void }) {

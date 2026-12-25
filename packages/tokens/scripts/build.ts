@@ -98,6 +98,7 @@ writeFileSync(join(dist, "tokens.css"), tokensCss({ fixed, light, dark }));
 const colorRoles: Record<string, string> = {
   panel: "bg-panel",
   chrome: "bg-chrome",
+  side: "bg-side",
   raised: "bg-raised",
   tooltip: "bg-tooltip",
   toast: "toast-bg",
@@ -207,6 +208,7 @@ theme.push(
   `  --container-cell-md: ${t.width.cellMd}px;`,
   `  --container-cell-lg: ${t.width.cellLg}px;`,
   ...Object.entries(t.dashboard.columns).map(([n, px]) => `  --container-dashboard-${n}: ${px}px;`),
+  `  --container-figures: ${t.dashboard.figures}px;`,
   ...Object.entries(t.dashboard.tabs).map(([n, px]) => `  --container-tabs-${n}: ${px}px;`),
 );
 theme.push(

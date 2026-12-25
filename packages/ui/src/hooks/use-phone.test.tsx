@@ -1,0 +1,61 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { render, renderHook, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { screenOf } from "../../test/phone.js";
+import { matchesOn, type Screen } from "../../test/screen.js";
+import { isPhone, PHONE, useCompact, useMediaQuery, usePhone, usePhoneSheet } from "./use-phone.js";
+
+afterEach(() => vi.restoreAllMocks());
+
+const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
+/** The media query a variant of the stylesheet stands for. */
+const variant = (name: string) =>
+  (new RegExp(`@custom-variant ${name} \\{\\s+@media ([^{]+?) \\{`).exec(css) ?? new RegExp(`@custom-variant ${name} \\(@media (.+)\\);`).exec(css))![1]!;
+
+const SCREENS: [string, Screen, { phone: boolean; sheet: boolean; compact: boolean }][] = [
+  ["a phone held upright", { width: 390, height: 844, touch: true }, { phone: true, sheet: true, compact: true }],
+  ["a phone held sideways", { width: 844, height: 390, touch: true }, { phone: true, sheet: false, compact: false }],
+  ["639px with a finger", { width: 639, touch: true }, { phone: true, sheet: true, compact: true }],
+  ["640px with a finger", { width: 640, touch: true }, { phone: false, sheet: false, compact: false }],
+  ["479px high with a finger", { width: 900, height: 479, touch: true }, { phone: true, sheet: false, compact: false }],
+  ["480px high with a finger", { width: 900, height: 480, touch: true }, { phone: false, sheet: false, compact: false }],
+  ["a tablet", { width: 820, height: 1180, touch: true }, { phone: false, sheet: false, compact: false }],
+  ["639px with a mouse", { width: 639 }, { phone: false, sheet: false, compact: true }],
+  ["640px with a mouse", { width: 640 }, { phone: false, sheet: false, compact: false }],
+  ["a tiny window with a mouse", { width: 320, height: 240 }, { phone: false, sheet: false, compact: true }],
+];
+
+describe("what a phone is", () => {
+  it.each(SCREENS)("says it of %s, and the stylesheet's variants say the same", (_name, size, expected) => {
+    screenOf(size);
+    const { result } = renderHook(() => ({ phone: usePhone(), sheet: usePhoneSheet(), compact: useCompact() }));
+    expect(result.current).toEqual(expected);
+    expect(isPhone()).toBe(expected.phone);
+    expect(matchesOn(size, variant("phone")!)).toBe(expected.phone);
+    expect(matchesOn(size, variant("foot")!)).toBe(expected.sheet);
+  });
+
+  it("is written once in the code and once in the stylesheet, the same", () => {
+    expect(variant("phone")).toBe(PHONE);
+  });
+
+  it("hears a device that is turned and a window that is dragged", () => {
+    const turn = screenOf({ width: 844, height: 390, touch: true });
+    const { result, unmount } = renderHook(() => ({ phone: usePhone(), sheet: usePhoneSheet() }));
+    expect(result.current).toEqual({ phone: true, sheet: false });
+    turn({ width: 390, height: 844, touch: true });
+    expect(result.current).toEqual({ phone: true, sheet: true });
+    turn({ width: 390, height: 844 });
+    expect(result.current).toEqual({ phone: false, sheet: false });
+    unmount();
+  });
+
+  it("is no phone on a server, which says what the page asks it to assume", () => {
+    const Page = () => <p>{[usePhone(), useMediaQuery("(min-width: 1024px)", true)].join(" ")}</p>;
+    expect(renderToString(<Page />)).toContain("false true");
+    render(<Page />);
+    expect(screen.getByRole("paragraph")).toBeInTheDocument();
+  });
+});

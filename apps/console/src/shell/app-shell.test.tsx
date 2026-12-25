@@ -1,8 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { ORG, PROJECT, membership, myMembership, signedIn, whoAmI } from "~/test/fixtures";
+import { act, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ORG, membership, myMembership, signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
+import { projectData, projectPath } from "~/test/fixtures/project";
 import { on } from "~/test/network";
+import { asPhone, builtMenu } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const PROFILE = "/settings/account/profile";
@@ -19,83 +21,59 @@ describe("opening the console on a settings page", () => {
   });
 });
 
-describe("the bar of a narrow window", () => {
+describe("the bar of a small window", () => {
   const bar = () => {
-    const found = document.querySelector<HTMLElement>("[data-phone-bar]");
-    if (!found) throw new Error("the page has no phone bar");
+    const found = document.querySelector<HTMLElement>("[data-page-bar]");
+    if (!found) throw new Error("the page has no bar");
     return within(found);
   };
+  beforeEach(asPhone);
+  afterEach(() => void vi.unstubAllGlobals());
 
-  it("holds the organization's switcher at the start and the button that opens the navigation at the end, without the wordmark", async () => {
+  it("holds the navigation's button, the page's name over the organization's or project's, and what the page makes", async () => {
     signedIn();
-    await renderApp(`/orgs/${ORG}/projects`);
-    await screen.findByRole("navigation", { name: "Console" });
-    const switcher = await bar().findByRole("button", { name: "Northwind Labs" });
-    const buttons = bar().getAllByRole("button");
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0]).toBe(switcher);
-    expect(buttons[1]).toHaveAccessibleName("Open navigation");
-    expect(switcher).toHaveAccessibleDescription("Switch or open settings");
-    expect(bar().queryByRole("link")).not.toBeInTheDocument();
+    projectData({});
+    const { router } = await renderApp(`/orgs/${ORG}/projects`);
+    expect(await bar().findByRole("heading", { level: 1, name: "Projects" })).toBeInTheDocument();
+    expect(bar().getByText("Northwind Labs")).toBeInTheDocument();
+    expect(bar().getAllByRole("button")[0]).toHaveAccessibleName("Open navigation");
     expect(bar().queryByRole("img")).not.toBeInTheDocument();
+    await act(() => router.navigate({ to: projectPath("limits") as string }));
+    expect(await bar().findByRole("heading", { level: 1, name: "Limits" })).toBeInTheDocument();
+    expect(await bar().findByText("Checkout assistant")).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(bar().getAllByRole("button").length).toBeLessThanOrEqual(3);
   });
 
-  it("opens the same organization menu as the sidebar's switcher", async () => {
-    const second = membership({ org_id: "org_globex", org_name: "Globex" });
-    signedIn({
-      session: whoAmI({ memberships: [membership(), second] }),
-      memberships: [myMembership(), myMembership({ org_id: "org_globex", org_name: "Globex" })],
-    });
-    const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
-    const nav = await screen.findByRole("navigation", { name: "Console" });
-    const items = async () => {
-      const menu = await screen.findByRole("menu");
-      const all = [...within(menu).getAllByRole("menuitem"), ...within(menu).queryAllByRole("menuitemradio")].map((i) => i.textContent);
-      await user.keyboard("{Escape}");
-      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-      return all;
-    };
-    await user.click(await within(nav).findByRole("button", { name: "Northwind Labs" }));
-    const fromSidebar = await items();
-    await user.click(bar().getByRole("button", { name: "Northwind Labs" }));
-    expect(await items()).toEqual(fromSidebar);
-    expect(fromSidebar).toContain("Organization settings");
-
-    await user.click(bar().getByRole("button", { name: "Northwind Labs" }));
-    await user.click(within(await screen.findByRole("menu")).getByRole("menuitemradio", { name: "Globex" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/orgs/org_globex"));
-    expect(await bar().findByRole("button", { name: "Globex" })).toBeInTheDocument();
+  it("says on every page that the organization is being deleted, with the day", async () => {
+    projectData({});
+    const leaving = { org_state: "scheduled_for_deletion", org_deletion_due_at: "2027-01-05T00:00:00Z" } as const;
+    signedIn({ session: whoAmI({ memberships: [membership(leaving)] }), memberships: [myMembership(leaving)] });
+    await renderApp(projectPath("limits"));
+    expect(await screen.findByText(/^Northwind Labs · Deletion on/)).toBeInTheDocument();
+    expect(bar().getByText(/^Northwind Labs · Deletion on/)).toBeInTheDocument();
   });
 
-  it("keeps a long name whole in the switcher's accessible name", async () => {
-    const name = "Northwind Laboratories for Applied Research and Developments";
-    signedIn({ session: whoAmI({ memberships: [membership({ org_name: name })] }), memberships: [myMembership({ org_name: name })] });
-    await renderApp(`/orgs/${ORG}/projects`);
-    const switcher = await bar().findByRole("button", { name });
-    expect(within(switcher).getByText(name)).toHaveClass("truncate");
-  });
-
-  it("leaves the start empty outside every organization, as the sidebar's head", async () => {
-    signedIn({ session: whoAmI({ memberships: [] }), memberships: [] });
-    await renderApp("/");
-    await screen.findByRole("navigation", { name: "Console" });
-    expect(
-      bar()
-        .getAllByRole("button")
-        .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Open navigation"]);
-    expect(bar().queryByRole("link")).not.toBeInTheDocument();
-  });
-
-  it("leads back to the app on a settings page, as the settings sidebar's head, without the wordmark", async () => {
+  it("says on a settings page whose settings they are", async () => {
     signedIn();
     on("GET", "me", me());
-    window.localStorage.setItem("kaeso:last", JSON.stringify({ org: ORG, project: PROJECT }));
     await renderApp(PROFILE);
-    const nav = await screen.findByRole("navigation", { name: "Settings" });
-    expect(await within(nav).findByRole("link", { name: "Back to app" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
-    expect(bar().getByRole("link", { name: "Back to app" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
-    expect(bar().getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
-    expect(bar().queryByRole("img")).not.toBeInTheDocument();
+    expect(await bar().findByRole("heading", { level: 1, name: "Profile" })).toBeInTheDocument();
+    expect(bar().getByText("Account")).toBeInTheDocument();
+    // The name says what the sentence under it says beside the sidebar.
+    expect(screen.queryByText(/^Your name, picture and email address/)).not.toBeInTheDocument();
+  });
+
+  it("neither draws nor loads the sidebar until it is asked for", async () => {
+    signedIn();
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    await bar().findByRole("heading", { level: 1, name: "Projects" });
+    expect(screen.queryByRole("navigation", { name: "Console", hidden: true })).not.toBeInTheDocument();
+    // Then it is built once the page rests, out of reach and no dialog.
+    const waiting = await builtMenu();
+    expect(waiting).toHaveAttribute("inert");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    await user.click(bar().getByRole("button", { name: "Open navigation" }));
+    expect(await screen.findByRole("navigation", { name: "Console" })).toBeInTheDocument();
   });
 });

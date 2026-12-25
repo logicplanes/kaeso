@@ -3,7 +3,6 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "types": ["astro/client"],
-    "baseUrl": ".",
     "paths": {
       "~/*": ["./src/*"],
       "@logicplanes/kaeso-ui": ["../../packages/ui/src/index.ts"],

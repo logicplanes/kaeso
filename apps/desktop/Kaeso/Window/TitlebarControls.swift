@@ -3,17 +3,20 @@ import Combine
 
 enum Titlebar {
     static let buttonSize: CGFloat = 28
-    static let buttonGap: CGFloat = 2
-    static let sidebarGap: CGFloat = 8
-    // From the end of the forward icon's line to its button's edge: an icon's drawing leaves room inside its image.
-    static let forwardInset: CGFloat = 11
-    static let controlsWidth = 4 * buttonSize + sidebarGap + 2 * buttonGap
-    static let cardInset: CGFloat = 8
-    static let cardRadius: CGFloat = 14
-    // The console's page header, in CSS pixels: the loading bar and the find bar sit under it.
-    static let pageHeader: CGFloat = 52
-    // Room the page leaves between the window's controls and its own content on the title bar.
-    static let pageGap: CGFloat = 12
+    // From the sidebar's right edge to the centre of the icon that ends its first row, at a page zoom of 100%; the forward
+    // button's icon stands over it.
+    static let rowEnd: CGFloat = 27
+
+    // The room before the button for the sidebar, beyond AppKit's own, before back, between back and forward, and before what
+    // the page puts on the title bar. Beside a rail the drawings, not the buttons around them, are 23 points apart from group
+    // to group, and back and forward a little closer to each other.
+    struct Gaps {
+        let sidebar, back, forward, page: CGFloat
+        static let rail = Gaps(sidebar: 4, back: 7, forward: -2, page: 13)
+        static let usual = Gaps(sidebar: 0, back: 8, forward: 2, page: 12)
+        // From the first button's left edge to the last one's right.
+        var width: CGFloat { 3 * Titlebar.buttonSize + back + forward }
+    }
 }
 
 // The title bar is AppKit's: a unified toolbar's, as in Safari and Finder, with the window buttons where AppKit puts them on
@@ -21,6 +24,11 @@ enum Titlebar {
 struct TitlebarMetrics: Equatable, Sendable {
     // From the window's top edge to the window buttons' centre line, in points.
     var center: CGFloat
+    // From its left edge to the end of the last.
+    var end: CGFloat
+
+    // A unified toolbar's, for as long as the window's buttons can't be measured.
+    static let usual = TitlebarMetrics(center: 26, end: 79)
 
     var height: CGFloat { center * 2 }
 
@@ -28,14 +36,13 @@ struct TitlebarMetrics: Equatable, Sendable {
     // nothing about this window.
     @MainActor
     static func read(from window: NSWindow) -> TitlebarMetrics? {
-        guard let close = window.standardWindowButton(.closeButton), close.window === window, !window.styleMask.contains(.fullScreen) else { return nil }
-        let frame = close.convert(close.bounds, to: nil)
-        return frame.height > 0 ? TitlebarMetrics(center: window.frame.height - frame.midY) : nil
+        guard let close = window.standardWindowButton(.closeButton), let zoom = window.standardWindowButton(.zoomButton),
+              close.window === window, !window.styleMask.contains(.fullScreen) else { return nil }
+        let first = close.convert(close.bounds, to: nil)
+        let last = zoom.convert(zoom.bounds, to: nil)
+        guard first.height > 0 else { return nil }
+        return TitlebarMetrics(center: window.frame.height - first.midY, end: last.maxX)
     }
-}
-
-extension NSToolbarItem.Identifier {
-    static let windowControls = NSToolbarItem.Identifier("app.kaeso.window-controls")
 }
 
 @MainActor
@@ -44,8 +51,10 @@ final class TitlebarButton: NSButton {
     private var tracking: NSTrackingArea?
     private var shortcut = ""
     private var label = ""
+    var quiet = false { didSet { if quiet != oldValue { refreshTint() } } }
     private var windowWatch: AnyCancellable?
     var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow }
+    var increasesContrast: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
     // Back and forward list the pages behind them when held or right-clicked, as Safari's do.
     var historyMenu: (() -> NSMenu?)?
 
@@ -103,26 +112,36 @@ final class TitlebarButton: NSButton {
 
     // AppKit's toolbars draw their icons this way: the label color, the tertiary label color for a button that is off or a
     // window behind another, and a little fainter still for both at once.
-    static func tint(enabled: Bool, inFront: Bool) -> NSColor {
+    static func tint(enabled: Bool, inFront: Bool, quiet: Bool = false) -> NSColor {
         switch (enabled, inFront) {
-        case (true, true): .labelColor
+        case (true, true): quiet ? quietLabel : .labelColor
         case (false, false): fadedTertiaryLabel
         default: .tertiaryLabelColor
         }
     }
 
+    private static let fadedTertiaryLabel = faded(.tertiaryLabelColor, to: 0.8)
+    // Beside the page's title on one line, which alone is as strong as text.
+    private static let quietLabel = faded(.labelColor, to: 0.72)
+
     // withAlphaComponent(_:) on a system color keeps the look it had when it was called, so each look resolves on its own.
-    private static let fadedTertiaryLabel = NSColor(name: nil) { appearance in
-        var color = NSColor.tertiaryLabelColor
-        appearance.performAsCurrentDrawingAppearance {
-            color = NSColor.tertiaryLabelColor.usingColorSpace(.sRGB) ?? color
+    private static func faded(_ system: NSColor, to share: CGFloat) -> NSColor {
+        NSColor(name: nil) { appearance in
+            var color = system
+            appearance.performAsCurrentDrawingAppearance { color = system.usingColorSpace(.sRGB) ?? color }
+            return color.withAlphaComponent(color.alphaComponent * share)
         }
-        return color.withAlphaComponent(color.alphaComponent * 0.8)
     }
 
     private func refreshTint() {
-        let tint = Self.tint(enabled: isEnabled, inFront: window.map(isInFront) ?? false)
+        let tint = Self.tint(enabled: isEnabled, inFront: window.map(isInFront) ?? false, quiet: quiet && !increasesContrast())
         if contentTintColor != tint { contentTintColor = tint }
+    }
+
+    // The system's contrast is part of the look.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshTint()
     }
 
     override func viewDidMoveToWindow() {
@@ -212,6 +231,14 @@ final class AddressLabel: NSStackView {
     var host: String {
         get { text.stringValue }
         set { text.stringValue = newValue }
+    }
+
+    var inFront = true {
+        didSet {
+            let color = inFront ? NSColor.secondaryLabelColor : .tertiaryLabelColor
+            text.textColor = color
+            lock.contentTintColor = color
+        }
     }
 
     var secure: Bool {

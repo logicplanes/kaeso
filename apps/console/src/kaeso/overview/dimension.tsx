@@ -1,21 +1,35 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { CellInset, DataTable, Dashboard, DashboardCell, Delta, Empty, ModelLabel, RankList, Text, col, type RankItem } from "@logicplanes/kaeso-ui";
-import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
+import {
+  CellInset,
+  DataTable,
+  Dashboard,
+  DashboardCell,
+  Delta,
+  Empty,
+  RankList,
+  Text,
+  col,
+  wholeShares,
+  type Change,
+  type RankItem,
+} from "@logicplanes/kaeso-ui";
+import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
 import { previousPeriod, shiftDay, utcDay } from "~/format/period";
 import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { ProjectPicture } from "~/kaeso/project-picture";
+import { NameOnItsWay } from "~/kaeso/by-id";
 import { totalTokens } from "~/kaeso/tokens";
 import { costUnknown, costWidth, PHONE_NAME_MIN_WIDTH, mediaSummary, UsageCost, widest } from "~/kaeso/media-usage";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
-import { useServiceAccounts, type Overview } from "./data";
-import { cacheHit, change, type Dimension } from "./metrics";
-import { formatShare, logsRange } from "./parts";
-import { serviceAccountName } from "~/features/project/keys/party";
+import type { Overview } from "./data";
+import { cacheHit, type Dimension, formatRate, formatShare, type MetricId } from "./metrics";
+import { logsRange, RankModel } from "./parts";
+import { useRowChanges } from "./row-changes";
 import { keyLogFilter } from "~/features/project/sources/names";
 
 const VALUE_MAX = 168;
@@ -25,7 +39,6 @@ const fit = (header: string, values: string[], min: number) => columnWidth(heade
 
 interface Entity {
   key: string;
-  name: string;
   requests: number;
   errors: number;
   tokens: number;
@@ -33,9 +46,9 @@ interface Entity {
   cache: number | null;
   row: UsageRow;
   known: boolean;
-  before: number | undefined;
-  delta: number;
-  change: number | undefined;
+  /** Its requests on whole days more, or less, than on the days before; undefined until that is known. */
+  delta: number | undefined;
+  change: Change | string | undefined;
 }
 
 const TOP = 5;
@@ -102,39 +115,42 @@ function RankCell({
   );
 }
 
-export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
+// With costs, the tokens take the place of the requests for someone who came with them: a fifth card would leave a hole.
+const CARDS = ["requests", "cost", "tokens", "errors"] as const;
+
+/** `metric` is the figure someone came with: its card leads, and the table starts with its largest rows. */
+export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; dim: Dimension; metric?: MetricId | undefined }) {
   const navigate = useNavigate();
   const before = previousPeriod(o.from, o.to);
   const usage = (from: string, to: string) => (o.project ? projectUsageQuery(o.org, o.project, from, to, dim) : orgUsageQuery(o.org, from, to, dim));
-  const now = useQuery({ ...usage(o.from, o.to), enabled: o.canUsage, placeholderData: (p) => p });
-  const prev = useQuery({ ...usage(before.from, before.to), enabled: o.canUsage && !!o.compare });
-  const was = new Map((prev.data ?? []).map((r) => [r.key, r.requests]));
-  const nameOf = ({ key, name }: UsageRow) =>
-    dim === "model" ? o.modelName(key, name) : dim === "key" ? o.keyName(key) : dim === "member" ? o.memberName(key) : (o.projectOf(key)?.name ?? key);
+  const now = useQuery({ ...usage(o.from, o.to), enabled: o.canUsage });
+  const changes = useRowChanges(o.comparison, dim);
+  // Only for rows that are drawn: a name can cost a request.
+  const nameOf = ({ key, name }: UsageRow): { name: string; waits?: boolean | undefined } =>
+    dim === "key"
+      ? o.keyLabelled(key)
+      : dim === "member"
+        ? o.memberLabelled(key)
+        : { name: dim === "model" ? o.modelName(key, name) : (o.projectOf(key)?.name ?? key) };
   const phone = usePhone();
+  const figure = (e: Entity) => (metric === "tokens" ? e.tokens : metric === "cost" && o.showCost ? e.cost : metric === "errors" ? e.errors : e.requests);
   const rows = now.data ?? [];
   const entities: Entity[] = rows
-    .map((r: UsageRow) => {
-      const b = prev.data ? (was.get(r.key) ?? 0) : undefined;
-      return {
-        key: r.key,
-        name: nameOf(r),
-        requests: r.requests,
-        errors: r.errors,
-        tokens: totalTokens(r),
-        cost: Number(r.converted_cost ?? 0),
-        cache: cacheHit([r]),
-        row: r,
-        known: !costUnknown(r),
-        before: b,
-        delta: r.requests - (b ?? 0),
-        change: b ? change(r.requests, b) : undefined,
-      };
-    })
-    .sort((a, b) => b.requests - a.requests);
+    .map((r: UsageRow) => ({
+      key: r.key,
+      requests: r.requests,
+      errors: r.errors,
+      tokens: totalTokens(r),
+      cost: Number(r.converted_cost ?? 0),
+      cache: cacheHit([r]),
+      row: r,
+      known: !costUnknown(r),
+      delta: changes.ready ? changes.whole(r).requests - changes.was(r.key) : undefined,
+      change: changes.of("requests", r),
+    }))
+    .sort((a, b) => figure(b) - figure(a) || b.requests - a.requests);
   const requests = entities.reduce((a, e) => a + e.requests, 0);
   const total = requests || 1;
-  const totalCost = entities.reduce((a, e) => a + e.cost, 0);
   const unpriced = entities.reduce((a, e) => a + e.row.unpriced, 0);
   const unpricedNote = unpriced
     ? t(
@@ -144,46 +160,42 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       )
     : undefined;
 
-  const label = (e: Pick<Entity, "key" | "name">) => {
+  const label = (row: UsageRow) => {
+    const { name, waits } = nameOf(row);
+    if (waits) return <NameOnItsWay />;
     if (dim === "model") {
-      const [provider = "", ...rest] = e.key.split("/");
+      const [provider = "", ...rest] = row.key.split("/");
       const model = rest.join("/");
-      if (!model) return <Text tone="secondary">{e.name}</Text>;
+      if (!model) return <Text tone="secondary">{name}</Text>;
       return (
-        <ModelLabel
+        <RankModel
           className="min-w-0"
           provider={provider}
           providerName={o.providers.name(provider)}
           model={model}
           mark={!!provider}
-          {...(e.name !== model ? { name: e.name } : {})}
+          {...(name !== model ? { name } : {})}
         />
       );
     }
     if (dim === "project") {
-      const p = o.projectOf(e.key);
+      const p = o.projectOf(row.key);
       return (
         <span className="flex min-w-0 items-center gap-8">
-          <ProjectPicture org={o.org} project={p ?? { id: e.key, name: e.name }} />
-          <span className="min-w-0 truncate">{e.name}</span>
+          <ProjectPicture org={o.org} project={p ?? { id: row.key, name }} />
+          <span className="min-w-0 truncate">{name}</span>
         </span>
       );
     }
-    return <span className="min-w-0 truncate">{e.name}</span>;
+    return <span className="min-w-0 truncate">{name}</span>;
   };
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
-  // The request log names a service account `sa:<id>` where usage says `service_account:<id>`,
+  // No log holds an organization's projects. The request log names a service account `sa:<id>` where usage says `service_account:<id>`,
   // and counts the same UTC days as the period.
   const filter = (key: string, days: { from: string; to: string } = o) => {
     const [provider = "", ...model] = key.split("/");
     const params: Record<string, string> =
-      dim === "model"
-        ? { model: model.join("/"), provider }
-        : dim === "member"
-          ? { member: key.replace(/^service_account:/, "sa:") }
-          : dim === "key"
-            ? keyLogFilter(key)
-            : { [dim]: key };
+      dim === "model" ? { model: model.join("/"), provider } : dim === "member" ? { member: key.replace(/^service_account:/, "sa:") } : keyLogFilter(key);
     return `${new URLSearchParams(params).toString()}&${logsRange(days)}`;
   };
   const open =
@@ -197,53 +209,48 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
   // What had requests before and has none now has no row in this period, though nothing changed more. Until this period's
   // rows are in, or when they can't load, nobody knows what stopped.
   const listed = new Set(rows.map((r) => r.key));
-  const stopped = now.data && !now.isPlaceholderData ? (prev.data ?? []).filter((r) => r.requests > 0 && !listed.has(r.key)) : [];
+  const stopped = now.data ? changes.before.filter((r) => r.requests > 0 && !listed.has(r.key)) : [];
   const active = new Set(rows.filter((r) => r.requests > 0).map((r) => r.key));
   const beforeLogged = before.to > shiftDay(utcDay(new Date()), -LOG_DAYS);
   const openMover = dim !== "project" && logs ? (key: string) => void navigate({ href: `${logs}?${filter(key, active.has(key) ? o : before)}` }) : open;
-  // Named after the cut to the few that show: a name can cost a request of its own.
-  const moved = [
-    ...entities.filter((e) => e.before !== undefined && e.delta !== 0).map((e) => ({ row: e.row, before: e.before, delta: e.delta })),
-    ...stopped.map((row) => ({ row, before: row.requests, delta: -row.requests })),
-  ]
+  const nothing = (r: UsageRow): UsageRow => ({ ...r, requests: 0 });
+  const moved = (
+    changes.tooNew
+      ? []
+      : [
+          ...entities.flatMap((e) => (e.delta ? [{ row: e.row, delta: e.delta, change: e.change }] : [])),
+          ...stopped.map((row) => ({ row, delta: -row.requests, change: changes.of("requests", nothing(row)) })),
+        ]
+  )
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
     .slice(0, TOP);
-  const accountOf = (key: string) => (dim === "member" && !o.project && !listed.has(key) && key.startsWith("service_account:") ? key.slice(16) : undefined);
-  const accounts = useServiceAccounts(o.org, moved.flatMap((e) => accountOf(e.row.key) ?? []).sort(), dim === "member" && !o.project);
-  const movedName = (row: UsageRow) => {
-    const found = accounts.data?.find((a) => a.account.id === accountOf(row.key));
-    return found ? serviceAccountName(found.account.name) : nameOf(row);
-  };
   const mover = (e: (typeof moved)[number]): RankItem => ({
     id: e.row.key,
-    label: label({ key: e.row.key, name: movedName(e.row) }),
+    label: label(e.row),
     value: `${e.delta > 0 ? "+" : "−"}${formatNumber(Math.abs(e.delta))}`,
-    secondary: e.before ? `${e.delta > 0 ? "↑" : "↓"}${formatPercent(Math.abs(e.delta) / e.before, 0)}` : t("kaeso.analytics.newInPeriod", "New"),
+    change: e.change,
     share: Math.abs(e.delta),
     opens: dim === "project" || active.has(e.row.key) || beforeLogged,
   });
   const movers = moved.map(mover);
-  const ranked = (value: (e: Entity) => number, all: number, format: (e: Entity) => string): RankItem[] =>
-    entities
-      .filter((e) => value(e) > 0)
-      .sort((a, b) => value(b) - value(a))
-      .slice(0, TOP)
-      .map((e) => ({ id: e.key, label: label(e), value: format(e), secondary: formatShare(value(e) / (all || 1)), share: value(e) / (all || 1) }));
+  const ranked = (value: (e: Entity) => number, format: (e: Entity) => string): RankItem[] => {
+    const list = entities.filter((e) => value(e) > 0).sort((a, b) => value(b) - value(a));
+    const shares = wholeShares(list.map(value));
+    return list.slice(0, TOP).map((e, i) => ({ id: e.key, label: label(e.row), value: format(e), secondary: shares[i], share: value(e) }));
+  };
   const failing = entities
     .filter((e) => e.requests >= MIN_REQUESTS && e.errors > 0)
     .sort((a, b) => b.errors / b.requests - a.errors / a.requests)
     .slice(0, TOP)
     .map((e) => ({
       id: e.key,
-      label: label(e),
-      value: formatPercent(e.errors / e.requests),
+      label: label(e.row),
+      value: formatRate(e.errors / e.requests),
       secondary: t("kaeso.analytics.failedCount", "{errors} of {requests}", { errors: formatNumber(e.errors), requests: formatNumber(e.requests) }),
       share: e.errors / e.requests,
     }));
-  // A project's member it doesn't list is looked up by id. Only the cards that show one wait for its name.
-  const unnamed = (row: UsageRow) => dim !== "member" || !o.project || nameOf(row).includes(row.key.split(":")[1] ?? "");
-  const loading = now.isPending || (o.namesLoading && rows.some(unnamed));
-  const moversLoading = prev.isPending || accounts.isLoading || (o.namesLoading && moved.some((e) => unnamed(e.row)));
+  const loading = now.isPending || o.namesLoading;
+  const moversLoading = changes.pending || o.namesLoading;
 
   const cellProps = { busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
 
@@ -258,11 +265,13 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     cost: t("common.cost", "Cost"),
     unit: t("kaeso.analytics.avgCost", "Avg cost"),
   };
+  const requestShares = wholeShares(entities.map((e) => e.requests));
+  const shareOf = new Map(entities.map((e, i) => [e.key, requestShares[i]]));
   const columns = [
     col.custom(
       { id: "name", header: dimensionTitle(dim), size: 220, minWidth: phone ? PHONE_NAME_MIN_WIDTH : 140, priority: 1, grow: true },
-      (e: Entity) => e.name,
-      (_v, e) => label(e),
+      (e: Entity) => nameOf(e.row).name,
+      (_v, e) => label(e.row),
     ),
     col.number(
       {
@@ -277,22 +286,27 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
       ? [
           col.custom(
             { id: "change", header: heads.change, size: fit(heads.change, [], 96), priority: 2 },
-            (e: Entity) => e.change ?? Number.NEGATIVE_INFINITY,
+            (e: Entity) => (typeof e.change === "object" ? e.change.value : Number.NEGATIVE_INFINITY),
             (_v, e) =>
-              e.change === undefined ? (
-                <Text variant="small" tone="tertiary">
-                  {e.before === 0 ? t("kaeso.analytics.newInPeriod", "New") : "—"}
-                </Text>
+              typeof e.change === "object" ? (
+                <Delta {...e.change} />
               ) : (
-                <Delta value={e.change} better="none" />
+                <Text variant="small" tone="tertiary">
+                  {e.change ?? "—"}
+                </Text>
               ),
             { align: "end" },
           ),
         ]
       : []),
-    col.custom({ id: "share", header: heads.share, size: fit(heads.share, [], 84), priority: 3 }, (e: Entity) => e.requests / total, formatShare, {
-      align: "end",
-    }),
+    col.custom(
+      { id: "share", header: heads.share, size: fit(heads.share, [], 84), priority: 3 },
+      (e: Entity) => e.requests / total,
+      (_v, e) => shareOf.get(e.key),
+      {
+        align: "end",
+      },
+    ),
     col.custom(
       {
         id: "rate",
@@ -301,8 +315,8 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
         priority: 2,
         tone: (e: Entity) => (e.requests && e.errors / e.requests >= 0.05 ? "danger" : undefined),
       },
-      (e: Entity) => (e.requests ? e.errors / e.requests : 0),
-      (v: number) => formatPercent(v),
+      (e: Entity) => (e.requests ? e.errors / e.requests : -1),
+      (v: number) => (v < 0 ? "—" : formatRate(v)),
       { align: "end" },
     ),
     col.tokens(
@@ -328,7 +342,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     col.custom(
       { id: "cache", header: heads.cache, size: fit(heads.cache, [], 104), priority: 4 },
       (e: Entity) => e.cache ?? -1,
-      (v: number) => (v < 0 ? "—" : formatPercent(v, 0)),
+      (v: number) => (v < 0 ? "—" : formatShare(v)),
       { align: "end" },
     ),
     ...(o.showCost
@@ -361,63 +375,75 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
     ),
   ];
 
+  const cards = {
+    requests: (
+      <RankCell
+        key="requests"
+        {...cellProps}
+        title={t("kaeso.analytics.requestShare", "Share of requests")}
+        items={ranked(
+          (e) => e.requests,
+          (e) => formatNumber(e.requests),
+        )}
+      />
+    ),
+    tokens: (
+      <RankCell
+        key="tokens"
+        {...cellProps}
+        title={t("kaeso.analytics.tokenShare", "Share of tokens")}
+        items={ranked(
+          (e) => e.tokens,
+          (e) => formatTokens(e.tokens),
+        )}
+      />
+    ),
+    cost: (
+      <RankCell
+        key="cost"
+        {...cellProps}
+        title={t("kaeso.analytics.costShareTitle", "Share of cost")}
+        items={ranked(
+          (e) => e.cost,
+          (e) => o.money.period(e.cost.toFixed(6)),
+        )}
+        note={unpricedNote}
+        {...(unpriced ? { empty: t("kaeso.usage.costUnknown", "Unknown") } : {})}
+      />
+    ),
+    errors: (
+      <RankCell
+        key="errors"
+        {...cellProps}
+        title={t("kaeso.analytics.flakiest", "Highest error rate")}
+        items={failing}
+        onOpen={openFailed}
+        empty={
+          entities.some((e) => e.errors > 0)
+            ? t("kaeso.analytics.tooFewToRank", "Too few requests to compare")
+            : t("project.overview.noErrors", "No failed requests")
+        }
+        wide={!o.compare}
+      />
+    ),
+  };
+
   return (
     <div className="flex flex-col">
-      <Dashboard aria-label={dimensionTitle(dim)} columns={2} busy={now.isPlaceholderData} headingLevel={2} surface="cards">
-        <RankCell
-          {...cellProps}
-          title={t("kaeso.analytics.requestShare", "Share of requests")}
-          items={ranked(
-            (e) => e.requests,
-            requests,
-            (e) => formatNumber(e.requests),
-          )}
-        />
-        {o.showCost ? (
-          <RankCell
-            {...cellProps}
-            title={t("kaeso.analytics.costShareTitle", "Share of cost")}
-            items={ranked(
-              (e) => e.cost,
-              totalCost,
-              (e) => o.money.period(e.cost.toFixed(6)),
-            )}
-            note={unpricedNote}
-            {...(unpriced ? { empty: t("kaeso.usage.costUnknown", "Unknown") } : {})}
-          />
-        ) : (
-          <RankCell
-            {...cellProps}
-            title={t("kaeso.analytics.tokenShare", "Share of tokens")}
-            items={ranked(
-              (e) => e.tokens,
-              entities.reduce((a, e) => a + e.tokens, 0),
-              (e) => formatTokens(e.tokens),
-            )}
-          />
-        )}
-        <RankCell
-          {...cellProps}
-          title={t("kaeso.analytics.flakiest", "Highest error rate")}
-          items={failing}
-          onOpen={openFailed}
-          empty={
-            entities.some((e) => e.errors > 0)
-              ? t("kaeso.analytics.tooFewToRank", "Too few requests to compare")
-              : t("project.overview.noErrors", "No failed requests")
-          }
-          wide={!o.compare}
-        />
+      <Dashboard aria-label={dimensionTitle(dim)} columns={2} busy={o.refreshing} headingLevel={2} surface="cards">
+        {CARDS.filter((id) => (o.showCost ? id !== (metric === "tokens" ? "requests" : "tokens") : id !== "cost"))
+          .sort((a, b) => Number(b === metric) - Number(a === metric))
+          .map((id) => cards[id])}
         {o.compare && (
           <RankCell
             {...cellProps}
-            title={t("kaeso.analytics.movers", "Changed the most, {compare}", { compare: o.compare })}
+            title={t("kaeso.analytics.movers", "Changed the most")}
             items={movers}
             onOpen={openMover}
             loading={moversLoading}
-            failed={now.isError || prev.isError}
-            onRetry={() => void (now.isError ? now : prev).refetch()}
-            empty={t("kaeso.analytics.noneMoved", "Nothing changed")}
+            failed={now.isError || changes.failed}
+            onRetry={() => (now.isError ? void now.refetch() : changes.refetch())}
+            empty={changes.tooNew ? t("kaeso.home.tooNew", "Too new to compare") : t("kaeso.analytics.noneMoved", "Nothing changed")}
           />
         )}
       </Dashboard>
