@@ -9,6 +9,7 @@ import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { openCreateOrg } from "./create-org-host";
 import { openFeedback } from "./feedback-host";
+import { openPalette } from "./palette-store";
 import { openShortcutSheet } from "./shortcuts-store";
 import { toast } from "./toast";
 import { showWhatsNew } from "./whats-new-request";
@@ -63,7 +64,8 @@ describe("what a person opens after an update took its file", () => {
     ["a new organization", openCreateOrg],
     ["feedback", openFeedback],
     ["the shortcuts", openShortcutSheet],
-    ["search", () => fireEvent.keyDown(window, { key: "k", ctrlKey: true })],
+    ["search", openPalette],
+    ["search by its keys", () => fireEvent.keyDown(window, { key: "k", ctrlKey: true })],
     ["What's new", showWhatsNew],
     ["another role's view", viewAs],
   ])("answers every try to open %s, and the page stays", async (_, open) => {
