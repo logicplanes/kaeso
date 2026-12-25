@@ -44,7 +44,7 @@ import { curlCommand } from "./curl";
 import { describeUserAgent } from "~/format/user-agent";
 import { clientLabel } from "~/format/clients";
 import { playgroundModelsQuery } from "~/api/queries/playground";
-import { orgProjectsQuery } from "~/api/queries/projects";
+import { projectQuery } from "~/api/queries/projects";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { usePartyName } from "../keys/party";
 import { inputTokens, totalTokens } from "~/kaeso/tokens";
@@ -309,7 +309,7 @@ function Body({
 }) {
   const rights = useProjectRights(org, project);
   const entry = useQuery(logEntryQuery(org, project, logId));
-  const projectName = useQuery(orgProjectsQuery(org)).data?.find((p) => p.id === project)?.name;
+  const projectName = useQuery(projectQuery(org, project)).data?.name;
   useRememberRecent(
     entry.data
       ? {

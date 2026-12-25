@@ -88,7 +88,7 @@ async fn saved_before(env: &Env, name: &str, model: &str) {
     kaeso_server::services::catalogue::forget(&env.app.state, common::uuid(&env.project)).await;
 }
 
-async fn key_for(env: &Env, model: &str) -> String {
+pub(crate) async fn key_for(env: &Env, model: &str) -> String {
     env.app
         .post(
             &format!("{}/keys", base(env)),
@@ -136,7 +136,7 @@ async fn gemini(env: &Env, path: &str, body: Value) -> Answer {
     }
 }
 
-async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
+pub(crate) async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
     let line = json!({ "custom_id": "a", "method": "POST", "url": "/v1/chat/completions", "body": chat(model, "Hi") })
         .to_string()
         + "\n";
@@ -164,7 +164,7 @@ async fn upload_batch(env: &Env, key: &str, model: &str) -> Answer {
     }
 }
 
-async fn play(env: &Env, model: &str) -> Answer {
+pub(crate) async fn play(env: &Env, model: &str) -> Answer {
     let req = Request::builder()
         .method(Method::POST)
         .uri(format!("/platform/v1{}/playground/responses", base(env)))
@@ -573,6 +573,7 @@ async fn a_change_writes_only_the_fields_it_names() {
             .await
             .unwrap()
             .unwrap()
+            .unwrap()
     };
     let before = read().await;
     sqlx::query("UPDATE aliases SET name = 'slow-chat' WHERE id = $1")
@@ -581,15 +582,11 @@ async fn a_change_writes_only_the_fields_it_names() {
         .await
         .unwrap();
     let step = kaeso_core::catalogue::route::Step::model(gpt);
-    let written = kaeso_store::pg::catalogue::update_alias(
-        &env.app.state.pg,
-        project,
-        alias_id,
-        None,
-        Some(&step),
-    )
-    .await
-    .unwrap();
+    let mut db = env.app.state.pg.acquire().await.unwrap();
+    let written =
+        kaeso_store::pg::catalogue::update_alias(&mut db, project, alias_id, None, Some(&step))
+            .await
+            .unwrap();
     assert_eq!(written, Some(true));
     let after = read().await;
     assert_eq!(
@@ -598,15 +595,9 @@ async fn a_change_writes_only_the_fields_it_names() {
     );
     assert_eq!(after.route, step);
     assert_ne!(after.route, before.route);
-    kaeso_store::pg::catalogue::update_alias(
-        &env.app.state.pg,
-        project,
-        alias_id,
-        Some("fast-chat"),
-        None,
-    )
-    .await
-    .unwrap();
+    kaeso_store::pg::catalogue::update_alias(&mut db, project, alias_id, Some("fast-chat"), None)
+        .await
+        .unwrap();
     let renamed = read().await;
     assert_eq!(renamed.name, "fast-chat");
     assert_eq!(renamed.route, step, "a rename keeps the route as it is now");

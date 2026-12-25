@@ -30,6 +30,13 @@ const BUSY = {
   lg: "size-16 inset-y-4 end-4 group-data-checked/sw:end-auto group-data-checked/sw:start-4",
 } as const;
 
+// The same place while a state is being saved, by where the thumb went.
+const SAVING = {
+  sm: { on: "size-10 inset-y-3 start-3", off: "size-10 inset-y-3 end-3" },
+  md: { on: "size-12 inset-y-4 start-4", off: "size-12 inset-y-4 end-4" },
+  lg: { on: "size-16 inset-y-4 start-4", off: "size-16 inset-y-4 end-4" },
+} as const;
+
 export interface SwitchProps {
   checked?: boolean | undefined;
   defaultChecked?: boolean | undefined;
@@ -38,6 +45,7 @@ export interface SwitchProps {
   disabledReason?: string | undefined;
   readOnly?: boolean | undefined;
   loading?: boolean | undefined;
+  saving?: boolean | undefined;
   name?: string | undefined;
   size?: keyof typeof KAESO_SWITCH_VARIANTS.size | undefined;
   label?: ReactNode | undefined;
@@ -58,6 +66,7 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
     disabledReason,
     readOnly,
     loading,
+    saving,
     name,
     size = "md",
     label,
@@ -72,7 +81,9 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
   const auto = useId();
   const sid = id ?? `k-switch-${auto}`;
   const soft = !!disabledReason && !!disabled;
-  const spinning = useDelayedLoading(!!loading);
+  const going = saving === undefined ? undefined : saving ? "on" : "off";
+  const busy = !!loading || !!going;
+  const spinning = useDelayedLoading(busy);
   const reason = soft && label ? disabledReason : undefined;
   const named = labelled(sid, label, label ? (description ?? reason) : undefined, aria);
   const switchEl = (
@@ -83,10 +94,11 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
       {...(defaultChecked !== undefined ? { defaultChecked } : {})}
       {...(onCheckedChange ? { onCheckedChange: (c: boolean) => onCheckedChange(c) } : {})}
       {...(disabled !== undefined && !soft ? { disabled } : {})}
-      {...(readOnly || loading || soft ? { readOnly: true } : {})}
+      {...(readOnly || busy || soft ? { readOnly: true } : {})}
       {...(soft ? { "aria-disabled": true } : {})}
       {...(name ? { name } : {})}
-      {...(loading ? { "aria-busy": true } : {})}
+      {...(busy ? { "aria-busy": true } : {})}
+      {...(going ? { "data-saving": going } : {})}
       {...(force ? { "data-force": force } : {})}
       {...aria}
       {...named.aria}
@@ -100,7 +112,9 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
       )}
     >
       <BaseSwitch.Thumb className={cn("block rounded-pill choice-thumb", THUMB[size])} style={TRAVEL[size]} />
-      {spinning && <Spinner aria-hidden className={cn("absolute text-fg-secondary group-data-checked/sw:text-on-ink", BUSY[size])} />}
+      {spinning && (
+        <Spinner aria-hidden className={cn("absolute text-fg-secondary", going ? SAVING[size][going] : ["group-data-checked/sw:text-on-ink", BUSY[size]])} />
+      )}
     </BaseSwitch.Root>
   );
   // The Tooltip stays mounted when it has nothing to say: unwrapping would remount the switch and drop its focus.

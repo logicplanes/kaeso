@@ -25,10 +25,11 @@ export async function projectGate({
   preload: boolean;
 }): Promise<void> {
   const session = await queryClient.ensureQueryData(sessionQuery);
+  // The sidebar's list of projects comes page by page: it starts here, but no page waits for all of an organization's projects.
+  void queryClient.ensureQueryData(orgProjectsQuery(org)).catch(() => undefined);
   const [{ rights }] = await Promise.all([
     queryClient.ensureQueryData(projectRightsQuery(session, org, project)),
     queryClient.ensureQueryData(projectQuery(org, project)),
-    queryClient.ensureQueryData(orgProjectsQuery(org)).catch(() => undefined),
   ]);
   const readOnly = session.memberships.find((m) => m.org_id === org)?.org_state === "scheduled_for_deletion";
   const holds = (right: string) => rights.has(right) && (!readOnly || keptWhileReadOnly(right));

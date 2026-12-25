@@ -67,15 +67,20 @@ const SECRET_HEADERS: &[&str] = &[
 #[cfg_attr(feature = "openapi", schema(as = RouteStep))]
 pub enum Step {
     #[doc = "Calls a catalogue model, and on failure its fallback."]
+    #[serde(deserialize_with = "crate::stored::variant")]
     Model(ModelStep),
     #[doc = "Takes `then` when the rules hold for the request, otherwise `else`."]
+    #[serde(deserialize_with = "crate::stored::condition")]
     Condition(ConditionStep),
     #[doc = "Sends each request down one branch, chosen by weight."]
+    #[serde(deserialize_with = "crate::stored::variant")]
     Split(SplitStep),
     #[doc = "Takes the branch that is best right now by latency, throughput, cost or load."]
+    #[serde(deserialize_with = "crate::stored::variant")]
     Best(BestStep),
     #[doc = "Asks a decision model which label fits the request and takes that label's\n\
         branch."]
+    #[serde(deserialize_with = "crate::stored::variant")]
     Classify(ClassifyStep),
 }
 

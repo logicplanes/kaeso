@@ -23,6 +23,7 @@ import { forgetRecent, pinRecent, useRecent, type RecentEntity, type RecentIcons
 import type { LeftPages, MarkedPages } from "./app-sidebar";
 import { placeOf } from "./areas";
 import { useLeftPages } from "./left-pages";
+import { RoutePending } from "./route-pending-load";
 import { byUse, useRecentProjects } from "./project-list";
 import { Marks } from "./marks";
 
@@ -33,7 +34,7 @@ import { samePage } from "./same-page";
 
 // This file loads right after the shell, so the loading page is in before a page is slow enough to need it, and costs the
 // first load nothing.
-void Promise.allSettled([import("./route-pending").then((m) => m.PagePending.preload())]);
+void Promise.allSettled([RoutePending.preload(), import("./route-pending").then((m) => m.PagePending.preload())]);
 
 // The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
 export const openFeedback = () => void import("./listeners").then((m) => m.openFeedback());

@@ -968,5 +968,5 @@ fn first_error(runs: &[Run]) -> String {
 // this is what each request costs a machine running Kaeso.
 fn cpu_per_request(before: Option<f64>, pid: u32, requests: usize) -> Option<f64> {
     let used = crate::machine::cpu_seconds(pid)? - before?;
-    (requests > 0).then(|| used * 1_000_000.0 / requests as f64)
+    (requests > 0).then_some(used * 1_000_000.0 / requests as f64)
 }

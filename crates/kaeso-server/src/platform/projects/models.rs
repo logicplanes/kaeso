@@ -131,14 +131,10 @@ pub(super) fn view(
     state: &AppState,
     providers: &OrgProviders,
     row: &EntryRow,
-    aliases: &[catalogue::AliasRow],
+    aliases: &catalogue::ProjectAliases,
     prices: &Schedules,
 ) -> ApiResult<CatalogueModelView> {
-    let names = aliases
-        .iter()
-        .filter(|a| a.route.uses(CatalogueModelId::from_uuid(row.id)))
-        .map(|a| a.name.clone())
-        .collect();
+    let names = aliases.using(row.id);
     named_view(state, providers, row, names, prices)
 }
 
@@ -829,6 +825,7 @@ pub async fn create(
                 prices: Some(overrides.prices_only()),
                 percent: None,
                 removed: false,
+                over: None,
             },
         )
         .await?;
@@ -840,7 +837,13 @@ pub async fn create(
     Ok((
         StatusCode::CREATED,
         etag(row.revision),
-        Json(view(&state, &providers, &row, &[], &prices)?),
+        Json(view(
+            &state,
+            &providers,
+            &row,
+            &catalogue::ProjectAliases::default(),
+            &prices,
+        )?),
     ))
 }
 
@@ -982,7 +985,15 @@ pub async fn batch(
     let prices = schedules(&state, project).await?;
     let added = added_rows
         .iter()
-        .map(|r| view(&state, &providers, r, &[], &prices))
+        .map(|r| {
+            view(
+                &state,
+                &providers,
+                r,
+                &catalogue::ProjectAliases::default(),
+                &prices,
+            )
+        })
         .collect::<ApiResult<Vec<_>>>()?;
     Ok((StatusCode::CREATED, Json(BatchResult { added, skipped })))
 }
@@ -1004,15 +1015,9 @@ pub async fn list(
     let providers = org_providers(&state, &ctx).await?;
     let rows = catalogue::list(&state.pg, project).await?;
     let prices = schedules(&state, project).await?;
-    let mut aliases: HashMap<uuid::Uuid, Vec<String>> = HashMap::new();
-    for a in catalogue::list_aliases(&state.pg, project).await? {
-        for model in a.route.models() {
-            aliases
-                .entry(model.uuid())
-                .or_default()
-                .push(a.name.clone());
-        }
-    }
+    let mut aliases = catalogue::list_aliases(&state.pg, project)
+        .await?
+        .by_model();
     Ok(Json(List::complete(
         rows.iter()
             .map(|r| {
@@ -1126,7 +1131,7 @@ pub async fn update(
     };
     let after = overrides_from(Some(&req.overrides), before.clone())?;
     check_fields(&state, &after, &prov, row.custom)?;
-    let json = serde_json::to_value(&after).map_err(ApiError::internal)?;
+    let json = kaeso_core::stored::keeping(&row.overrides, &after).map_err(ApiError::internal)?;
     if !catalogue::set_overrides(&mut *tx, row.project_id, row.id, &json).await? {
         return Err(ApiError::not_found("catalogue model"));
     }
@@ -1144,6 +1149,7 @@ pub async fn update(
                 removed: prices.is_none() && percent.is_none(),
                 prices,
                 percent,
+                over: own.and_then(|o| o.prices),
             },
         )
         .await?;
@@ -1194,8 +1200,10 @@ pub async fn delete(
     kaeso_store::pg::prices::lock_project(&mut *tx, ctx.project()?.project.id).await?;
     let row = locked_entry(&ctx, &mut tx, &id, &if_match).await?;
     let aliases = catalogue::list_aliases(&mut *tx, row.project_id).await?;
+    crate::services::lifecycle::check_readable(&aliases, row.id)?;
     let model = CatalogueModelId::from_uuid(row.id);
     let only_this: Vec<uuid::Uuid> = aliases
+        .readable
         .iter()
         .filter(|a| a.route.models() == std::collections::BTreeSet::from([model]))
         .map(|a| a.id)

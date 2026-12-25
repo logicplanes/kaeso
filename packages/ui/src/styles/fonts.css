@@ -2,7 +2,7 @@
    break where they will in Inter and nothing moves. Each size is Inter's total advance width over Arial's for the console's
    English and German texts at that weight (Inter at its text size, opsz 14). Ascent and descent are Inter's own, 0.96875 and
    0.2412 em, over that size. The range holds only what Inter has, so other scripts and signs keep the font they had. A device
-   without either font takes the next one in --k-font-sans. */
+   with neither takes the next one in --k-font-sans, first Roboto, scaled the same way. */
 @font-face {
   font-family: "Inter Fallback";
   font-weight: 100 400;
@@ -32,6 +32,41 @@
   size-adjust: 101.5%;
   ascent-override: 95.4%;
   descent-override: 23.8%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0100-0148, U+014A-017F, U+2013, U+2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039, U+203A, U+20AC, U+2122;
+}
+/* The same for a device that has Roboto instead, as Android phones do: unscaled, its text is 7 to 8% narrower than Inter's. Its
+   regular font calls itself either name. */
+@font-face {
+  font-family: "Inter Fallback Roboto";
+  font-weight: 100 400;
+  src: local("Roboto"), local("Roboto Regular");
+  size-adjust: 107.3%;
+  ascent-override: 90.3%;
+  descent-override: 22.5%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0100-0148, U+014A-017F, U+2013, U+2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039, U+203A, U+20AC, U+2122;
+}
+@font-face {
+  font-family: "Inter Fallback Roboto";
+  font-weight: 500;
+  src: local("Roboto Medium"), local("Roboto"), local("Roboto Regular");
+  size-adjust: 107.5%;
+  ascent-override: 90.1%;
+  descent-override: 22.4%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0100-0148, U+014A-017F, U+2013, U+2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039, U+203A, U+20AC, U+2122;
+}
+@font-face {
+  font-family: "Inter Fallback Roboto";
+  font-weight: 600 900;
+  src: local("Roboto Bold"), local("Roboto"), local("Roboto Regular");
+  size-adjust: 108.2%;
+  ascent-override: 89.5%;
+  descent-override: 22.3%;
   line-gap-override: 0%;
   unicode-range:
     U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0100-0148, U+014A-017F, U+2013, U+2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039, U+203A, U+20AC, U+2122;

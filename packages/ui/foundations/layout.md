@@ -46,6 +46,7 @@ Below 640px a page has one vertical line, the 16px gutter, and everything starts
 - **The filled button shows its icon alone,** and what else the page can do waits behind "…", or stands there itself when it is one thing. What ends a line ends on the gutter with its words or its drawing, not with the empty box around them.
 - **One bar for filters.** The search and one button that brings the rest up as a sheet.
 - **A chart takes the whole width,** its values on their lines inside the plot.
+- **A settings row's field stands under its text,** edge to edge, whether one types in it or chooses from a list; a switch, a button or a value stays at the row's end.
 - **Everything that opens comes from the foot of the screen:** a menu, a select, a picker, a popover, a dialog. Its head says what it is and drags it away; Escape, a press outside and, with `closeTopLayer`, the back gesture close it too, and it stands on the keyboard, never under it.
 
 The components do this by themselves; a page chooses what goes into a row and which action stays. An app that wants its menus, selects and popovers beside their button on a phone too says so once: `<ThemeProvider sheetsOnPhone={false}>`.

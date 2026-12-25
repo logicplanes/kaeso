@@ -11,7 +11,7 @@ use axum::response::Response;
 use bytes::Bytes;
 use kaeso_codecs::elevenlabs::realtime::{self as rt, RealtimeApi};
 use kaeso_core::catalogue::Effective;
-use kaeso_core::catalogue::resolve::Resolved;
+use kaeso_core::catalogue::resolve::{ResolveError, Resolved};
 use kaeso_core::cost::MediaUnits;
 use kaeso_core::id::RequestId;
 use kaeso_core::limits::WorstCase;
@@ -259,6 +259,11 @@ impl Opening {
                     "Aliases don't route realtime sessions; name an ElevenLabs model in `model_id`.",
                     "model_id",
                 ));
+            }
+            Err(ref e @ ResolveError::Unreadable { ref models, .. }) => {
+                let refused =
+                    crate::model_api::pipeline::unreadable_alias(&self.model, e, models, &access);
+                return Err(refused.with_param("model_id"));
             }
             Err(_) => return Err(not_found()),
         };

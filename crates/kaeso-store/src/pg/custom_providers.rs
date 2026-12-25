@@ -71,7 +71,7 @@ impl CustomProviderRow {
             decisions: self
                 .decisions
                 .clone()
-                .map(serde_json::from_value::<DecisionsApi>)
+                .map(kaeso_core::stored::read::<DecisionsApi>)
                 .transpose()
                 .map_err(|_| corrupt(self, "the decisions API"))?,
         };

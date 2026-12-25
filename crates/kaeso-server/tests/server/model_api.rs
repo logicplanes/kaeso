@@ -1164,10 +1164,11 @@ async fn a_request_cancelled_while_the_provider_works_is_charged_its_input() {
     let mut gate = env.mock.gate();
     let held = messages("claude-haiku-4-5", &format!("Hi {}", gate.marker()));
     let mut sent = Box::pin(call(&env, "/v1/messages", Some(&env.key), true, Some(held)));
-    tokio::select! {
-        r = &mut sent => panic!("the held request answered: {}", r.text()),
-        () = gate.wait_for(1) => {}
-    }
+    let early = tokio::select! {
+        r = &mut sent => Some(r.text()),
+        () = gate.wait_for(1) => None,
+    };
+    assert!(early.is_none(), "the held request answered: {early:?}");
     drop(sent);
     common::eventually("the provider request is cancelled", || async {
         env.mock.abandoned() == 1
@@ -1197,10 +1198,11 @@ async fn cancel_while_the_provider_works(env: &Env, text: &str) -> Option<kaeso_
     let mut gate = env.mock.gate();
     let held = messages("claude-haiku-4-5", &format!("{text} {}", gate.marker()));
     let mut sent = Box::pin(call(env, "/v1/messages", Some(&env.key), true, Some(held)));
-    tokio::select! {
-        r = &mut sent => panic!("the held request answered: {}", r.text()),
-        () = gate.wait_for(1) => {}
-    }
+    let early = tokio::select! {
+        r = &mut sent => Some(r.text()),
+        () = gate.wait_for(1) => None,
+    };
+    assert!(early.is_none(), "the held request answered: {early:?}");
     drop(sent);
     common::eventually("the cancelled request is recorded", || async {
         env.outcomes().await.len() > before

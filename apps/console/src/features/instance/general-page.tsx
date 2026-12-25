@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { NumberInput, SettingsGroup, SettingsRow, Section, Status, Switch } from "@logicplanes/kaeso-ui";
+import { NumberInput, SettingsGroup, SettingsRow, Section, Status } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { awaitingFirst } from "~/api/first-answer";
@@ -18,6 +18,7 @@ import { SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { SharedLinksSettings } from "./shared-links-settings";
 import { TimeZoneRows } from "./time-zone-settings";
 import { t } from "~/i18n";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 export function InstanceGeneralPage() {
   const settings = useQuery(instanceSettingsQuery);
@@ -115,6 +116,7 @@ function OrgDeletion({ settings }: { settings: SettingsView }) {
   const days = useDraft(String(settings.org_deletion_grace_days));
   const save = useApiMutation({
     mutationFn: async (body: { org_deletion?: boolean; org_deletion_grace_days?: number }) => data(await api.PATCH("/platform/v1/instance/settings", { body })),
+    answers: instanceSettingsQuery,
     invalidates: [["instance", "settings"], ["session"]],
     onSuccess: (s, body) =>
       toast.success(
@@ -135,11 +137,10 @@ function OrgDeletion({ settings }: { settings: SettingsView }) {
           title={t("instance.orgsDeletable", "Organizations can be deleted")}
           description={t("instance.orgsDeletableHint", "When off, no organization can be deleted, not even here.")}
           control={
-            <Switch
+            <SavedSwitch
               aria-label={t("instance.orgsDeletable", "Organizations can be deleted")}
               checked={settings.org_deletion}
-              loading={save.isPending && save.variables?.org_deletion !== undefined}
-              onCheckedChange={(on) => save.mutate({ org_deletion: on })}
+              save={(on) => save.mutateAsync({ org_deletion: on })}
             />
           }
         />

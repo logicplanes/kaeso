@@ -18,7 +18,6 @@ import {
   SettingsRow,
   Skeleton,
   StepDialog,
-  Switch,
   Table,
   Tabs,
   Text,
@@ -48,6 +47,7 @@ import { OrgResponseCacheRow } from "./response-cache-row";
 import { OrgStoredResponsesRow } from "./stored-responses-row";
 import type { LoggingTab } from "~/api/queries/settings-prefetch";
 import { useNeedsRight } from "~/auth/needs-right";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 const ALL_PROJECTS = "all";
 
@@ -274,13 +274,12 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
             title={t("org.logging.logContent", "Log request content")}
             description={t("org.logging.logContentHint", "Keeps request and reply bodies; projects may turn it off.")}
             control={
-              <Switch
+              <SavedSwitch
                 aria-label={t("org.logging.logContent", "Log request content")}
                 checked={settings.content_logging}
                 disabled={!canManage}
                 {...(canManage ? {} : { disabledReason: needs("logs.settings.manage") })}
-                loading={save.isPending && save.variables?.content_logging !== undefined}
-                onCheckedChange={(on) => save.mutate({ content_logging: on })}
+                save={(on) => save.mutateAsync({ content_logging: on })}
               />
             }
           />
@@ -290,7 +289,7 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
               size: formatBytes(settings.media_bytes_per_request),
             })}
             control={
-              <Switch
+              <SavedSwitch
                 aria-label={t("org.logging.keepMedia", "Keep media")}
                 checked={settings.keep_media && settings.content_logging}
                 disabled={!canManage || !settings.content_logging}
@@ -299,8 +298,7 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
                   : settings.content_logging
                     ? {}
                     : { disabledReason: t("org.logging.keepMediaNeedsContent", "Turn on content logging first") })}
-                loading={save.isPending && save.variables?.keep_media !== undefined}
-                onCheckedChange={(on) => save.mutate({ keep_media: on })}
+                save={(on) => save.mutateAsync({ keep_media: on })}
               />
             }
           />
