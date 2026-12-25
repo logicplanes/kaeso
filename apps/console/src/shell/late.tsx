@@ -37,7 +37,7 @@ export function Contained({ children, failed, quiet, onFail, asked }: ContainedP
       getResetKey={() => String(asked)}
       errorComponent={() => failed}
       onCatch={() => {
-        if (!quiet) sayPartIsMissing();
+        if (!quiet) notice();
         onFail?.();
       }}
     >
@@ -47,9 +47,9 @@ export function Contained({ children, failed, quiet, onFail, asked }: ContainedP
 }
 
 /** A `Suspense` for a part whose code comes after its page's, which also keeps its failure to itself; `stays` keeps the fallback then. */
-export function Late({ children, fallback, stays, ...contained }: ContainedProps & { fallback?: ReactNode; stays?: boolean }) {
+export function Late({ children, fallback, stays, failed = stays && fallback, ...contained }: ContainedProps & { fallback?: ReactNode; stays?: boolean }) {
   return (
-    <Contained {...(stays ? { failed: fallback } : {})} {...contained}>
+    <Contained failed={failed} {...contained}>
       <Suspense fallback={fallback}>{children}</Suspense>
     </Contained>
   );
