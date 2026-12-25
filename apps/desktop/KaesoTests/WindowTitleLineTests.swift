@@ -443,8 +443,8 @@ final class WindowTitleLineTests: XCTestCase {
         harness = WindowHarness(style: .translucent)
         harness.html = {
             FakeConsole.html(title: $0.name, rail: true, header: "", content: """
-            <style>.settings-column > header { display: flex; flex-wrap: wrap; } .settings-column > div { margin-top: 24px; height: 3000px; } section { margin-top: 32px; }</style>
-            <div class="settings-column"><header><h1>Members</h1></header><div><section>Everybody in the organization</section></div></div>
+            <style>.settings-column > header { display: flex; flex-wrap: wrap; } .settings-column > div { margin-top: 24px; padding-top: 16px; height: 3000px; } [data-first] { margin-top: 32px; } .pt-16 { padding-top: 16px; }</style>
+            <div class="settings-column"><header><h1>Members</h1></header><div><div data-first>Everybody in the organization</div></div></div>
             """)
         }
         let page = harness.show()
@@ -454,9 +454,15 @@ final class WindowTitleLineTests: XCTestCase {
         XCTAssertEqual(style("font-size", of: "h1"), "15px")
         XCTAssertEqual(harness.string("String(document.querySelector('[data-shell-titled]'))"), "null", "named once")
         XCTAssertEqual(box(of: "[data-frame-body]").minY, band)
-        XCTAssertEqual(box(of: ".settings-column section").minY, band + 20)
+        for (first, what) in [
+            ("<div data-first>Members</div>", "tabs"), ("<section><div data-first>No links</div></section>", "a list in a section"),
+            ("<div class=\"pt-16\"><b data-first style=\"display: block; margin: 0\">Active</b></div>", "a toolbar"),
+        ] {
+            harness.evaluate("document.querySelector('.settings-column > div').innerHTML = '\(first)'")
+            XCTAssertEqual(box(of: "[data-first]").minY, band + 16, what)
+        }
         scroll(to: 40)
-        XCTAssertEqual(box(of: ".settings-column section").minY, band + 20 - 40)
+        XCTAssertEqual(box(of: "[data-first]").minY, band + 16 - 40)
         XCTAssertEqual(box(of: "h1"), title)
         XCTAssertEqual(style("box-shadow", of: "[data-frame-body]"), "none", "the card's edge parts them")
     }

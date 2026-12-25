@@ -434,7 +434,7 @@
 
     /* A settings page has no header: its title stands on the line where every page's does, and the card begins with its content. */
     & > [data-sidebar-follows] > [data-frame-body] > .settings-column {
-      padding-top: 20px;
+      padding-top: 16px;
       & > header {
         & > h1 {
           position: fixed;
@@ -448,10 +448,17 @@
           letter-spacing: var(--text-title-sm--letter-spacing, -0.014em);
           pointer-events: none;
         }
-        /* Whether that is a row of tabs or the title of a section, which brings room of its own. */
-        &:not(:has(> :not(h1))) + div,
-        &:not(:has(> :not(h1))) + div > section:first-child {
-          margin-top: 0;
+        /* Whether that is a row of tabs, a toolbar, the title of a section or a list in it: none adds room of its own. */
+        &:not(:has(> :not(h1))) + div {
+          &,
+          & > :first-child,
+          & > section:first-child > :first-child {
+            margin-top: 0;
+          }
+          &,
+          & > .pt-16:first-child {
+            padding-top: 0;
+          }
         }
       }
     }
