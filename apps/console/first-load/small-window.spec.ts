@@ -214,7 +214,8 @@ test.describe("back on the first page of a visit", () => {
     const context = await browser.newContext({ reducedMotion: "reduce", ...PHONE });
     const tab = await context.newPage();
     await served(tab, answers);
-    await tab.goto(`${ORIGIN}${project}/keys`);
+    // Takes the place of the browser's own first page, so there is no entry before it.
+    await tab.evaluate(`location.replace("${ORIGIN}${project}/keys")`);
     await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
     expect(await tab.evaluate("history.length")).toBe(1);
     const archived = tab.getByRole("tablist").first().getByRole("tab", { name: "Archived" });
