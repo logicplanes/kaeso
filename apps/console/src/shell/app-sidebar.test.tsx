@@ -406,6 +406,27 @@ describe("the rail", () => {
     expect(area("Home")).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 
+  it("keeps the project last used in the organization over its own pages, also after another organization and a reload", async () => {
+    const globex = { org_id: "org_globex", org_name: "Globex" };
+    signedIn({ session: whoAmI({ memberships: [membership(), membership(globex)] }), memberships: [myMembership(), myMembership(globex)] });
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const used = `/orgs/${ORG}/projects/${OTHER_PROJECT}`;
+    const tile = async () => within(railOf(await screen.findByRole("navigation", { name: "Console" }))).getByRole("link", { name: "Project" });
+    const { router, unmount } = await renderApp(`${used}/limits`);
+    await waitFor(async () => expect(await tile()).toHaveAttribute("aria-current"));
+    // Each page of the organization draws the sidebar anew.
+    for (const to of [`/orgs/${ORG}/projects`, `/orgs/${ORG}`, `/orgs/${ORG}/projects`]) {
+      await act(() => router.navigate({ to }));
+      await waitFor(async () => expect((await tile()).getAttribute("href")).toMatch(new RegExp(`^${used}(/limits)?$`)));
+      expect(within(railOf(screen.getByRole("navigation", { name: "Console" }))).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current");
+    }
+    await act(() => router.navigate({ to: "/orgs/$org", params: { org: "org_globex" } }));
+    await waitFor(async () => expect((await tile()).getAttribute("href")).not.toContain(OTHER_PROJECT));
+    unmount();
+    await renderApp(`/orgs/${ORG}`);
+    await waitFor(async () => expect(await tile()).toHaveAttribute("href", `${used}/limits`));
+  });
+
   it("opens the areas with Option and a number, and hides the panel of the one people are in", async () => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
     signedIn();

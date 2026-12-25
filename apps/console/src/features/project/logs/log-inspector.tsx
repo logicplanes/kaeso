@@ -6,10 +6,13 @@ import type { LogEntryView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
 import { catalogueQuery } from "~/api/queries/models";
 import { playgroundModelsQuery } from "~/api/queries/playground";
+import { projectQuery } from "~/api/queries/projects";
 import { useProjectRights } from "~/auth/rights";
+import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { t } from "~/i18n";
 import type { SearchPatch } from "~/search";
 import { onPress } from "~/shell/on-press";
+import { useRememberRecent } from "~/shell/recent";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
 import { readDraft, writeDraft } from "../playground/draft";
@@ -80,6 +83,20 @@ export function LogInspector({
   const modelName = useModelName(org, project);
   const rights = useProjectRights(org, project);
   const e = running ? undefined : entry.data;
+  // Here and not with the details, whose code can come after the inspector is closed again: opening it counts.
+  const projectName = useQuery({ ...projectQuery(org, project), enabled: !!logId }).data?.name;
+  const time = e && formatDate(e.started_at, { time: true, seconds: true });
+  useRememberRecent(
+    logId && e
+      ? {
+          kind: "request",
+          id: logId,
+          label: e.model ? `${e.status} ${e.endpoint} · ${e.model}` : `${e.status} ${e.endpoint}`,
+          href: `/orgs/${org}/projects/${project}/logs?log=${logId}`,
+          detail: projectName && time ? t("logs.recentDetail", "{project}, {time}", { project: projectName, time }) : time,
+        }
+      : null,
+  );
   // The header is drawn from the list's row while the request loads, so it's final from the first frame: on a phone the
   // subtitle wraps beside the actions, and a different subtitle or set of actions would push the body down.
   const head = e ?? (summary?.id === logId ? summary : undefined);

@@ -475,6 +475,7 @@
   "Section, SplitView and AuthLayout: page structure with space instead of boxes.": "Section, SplitView und AuthLayout: Seitenstruktur mit Raum statt Kästen.",
   "Select": "Auswahl",
   "Select only: fill the container.": "Nur Select: füllt den Container.",
+  "With `selectable`, the checkbox takes the place of a row's `leading` while it is wanted, so the rows start where every other list's do instead of beside an empty column. On a touch screen, where it always stands, it is drawn instead of `leading`.": "Mit `selectable` nimmt das Kontrollkästchen den Platz von `leading` ein, solange es gebraucht wird; so beginnen die Zeilen dort, wo sie es in jeder anderen Liste tun, statt neben einer leeren Spalte. Auf einem Touchscreen, wo es immer steht, erscheint es anstelle von `leading`.",
   "Selection: checkboxes appear on hover, and on every row once something is selected.": "Auswahl: Kontrollkästchen erscheinen beim Überfahren und auf jeder Zeile, sobald etwas ausgewählt ist.",
   "Send a prompt to all columns: responses stream in, reasoning first. Add Claude Haiku 4.5 to see a rate-limit error and Retry.": "Einen Prompt an alle Spalten senden: Die Antworten werden gestreamt, das Reasoning zuerst. Mit Claude Haiku 4.5 erscheinen ein Ratenlimit-Fehler und „Erneut versuchen“.",
   "Send and stop": "Senden und stoppen",
