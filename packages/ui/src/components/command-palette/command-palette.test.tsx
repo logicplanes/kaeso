@@ -50,10 +50,10 @@ describe("CommandPalette", () => {
     const option = screen.getByRole("option", { name: /Customer-facing/ });
     const hint = Array.from(option.querySelectorAll("span")).find((s) => s.textContent === ", Project");
     expect(hint).toHaveClass("shrink-0", "max-w-1/2", "truncate");
-    expect(hint?.closest(".dialog-narrow\\:hidden")).toBeNull();
+    expect(hint?.closest(".foot\\:hidden")).toBeNull();
     const keys = option.querySelector("kbd");
     expect(keys).not.toBeNull();
-    expect(keys?.closest(".dialog-narrow\\:hidden")).toBeInstanceOf(HTMLElement);
+    expect(keys?.closest(".foot\\:hidden")).toBeInstanceOf(HTMLElement);
   });
 
   it("draws a result with a description on two lines: its label and hint, then the description, the searched words marked in both", () => {

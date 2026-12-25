@@ -326,6 +326,6 @@ describe("Sheet as an inspector", () => {
     const subtitle = screen.getByText("messages · req_01m8zra5n6fhgsmrpqbmp6npnj");
     expect(subtitle).toHaveClass("wrap-break-word", "basis-full");
     expect(subtitle).not.toHaveClass("wrap-anywhere");
-    expect(screen.getByRole("heading", { name: "Claude Haiku 5.5" }).parentElement, "under the actions too, not beside them").not.toContainElement(subtitle);
+    expect(subtitle.parentElement?.lastElementChild, "under the actions too, not beside them").toBe(subtitle);
   });
 });

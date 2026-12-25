@@ -142,7 +142,7 @@ const Tab = forwardRef<HTMLButtonElement, TabProps>(function TabsTab({ value, ch
       )}
     >
       {variant === "underline" ? (
-        <span className="inline-flex h-28 items-center gap-6 rounded-item outline-offset-4 group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-focus group-focus-visible/tab:outline-solid">
+        <span className="inline-flex h-28 items-center gap-6 rounded-well outline-offset-4 group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-focus group-focus-visible/tab:outline-solid">
           {icon && <Icon icon={icon} size="sm" />}
           {children}
           {count !== undefined && <span className="text-body font-regular text-fg-secondary tabular">{count}</span>}

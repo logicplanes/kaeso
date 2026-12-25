@@ -491,8 +491,10 @@ describe("CommandList inline in a dialog step", () => {
     expect(container.firstElementChild).toHaveClass("max-h-360");
   });
 
-  it("ends a group's count on the same edge as its options' meta, past the check column a single choice keeps", () => {
+  it("ends a group's count on the same edge as its options' meta, before the check's column once something is chosen", async () => {
     render(<Harness />);
+    expect(screen.getByRole("option", { name: /Claude Sonnet 4.5/ }).lastElementChild).toHaveTextContent("200K");
+    await userEvent.click(screen.getByRole("option", { name: /Claude Sonnet 4.5/ }));
     const header = screen.getByText("Anthropic", { selector: "span" }).parentElement!;
     const option = screen.getByRole("option", { name: /Claude Sonnet 4.5/ });
     expect(header).toHaveClass("gap-10");

@@ -218,7 +218,7 @@ describe("DisplayOptions", () => {
     expect(container.querySelector(".segment-indicator-raised")).not.toBeNull();
     expect(screen.getByRole("radiogroup", { name: "View" })).toHaveClass("bg-fill-2");
     const toggles = render(<DisplayOptions inline toggles={[{ label: "Show empty groups", checked: false, onChange: () => {} }]} />);
-    expect(toggles.getByRole("switch", { name: "Show empty groups" }).closest(".flex-col.px-12")).toHaveClass("not-first:hairline-t");
+    expect(toggles.getByRole("switch", { name: "Show empty groups" }).closest(".flex-col.px-16")).toHaveClass("not-first:hairline-t");
   });
 });
 

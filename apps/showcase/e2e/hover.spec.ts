@@ -72,7 +72,7 @@ test("a select opened by a click shows its open ring at once and keeps it when t
   await expect(page.getByRole("listbox")).toBeVisible();
   await settled(trigger);
   const open_ = await look(trigger);
-  expect(open_.ring).toContain("0px 0px 0px 2px");
+  expect(open_.ring).toContain("0px 0px 0px 1.5px");
   await pointAt(page, page.getByRole("option").nth(1));
   await settled(trigger);
   expect(await look(trigger)).toEqual(open_);

@@ -273,7 +273,7 @@ export const WindowTabs = forwardRef<HTMLDivElement, WindowTabsProps>(function W
                     tabIndex={-1}
                     aria-hidden
                     aria-label={closeLabel}
-                    className="absolute top-1/2 right-6 flex size-16 -translate-y-1/2 items-center justify-center rounded-item text-fg-secondary opacity-0 transition-control group-hover/wt:opacity-100 hover:bg-fill-3 hover:text-fg"
+                    className="absolute top-1/2 right-6 flex size-16 -translate-y-1/2 items-center justify-center rounded-well text-fg-secondary opacity-0 transition-control group-hover/wt:opacity-100 hover:bg-fill-3 hover:text-fg"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => onClose(tab.id)}
                   >

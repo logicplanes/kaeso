@@ -63,7 +63,8 @@ export const PhoneLayerHead = forwardRef<HTMLDivElement, PhoneLayerHeadProps>(fu
       data-layer-handle=""
       role="presentation"
       className={cn(
-        "sticky top-0 z-20 flex shrink-0 touch-none flex-col gap-8 bg-raised pt-8 pb-8 text-body font-semibold text-fg select-none sm:hidden",
+        "sticky top-0 z-20 flex shrink-0 touch-none flex-col gap-8 bg-raised pt-8 pb-8 font-semibold text-fg select-none sm:hidden",
+        close ? "text-title-sm" : "text-body",
         className,
       )}
     >

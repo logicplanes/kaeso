@@ -13,17 +13,17 @@ export const KAESO_CALENDAR_VARIANTS = {
 export const KAESO_CALENDAR_DEFAULT_VARIANTS = { mode: "single" } as const;
 
 const CAL_CLASSES = {
-  root: "k-cal relative select-none",
+  root: "k-cal relative select-none foot:w-full",
   months: "flex gap-24",
-  month: "flex flex-col gap-8",
-  month_caption: "flex h-32 items-center px-8 text-body font-semibold text-fg",
+  month: "flex flex-col gap-8 foot:w-full",
+  month_caption: "flex h-32 items-center px-8 foot:px-0 text-body font-semibold text-fg",
   caption_label: "",
   nav: "absolute top-0 right-0 flex items-center gap-2",
   button_previous:
     "inline-flex size-32 items-center justify-center rounded-pill text-fg-secondary transition-control hover:bg-item-hover hover:text-fg focus-ring disabled:opacity-40",
   button_next:
     "inline-flex size-32 items-center justify-center rounded-pill text-fg-secondary transition-control hover:bg-item-hover hover:text-fg focus-ring disabled:opacity-40",
-  month_grid: "border-collapse",
+  month_grid: "border-collapse foot:w-full",
   weekdays: "",
   weekday: "h-32 w-36 text-caption font-medium text-fg-tertiary",
   weeks: "",
