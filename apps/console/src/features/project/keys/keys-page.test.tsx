@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { NOW, ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, listed, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
@@ -79,6 +79,23 @@ describe("KeysPage", () => {
     expect((await row(/checkout-web/)).getByText(/^Used/)).toBeInTheDocument();
     expect((await row(/switched-off/)).queryByText("Expired")).toBeNull();
     expect((await row(/checkout-web/)).getByText("Ada Okafor")).toBeInTheDocument();
+  });
+
+  it("on a phone, says once whose a key is, by name, and never by an id while the name is still loading", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey({ principal: { kind: "user", id: "usr_grace" } })] });
+    const grace = projectMember({ user: { ...projectMember().user, id: "usr_grace", name: "Grace Hopper" } });
+    let answer = () => {};
+    const late = new Promise<void>((resolve) => (answer = resolve));
+    on("GET", "orgs/:org/projects/:project/members", () => late.then(() => ({ data: [grace], has_more: false, next_cursor: null })));
+    await renderApp(projectPath("keys"));
+    const row = (await screen.findByRole("gridcell", { name: /checkout-web/ })).closest<HTMLElement>('[role="row"]') ?? document.body;
+    expect(row).not.toHaveTextContent("usr_grace");
+    act(() => answer());
+    expect(await within(row).findByText("Grace Hopper")).toBeInTheDocument();
+    // The name stands where a wide row has the picture, whose letter would say it again.
+    expect(within(row).queryByText("G")).toBeNull();
   });
 
   it("on a phone, names the owner the keys are narrowed to under the bar, and a tap shows everyone's again", async () => {

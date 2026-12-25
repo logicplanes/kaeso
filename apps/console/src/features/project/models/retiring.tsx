@@ -79,6 +79,7 @@ export function RetiringBanner({ org, project, onShow }: { org: string; project:
   const retiring = useQuery(retiringQuery(org, project));
   const [held] = useState(retiring.isPending);
   const soon = retiring.data?.soon ?? 0;
+  const phone = usePhone();
   if (!held) return soon > 0 ? <SoonBanner count={soon} onShow={onShow} /> : null;
   return (
     <div className="grid *:col-start-1 *:row-start-1">
@@ -89,6 +90,7 @@ export function RetiringBanner({ org, project, onShow }: { org: string; project:
         <SoonBanner count={soon} onShow={onShow} />
       ) : (
         <Banner
+          {...(phone ? { className: "mx-16 mb-8 w-auto" } : {})}
           title={
             retiring.isPending
               ? t("models.retiring.checking", "Checking which models shut down soon")

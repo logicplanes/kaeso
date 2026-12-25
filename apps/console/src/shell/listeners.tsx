@@ -131,7 +131,10 @@ function BackClosesLayers() {
       held = true;
       History.prototype[add].call(window.history, { ...state(), held }, "", window.location.href);
     };
-    const look = () => void (!held && first() && hasTopLayer() && hold("pushState"));
+    // While the router undoes a back that a layer refused, the browser stands on the entry before for a moment, which may be
+    // the first one; the page that shows is still the one after it.
+    const onFirst = () => first() && ((router.history.location.state as { __TSR_index?: number }).__TSR_index ?? 0) === 0;
+    const look = () => void (!held && onFirst() && hasTopLayer() && hold("pushState"));
     const layers = new MutationObserver(look);
     layers.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-open"] });
     look();
@@ -148,9 +151,12 @@ function BackClosesLayers() {
       if (!from || held || !first()) return;
       e.stopImmediatePropagation();
       returning = hasTopLayer();
-      // With nothing left to close, the person wants to leave, and the first entry would only show the same page again.
-      if (returning) window.history.forward();
-      else window.history.back();
+      if (returning) return window.history.forward();
+      // With nothing left to close, the person wants to leave, and the first entry would only show the same page again. Where
+      // there is nothing before it, as from the home screen, they stay: then its address is the page's own.
+      const { href, state: own } = router.history.location;
+      History.prototype.replaceState.call(window.history, { ...own, held: false }, "", href);
+      window.history.back();
     });
     const moved = router.history.subscribe(({ action }) => {
       // A page that changes its address in place writes the entry anew, once this call is over.

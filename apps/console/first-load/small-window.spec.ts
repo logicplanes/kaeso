@@ -210,6 +210,53 @@ test.describe("back on the first page of a visit", () => {
     await tab.context().close();
   });
 
+  test("stays on the page as it was chosen where there is nothing before it, as from the home screen", async ({ browser, answers }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce", ...PHONE });
+    const tab = await context.newPage();
+    await served(tab, answers);
+    await tab.goto(`${ORIGIN}${project}/keys`);
+    await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
+    expect(await tab.evaluate("history.length")).toBe(1);
+    const archived = tab.getByRole("tablist").first().getByRole("tab", { name: "Archived" });
+    await menu(tab);
+    await back(tab);
+    await expect(layer(tab)).toHaveCount(0);
+    await archived.tap();
+    await expect(archived).toHaveAttribute("aria-selected", "true");
+    const address = tab.url();
+    expect(address).not.toBe(`${ORIGIN}${project}/keys`);
+    await back(tab);
+    await expect.poll(() => tab.evaluate("!!history.state?.held")).toBe(false);
+    expect(tab.url()).toBe(address);
+    await expect(archived).toHaveAttribute("aria-selected", "true");
+    await tab.reload();
+    await expect(archived).toHaveAttribute("aria-selected", "true");
+    await context.close();
+  });
+
+  test("on the page after it, closes the layer and leads back once more, also where a row arrives in that moment", async ({ browser, answers }) => {
+    const tab = await keys(browser, answers);
+    // Heard before the console's own listeners: the page changes while the browser stands on the entry the router turns down.
+    await tab.context().addInitScript({ content: `addEventListener("popstate", () => document.body.append(document.createElement("i")))` });
+    await tab.reload();
+    await expect(tab.getByRole("gridcell", { name: /checkout-web/ }).first()).toBeVisible();
+    await menu(tab);
+    await layer(tab).locator(`a[href="${project}/limits"]`).tap();
+    await expect(heading(tab, "Limits")).toBeVisible();
+    await expect(layer(tab)).toHaveCount(0);
+    const entries = await tab.evaluate<number>("history.length");
+    await bar(tab).getByRole("button", { name: "Open navigation" }).tap();
+    await expect(layer(tab)).toHaveCount(1);
+    await back(tab);
+    await expect(layer(tab)).toHaveCount(0);
+    await expect(heading(tab, "Limits")).toBeVisible();
+    expect(await tab.evaluate("history.length")).toBe(entries);
+    expect(tab.url()).toBe(`${ORIGIN}${project}/limits`);
+    await back(tab);
+    await expect(heading(tab, "API keys")).toBeVisible();
+    await tab.context().close();
+  });
+
   test("asks for a key that is shown once, without loading the page anew", async ({ browser, answers }) => {
     const tab = await keys(browser, answers);
     const asked: string[] = [];

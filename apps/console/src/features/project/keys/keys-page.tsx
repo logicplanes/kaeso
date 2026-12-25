@@ -118,9 +118,13 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                   stateBadge={false}
                   copy={false}
                 />
-                <Text variant="small" tone="tertiary" truncate>
-                  {who.name}
-                </Text>
+                {who.waits ? (
+                  <NameOnItsWay />
+                ) : (
+                  <Text variant="small" tone="tertiary" truncate>
+                    {who.name}
+                  </Text>
+                )}
               </span>
             ) : (
               <KeyDisplay
@@ -160,7 +164,6 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
             ) : (
               <LastUsed at={k.last_used_at} />
             ),
-            ...(phone ? { avatar: picture } : {}),
           };
         }),
     }))
