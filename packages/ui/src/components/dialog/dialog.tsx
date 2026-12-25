@@ -417,7 +417,7 @@ function AlertFrame({
       ref={frameRef}
       className={cn("@container flex min-h-0 w-400 flex-col", inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full flex-1 self-center")}
     >
-      <div data-layer-handle="" className={cn("absolute inset-x-0 top-0 h-24", !inline && "foot:phone-layer-grip")} />
+      {!inline && <div data-layer-handle="" className="absolute inset-x-0 top-0 h-24 foot:phone-layer-grip" />}
       <div data-dialog-body="" className="flex min-h-0 flex-col gap-20 overflow-y-auto overscroll-contain px-20 pt-20 pb-4 scrollbar-quiet">
         <div className="flex flex-col gap-4">
           <Title className="text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
