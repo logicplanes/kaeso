@@ -140,7 +140,8 @@ function BackClosesLayers() {
     // While the router undoes a back that a layer refused, the browser stands on the entry before for a moment, which may be
     // the first one; the page that shows is still the one after it.
     const onFirst = () => first() && !(router.history.location.state as { __TSR_index?: number }).__TSR_index;
-    const look = () => void (!held && onFirst() && hasTopLayer() && hold("pushState"));
+    // Not while the browser is on its way forward either: a new entry there takes the way from it, and the back is lost.
+    const look = () => void (!held && !returning && onFirst() && hasTopLayer() && hold("pushState"));
     const layers = new MutationObserver(look);
     layers.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-open"] });
     look();
@@ -167,7 +168,8 @@ function BackClosesLayers() {
     const moved = router.history.subscribe(({ action }) => {
       // A page that changes its address in place writes the entry anew, once this call is over.
       if (action.type === "REPLACE" && held) setTimeout(() => first() && !state().held && hold("replaceState"));
-      if (action.type === "PUSH") held = false;
+      // A new page takes the way forward from the browser too, so nothing is waited for any more.
+      if (action.type === "PUSH") held = returning = false;
     });
     return () => (layers.disconnect(), popped(), moved());
   }, [router, phone]);
