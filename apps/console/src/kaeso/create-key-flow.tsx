@@ -14,6 +14,7 @@ import {
   SettingsGroup,
   Select,
   StepDialog,
+  Text,
   icons,
   type CodeTab,
   type StepDialogResult,
@@ -33,7 +34,8 @@ import { catalogueModelOption, keepChosen } from "./model-options";
 import { useModelPickerProviders } from "./providers";
 import { useEdited, useShownOnce } from "./unsaved";
 import { t } from "~/i18n";
-import { ExpiryPicker, defaultExpiry, expiryRequest, type Expiry } from "./expiry-picker";
+import { usePhone } from "~/shell/use-phone";
+import { ExpiryPicker, defaultExpiry, expiryRequest, longestLifetime, type Expiry } from "./expiry-picker";
 import { useOrgCurrency } from "./org-money";
 import { useOrgPrices } from "./org-prices";
 import { LimitEditor, limitBody, limitProblem, newLimit, type LimitDraft } from "./limit-editor";
@@ -132,11 +134,17 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
   const keptModels = models.filter((id) => allowed.has(id));
   // A model the key can't call leaves its limits' scopes; the providers they name stay.
   const keptLimits = limits.map((l) => (l.models.every((m) => allowed.has(m)) ? l : { ...l, models: l.models.filter((m) => allowed.has(m)) }));
-  const maxDays = projectView.data?.max_key_lifetime_days ?? orgView.data?.max_key_lifetime_days ?? null;
+  const longest = longestLifetime(projectView.data, orgView.data);
+  const maxDays = longest ?? null;
+  const phone = usePhone();
   const expiry: Expiry = picked ?? defaultExpiry(maxDays);
 
   const problems = keptLimits.map((l) => limitProblem(l, currency)).filter(Boolean);
   const ready = name.trim().length > 0 && owner !== "" && (!!forMember || access !== null) && (expiry !== "date" || date !== null) && problems.length === 0;
+
+  // Only a key as the next steps propose it is made from the first one, which says in a line what it will be. Who sees a
+  // member's secret is a question of its own.
+  const usual = longest !== undefined && !forMember && access === "inference" && !tools && Number(expiry) > 0 && !keptModels.length && !keptLimits.length;
 
   const create = useApiMutation({
     mutationFn: async () => {
@@ -241,8 +249,16 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                   maxLength={100}
                 />
                 {forStep}
+                {phone && usual && (
+                  <Text variant="small" tone="secondary">
+                    {t("kaeso.createKey.nowHint", "If you create it now, it expires in {count, plural, one {# day} other {# days}} and calls the model API.", {
+                      count: Number(expiry),
+                    })}
+                  </Text>
+                )}
               </div>
             ),
+            finishLabel: !usual ? undefined : t("kaeso.createKey.now", "Create now"),
           },
           {
             id: "expiry",

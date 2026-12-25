@@ -45,6 +45,7 @@ pub mod portal_grants;
 pub mod prices;
 pub mod projects;
 pub mod prompts;
+mod reason;
 pub mod response_cache;
 pub mod roles;
 pub mod saml;
@@ -69,7 +70,8 @@ pub mod users;
 pub mod videos;
 pub mod webhooks;
 
-pub use pool::{PING_WAIT, Tcp, connect};
+pub use pool::{PING_WAIT, Tcp, connect, disk_full_ago};
+pub(crate) use reason::PASSWORD_REFUSED;
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("migrations/postgres");
 
@@ -106,6 +108,16 @@ pub async fn migrate_in_turn(mut connection: PgConnection) -> Result<(), StoreEr
         tracing::debug!(error = %e, "the connection of the migrations did not close cleanly");
     }
     migrated
+}
+
+// A pattern for `ILIKE` that finds `text` anywhere, its `%` and `_` as themselves.
+pub(crate) fn contains(text: &str) -> String {
+    format!(
+        "%{}%",
+        text.replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_")
+    )
 }
 
 fn migrate_error(e: MigrateError) -> StoreError {

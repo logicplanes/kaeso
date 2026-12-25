@@ -1,8 +1,8 @@
 import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 import { expect, test, firstProjectOf, NEW_PASSWORD, OWNER } from "./support";
 
-// The largest burst of shifts nobody asked for (web.dev's CLS: gaps under 1 s, at most 5 s), per page and width, and every
-// column header that moved or changed width after it was drawn.
+// The largest burst of shifts nobody asked for (web.dev's CLS: gaps under 1 s, at most 5 s), per page and width, every
+// column header that moved or changed width after it was drawn, and every heading of a settings page that moved.
 const MOST = 0.01;
 
 const WIDTHS = {
@@ -44,11 +44,29 @@ const OBSERVE = `(() => {
     requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
+  // A settings page's headings: where each is first drawn, over rows still loading, and how far it moved since. The page
+  // takes the place of its loading shape as new elements, so CLS doesn't see that either.
+  const headings = (window.kaesoHeadings = {});
+  const lookAtHeadings = () => {
+    for (const h of document.querySelectorAll("[data-frame-body] section h2")) {
+      if (!h.textContent) continue;
+      const top = Math.round(h.getBoundingClientRect().top + window.scrollY);
+      const seen = (headings[h.textContent] ??= { top, moved: 0 });
+      seen.moved = Math.max(seen.moved, Math.abs(top - seen.top));
+    }
+    requestAnimationFrame(lookAtHeadings);
+  };
+  requestAnimationFrame(lookAtHeadings);
 })()`;
 
 type Shift = { t: number; value: number; sources: string[] };
 // How far a column header may move or change width after it's drawn, in pixels.
 const HEADER_MOST = 2;
+// How far a settings page's heading may move: the fonts arrive late and may break three texts above it into another number of lines.
+const HEADING_MOST = 60;
+// An organization's Security page has more rows once single sign-on is connected, and which emails there are comes with the
+// notification settings, so their loading shapes can't know either; Updates lists a history of any length.
+const HEADINGS_MAY_MOVE = ["organization security", "notifications", "instance updates"];
 
 function largestBurst(shifts: Shift[]): { value: number; shifts: Shift[] } {
   let best = { value: 0, shifts: [] as Shift[] };
@@ -141,6 +159,16 @@ async function signInWithPages(browser: Browser): Promise<Owner> {
       providers: `/orgs/${org}/providers`,
       projects: `/orgs/${org}/projects`,
       "organization logging": `/settings/orgs/${org}/logging`,
+      "organization general": `/settings/orgs/${org}/general`,
+      "organization security": `/settings/orgs/${org}/security`,
+      "project settings": `${p}/settings`,
+      "instance general": "/settings/instance/general",
+      "instance system": "/settings/instance/system",
+      "instance logging": "/settings/instance/logging",
+      "instance updates": "/settings/instance/updates",
+      profile: "/settings/account/profile",
+      "account security": "/settings/account/security",
+      notifications: "/settings/account/notifications",
       about: "/settings/about",
     };
     return { cookies: await context.cookies(), paths };
@@ -173,7 +201,7 @@ async function measure(
   width: keyof typeof WIDTHS,
   path: string,
   cookies: Cookie[] = [],
-): Promise<{ value: number; shifts: Shift[]; headers: string[] }> {
+): Promise<{ value: number; shifts: Shift[]; headers: string[]; headings: string[] }> {
   const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "no-preference" });
   try {
     await context.addCookies(cookies);
@@ -189,7 +217,10 @@ async function measure(
     const moved = Object.entries(headers)
       .filter(([, h]) => h.moved > HEADER_MOST)
       .map(([name, h]) => `column header ${name} moved ${h.moved}px`);
-    return { ...largestBurst(shifts), headers: moved };
+    const headings = Object.entries((await page.evaluate("window.kaesoHeadings")) as Record<string, { moved: number }>)
+      .filter(([, h]) => h.moved > HEADING_MOST)
+      .map(([name, h]) => `heading ${name} moved ${h.moved}px`);
+    return { ...largestBurst(shifts), headers: moved, headings };
   } finally {
     await context.close();
   }
@@ -213,6 +244,7 @@ export function pagesHoldStill(width: keyof typeof WIDTHS): void {
       const burst = await measure(browser, width, path, owner.cookies);
       if (burst.value >= MOST) failures.push(`${name}: ${burst.value.toFixed(4)}\n${report(burst)}`);
       if (burst.headers.length) failures.push(`${name}: ${burst.headers.join("; ")}`);
+      if (burst.headings.length && !HEADINGS_MAY_MOVE.includes(name)) failures.push(`${name}: ${burst.headings.join("; ")}`);
     }
     expect(failures, failures.join("\n\n")).toEqual([]);
   });

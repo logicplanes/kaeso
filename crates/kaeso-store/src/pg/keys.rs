@@ -240,7 +240,9 @@ pub async fn get_of_user(
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct KeyFilter {
+pub struct KeyFilter<'a> {
+    pub ids: Option<&'a [Uuid]>,
+    pub search: Option<&'a str>,
     pub user_id: Option<Uuid>,
     pub service_account_id: Option<Uuid>,
     pub include_archived: bool,
@@ -249,7 +251,7 @@ pub struct KeyFilter {
 pub async fn list(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
-    f: KeyFilter,
+    f: KeyFilter<'_>,
     after: Option<Uuid>,
     limit: i64,
 ) -> Result<Vec<KeyRow>, StoreError> {
@@ -259,13 +261,17 @@ pub async fn list(
          platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks \
          FROM api_keys WHERE project_id = $1 AND oidc_audience IS NULL AND ($2::uuid IS NULL OR user_id = $2) \
          AND ($3::uuid IS NULL OR service_account_id = $3) AND ($4 OR archived_at IS NULL) \
-         AND ($5::uuid IS NULL OR id > $5) ORDER BY id LIMIT $6",
+         AND ($5::uuid IS NULL OR id > $5) AND ($7::uuid[] IS NULL OR id = ANY($7)) \
+         AND ($8::text IS NULL OR name ILIKE $8 OR $9 || secret_prefix || '…' || secret_last4 ILIKE $8) ORDER BY id LIMIT $6",
         project_id,
         f.user_id,
         f.service_account_id,
         f.include_archived,
         after,
-        limit
+        limit,
+        f.ids,
+        f.search.map(super::contains),
+        kaeso_core::keys::PROJECT_PREFIX
     )
     .fetch_all(db)
     .await?)

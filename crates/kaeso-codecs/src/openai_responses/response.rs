@@ -397,6 +397,7 @@ pub(super) fn decode_object(body: &[u8], origin: &Origin) -> Result<Response, De
     };
     let searches = crate::web_search::completed_searches(&blocks);
     usage.web_searches = (searches > 0).then_some(searches);
+    crate::cost::note_tier(&mut usage, w.service_tier.map(RawValue::get));
     let mut resp = Response::new(w.id.clone(), w.model.clone(), blocks);
     resp.stop = stop;
     resp.usage = usage;

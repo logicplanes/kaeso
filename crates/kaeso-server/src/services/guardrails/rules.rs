@@ -357,6 +357,8 @@ pub async fn mask_logged(o: &mut Outcome) {
         error: o.error_message.take(),
         fallbacks: std::mem::take(&mut o.fallbacks),
     };
+    // Masked, the body's parts are others.
+    o.request_cuts = crate::services::log_parts::Cuts::Unread;
     let streamed = o.media_reply_logged.take();
     let LogMasks::Values(values) = masks else {
         // It was refused before it reached a provider, and the refusal names no value.
@@ -493,6 +495,25 @@ mod tests {
 
     fn outcome() -> Outcome {
         crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new())
+    }
+
+    // The parts found while the request was decoded are places in the text before it was masked.
+    #[tokio::test]
+    async fn a_masked_body_is_cut_into_parts_again() {
+        use crate::services::log_parts::{self, Cuts};
+        let body = format!(
+            r#"{{"messages":[{{"content":"{ADA} {}"}}]}}"#,
+            "x".repeat(600)
+        );
+        let read = log_parts::read(body.into(), &["messages"], None);
+        assert!(read.split.is_some());
+        let mut o = outcome();
+        o.request_body = Some(read.text);
+        o.request_cuts = read.split.into();
+        let o = logged(o).await;
+        assert!(matches!(o.request_cuts, Cuts::Unread));
+        let kept = o.request_body.unwrap();
+        assert!(kept.starts_with(br#"{"messages":[{"content":"[EMAIL_1] x"#));
     }
 
     #[tokio::test]

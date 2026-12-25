@@ -21,7 +21,7 @@ Geben Sie jeder App und jedem Skript einen eigenen API-Schlüssel, und begrenzen
 > [!IMPORTANT]
 > Kopieren Sie den Schlüssel, bevor Sie den Dialog schließen. Kaeso speichert nur einen Hash davon und kann ihn nicht erneut anzeigen. Haben Sie ihn nicht kopiert, fragt die Konsole vor dem Schließen nach.
 
-Standardmäßig läuft ein Schlüssel nach 90 Tagen ab, oder nach der längsten erlaubten Option. Setzt die Organisation oder das Projekt eine maximale Schlüssellaufzeit, sind längere Optionen und **Nie** ausgeblendet.
+Standardmäßig läuft ein Schlüssel nach 90 Tagen ab, oder nach der längsten erlaubten Option. Setzt die Organisation oder das Projekt eine maximale Schlüssellaufzeit, sind längere Optionen und **Nie** ausgeblendet. Auf einem Smartphone erstellt **Jetzt erstellen** im ersten Schritt den Schlüssel sofort, mit dieser Ablaufzeit und nur mit **Inferenz**.
 
 Einen Schlüssel zu erstellen erfordert diese Rechte:
 
@@ -60,7 +60,7 @@ Das Mitglied erhält in beiden Fällen eine E-Mail ohne das Geheimnis. Einen Sch
 
 Das Suchfeld findet Schlüssel nach Name oder nach dem Teil des Schlüssels, den die Liste zeigt, und **Sortieren** ordnet sie nach **Name**, **Zuletzt verwendet** oder **Läuft zuerst ab**. `/` springt zur Suche. Ihre eigenen Schlüssel unter **Konto** › **API-Schlüssel** haben dieselbe Suche und Sortierung.
 
-Mit dem Recht, die Nutzung zu sehen, zeigt jeder Schlüssel auch seine Anfragen der letzten 30 Tage, mit dem Recht, Kosten zu sehen, auch deren Kosten. Diese Zahlen erscheinen auf dem Smartphone und ab 1.280 Pixeln Fensterbreite; ab 1.440 Pixeln kommt eine Linie der letzten 14 Tage dazu.
+Mit dem Recht, die Nutzung zu sehen, zeigt jeder Schlüssel auch seine Anfragen der letzten 30 Tage, mit dem Recht, Kosten zu sehen, auch deren Kosten. Diese Zahlen erscheinen ab 1.280 Pixeln Fensterbreite; ab 1.440 Pixeln kommt eine Linie der letzten 14 Tage dazu. Auf einem Smartphone zeigt jeder Schlüssel seine Kosten oder, ohne das Recht, Kosten zu sehen, seine Anfragen; läuft ein Schlüssel innerhalb von 14 Tagen ab, steht das an der Stelle der letzten Verwendung.
 
 Wählen Sie einen Schlüssel, um sein Sheet zu öffnen. Es zeigt, wem der Schlüssel gehört, seinen Zugriff, wer ihn wann erstellt hat, seinen Ablauf, seine letzte Nutzung und seine ID. Mit dem Recht **Limits verwalten** können Sie dort jederzeit seine **Modelle** und **Limits** ändern. **Anfragen ansehen** öffnet die [Anfrageprotokolle](request-logs.md) gefiltert auf den Schlüssel und **Verlauf** das [Audit-Log](organizations-and-projects.md#audit-log-lesen) des Projekts gefiltert auf ihn, jeweils für alle, die es lesen dürfen.
 

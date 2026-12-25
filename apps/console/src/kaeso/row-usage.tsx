@@ -70,26 +70,9 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
       );
     }
     if (phone) {
-      if (usage.isPending) {
-        return (
-          <Text>
-            <Skeleton shape="word" className="w-120" />
-          </Text>
-        );
-      }
-      return (
-        <span className="flex min-w-0 items-baseline gap-8">
-          {costs && cost}
-          <Text variant="small" tone="secondary" tabular truncate>
-            {row?.requests
-              ? t("kaeso.rowUsage.requestsIn30Days", "{count, plural, one {# request in 30 days} other {{formatted} requests in 30 days}}", {
-                  count: row.requests,
-                  formatted: formatNumber(row.requests),
-                })
-              : t("kaeso.rowUsage.noRequests", "No requests in 30 days")}
-          </Text>
-        </span>
-      );
+      // With its margin as tall as the figure's line, so no row grows when it arrives.
+      if (usage.isPending) return <Skeleton shape="word" className="my-4 w-48" />;
+      return costs ? cost : <Text tabular>{formatNumber(row?.requests ?? 0)}</Text>;
     }
     const days = trends[drawn.indexOf(id)]?.data;
     return (
@@ -125,5 +108,7 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
       </>
     );
   };
-  return { headings, cells, narrow: shown && narrow };
+  const phoneHeading =
+    shown && phone ? (costs ? t("kaeso.rowUsage.costPhone", "Cost, 30 days") : t("kaeso.rowUsage.requestsPhone", "Requests, 30 days")) : undefined;
+  return { headings, phoneHeading, cells, narrow: shown && narrow };
 }

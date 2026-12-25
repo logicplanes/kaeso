@@ -39,18 +39,25 @@ export function CommonErrors({
   project,
   filters,
   providerName,
+  listed,
   onPick,
 }: {
   org: string;
   project: string;
   filters: LogFilters;
   providerName: (id: string) => string;
+  /** Whether the requests under it are drawn already, which then keep their place. */
+  listed: boolean;
   onPick: (g: ErrorGroupView) => void;
 }) {
   const errors = useQuery(logErrorsQuery(org, project, filters));
   const phone = usePhone();
   const [all, setAll] = useState(false);
   const groups = errors.data ?? [];
+  // Fewer than its room leave a phone's list under it no hole, unless that list is there first and would jump.
+  const [fits, setFits] = useState(false);
+  if (phone && !fits && errors.data && !listed) setFits(true);
+  if (fits && !errors.data) setFits(false);
   const more = groups.length > SHOWN;
   const open = all && more;
   const shown = open ? groups : groups.slice(0, SHOWN);
@@ -60,7 +67,7 @@ export function CommonErrors({
       <RankList
         aria-label={label}
         loading={errors.isPending}
-        rows={SHOWN}
+        rows={fits ? Math.max(1, shown.length) : SHOWN}
         items={shown.map((g, i) => {
           const kind = errorKindLabel(g.error_kind);
           return {
@@ -82,7 +89,7 @@ export function CommonErrors({
         empty={t("logs.commonErrorsNone", "No failures to group.")}
         onOpen={(id) => onPick(groups[Number(id)] as ErrorGroupView)}
       />
-      <div className={more ? "flex justify-end" : "invisible flex justify-end"} {...(more ? {} : { "aria-hidden": true })}>
+      <div className={more ? "flex justify-end" : fits ? "hidden" : "invisible flex justify-end"} {...(more ? {} : { "aria-hidden": true })}>
         <Button size="sm" variant="ghost" onClick={() => setAll(!open)} {...(more ? {} : { tabIndex: -1 })}>
           {open ? t("logs.commonErrorsFewer", "Show the most common") : t("logs.commonErrorsAll", "Show all {count}", { count: formatNumber(groups.length) })}
         </Button>

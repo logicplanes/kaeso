@@ -71,19 +71,19 @@ Kaeso also serves images, video, speech and transcription, keeps versioned promp
 flowchart TD
   accTitle: How the parts fit
   accDescr: Your apps call the gateway's model API on /v1, and people use the console, which calls the gateway's Platform API on /platform/v1. The gateway keeps its data in PostgreSQL, ClickHouse and Valkey on your install, and calls the model providers with your provider keys.
-  apps[Your apps]:::outside
-  people[People in a browser]:::outside
+  people([People in a browser]):::outside
+  apps([Your apps]):::outside
   subgraph install [Your Kaeso install]
     console[Console]
+    stores[(Databases)]
     gateway[Gateway]:::accent
-    stores[(PostgreSQL, ClickHouse<br>and Valkey)]
   end
-  providers[Model providers]:::outside
+  providers([Model providers]):::outside
   people --> console
   apps -- Model API, /v1 --> gateway
-  console -- Platform API, /platform/v1 --> gateway
-  gateway --> stores
-  gateway -- your provider keys --> providers
+  console --> gateway
+  stores <--> gateway
+  gateway --> providers
 ```
 
 - **The gateway** is the server your apps call. It serves the model API under `/v1`, `/v1beta` and `/v2`, and the Platform API under `/platform/v1`.

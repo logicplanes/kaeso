@@ -6,6 +6,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
+import { HintAndReason } from "~/kaeso/setting-controls";
 import { expiryLabel } from "~/kaeso/share-button";
 import { toast } from "~/shell/toast";
 
@@ -30,37 +31,43 @@ export function SharedLinksPolicy({ org, policy }: { org: string; policy: Policy
       <SettingsGroup>
         <SettingsRow
           title={t("org.sharedPolicy.allow", "Allow shared links")}
-          description={missing ?? t("org.sharedPolicy.allowHint", "Tightening it applies to links made before, too.")}
+          description={<HintAndReason hint={t("org.sharedPolicy.allowHint", "Tightening it applies to links made before, too.")} reason={missing} />}
           control={
-            <Select
-              aria-label={t("org.sharedPolicy.allow", "Allow shared links")}
-              size="sm"
-              value={policy.allow}
-              disabled={!canManage || save.isPending}
-              onValueChange={(allow) => save.mutate({ ...policy, allow })}
-              options={[
-                { value: "off", label: t("org.sharedPolicy.off", "Off") },
-                { value: "members", label: t("org.sharedPolicy.members", "Members only") },
-                { value: "anyone", label: t("org.sharedPolicy.anyone", "Anyone with the link") },
-              ]}
-            />
+            <div className="sm:w-200">
+              <Select
+                fullWidth
+                aria-label={t("org.sharedPolicy.allow", "Allow shared links")}
+                size="sm"
+                value={policy.allow}
+                disabled={!canManage || save.isPending}
+                onValueChange={(allow) => save.mutate({ ...policy, allow })}
+                options={[
+                  { value: "off", label: t("org.sharedPolicy.off", "Off") },
+                  { value: "members", label: t("org.sharedPolicy.members", "Members only") },
+                  { value: "anyone", label: t("org.sharedPolicy.anyone", "Anyone with the link") },
+                ]}
+              />
+            </div>
           }
         />
         <SettingsRow
           title={t("org.sharedPolicy.maxExpiry", "Longest expiry")}
           description={t("org.sharedPolicy.maxExpiryHint", "Links made before keep their expiry.")}
           control={
-            <Select
-              aria-label={t("org.sharedPolicy.maxExpiry", "Longest expiry")}
-              size="sm"
-              value={policy.max_days == null ? NEVER : String(policy.max_days)}
-              disabled={!canManage || save.isPending}
-              onValueChange={(v) => save.mutate({ ...policy, max_days: v === NEVER ? null : Number(v) })}
-              options={[1, 7, 30, 90, NEVER].map((d) => ({
-                value: String(d),
-                label: d === NEVER ? t("org.sharedPolicy.noLimit", "No limit") : expiryLabel(d as number),
-              }))}
-            />
+            <div className="sm:w-200">
+              <Select
+                fullWidth
+                aria-label={t("org.sharedPolicy.maxExpiry", "Longest expiry")}
+                size="sm"
+                value={policy.max_days == null ? NEVER : String(policy.max_days)}
+                disabled={!canManage || save.isPending}
+                onValueChange={(v) => save.mutate({ ...policy, max_days: v === NEVER ? null : Number(v) })}
+                options={[1, 7, 30, 90, NEVER].map((d) => ({
+                  value: String(d),
+                  label: d === NEVER ? t("org.sharedPolicy.noLimit", "No limit") : expiryLabel(d as number),
+                }))}
+              />
+            </div>
           }
         />
       </SettingsGroup>

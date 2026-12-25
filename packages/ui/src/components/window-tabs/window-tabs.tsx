@@ -71,6 +71,8 @@ function reducedMotion() {
  * Tabs of a window's pages on its title band, every one as wide as the others: the one in front raised like a chosen
  * segment, the others quiet until the pointer is over them. + opens a tab right after the last one, the menu after it
  * lists every tab when they don't all fit, a right-click offers the tab's actions and a drag reorders the row.
+ *
+ * @deprecated Patch releases keep it; the next minor release removes it, with nothing in its place.
  */
 export const WindowTabs = forwardRef<HTMLDivElement, WindowTabsProps>(function WindowTabs(
   {

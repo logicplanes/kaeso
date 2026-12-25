@@ -1,5 +1,6 @@
-//! Settings the gateway starts with although they are likely a mistake: each is a warning in the
-//! log at start and a line on the console's System page.
+//! Settings the gateway starts with although they are likely a mistake, and what it knows to be
+//! wrong with its server and stores: each is a warning in the log and a line on the console's
+//! System page.
 
 use std::net::IpAddr;
 use std::time::Duration;
@@ -10,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use utoipa::ToSchema;
 
 use crate::config::{Config, MailTransport, SmtpTls};
-use crate::health::Readiness;
+use crate::health::{ClickHouseTrouble, Readiness};
 use crate::state::AppState;
 
 const UP: &str = "ok";
@@ -19,12 +20,21 @@ const UP: &str = "ok";
 const EVERY_GATEWAY_COUNTED: Duration =
     crate::services::usage_report::BEAT.saturating_add(Duration::from_secs(60));
 
+// A full disk refuses only what needs more room, and nothing says when it has some again, so what
+// it refused counts for a while.
+const DISK_FULL_COUNTS: Duration = Duration::from_secs(10 * 60);
+
+// The clock has no setting of Kaeso's.
+const CLOCK: &str = "clock";
+
 /// The connections background jobs open outside a gateway's pool, at most.
 const BEYOND_THE_POOL: i64 = 11;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-#[schema(description = "Why a setting is likely a mistake.")]
+#[schema(
+    description = "Why a setting is likely a mistake, or what is wrong with the server or a store."
+)]
 pub enum SettingProblem {
     #[doc = "Requests come from an address on a private network that passes them on for others and isn't a trusted proxy, so every caller behind it has its address."]
     ProxyNotTrusted,
@@ -42,17 +52,27 @@ pub enum SettingProblem {
     SmtpPasswordWithoutTls,
     #[doc = "Passwords are off and sign-in links are only logged, so only single sign-on lets people in."]
     SignInLinksNotSent,
+    #[doc = "The clock of the gateway's server is more than a minute off."]
+    ClockWrong,
+    #[doc = "PostgreSQL's disk was full within the last 10 minutes, so what needs more room can't be saved."]
+    PostgresDiskFull,
+    #[doc = "ClickHouse's disk is full, so request logs wait in the gateway's memory."]
+    ClickhouseDiskFull,
+    #[doc = "ClickHouse refuses the user or the password."]
+    ClickhousePasswordRefused,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
-#[schema(description = "A setting that is likely a mistake.")]
+#[schema(
+    description = "A setting that is likely a mistake, or something wrong with the server or a store."
+)]
 pub struct SettingToCheck {
     #[doc = "What is likely wrong."]
     pub problem: SettingProblem,
-    #[doc = "The environment variable of the setting."]
+    #[doc = "The environment variable of the setting or of the store, or `clock`."]
     #[schema(example = "KAESO_TRUSTED_PROXIES")]
     pub setting: &'static str,
-    #[doc = "What the gateway found: an address, a network, a host, Valkey's eviction policy or a number of connections."]
+    #[doc = "What the gateway found: an address, a network, a host, Valkey's eviction policy, a number of connections, or for `clock_wrong` how many seconds the clock is fast, negative when it is slow."]
     pub found: Option<String>,
     #[doc = "The most PostgreSQL takes, for `too_few_postgres_connections`."]
     pub limit: Option<i64>,
@@ -93,6 +113,18 @@ impl SettingToCheck {
             }
             SettingProblem::SignInLinksNotSent => {
                 "passwords are off and sign-in links only go to the log, so people can sign in only through single sign-on; set up SMTP"
+            }
+            SettingProblem::ClockWrong => {
+                "the clock of this server is wrong by that many seconds, so codes from authenticator apps and single sign-on can fail, and times in logs and usage are wrong; turn on its time synchronization (NTP)"
+            }
+            SettingProblem::PostgresDiskFull => {
+                "PostgreSQL's disk is full, so new entries can't be saved and PostgreSQL may stop; make room or enlarge the disk"
+            }
+            SettingProblem::ClickhouseDiskFull => {
+                "ClickHouse's disk is full, so request logs wait in memory and are lost if the gateway stops; make room or enlarge the disk"
+            }
+            SettingProblem::ClickhousePasswordRefused => {
+                "ClickHouse refuses this user or password, so no request logs are written; set the one ClickHouse has and restart the gateway, or change it in ClickHouse"
             }
         }
     }
@@ -227,6 +259,38 @@ fn proxy(address: IpAddr) -> SettingToCheck {
     )
 }
 
+fn clock(off: time::Duration) -> SettingToCheck {
+    SettingToCheck::new(
+        SettingProblem::ClockWrong,
+        CLOCK,
+        off.whole_seconds().to_string(),
+    )
+}
+
+pub fn warn_about_clock(off: time::Duration) {
+    clock(off).warn();
+}
+
+fn full_or_refused(health: &Readiness) -> impl Iterator<Item = SettingToCheck> {
+    let of = |problem, setting| SettingToCheck {
+        problem,
+        setting,
+        found: None,
+        limit: None,
+    };
+    let postgres = kaeso_store::pg::disk_full_ago()
+        .is_some_and(|ago| ago < DISK_FULL_COUNTS)
+        .then(|| of(SettingProblem::PostgresDiskFull, "KAESO_POSTGRES_URL"));
+    let clickhouse = health.clickhouse_trouble.map(|trouble| {
+        let problem = match trouble {
+            ClickHouseTrouble::DiskFull => SettingProblem::ClickhouseDiskFull,
+            ClickHouseTrouble::PasswordRefused => SettingProblem::ClickhousePasswordRefused,
+        };
+        of(problem, "KAESO_CLICKHOUSE_URL")
+    });
+    postgres.into_iter().chain(clickhouse)
+}
+
 pub fn warn_about_proxy(address: IpAddr) {
     proxy(address).warn();
 }
@@ -277,7 +341,7 @@ async fn valkey(state: &AppState) -> Option<SettingToCheck> {
     in_valkey(&info)
 }
 
-/// Every setting to check, without asking a store that `health` found down. The public demo has
+/// Everything to check, without asking a store that `health` found down. The public demo has
 /// none: each of its visitors may see the System page.
 pub async fn all(state: &AppState, health: &Readiness) -> Vec<SettingToCheck> {
     if state.config.auth.demo_user().is_some() {
@@ -298,8 +362,10 @@ pub async fn all(state: &AppState, health: &Readiness) -> Vec<SettingToCheck> {
         },
     );
     let proxy = state.untrusted_proxy().map(proxy);
-    proxy
-        .into_iter()
+    // What is wrong now comes before what may be a mistake.
+    full_or_refused(health)
+        .chain(state.server_clock.off().map(clock))
+        .chain(proxy)
         .chain(in_config(&state.config))
         .chain(valkey)
         .chain(postgres)
@@ -312,7 +378,11 @@ pub fn spawn_announce(state: AppState, shutdown: CancellationToken) {
     tokio::spawn(async move {
         let health = crate::health::check(&state).await;
         let found = all(&state, &health).await;
-        found.iter().for_each(SettingToCheck::warn);
+        // The clock was named when it was found wrong.
+        found
+            .iter()
+            .filter(|s| s.problem != SettingProblem::ClockWrong)
+            .for_each(SettingToCheck::warn);
         let connections = SettingProblem::TooFewPostgresConnections;
         if state.config.auth.demo_user().is_some() || found.iter().any(|s| s.problem == connections)
         {

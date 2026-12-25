@@ -24,9 +24,8 @@ test("the startup page and the email artwork frame the same letters as the navig
   }
 });
 
-test("the share image and the embedded stats view include every letter of the wordmark", () => {
-  for (const file of ["crates/kaeso-server/src/platform/share/image.rs", "crates/kaeso-server/assets/mcp-stats.html"]) {
-    const source = read(file);
-    for (const d of wordmark.paths) assert.ok(source.includes(d), file);
-  }
+// apps/mcp-views/scripts/view.mjs looks for them in the stats view it builds.
+test("the share image includes every letter of the wordmark", () => {
+  const source = read("crates/kaeso-server/src/platform/share/image.rs");
+  for (const d of wordmark.paths) assert.ok(source.includes(d), d);
 });

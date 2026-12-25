@@ -6,6 +6,7 @@ import type { AuditEventView } from "~/api/generated/types";
 import { auditLogQuery, type AuditScope } from "~/api/queries/audit";
 import { auditActionLabel, snapshotName } from "~/format/audit";
 import { t } from "~/i18n";
+import { CellEmpty } from "./cell-empty";
 
 export function RecentChanges({
   scope,
@@ -35,6 +36,7 @@ export function RecentChanges({
       secondary: formatRelative(e.at),
     };
   });
+  if (log.data && events.length === 0) return <CellEmpty text={t("kaeso.home.noChanges", "No changes yet")} />;
   return (
     <RankList
       aria-label={t("kaeso.home.recentChanges", "Recent changes")}
@@ -43,7 +45,6 @@ export function RecentChanges({
       error={log.isError}
       onRetry={log.refetch}
       rows={rows}
-      empty={t("kaeso.home.noChanges", "No changes yet")}
       onOpen={(id) => void navigate({ href: `${href}?event=${encodeURIComponent(id)}` })}
     />
   );

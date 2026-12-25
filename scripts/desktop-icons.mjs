@@ -14,7 +14,7 @@ const PX = { xs: 14, sm: 16, md: 18, lg: 20, xl: 24 };
 const used = {
   xs: ["externalLink", "search", "close", "security"],
   sm: ["close", "chevronUp", "chevronDown", "warning", "help"],
-  md: ["sidebar", "time", "chevronLeft", "chevronRight", "add"],
+  md: ["sidebar", "chevronLeft", "chevronRight", "add"],
   lg: ["search", "language"],
   xl: ["offline", "help", "unreachable", "instance", "insecure", "blocked", "warning", "error"],
 };

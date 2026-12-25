@@ -534,7 +534,8 @@ describe("KeySheet", () => {
     projectData({ keys: [apiKey()] });
     keyApi(apiKey({ created_by: createdBy as KeyView["created_by"] }));
     await renderApp(projectPath("keys?key=key_web"));
-    expect(await sheet()).toHaveTextContent(text);
+    const dialog = await sheet();
+    await waitFor(() => expect(dialog).toHaveTextContent(text));
   });
 
   it("opens the key's requests and its history, for someone who may read them", async () => {

@@ -310,7 +310,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
           collisionPadding={8}
           className="z-50 outline-none"
         >
-          <BaseCombobox.Popup className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden")} style={anchorWidthStyle(fieldWidth)}>
+          <BaseCombobox.Popup data-phone-layer="" className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden")} style={anchorWidthStyle(fieldWidth)}>
             {loading && (
               <span aria-hidden className="absolute inset-x-16 top-0 h-2 overflow-hidden rounded-pill show-after-delay reduced:hidden">
                 <span className="block h-full w-1/3 animate-indeterminate rounded-pill bg-fg-tertiary" />
@@ -473,7 +473,11 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(func
           collisionPadding={8}
           className="z-50 outline-none"
         >
-          <BaseAutocomplete.Popup className={cn(MENU_POPUP, "min-w-anchor overflow-hidden data-empty:hidden")} style={anchorWidthStyle(fieldWidth)}>
+          <BaseAutocomplete.Popup
+            data-phone-layer=""
+            className={cn(MENU_POPUP, "min-w-anchor overflow-hidden data-empty:hidden")}
+            style={anchorWidthStyle(fieldWidth)}
+          >
             <BaseAutocomplete.List className="-m-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain p-6 outline-none scrollbar-quiet">
               {(s: string) => (
                 <BaseAutocomplete.Item key={s} value={s} className={MENU_ITEM}>

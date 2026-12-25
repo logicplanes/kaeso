@@ -6,6 +6,8 @@ export interface PartyLabel {
   name: string;
   you: boolean;
   avatarUrl?: string | undefined;
+  /** The name is still on its way; until then `name` is the id. */
+  waits?: boolean | undefined;
 }
 
 export const userLabel = ({ name, avatar_url }: { name: string; avatar_url?: string | null | undefined }, you = false): PartyLabel => ({

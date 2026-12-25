@@ -1039,9 +1039,9 @@ BackLink.displayName = "Sidebar.BackLink";
 const Loading = forwardRef<HTMLDivElement, { rows?: number | undefined }>(function SidebarLoading({ rows = 5 }, ref) {
   const t = useUiText();
   return (
-    <div ref={ref} role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy className="flex flex-col gap-2">
+    <div ref={ref} role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy className="flex flex-col gap-1">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-32 items-center gap-10 px-16">
+        <div key={i} className="flex h-32 items-center gap-10 px-16 coarse:h-44">
           <Skeleton className="size-16 rounded-pill" />
           <Skeleton className="h-12 rounded-pill" style={{ width: `${48 + ((i * 37) % 40)}%` }} />
         </div>

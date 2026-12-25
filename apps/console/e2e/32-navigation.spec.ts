@@ -38,28 +38,6 @@ const SEEN = `(() => {
 
 type Seen = { frame: boolean; sidebar: boolean; skeletonFrames: number };
 
-// The app for Mac's shell as far as its tabs need it: a new window whose messages to the app go nowhere. The `tabs` project
-// installs it after signing in, since the app signs in through the browser.
-const WINDOW_TABS = `window.kaesoShell = Object.freeze({ platform: "macos", tabs: { saved: null }, post: () => {} })`;
-const inTabs = () => test.info().project.metadata["tabs"] === true;
-
-async function drawTabs(page: Page): Promise<void> {
-  if (inTabs()) await page.addInitScript({ content: WINDOW_TABS });
-}
-
-async function tabsDrawn(page: Page): Promise<void> {
-  if (inTabs()) await expect(page.getByRole("tablist", { name: "Tabs" })).toBeVisible();
-}
-
-// A tab keeps a history of its own, which the app's back and forward buttons step through.
-async function go(page: Page, action: "back" | "forward"): Promise<void> {
-  if (!inTabs()) {
-    await (action === "back" ? page.goBack() : page.goForward());
-    return;
-  }
-  await page.evaluate(`dispatchEvent(new CustomEvent("kaeso:shell", { detail: { type: "history", action: "${action}" } }))`);
-}
-
 const orgOf = (page: Page) => /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
 const nav = (page: Page) => page.getByRole("navigation", { name: "Console" });
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
@@ -131,10 +109,8 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
   const org = orgOf(page);
   const project = await projectWithRequests(page, org);
   await secondOrg(page);
-  await drawTabs(page);
   await page.goto(`/orgs/${org}`);
   await expect(heading(page, "Overview")).toBeVisible();
-  await tabsDrawn(page);
   await settled(page);
   const link = (href: string) => nav(page).locator(`a[href="${href}"]`);
 
@@ -150,7 +126,7 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
       },
       page.getByRole("dialog"),
     ],
-    ["back from the request", () => go(page, "back"), heading(page, "Overview")],
+    ["back from the request", async () => void (await page.goBack()), heading(page, "Overview")],
     ["all projects", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["providers", () => nav(page).getByRole("link", { name: "Providers", exact: true }).click(), heading(page, "Providers")],
     [
@@ -171,8 +147,8 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
   });
   const returns: [string, () => Promise<void>, Locator][] = [
     ["its request logs again", () => link(`/orgs/${org}/projects/${project}/logs`).click(), rows(page).nth(2)],
-    ["back", () => go(page, "back"), heading(page, "Overview")],
-    ["forward", () => go(page, "forward"), rows(page).nth(2)],
+    ["back", async () => void (await page.goBack()), heading(page, "Overview")],
+    ["forward", async () => void (await page.goForward()), rows(page).nth(2)],
     ["all projects again", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["analytics again", () => nav(page).getByRole("link", { name: "Analytics", exact: true }).click(), heading(page, "Analytics")],
     [
@@ -227,15 +203,13 @@ test("Back and Forward return a page to where it was scrolled, and a new page op
   const org = orgOf(page);
   const project = await projectWithRequests(page, org);
   await page.setViewportSize({ width: 1440, height: 320 });
-  await drawTabs(page);
   await page.goto(`/orgs/${org}/projects/${project}`);
   await expect(heading(page, "Overview")).toBeVisible();
-  await tabsDrawn(page);
   // Before its answers are in, the overview is only as tall as its skeleton, and leaving it cancels them, so Back would
   // draw it loading again and the place scrolled to would be past its end.
-  await expect(page.getByRole("group", { name: "This project at a glance" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Latest requests" }).getByRole("button").first()).toBeVisible();
   await settled(page);
-  const body = page.locator("main [data-frame-body]").filter({ visible: true });
+  const body = page.locator("main [data-frame-body]");
   const top = () => body.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);
   await body.evaluate((el) => {
     const box = el as unknown as { scrollTop: number; scrollHeight: number };
@@ -247,13 +221,13 @@ test("Back and Forward return a page to where it was scrolled, and a new page op
   await nav(page).locator(`a[href="/orgs/${org}/projects/${project}/keys"]`).click();
   await expect(heading(page, "API keys")).toBeVisible();
   expect(await top()).toBe(0);
-  await go(page, "back");
+  await page.goBack();
   await expect(heading(page, "Overview")).toBeVisible();
   await expect.poll(top).toBe(scrolled);
-  await go(page, "forward");
+  await page.goForward();
   await expect(heading(page, "API keys")).toBeVisible();
   expect(await top()).toBe(0);
-  await go(page, "back");
+  await page.goBack();
   await expect(heading(page, "Overview")).toBeVisible();
   await expect.poll(top).toBe(scrolled);
 });
@@ -281,48 +255,63 @@ async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: n
   return box;
 }
 
-test("on a phone, the bar shows the organization at its left and opens the sidebar's menu under it", async ({ page }) => {
+test("on a phone, one bar of 48px holds the menu button, the page's name over where it is, and stays while the tabs scroll away", async ({ page }) => {
   await signInAsOwner(page);
   const org = orgOf(page);
   const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_id: string; org_name: string }[] };
   const name = memberships.data.find((m) => m.org_id === org)?.org_name ?? OWNER.org;
   const phone = await onPhone(page);
   await phone.goto(`/orgs/${org}/projects`);
-  const bar = phone.locator("[data-phone-bar]");
-  const switcher = bar.getByRole("button", { name, exact: true });
+  const bar = phone.locator("[data-page-bar]");
+  await expect(bar.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
+  await expect(bar.getByText(name, { exact: true })).toBeVisible();
+  await expect(phone.locator("[data-phone-bar]"), "the frame's own bar makes room for it").toBeHidden();
   const toggle = bar.getByRole("button", { name: "Open navigation" });
-  await expect(switcher).toHaveAccessibleDescription("Switch or open settings");
-  await expect(bar.getByRole("img")).toHaveCount(0);
-  const [own, end] = [await boxOf(switcher), await boxOf(toggle)];
-  expect(own.x, "the switcher starts on the 16px gutter").toBe(16);
-  expect(Math.round(end.x + end.width), "the navigation button ends on the gutter").toBe(390 - 16);
-  expect(Math.abs(own.y + own.height / 2 - (end.y + end.height / 2)), "both on one line").toBeLessThanOrEqual(1);
-  const avatar = await boxOf(switcher.locator("span").first());
-  expect(avatar.x, "the avatar 12px into the switcher").toBe(28);
+  const [whole, button] = [await boxOf(bar), await boxOf(toggle)];
+  expect([whole.y, whole.height]).toEqual([0, 48]);
+  expect([button.x + button.width / 2, button.y + button.height / 2], "its drawing on the 16px gutter, in the middle of the bar").toEqual([24, 24]);
 
-  await switcher.tap();
-  const menu = phone.getByRole("menu");
-  await expect(menu.getByRole("menuitem", { name: "Organization settings" })).toBeVisible();
-  await expect.poll(async () => (await boxOf(menu)).y, { message: "the menu opens under the switcher" }).toBeGreaterThanOrEqual(own.y + own.height);
-  await expect.poll(async () => Math.round((await boxOf(menu)).x), { message: "the menu starts under the switcher" }).toBe(16);
+  const tabs = phone.locator("main").getByRole("tablist");
+  expect((await boxOf(tabs)).y, "8px under the bar").toBeGreaterThanOrEqual(48);
+  await expect(phone.locator("main [data-frame-body]").getByRole("tablist"), "they scroll away with the page").toBeVisible();
+
+  await toggle.tap();
+  const sheet = phone.getByRole("dialog", { name: "Navigation" });
+  await expect(sheet).toBeVisible();
+  // Behind the open sheet the page is hidden from the accessibility tree, and from a search by role.
+  await expect(bar.locator("[data-sidebar-expand]")).toHaveAttribute("aria-expanded", "true");
   await phone.keyboard.press("Escape");
-  await expect(menu).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
+  await expect(toggle).toBeFocused();
 
-  await switcher.tap();
-  await phone.getByRole("menu").getByRole("menuitem", { name: "Organization settings" }).tap();
-  await expect(phone).toHaveURL(new RegExp(`/settings/orgs/${org}/general$`));
-  await bar.getByRole("link", { name: "Back to app" }).tap();
-  await expect(phone).toHaveURL(new RegExp(`/orgs/${org}$`));
-  await expect(switcher).toBeVisible();
+  await phone.goto("/settings/account/profile");
+  await expect(bar.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
+  await expect(bar.getByText("Account", { exact: true })).toBeVisible();
   await phone.context().close();
 });
 
-for (const [locale, description] of [
-  ["en-US", "Switch or open settings"],
-  ["de-DE", "Wechseln oder Einstellungen öffnen"],
-  ["zh-CN", "切换或打开设置"],
-] as const) {
-  test(`on a phone in ${locale}, a long organization name ends in an ellipsis before the navigation button`, async ({ page }) => {
+test("on a phone, back closes what is open before it leaves, also on the first page of a visit, and returns to a list's place", async ({ page }) => {
+  await signInAsOwner(page);
+  const org = orgOf(page);
+  const phone = await onPhone(page);
+  await phone.goto(`/settings/orgs/${org}/audit-log`);
+  await phone.locator("[data-page-bar]").getByRole("button", { name: "Open navigation" }).waitFor();
+  await phone
+    .locator("main")
+    .getByRole("button", { name: /filter/i })
+    .first()
+    .tap();
+  const layer = phone.locator("[data-phone-layer][data-open]");
+  await expect(layer).toHaveCount(1);
+  await expect.poll(() => phone.evaluate("history.state?.held")).toBe(true);
+  await phone.evaluate("history.back()");
+  await expect(layer).toHaveCount(0);
+  await expect(phone).toHaveURL(new RegExp(`/settings/orgs/${org}/audit-log`));
+  await phone.context().close();
+});
+
+for (const locale of ["en-US", "de-DE", "zh-CN"] as const) {
+  test(`on a phone in ${locale}, a long organization name ends in an ellipsis inside the bar`, async ({ page }) => {
     await signInAsOwner(page);
     const org = orgOf(page);
     const phone = await onPhone(page, locale);
@@ -333,19 +322,17 @@ for (const [locale, description] of [
       await route.fulfill({ response, json: who });
     });
     await phone.goto(`/orgs/${org}/projects`);
-    const bar = phone.locator("[data-phone-bar]");
-    const switcher = bar.getByRole("button", { name: LONG_NAME, exact: true });
-    await expect(switcher).toHaveAccessibleDescription(description);
-    const text = switcher.getByText(LONG_NAME, { exact: true });
+    const bar = phone.locator("[data-page-bar]");
+    const text = bar.getByText(LONG_NAME, { exact: true });
     await expect(text).toHaveCSS("text-overflow", "ellipsis");
-    expect(await text.evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth)).toBe(
-      true,
-    );
-    const [own, end, whole] = [await boxOf(switcher), await boxOf(bar.locator('button[aria-haspopup="dialog"]')), await boxOf(bar)];
-    expect(own.x).toBe(16);
-    expect(own.y + own.height, "one line, inside the bar").toBeLessThanOrEqual(whole.y + whole.height);
-    expect(own.x + own.width, "the name stops 8px before the navigation button").toBeLessThanOrEqual(end.x - 8 + 0.5);
-    expect(Math.round(end.x + end.width)).toBe(390 - 16);
+    // Both in one look, and again until the bar is laid out: WebKit answers for the style before that, with a width of 0.
+    const cut = () =>
+      text.evaluate((el) => {
+        const { clientWidth, scrollWidth } = el as unknown as { clientWidth: number; scrollWidth: number };
+        return clientWidth > 0 && scrollWidth > clientWidth;
+      });
+    await expect.poll(cut, "the name is longer than its place").toBe(true);
+    expect((await boxOf(bar)).height).toBe(48);
     expect(await phone.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
     await phone.context().close();
   });

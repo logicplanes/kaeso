@@ -2,22 +2,16 @@ import AppKit
 import XCTest
 @testable import Kaeso
 
+@MainActor
 final class WindowLayoutTests: XCTestCase {
     // The title bar's height comes from AppKit; any value stands in for it here.
     private let titlebar: CGFloat = 52
 
-    func testAWideWindowSetsTheCardInsideTheWindowBelowTheTitleBar() {
-        let layout = ChromeLayout.make(zoom: 1, width: 1320, showsConsole: true, titlebar: titlebar)
-        XCTAssertEqual(layout.titlebar, 52)
-        XCTAssertEqual(layout.inset, 8)
-        XCTAssertEqual(layout.radius, 14)
-        XCTAssertEqual(layout.contentTop, 52)
-    }
-
-    func testANarrowWindowFollowsThePhoneBarWithoutTheCard() {
-        let layout = ChromeLayout.make(zoom: 1, width: 900, showsConsole: true, titlebar: titlebar)
-        XCTAssertEqual(layout.inset, 0)
-        XCTAssertEqual(layout.titlebar, 52)
+    func testThePageFillsTheWindowBesideTheSidebarUpToItsTopEdge() {
+        let bounds = NSRect(x: 0, y: 0, width: 1320, height: 860)
+        XCTAssertEqual(ChromeLayout.page(in: bounds, sidebar: 248), NSRect(x: 248, y: 0, width: 1072, height: 860))
+        XCTAssertEqual(ChromeLayout.page(in: bounds, sidebar: 0), bounds)
+        XCTAssertEqual(ChromeLayout.page(in: bounds, sidebar: 1400).width, 0)
     }
 
     func testTheBreakpointIsTheConsolesInCSSPixels() {
@@ -28,53 +22,23 @@ final class WindowLayoutTests: XCTestCase {
         XCTAssertTrue(ChromeLayout.isWide(width: 1024, zoom: 0))
     }
 
-    func testPageZoomScalesTheCardButNeverTheTitleBar() {
-        let layout = ChromeLayout.make(zoom: 1.25, width: 1600, showsConsole: true, titlebar: titlebar)
-        XCTAssertEqual(layout.titlebar, 52)
-        XCTAssertEqual(layout.inset, 10)
-        XCTAssertEqual(layout.radius, 17.5)
-        XCTAssertEqual(ChromeLayout.make(zoom: 0, width: 1600, showsConsole: true, titlebar: titlebar).zoom, 1)
-    }
-
-    func testAnotherTitleBarHeightMovesOnlyWhereThePageStarts() {
-        let layout = ChromeLayout.make(zoom: 1, width: 1320, showsConsole: true, titlebar: 38)
-        XCTAssertEqual(layout.contentTop, 38)
-        XCTAssertEqual(layout.inset, 8)
-        XCTAssertEqual(layout.geometry(leading: 160), ShellGeometry(titlebar: 38, leading: 160))
-    }
-
-    func testPagesWithoutTheConsoleGetNoCard() {
-        let layout = ChromeLayout.make(zoom: 1, width: 1320, showsConsole: false, titlebar: titlebar)
-        XCTAssertEqual(layout.inset, 0)
-        XCTAssertEqual(layout.titlebar, 52)
+    func testPageZoomNeverScalesTheTitleBar() {
+        XCTAssertEqual(ChromeLayout.make(zoom: 1.25, titlebar: titlebar).titlebar, 52)
+        XCTAssertEqual(ChromeLayout.make(zoom: 0, titlebar: titlebar).zoom, 1)
     }
 
     func testTheGeometryThePageGetsIsInCSSPixels() {
-        let wide = ChromeLayout.make(zoom: 1.25, width: 1600, showsConsole: true, titlebar: titlebar)
-        XCTAssertEqual(wide.geometry(leading: 200), ShellGeometry(titlebar: 42, leading: 160, control: 22))
-        let narrow = ChromeLayout.make(zoom: 1, width: 900, showsConsole: true, titlebar: titlebar)
-        XCTAssertEqual(narrow.geometry(leading: 198), ShellGeometry(titlebar: 52, leading: 198))
+        let whole = ChromeLayout.make(zoom: 1, titlebar: 38).geometry(leading: 160, rail: 98, card: true)
+        XCTAssertEqual(whole, ShellGeometry(titlebar: 38, leading: 160, rail: 98, inset: 8, corner: Card.radius, history: 78, controls: 114, card: true))
+        let zoomed = ChromeLayout.make(zoom: 1.25, titlebar: titlebar).geometry(leading: 200, rail: 100, card: false)
+        XCTAssertEqual(zoomed, ShellGeometry(titlebar: 42, leading: 160, rail: 80, inset: 6.4, corner: Card.radius / 1.25, history: 62.4, controls: 91.2))
     }
 
-    // The page rounds the title bar to whole CSS pixels; the window's own views start where the page does.
-    func testAZoomedPageStartsWhereItsWholeCSSPixelsEnd() {
-        let layout = ChromeLayout.make(zoom: 1.25, width: 1600, showsConsole: true, titlebar: titlebar)
-        XCTAssertEqual(layout.contentTop, 52.5)
-        XCTAssertEqual(ChromeLayout.make(zoom: 0.75, width: 1600, showsConsole: true, titlebar: titlebar).contentTop, 51.75)
-    }
-
-    func testTheCardSitsBelowTheTitleBarBesideTheSidebar() {
-        let bounds = NSRect(x: 0, y: 0, width: 1320, height: 860)
-        let layout = ChromeLayout.make(zoom: 1, width: 1320, showsConsole: true, titlebar: titlebar)
-        XCTAssertEqual(PageCard.frame(in: bounds, layout: layout, sidebar: 248, wide: true), NSRect(x: 248, y: 8, width: 1064, height: 800))
-        XCTAssertEqual(PageCard.frame(in: bounds, layout: layout, sidebar: 0, wide: true), NSRect(x: 8, y: 8, width: 1304, height: 800))
-        XCTAssertEqual(PageCard.frame(in: bounds, layout: layout, sidebar: 248, wide: false), bounds)
-    }
-
-    func testAZoomedCardKeepsItsInsetInCSSPixels() {
-        let bounds = NSRect(x: 0, y: 0, width: 1600, height: 900)
-        let layout = ChromeLayout.make(zoom: 1.25, width: 1600, showsConsole: true, titlebar: titlebar)
-        XCTAssertEqual(PageCard.frame(in: bounds, layout: layout, sidebar: 310, wide: true), NSRect(x: 310, y: 10, width: 1280, height: 837.5))
+    func testTheCardKeepsTheSameRoomToTheWindowsEdgeOnEverySide() {
+        let window = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        XCTAssertEqual(ChromeLayout.page(in: window, sidebar: 98, inset: 8), NSRect(x: 98, y: 8, width: 1334, height: 884))
+        XCTAssertEqual(ChromeLayout.page(in: window, sidebar: 248), NSRect(x: 248, y: 0, width: 1192, height: 900))
+        XCTAssertEqual(ChromeLayout.page(in: NSRect(x: 0, y: 0, width: 40, height: 10), sidebar: 98, inset: 8).size, .zero)
     }
 }
 

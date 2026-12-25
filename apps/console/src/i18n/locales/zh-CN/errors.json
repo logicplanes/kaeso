@@ -123,6 +123,7 @@
   "errors.fieldGivenTwice": "`{name}` 被重复提供。",
   "errors.fieldIdPrefix": "`{name}` 必须是以 `{prefix}` 开头的 ID。",
   "errors.fieldInvalidId": "`{name}` 不是有效的 ID。",
+  "errors.ids": "`{param}` 必须是 1 到 100 个以 `{prefix}` 开头的 ID，以逗号分隔。",
   "errors.fieldLength100": "`{name}` 必须为 1 到 100 个字符。",
   "errors.fieldOutOfRange": "`{name}` 超出范围。",
   "errors.fieldPositive": "`{name}` 必须为正数。",
@@ -1294,5 +1295,7 @@
   "errors.sessions.notHeld": "此会话未被停止或减速。",
   "errors.groupFilter": "`group` 必须是组 ID。",
   "errors.searchCapArchived": "该项目已归档，其搜索上限无法更改。",
-  "errors.searchCapRange": "`searches` 为 0 到 50。"
+  "errors.searchCapRange": "`searches` 为 0 到 50。",
+  "errors.databaseDiskFull": "Kaeso 数据库的磁盘已满；请联系管理员腾出空间。",
+  "errors.codeServerClock": "验证码无效；此服务器的时钟不准确，请联系管理员校准。"
 }

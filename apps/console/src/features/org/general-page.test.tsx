@@ -28,10 +28,9 @@ describe("organization general settings", () => {
     on("PATCH", "orgs/:org", ({ body }: { body: { name: string } }) => org({ name: body.name }));
     const { user } = await renderApp(PATH);
     const input = await screen.findByRole("textbox", { name: "Organization name" });
-    const save = screen.getByRole("button", { name: "Save" });
-    await hoverReason(user, save, "No change to save");
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await user.clear(input);
-    await hoverReason(user, save, "Enter a name");
+    await hoverReason(user, screen.getByRole("button", { name: "Save" }), "Enter a name");
     await user.type(input, "  Contoso  ");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("Name saved")).toBeInTheDocument();
@@ -179,8 +178,8 @@ describe("organization general settings", () => {
     expect(screen.getByRole("button", { name: "Upload" })).toHaveAttribute("aria-disabled", "true");
     await hoverReason(user, screen.getByRole("button", { name: "Upload" }), "You need Edit organization; ask an owner or admin for it.");
     expect(requests("GET", "orgs/:org/rights/:right/grantors")).toHaveLength(0);
-    expect(screen.queryByRole("heading", { name: "Ownership" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Delete organization" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Transfer ownership" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete organization" })).not.toBeInTheDocument();
   });
 
   it("hides the page from people who can't view the organization", async () => {

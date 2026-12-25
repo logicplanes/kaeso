@@ -70,7 +70,7 @@ The drawings are committed in `apps/docs/diagrams/`, named by a hash of the diag
 
 - Hovering or focusing a link loads the page's chunk (`defaultPreload: "intent"`), so pages open at once.
 - The search's code loads a moment after the first paint. Its index, the opening text of every section, loads when someone points at or focuses the search button, or opens the search. What someone types before it has loaded becomes its query.
-- The search ranks pages whose title holds every word first, then headings, then sections whose text does, and shows a line of that text with the words marked. A plural also finds its singular, and with nothing found it allows one typo in a longer word.
+- The search looks for the words as they were typed first: pages by their title or description, then headings, then sections by their text, and shows a line of that text with the words marked. Pages that call the same thing by another word (`src/shell/search-words.ts`) stand under **Related** after them, or take their place when no page has the typed words. In every group the guides come before the pages under Development. A plural also finds its singular, and with nothing found the search allows one typo in a longer word.
 - Every page's HTML preloads the chunks of its language and of the page itself.
 - `vite.config.ts` rewrites imports from `@logicplanes/kaeso-ui` to the library's per-component entries (`uiEntryImports`), as the console's does.
 - The site fetches nothing but its own chunks, which the router's loaders keep, so it needs no TanStack Query.
@@ -98,11 +98,11 @@ The build ends with two checks. `scripts/budget.ts` checks the frame and every p
 
 ### Dates
 
-`apps/docs/lastmod.json` holds, for every page, a hash of its Markdown, the day that hash last changed and the version current then (`since`). The production build runs from a release tag without history, so it can't ask git.
+`apps/docs/lastmod.json` holds, for every page, a hash of its Markdown and the day of the release that brought this text. The production build runs from a release tag without history, so it can't ask git.
 
-- The site goes live only with a release, so a page's date is that of the first release after `since`, which `CHANGELOG.md` gives. Until that release exists, the page keeps the day it was dated.
-- The sitemap's `<lastmod>` and the `TechArticle`'s `dateModified` are that date.
-- `check:content` and the build fail when a page's Markdown no longer matches its hash, or when the file has a merge conflict.
-- `pnpm --filter kaeso-docs lastmod` dates those pages today and writes the file clean. `--seed` dates every page from the last commit that touched it.
-- A page's Markdown says `\{{version}}`, not the version, so a release changes no hash.
-- The fixture pages keep their own file in `e2e/fixtures/`: `KAESO_DOCS_CONTENT=e2e/fixtures/content pnpm --filter kaeso-docs lastmod` dates them.
+- Only a release writes the file. The site goes live only with a release, so the Release workflow's **Prepare** job gives the release's day to every page whose Markdown changed since the last one, whichever pull requests changed it. A prerelease dates nothing.
+- A pull request never changes the file, so two pull requests that change pages never conflict in it.
+- The sitemap's `<lastmod>` and the `TechArticle`'s `dateModified` are that day. A build between releases gives a page that changed since the last one the day of the build.
+- A page's Markdown says `\{{version}}`, not the version, so a release alone dates no page.
+- The fixture pages have a file of their own in `e2e/fixtures/`, which nothing writes: a fixture page you change gets the day of the build.
+- The showcase's `apps/showcase/lastmod.json` works the same way, with a hash of each built page's text.

@@ -6,6 +6,7 @@ import { hoverReason, notifications } from "~/test/fixtures/org";
 import { PORTAL_GRANTS, PROJECT_SERVERS, PROJECT_TOOLS, SERVERS, mcpServer, obj, portalGrant, projectServer, projectTool } from "~/test/fixtures/mcp";
 import { me, projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, noContent, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const post = projectTool({
@@ -55,13 +56,18 @@ describe("Project › Tools", () => {
     expect(screen.getAllByRole("tab").at(-1)).toHaveTextContent(/1$/);
   });
 
+  it("on a phone, takes a server's filter away with a tap on its chip", async () => {
+    asPhone();
+    signedIn();
+    tools({ list: [post, getMe], servers: [projectServer()] });
+    const { user, router } = await renderApp(projectPath(`tools?server=${projectServer().id}`));
+    await list();
+    await user.click(await screen.findByRole("button", { name: "Remove the Server filter" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("server"));
+  });
+
   it("on a phone, keeps a server's name in its group header, and its state only when it needs a sign-in", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
+    asPhone();
     signedIn();
     const issue = projectTool({
       name: "create_issue",
@@ -277,6 +283,54 @@ describe("Project › Tools", () => {
 });
 
 describe("Project › Tools › Servers", () => {
+  it("on a phone, the button beside the title does what the open tab is for", async () => {
+    asPhone();
+    signedIn();
+    tools();
+    on("GET", SERVERS, page([mcpServer()]));
+    const { user } = await renderApp(projectPath("tools"));
+    await list();
+    expect(screen.getByRole("button", { name: "Connect a client" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /Servers/ }));
+    await user.click(await screen.findByRole("button", { name: "Use a server" }));
+    expect(await screen.findByRole("dialog", { name: "Use a server" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Connect a client" })).toBeNull();
+  });
+
+  it("on a phone, offers no button for a server to who can't choose one", async () => {
+    asPhone();
+    signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "tools.manage") });
+    tools();
+    await renderApp(projectPath("tools?tab=servers"));
+    await screen.findByRole("grid", { name: /Servers/ });
+    expect(screen.queryByRole("button", { name: "Use a server" })).toBeNull();
+  });
+
+  it("on a phone, narrows the tools behind one button and lists what is set under the bar", async () => {
+    asPhone();
+    signedIn();
+    tools({ list: [post, getMe, changed] });
+    const { user, router } = await renderApp(projectPath("tools"));
+    await list();
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filters" });
+    for (const [field, option] of [
+      ["Server", "X"],
+      ["State", "Off"],
+      ["Hint", "Destructive"],
+    ] as const) {
+      await user.click(within(sheet).getByRole("combobox", { name: field }));
+      await user.click(await screen.findByRole("option", { name: option }));
+    }
+    await waitFor(() => expect(router.state.location.search).toEqual({ server: "mcp_x", state: "off", hint: "destructive" }));
+    await user.click(within(sheet).getByRole("combobox", { name: "Server" }));
+    await user.click(await screen.findByRole("option", { name: "Every server" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ state: "off", hint: "destructive" }));
+    await user.keyboard("{Escape}");
+    for (const name of ["State", "Hint"]) await user.click(await screen.findByRole("button", { name: `Remove the ${name} filter` }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+  });
+
   it("lists the servers the project uses and adds one from the organization", async () => {
     signedIn();
     tools({

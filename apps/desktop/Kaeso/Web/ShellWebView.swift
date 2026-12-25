@@ -4,8 +4,6 @@ import WebKit
 final class ShellWebView: WKWebView {
     private var lastMouseDown: NSEvent?
     var opensNextWindowInBrowser = false
-    var opensNextWindowInTab = false
-    var offersTabs = false
 
     override func mouseDown(with event: NSEvent) {
         lastMouseDown = event

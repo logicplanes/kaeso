@@ -958,8 +958,11 @@ impl Decoder {
                     w.output.iter().flatten().copied(),
                     &self.origin,
                 );
-                if let (Some(u), true) = (usage.as_mut(), searches > 0) {
-                    u.web_searches = Some(searches);
+                if let Some(u) = usage.as_mut() {
+                    if searches > 0 {
+                        u.web_searches = Some(searches);
+                    }
+                    crate::cost::note_tier(u, w.service_tier.map(RawValue::get));
                 }
                 let mut d = ResponseDelta::new(Some(stop), usage);
                 d.extras = Extras::new(self.origin.clone());

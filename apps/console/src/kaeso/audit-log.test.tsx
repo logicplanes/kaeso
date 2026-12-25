@@ -6,6 +6,7 @@ import { projectData, projectMember, projectPath } from "~/test/fixtures/project
 import { auditEvent } from "~/test/fixtures/shell";
 import { apiError, on, requests } from "~/test/network";
 import { showExportProgress } from "~/shell/export-job";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const ORG_LOG = "orgs/:org/audit-log";
@@ -361,7 +362,24 @@ describe("AuditLog", () => {
     await waitFor(() => expect(logQuery()).toContainEqual({ from: "2026-10-14T15:00:00.000Z", to: "2026-10-15T15:00:00.000Z", limit: "100" }));
   });
 
-  it("lets the filters share each row on a phone, never narrower than a German placeholder, and keeps them 160px wide beside each other", async () => {
+  it("on a phone, keeps the filters behind one button and names those set under the bar, so a narrowed log doesn't look empty", async () => {
+    asPhone();
+    orgLog([]);
+    const { user, router } = await renderApp(`${PATH}?actor=${OTHER_USER}&action=key.create&by_agents=true&from=2026-10-01&to=2026-10-07`);
+    expect(await screen.findByText("No events match these filters")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters, 4 set" })).toBeInTheDocument();
+    const bar = screen.getByRole("toolbar", { name: "Filter the audit log" });
+    for (const text of ["Grace Hopper", "Key created", "1 Oct – 7 Oct"]) await waitFor(() => expect(bar).toHaveTextContent(text));
+    await user.click(screen.getByRole("button", { name: "Filters, 4 set" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filters" });
+    expect(within(sheet).getByRole("button", { name: "Agents" })).toHaveAttribute("aria-pressed", "true");
+    await user.keyboard("{Escape}");
+    for (const name of ["Actor", "Action", "Agents", "Days"]) await user.click(await screen.findByRole("button", { name: `Remove the ${name} filter` }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+  });
+
+  it("keeps the filters 160px wide beside each other, sharing a row where there is less room", async () => {
     orgLog();
     await renderApp(PATH);
     await table();

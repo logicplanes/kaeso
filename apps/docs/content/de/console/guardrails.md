@@ -23,7 +23,7 @@ Das Menü einer Zeile bietet **Bearbeiten**, **Testen**, **Neues Secret** und **
 
 ## Die Projekte wählen
 
-Eine Guardrail prüft nichts, solange kein Projekt sie nutzt. Öffnen Sie die **Einstellungen** des Projekts und wählen Sie unter **Guardrails** die Option **Guardrails wählen**. Haken Sie die Guardrails an und bringen Sie sie in eine Reihenfolge: Eine Anfrage durchläuft sie von oben nach unten, und jede sieht den Text, den die vorige übrig ließ.
+Eine Guardrail prüft nichts, solange kein Projekt sie nutzt. Öffnen Sie die **Einstellungen** des Projekts und klicken Sie unter **Guardrails** auf **Wählen**, oder auf den Stift, sobald es welche nutzt. Haken Sie die Guardrails an und bringen Sie sie in eine Reihenfolge: Eine Anfrage durchläuft sie von oben nach unten, und jede sieht den Text, den die vorige übrig ließ.
 
 Nur Personen mit `guardrails.manage` in der Organisation wählen sie. Die Admins eines Projekts sehen die Liste, können aber keine Guardrail entfernen: Sie ist die Richtlinie der Organisation.
 
@@ -79,7 +79,7 @@ Die Antwortphase prüft nur Chat-Antworten. Die Antwort auf jede andere Anfrage 
 
 Die Anfragephase läuft einmal pro Anfrage: nachdem Kaeso sie gelesen hat und weiß, dass der Aufrufer das Modell nutzen darf, und vor dem [Antwort-Cache](response-cache.md) und dem ersten Schritt einer [Alias-Route](../concepts/alias-routes.md). Eine blockierte Anfrage wird nie aus dem Cache beantwortet, der Cache bildet seinen Schlüssel aus dem Text, den die Guardrails hinterlassen, und jeder Schritt einer Route erhält den geprüften Text.
 
-Ein Aufrufer über einer seiner Anfrageraten wird abgelehnt, bevor Kaeso die Guardrail fragt. Eine blockierte Anfrage erreicht keinen Anbieter und kostet nichts, zählt aber als Anfrage im Protokoll und für die Anfrageraten.
+Ein Aufrufer über einer seiner Anfrageraten wird abgelehnt, bevor Kaeso die Guardrail fragt. Eine blockierte Anfrage erreicht keinen Anbieter und kostet nichts, zählt aber als Anfrage im Protokoll und für die Anfrageraten. Eine blockierte Antwort kostet, was der Anbieter für sie berechnet hat.
 
 Die Zeilen einer Batch-Datei werden geprüft, wenn Sie die Datei hochladen, bevor sie an den Anbieter geht. Kaeso prüft zuerst, ob jede Zeile wohlgeformt ist, sodass eine fehlerhafte Datei abgelehnt wird, bevor eine Guardrail gefragt wird; dann fragt es die Guardrails nach je 16 Zeilen auf einmal. Eine blockierte Zeile lehnt die ganze Datei ab, nennt die erste solche Zeile und zählt gegen die Anfrageraten. Eine Zeile, die eine Guardrail umschreibt, wird aus der geprüften Anfrage neu geschrieben; die anderen gehen hinaus, wie Sie sie geschrieben haben. Ein Batch nimmt eine Datei nur, wenn jede Anfrage-Guardrail, die das Projekt jetzt nutzt, sie beim Hochladen geprüft hat; laden Sie eine solche Datei nach dem Hinzufügen einer Guardrail erneut hoch.
 

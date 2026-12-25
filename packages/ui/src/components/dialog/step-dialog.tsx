@@ -2,6 +2,7 @@ import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffec
 import { Button } from "../button/button.js";
 import { Dialog, KAESO_DIALOG_VARIANTS, type UnsavedQuestion } from "./dialog.js";
 import { focusDialogSection } from "./focus.js";
+import { usePhone } from "../../hooks/use-phone.js";
 import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_STEP_DIALOG_VARIANTS = {
@@ -25,6 +26,7 @@ export interface DialogStep {
   blockedReason?: string | undefined;
   continueLabel?: string | undefined;
   onContinue?: (() => Promise<boolean> | boolean) | undefined;
+  finishLabel?: string | undefined;
 }
 
 export interface StepDialogResult {
@@ -74,6 +76,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
 ) {
   const [index, setIndex] = useState(defaultStep);
   const uid = useId();
+  const phone = usePhone();
   const t = useUiText();
   const [announced, setAnnounced] = useState(false);
   const [continuing, setContinuing] = useState(false);
@@ -153,6 +156,8 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   }, [refusedAt]);
   const controls = useMemo<StepDialogControls>(() => ({ advance: () => setAdvanced((n) => n + 1) }), []);
   const waiting = !!submitting || continuing;
+  // The head of a phone's sheet closes it, so its foot has room for the way past steps that are fine as they are.
+  const finishes = phone && !last && !blocked && steps.slice(index).every((s) => !s.blockedReason && !s.onContinue) ? step?.finishLabel : undefined;
   const progress = { current: index + 1, total: steps.length };
   const continueLabel = t("stepDialog.continue", "Continue");
   const [heardBefore, heardAfter = ""] = t("stepDialog.stepAnnouncement", "Step {current} of {total}: {title}", progress).split("{title}");
@@ -216,7 +221,11 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
       onSubmit={next}
       footer={
         <>
-          {index > 0 ? (
+          {finishes ? (
+            <Button onClick={onSubmit} loading={submitting} disabled={continuing}>
+              {finishes}
+            </Button>
+          ) : index > 0 ? (
             <Button onClick={() => go(index - 1)} disabled={waiting}>
               {t("stepDialog.back", "Back")}
             </Button>

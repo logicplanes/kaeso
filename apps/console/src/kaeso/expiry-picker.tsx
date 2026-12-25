@@ -6,6 +6,13 @@ import { t } from "~/i18n";
 
 export type Expiry = "1" | "7" | "30" | "90" | "date" | "never";
 
+/** The longest a project's key may live: the shorter of the organization's limit and the project's own; `undefined` until both are known. */
+export function longestLifetime(...of: ({ max_key_lifetime_days?: number | null } | undefined)[]): number | null | undefined {
+  if (of.some((o) => !o)) return undefined;
+  const limits = of.flatMap((o) => o?.max_key_lifetime_days ?? []);
+  return limits.length ? Math.min(...limits) : null;
+}
+
 export function defaultExpiry(maxDays: number | null | undefined): Expiry {
   if (!maxDays || maxDays >= 90) return "90";
   return (["30", "7", "1"] as const).find((d) => Number(d) <= maxDays) ?? "date";

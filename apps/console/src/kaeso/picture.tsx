@@ -48,8 +48,8 @@ export function PictureControl({
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex items-center gap-12">
-      <Avatar name={name} {...(src ? { src } : {})} {...(color ? { color } : {})} kind={kind} size={40} decorative />
+    <div className="flex items-center gap-8">
+      <Avatar name={name} {...(src ? { src } : {})} {...(color ? { color } : {})} kind={kind} size={32} decorative />
       <input
         ref={input}
         type="file"

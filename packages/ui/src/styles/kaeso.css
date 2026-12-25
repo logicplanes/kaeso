@@ -246,6 +246,46 @@
   --k-fill-control-shadow: var(--k-shadow-control-on-fill);
 }
 
+/* What ends a line on a phone ends on the gutter with its words or its drawing, not with the empty box around them. */
+@utility phone-ends-flush {
+  & > .material-ghost:last-child {
+    max-width: none;
+    margin-inline-end: -12px;
+  }
+  & > .material-ghost.p-0:last-child {
+    margin-inline-end: -8px;
+  }
+}
+
+/* The one filled button beside a phone's title shows its icon alone: a long label would push the title aside. The label
+   stays its name. A switch such as Live, filled while it is on, keeps its word: its icon alone wouldn't say what is on. */
+@utility phone-primary-round {
+  & .material-primary:has(> svg:first-child):not([aria-pressed]) {
+    gap: 0;
+    width: 32px;
+    padding-inline: 8px;
+    & > :not(svg:first-child) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+
+/* On a phone the controls of a page's head and its toolbar carry a soft fill in place of a ring: a row of outlines there
+   weighs more than the page under it. Typing and errors still draw theirs. */
+@utility phone-controls-soft {
+  @media (width < 40rem) and (forced-colors: none) {
+    --k-fill-control: var(--k-fill-1);
+    --k-fill-control-hover: var(--k-fill-2);
+    --k-fill-control-shadow: none;
+    --k-shadow-field: none;
+    --k-shadow-selector: none;
+  }
+}
+
 /* A control that floats on a picture: its ring alone vanishes where the picture is as light as the control. */
 @utility controls-on-picture {
   --k-fill-control: var(--k-control-on-fill);
@@ -618,12 +658,132 @@
   forced-color-adjust: none;
 }
 
+/* A page's header: one 52px line. Under 1024px it is the page's one bar, 48px: the title over the place it belongs to. */
+@utility page-head {
+  @apply min-h-48 flex-wrap gap-8 lg:h-52 lg:flex-nowrap lg:gap-12;
+  @media (width < 64rem) {
+    row-gap: 0;
+    /* One line of 48px whatever it holds; only tabs that no body takes in stand in a second. */
+    & > :not(:has(> .phone-tabs), .tabs-room) {
+      min-height: 48px;
+    }
+    & > :has(> h1, > h2) {
+      flex-basis: 0;
+      justify-content: center;
+    }
+    & :is(h1, h2) > * {
+      font-size: 16px;
+      line-height: 20px;
+    }
+  }
+}
+
+/* While the keyboard is open over the frame, the frame stands in what is left of the screen (utils/keyboard.ts). */
+@media (width < 64rem) {
+  :root[data-k-keyboard] [data-app-frame="screen"] {
+    height: var(--k-view-height);
+    translate: 0 var(--k-view-top);
+    & > [data-sidebar-follows] {
+      padding-bottom: 0;
+    }
+  }
+}
+
+/* The bar of a page takes the place of its own frame's, if it leads somewhere: to the navigation, or with `data-leads-back`
+   to where the page came from. Not where the frame's shows more than that button (`data-keeps-bar`, a window's tabs), and
+   not in a window of the app for Mac, whose title bar the frame's is. */
+:root:not([data-shell="macos"]) {
+  & [data-app-frame="parent"]:not([data-keeps-bar]):has([data-page-bar] :is([data-sidebar-expand], [data-leads-back])),
+  & [data-app-frame="screen"]:not([data-keeps-bar]):has([data-page-bar] :is([data-sidebar-expand], [data-leads-back]):not([data-app-frame="parent"] *)) {
+    & > [data-phone-bar]:not(:has([data-frame-band])) {
+      display: none;
+    }
+    @media (width < 64rem) {
+      &:not(:has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] {
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+    }
+  }
+}
+/* A frame's bar that stays has the button that opens the navigation, and so does the one on a page whose header doesn't
+   start with it. */
+@media (width < 64rem) {
+  [data-app-frame]:is([data-keeps-bar], :has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] [data-sidebar-expand],
+  :root[data-shell="macos"] [data-sidebar-expand],
+  [data-sidebar-expand]:not([data-page-bar] *) {
+    display: none;
+  }
+}
+
+/* A page's tabs under its bar: they run out at the screen's edges, not at the gutter, and end 8px over what follows. */
+@utility phone-tabs {
+  padding-bottom: 8px;
+  & > * > * {
+    @apply px-gutter;
+  }
+  .px-gutter > * > &,
+  .px-gutter > * > * > & {
+    @apply -mx-gutter;
+  }
+}
+/* What stands over the content brings its own gutter, also in a body that has one. */
+@utility phone-top-bar {
+  .px-gutter > * > & {
+    @apply -mx-gutter;
+  }
+}
+/* What stands over a page's content and scrolls away with it starts 8px under the bar, whatever room its content keeps. */
+@utility phone-top {
+  &:has(.phone-tabs, [role="toolbar"]) {
+    margin-top: calc(8px - var(--k-body-top, 0px));
+  }
+}
+@utility page-head-actions {
+  @apply max-lg:phone-ends-flush max-sm:phone-primary-round phone-controls-soft;
+}
+
+/* The phone bar's one line: its picture and its button's drawing stand on the gutter, where the page's text starts and
+   ends, not the boxes around them. */
+@utility phone-bar-line {
+  @apply flex h-48 items-center justify-between gap-8 px-gutter;
+  & > span:first-child:not(:last-child) {
+    @apply -ml-12 flex min-w-0 flex-1;
+  }
+  & > :last-child {
+    @apply -mr-8 ml-auto flex shrink-0 items-center;
+  }
+}
+
 /* The least a page header leaves its tabs before the title gives way. A page whose title people choose, of any length, gives
    the header `wide-tabs`, so its tabs stay readable beside it. */
 @utility tabs-room {
   min-width: 160px;
   .wide-tabs > & {
     min-width: 260px;
+  }
+}
+
+/* A ranking row's share: a plate behind the row, on a phone a hairline at its foot. */
+@utility rank-share {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--k-radius-cell-lg);
+  & > * {
+    display: block;
+    height: 100%;
+    border-radius: var(--k-radius-cell);
+    background-color: var(--k-fill-2);
+  }
+  @media (width < 40rem) {
+    top: auto;
+    height: 1px;
+    border-radius: 0;
+    background-color: var(--k-line-subtle);
+    & > * {
+      border-radius: 0;
+      background-color: var(--k-line-strong);
+    }
   }
 }
 
@@ -794,6 +954,15 @@
   animation:
     k-hidden 1ms var(--k-skeleton-delay) backwards,
     k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) var(--k-skeleton-delay) infinite;
+}
+/* The bars of a text that is known already: its attribute gives them its length and its lines. */
+@utility skeleton-text {
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  &::before {
+    content: attr(data-text);
+  }
 }
 @utility animate-caret {
   animation: k-caret 1s steps(1, end) infinite;
@@ -1238,13 +1407,13 @@
 @utility rule-b {
   box-shadow: inset 0 -1px 0 var(--k-line-strong);
   /* A framed group right under a section's heading is its own line; a rule above it would draw the edge twice. */
-  &:has(+ [data-framed], + div > [data-framed]:first-child) {
+  &:has(+ [data-framed]) {
     margin-block-end: var(--spacing-4);
     box-shadow: none;
   }
   @media (forced-colors: active) {
     border-block-end: 1px solid CanvasText;
-    &:has(+ [data-framed], + div > [data-framed]:first-child) {
+    &:has(+ [data-framed]) {
       border-block-end: 0;
     }
   }
@@ -1263,6 +1432,164 @@
   background-repeat: no-repeat;
   background-size: 100% 1px;
   background-position: 0 100%;
+  /* A phone's rows run from edge to edge, so a press fills the screen's width; their rule stays with their text. */
+  @media (width < 40rem) {
+    background-size: calc(100% - 32px) 1px;
+    background-position: 16px 100%;
+  }
+}
+/* The rule of a cell that stays while its row scrolls sideways: whole, so none of the row's shows through beside it. */
+@utility row-rule-pinned {
+  background-image: linear-gradient(var(--k-line-subtle), var(--k-line-subtle));
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  background-position: 0 100%;
+}
+/* A popup on a phone comes from the bottom of the screen, within the thumb's reach, whatever opened it. Base UI places
+   the positioner with inline styles, so these need their !important. */
+@utility phone-sheet {
+  position: fixed !important;
+  inset: auto 0 var(--k-keyboard, 0px) 0 !important;
+  width: auto !important;
+  max-width: none !important;
+  transform: none !important;
+  will-change: auto !important;
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--k-overlay);
+    pointer-events: none;
+    transition: opacity var(--k-duration-dialog) var(--k-ease-standard);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  &[data-closed]::before {
+    opacity: 0;
+  }
+}
+@utility phone-sheet-popup {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  max-height: min(76dvh, calc(100dvh - var(--k-keyboard, 0px) - 64px)) !important;
+  /* The room of the home bar, whatever padding the popup itself has. */
+  border-bottom: env(safe-area-inset-bottom, 0px) solid transparent;
+  border-radius: var(--k-radius-dialog) var(--k-radius-dialog) 0 0;
+  box-shadow: var(--k-shadow-dialog);
+  transition-duration: var(--k-duration-sheet);
+  transition-timing-function: var(--k-ease-drawer);
+  /* A menu closed by a press or a key goes at once beside its button; across a whole screen it would only vanish. */
+  &[data-instant] {
+    transition-duration: var(--k-duration-sheet);
+  }
+  &[data-swiping] {
+    transition-duration: 0ms;
+  }
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}
+/* A searchable picker keeps one height while its rows come and go, and ends on the keyboard. */
+@utility phone-picker {
+  inset: calc(56px + env(safe-area-inset-top, 0px)) 0 var(--k-keyboard, 0px) 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-radius: var(--k-radius-dialog) var(--k-radius-dialog) 0 0;
+}
+/* The grip a layer is dragged away by, at the middle of its head. */
+@utility phone-layer-grip {
+  touch-action: none;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--k-fill-3);
+    transform: translateX(-50%);
+  }
+}
+/* A dialog on a phone, the same way: across the screen's foot, its action at the end nearest the thumb. */
+@utility phone-dialog-room {
+  align-items: flex-end;
+  padding: 24px 0 var(--k-keyboard, 0px);
+}
+@utility phone-dialog {
+  /* One whose pages take each other's place keeps one height, so neither a page nor its rows' arrival moves its head. */
+  &:has([data-dialog-layer]) {
+    height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
+  }
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  transition-duration: var(--k-duration-sheet);
+  transition-timing-function: var(--k-ease-drawer);
+  &[data-swiping] {
+    transition-duration: 0ms;
+  }
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}
+@utility phone-dialog-frame {
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* The button of a chip that can only go covers the whole chip, 44px high for a finger. */
+@utility chip-tap {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+  }
+  @media (pointer: coarse) {
+    &::after {
+      top: calc(50% - 22px);
+      height: 44px;
+    }
+  }
+}
+/* What ends a row on a phone, over its date: in half the row's width at most, so pieces that don't fit go under each other
+   and one too long for that ends in an ellipsis, instead of standing on the row's name. */
+@utility row-end-pieces {
+  & > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  & > :has(> *) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 4px;
+  }
 }
 /* A flat plate that holds a figure, as kaeso.app sets its key figures: no ring, so forced colours draw its edge. */
 @utility figure-plate {
@@ -1402,17 +1729,14 @@
 @utility grid-cols-label {
   grid-template-columns: var(--k-width-field-label) minmax(0, 1fr);
 }
-/* A settings page's column, wider where a section's heading fits beside its rows. */
+/* A settings page's column. The app for Mac finds the page's title by it. */
 @utility settings-column {
-  margin-inline: auto;
   @variant lg {
+    margin-inline: auto;
     max-width: var(--container-settings);
   }
-  @variant @settings-split {
-    max-width: var(--container-settings-wide);
-  }
 }
-/* A settings section's heading beside its rows. Its rule goes: the two columns already part them. */
+/* Deprecated, goes with the next minor release: a settings section's heading beside its rows. The library's headings stand above them. */
 @utility section-beside {
   @variant @settings-split {
     display: grid;
@@ -1440,6 +1764,19 @@
 }
 @utility grid-cols-aside {
   grid-template-columns: minmax(0, 1fr) var(--k-width-aside);
+}
+/* A settings row names its control, so a field or a select in it is ringed as quietly as the buttons beside it until it is
+   pointed at, typed in or the person asks for more contrast. Selects under each other start on one line too. */
+@utility controls-quiet {
+  & > [role="combobox"] {
+    min-width: 120px;
+  }
+  @media not (prefers-contrast: more) {
+    --k-shadow-field: inset 0 0 0 1px var(--k-line-strong);
+    --k-shadow-field-hover: inset 0 0 0 1px var(--k-line-field);
+    --k-shadow-selector: inset 0 0 0 1px var(--k-line-strong);
+    --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
+  }
 }
 /* A settings row's control on a phone: a button or a select stays at the row's end while the text keeps 160px beside it,
    and a field takes a line of its own, edge to edge. */
@@ -2010,6 +2347,12 @@
 [data-resizing]:not(.dialog-limits-top):has(> [data-dialog-frame]) {
   justify-content: center;
 }
+/* On a phone it stands on the screen's foot, so its footer does too while its top edge moves. */
+@media (width < 40rem) {
+  [data-resizing]:is(.dialog-limits, .dialog-limits-top):has(> [data-dialog-frame]) {
+    justify-content: flex-end;
+  }
+}
 @keyframes k-row-fresh {
   from {
     opacity: 1;
@@ -2315,6 +2658,12 @@
   padding-inline: var(--spacing-16);
   @media (width >= 40rem) {
     padding-inline: var(--spacing-24);
+  }
+}
+@utility -mx-gutter {
+  margin-inline: calc(-1 * var(--spacing-16));
+  @media (width >= 40rem) {
+    margin-inline: calc(-1 * var(--spacing-24));
   }
 }
 @utility mx-gutter {

@@ -154,15 +154,10 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}
 flowchart TD
   accTitle: 更新如何结束
   accDescr: 更新器检查签名并下载镜像。这一阶段失败时，结果为未安装，什么都不会改变。随后它切换容器，新网关迁移数据库。恢复在线后，结果为已更新。如果失败，更新器重新启动之前的版本，结果为已回退；之前的版本也无法启动时，结果为回退失败。如果新网关可能已经迁移了数据库，结果改为需要处理。
-  subgraph before [尚未做任何改动]
-    check[检查签名] --> download[下载]
-  end
-  subgraph after [容器已切换]
-    switch[切换] --> migrate[迁移] --> online[恢复在线]
-  end
-  download --> switch
-  online --> updated[已更新]:::accent
-  before -. 失败 .-> notinstalled([未安装])
+  before[检查签名，<br>然后下载]
+  after[切换容器、迁移、<br>恢复在线]
+  before --> after --> updated[已更新]:::accent
+  before -. 失败，未做任何改动 .-> notinstalled([未安装])
   after -. 失败 .-> migrated[新网关是否可能<br>已迁移数据库？]
   migrated -. 是 .-> attention([需要处理])
   migrated -. 否 .-> restore[重新启动<br>之前的版本]
@@ -278,6 +273,8 @@ version={{version}}
 
 如果两个版本之间没有迁移，只需第 3 步和第 4 步。安装脚本和 `kaeso up` 发现较旧的 `compose.yaml` 与较新的网关并存时，会查询数据库：数据仍适用于较旧版本时启动该版本，否则继续使用较新版本。
 
+较旧版本不认识的设置必须先移除，因为[配置文件](configuration.md#网关读取设置的方式)中有未知设置时它不会启动。从 0.11.2 回到 0.11.1 时，请移除其中的 `idle_timeout`，并在控制台中移除项目设置的每个**音频缓存读取价格**：设有该价格时，0.11.1 无法加载该项目的模型。
+
 ## 升级到 0.9.0
 
 启用了更新器时，这个版本需要手动安装一次。它新增了 `docker-filter`，而更新器从不重建这个服务（[更新器的权限](#更新器的权限)），因此更新器会等待，控制台会显示安装器的命令。请在实例文件夹中运行：
@@ -285,6 +282,8 @@ version={{version}}
 ```bash
 curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
 ```
+
+如果要直接升级到更新的版本，请改为填写那个版本号，并在本页和发布说明中查看其间每个版本的变化。
 
 - **变化。** 由 `docker-filter` 代替 `docker-proxy` 挂载 Docker 的套接字，`docker-proxy` 现在只能通过它访问 Docker。它会拒绝任何 Kaeso 服务都不需要的内容：特权容器、超出 Docker 默认集合的 capability、主机的设备和命名空间、除 `compose.yaml` 之外实例文件夹的可写挂载、未按摘要固定的拉取、使用 `EDGE_SUBNET` 以外网段的新网络，以及对其他栈容器的任何调用。
 - **Capability。** `caddy-init`、`updater-init` 和 compose 运行器改用 `DAC_OVERRIDE`，不再使用 `DAC_READ_SEARCH`，后者可以通过句柄打开主机上的文件。

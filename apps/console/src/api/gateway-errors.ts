@@ -102,6 +102,7 @@ const messages = (): Rule[] => [
   rule("errors.orgRequires2fa", () => t("errors.orgRequires2fa", "This organization requires two-factor authentication; set it up, then sign in again.")),
   rule("errors.orgReadOnly", () => t("errors.orgReadOnly", "This organization is scheduled for deletion; nothing in it can be changed.")),
   rule("errors.internal", (v) => t("errors.internal", "Something went wrong in the gateway; report request {request} to your admin.", v)),
+  rule("errors.databaseDiskFull", () => t("errors.databaseDiskFull", "Kaeso's database has no room left on its disk; ask your admin to make room.")),
   rule("errors.databaseUnavailable", () => t("errors.databaseUnavailable", "Kaeso cannot reach its database right now; try again shortly.")),
   rule("errors.somethingWrong", () => t("errors.somethingWrong", "Something went wrong; try again.")),
   rule("errors.noEndpoint", () => t("errors.noEndpoint", "No such endpoint in the Platform API.")),
@@ -247,6 +248,7 @@ const messages = (): Rule[] => [
   rule("errors.currentPasswordWrong", () => t("errors.currentPasswordWrong", "The current password is wrong.")),
   rule("errors.enterCurrentPassword", () => t("errors.enterCurrentPassword", "Enter your current password.")),
   rule("errors.twoFactorAlreadyOn", () => t("errors.twoFactorAlreadyOn", "Two-factor authentication is already on; turn it off to set it up again.")),
+  rule("errors.codeServerClock", () => t("errors.codeServerClock", "That code isn't valid; this server's clock is wrong, so ask your admin to set it.")),
   rule("errors.codeInvalidClock", () => t("errors.codeInvalidClock", "That code isn't valid; check your device's clock and try the next one.")),
   rule("errors.orgRequires2faCannotOff", (v) =>
     t("errors.orgRequires2faCannotOff", "The organization {org} requires two-factor authentication, so it cannot be turned off.", v),
@@ -404,6 +406,7 @@ const messages = (): Rule[] => [
   rule("errors.fieldNoNul", (v) => t("errors.fieldNoNul", "`{name}` must be text without a NUL character.", v)),
   rule("errors.fieldDate", (v) => t("errors.fieldDate", "`{name}` must be a date, YYYY-MM-DD.", v)),
   rule("errors.fieldFormat", (v) => t("errors.fieldFormat", "`{name}` must be a format, such as `openai_responses`.", v)),
+  rule("errors.ids", (v) => t("errors.ids", "`{param}` must be 1 to 100 ids starting with `{prefix}`, separated by commas.", v)),
   rule("errors.fieldLength100", (v) => t("errors.fieldLength100", "`{name}` must be 1 to 100 characters.", v)),
   rule("errors.fieldPositive", (v) => t("errors.fieldPositive", "`{name}` must be positive.", v)),
   rule("errors.limitParamRange", (v) => t("errors.limitParamRange", "`limit` must be between 1 and {max}.", v)),

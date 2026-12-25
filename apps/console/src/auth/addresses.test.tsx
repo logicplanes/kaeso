@@ -30,8 +30,7 @@ describe("the model API's own address", () => {
   it("is chosen in one place, so no page mixes the two up", () => {
     const files = readdirSync(join(root, "src"), { recursive: true })
       .map(String)
-      // A window's tabs compare a link with the page they are on, which is neither.
-      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.startsWith("test/") && !f.startsWith("shell/tabs/"));
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.startsWith("test/"));
     expect(files.length).toBeGreaterThan(200);
     expect(files.filter((f) => readFileSync(join(root, "src", f), "utf8").includes("location.origin"))).toEqual(["auth/addresses.ts"]);
   });

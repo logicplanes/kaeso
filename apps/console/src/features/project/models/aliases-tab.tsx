@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { LoadFailed } from "~/features/org/load-failed";
-import { Badge, Button, Code, DialogScope, Empty, Link, List, Menu, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Button, Code, DialogScope, Empty, Link, List, Menu, Text, Tooltip, VisuallyHidden, icons } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { AliasView } from "~/api/generated/types";
@@ -13,6 +13,7 @@ import { common } from "~/i18n/common";
 import { CodeText } from "~/kaeso/code-text";
 import { DeleteAliasDialog } from "./delete-alias-dialog";
 import { routeSummary } from "./route-summary";
+import { usePhone } from "~/shell/use-phone";
 
 const MODEL_FIELD = "model";
 
@@ -32,6 +33,7 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const open = (alias: string) => void navigate({ to: "/orgs/$org/projects/$project/models/aliases/$alias", params: { org, project, alias } });
   const create = () => void navigate({ to: "/orgs/$org/projects/$project/models/aliases/$alias", params: { org, project, alias: "new" } });
+  const phone = usePhone();
   const list = aliases.data ?? [];
   return (
     <>
@@ -67,6 +69,11 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
           items={list.map((a) => {
             const removed = a.models.some((m) => !m.target);
             const clash = a.spelled_like.length > 0;
+            const wrong = [
+              ...(removed ? [{ label: t("models.alias.modelRemoved", "Model removed"), hint: undefined }] : []),
+              ...(a.shadows_model ? [{ label: t("models.alias.shadowsModel", "Shadows a model"), hint: shadowText(a.name) }] : []),
+              ...(clash ? [{ label: t("models.alias.nameClash", "Name clash"), hint: clashText(a.spelled_like) }] : []),
+            ];
             return {
               id: a.id,
               textValue: a.name,
@@ -76,24 +83,34 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
                   {routeSummary(a.route, models)}
                 </Text>
               ),
-              ...(removed || a.shadows_model || clash
+              ...(wrong.length
                 ? {
                     meta: (
                       <span className="flex items-center gap-6">
-                        {removed && <Badge tone="danger">{t("models.alias.modelRemoved", "Model removed")}</Badge>}
-                        {a.shadows_model && (
-                          <Tooltip content={<CodeText text={shadowText(a.name)} />}>
-                            <Badge tone="warning" tabIndex={0}>
-                              {t("models.alias.shadowsModel", "Shadows a model")}
+                        {(phone ? wrong.slice(0, 1) : wrong).map(({ label, hint }) =>
+                          hint ? (
+                            <Tooltip key={label} content={<CodeText text={hint} />}>
+                              <Badge tone="warning" tabIndex={0}>
+                                {label}
+                              </Badge>
+                            </Tooltip>
+                          ) : (
+                            <Badge key={label} tone="danger">
+                              {label}
                             </Badge>
-                          </Tooltip>
+                          ),
                         )}
-                        {clash && (
-                          <Tooltip content={<CodeText text={clashText(a.spelled_like)} />}>
-                            <Badge tone="warning" tabIndex={0}>
-                              {t("models.alias.nameClash", "Name clash")}
-                            </Badge>
-                          </Tooltip>
+                        {/* The worst leads in a phone's row; how many more there are says to open it. */}
+                        {phone && wrong.length > 1 && (
+                          <>
+                            <Badge aria-hidden>{`+${wrong.length - 1}`}</Badge>
+                            <VisuallyHidden>
+                              {wrong
+                                .slice(1)
+                                .map((w) => w.label)
+                                .join(", ")}
+                            </VisuallyHidden>
+                          </>
                         )}
                       </span>
                     ),

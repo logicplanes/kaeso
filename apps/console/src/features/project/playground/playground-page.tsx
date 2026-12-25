@@ -13,7 +13,6 @@ import { useModelPickerProviders, useProviders } from "~/kaeso/providers";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import { USD } from "~/format/currency";
 import { usePageCreateAction } from "~/shell/create-action";
-import { usePageBusy } from "~/shell/tabs/page-hooks";
 import { ProjectHeader } from "~/shell/project-header";
 import { modelRef } from "./request";
 import { parametersOf, searchOf } from "./search";
@@ -24,6 +23,8 @@ import { columnsOf, conversationJson, conversationMarkdown, exportName, saveText
 import { useThreads, type Thread as ThreadState } from "./use-threads";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+import { PhoneActions } from "~/kaeso/phone-actions";
+import { useBar } from "~/shell/use-phone";
 import { PLAYGROUND_CONVERSATION } from "~/auth/user-data";
 import { readDraft, writeDraft } from "./draft";
 import { forget, recall, remember } from "~/shell/session-memory";
@@ -51,6 +52,7 @@ const EDITED = "playground:edited";
 export function PlaygroundPage({ org, project, search }: { org: string; project: string; search: PlaygroundSearch }) {
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
+  const bar = useBar();
   const requestLogs = useRequestLogs();
   const logHref = useMemo(
     () => (requestLogs && rights.has("logs.metadata.view") ? (id: string) => `/orgs/${org}/projects/${project}/logs?log=${id}` : null),
@@ -128,7 +130,6 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
       else forget(conversationKey(project));
     },
   });
-  usePageBusy(busy);
   const restoring = useRef(!!saved && !search.models);
   useEffect(() => {
     if (!restoring.current || !saved) return;
@@ -347,7 +348,15 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
         page={t("playground.title", "Playground")}
         path="playground"
         actions={
-          !empty ? (
+          empty ? undefined : bar ? (
+            <PhoneActions
+              items={[
+                { label: t("playground.exportMarkdown", "Markdown"), icon: icons.download, onClick: () => exportAs("md") },
+                { label: "JSON", icon: icons.download, onClick: () => exportAs("json") },
+                { label: common.clear(), icon: icons.delete, onClick: clearAll },
+              ]}
+            />
+          ) : (
             <span className="flex items-center gap-8">
               <Menu>
                 <Menu.Trigger>
@@ -364,7 +373,7 @@ export function PlaygroundPage({ org, project, search }: { org: string; project:
                 {common.clear()}
               </Button>
             </span>
-          ) : undefined
+          )
         }
       />
       <AppFrame.Body padding="none">

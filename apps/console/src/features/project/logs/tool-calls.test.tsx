@@ -5,6 +5,7 @@ import { ALL_PROJECT_RIGHTS, USER, signedIn, without } from "~/test/fixtures";
 import { apiKey, externalSource, projectData, projectMember, projectPath } from "~/test/fixtures/project";
 import { listPage, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { notifications } from "~/test/fixtures/org";
 import { startedColumn } from "./columns";
@@ -177,13 +178,8 @@ describe("Tool calls in the request logs", () => {
     await waitFor(() => expect(screen.getByRole("radio", { name: "Models" })).toHaveFocus());
   });
 
-  it("on a phone, stacks the day under the time and lets the tool's name take the room that's left", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 639px)",
-      media: query,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
+  it("on a phone, says a call in two lines: the tool over when and by whom, and at its end how it went over how long it took", async () => {
+    asPhone();
     signedIn();
     projectData({ members: [projectMember()] });
     logsData();
@@ -191,9 +187,26 @@ describe("Tool calls in the request logs", () => {
     await renderApp(projectPath("logs?kind=tools"));
     const table = await screen.findByRole("grid", { name: "Tool calls" });
     const row = await within(table).findByRole("row", { name: /x__create_post/ });
-    expect(row.querySelectorAll("time > *")).toHaveLength(2);
-    expect(row.style.gridTemplateColumns).toMatch(/^88px minmax\(240px, 1fr\) 96px /);
-    expect(within(table).getAllByRole("columnheader")[0]).toHaveTextContent(/^Started$/);
+    const [call, end] = within(row).getAllByRole("gridcell");
+    expect(call).toHaveTextContent(/^x__create_post\d{1,2} \w+,? \d{2}:\d{2}.* · Ada Okafor/);
+    expect(end).toHaveTextContent(/^Called\d+ ms$/);
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(2);
+  });
+
+  it("on a phone, keeps Live and Export in the bar", async () => {
+    asPhone();
+    signedIn();
+    projectData({ members: [projectMember()] });
+    logsData();
+    calls([toolCall()]);
+    const { user, router } = await renderApp(projectPath("logs?kind=tools"));
+    await screen.findByRole("row", { name: /x__create_post/ });
+    await user.click(screen.getByRole("button", { name: "Live" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ live: true }));
+    await user.click(screen.getByRole("button", { name: "Live" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("live"));
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    expect(await screen.findByRole("dialog", { name: "Export tool calls" })).toBeInTheDocument();
   });
 
   it("keeps the range, the filters and live updates when switching between models and tools", async () => {
@@ -267,7 +280,14 @@ describe("Tool calls in the request logs", () => {
     calls([toolCall(), second], [{ ...toolCall(), content: null } as ToolCallEntryView, { ...second, content: null } as ToolCallEntryView]);
     const { user } = await renderApp(projectPath("logs?kind=tools"));
     await screen.findByRole("row", { name: /x__create_post/ });
-    await user.type(screen.getByRole("searchbox", { name: "Open a tool call by id" }), "call_0001{Enter}");
+    const search = screen.getByRole("searchbox", { name: "Open a tool call by id" });
+    await user.click(search);
+    await user.paste(`kso_at_${"x".repeat(32)}`);
+    await user.keyboard("{Enter}");
+    expect(search).toHaveAccessibleDescription("That's a key, not an id");
+    expect(requests().filter((r) => r.url.href.includes("xxxx"))).toEqual([]);
+    await user.clear(search);
+    await user.type(search, "call_0001{Enter}");
     expect(await screen.findByRole("dialog", { name: "x__create_post" })).toBeInTheDocument();
     await user.click(document.body);
     await user.keyboard("j");

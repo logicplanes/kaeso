@@ -71,19 +71,19 @@ Kaeso 还提供图像、视频、语音和转写，管理带版本的提示词�
 flowchart TD
   accTitle: 各部分如何配合
   accDescr: 您的应用通过 /v1 调用网关的模型 API；用户使用控制台，控制台通过 /platform/v1 调用网关的 Platform API。网关把数据保存在您实例中的 PostgreSQL、ClickHouse 和 Valkey 里，并用您的服务商密钥调用模型服务商。
-  apps[您的应用]:::outside
-  people[浏览器中的用户]:::outside
+  people([浏览器中的用户]):::outside
+  apps([您的应用]):::outside
   subgraph install [您的 Kaeso 实例]
     console[控制台]
+    stores[(数据库)]
     gateway[网关]:::accent
-    stores[(PostgreSQL、ClickHouse<br>和 Valkey)]
   end
-  providers[模型服务商]:::outside
+  providers([模型服务商]):::outside
   people --> console
   apps -- 模型 API，/v1 --> gateway
-  console -- Platform API，/platform/v1 --> gateway
-  gateway --> stores
-  gateway -- 您的服务商密钥 --> providers
+  console --> gateway
+  stores <--> gateway
+  gateway --> providers
 ```
 
 - **网关** 是应用调用的服务器。它在 `/v1`、`/v1beta` 和 `/v2` 下提供模型 API，在 `/platform/v1` 下提供 Platform API。

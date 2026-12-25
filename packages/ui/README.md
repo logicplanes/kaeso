@@ -15,7 +15,7 @@ With Tailwind CSS v4:
 @import "@logicplanes/kaeso-ui/tailwind.css";
 ```
 
-Without Tailwind, import the prebuilt stylesheet once: `import "@logicplanes/kaeso-ui/styles.css";`
+Without Tailwind, import the prebuilt stylesheet once: `import "@logicplanes/kaeso-ui/styles.css";` It holds the classes the library itself uses; layout classes of your own need Tailwind or your own styles.
 
 ```tsx
 import { ThemeProvider, TooltipProvider, Toaster, Button } from "@logicplanes/kaeso-ui";
@@ -32,6 +32,8 @@ export function App() {
 }
 ```
 
+On a phone (narrower than 640px) menus, selects and popovers come from the foot of the screen. To keep them beside their button, pass `sheetsOnPhone={false}` to `ThemeProvider`.
+
 Every component is also its own import, such as `@logicplanes/kaeso-ui/button`; the charts are under `@logicplanes/kaeso-ui/charts/*`, the parts Kaeso's own interfaces share, such as the rights matrix and the conversation view, under `@logicplanes/kaeso-ui/kaeso/*`, and the helpers under `/format`, `/theme`, `/i18n` and `/utils`.
 
 Installation, theming and every component: [ui.kaeso.app](https://ui.kaeso.app).
@@ -42,4 +44,4 @@ The package ships its rules in `AGENTS.md`. Load them in your project so every a
 
 ## License
 
-MIT. The license covers neither the Kaeso name and logo nor the other companies' marks, which belong to their owners; provider logos are held back while Kaeso clarifies their use with each provider, and `brand-assets.json` records the rights to each. Inter and Geist Mono are bundled under the SIL Open Font License 1.1; see `NOTICE.md`.
+MIT. The license covers neither the Kaeso name and logo nor the other companies' marks, which belong to their owners; a provider's logo appears only with its owner's permission, the others are held back while Kaeso clarifies their use, and `brand-assets.json` records the rights to each. Inter and Geist Mono are bundled under the SIL Open Font License 1.1; see `NOTICE.md`.

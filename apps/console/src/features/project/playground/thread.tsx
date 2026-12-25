@@ -16,7 +16,7 @@ import {
 import { metricsOf } from "./metrics";
 import { t } from "~/i18n";
 import { shown } from "./attachments";
-import { isLive, replyView, type Mode, type ResponseState, type Turn } from "./responses";
+import { errorOf, isLive, replyView, type Mode, type ResponseState, type Turn } from "./responses";
 
 const KIND: Partial<Record<Mode, MediaKind>> = { image: "image", speech: "audio", sound_effects: "audio", music: "audio", video: "video" };
 
@@ -52,10 +52,6 @@ const imageOf = (turn: Turn): DecisionImage | undefined => {
   const file = turn.files?.find((f) => f.type.startsWith("image/"));
   return file ? { src: file.data, alt: file.name } : undefined;
 };
-
-// Someone who can open the request log gets a link instead of the id in the message.
-const errorOf = (r: ResponseState, linked: boolean) =>
-  r.error ? (r.requestId && !linked ? t("playground.errorWithRequest", "{error} Request {id}", { error: r.error, id: r.requestId }) : r.error) : undefined;
 
 // A turn that finished keeps its object while the newest one streams, so only the newest renders
 // again on each frame of a reply.

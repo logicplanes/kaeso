@@ -209,7 +209,9 @@ describe("WindowTabs", () => {
   });
 
   it("opens a new tab from +, which grows to its share", async () => {
-    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: false, media: query }) as MediaQueryList);
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
+    );
     render(<Row />);
     fireEvent.click(screen.getByRole("button", { name: "New tab" }));
     expect(widths().at(-1)).toBe("0px");

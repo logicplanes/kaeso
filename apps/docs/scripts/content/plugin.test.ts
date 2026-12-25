@@ -279,7 +279,7 @@ describe("addresses and HTML", () => {
     const docs = buildDocs(join(root, "content"), root, "1.4.0");
     writeLastmod(
       join(root, "lastmod.json"),
-      Object.fromEntries([...pageHashes(docs.sites)].map(([path, hash]) => [path, { hash, date: dates[path] ?? "2026-12-01", since: "1.4.0" }])),
+      Object.fromEntries([...pageHashes(docs.sites)].map(([path, hash]) => [path, { hash, date: dates[path] ?? "2026-12-01" }])),
     );
     const dated = buildDocs(join(root, "content"), root, "1.4.0");
     expect(dated.problems).toEqual([]);
@@ -347,7 +347,7 @@ describe("diagrams in the Vite plugin", () => {
     const p = plugin(async (sources) => sources.map(({ key }) => ({ key, ok: false, line: 3, message: "Parse error on line 3" })));
     p.config({}, { command: "build" });
     await expect(p.buildStart.call(ctx)).rejects.toThrow(
-      "diagrams: 3 to fix\n  content/en/index.md:11: the diagram doesn't parse: Parse error on line 3\n  content/de/index.md:11:",
+      "diagrams: 3 to fix\n  content/en/index.md:11: the diagram can't be drawn: Parse error on line 3\n  content/de/index.md:11:",
     );
   });
 
@@ -422,7 +422,7 @@ describe("diagrams in the Vite plugin", () => {
     }) as unknown as { configureServer: (s: unknown) => void };
     p.configureServer(server);
     await done;
-    expect(warned[0]).toBe("content/en/index.md:9: the diagram doesn't parse: No diagram type detected");
+    expect(warned[0]).toBe("content/en/index.md:9: the diagram can't be drawn: No diagram type detected");
   });
 });
 

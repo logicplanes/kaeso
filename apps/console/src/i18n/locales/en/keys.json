@@ -23,6 +23,7 @@
   "keys.enable": "Enable",
   "keys.enabled": "Key enabled",
   "keys.everyones": "Everyone's keys",
+  "keys.expired": "Expired",
   "keys.expiredDetail": "{date} (expired)",
   "keys.expiredOn": "Expired {date}",
   "keys.expiresDetail": "{date} (expires in {days, plural, one {# day} other {# days}})",

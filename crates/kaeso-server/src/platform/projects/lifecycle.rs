@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use axum::Json;
 use axum::extract::State;
 use kaeso_core::id::{
@@ -5,10 +7,10 @@ use kaeso_core::id::{
 };
 use kaeso_core::kpmr::{self, Lifecycle};
 use kaeso_core::rights::{OrgRight, ProjectRight};
-use kaeso_store::clickhouse::logs::{self as ch_logs, Timeline, TimelineGroup};
+use kaeso_store::clickhouse::logs as ch_logs;
 use kaeso_store::pg::model_lifecycle::{self as store, Settings};
 use kaeso_store::pg::projects;
-use kaeso_store::pg::usage::{self, Filter, GroupBy, Model as UsageModel};
+use kaeso_store::pg::usage::{self, Counted};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use time::{Date, Duration};
@@ -25,6 +27,8 @@ use crate::state::AppState;
 
 /// How far back the callers of a retiring model are counted.
 pub const CALLERS_DAYS: i64 = 30;
+/// How many projects' models the organization's summary reads at a time.
+const PROJECTS_AT_ONCE: usize = 100;
 /// The longest daily request chart, in days.
 pub const CHART_DAYS: i64 = 365;
 
@@ -120,7 +124,7 @@ pub struct AliasUseView {
     pub steps: Vec<String>,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "A caller and how many requests it sent.")]
 pub struct CallerCount {
     #[doc = "The key, member or service account id, or the client app's name."]
@@ -130,7 +134,7 @@ pub struct CallerCount {
     pub requests: u64,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "Requests on one day.")]
 pub struct DayCount {
     #[doc = "The day, UTC."]
@@ -140,7 +144,7 @@ pub struct DayCount {
     pub requests: u64,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Clone, Debug, Default, Serialize, ToSchema)]
 #[schema(description = "Who still calls a retiring model, and whether the calls go down.")]
 pub struct RetiringUsage {
     #[doc = "Requests in the last 30 days."]
@@ -229,138 +233,147 @@ fn uses_view(a: &Affected) -> Vec<AliasUseView> {
         .collect()
 }
 
-fn counts(
-    groups: Vec<usage::UsageGroup>,
-    keep: impl Fn(&str) -> Option<String>,
-) -> Vec<CallerCount> {
-    let mut out: Vec<CallerCount> = groups
-        .into_iter()
-        .filter_map(|g| {
-            Some(CallerCount {
-                id: keep(&g.key)?,
-                requests: u64::try_from(g.requests).unwrap_or(0),
-            })
-        })
-        .filter(|c| c.requests > 0)
-        .collect();
-    out.sort_by(|a, b| b.requests.cmp(&a.requests).then_with(|| a.id.cmp(&b.id)));
-    out
+fn most_first(mut callers: Vec<CallerCount>) -> Vec<CallerCount> {
+    callers.sort_by(|a, b| b.requests.cmp(&a.requests).then_with(|| a.id.cmp(&b.id)));
+    callers
 }
 
-async fn usage_of(state: &AppState, org: uuid::Uuid, a: &Affected) -> ApiResult<RetiringUsage> {
+fn requests(n: i64) -> u64 {
+    u64::try_from(n).unwrap_or(0)
+}
+
+// Who calls each of the models, in their order. However many there are, it is one question to
+// PostgreSQL and one to ClickHouse: a project can hold hundreds of retiring models.
+async fn usage_of(
+    state: &AppState,
+    org: uuid::Uuid,
+    project: uuid::Uuid,
+    models: &[Affected],
+) -> ApiResult<Vec<RetiringUsage>> {
+    if models.is_empty() {
+        return Ok(Vec::new());
+    }
     let today = service::today(state);
     let from = today - Duration::days(CALLERS_DAYS - 1);
-    let filter = Filter {
-        model: Some(UsageModel {
-            provider: Some(a.row.provider.clone()),
-            id: a.row.model_id.clone(),
-        }),
-        ..Filter::default()
-    };
-    let project = Some(a.row.project_id);
-    let by = |group| usage::usage(&state.pg, org, project, from, today, group, &filter);
-    let keys = counts(by(GroupBy::Key).await?, |k| {
-        uuid::Uuid::parse_str(k)
-            .ok()
-            .filter(|u| !u.is_nil())
-            .map(|u| ApiKeyId::from_uuid(u).to_string())
-    });
-    let callers = by(GroupBy::Member).await?;
-    let members = counts(callers.clone(), |k| {
-        let id = uuid::Uuid::parse_str(k.strip_prefix("user:")?).ok()?;
-        Some(UserId::from_uuid(id).to_string())
-    });
-    let service_accounts = counts(callers, |k| {
-        let id = uuid::Uuid::parse_str(k.strip_prefix("service_account:")?).ok()?;
-        (!id.is_nil()).then(|| ServiceAccountId::from_uuid(id).to_string())
-    });
-    let requests = service::requests(
-        state,
-        org,
-        a.row.project_id,
-        &a.row.provider,
-        &a.row.model_id,
-        CALLERS_DAYS,
-    )
-    .await?;
-    let start = a
-        .lifecycle
-        .announced()
-        .unwrap_or(from)
-        .clamp(today - Duration::days(CHART_DAYS - 1), from);
-    let days = usage::usage(&state.pg, org, project, start, today, GroupBy::Day, &filter).await?;
-    let daily = days
-        .into_iter()
-        .map(|g| DayCount {
-            day: g.key,
-            requests: u64::try_from(g.requests).unwrap_or(0),
+    let counted: Vec<Counted> = models
+        .iter()
+        .map(|a| Counted {
+            provider: a.row.provider.clone(),
+            model_id: a.row.model_id.clone(),
+            since: a
+                .lifecycle
+                .announced()
+                .unwrap_or(from)
+                .clamp(today - Duration::days(CHART_DAYS - 1), from),
         })
         .collect();
-    let clients = match &state.clickhouse {
-        Some(ch) => {
-            let to = state.clock.now();
-            let t = Timeline {
-                project,
-                filter: filter.clone(),
-                group: Some(TimelineGroup::Client),
-                ..Timeline::default()
-            };
-            let seconds = u32::try_from(CALLERS_DAYS * 86_400).unwrap_or(u32::MAX);
-            let rows = ch_logs::timeline(
-                ch,
-                org,
-                to - Duration::days(CALLERS_DAYS),
-                to,
-                seconds,
-                &t,
-            )
+    let calls = usage::calls_of_models(&state.pg, org, project, &counted, from, today);
+    let clients = async {
+        let Some(ch) = &state.clickhouse else {
+            return Ok(Vec::new());
+        };
+        let to = state.clock.now();
+        let from = to - Duration::days(CALLERS_DAYS);
+        let names: Vec<(&str, &str)> = counted
+            .iter()
+            .map(|m| (m.provider.as_str(), m.model_id.as_str()))
+            .collect();
+        let clients = ch_logs::clients_of_models(ch, org, project, from, to, &names)
             .await
             .inspect_err(
-                |e| tracing::warn!(error = %e, "cannot count the clients of a retiring model"),
+                |e| tracing::warn!(error = %e, "cannot count the clients of the retiring models"),
             )
             .unwrap_or_default();
-            let mut by_client: std::collections::BTreeMap<String, u64> =
-                std::collections::BTreeMap::new();
-            for r in rows.into_iter().filter(|r| !r.key.is_empty()) {
-                *by_client.entry(r.key).or_default() += r.requests;
-            }
-            let mut out: Vec<CallerCount> = by_client
-                .into_iter()
-                .map(|(id, requests)| CallerCount { id, requests })
-                .collect();
-            out.sort_by(|a, b| b.requests.cmp(&a.requests).then_with(|| a.id.cmp(&b.id)));
-            out
-        }
-        None => Vec::new(),
+        Ok(clients)
     };
-    Ok(RetiringUsage {
-        requests,
-        keys,
-        members,
-        service_accounts,
-        clients,
-        daily,
-    })
+    let (calls, clients) = tokio::try_join!(calls, clients)?;
+
+    let mut found: HashMap<(String, String), RetiringUsage> = HashMap::new();
+    for c in calls {
+        let of = found.entry((c.provider, c.model_id)).or_default();
+        if let Some(day) = c.day {
+            of.requests += requests(c.recent);
+            of.daily.push(DayCount {
+                day: kpmr::day::format(day),
+                requests: requests(c.requests),
+            });
+            continue;
+        }
+        let known = |id: Option<uuid::Uuid>| id.filter(|id| !id.is_nil());
+        let (list, id) = if let Some(key) = known(c.key) {
+            (&mut of.keys, ApiKeyId::from_uuid(key).to_string())
+        } else if let Some(user) = c.user {
+            (&mut of.members, UserId::from_uuid(user).to_string())
+        } else if let Some(account) = known(c.service_account) {
+            let id = ServiceAccountId::from_uuid(account).to_string();
+            (&mut of.service_accounts, id)
+        } else {
+            continue;
+        };
+        if c.recent > 0 {
+            list.push(CallerCount {
+                id,
+                requests: requests(c.recent),
+            });
+        }
+    }
+    for c in clients.into_iter().filter(|c| !c.client.is_empty()) {
+        let of = found.entry((c.provider, c.model)).or_default();
+        of.clients.push(CallerCount {
+            id: c.client,
+            requests: c.requests,
+        });
+    }
+    Ok(counted
+        .into_iter()
+        .map(|m| {
+            let of = found.remove(&(m.provider, m.model_id)).unwrap_or_default();
+            RetiringUsage {
+                keys: most_first(of.keys),
+                members: most_first(of.members),
+                service_accounts: most_first(of.service_accounts),
+                clients: most_first(of.clients),
+                ..of
+            }
+        })
+        .collect())
+}
+
+async fn views_of(
+    state: &AppState,
+    ctx: &Ctx,
+    models: &[Affected],
+) -> ApiResult<Vec<RetiringModelView>> {
+    let today = service::today(state);
+    let scope = ctx.project()?;
+    let usage = if scope.rights.contains(ProjectRight::UsageView) {
+        let found = usage_of(state, scope.project.org_id, scope.project.id, models).await?;
+        found.into_iter().map(Some).collect()
+    } else {
+        vec![None; models.len()]
+    };
+    Ok(models
+        .iter()
+        .zip(usage)
+        .map(|(a, usage)| RetiringModelView {
+            id: CatalogueModelId::from_uuid(a.row.id),
+            provider: a.row.provider.clone(),
+            model_id: a.row.model_id.clone(),
+            state: state_of(a, today),
+            days_left: a.lifecycle.days_left(today),
+            lifecycle: LifecycleView::of(&a.lifecycle),
+            replacement: a.replacement.as_ref().map(replacement_view),
+            aliases: uses_view(a),
+            usage,
+        })
+        .collect())
 }
 
 async fn view_of(state: &AppState, ctx: &Ctx, a: &Affected) -> ApiResult<RetiringModelView> {
-    let today = service::today(state);
-    let sees_usage = ctx.project()?.rights.contains(ProjectRight::UsageView);
-    Ok(RetiringModelView {
-        id: CatalogueModelId::from_uuid(a.row.id),
-        provider: a.row.provider.clone(),
-        model_id: a.row.model_id.clone(),
-        state: state_of(a, today),
-        days_left: a.lifecycle.days_left(today),
-        lifecycle: LifecycleView::of(&a.lifecycle),
-        replacement: a.replacement.as_ref().map(replacement_view),
-        aliases: uses_view(a),
-        usage: if sees_usage {
-            Some(usage_of(state, a.row.org_id, a).await?)
-        } else {
-            None
-        },
-    })
+    views_of(state, ctx, std::slice::from_ref(a))
+        .await?
+        .pop()
+        .ok_or_else(|| ApiError::internal("a retiring model without its view"))
 }
 
 fn soon(a: &Affected, today: Date) -> bool {
@@ -388,13 +401,9 @@ pub async fn list(
     let project = ctx.project()?.project.id;
     let found = service::affected(&state, project).await?;
     let today = service::today(&state);
-    let mut data = Vec::with_capacity(found.len());
-    for a in &found {
-        data.push(view_of(&state, &ctx, a).await?);
-    }
     Ok(Json(RetiringModels {
+        data: views_of(&state, &ctx, &found).await?,
         soon: found.iter().filter(|a| soon(a, today)).count(),
-        data,
     }))
 }
 
@@ -623,22 +632,14 @@ pub async fn org_summary(
     .await?;
     let today = service::today(&state);
     let mut data = Vec::new();
-    for p in rows {
-        let found = service::affected(&state, p.id).await?;
-        if found.is_empty() {
-            continue;
-        }
-        data.push(ProjectRetirements {
-            project_id: ProjectId::from_uuid(p.id),
-            name: p.name.clone(),
-            models: found.len(),
-            retired: found.iter().filter(|a| a.retired).count(),
-            next_shutdown_on: found
-                .iter()
-                .filter_map(|a| a.lifecycle.shutdown_on.filter(|d| *d >= today))
-                .min()
-                .map(kpmr::day::format),
-        });
+    // So many at a time that the models of a large organization aren't all held at once.
+    for some in rows.chunks(PROJECTS_AT_ONCE) {
+        let ids: Vec<uuid::Uuid> = some.iter().map(|p| p.id).collect();
+        let affected = service::affected_by_project(&state, scope.org.id, &ids).await?;
+        data.extend(some.iter().filter_map(|p| {
+            let found = affected.get(&p.id)?;
+            Some(retirements_of(p, found, today))
+        }));
     }
     data.sort_by(|a, b| {
         let at =
@@ -646,4 +647,18 @@ pub async fn org_summary(
         at(a).cmp(&at(b)).then_with(|| a.name.cmp(&b.name))
     });
     Ok(Json(OrgRetirements { data }))
+}
+
+fn retirements_of(p: &projects::Project, found: &[Affected], today: Date) -> ProjectRetirements {
+    ProjectRetirements {
+        project_id: ProjectId::from_uuid(p.id),
+        name: p.name.clone(),
+        models: found.len(),
+        retired: found.iter().filter(|a| a.retired).count(),
+        next_shutdown_on: found
+            .iter()
+            .filter_map(|a| a.lifecycle.shutdown_on.filter(|d| *d >= today))
+            .min()
+            .map(kpmr::day::format),
+    }
 }

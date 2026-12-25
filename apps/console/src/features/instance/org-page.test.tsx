@@ -62,11 +62,9 @@ describe("an organization seen from the instance", () => {
     expect(within(members).getByText("Owner")).toHaveClass("bg-fill-2");
     expect(within(members).getAllByText("Member")).toHaveLength(2);
     expect(within(members).getByText("Deactivated")).toBeInTheDocument();
-    expect(screen.getByText("3 members, with their role and the day they joined")).toBeInTheDocument();
     const projects = await screen.findByRole("grid", { name: "Projects" });
     expect(within(projects).getByText("Archived")).toBeInTheDocument();
     expect(within(projects).getByText("Search")).toBeInTheDocument();
-    expect(screen.getByText("3 projects, with the day each was created")).toBeInTheDocument();
   });
 
   it("shows the pictures of members, projects and users", async () => {
@@ -116,8 +114,8 @@ describe("an organization seen from the instance", () => {
     signedIn();
     orgData({ members: [GRACE], projects: [project()], view: instanceOrg({ members: 250, projects: 120 }) });
     await renderApp(path());
-    expect(await screen.findByText("The first 1 of 250 members, with their role and the day they joined")).toBeInTheDocument();
-    expect(await screen.findByText("The first 1 of 120 projects, with the day each was created")).toBeInTheDocument();
+    expect(await screen.findByText("The first 1 of 250 members.")).toBeInTheDocument();
+    expect(await screen.findByText("The first 1 of 120 projects.")).toBeInTheDocument();
   });
 
   it.each([
@@ -393,7 +391,9 @@ describe("an organization scheduled for deletion", () => {
     orgData({ view: scheduled });
     on("POST", "instance/orgs/:org/restore", instanceOrg());
     const { user } = await renderApp(path());
-    expect(await screen.findByText("Deletion on 22 Oct 2026")).toBeInTheDocument();
+    const due = await screen.findByText("Deletion on 22 Oct 2026");
+    const usage = screen.getByRole("heading", { name: "Last 30 days" });
+    expect(due.compareDocumentPosition(usage) & Node.DOCUMENT_POSITION_FOLLOWING, "it stands at the top of the page").toBeTruthy();
     expect(screen.queryByRole("link", { name: "Open organization" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add owner" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Restore organization" }));

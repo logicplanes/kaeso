@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   Empty,
+  PageHeader,
   KeyValue,
   Link,
   Skeleton,
@@ -26,6 +27,7 @@ import { useSession } from "~/auth/session";
 import { browserInfo } from "~/format/browser";
 import { locale, t } from "~/i18n";
 import { usePageTitle } from "~/shell/title";
+import { useBar } from "~/shell/use-phone";
 import { showWhatsNew } from "~/shell/whats-new-request";
 import { installsByItself, manual, updaterInstalls, waitsForAdmin } from "~/features/instance/update-status";
 
@@ -62,6 +64,7 @@ const sourceFile = (file: string) => `${REPOSITORY}/blob/v${consoleVersion}/${fi
 
 export function AboutPage() {
   const title = t("shell.settings.about", "About");
+  const bar = useBar();
   usePageTitle(title);
   const session = useSession();
   // The shell keeps this answer for good; a bug report needs the version running now, after an update without a reload too.
@@ -73,24 +76,27 @@ export function AboutPage() {
   const [answered, setAnswered] = useState(false);
   if (!answered && !news.isPending && (!admin || !updates.isPending)) setAnswered(true);
   return (
-    // AppFrame.Settings' header would stand above the wordmark; the page keeps its h1 for assistive technology only.
-    <AppFrame.Body padding="page" className="relative">
-      <AppFrame.MenuButton className="absolute top-10 left-gutter z-10" />
-      <h1 className="sr-only">{title}</h1>
-      <div className="mx-auto mb-48 flex w-full max-w-560 flex-col">
-        <Identity news={answered ? news.data : undefined} />
-        {!answered ? (
-          <Skeleton shape="line" announce className="mx-auto mt-56 w-120" />
-        ) : (
-          <>
-            {!news.data && <Failed query={news} title={t("account.about.failed", "The running version couldn't load")} />}
-            <Details news={news.data} installedWith={admin ? (updates.data?.installed_with ?? null) : undefined} />
-            {admin && <Updates query={updates} />}
-            <Colophon />
-          </>
-        )}
-      </div>
-    </AppFrame.Body>
+    // AppFrame.Settings' header would stand above the wordmark; beside the sidebar the page keeps its h1 for assistive technology only.
+    <>
+      {bar && <PageHeader start={<AppFrame.MenuButton />} title={title} />}
+      <AppFrame.Body padding="page" className="relative">
+        {!bar && <AppFrame.MenuButton className="absolute top-10 left-gutter z-10" />}
+        {!bar && <h1 className="sr-only">{title}</h1>}
+        <div className="mx-auto mb-48 flex w-full max-w-560 flex-col">
+          <Identity news={answered ? news.data : undefined} />
+          {!answered ? (
+            <Skeleton shape="line" announce className="mx-auto mt-56 w-120" />
+          ) : (
+            <>
+              {!news.data && <Failed query={news} title={t("account.about.failed", "The running version couldn't load")} />}
+              <Details news={news.data} installedWith={admin ? (updates.data?.installed_with ?? null) : undefined} />
+              {admin && <Updates query={updates} />}
+              <Colophon />
+            </>
+          )}
+        </div>
+      </AppFrame.Body>
+    </>
   );
 }
 

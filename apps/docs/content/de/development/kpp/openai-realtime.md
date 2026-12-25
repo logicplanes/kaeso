@@ -23,20 +23,23 @@ Schlagen Sie nach, wie Kaeso die Ereignisse der Realtime-API von OpenAI liest, w
 | Ereignis | Gelesen als | Was Kaeso entnimmt |
 | --- | --- | --- |
 | `session.update` | `ClientEvent::SessionUpdate` | `session.type`, `session.model`, `session.instructions`, `session.audio.input.format`, `session.audio.output.format`; `with_model` schreibt den Namen des Anbieters für ein Modell, das das Ereignis nennt, und `encode` schreibt das Ereignis mit jedem anderen Feld, wie es war |
-| `response.create` | `ClientEvent::ResponseCreate` | `response.instructions`, `response.max_output_tokens`, wenn es eine Zahl ist, `response.output_modalities` |
+| `response.create` | `ClientEvent::ResponseCreate` | `response.instructions`, `response.max_output_tokens`, wenn es eine Zahl ist, `response.output_modalities` und was `response.input` hinzufügt |
 | `input_audio_buffer.append` | `ClientEvent::AudioAppend` | Die Bytes von `audio` nach dem Dekodieren, für die Audiosekunden im Protokoll |
-| `conversation.item.create` | `ClientEvent::ItemCreate` | `text` und `transcript` der Inhaltsteile eines Nachrichten-Items mit ihrer `role`, für ein Protokoll, das Inhalte behält |
+| `conversation.item.create` | `ClientEvent::ItemCreate` | `text` und `transcript` der Inhaltsteile eines Nachrichten-Items mit ihrer `role`, für ein Protokoll, das Inhalte behält; `added` liest seinen Text, sein Audio und seine Bilder, um eine Antwort zu zählen, die OpenAI nicht zählt |
 | jedes andere | `ClientEvent::Other` | Sein `type` |
 
 ## Ereignisse, die OpenAI sendet
 
 | Ereignis | Gelesen als | Was Kaeso entnimmt |
 | --- | --- | --- |
-| `session.created`, `session.updated` | `ServerEvent::Session` | Typ, Modell und Audioformate der Sitzung, mit denen die Audiolängen gemessen werden |
+| `session.created`, `session.updated` | `ServerEvent::Session` | Typ, Modell, Anweisungen, Tools und Transkriptionsmodell der Sitzung und ihre Audioformate, mit denen die Audiolängen gemessen werden |
 | `response.done` | `ServerEvent::ResponseDone` | `response.id`, `response.status`, `response.usage` sowie Text und Transkripte von `response.output` |
 | `error` | `ServerEvent::Error` | `error.type`, `code`, `message`, `param` und `event_id` |
-| `response.output_audio.delta` | `ServerEvent::AudioDelta` | Die Bytes von `delta` nach dem Dekodieren |
-| `conversation.item.input_audio_transcription.completed` | `ServerEvent::InputTranscript` | `transcript`, als das, was der Nutzer gesagt hat |
+| `response.created` | `ServerEvent::ResponseCreated` | `response.id` |
+| `response.output_audio.delta` | `ServerEvent::AudioDelta` | Die Bytes von `delta` nach dem Dekodieren; `response_id` liest seine Antwort |
+| `response.output_text.delta`, `response.output_audio_transcript.delta`, `response.function_call_arguments.delta`, `response.mcp_call_arguments.delta` | `ServerEvent::TextDelta` | `response_id` und `delta` |
+| `input_audio_buffer.speech_started`, `speech_stopped`, `committed` | `ServerEvent::SpeechStarted`, `SpeechStopped`, `InputCommitted` | `audio_start_ms` und `audio_end_ms` |
+| `conversation.item.input_audio_transcription.completed` | `ServerEvent::InputTranscript` | `transcript`, als das, was der Nutzer gesagt hat; `transcribed` liest `usage`: die Tokens des Transkriptionsmodells oder die Sekunden Audio |
 | jedes andere | `ServerEvent::Other` | Sein `type` |
 
 ## Nutzung
@@ -50,10 +53,13 @@ Schlagen Sie nach, wie Kaeso die Ereignisse der Realtime-API von OpenAI liest, w
 | `input_token_details.audio_tokens` abzüglich `cached_tokens_details.audio_tokens` | `input_audio_tokens` |
 | `input_token_details.image_tokens` abzüglich `cached_tokens_details.image_tokens` | `input_image_tokens` |
 | `cached_tokens_details.image_tokens` | `cache_read_image_tokens` |
+| `cached_tokens_details.audio_tokens` | `cache_read_audio_tokens` |
 | `output_tokens` | `output_tokens` |
 | `output_token_details.audio_tokens` | `output_audio_tokens` |
 
-Text-Tokens sind, was von jeder Zahl übrig bleibt. KPMR führt für ein Echtzeit-Modell einen Preis für Cache-Lesen, deshalb werden gecachte Audio-Tokens damit berechnet.
+Text-Tokens sind, was von jeder Zahl übrig bleibt. Gecachte Audio-Tokens kosten den Preis `cache_read_audio` von KPMR oder den Preis für Cache-Lesen, wo ein Modell keinen hat. Kostet Audio in der Eingabe des Modells anders als Text, gelten die Kosten dann als unbekannt.
+
+Eine Antwort ohne `response.done` wird aus ihren Deltas gezählt: 20 Tokens für eine Sekunde Audio des Modells, 10 für eine Sekunde der App, wie es der [Kostenleitfaden](https://developers.openai.com/api/docs/guides/realtime-costs) von OpenAI nennt, und etwa 4 Zeichen pro Text-Token.
 
 ## Audioformate
 
@@ -67,6 +73,7 @@ Text-Tokens sind, was von jeder Zahl übrig bleibt. KPMR führt für ein Echtzei
 | `is_client_secret` | Unterscheidet ein kurzlebiges Client-Secret, `ek_…`, von einem Schlüssel |
 | `Unserved::from_path`, `error` | Benennt den Teil der API, zu dem ein Pfad unter `/v1/realtime/` gehört (WebRTC, Client-Secrets, SIP, Übersetzungen), und gibt den Fehler `Unsupported` dafür, für reine Transkriptionssitzungen und für die Beta-Schnittstelle |
 | `event_id` | Liest die `event_id`, die eine App ihrem Ereignis gab |
+| `cancel_event` | Schreibt das `response.cancel` für eine Antwort |
 | `error_event` | Schreibt ein `error`-Ereignis in der Form von `RealtimeErrorEvent` aus dem SDK, dessen `error.event_id` das Ereignis der App nennt, auf das es antwortet, und den Close-Code für eine Sitzung, die damit endet: 1008 bei dem, was die App beheben kann, sonst 1011 |
 
 ## Azure OpenAI
