@@ -81,7 +81,7 @@ final class WindowTitleLineTests: XCTestCase {
         harness = WindowHarness(style: .translucent)
         let page = harness.show()
         harness.controller.toggleSidebar(nil)
-        harness.settle { page.sidebarCollapsed && page.sidebarWidth == 0 && !harness.controller.placementQueued }
+        harness.settle { page.shellFrame.collapsed && page.sidebarWidth == 0 && !harness.controller.placementQueued }
         harness.window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertEqual(edges(of: "[data-sidebar-follows]"), "0 0 0 0")
         XCTAssertEqual(style("display", of: "[data-sidebar-expand]"), "none")
@@ -100,7 +100,7 @@ final class WindowTitleLineTests: XCTestCase {
             let page = harness.show()
             let command = NSMenuItem(title: "", action: #selector(MainWindowController.toggleSidebar(_:)), keyEquivalent: "")
             for (name, collapsed) in [("Hide Sidebar", false), ("Show Sidebar", true), ("Hide Sidebar", false)] {
-                settle { page.sidebarCollapsed == collapsed }
+                settle { page.shellFrame.collapsed == collapsed }
                 XCTAssertTrue(harness.controller.validateMenuItem(command))
                 XCTAssertEqual(command.title, name, "rail: \(rail)")
                 XCTAssertEqual(harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:))).accessibilityLabel(), name, "rail: \(rail)")
@@ -158,7 +158,7 @@ final class WindowTitleLineTests: XCTestCase {
         let rail = harness.titlebar.axis * 2
         let line = harness.titlebar.center
         for _ in 1...2 {
-            settle { !page.sidebarCollapsed && page.sidebarWidth == rail + 248 }
+            settle { !page.shellFrame.collapsed && page.sidebarWidth == rail + 248 }
             XCTAssertEqual(buttons.map(\.midY), [line, line, line])
             XCTAssertEqual(box(of: "[data-sidebar-head] b").midY, line, accuracy: 0.5)
             XCTAssertEqual(box(of: "h1").midY, line, accuracy: 0.5)
@@ -167,7 +167,7 @@ final class WindowTitleLineTests: XCTestCase {
             XCTAssertEqual(box(of: "h1").minX, buttons[2].maxX + Titlebar.pageGap)
 
             harness.controller.toggleSidebar(nil)
-            settle { page.sidebarCollapsed && page.sidebarWidth == rail }
+            settle { page.shellFrame.collapsed && page.sidebarWidth == rail }
             XCTAssertEqual(edges(of: "[data-sidebar-follows]"), "\(Int(rail)) 8 8 8")
             XCTAssertEqual(style("border-radius", of: "[data-sidebar-follows]"), "\(Int(Card.radius))px")
             XCTAssertEqual(buttons[0].minX, rail + Titlebar.lineEdge)
@@ -199,42 +199,64 @@ final class WindowTitleLineTests: XCTestCase {
     func testTheHiddenPanelComesOverThePageBelowTheLineWithItsOwnFirstLine() {
         let page = showRail()
         harness.controller.toggleSidebar(nil)
-        settle { page.sidebarCollapsed }
+        settle { page.shellFrame.collapsed }
         harness.evaluate("document.querySelector('[data-sidebar-panel]').setAttribute('data-panel-over', '')")
         XCTAssertEqual(box(of: "[data-sidebar-panel] > div").minY, harness.titlebar.height)
         XCTAssertEqual(box(of: "[data-sidebar-head]").height, 52)
         XCTAssertEqual(style("padding-right", of: "[data-sidebar-head]"), "8px")
         XCTAssertEqual(style("margin-bottom", of: "[data-sidebar-head]"), "0px")
+        XCTAssertEqual(style("border-bottom-left-radius", of: "[data-sidebar-panel] > div"), "\(Int(Card.radius))px", "its lower left corner is the card's")
     }
 
-    // The page's one bar takes the place of the empty one the window's buttons would stand in alone.
-    func testInANarrowWindowThePagesBarIsTheTitleBarsRow() {
-        harness = WindowHarness(style: .translucent, size: NSSize(width: 800, height: 600))
-        harness.html = { FakeConsole.html(title: $0.name, rail: true) }
-        let page = harness.show()
-        for level in Zoom.levels where level > 0.75 {
-            while page.webView.pageZoom != level { page.zoom(by: level < page.webView.pageZoom ? -1 : 1) }
-            settle { abs(box(of: "[data-page-bar]").height * level - harness.titlebar.height) < 1 }
-            let bar = box(of: "[data-page-bar]")
-            XCTAssertEqual(style("display", of: "[data-phone-bar]"), "none", "\(level)")
-            XCTAssertEqual(bar.minY, 0, "\(level)")
-            XCTAssertEqual(box(of: "[data-frame-body]").minY, bar.maxY, accuracy: 0.5, "\(level)")
-            let names = box(of: "[data-page-bar] h1").union(box(of: "[data-page-bar] small"))
-            XCTAssertEqual(names.midY * level, harness.titlebar.center, accuracy: 1, "\(level)")
-            XCTAssertEqual(box(of: "[data-share]").midY * level, harness.titlebar.center, accuracy: 1, "\(level)")
-            XCTAssertEqual(names.minX * level, buttons[2].maxX + Titlebar.pageGap, accuracy: 1, "\(level)")
+    // A narrow window is the wide one with its panel hidden, and the panel comes over the page and goes again by the same button.
+    func testBesideARailANarrowWindowLooksAsAWideOneAndItsButtonBringsThePanelOverThePage() {
+        let page = showRail(size: NSSize(width: 1320, height: 700))
+        let rail = harness.titlebar.axis * 2
+        let command = NSMenuItem(title: "", action: #selector(MainWindowController.toggleSidebar(_:)), keyEquivalent: "")
+        for hides in [false, true] {
+            if hides { harness.controller.toggleSidebar(nil) }
+            for width in [900, 700, 600] as [CGFloat] {
+                harness.resize(to: NSSize(width: width, height: 700))
+                for (over, name) in [(false, "Show Sidebar"), (true, "Hide Sidebar")] {
+                    settle { page.shellFrame.over == over && page.sidebarWidth == rail && harness.string("String(innerWidth)") == "\(Int(width))" }
+                    XCTAssertEqual(edges(of: "[data-sidebar-follows]"), "\(Int(rail)) 8 8 8", "\(width)")
+                    XCTAssertEqual(style("border-radius", of: "[data-sidebar-follows]"), "\(Int(Card.radius))px", "\(width)")
+                    XCTAssertEqual(style("display", of: "[data-phone-bar]"), "none", "\(width)")
+                    XCTAssertEqual(buttons[0].minX, rail + Titlebar.lineEdge, "\(width)")
+                    XCTAssertEqual(buttons.map(\.midY), Array(repeating: harness.titlebar.center, count: 3), "\(width)")
+                    XCTAssertEqual(box(of: "h1").midY, harness.titlebar.center, accuracy: 0.5, "\(width)")
+                    XCTAssertEqual(box(of: "h1").minX, buttons[2].maxX + Titlebar.pageGap, "\(width)")
+                    let panel = box(of: "[data-sidebar-panel] > div")
+                    XCTAssertEqual([panel.minX, panel.minY, panel.maxY], [rail, over ? harness.titlebar.height : 8, 692], "\(width)")
+                    XCTAssertEqual(harness.string("String(document.elementFromPoint(200, 300).closest('[data-panel-over]') !== null)"), "\(over)", "\(width)")
+                    XCTAssertTrue(harness.controller.validateMenuItem(command))
+                    XCTAssertEqual(command.title, name, "\(width)")
+                    XCTAssertEqual(harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:))).accessibilityLabel(), name, "\(width)")
+                    harness.controller.toggleSidebar(nil)
+                }
+            }
+            harness.controller.toggleSidebar(nil)
+            settle { page.shellFrame.over }
+            harness.resize(to: NSSize(width: 1320, height: 700))
+            settle { !page.shellFrame.over && page.sidebarWidth == rail + (hides ? 0 : 248) }
+            XCTAssertEqual(page.sidebarWidth, rail + (hides ? 0 : 248), "wide again the panel is as it was left")
+            XCTAssertEqual(page.shellFrame.over, false)
         }
-        page.zoom(by: nil)
-        XCTAssertEqual(style("display", of: "[data-sidebar-expand]"), "none")
-        XCTAssertEqual(style("-webkit-user-select", of: "[data-page-bar]"), "none")
     }
 
-    // Under a dialog the page dims, and what the window puts on its line with it; the open navigation of a narrow window isn't one.
+    // Under a dialog the page dims, and what the window puts on its line with it; the panel over a narrow window's page isn't one.
     func testTheButtonsOnThePagesLineStepBackUnderADialog() {
         let page = showRail()
         let button = harness.titlebarButton(#selector(MainWindowController.goBack(_:)))
         XCTAssertEqual(button.alphaValue, 1)
-        for backdrop in ["data-backdrop", "class=\"fixed bg-overlay\""] {
+        for (width, backdrop) in [(1320, "data-backdrop"), (1320, "class=\"fixed bg-overlay\""), (700, "data-backdrop"), (600, "data-backdrop")] as [(CGFloat, String)] {
+            harness.resize(to: NSSize(width: width, height: 860))
+            settle { page.shellFrame.collapsed == (width < 960) }
+            if width < 960 {
+                harness.controller.toggleSidebar(nil)
+                settle { page.shellFrame.over }
+                XCTAssertFalse(page.shellFrame.covered)
+            }
             harness.evaluate("document.body.insertAdjacentHTML('beforeend', '<div id=\"dimmed\" \(backdrop)></div>')")
             settle { page.shellFrame.covered }
             harness.settle { button.alphaValue < 1 }
@@ -374,16 +396,22 @@ final class WindowTitleLineTests: XCTestCase {
         XCTAssertEqual(page.mode, .console)
     }
 
-    func testBesideARailThePanelsNameDimsWithTheButtonsAndInANarrowWindowThePagesBarDoes() {
-        _ = showRail()
+    // Over the page the panel's name is no part of the line.
+    func testBehindAnotherWindowTheRailAndTheWholeLineBesideItDimAtEveryWidth() {
+        let page = showRail()
         harness.controller.isInFront = { _ in false }
         NotificationCenter.default.post(name: NSWindow.didResignMainNotification, object: harness.window)
         harness.settle { self.style("opacity", of: "[data-sidebar-head]") == "0.5" }
-        for part in ["[data-sidebar-head]", "[data-sidebar-rail]", "[data-page-bar]"] { XCTAssertEqual(style("opacity", of: part), "0.5", part) }
-        XCTAssertEqual(style("opacity", of: "[data-first-row]"), "1")
-        harness.resize(to: NSSize(width: 800, height: 600))
-        settle { box(of: "[data-page-bar]").minX == 0 }
-        XCTAssertEqual(style("opacity", of: "[data-page-bar]"), "0.5")
+        XCTAssertEqual(style("opacity", of: "[data-sidebar-head]"), "0.5")
+        for width in [1320, 700, 600] as [CGFloat] {
+            harness.resize(to: NSSize(width: width, height: 700))
+            settle { page.shellFrame.collapsed == (width < 960) }
+            for part in ["[data-sidebar-rail]", "[data-sidebar-follows] > header"] { XCTAssertEqual(style("opacity", of: part), "0.5", "\(width), \(part)") }
+            for part in ["[data-first-row]", "[data-frame-body]"] { XCTAssertEqual(style("opacity", of: part), "1", "\(width), \(part)") }
+        }
+        harness.controller.toggleSidebar(nil)
+        settle { page.shellFrame.over }
+        XCTAssertEqual(style("opacity", of: "[data-sidebar-head]"), "1")
     }
 
     // The window zooms from the page's header as from any title bar, and not from a control in it.
@@ -433,8 +461,11 @@ final class WindowTitleLineTests: XCTestCase {
         XCTAssertEqual(style("background-color", of: "html"), "rgba(0, 0, 0, 0)")
 
         let size = harness.window.frame.size
-        page.webView.loadHTMLString("<p>Sign in with the identity provider</p>", baseURL: URL(string: "https://idp.example.org/authorize"))
-        settle { page.mode == .foreign && !page.webView.isLoading }
+        let load = { (html: String, url: URL, done: () -> Bool) in
+            page.webView.loadHTMLString(html, baseURL: url)
+            self.settle { done() && page.problem == nil && !page.webView.isLoading }
+        }
+        load("<p>Sign in with the identity provider</p>", URL(string: "https://idp.example.org/authorize")!) { page.mode == .foreign }
         assertPlaces("another site")
         XCTAssertEqual(harness.fromTop(page), NSRect(x: rail, y: 8, width: size.width - rail - 8, height: size.height - 16))
         XCTAssertEqual(style("position", of: "body"), "static", "another site's page is left as it is")
@@ -445,10 +476,18 @@ final class WindowTitleLineTests: XCTestCase {
         XCTAssertEqual(harness.fromTop(page).minX, rail)
         XCTAssertEqual(page.superview?.layer?.cornerRadius, Card.radius)
 
-        harness.resize(to: NSSize(width: 800, height: 600))
-        settle { true }
-        XCTAssertTrue(material.isHidden, "a narrow window is its page alone")
-        XCTAssertEqual(harness.fromTop(page).minX, 0)
-        XCTAssertEqual(page.superview?.layer?.cornerRadius, 0)
+        // Once the console has shown its rail, the smallest window looks so too.
+        load(FakeConsole.html(title: "Northwind", rail: true), page.instance.url) { page.shellFrame.rail }
+        harness.resize(to: NSSize(width: 600, height: 460))
+        page.recordFailure(URLError(.cannotFindHost), provisional: true)
+        settle { page.problem != nil }
+        assertPlaces("a problem in the smallest window")
+        XCTAssertEqual(harness.fromTop(page).minX, rail)
+        load("<p>Sign in with the identity provider</p>", URL(string: "https://idp.example.org/authorize")!) { page.mode == .foreign }
+        assertPlaces("another site in the smallest window")
+        XCTAssertEqual(harness.fromTop(page), NSRect(x: rail, y: 8, width: 600 - rail - 8, height: 444))
+        load(FakeConsole.html(title: "Sign in", console: false), page.instance.url) { page.mode == .publicPage }
+        assertPlaces("signed out in the smallest window")
+        XCTAssertEqual(edges(of: "body"), "\(Int(rail)) 8 8 8")
     }
 }

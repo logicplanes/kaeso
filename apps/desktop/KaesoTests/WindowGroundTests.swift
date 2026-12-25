@@ -7,11 +7,14 @@ import XCTest
 @MainActor
 final class WindowGroundTests: XCTestCase {
     private var harness: WindowHarness!
+    private var others: [WindowHarness] = []
 
     override func tearDown() async throws {
         UserDefaults.standard.removeObject(forKey: Self.doubleClick)
         await harness?.tearDown()
         harness = nil
+        for other in others { await other.tearDown() }
+        others = []
     }
 
     private static let doubleClick = "AppleActionOnDoubleClick"
@@ -84,25 +87,35 @@ final class WindowGroundTests: XCTestCase {
         XCTAssertTrue(moves(part.minX + 6, part.midY), "the rail beside it")
     }
 
-    // Where a narrow window shows the page alone, no ground is left to press.
-    func testANarrowWindowMovesByItsLineAlone() {
+    // Where a narrow window shows the page alone, as an earlier console's does, no ground is left to press.
+    func testANarrowWindowOfAnEarlierConsoleMovesByItsLineAlone() {
         UserDefaults.standard.set("Maximize", forKey: Self.doubleClick)
-        show(css: "[data-sidebar-follows] { max-height: 300px; }", size: NSSize(width: 800, height: 600))
+        show(rail: false, css: "[data-sidebar-follows] { max-height: 300px; }", size: NSSize(width: 800, height: 600))
         XCTAssertEqual(harness.string("document.elementFromPoint(400, 500).getAttribute('data-app-frame')"), "screen")
         XCTAssertFalse(moves(400, 500))
     }
 
-    // Its menu lies over the title bar's row, and a window that couldn't be moved while it is open would feel stuck.
-    func testANarrowWindowStillMovesByItsLineWhileItsMenuIsOpen() {
+    // The panel over the page is no ground, and a window that couldn't be moved while it is open would feel stuck.
+    func testBesideARailANarrowWindowMovesAsAWideOneAlsoWhileThePanelLiesOverThePage() {
         UserDefaults.standard.set("Maximize", forKey: Self.doubleClick)
-        show(css: "[data-nav-sheet] { position: fixed; inset: 0; background: white; } [data-phone-nav] > header { display: flex; }", size: NSSize(width: 800, height: 600))
-        harness.evaluate("""
-        document.body.insertAdjacentHTML('beforeend', '<div data-nav-sheet role="dialog"><nav data-phone-nav data-sidebar-root><header><button id="place">Northwind</button></header><p>Overview</p></nav></div>')
-        """)
-        let place = box(of: "#place")
-        XCTAssertTrue(moves(700, harness.titlebar.center), "the rest of its first line")
-        XCTAssertFalse(moves(place.midX, place.midY), "the place is a button")
-        XCTAssertFalse(moves(700, 300), "the menu below it")
+        for width in [600, 700] as [CGFloat] {
+            let page = show(size: NSSize(width: width, height: 600))
+            others.append(harness)
+            let project = box(of: "[data-area=project]")
+            for over in [false, true] {
+                if over { harness.controller.toggleSidebar(nil) }
+                settle { page.shellFrame.over == over }
+                XCTAssertTrue(moves(20, 400), "\(width), \(over): the rail below its pictures")
+                XCTAssertTrue(moves(450, harness.titlebar.center), "\(width), \(over): the title line")
+                XCTAssertTrue(moves(450, 596), "\(width), \(over): under the card")
+                XCTAssertFalse(moves(project.midX, project.midY), "\(width), \(over): a picture in the rail is a button")
+                XCTAssertFalse(moves(200, 400), "\(width), \(over): the page, or the panel over it")
+            }
+            harness.evaluate("document.body.insertAdjacentHTML('beforeend', '<div role=\"dialog\" aria-modal=\"true\">Create key</div>')")
+            XCTAssertFalse(moves(450, harness.titlebar.center), "\(width): behind a dialog nothing moves the window")
+            harness.window.orderOut(nil)
+        }
+        harness = nil
     }
 
     // Its own band moves the window there; the page below it, at whatever height, doesn't.
@@ -140,8 +153,9 @@ final class WindowGroundTests: XCTestCase {
             XCTAssertEqual(try XCTUnwrap(glass.tintColor).alphaComponent, rail ? 0.3 : 0, accuracy: 0.001, "rail: \(rail)")
 
             harness.resize(to: NSSize(width: 800, height: 600))
-            settle { glass.isHidden }
-            XCTAssertEqual(veil.amount, 1, "a narrow window is the page's own ground")
+            settle { rail ? page.shellFrame.collapsed : glass.isHidden }
+            XCTAssertEqual(glass.isHidden, !rail, "a narrow window without a rail is the page's own ground")
+            XCTAssertEqual(veil.isHidden, rail, "rail: \(rail)")
             harness.window.orderOut(nil)
         }
     }
@@ -211,6 +225,10 @@ final class WindowGroundTests: XCTestCase {
         XCTAssertEqual(read("String(!!window.kaesoShell)"), "true", "the script runs in it")
         harness.settle { read("String(document.documentElement.hasAttribute('data-shell-inactive'))") == "false" }
         XCTAssertEqual(read("String(document.documentElement.hasAttribute('data-shell-inactive'))"), "false")
+
+        let body = "(() => { const r = document.body.getBoundingClientRect(); return [r.left, r.top].join(' '); })()"
+        harness.settle { read(body) == "0 0" }
+        XCTAssertEqual(read(body), "0 0", "it has a title bar of its own and leaves no room for this window's buttons")
 
         _ = read("kaesoShell.post({ type: 'frame', present: false, collapsed: false, rail: false, covered: false, width: 0, panel: '' }), ''")
         harness.settle(seconds: 0.5) { page.shellFrame != frame || page.theme == "dark" }

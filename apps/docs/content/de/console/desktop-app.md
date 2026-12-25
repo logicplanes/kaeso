@@ -113,7 +113,7 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 
 Oben im Fenster steht alles auf einer Linie: die Fensterknöpfe über der schmalen Leiste, der Name der Organisation oder des Projekts, in dem Sie sind, der Knopf für die Seitenleiste, Zurück und Vor und der Titel der Seite mit ihren Knöpfen. Ziehen Sie an einer leeren Stelle der Linie oder der schmalen Leiste, um das Fenster zu bewegen, oder doppelklicken Sie darauf, um es zu zoomen. Eine Einstellungsseite zeigt ihren Namen auf der Linie, sobald Sie an ihrem Titel vorbeigescrollt haben.
 
-Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die schmale Leiste stehen; der Knopf, Zurück und Vor und der Titel rücken dann an sie heran. In einem Fenster unter 1.024 Pixeln folgen sie auf die Fensterknöpfe, und der Knopf für die Seitenleiste öffnet die Seiten als Menü ([In der Konsole zurechtfinden](index.md#in-der-konsole-zurechtfinden)). Im Vollbild behält alles außer den Fensterknöpfen seinen Platz.
+Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die schmale Leiste stehen; der Knopf, Zurück und Vor und der Titel rücken dann an sie heran. In einem Fenster unter 960 Pixeln ist neben dem Inhalt kein Platz für die Seiten: Der Knopf blendet sie über dem Inhalt ein, und ein zweiter Klick auf ihn oder auf eine der Seiten blendet sie wieder aus. Ist das Fenster wieder breiter, sind sie so, wie Sie sie gelassen haben. Im Vollbild behält alles außer den Fensterknöpfen seinen Platz.
 
 Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
 

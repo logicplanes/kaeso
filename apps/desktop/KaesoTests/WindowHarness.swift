@@ -283,11 +283,9 @@ final class AppCommands: NSObject {
 // The parts of the console's markup the app relies on, as @logicplanes/kaeso-ui renders them.
 enum FakeConsole {
     static let header = "<header><button data-sidebar-expand>Expand</button><h1>Overview</h1></header>"
-    // Since the rail the header names the project too and is the one bar of a narrow window, which older consoles show above it.
-    static let pageBar = "<header data-page-bar><button data-sidebar-expand>Menu</button><div><h1><span>Overview</span></h1><small>Northwind</small></div><span data-actions><button data-share>Share</button></span></header>"
     static let text = "<p>Requests, tokens and cost. Find me in the console, and find me here.</p>"
 
-    static func html(title: String, theme: String = "light", console: Bool = true, rail: Bool = false, header: String? = nil, content: String = text) -> String {
+    static func html(title: String, theme: String = "light", console: Bool = true, rail: Bool = false, header: String = header, content: String = text) -> String {
         """
         <!doctype html>
         <html data-theme="\(theme)"><head><title>\(title)</title><style>
@@ -306,6 +304,7 @@ enum FakeConsole {
         [data-sidebar-panel][data-panel-over] { overflow: visible; }
         [data-sidebar-panel] > div { width: 100%; }
         [data-panel-over] > div { width: 248px; flex: none; }
+        .sidebar-motion:has([data-panel-over]) { position: relative; z-index: 30; }
         [data-sidebar-head] { display: flex; align-items: center; height: var(--k-panel-head-height); padding: 0 var(--k-panel-head-end) 0 8px; box-sizing: border-box; }
         [data-sidebar-head] b { flex: 1; min-width: 0; }
         [data-sidebar-follows] { flex: 1; background: rgb(255, 255, 255); }
@@ -314,37 +313,41 @@ enum FakeConsole {
         [data-row-end] { width: 14px; height: 14px; margin-right: 8px; }
         [data-sidebar-follows] { position: relative; display: flex; flex-direction: column; margin: 8px 8px 8px 0; border-radius: 14px; }
         [data-sidebar-follows] > header { display: flex; flex: none; align-items: center; height: 52px; padding: 0 24px; }
-        [data-page-bar] small, [data-page-bar] h1 > span { display: block; line-height: 20px; }
-        [data-page-bar] small { display: none; font-size: 12px; line-height: 16px; }
-        [data-actions] { display: flex; align-items: center; margin-left: auto; }
         h1 { margin: 0; font-size: 17px; line-height: 24px; }
         [data-frame-body] { flex: 1; min-height: 0; overflow-y: auto; }
         [data-phone-bar] { display: none; }
         @media (max-width: 1023px) {
-          .sidebar-motion { display: none; }
-          [data-app-frame="screen"] { flex-direction: column; }
-          [data-sidebar-follows] { margin: 0; border-radius: 0; }
-          [data-phone-bar] { display: block; }
+          [data-app-frame]:not([data-frame-nav]) { flex-direction: column; }
+          [data-app-frame]:not([data-frame-nav]) > .sidebar-motion { display: none; }
+          [data-app-frame]:not([data-frame-nav]) > [data-sidebar-follows] { margin: 0; border-radius: 0; }
+          [data-app-frame]:not([data-frame-nav]) > [data-phone-bar] { display: block; }
           [data-phone-bar] > div { margin-top: 8px; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
-          [data-page-bar] { height: auto !important; min-height: 48px; }
-          [data-page-bar] > * { display: flex; flex-direction: column; justify-content: center; min-height: 48px; }
-          [data-page-bar] small { display: block; }
         }
         </style></head><body>
-        \(console ? frame(rail ? railed : sidebar, header ?? (rail ? pageBar : Self.header), content) : "<main><h1>Sign in</h1><p>Find me on the sign-in page</p></main>")
+        \(console ? frame(rail, header, content) : "<main><h1>Sign in</h1><p>Find me on the sign-in page</p></main>")
         <script>
         window.seen = [];
         for (const type of ["mousemove", "mousedown", "mouseup"]) {
           document.addEventListener(type, (e) => seen.push(type + " " + e.clientX + " " + e.clientY), true);
         }
+        // Under 960px the panel beside a rail is hidden and only comes over the page; docked again, it is as it was left.
+        const column = document.querySelector(".sidebar-motion"), panel = document.querySelector("[data-sidebar-panel]"), short = matchMedia("(max-width: 959px)");
+        let hides = !!column && column.hasAttribute("data-collapsed"), over = false;
+        const lay = () => {
+          if (!column) return;
+          const hidden = hides || (!!panel && short.matches);
+          over = over && short.matches;
+          column.toggleAttribute("data-collapsed", hidden);
+          if (panel) panel.toggleAttribute("data-panel-hidden", hidden), panel.toggleAttribute("data-panel-over", over);
+          column.querySelector("[data-sidebar-collapse]").setAttribute("aria-expanded", !hidden || over);
+        };
+        short.addEventListener("change", lay);
+        lay();
         document.addEventListener("click", (e) => {
-          const column = document.querySelector(".sidebar-motion");
-          const panel = document.querySelector("[data-sidebar-panel]");
-          if (e.target.closest("[data-sidebar-collapse]")) {
-            column.toggleAttribute("data-collapsed");
-            if (panel) panel.toggleAttribute("data-panel-hidden");
-          }
-          if (e.target.closest("[data-sidebar-expand]")) column.removeAttribute("data-collapsed");
+          const narrow = panel && short.matches;
+          if (e.target.closest("[data-sidebar-collapse]")) narrow ? (over = false) : (hides = !hides);
+          if (e.target.closest("[data-sidebar-expand]")) narrow ? (over = true) : (hides = false);
+          lay();
           if (e.target.closest("[data-phone-bar] button")) document.documentElement.toggleAttribute("data-menu-open");
         });
         </script>
@@ -357,10 +360,10 @@ enum FakeConsole {
     private static let sidebar = "<div><button data-sidebar-collapse>Collapse</button><i data-row-end></i></div><p>Overview</p>"
     private static let railed = "<div data-sidebar-rail><div><button data-place>N</button><button data-area=\"project\">Project</button></div></div><section data-sidebar-panel><div><div><div data-sidebar-head><b>Northwind</b><button data-sidebar-collapse>Collapse</button></div><p data-first-row style=\"margin: 0; height: 30px\">Overview</p></div></div></section>"
 
-    private static func frame(_ sidebar: String, _ header: String, _ content: String) -> String {
+    private static func frame(_ rail: Bool, _ header: String, _ content: String) -> String {
         """
-        <div data-app-frame="screen">
-          <div class="sidebar-motion"><nav data-sidebar-root>\(sidebar)</nav></div>
+        <div data-app-frame="screen"\(rail ? " data-frame-nav=\"sidebar\"" : "")>
+          <div class="sidebar-motion"><nav data-sidebar-root>\(rail ? railed : sidebar)</nav></div>
           <div data-phone-bar><div><a href="/">KAESO</a><span><button data-search>Search</button><button aria-haspopup="dialog">Menu</button></span></div></div>
           <main data-sidebar-follows>
             \(header)

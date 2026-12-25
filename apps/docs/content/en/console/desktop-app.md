@@ -113,7 +113,7 @@ Older installs show no **Continue in browser**. Sign in on the page in the app w
 
 Everything at the top of the window stands on one line: the window buttons above the sidebar's rail, the name of the organization or project you are in, the button for the sidebar, back and forward, and the page's title with its buttons. Drag an empty part of the line or of the rail to move the window, or double-click it to zoom. A settings page shows its name on the line once you scroll past its title.
 
-The button for the sidebar, or `[`, hides the panel and leaves the rail; the button, back and forward and the title then move up to the rail. In a window under 1,024 pixels, they follow the window buttons, and the button for the sidebar opens the pages as a menu ([find your way around the console](index.md#find-your-way-around-the-console)). In full screen, everything but the window buttons keeps its place.
+The button for the sidebar, or `[`, hides the panel and leaves the rail; the button, back and forward and the title then move up to the rail. In a window under 960 pixels there is no room for the panel beside the page: the button brings it over the page, and pressing the button again or choosing a page puts it away. Once the window is wider again, the panel is as you left it. In full screen, everything but the window buttons keeps its place.
 
 Hold the back or forward button to pick a page from a list, or swipe with two fingers.
 

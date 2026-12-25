@@ -53,8 +53,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private var recent: [UUID] = []
     private(set) var currentPage: InstancePage?
     private var currentSnapshot: PageSnapshot?
-    // Instances of an earlier version, whose console has no rail: none of their pages leaves room for one.
-    private var withoutRail: Set<UUID> = []
+    // Whether each instance's console has a rail, as its sidebar last told; its other pages leave room for one or don't.
+    private var rails: [UUID: PageSnapshot.Rail] = [:]
     private var loadObservations: [NSKeyValueObservation] = []
     private var titlebar = TitlebarMetrics.usual
     private var layout = ChromeLayout.make(zoom: 1, titlebar: 0)
@@ -308,14 +308,26 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     // What stands on the window's left: the console's sidebar, or how it was when the instance last showed it, while the page
     // loads. Without a console, such as on a sign-in page or without a connection, the window keeps the rail's room, so its card
-    // and the buttons on it stand where the console's will. A narrow window shows its page alone, and so does one without a
-    // console where the console has no rail.
+    // and the buttons on it stand where the console's will. Where the console has no rail, a window without a console shows its
+    // page alone, and so does a narrow one, also while nobody knows yet whether it has.
     private var beside: (width: CGFloat, rail: Bool, collapsed: Bool)? {
-        guard isWide else { return nil }
-        guard chromeInput.console else { return currentPage.map { withoutRail.contains($0.instance.id) } == true ? nil : (railWidth, true, true) }
-        guard sidebarWidth > 0 else { return nil }
-        guard let page = currentPage, page.mode == .console else { return (sidebarWidth, currentSnapshot?.rail == .present, currentSnapshot?.collapsed ?? false) }
-        return (sidebarWidth, page.shellFrame.rail, page.shellFrame.collapsed)
+        guard chromeInput.console else {
+            let card = self.card(of: currentPage?.instance.id)
+            return card == .always || card == .wide && isWide ? (railWidth, true, true) : nil
+        }
+        let shown = currentPage.flatMap { $0.mode == .console ? ($0.shellFrame.rail, $0.shellFrame.collapsed) : nil }
+        let (rail, collapsed) = shown ?? (currentSnapshot?.rail == .present, currentSnapshot?.collapsed ?? false)
+        guard sidebarWidth > 0, rail || isWide else { return nil }
+        // What was reported last can be from a wider window, whose panel has no room in this one.
+        return rail && !docksPanel ? (railWidth, true, true) : (sidebarWidth, rail, collapsed)
+    }
+
+    private func card(of instance: UUID?) -> ShellGeometry.ShowsCard {
+        switch instance.flatMap({ rails[$0] }) ?? .unknown {
+        case .present: .always
+        case .unknown: .wide
+        case .absent: .never
+        }
     }
 
     private var railWidth: CGFloat { ChromeLayout.rail(titlebar.axis * 2, zoom: chromeInput.zoom) }
@@ -370,7 +382,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     // Beside a rail the sidebar button ends the panel's head, and back and forward lead the page's line; with the panel hidden all
     // three lead it. Without one, back and forward end where the sidebar's rows end; with the sidebar hidden, or in a narrow
-    // window, all three follow the window's own buttons.
+    // window of a console without a rail, all three follow the window's own buttons.
     private func placeControls() -> CGFloat {
         let size = Titlebar.buttonSize
         var start = controlsStart
@@ -478,7 +490,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func geometry(for page: InstancePage) -> ShellGeometry {
-        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading, rail: titlebar.axis * 2, card: !withoutRail.contains(page.instance.id))
+        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading, rail: titlebar.axis * 2, card: card(of: page.instance.id))
     }
 
     private func placePages() {
@@ -505,8 +517,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let rail = beside?.rail == true
         let panel = rail ? Self.ground : panelColor
         // The desktop shows through the window's ground: through its material, or beside a rail through the glass, which has nothing
-        // else under it. A glass pane without a rail floats on the page's own ground, as the sidebars of macOS 26 do, and a narrow
-        // window is that ground alone.
+        // else under it. A glass pane without a rail floats on the page's own ground, as the sidebars of macOS 26 do, and a window
+        // with neither is that ground alone.
         groundShows = beside != nil
         let through = style == .translucent && groundShows
         background.isHidden = !through
@@ -531,7 +543,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let failed = page?.problem != nil
         // The buttons stay on the title bar whatever the page shows, so it never stands empty; one that has nothing to do is off.
         sidebarButton.isEnabled = mode == .console && !failed
-        let state = MenuState(page: page, wide: isWide, findText: false)
+        let state = MenuState(page: page, findText: false)
         sidebarButton.relabel(state.sidebarTitle)
         dimControls(page?.mode == .console && page?.shellFrame.covered == true)
         backButton.isEnabled = state.canGoBack
@@ -588,7 +600,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         setFullScreen(true)
     }
 
-    // A screen narrower than the window shows the console's narrow layout, so the page measures its sidebar again either way.
+    // On a screen of another width than the window the sidebar's panel may hide or come back, so the page measures it again.
     func windowDidEnterFullScreen(_ notification: Notification) {
         changingFullScreen = false
         placeAll()
@@ -661,8 +673,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private func makePage(_ instance: Instance) -> InstancePage {
         let zoom = Zoom.level(for: instance.id, in: defaults)
-        if memory[instance.id]?.withoutRail == true { withoutRail.insert(instance.id) } else { withoutRail.remove(instance.id) }
-        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, rail: titlebar.axis * 2, card: !withoutRail.contains(instance.id))
+        rails[instance.id] = memory[instance.id]?.knownRail
+        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, rail: titlebar.axis * 2, card: card(of: instance.id))
         let state = appearance.shellState
         let choice = updates?.shellState
         let page = makeInstancePage(instance, geometry, state, choice, defaults, memory.takeRelaunch(for: instance.id))
@@ -740,14 +752,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         // Only a sidebar tells, shown or hidden; without one the instance keeps what is known of its console.
         let rail: PageSnapshot.Rail = if frame.rail {
             .present
-        } else if frame.collapsed || frame.sidebarWidth > 0 || known?.withoutRail == true {
+        } else if frame.collapsed || frame.sidebarWidth > 0 {
             .absent
         } else {
-            known?.rail ?? .unknown
+            known?.knownRail ?? .unknown
         }
         let snapshot = PageSnapshot(console: page.mode == .console, sidebarWidth: frame.sidebarWidth, collapsed: frame.collapsed, rail: rail, panel: frame.panel, theme: page.theme)
         page.recovery.expectsConsole = snapshot.console
-        if rail == .absent { withoutRail.insert(page.instance.id) } else { withoutRail.remove(page.instance.id) }
+        rails[page.instance.id] = rail
         if page === currentPage {
             guard currentSnapshot != snapshot else { return }
             currentSnapshot = snapshot
@@ -977,13 +989,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         return isInFront(window) || window.attachedSheet != nil
     }
 
-    // A narrow window shows the console's phone bar, whose menu opens over the page instead of a sidebar beside it.
+    // Wide enough for a sidebar without a rail; below it such a console has a phone bar, whose menu opens over the page.
     private var isWide: Bool {
         ChromeLayout.isWide(width: root.bounds.width, zoom: currentPage?.webView.pageZoom ?? 1)
     }
 
+    private var docksPanel: Bool {
+        ChromeLayout.docks(width: root.bounds.width, zoom: currentPage?.webView.pageZoom ?? 1)
+    }
+
     var menuState: MenuState {
-        MenuState(page: isFrontmost ? currentPage : nil, wide: isWide, findText: hasFindText)
+        MenuState(page: isFrontmost ? currentPage : nil, findText: hasFindText)
     }
 
     // Settings are the one command that brings a closed window back; with the selector open there is no page to come back to.
@@ -1038,14 +1054,14 @@ struct MenuState: Equatable {
 
 extension MenuState {
     @MainActor
-    init(page: InstancePage?, wide: Bool, findText: Bool) {
+    init(page: InstancePage?, findText: Bool) {
         guard let page else { return }
         instance = true
         mode = page.mode
         failed = page.problem != nil
         canGoBack = page.webView.canGoBack
         canGoForward = page.webView.canGoForward
-        sidebarShown = wide && page.hasFrame && !page.sidebarCollapsed
+        sidebarShown = page.sidebarShown
         zoom = page.webView.pageZoom
         self.findText = findText
     }

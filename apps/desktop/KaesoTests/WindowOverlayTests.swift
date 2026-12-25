@@ -26,20 +26,9 @@ final class WindowOverlayTests: XCTestCase {
         <div class="viewport"><div class="dialog-limits" id="dialog"><h2>Create key</h2><div style="height: 3000px"></div></div></div>
         """
 
-    // The navigation of a narrow window since the rail: a menu over the whole window that begins with the place.
-    private static let menu = """
-        <style>
-        [data-nav-sheet] { position: fixed; top: 0; bottom: 0; left: 0; width: 420px; }
-        [data-phone-nav] { display: flex; flex-direction: column; height: 100%; }
-        [data-phone-nav] > header { display: flex; align-items: center; flex: none; height: 48px; padding: 0 8px; }
-        #place { height: 44px; padding: 0 8px; border: 0; }
-        </style>
-        <div data-nav-sheet role="dialog" aria-label="Navigation"><nav data-phone-nav data-sidebar-root><header><button data-sidebar-collapse>Close</button><button id="place">Northwind Labs</button></header><div id="pages" style="flex: 1">Overview</div></nav></div>
-        """
-
-    private func open(size: NSSize, _ overlays: String = overlays, rail: Bool = false) {
+    private func open(size: NSSize, rail: Bool = false) {
         harness = WindowHarness(style: .solid, size: size)
-        harness.html = { FakeConsole.html(title: $0.name, rail: rail, content: overlays) }
+        harness.html = { FakeConsole.html(title: $0.name, rail: rail, content: Self.overlays) }
         harness.show()
     }
 
@@ -61,25 +50,6 @@ final class WindowOverlayTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(top("switcher"), buttonsBottom)
     }
 
-    // At 150% the place is as tall as the title bar's row, and still stands on its line.
-    func testANarrowWindowsMenuBeginsWithItsPlaceOnTheWindowButtonsLine() {
-        open(size: NSSize(width: 800, height: 700), Self.menu, rail: true)
-        let page = harness.controller.currentPage!
-        let forward = harness.titlebarButton(#selector(MainWindowController.goForward(_:)))
-        let place = { (edge: String) in CGFloat(Double(self.harness.string("(() => { const r = document.getElementById('place').getBoundingClientRect(); return String(\(edge)); })()")) ?? .nan) }
-        for level in [1, 1.5] {
-            while page.webView.pageZoom != level { page.zoom(by: 1) }
-            harness.settle { abs(self.top("pages") * level - self.harness.titlebar.height) < 1 }
-            XCTAssertEqual(top("pages") * level, harness.titlebar.height, accuracy: 1, "\(level)")
-            XCTAssertEqual(place("(r.top + r.bottom) / 2") * level, harness.titlebar.center, accuracy: 1, "\(level)")
-            XCTAssertGreaterThanOrEqual(place("r.left") * level, harness.fromTop(forward).maxX, "\(level)")
-        }
-        page.zoom(by: nil)
-        XCTAssertEqual(harness.string("getComputedStyle(document.querySelector('[data-phone-nav] [data-sidebar-collapse]')).display"), "none")
-        harness.evaluate("document.head.insertAdjacentHTML('beforeend', '<style>[data-app-frame] > main { transform: translateX(56px); }</style>')")
-        XCTAssertEqual(harness.string("String(document.querySelector('[data-page-bar]').getBoundingClientRect().left)"), "0", "the title bar's row stands still under it")
-    }
-
     func testANarrowWindowOpensSheetsUnderItsBar() {
         open(size: NSSize(width: 800, height: 700))
         XCTAssertEqual(top("sheet"), harness.titlebar.height)
@@ -89,6 +59,21 @@ final class WindowOverlayTests: XCTestCase {
     func testAWideWindowKeepsSheetsBesideTheWindowButtons() {
         open(size: NSSize(width: 1320, height: 860))
         XCTAssertEqual(top("sheet"), 8)
+    }
+
+    // Beside a rail the buttons follow the panel, which can be 280px wide, and the widest sheet is 800px.
+    func testBesideARailNoSheetReachesTheWindowsButtonsAtAnyWidth() {
+        open(size: NSSize(width: 600, height: 700), rail: true)
+        let left = { CGFloat(Double(self.harness.string("String(document.getElementById('sheet').getBoundingClientRect().left)")) ?? .nan) }
+        harness.evaluate("document.getElementById('sheet').style.width = '800px'")
+        for (width, under) in [(600, true), (900, true), (1000, true), (1100, true), (1240, true), (1280, false), (1440, false)] as [(CGFloat, Bool)] {
+            harness.resize(to: NSSize(width: width, height: 700))
+            harness.settle { self.harness.string("String(innerWidth)") == "\(Int(width))" }
+            XCTAssertEqual(top("sheet"), under ? harness.titlebar.height : 8, "\(width)")
+            guard !under else { continue }
+            let widest = harness.titlebar.axis * 2 + 280
+            XCTAssertGreaterThanOrEqual(left(), widest + Titlebar.lineEdge + 2 * Titlebar.buttonSize + Titlebar.buttonGap, "\(width)")
+        }
     }
 
     func testATallDialogInAShortWindowStaysBelowTheWindowButtons() {

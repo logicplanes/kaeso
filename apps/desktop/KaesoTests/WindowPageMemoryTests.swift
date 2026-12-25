@@ -15,11 +15,11 @@ final class WindowPageMemoryTests: XCTestCase {
         let saved = Data(#"{"console":true,"sidebarWidth":248,"collapsed":false,"panel":"rgb(0, 0, 0)","theme":"dark"}"#.utf8)
         let snapshot = try JSONDecoder().decode(PageSnapshot.self, from: saved)
         XCTAssertEqual(snapshot, PageSnapshot(console: true, sidebarWidth: 248, collapsed: false, rail: nil, panel: "rgb(0, 0, 0)", theme: "dark"))
-        XCTAssertTrue(snapshot.withoutRail, "the console it shows had none")
+        XCTAssertEqual(snapshot.knownRail, .absent, "the console it shows had none")
         let signedOut = try JSONDecoder().decode(PageSnapshot.self, from: Data(#"{"console":false,"sidebarWidth":0,"collapsed":false}"#.utf8))
-        XCTAssertFalse(signedOut.withoutRail, "a sign-in page tells nothing about the console")
+        XCTAssertEqual(signedOut.knownRail, .unknown, "a sign-in page tells nothing about the console")
         let narrow = PageSnapshot(console: true, sidebarWidth: 0, collapsed: false, rail: .unknown)
-        XCTAssertFalse(try JSONDecoder().decode(PageSnapshot.self, from: JSONEncoder().encode(narrow)).withoutRail, "nor does a console that showed no sidebar yet")
+        XCTAssertEqual(try JSONDecoder().decode(PageSnapshot.self, from: JSONEncoder().encode(narrow)).knownRail, .unknown, "nor does a console that showed no sidebar yet")
     }
 
     func testTheLastLookOfAnInstanceComesBack() {
