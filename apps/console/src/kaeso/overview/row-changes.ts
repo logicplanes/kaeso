@@ -21,30 +21,35 @@ export interface Comparison {
   tooNew: boolean | undefined;
 }
 
+/** What the changes of a grouping's rows are read from: the days before, and today while it still runs. */
+export function changeQueries(c: Omit<Comparison, "tooNew">, by: GroupBy) {
+  const usage = (from: string, to: string) => (c.project ? projectUsageQuery(c.org, c.project, from, to, by) : orgUsageQuery(c.org, from, to, by));
+  const today = usage(c.to, c.to);
+  return {
+    beforeQuery: usage(c.before.from, c.live ? shiftDay(c.before.to, -1) : c.before.to),
+    // Named by its period too, so today's rows always load beside the rows they are taken off.
+    todayQuery: { ...today, queryKey: [...today.queryKey.slice(0, -1), { from: c.to, to: c.to, groupBy: by, beside: c.from }] },
+  };
+}
+
 /**
  * How a grouping's rows changed, by the rule of the figures above them (`changeOf`). Today is asked for alone and taken off:
- * the period's whole days as a question of their own would take as long as the period itself. There are none while the
- * rows are `stale`, still those of the period shown last.
+ * the period's whole days as a question of their own would take as long as the period itself.
  */
-export function useRowChanges(c: Comparison, by: GroupBy, { enabled = true, stale = false }: { enabled?: boolean; stale?: boolean } = {}) {
+export function useRowChanges(c: Comparison, by: GroupBy, enabled = true) {
   const on = c.on && enabled;
-  const usage = (from: string, to: string) => {
-    const q = c.project ? projectUsageQuery(c.org, c.project, from, to, by) : orgUsageQuery(c.org, from, to, by);
-    // Named by its period too, so today's rows always load beside the rows they are taken off.
-    const queryKey = from === to ? [...q.queryKey.slice(0, -1), { from, to, groupBy: by, beside: c.from }] : q.queryKey;
-    return { ...q, queryKey };
-  };
-  const before = useQuery({ ...usage(c.before.from, c.live ? shiftDay(c.before.to, -1) : c.before.to), enabled: on });
-  const today = useQuery({ ...usage(c.to, c.to), enabled: on && c.live });
+  const { beforeQuery, todayQuery } = changeQueries(c, by);
+  const before = useQuery({ ...beforeQuery, enabled: on });
+  const today = useQuery({ ...todayQuery, enabled: on && c.live });
   const asked = c.live ? [before, today] : [before];
-  const ready = on && !stale && c.tooNew !== undefined && asked.every((q) => q.data);
+  const ready = on && c.tooNew !== undefined && asked.every((q) => q.data);
   const was = new Map((before.data ?? []).map((r) => [r.key, r]));
   const running = new Map((c.live && today.data ? today.data : []).map((r) => [r.key, r]));
   const whole = (r: UsageRow) => without(r, running.get(r.key));
   return {
     ready,
     tooNew: c.tooNew === true,
-    pending: on && (stale || c.tooNew === undefined || asked.some((q) => q.isPending)),
+    pending: on && (c.tooNew === undefined || asked.some((q) => q.isPending)),
     failed: asked.some((q) => q.isError),
     refetch: () => void asked.filter((q) => q.isError).forEach((q) => void q.refetch()),
     /** The rows of the days before. */

@@ -223,6 +223,7 @@ export const docs = {
     props: {
       tokens:
         "Tokens by kind: input, output, cache reads and writes, reasoning. A kind left out isn't listed, for kinds that can't apply, such as output for embeddings; pass 0 to list it.",
+      loading: "Keeps the bar and the kinds of `tokens` in their places while the counts load, with a placeholder for each.",
     },
   },
 } satisfies ComponentDocs;

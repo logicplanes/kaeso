@@ -451,7 +451,7 @@ function Elsewhere({ org, project, asked, inProject }: { org: string; project: s
           )}
         </PhoneNav.Group>
       )}
-      <Projects org={org} asked={asked} {...(inProject ? { current: project, onSwitch: (next: string) => void switchTo(next) } : {})} />
+      <Projects org={org} asked={asked} {...(inProject ? { current: project, onSwitch: switchTo } : {})} />
     </>
   );
 }

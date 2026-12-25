@@ -31,17 +31,19 @@ final class WindowLayoutTests: XCTestCase {
     }
 
     func testTheGeometryThePageGetsIsInCSSPixels() {
-        let whole = ChromeLayout.make(zoom: 1, titlebar: 38).geometry(leading: 160, rail: 98, card: .always)
-        XCTAssertEqual(whole, ShellGeometry(titlebar: 38, leading: 160, rail: 98, inset: 8, corner: Card.radius, history: 78, controls: 114, card: .always))
-        let zoomed = ChromeLayout.make(zoom: 1.25, titlebar: titlebar).geometry(leading: 200, rail: 100, card: .never)
-        XCTAssertEqual(zoomed, ShellGeometry(titlebar: 42, leading: 160, rail: 80, inset: 6.4, corner: Card.radius / 1.25, history: 62.4, controls: 91.2))
+        let whole = ChromeLayout.make(zoom: 1, titlebar: 38).geometry(leading: 160, card: .always)
+        XCTAssertEqual(whole, ShellGeometry(titlebar: 38, leading: 160, rail: 52, inset: 8, corner: Card.radius, card: .always))
+        let zoomedIn = ChromeLayout.make(zoom: 1.25, titlebar: titlebar).geometry(leading: 200, card: .never)
+        XCTAssertEqual(zoomedIn, ShellGeometry(titlebar: 42, leading: 160, rail: 52, inset: 6.4, corner: Card.radius / 1.25))
+        let zoomedOut = ChromeLayout.make(zoom: 0.5, titlebar: titlebar).geometry(leading: 200, card: .never)
+        XCTAssertEqual(zoomedOut, ShellGeometry(titlebar: 104, leading: 400, rail: 104, inset: 16, corner: Card.radius / 0.5))
     }
 
-    func testTheCardKeepsTheSameRoomToTheWindowsEdgeOnEverySide() {
+    func testTheCardLiesUnderTheTitleBarWithTheSameRoomAtTheRightAsAtTheBottom() {
         let window = NSRect(x: 0, y: 0, width: 1440, height: 900)
-        XCTAssertEqual(ChromeLayout.page(in: window, sidebar: 98, inset: 8), NSRect(x: 98, y: 8, width: 1334, height: 884))
-        XCTAssertEqual(ChromeLayout.page(in: window, sidebar: 248), NSRect(x: 248, y: 0, width: 1192, height: 900))
-        XCTAssertEqual(ChromeLayout.page(in: NSRect(x: 0, y: 0, width: 40, height: 10), sidebar: 98, inset: 8).size, .zero)
+        let layout = ChromeLayout.make(zoom: 1, titlebar: titlebar)
+        XCTAssertEqual(layout.card(in: window, beside: 52), NSRect(x: 52, y: 8, width: 1380, height: 840))
+        XCTAssertEqual(layout.card(in: NSRect(x: 0, y: 0, width: 40, height: 10), beside: 52).size, .zero)
     }
 }
 

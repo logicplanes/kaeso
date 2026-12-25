@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { orgUsageQuery, projectUsageQuery, usageSpanQuery, type GroupBy } from "~/api/queries/usage";
 import { shiftDay, utcDay } from "~/format/period";
@@ -7,6 +6,7 @@ import { byBucket } from "~/kaeso/usage-panels";
 import { useHomeChoice } from "./home-choice";
 import { homeSearch, WINDOWS, type HomeMetric, type HomeSearch, type Window } from "./home-search";
 import { forecastFrom, type MetricId } from "./metrics";
+import { useHeld } from "./use-held";
 import { useLate } from "./use-late";
 
 type UsageQuery = ReturnType<typeof orgUsageQuery> | ReturnType<typeof projectUsageQuery>;
@@ -29,8 +29,6 @@ function useUsage(query: UsageQuery, options: { enabled: boolean; refetchInterva
   return { data: q.data, isPending: q.isPending && !failed, isLoadingError: failed, refetch: q.refetch };
 }
 
-// Two periods that change within this are one change to the eye.
-const MOMENT = 300;
 // As long as a page waits for an answer that shapes it (api/in-time.ts).
 const CHART_WAITS = 2_000;
 
@@ -55,13 +53,7 @@ export function useHome(scope: HomeScope, address: HomeSearch) {
   const { period: chosen, metric: asked, choose } = useHomeChoice(search);
   const metric: HomeMetric = asked === "cost" && !showCost ? "requests" : asked;
   const today = utcDay(new Date());
-  // Another period changes the page as a whole: the one before stays, under its own name, until all of the new one is in
-  // or the moment is over. What isn't in by then loads in its place, so no figure ever stands under another period's name.
-  const [last, setLast] = useState(chosen);
-  const waits = usePeriod(scope, chosen, today, false).pending && canUsage && last !== chosen;
-  const late = useLate(waits, MOMENT);
-  const window = waits && !late ? last : chosen;
-  if (window !== last) setLast(window);
+  const window = useHeld(chosen, usePeriod(scope, chosen, today, false).pending && canUsage);
   const { count, from, before, now, prev, ranking } = usePeriod(scope, window, today, true);
   const monthFrom = forecastFrom(today);
   const money = useOrgMoney(org);

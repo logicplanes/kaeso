@@ -23,6 +23,9 @@ final class WindowEarlierConsoleTests: XCTestCase {
     }
 
     private var sidebarButton: CGRect { harness.fromTop(harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:)))) }
+    private func afterTheLights(rail: Bool) -> CGFloat {
+        harness.titlebar.end + SystemWindow.itemGap + (rail ? Titlebar.Gaps.rail : .usual).sidebar
+    }
     private var forward: CGRect { harness.fromTop(harness.titlebarButton(#selector(MainWindowController.goForward(_:)))) }
     private var material: NSView { harness.window.contentView!.subviews.first { $0 is NSVisualEffectView }! }
 
@@ -39,7 +42,7 @@ final class WindowEarlierConsoleTests: XCTestCase {
         XCTAssertEqual(harness.fromTop(page), NSRect(origin: .zero, size: harness.window.frame.size), what, line: line)
         XCTAssertEqual(page.superview?.layer?.cornerRadius, 0, what, line: line)
         XCTAssertTrue(material.isHidden, what, line: line)
-        XCTAssertEqual(sidebarButton.minX, harness.titlebar.end + SystemWindow.itemGap, what, line: line)
+        XCTAssertEqual(sidebarButton.minX, afterTheLights(rail: false), what, line: line)
         XCTAssertEqual(forward.midY, harness.titlebar.center, what, line: line)
     }
 
@@ -86,7 +89,7 @@ final class WindowEarlierConsoleTests: XCTestCase {
         harness.html = { FakeConsole.html(title: $0.name, console: false) }
         harness.controller.show(harness.store.instances[0].id)
         harness.window.contentView?.layoutSubtreeIfNeeded()
-        XCTAssertEqual(sidebarButton.minX, harness.titlebar.end + SystemWindow.itemGap, "before anything has loaded")
+        XCTAssertEqual(sidebarButton.minX, afterTheLights(rail: false), "before anything has loaded")
         XCTAssertTrue(material.isHidden, "before anything has loaded")
         let again = harness.show(0, until: .publicPage)
         settle { true }
@@ -133,10 +136,10 @@ final class WindowEarlierConsoleTests: XCTestCase {
             settle { page.shellFrame.present && page.shellFrame.rail == rail }
             load(FakeConsole.html(title: "Sign in", console: false), page, until: .publicPage)
         }
-        let rail = harness.titlebar.axis * 2
-        settle { harness.string(body) == "\(Int(rail)) 8 8" }
-        XCTAssertEqual(harness.string(body), "\(Int(rail)) 8 8")
-        XCTAssertEqual(sidebarButton.minX, rail + Titlebar.lineEdge)
+        let card = "\(Int(Card.rail)) \(Int(harness.titlebar.height)) 8"
+        settle { harness.string(body) == card }
+        XCTAssertEqual(harness.string(body), card)
+        XCTAssertEqual(sidebarButton.minX, afterTheLights(rail: true))
         XCTAssertFalse(material.isHidden)
     }
 
@@ -157,7 +160,7 @@ final class WindowEarlierConsoleTests: XCTestCase {
             harness.controller.show(harness.store.instances[0].id)
             harness.window.contentView?.layoutSubtreeIfNeeded()
             XCTAssertEqual(harness.controller.currentPage?.mode, .loading)
-            XCTAssertEqual(sidebarButton.minX, rail ? harness.titlebar.axis * 2 + Titlebar.lineEdge : harness.titlebar.end + SystemWindow.itemGap, "rail: \(rail)")
+            XCTAssertEqual(sidebarButton.minX, afterTheLights(rail: rail), "rail: \(rail)")
             XCTAssertEqual(material.isHidden, !rail, "rail: \(rail)")
             harness.window.orderOut(nil)
         }
@@ -178,7 +181,7 @@ final class WindowEarlierConsoleTests: XCTestCase {
         harness.controller.show(harness.store.instances[0].id)
         harness.window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertEqual(harness.controller.currentPage?.mode, .loading)
-        XCTAssertEqual(sidebarButton.minX, harness.titlebar.axis * 2 + Titlebar.lineEdge)
+        XCTAssertEqual(sidebarButton.minX, afterTheLights(rail: true))
     }
 
     func testOnceTheInstanceIsUpdatedItsSignInIsTheConsolesCard() {
@@ -189,7 +192,7 @@ final class WindowEarlierConsoleTests: XCTestCase {
         settle { page.sidebarWidth > 300 }
         load(FakeConsole.html(title: "Sign in", console: false), page, until: .publicPage)
         XCTAssertEqual(root("hasAttribute('data-shell-card')"), "true")
-        XCTAssertEqual(sidebarButton.minX, harness.titlebar.axis * 2 + Titlebar.lineEdge)
+        XCTAssertEqual(sidebarButton.minX, afterTheLights(rail: true))
         XCTAssertFalse(material.isHidden)
     }
 

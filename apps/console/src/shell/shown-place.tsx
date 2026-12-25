@@ -16,6 +16,8 @@ interface Shown {
   between: boolean;
 }
 
+const keyOf = ({ org, project }: ReturnType<typeof placeOf>) => `${org ?? ""}/${project ?? ""}`;
+
 const ShownContext = createContext<Shown>({ pathname: "", between: false });
 
 /**
@@ -27,21 +29,25 @@ export function ShownPlace({ children }: { children: ReactNode }) {
   const next = useLocation({ select: (l) => l.pathname });
   const last = useRouterState({ select: (s) => String(s.matches.at(-1)?.pathname) });
   const loads = useRouterState({ select: (s) => s.matches.some((m) => m.status === "pending") });
-  const [leftFor, setLeftFor] = useState<string>();
+  const [left, setLeft] = useState<string>();
   const [from, to] = [placeOf(last), placeOf(next)];
+  const here = keyOf(from);
   // Out of the console, as when the session ends, nothing is kept.
   const inside = !!to.org || to.area !== "home";
   const moves = inside && ((!!from.org && from.org !== to.org) || (!!from.project && from.project !== to.project));
-  // The router shows a slow page's own shape later; ours is the same and stays, or it would start anew.
-  const waits = moves || (leftFor === next && loads);
-  if (!waits && leftFor) setLeftFor(undefined);
+  // The router shows a slow page's own shape later; ours is the same and stays, or it would start anew. A place once left comes
+  // back only when the person goes back there, not when the way leads on, as from a page the person may not open.
+  const waits = moves || (!!left && left !== keyOf(to) && loads);
+  if (!waits && left) setLeft(undefined);
+  const between = waits && !!left;
+  const stays = waits && !left;
   useEffect(() => {
-    if (!waits) return;
+    if (!stays) return;
     let live = true;
     // The last page leaves for the next one's shape, never for an empty page: without it both stay until the next page is there.
     const leave = () =>
       PagePending.preload().then(
-        () => live && setLeftFor(next),
+        () => live && setLeft(here),
         () => undefined,
       );
     const timer = setTimeout(() => void leave(), KEEPS);
@@ -49,8 +55,7 @@ export function ShownPlace({ children }: { children: ReactNode }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [waits, next]);
-  const between = waits && leftFor === next;
+  }, [stays, here]);
   const pathname = moves && !between ? last : next;
   const shown = useMemo(() => ({ pathname, between }), [pathname, between]);
   return <ShownContext.Provider value={shown}>{children}</ShownContext.Provider>;

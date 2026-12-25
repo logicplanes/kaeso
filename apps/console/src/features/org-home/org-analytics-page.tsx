@@ -10,7 +10,7 @@ import { presetDays } from "~/format/presets";
 import { ControlRoom } from "~/kaeso/overview/control-room";
 import { useOverview } from "~/kaeso/overview/data";
 import type { Dimension } from "~/kaeso/overview/metrics";
-import { ORG_VIEWS, type OrgAnalyticsSearch, type OrgView } from "~/kaeso/overview/views";
+import { ORG_VIEWS, ownGrouping, type OrgAnalyticsSearch, type OrgView } from "~/kaeso/overview/views";
 import { DimensionView } from "~/kaeso/overview/dimension";
 import { Efficiency, Reliability } from "~/kaeso/overview/sections";
 import { viewTitle } from "~/kaeso/overview/view-title";
@@ -28,7 +28,7 @@ const DIM: Partial<Record<OrgView, Dimension>> = { projects: "project", models: 
 export function OrgAnalyticsPage({ org, search, view }: { org: string; search: OrgAnalyticsSearch; view?: OrgView | undefined }) {
   const navigate = useNavigate();
   const by = search.by ?? "project";
-  const o = useOverview({ org }, search);
+  const o = useOverview({ org }, search, ownGrouping(view && DIM[view], view, by));
   const needs = useNeedsRight(org);
   const span = useQuery({ ...usageSpanQuery(org), enabled: o.canUsage });
   const projects = useQuery(orgProjectsQuery(org, true));
@@ -67,8 +67,8 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
         {...(tabs ? { tabs } : {})}
         actions={
           <>
-            <PeriodPicker from={o.from} to={o.to} period={o.period} days={(id) => presetDays(id, new Date(), span.data?.first_day)} onChange={setSearch} />
-            <Share compact org={org} target={{ kind: "analytics", from: o.from, to: o.to, costs: o.showCost }} />
+            <PeriodPicker {...o.chosen} days={(id) => presetDays(id, new Date(), span.data?.first_day)} onChange={setSearch} />
+            <Share compact org={org} target={{ kind: "analytics", from: o.chosen.from, to: o.chosen.to, costs: o.showCost }} />
           </>
         }
       />

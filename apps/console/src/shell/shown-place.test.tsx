@@ -95,6 +95,25 @@ describe("the page and the name beside it while another project loads", () => {
     expect(await main().findByRole("button", { name: "Add limit" })).toBeInTheDocument();
   }, 15_000);
 
+  it("leads on to a third place without the first one's name coming back", async () => {
+    twoProjects();
+    const { router } = await renderApp(at(PROJECT));
+    const old = await main().findByRole("button", { name: "Add limit" });
+    await waitFor(() => expect(named()).toBe("Checkout assistant"));
+    const names = [named()];
+    const watch = new MutationObserver(() => named() && names.at(-1) !== named() && names.push(named()));
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    onTestFinished(() => watch.disconnect());
+    void act(() => void router.navigate({ href: at(OTHER) }));
+    await waitFor(() => expect(named()).toBe("Search ranking"));
+    void act(() => void router.navigate({ href: `/orgs/${ORG}/providers` }));
+    await waitFor(() => expect(named()).toBe("Northwind Labs"));
+    await wait(200);
+    expect(main().getByRole("heading", { name: "Providers", level: 1 })).toBeInTheDocument();
+    expect(names).toEqual(["Checkout assistant", "Search ranking", "Northwind Labs"]);
+    expect(old).not.toBeInTheDocument();
+  }, 15_000);
+
   it("keeps both the last page's when the shape can't be loaded, until the next page is there", async () => {
     const load = vi.spyOn(PagePending, "preload").mockRejectedValue(new Error("offline"));
     onTestFinished(() => load.mockRestore());
