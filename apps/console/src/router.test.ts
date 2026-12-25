@@ -28,3 +28,14 @@ describe("loading a page's code at start", () => {
     ]);
   });
 });
+
+describe("a page that takes a moment", () => {
+  it.each([
+    ["a small window, where nothing else answers the press", true, 150],
+    ["a wide one, whose sidebar marks what was pressed", false, 450],
+  ])("shows its shape in %s, and never holds the page back for it", (_, small, wait) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: small, media: query }));
+    expect(createAppRouter().options).toMatchObject({ defaultPendingMs: wait, defaultPendingMinMs: 0 });
+    vi.unstubAllGlobals();
+  });
+});
