@@ -231,6 +231,23 @@ describe("the analytics control room", () => {
     expect(tab(/^Requests/)).toHaveTextContent(/^Requests400$/);
   });
 
+  it.each([
+    ["en", "Models by requests", "Show all 3"],
+    ["de", "Modelle nach Anfragen", "Alle 3 anzeigen"],
+    ["zh-CN", "按请求排列的模型", "显示全部 3 项"],
+  ] as const)("writes how many there are as one sentence in %s, with room for one more figure around it, not in it", async (locale, title, sentence) => {
+    signedIn({ session: whoAmI({ locale }) });
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD);
+    await renderApp(projectPath(`analytics?${PERIOD}`), { locale });
+    const link = await waitFor(() => within(cell(title)).getByRole("link", { name: sentence }));
+    // The room for a second figure is kept by a hidden sentence behind this one; in the sentence it stood between the words.
+    const words = link.querySelector("[aria-hidden]")?.previousElementSibling;
+    expect(words?.textContent).toBe(sentence);
+    expect(words?.children).toHaveLength(0);
+  });
+
   it("names a model by the project's name for it, else by KPMR's, else by its id", async () => {
     signedIn();
     projectData({ models: [catalogueModel()], keys: [apiKey()] });
