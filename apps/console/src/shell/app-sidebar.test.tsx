@@ -728,6 +728,20 @@ describe("the project's name", () => {
     expect(await screen.findByRole("button", { name: "Add limit" })).toBeInTheDocument();
   });
 
+  it("loads a project's page ahead while the pointer rests on its row, as every link does, and leaves its address alone", async () => {
+    const { user, router, nav, answer } = await heldRights(ALL_PROJECT_RIGHTS);
+    await user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project" }));
+    const row = await screen.findByRole("option", { name: "Support triage" });
+    const asked = () => requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}/my-rights`).length;
+    expect(asked()).toBe(0);
+    await user.hover(within(row).getByText("Support triage"));
+    await waitFor(() => expect(asked()).toBe(1));
+    answer();
+    await waitFor(() => expect(requests("GET", `orgs/${ORG}/projects/${OTHER_PROJECT}/limits`).length).toBeGreaterThan(0));
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    expect(placeName()).toBe("Checkout assistant");
+  });
+
   it("goes on to the overview where the person may not open the same page, never back to the last project's name, and Back leads to its page", async () => {
     const { router, choose, answer } = await heldRights(["usage.view"]);
     await screen.findByRole("button", { name: "Add limit" });

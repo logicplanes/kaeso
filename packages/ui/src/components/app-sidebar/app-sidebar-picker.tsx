@@ -5,6 +5,7 @@ import { icons } from "../../icons/vocabulary.js";
 import { CommandList } from "../command-list/command-list.js";
 import { Highlight } from "../combobox/combobox.js";
 import { Icon } from "../icon/icon.js";
+import { useLinkComponent } from "../../utils/link-provider.js";
 import type { AppSidebarOption, AppSidebarPicker } from "./app-sidebar.js";
 
 export interface AppSidebarPickerPopupProps extends AppSidebarPicker {
@@ -16,12 +17,13 @@ export interface AppSidebarPickerPopupProps extends AppSidebarPicker {
 
 const ALL = "\u0000all";
 
-const asLink = ({ label, href }: AppSidebarOption) =>
+// The app's own link, so that a row loads its page ahead where the app's other links do.
+const asLink = (LinkComp: ReturnType<typeof useLinkComponent>, { label, href }: AppSidebarOption) =>
   href === undefined
     ? {}
     : {
         render: ({ query }: { query: string }) => (
-          <a
+          <LinkComp
             href={href}
             tabIndex={-1}
             className="flex min-w-0 flex-1 items-center self-stretch"
@@ -33,7 +35,7 @@ const asLink = ({ label, href }: AppSidebarOption) =>
             <span className="truncate">
               <Highlight text={label} query={query} />
             </span>
-          </a>
+          </LinkComp>
         ),
       };
 
@@ -42,6 +44,7 @@ export const AppSidebarPickerPopup = forwardRef<HTMLDivElement, AppSidebarPicker
   ref,
 ) {
   const container = usePortalContainer();
+  const LinkComp = useLinkComponent();
   return (
     <Popover.Root
       open={open}
@@ -76,7 +79,7 @@ export const AppSidebarPickerPopup = forwardRef<HTMLDivElement, AppSidebarPicker
               value={value}
               counts={false}
               groups={[
-                { id: "options", items: (options ?? []).map((o) => ({ value: o.value, label: o.label, leading: o.leading, ...asLink(o) })) },
+                { id: "options", items: (options ?? []).map((o) => ({ value: o.value, label: o.label, leading: o.leading, ...asLink(LinkComp, o) })) },
                 ...(all
                   ? [{ id: "all", items: [{ value: ALL, label: all.label, leading: <Icon icon={icons.list} size="sm" className="mx-2 text-fg-secondary" /> }] }]
                   : []),

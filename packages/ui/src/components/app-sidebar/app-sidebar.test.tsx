@@ -10,6 +10,7 @@ import { SidebarFloatingContext, SidebarSheetContext } from "../sidebar/sidebar-
 import { AppSidebar, type AppSidebarPicker } from "./app-sidebar.js";
 import { AppSidebarSectionAction } from "../app-sidebar-section-action/app-sidebar-section-action.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { LinkProvider, type LinkComponentProps } from "../../utils/link-provider.js";
 import { AppSidebarFilter } from "../app-sidebar-filter/app-sidebar-filter.js";
 
 await import("../tooltip/tooltip-root.js");
@@ -657,6 +658,20 @@ describe("AppSidebar's title", () => {
     expect(picked).not.toHaveBeenCalled();
     fireEvent.click(link);
     expect(picked).toHaveBeenCalledWith("b");
+  });
+
+  it("draws a place as the app's own link, so what that link loads ahead is loaded here too", async () => {
+    const user = userEvent.setup();
+    const near = vi.fn();
+    const Ahead = ({ href, ...props }: LinkComponentProps) => <a href={href} onMouseEnter={() => near(href)} {...props} />;
+    render(
+      <LinkProvider component={Ahead}>
+        <Project options={options} picked={vi.fn()} />
+      </LinkProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Checkout assistant" }));
+    await user.hover(within(await screen.findByRole("option", { name: "Support triage" })).getByText("Support triage"));
+    expect(near).toHaveBeenCalledWith("/b");
   });
 
   it("switches the place from a list with a search, and offers all of them at its end", async () => {
