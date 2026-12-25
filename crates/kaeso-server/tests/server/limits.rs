@@ -2607,11 +2607,7 @@ async fn a_gateway_of_an_older_release_is_not_waited_for_and_its_usage_raised_la
     kaeso_server::services::usage::flush(&older.state)
         .await
         .unwrap();
-    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
-    let limits = limits::project_limits(state, project.uuid()).await.unwrap();
-    let at = kaeso_core::clock::Clock::now(&env.app.clock);
-    let raised = limits::raise(state, project.uuid(), limits.first().unwrap(), at).await;
-    assert!(raised.unwrap());
+    tokio::time::sleep(limits::RAISED_AFTER).await;
     used(&env, lim["id"].as_str().unwrap(), "56").await;
 }
 
@@ -2688,13 +2684,13 @@ async fn a_gateway_that_does_not_answer_is_waited_for_once_and_its_usage_raised_
     kaeso_server::services::usage::flush(&second.state)
         .await
         .unwrap();
+    tokio::time::sleep(limits::RAISED_AFTER).await;
+    used(&env, lim["id"].as_str().unwrap(), "84").await;
     let state = &env.app.state;
     let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
     let limits = limits::project_limits(state, project.uuid()).await.unwrap();
     let l = limits.first().unwrap();
     let at = kaeso_core::clock::Clock::now(&env.app.clock);
-    assert!(limits::raise(state, project.uuid(), l, at).await.unwrap());
-    used(&env, lim["id"].as_str().unwrap(), "84").await;
     assert!(!limits::raise(state, project.uuid(), l, at).await.unwrap());
 }
 

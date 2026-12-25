@@ -1824,8 +1824,9 @@ fn raise_later(state: &AppState, project: Uuid, l: &Limit, now: OffsetDateTime) 
     });
 }
 
-// Longer than the time between two writes of a gateway.
-const RAISED_AFTER: Duration = Duration::from_secs(15);
+/// When a counter that was built without an answer of every gateway is compared once more: longer
+/// than the time between two writes of a gateway.
+pub const RAISED_AFTER: Duration = Duration::from_secs(15);
 
 /// Raises a counter to what its limit has used at least by now. What is read may lack what other
 /// gateways hold, never the reverse, so the higher of the two is the closer one.
