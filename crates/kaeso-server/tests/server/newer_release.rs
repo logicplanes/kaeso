@@ -381,14 +381,13 @@ async fn an_unreadable_alias_can_be_deleted_and_its_name_and_models_are_free_aga
     let (alias, private) = hiding(&env).await;
     let kept = stored(&env, "SELECT route FROM aliases").await;
     let path = format!("{}/aliases/{alias}", base(&env));
-    let delete = |path: String| {
+    let delete = async |path: &str| {
         env.app
-            .call(Method::DELETE, &path, None, Some(&env.owner.cookie))
+            .call(Method::DELETE, path, None, Some(&env.owner.cookie))
+            .await
     };
-    delete(path.clone())
-        .await
-        .expect_status(StatusCode::NO_CONTENT);
-    assert_eq!(delete(path).await.status, StatusCode::NOT_FOUND);
+    delete(&path).await.expect_status(StatusCode::NO_CONTENT);
+    assert_eq!(delete(&path).await.status, StatusCode::NOT_FOUND);
 
     let audit = env
         .app
@@ -404,7 +403,7 @@ async fn an_unreadable_alias_can_be_deleted_and_its_name_and_models_are_free_aga
     );
     let r = ask(&env, "gpt-4o").await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
-    delete(format!("{}/models/{private}", base(&env)))
+    delete(&format!("{}/models/{private}", base(&env)))
         .await
         .expect_status(StatusCode::NO_CONTENT);
 }
