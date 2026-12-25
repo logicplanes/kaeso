@@ -90,10 +90,68 @@ export function OrgSecurityPage({ org }: { org: string }) {
       ) : !s || awaitingFirst(scim) ? (
         <SettingsLoading
           sections={[
-            { title: t("org.sso.title", "Single sign-on"), rows: 1 },
-            { title: t("org.scim.title", "Provisioning"), rows: 2 },
-            { title: t("org.security.requirements", "Requirements"), rows: 2 },
-            { title: t("shell.page.apiKeys", "API keys"), rows: 2 },
+            {
+              title: t("org.sso.title", "Single sign-on"),
+              rows: [
+                {
+                  title: t("org.sso.provider", "Identity provider"),
+                  hint: t("org.sso.notConnected", "Not connected; OpenID Connect and SAML work."),
+                  control: "button",
+                },
+              ],
+            },
+            {
+              title: t("org.scim.title", "Provisioning"),
+              rows: [
+                { title: t("org.scim.token", "Token"), hint: t("org.scim.noToken", "No token: the identity provider can't provision."), control: "button" },
+              ],
+            },
+            {
+              title: t("org.security.requirements", "Requirements"),
+              rows: [
+                {
+                  title: t("org.sso.require", "Require single sign-on"),
+                  hint: t("org.sso.connectFirstHint", "Connect an identity provider first."),
+                  control: "switch",
+                },
+                {
+                  title: t("org.twoFactor.require", "Require two-factor authentication"),
+                  hint: t("org.twoFactor.requireHint", "Needs a code at sign-in; single sign-on counts as one."),
+                  control: "switch",
+                },
+              ],
+            },
+            {
+              title: t("shell.page.apiKeys", "API keys"),
+              rows: [
+                {
+                  title: t("org.keyLifetime.noLimit", "Unlimited key lifetime"),
+                  hint: t("org.keyLifetime.never", "Keys may never expire."),
+                  control: "switch",
+                },
+                {
+                  title: t("kaeso.networks.title", "Allowed networks"),
+                  hint: t("org.networks.empty", "API keys work from every address; sign-ins aren't checked."),
+                  control: "button",
+                },
+              ],
+            },
+            {
+              title: t("org.sharedPolicy.title", "Shared links"),
+              description: t("org.sharedPolicy.description", "Read-only links to usage, member stats and budgets; never to request logs."),
+              rows: [
+                {
+                  title: t("org.sharedPolicy.allow", "Allow shared links"),
+                  hint: t("org.sharedPolicy.allowHint", "Tightening it applies to links made before, too."),
+                  control: "select",
+                },
+                {
+                  title: t("org.sharedPolicy.maxExpiry", "Longest expiry"),
+                  hint: t("org.sharedPolicy.maxExpiryHint", "Links made before keep their expiry."),
+                  control: "select",
+                },
+              ],
+            },
           ]}
         />
       ) : (

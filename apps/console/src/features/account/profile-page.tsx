@@ -29,7 +29,20 @@ export function ProfilePage() {
       {me.isError ? (
         <LoadFailed query={me} title={t("account.profileFailed", "Your profile couldn't load")} />
       ) : !m ? (
-        <SettingsLoading sections={[{ title: t("account.title", "Account"), rows: 5, lines: 1 }]} />
+        <SettingsLoading
+          sections={[
+            {
+              title: t("account.title", "Account"),
+              rows: [
+                { title: t("account.picture", "Picture"), control: "field" },
+                { title: t("common.name", "Name"), control: "field" },
+                { title: t("common.email", "Email"), hint: "@", control: "button" },
+                { title: t("account.accountId", "Account id"), control: "id" },
+                { title: t("common.created", "Created"), control: "value" },
+              ],
+            },
+          ]}
+        />
       ) : (
         <>
           <Section spacing="settings" title={t("account.title", "Account")}>

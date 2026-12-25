@@ -68,7 +68,31 @@ export function InstanceUpdatesPage() {
       {updates.isError && !u ? (
         <LoadFailed query={updates} title={t("instance.updates.failed", "The update status couldn't load")} />
       ) : !u ? (
-        <SettingsLoading sections={[{ rows: 1 }, { title: t("common.settings", "Settings"), rows: 4, fields: true }]} />
+        <SettingsLoading
+          sections={[
+            { rows: [{ control: "field" }] },
+            {
+              title: t("common.settings", "Settings"),
+              rows: [
+                {
+                  title: t("instance.updates.channel", "Releases"),
+                  hint: t("instance.updates.channelHint", "Which releases this install is offered."),
+                  control: "select",
+                },
+                {
+                  title: t("instance.updates.checks", "Release checks"),
+                  hint: t("instance.updates.checksHint", "Kaeso looks for new releases every 5 minutes."),
+                  control: "button",
+                },
+                {
+                  title: t("instance.updates.mode", "How updates install"),
+                  hint: t("instance.updates.automaticHint", "In the update window; major versions wait for you."),
+                  control: "select",
+                },
+              ],
+            },
+          ]}
+        />
       ) : (
         <>
           <UpdateState u={u} onUpdate={(release) => show({ release })} onProgress={(job) => show({ job })} />

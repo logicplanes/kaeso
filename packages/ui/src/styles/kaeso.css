@@ -795,6 +795,15 @@
     k-hidden 1ms var(--k-skeleton-delay) backwards,
     k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) var(--k-skeleton-delay) infinite;
 }
+/* The bars of a text that is known already: its attribute gives them its length and its lines. */
+@utility skeleton-text {
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  &::before {
+    content: attr(data-text);
+  }
+}
 @utility animate-caret {
   animation: k-caret 1s steps(1, end) infinite;
 }

@@ -70,10 +70,95 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
       {!p || !(ready || drawn) ? (
         <SettingsLoading
           sections={[
-            { title: common.project(), rows: 4, lines: 1 },
-            ...(keyLifetime || networks ? [{ title: keysTitle, rows: Number(keyLifetime) + Number(networks) }] : []),
-            ...(requestLogs ? [{ title: contentLogging(), rows: 2 }] : []),
-            { title: common.requests(), rows: rights.has("limits.view") ? 5 : 4 },
+            {
+              title: common.project(),
+              rows: [
+                { title: t("project.settings.picture", "Picture"), control: "select" },
+                { title: common.name(), control: "field" },
+                { title: t("project.settings.id", "Project id"), control: "id" },
+                { title: common.created(), control: "value" },
+              ],
+            },
+            ...(keyLifetime || networks
+              ? [
+                  {
+                    title: keysTitle,
+                    rows: [
+                      ...(keyLifetime
+                        ? [
+                            {
+                              title: t("project.settings.useOrgLimit", "Use the organization's key lifetime"),
+                              hint: t("project.settings.orgNoLimit", "The organization sets no limit."),
+                              control: "switch" as const,
+                            },
+                          ]
+                        : []),
+                      ...(networks
+                        ? [
+                            {
+                              title: t("kaeso.networks.title", "Allowed networks"),
+                              hint: t("project.settings.networksEmpty", "The organization's networks apply."),
+                              control: "button" as const,
+                            },
+                          ]
+                        : []),
+                    ],
+                  },
+                ]
+              : []),
+            ...(requestLogs
+              ? [
+                  {
+                    title: contentLogging(),
+                    rows: [
+                      {
+                        title: t("project.settings.logContent", "Log request content"),
+                        hint: t("project.settings.loggingKept", "Bodies are kept for the organization's content retention."),
+                        control: "switch" as const,
+                      },
+                      {
+                        title: t("project.settings.keepMedia", "Keep media"),
+                        hint: t("project.settings.mediaKept", "Images, audio and files are kept with the bodies."),
+                        control: "switch" as const,
+                      },
+                    ],
+                  },
+                ]
+              : []),
+            {
+              title: common.requests(),
+              rows: [
+                {
+                  title: t("project.retries.title", "Retries"),
+                  hint: t("project.retries.tryAgainHint", "After a dropped connection, a 5xx or an overload."),
+                  control: "select",
+                },
+                {
+                  title: t("project.responseCache.title", "Response cache"),
+                  hint: t("project.responseCache.hint", "Answers repeated, non-streamed requests from storage."),
+                  control: "switch",
+                },
+                {
+                  title: t("project.storedResponses.title", "Stored responses"),
+                  hint: t("project.storedResponses.hint", "Lets apps continue a response OpenAI keeps for 30 days."),
+                  control: "switch",
+                },
+                {
+                  title: t("project.usageCost.title", "Cost in replies"),
+                  hint: t("project.usageCost.hint", "Adds usage.cost for keys whose owner may view costs."),
+                  control: "switch",
+                },
+                ...(rights.has("limits.view")
+                  ? [
+                      {
+                        title: t("project.searchCap.title", "Web searches under a spend budget"),
+                        hint: t("project.searchCap.hint", "The cap per request when an app such as Codex sends none."),
+                        control: "select" as const,
+                      },
+                    ]
+                  : []),
+              ],
+            },
           ]}
         />
       ) : (
