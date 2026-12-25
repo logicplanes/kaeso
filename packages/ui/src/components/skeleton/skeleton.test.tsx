@@ -107,7 +107,9 @@ describe("Skeleton", () => {
 describe("the skeleton's styles", () => {
   const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
   it("draw a known text unseen from its attribute, with a whole bar on each of its lines", () => {
-    expect(css).toMatch(/@utility skeleton-text \{\s*color: transparent;\s*-webkit-box-decoration-break: clone;\s*box-decoration-break: clone;\s*&::before \{\s*content: attr\(data-text\);/);
+    expect(css).toMatch(
+      /@utility skeleton-text \{\s*color: transparent;\s*-webkit-box-decoration-break: clone;\s*box-decoration-break: clone;\s*&::before \{\s*content: attr\(data-text\);/,
+    );
   });
   it("keeps the shape's place unseen for the skeleton delay, then breathes, so a load faster than that shows nothing", () => {
     expect(css).toMatch(
