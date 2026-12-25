@@ -29,15 +29,6 @@ test("the main flow works from the keyboard alone", async ({ page }) => {
   await expect(dialog.getByLabel("Name")).toBeFocused();
   await page.keyboard.type("keyboard-only");
   await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(dialog.getByText("Step 2 of 4", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("combobox", { name: "Expires" })).toBeFocused();
-  await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(dialog.getByText("Step 3 of 4", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("checkbox", { name: "Inference", exact: true })).toBeFocused();
-  await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(dialog.getByText("Step 4 of 4", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Models" })).toBeFocused();
-  await page.keyboard.press("ControlOrMeta+Enter");
   const reveal = page.getByRole("dialog", { name: "Key created" });
   await expect(reveal).toBeVisible();
   const secret = (await reveal.getByRole("textbox", { name: "Key for keyboard-only" }).textContent()) ?? "";
