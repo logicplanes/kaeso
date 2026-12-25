@@ -76,8 +76,8 @@ export function GroupsPanel({
           <Input
             type="search"
             size="sm"
-            aria-label={t("org.groups.search", "Search groups")}
-            placeholder={t("org.groups.nameOrId", "Name or identity provider id")}
+            aria-label={t("org.groups.search", "Search groups by name or identity provider id")}
+            placeholder={t("org.groups.nameOrId", "Name or id")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onClear={() => setQuery("")}

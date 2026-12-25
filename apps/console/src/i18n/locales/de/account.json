@@ -230,6 +230,8 @@
   "account.backToAgents": "Zurück zu den Agenten",
   "account.copyMcpUrl": "Adresse des MCP-Servers kopieren",
   "account.mcpServer": "MCP-Server",
+  "account.connectAgent": "Einen Agenten verbinden",
+  "account.connectedAgents": "Verbundene Agenten",
   "account.noAgents": "Noch keine; Agenten sind die Kaeso CLI und MCP-Clients, die mit Ihren vergebenen Rechten für Sie handeln.",
   "account.revokeAgent": "Widerrufen",
   "account.revokeAgentConfirm": "{name} widerrufen?",

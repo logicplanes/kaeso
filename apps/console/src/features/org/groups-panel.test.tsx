@@ -206,7 +206,7 @@ describe("organization groups", () => {
     const { user } = await renderApp(PATH);
     const grid = await screen.findByRole("grid", { name: "Groups" });
     await waitFor(() => expect(within(grid).getAllByRole("gridcell")).toHaveLength(3));
-    const search = screen.getByRole("searchbox", { name: "Search groups" });
+    const search = screen.getByRole("searchbox", { name: "Search groups by name or identity provider id" });
     await user.type(search, "6f1c");
     await waitFor(() => expect(within(screen.getByRole("grid", { name: "Groups" })).getAllByRole("gridcell")).toHaveLength(1));
     await user.clear(search);

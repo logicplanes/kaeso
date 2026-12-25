@@ -230,6 +230,8 @@
   "account.backToAgents": "返回智能体",
   "account.copyMcpUrl": "复制 MCP 服务器地址",
   "account.mcpServer": "MCP 服务器",
+  "account.connectAgent": "连接智能体",
+  "account.connectedAgents": "已连接的智能体",
   "account.noAgents": "尚无；智能体是以您授予的权限代表您操作的 Kaeso CLI 和 MCP 客户端。",
   "account.revokeAgent": "撤销",
   "account.revokeAgentConfirm": "撤销 {name}？",

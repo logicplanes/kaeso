@@ -7,7 +7,7 @@ export const docs = {
     props: {
       children: "Filters at the end of the row: a `Select`, a search `Input`. At the start when there are no tabs.",
       action:
-        "What adds to the list below, at the right end of the row. The filters shrink first; where that isn't enough for one line, a `Button` with a `leadingIcon` keeps its icon alone, its name as its tooltip.",
+        "What adds to the list below, at the right end of the row. The filters shrink first, then take a second line beside it; in a window narrower than 640px a `Button` with a `leadingIcon` keeps its icon alone where that saves the line, its name as its tooltip.",
       filtersLabel: "The name of the filters' toolbar. Defaults to \"Filters\" in the provider's language.",
       size: "By default `inset` in a settings column, and on a phone in every page with a gutter of its own; `md` elsewhere.",
       tabs: 'Pill tabs at the start of the row (`Tabs variant="pill"`). In a settings column their first label lines up with the title.',

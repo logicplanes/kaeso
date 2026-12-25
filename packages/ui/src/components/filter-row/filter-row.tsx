@@ -83,9 +83,9 @@ export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function Fil
   const left = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<Fit>({ width: 0, crowded: null, short: false });
   const short = shortened(action);
-  const shortens = short !== null;
-  // The fields shrink first. Where that isn't enough, the action keeps its icon alone, with its name as its tooltip; it
-  // stays whole beside filters that take a second line either way.
+  const shortens = phone && short !== null;
+  // The fields shrink first, then they take a second line beside the whole action. In a window narrower than 640px the
+  // action keeps its icon alone, with its name as its tooltip, where that keeps the filters on one line or the tabs uncut.
   useLayoutEffect(() => {
     const crowded = shortens && left.current && crowding(left.current);
     if (!crowded) return;
@@ -114,7 +114,7 @@ export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function Fil
           </div>
         )}
       </div>
-      {action && <div className="shrink-0">{fit.short ? short : action}</div>}
+      {action && <div className="shrink-0">{shortens && fit.short ? short : action}</div>}
     </div>
   );
 });

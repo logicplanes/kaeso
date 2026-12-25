@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { FilterRow } from "./filter-row.js";
 import { Tabs } from "../tabs/tabs.js";
 import { Button } from "../button/button.js";
+import { matchesOn } from "../../../test/screen.js";
 import { InsetContent } from "../../utils/inset.js";
 import { icons } from "../../icons/vocabulary.js";
 
@@ -74,7 +75,13 @@ describe("FilterRow's action", () => {
   });
 
   // The filters' box needs `needs` px on one line, the tabs `tabs`; the whole action takes 150 of the row, its icon 32.
-  function layout(room: { width: number; needs?: number; tabs?: number }) {
+  function layout(room: { width: number; needs?: number; tabs?: number }, window = 480) {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      matches: matchesOn({ width: window }, media),
+      media,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
     const resized: ResizeObserverCallback[] = [];
     vi.stubGlobal(
       "ResizeObserver",
@@ -127,6 +134,11 @@ describe("FilterRow's action", () => {
     await resize(600);
     await resize(400);
     expect(whole()).toBe(false);
+  });
+  it("keeps its name in every wider window, whatever the filters need", () => {
+    layout({ width: 400, needs: 300 }, 1240);
+    render(<FilterRow action={invite}>filters</FilterRow>);
+    expect(whole()).toBe(true);
   });
   it("stays whole beside filters that take a second line either way", () => {
     layout({ width: 300, needs: 300 });
