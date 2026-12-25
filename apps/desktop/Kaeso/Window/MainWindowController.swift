@@ -366,8 +366,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
-    // During the move into or out of full screen the window buttons are on their way between windows, and in full screen they
-    // slide in with the menu bar; the bar keeps what it was.
+    // During the move into or out of full screen the window buttons are on their way between windows; the bar keeps what it was,
+    // and in full screen, where they slide in with the menu bar, everything stays where it stands in the window.
     private func readTitlebar() {
         guard !changingFullScreen, !fullScreen, let window, let metrics = TitlebarMetrics.read(from: window) else { return }
         titlebar = metrics
@@ -375,11 +375,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private var band: CGFloat { titlebar.height }
 
-    // Where Kaeso's buttons start: after the window's own, where AppKit puts a toolbar's first item, and beside a rail in full
-    // screen, where those are gone, over the middle of the rail.
-    private var controlsStart: CGFloat {
-        fullScreen && !changingFullScreen && beside?.rail == true ? (railWidth - Titlebar.buttonSize) / 2 : titlebar.end + SystemWindow.itemGap + gaps.sidebar
-    }
+    // Where Kaeso's buttons start after the window's own: where AppKit puts a toolbar's first item.
+    private var controlsStart: CGFloat { titlebar.end + SystemWindow.itemGap + gaps.sidebar }
 
     // The room the page leaves on the title bar for the window's controls, all of them, as the console shows them.
     private var leading: CGFloat { controlsStart + gaps.width + gaps.page }
@@ -597,8 +594,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         proposedOptions.union([.autoHideMenuBar, .autoHideToolbar])
     }
 
-    // The band keeps its height and the page its shape either way, so neither animation shows the page moving. Beside a rail
-    // Kaeso's buttons take the window buttons' place once those are gone, and give it back before they return.
+    // The band keeps its height and the page its shape either way, so neither animation shows the page moving; only the
+    // buttons change places, before AppKit animates the window.
     func windowWillEnterFullScreen(_ notification: Notification) {
         changingFullScreen = true
         setFullScreen(true)
@@ -607,7 +604,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     // On a screen of another width than the window the sidebar's panel may hide or come back, so the page measures it again.
     func windowDidEnterFullScreen(_ notification: Notification) {
         changingFullScreen = false
-        if beside?.rail == true { crossfade() }
         placeAll()
         measureWhileSettling()
     }

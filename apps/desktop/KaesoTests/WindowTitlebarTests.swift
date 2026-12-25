@@ -277,28 +277,26 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertEqual(page.mode, .console)
     }
 
-    // Beside a rail the buttons take the window buttons' place once those are gone, and give it back before they return.
-    func testInFullScreenBesideARailTheButtonsStartOverTheMiddleOfTheRail() {
+    // The window buttons come back over the page with the menu bar, so their room stays free for them.
+    func testInFullScreenBesideARailNothingOnTheLineMoves() {
         harness = WindowHarness(style: .translucent, size: NSSize(width: 1320, height: 820))
         harness.html = { FakeConsole.html(title: $0.name, rail: true) }
         let page = harness.show()
         harness.settle { page.shellFrame.rail && !self.harness.controller.placementQueued }
-        let places = { self.harness.window.contentView?.layoutSubtreeIfNeeded(); return self.kaesosButtons.map { self.square(of: $0).minX } }
-        let inWindow = places()
+        let title = "String(document.querySelector('header h1').getBoundingClientRect().left)"
+        let line = { () -> [String] in
+            self.harness.settle { !self.harness.controller.placementQueued }
+            self.harness.window.contentView?.layoutSubtreeIfNeeded()
+            return self.kaesosButtons.map { "\(self.square(of: $0).minX)" } + [self.harness.string(title)]
+        }
+        let inWindow = line()
         let controller = harness.controller, window = harness.window
         controller.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification, object: window))
-        XCTAssertEqual(places(), inWindow, "the window buttons are still there")
         controller.windowDidEnterFullScreen(Notification(name: NSWindow.didEnterFullScreenNotification, object: window))
-        let start = (Card.rail - Titlebar.buttonSize) / 2
-        XCTAssertEqual(places(), inWindow.map { $0 - inWindow[0] + start })
-        let leading = "document.documentElement.style.getPropertyValue('--k-shell-leading')"
-        let room = "\(Int(start + Titlebar.Gaps.rail.width + Titlebar.Gaps.rail.page))px"
-        harness.settle { self.harness.string(leading) == room }
-        XCTAssertEqual(harness.string(leading), room)
+        XCTAssertEqual(line(), inWindow)
         controller.windowWillExitFullScreen(Notification(name: NSWindow.willExitFullScreenNotification, object: window))
-        XCTAssertEqual(places(), inWindow, "before the window buttons return")
         controller.windowDidExitFullScreen(Notification(name: NSWindow.didExitFullScreenNotification, object: window))
-        XCTAssertEqual(places(), inWindow)
+        XCTAssertEqual(line(), inWindow)
     }
 
     // A screen narrower than the window shows the console's narrow layout in full screen. Back in the window, WebKit draws the

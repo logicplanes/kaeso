@@ -113,7 +113,7 @@ Older installs show no **Continue in browser**. Sign in on the page in the app w
 
 Everything at the top of the window stands on one line: the window buttons, the button for the sidebar, back and forward, and the page's title with its tabs and buttons. Below it are the sidebar's rail and one card with the panel and the page. Drag an empty part of the line or of the rail to move the window, or double-click it to zoom. A settings page has its name on the line, too.
 
-The button for the sidebar, or `[`, hides the panel and leaves the rail; nothing on the line moves. In a window under 960 pixels there is no room for the panel beside the page: the button brings it over the page, and pressing the button again or choosing a page puts it away. Once the window is wider again, the panel is as you left it. In full screen, where the window buttons are gone, the app's buttons take their place.
+The button for the sidebar, or `[`, hides the panel and leaves the rail; nothing on the line moves. In a window under 960 pixels there is no room for the panel beside the page: the button brings it over the page, and pressing the button again or choosing a page puts it away. Once the window is wider again, the panel is as you left it. In full screen, everything but the window buttons keeps its place.
 
 Hold the back or forward button to pick a page from a list, or swipe with two fingers.
 

@@ -113,7 +113,7 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 
 Oben im Fenster steht alles auf einer Linie: die Fensterknöpfe, der Knopf für die Seitenleiste, Zurück und Vor und der Titel der Seite mit ihren Tabs und Knöpfen. Darunter liegen die schmale Leiste und eine Karte mit den Seiten und dem Inhalt. Ziehen Sie an einer leeren Stelle der Linie oder der schmalen Leiste, um das Fenster zu bewegen, oder doppelklicken Sie darauf, um es zu zoomen. Auch eine Einstellungsseite hat ihren Namen auf der Linie.
 
-Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die schmale Leiste stehen; auf der Linie bewegt sich dabei nichts. In einem Fenster unter 960 Pixeln ist neben dem Inhalt kein Platz für die Seiten: Der Knopf blendet sie über dem Inhalt ein, und ein zweiter Klick auf ihn oder auf eine der Seiten blendet sie wieder aus. Ist das Fenster wieder breiter, sind sie so, wie Sie sie gelassen haben. Im Vollbild, wo die Fensterknöpfe fehlen, stehen die Knöpfe der App an ihrer Stelle.
+Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die schmale Leiste stehen; auf der Linie bewegt sich dabei nichts. In einem Fenster unter 960 Pixeln ist neben dem Inhalt kein Platz für die Seiten: Der Knopf blendet sie über dem Inhalt ein, und ein zweiter Klick auf ihn oder auf eine der Seiten blendet sie wieder aus. Ist das Fenster wieder breiter, sind sie so, wie Sie sie gelassen haben. Im Vollbild behält alles außer den Fensterknöpfen seinen Platz.
 
 Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
 
