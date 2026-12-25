@@ -269,7 +269,6 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("Kaeso 40.4.3 waits for you to install it.")).toBeInTheDocument();
-    expect(screen.getByText("The version this install runs; you install new releases here.")).toBeInTheDocument();
     expect(screen.getByText("40.4.3 available")).toBeInTheDocument();
     expect(screen.queryByText("40.4.3 installs next")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update now" })).toHaveClass("material-primary");
@@ -619,8 +618,6 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("This install runs on Kubernetes; update it with Helm.")).toBeInTheDocument();
-    expect(screen.getByText("The version this install runs, and how to update it.")).toBeInTheDocument();
-    expect(screen.queryByText("The version this install runs; new releases install by themselves.")).not.toBeInTheDocument();
     expect(screen.getByText("Update with Helm, with your release's name and namespace")).toBeInTheDocument();
     expect(document.body.textContent).toContain(
       "helm upgrade kaeso oci://ghcr.io/logicplanes/charts/kaeso --namespace kaeso --version 40.4.3 --reset-then-reuse-values",
@@ -754,7 +751,6 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("Checking is off in the gateway's configuration.")).toBeInTheDocument();
-    expect(screen.getByText("The version this install runs, and how to update it."), "with checks off nothing installs by itself").toBeInTheDocument();
     expect(screen.queryByText("Up to date")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Releases" })).toBeEnabled();
     expect(screen.getByRole("combobox", { name: "How often" })).toBeEnabled();
@@ -934,7 +930,7 @@ describe("instance updates page", () => {
     expect(screen.getByRole("link", { name: "Star on GitHub (opens in a new tab)" })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
   });
 
-  it("holds the GitHub count's place while the update status loads, so the header never changes height", async () => {
+  it("holds the GitHub count's place while the update status loads, so it never moves", async () => {
     signedIn();
     let answer: (value: unknown) => void = () => undefined;
     const late = new Promise((resolve) => (answer = resolve));

@@ -110,10 +110,7 @@ export function InstanceSystemPage() {
     );
   const logsOff = s?.clickhouse === "off";
   return (
-    <InstancePage
-      title={t("instance.system", "System")}
-      description={t("instance.systemHint", "Live state of the gateway and its services, refreshed every 10 seconds.")}
-    >
+    <InstancePage title={t("instance.system", "System")}>
       {/* A refetch without data puts the query back to pending; keep saying it failed until it succeeds. */}
       {!s && (system.isError || system.errorUpdatedAt > 0) ? (
         <LoadFailed query={system} title={t("instance.systemFailed", "The system status couldn't load")} />
@@ -129,6 +126,7 @@ export function InstanceSystemPage() {
             },
             {
               title: t("instance.services", "Services"),
+              description: t("instance.servicesHint", "Refreshed every 10 seconds."),
               rows: [
                 { title: SERVICE.postgres, hint: t("instance.postgresHint", "Users, organizations, keys, settings and usage."), control: "value" },
                 { title: SERVICE.clickhouse, hint: t("instance.clickhouseHint", "Request logs."), control: "value" },
@@ -147,7 +145,7 @@ export function InstanceSystemPage() {
               <SettingsRow title={t("instance.version", "Version")} control={<Text tone="secondary">{s.version}</Text>} />
             </SettingsGroup>
           </Section>
-          <Section spacing="settings" title={t("instance.services", "Services")}>
+          <Section spacing="settings" title={t("instance.services", "Services")} description={t("instance.servicesHint", "Refreshed every 10 seconds.")}>
             <SettingsGroup>
               <SettingsRow
                 title={SERVICE.postgres}

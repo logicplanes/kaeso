@@ -13,12 +13,7 @@ export function DesktopPage() {
   };
   const version = updates?.version ? t("account.desktopVersion", "Version {version}", { version: updates.version }) : undefined;
   return (
-    <SettingsPage
-      title={t("account.desktop", "Desktop")}
-      context={t("account.title", "Account")}
-      plain
-      description={t("account.desktopHint", "The Kaeso app on this computer and how it updates.")}
-    >
+    <SettingsPage title={t("account.desktop", "Desktop")} context={t("account.title", "Account")}>
       {platform && (
         <Section spacing="settings">
           <SettingsGroup>

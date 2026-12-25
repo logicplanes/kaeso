@@ -2,8 +2,19 @@ import { createContext, useContext, type ReactNode } from "react";
 
 const InsetContext = createContext(false);
 
-export function InsetContent({ children, inset = true }: { children: ReactNode; inset?: boolean | undefined }) {
-  return <InsetContext.Provider value={inset}>{children}</InsetContext.Provider>;
+const StartContext = createContext(false);
+
+/** `starts`: the content comes right under a page's title, which has the room a first section would add. */
+export function InsetContent({ children, inset = true, starts = false }: { children: ReactNode; inset?: boolean | undefined; starts?: boolean | undefined }) {
+  return (
+    <InsetContext.Provider value={inset}>
+      <StartContext.Provider value={starts}>{children}</StartContext.Provider>
+    </InsetContext.Provider>
+  );
+}
+
+export function useStarts(): boolean {
+  return useContext(StartContext);
 }
 
 export function useInset(): boolean {

@@ -30,12 +30,12 @@ describe("a page in German", () => {
   it("is drawn once its route's texts are in, never in English first", async () => {
     signedIn({ session: whoAmI({ user: person({ is_instance_admin: false }), locale: "de" }) });
     const { router } = await renderApp("/settings/account/profile", { locale: "de" });
-    expect(await screen.findByText("Ihr Name, Ihr Bild und Ihre E-Mail-Adresse, wie Ihre Kollegen sie sehen.")).toBeInTheDocument();
+    expect(await screen.findByText("Sie verlassen alle Organisationen; nicht rückgängig zu machen.")).toBeInTheDocument();
 
     const going = router.navigate({ to: "/settings/about" });
     await waitFor(() => expect(router.state.status).toBe("pending"));
     expect(screen.queryByText("The open-source AI gateway you run yourself")).not.toBeInTheDocument();
-    expect(screen.getByText("Ihr Name, Ihr Bild und Ihre E-Mail-Adresse, wie Ihre Kollegen sie sehen.")).toBeInTheDocument();
+    expect(screen.getByText("Sie verlassen alle Organisationen; nicht rückgängig zu machen.")).toBeInTheDocument();
 
     gate.open();
     await going;
@@ -63,7 +63,7 @@ describe("a page in German", () => {
     away.routes.clear();
     await router.navigate({ to: "/settings/account/profile" });
     expect(await screen.findByRole("link", { name: "Darstellung" })).toBeInTheDocument();
-    expect(await screen.findByText("Ihr Name, Ihr Bild und Ihre E-Mail-Adresse, wie Ihre Kollegen sie sehen.")).toBeInTheDocument();
+    expect(await screen.findByText("Sie verlassen alle Organisationen; nicht rückgängig zu machen.")).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("de");
   });
 });

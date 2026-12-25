@@ -80,13 +80,12 @@ describe("notification settings", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Member changes" })).toBeEnabled());
   });
 
-  it("has a title and description and no action beside them, only the choices of each email", async () => {
+  it("has a title and no action beside it, only the choices of each email", async () => {
     signedIn();
     on("GET", "me/notifications", notificationSettings());
     await renderApp(PATH);
     const page = screen.getByRole("main");
     expect(await within(page).findByRole("heading", { level: 1, name: "Notifications" })).toBeInTheDocument();
-    expect(within(page).getByText("The emails Kaeso sends you, and when they go out.")).toBeInTheDocument();
     await within(page).findByRole("switch", { name: "Weekly summary" });
     expect(
       within(page)

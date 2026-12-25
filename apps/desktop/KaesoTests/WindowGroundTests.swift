@@ -64,10 +64,11 @@ final class WindowGroundTests: XCTestCase {
         let panel = box(of: "[data-sidebar-panel]")
         let project = box(of: "[data-area=project]")
         XCTAssertTrue(moves(20, 400), "the rail below its pictures")
-        XCTAssertTrue(moves(12, project.midY), "the rail beside a picture")
+        XCTAssertTrue(moves(3, project.midY), "the rail beside a picture")
         XCTAssertTrue(moves(page.midX, page.maxY + 4), "under the card")
         XCTAssertTrue(moves(page.maxX + 4, 300), "right of the card")
         XCTAssertTrue(moves(page.midX, harness.titlebar.center), "the title line")
+        XCTAssertTrue(moves(230, harness.titlebar.center), "the title line over the panel")
         XCTAssertFalse(moves(project.midX, project.midY), "a picture in the rail is a button")
         XCTAssertFalse(moves(panel.midX, 400), "the panel")
         XCTAssertFalse(moves(page.midX, 400), "the page")
@@ -173,18 +174,16 @@ final class WindowGroundTests: XCTestCase {
         }
     }
 
-    // At 200% the console's rail is wider than the window buttons' room, and the panel still begins where it ends.
+    // The rail grows with the page, and the panel still begins where it ends.
     func testAtTheLargestPageZoomNoGroundShowsBetweenTheRailAndThePanel() {
         let page = show(size: NSSize(width: 2300, height: 900))
         for level in [1.75, 2] {
             while page.webView.pageZoom != level { page.zoom(by: 1) }
-            settle { page.sidebarWidth > 400 && abs(box(of: "[data-sidebar-panel]").minY * level - Card.inset) < 0.5 }
+            settle { page.sidebarWidth > 400 && abs(box(of: "[data-sidebar-panel]").minY * level - harness.titlebar.height) < 1 }
             let rail = box(of: "[data-sidebar-rail]"), panel = box(of: "[data-sidebar-panel]")
-            XCTAssertGreaterThanOrEqual(rail.width, 52, "\(level)")
+            XCTAssertEqual(rail.width, Card.rail, accuracy: 0.1, "\(level)")
             XCTAssertEqual(rail.maxX, panel.minX, accuracy: 0.1, "\(level)")
             XCTAssertEqual(panel.maxX, box(of: "[data-sidebar-follows]").minX, accuracy: 0.1, "\(level)")
-            let sidebar = harness.fromTop(harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:))))
-            XCTAssertEqual(sidebar.maxX, page.sidebarWidth - Titlebar.lineEdge, accuracy: 1, "\(level)")
         }
         page.zoom(by: nil)
     }
@@ -229,6 +228,12 @@ final class WindowGroundTests: XCTestCase {
         let body = "(() => { const r = document.body.getBoundingClientRect(); return [r.left, r.top].join(' '); })()"
         harness.settle { read(body) == "0 0" }
         XCTAssertEqual(read(body), "0 0", "it has a title bar of its own and leaves no room for this window's buttons")
+
+        popup.window?.setContentSize(NSSize(width: 1100, height: 600))
+        popup.webView.loadHTMLString(FakeConsole.html(title: "Overview", rail: true), baseURL: page.instance.url)
+        let title = "String(Math.round(document.querySelector('header h1')?.getBoundingClientRect().left))"
+        harness.settle { read(title) == "\(Int(Card.rail) + 24)" }
+        XCTAssertEqual(read(title), "\(Int(Card.rail) + 24)", "nor does its page's title")
 
         _ = read("kaesoShell.post({ type: 'frame', present: false, collapsed: false, rail: false, covered: false, width: 0, panel: '' }), ''")
         harness.settle(seconds: 0.5) { page.shellFrame != frame || page.theme == "dark" }

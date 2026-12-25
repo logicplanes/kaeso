@@ -29,14 +29,7 @@ export function OrgGeneralPage({ org }: { org: string }) {
   const transfers = rights.has("org.ownership.transfer");
   const deletes = rights.has("org.delete") && o?.state === "active" && session.org_deletion.allowed;
   return (
-    <OrgPage
-      org={org}
-      title={t("org.general.title", "General")}
-      plain
-      description={t("org.general.hint", "The organization's name, picture and id, who owns it, and its deletion.")}
-      hidden={t("org.general.hidden", "You can't see the general settings here")}
-      right="org.view"
-    >
+    <OrgPage org={org} title={t("org.general.title", "General")} hidden={t("org.general.hidden", "You can't see the general settings here")} right="org.view">
       {view.isError ? (
         <LoadFailed query={view} title={t("org.general.loadFailed", "The organization couldn't load")} />
       ) : !o ? (

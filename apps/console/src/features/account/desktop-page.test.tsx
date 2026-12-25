@@ -40,7 +40,6 @@ describe("desktop in the Kaeso app for Mac", () => {
     signedIn();
     const { user } = await renderApp(PATH);
     expect(await screen.findByRole("heading", { name: "Desktop", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("The Kaeso app on this computer and how it updates.")).toBeInTheDocument();
     expect(screen.getByText("Kaeso app for Mac")).toBeInTheDocument();
     expect(screen.getByText("Version 9.4.2")).toBeInTheDocument();
 
