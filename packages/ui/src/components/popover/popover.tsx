@@ -22,9 +22,9 @@ export const KAESO_POPOVER_VARIANTS = {
 } as const;
 export const KAESO_POPOVER_DEFAULT_VARIANTS = { padding: "form" } as const;
 
-// The head's words stand on the same edge as the content under them: 16px in, whatever part of it the popup pads.
-const HEAD = { form: "px-0", list: "px-10", none: "px-16" } as const;
-const SHEET = { form: "foot:px-16 foot:pt-0 foot:pb-16", list: "foot:pt-0", none: "" } as const;
+// The head's words stand on the same edge as the content under them: 20px in on a phone, whatever part of it the popup pads.
+const HEAD = { form: "px-0", list: "px-10", none: "px-20" } as const;
+const SHEET = { form: "foot:px-20 foot:pt-0 foot:pb-20", list: "foot:pt-0", none: "" } as const;
 
 type Side = "top" | "bottom" | "left" | "right";
 type Align = "start" | "center" | "end";

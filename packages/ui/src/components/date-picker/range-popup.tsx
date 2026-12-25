@@ -119,7 +119,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
           </button>
         </div>
         {/* On a phone the days wait for Custom: a preset is one tap, and the list stays within the thumb's reach. */}
-        <div className={cn("flex-col p-12 foot:px-16", !phone || custom ? "flex" : "hidden", !wide && "items-center")}>
+        <div className={cn("flex-col p-12 foot:px-20 foot:pb-20", !phone || custom ? "flex" : "hidden", !wide && "items-center")}>
           <Calendar
             mode="range"
             numberOfMonths={months}
