@@ -30,10 +30,12 @@ export { PhoneMenu } from "./phone-menu";
 import { copyLink } from "./copy-link";
 import { pinProject } from "./pins";
 import { samePage } from "./same-page";
+import { pageShape } from "./shown-place";
 
 // This file loads right after the shell, so the loading page is in before a page is slow enough to need it, and costs the
 // first load nothing.
 void Promise.allSettled([import("./route-pending").then((m) => m.PagePending.preload())]);
+void pageShape.load().catch(() => undefined);
 
 // The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
 export const openFeedback = () => void import("./listeners").then((m) => m.openFeedback());
