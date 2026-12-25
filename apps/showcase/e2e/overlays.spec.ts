@@ -91,3 +91,32 @@ for (const width of [700, 600]) {
     expect(at).toEqual({ width: width - 32, cut: 0 });
   });
 }
+
+test.describe("under a finger", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a dialog that ends in a text link doesn't scroll by the target nobody sees, nor say that there is more", async ({ page }) => {
+    await open(page, "/components/dialog/examples");
+    await page.locator("#ex-form").getByRole("button", { name: "Create key" }).first().tap();
+    const dialog = page.getByRole("dialog", { name: "Create key" });
+    await expect(dialog).toBeVisible();
+    const at = await dialog.evaluate(async (box) => {
+      const body = box.querySelector<HTMLElement>("[data-dialog-body]")!;
+      const link = document.createElement("button");
+      link.className = "relative self-start text-body tap-target";
+      link.textContent = "Email me a sign-in link instead";
+      body.firstElementChild!.append(link);
+      body.dispatchEvent(new Event("scroll"));
+      for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      const words = link.getBoundingClientRect();
+      const foot = box.querySelector<HTMLElement>("[data-dialog-footer]")!;
+      return {
+        target: getComputedStyle(link, "::after").height,
+        scrolls: body.scrollHeight - body.clientHeight,
+        line: foot.classList.contains("hairline-t-strong"),
+        room: Math.round(foot.querySelector("button")!.getBoundingClientRect().top - words.bottom),
+      };
+    });
+    expect(at).toEqual({ target: "44px", scrolls: 0, line: false, room: 20 });
+  });
+});
