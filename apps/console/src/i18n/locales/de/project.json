@@ -276,7 +276,7 @@
   "project.sources.refusedTitle": "Kaeso hat abgelehnt, was sie gesendet hat",
   "project.sources.renameFirst": "Geben Sie zuerst einen neuen Namen ein.",
   "project.sources.requests": "Anfragen",
-  "project.sources.rotateConfirmHint": "Der alte Schlüssel von {name} gilt dann nicht mehr: Ereignisse scheitern, bis der Client den neuen hat.",
+  "project.sources.rotateConfirmHint": "Der alte Schlüssel von {name} gilt dann sofort nicht mehr: Kaeso lehnt ab, bis der Client den neuen hat.",
   "project.sources.rotateHint": "Ein neuer Schlüssel stoppt den alten sofort; Archivieren ist endgültig und behält den Verlauf.",
   "project.sources.rotateTitle": "Schlüssel rotieren?",
   "project.sources.rotated": "Schlüssel rotiert",
