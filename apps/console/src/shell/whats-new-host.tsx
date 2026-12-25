@@ -19,8 +19,9 @@ export function WhatsNewHost() {
   const releases = unseen.length ? unseen : asked > askedBefore && news.data ? [news.data.running] : [];
   if (!releases.length) return null;
   return (
-    <Late quiet>
-      <WhatsNew key={asked} releases={releases} />
+    // On its own nobody misses it; who asks for it is told, each time.
+    <Late key={asked} quiet={asked === askedBefore}>
+      <WhatsNew releases={releases} />
     </Late>
   );
 }

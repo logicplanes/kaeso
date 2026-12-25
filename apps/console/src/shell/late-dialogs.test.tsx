@@ -1,7 +1,8 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestRecentSignIn } from "~/auth/recent-sign-in-store";
-import { signedIn } from "~/test/fixtures";
+import { setViewAs, viewingAs } from "~/auth/view-as";
+import { ALL_ORG_RIGHTS, ALL_PROJECT_RIGHTS, ORG, signedIn } from "~/test/fixtures";
 import { listed, projectData, projectPath } from "~/test/fixtures/project";
 import { on } from "~/test/network";
 import { asPhone } from "~/test/phone";
@@ -10,6 +11,7 @@ import { openCreateOrg } from "./create-org-host";
 import { openFeedback } from "./feedback-host";
 import { openShortcutSheet } from "./shortcuts-store";
 import { toast } from "./toast";
+import { showWhatsNew } from "./whats-new-request";
 
 // The tab was open before an update: none of these files is there any more.
 const gone = vi.hoisted(() => () => {
@@ -17,11 +19,26 @@ const gone = vi.hoisted(() => () => {
 });
 vi.mock("./create-org-dialog", gone);
 vi.mock("./feedback-dialog", gone);
+vi.mock("./palette-ui", gone);
 vi.mock("./shortcut-sheet", gone);
+vi.mock("./view-as-banner", gone);
+vi.mock("./whats-new-dialog", gone);
 vi.mock("~/auth/recent-sign-in-dialog", gone);
 vi.mock("~/kaeso/share-dialog", gone);
 vi.mock("~/kaeso/overview/period-menu", gone);
 vi.mock("~/features/project/analytics-breakdown", gone);
+
+const viewAs = () =>
+  setViewAs({
+    org: ORG,
+    kind: "role",
+    id: "member",
+    name: "Member",
+    role: { id: "member", kind: "builtin", name: "Member" },
+    rights: ALL_ORG_RIGHTS,
+    everyProject: ALL_PROJECT_RIGHTS,
+    projects: new Map(),
+  });
 
 const TITLE = "Part of the console couldn't load";
 
@@ -46,6 +63,9 @@ describe("what a person opens after an update took its file", () => {
     ["a new organization", openCreateOrg],
     ["feedback", openFeedback],
     ["the shortcuts", openShortcutSheet],
+    ["search", () => fireEvent.keyDown(window, { key: "k", ctrlKey: true })],
+    ["What's new", showWhatsNew],
+    ["another role's view", viewAs],
   ])("answers every try to open %s, and the page stays", async (_, open) => {
     await renderApp(projectPath());
     await screen.findByRole("heading", { level: 1, name: "Overview" });
@@ -61,10 +81,35 @@ describe("what a person opens after an update took its file", () => {
     await renderApp(projectPath());
     await screen.findByRole("heading", { level: 1, name: "Overview" });
     let again: Promise<boolean> | undefined;
-    act(() => void (again = requestRecentSignIn()));
-    await expect(again).resolves.toBe(false);
-    await said();
+    for (let press = 0; press < 2; press++) {
+      warned.mockClear();
+      act(() => void (again = requestRecentSignIn()));
+      await expect(again).resolves.toBe(false);
+      await said();
+      page();
+    }
+  });
+
+  it("ends another role's view that nothing on the page would tell of", async () => {
+    await renderApp(projectPath());
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    act(viewAs);
+    await waitFor(() => expect(viewingAs()).toBeNull());
+  });
+
+  it("says nothing where What's new would have come on its own", async () => {
+    const release = {
+      version: "40.5.0",
+      published_at: "2026-10-15T12:00:00Z",
+      prerelease: false,
+      notes: "",
+      url: "https://github.com/logicplanes/kaeso/releases/tag/v40.5.0",
+    };
+    on("GET", "me/whats-new", { current: "40.5.0", seen: "40.4.0", running: release, releases: [release] });
+    await renderApp(projectPath());
+    await waitFor(() => expect(console.error).toHaveBeenCalled());
     page();
+    expect(warned).not.toHaveBeenCalled();
   });
 
   it("answers every press on Share, and on a phone on the days shown", async () => {
