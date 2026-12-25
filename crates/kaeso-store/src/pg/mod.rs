@@ -357,6 +357,13 @@ pub async fn lock_setup(db: &mut sqlx::PgConnection) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// The time on PostgreSQL's server.
+pub async fn now(pool: &PgPool) -> Result<time::OffsetDateTime, StoreError> {
+    Ok(sqlx::query_scalar!("SELECT clock_timestamp() AS \"now!\"")
+        .fetch_one(pool)
+        .await?)
+}
+
 pub async fn ping(pool: &PgPool) -> Result<(), StoreError> {
     sqlx::query("SELECT 1").execute(pool).await?;
     Ok(())

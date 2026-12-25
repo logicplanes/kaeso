@@ -158,7 +158,7 @@ cargo xtask kpmr
 | `exchange_rates` | 5 分钟 | 在上次成功获取 6 小时后、或上次失败 15 分钟后获取欧洲央行的参考汇率（[货币](../../concepts/currencies.md)） |
 | `model_lines` | 10 分钟 | 按各自的策略把每个项目的模型系列移到服务商最新的模型 |
 | `org_deletion` | 10 分钟 | 删除到期应删除的组织 |
-| `cleanup` | 1 小时 | 删除过期的会话、令牌和邀请、旧的智能体活动和 Webhook 投递，以及 30 天前的用量写入 ID，并撤销未使用的智能体 |
+| `cleanup` | 1 小时 | 删除过期的会话、令牌和邀请、旧的智能体活动和 Webhook 投递，以及 30 天前的用量写入 ID 和已存储响应的记录，并撤销未使用的智能体 |
 | `key_expiry_warnings` | 1 小时 | 在 API 密钥或平台密钥到期前 7 天和 1 天发送邮件 |
 | `model_lifecycle` | 1 小时 | 发送模型停用的公告和警告，并在停用当天迁移到替代模型或添加替代模型（[模型生命周期](../../concepts/model-lifecycle.md)） |
 

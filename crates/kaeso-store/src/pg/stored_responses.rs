@@ -99,7 +99,7 @@ pub async fn set_project(
     Ok(())
 }
 
-/// Records a stored response, and forgets the project's responses that expired.
+/// Records a stored response.
 pub async fn insert(db: &sqlx::PgPool, r: &StoredResponse) -> Result<(), StoreError> {
     sqlx::query!(
         "INSERT INTO stored_responses (id_hash, org_id, project_id, credential_id, provider, model, \
@@ -118,13 +118,18 @@ pub async fn insert(db: &sqlx::PgPool, r: &StoredResponse) -> Result<(), StoreEr
     )
     .execute(db)
     .await?;
-    sqlx::query!(
-        "DELETE FROM stored_responses WHERE project_id = $1 AND expires_at < now()",
-        r.project_id
+    Ok(())
+}
+
+/// Forgets the responses that expired before `now`.
+pub async fn prune(db: &sqlx::PgPool, now: OffsetDateTime) -> Result<u64, StoreError> {
+    Ok(sqlx::query!(
+        "DELETE FROM stored_responses r USING projects p WHERE r.project_id = p.id AND r.expires_at < $1",
+        now
     )
     .execute(db)
-    .await?;
-    Ok(())
+    .await?
+    .rows_affected())
 }
 
 /// The project's stored response with this id, while the provider keeps it.

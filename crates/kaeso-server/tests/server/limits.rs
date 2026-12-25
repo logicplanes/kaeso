@@ -2516,7 +2516,7 @@ async fn a_counter_is_built_with_one_statement() {
     statements.taken();
     let at = kaeso_core::clock::Clock::now(&env.app.clock);
     let l = lims.first().unwrap();
-    let used = kaeso_server::services::limits::used_by(&state, uuid::Uuid::nil(), l, l.since(at));
+    let used = kaeso_server::services::limits::used_by(&state, uuid::Uuid::nil(), l, l.past(at));
     used.await.unwrap();
     assert_eq!(statements.taken().len(), 1);
 }

@@ -14,6 +14,17 @@ use time::{Duration, OffsetDateTime};
 // Authenticator codes and single sign-on allow about a minute.
 const TOLERATED: Duration = Duration::minutes(1);
 
+const CHECKED_WITHIN: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// Why something must not be ended or deleted because its time seems to be up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Doubt {
+    /// How far this server's clock is ahead of another's, negative when it is behind.
+    Off(&'static str, Duration),
+    /// No other server has said the time since the start.
+    Unchecked,
+}
+
 #[derive(Debug)]
 struct Reading {
     off: Duration,
@@ -28,6 +39,7 @@ pub struct ServerClock {
     // The last reading of each server asked.
     readings: Mutex<BTreeMap<String, Reading>>,
     warned: AtomicBool,
+    started: Instant,
 }
 
 impl ServerClock {
@@ -36,7 +48,22 @@ impl ServerClock {
             clock,
             readings: Mutex::default(),
             warned: AtomicBool::new(false),
+            started: Instant::now(),
         }
+    }
+
+    /// Whether what goes by this clock may be more than `tolerated` too early. An install that
+    /// reaches no other server goes by its own clock an hour after the start.
+    pub fn doubt(&self, tolerated: Duration) -> Option<Doubt> {
+        if let Some(off) = self.off().filter(|off| off.abs() > tolerated) {
+            return Some(Doubt::Off("other servers", off));
+        }
+        let heard = !self
+            .readings
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty();
+        (!heard && self.started.elapsed() < CHECKED_WITHIN).then_some(Doubt::Unchecked)
     }
 
     pub fn now(&self) -> OffsetDateTime {

@@ -8,7 +8,7 @@ use crate::currency::RateBook;
 
 pub mod window;
 
-pub use window::{Resets, Since, Weekday};
+pub use window::{Past, Resets, Since, Weekday};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -653,6 +653,22 @@ impl Limit {
                 Since::Days(s.date())
             }
             Some(s) => Since::At(s),
+        }
+    }
+
+    /// The usage its counter is built from: its window's, whole. A rolling window reaches an hour
+    /// past the current one, as the clocks of two gateways differ a little.
+    pub fn past(&self, now: OffsetDateTime) -> Past {
+        let until = match self.start(now) {
+            None => None,
+            Some(_) if self.rolling.is_some() => {
+                Some(window::rolling_start(1, now) + time::Duration::hours(2))
+            }
+            Some(_) => self.resets_at(now),
+        };
+        Past {
+            since: self.since(now),
+            until,
         }
     }
 
@@ -3527,6 +3543,36 @@ mod tests {
         );
         assert!(validate_usd(&l).is_ok());
         assert_eq!(l.describe(), "token budget of 5 tokens over 7 days");
+    }
+
+    #[test]
+    fn a_counter_is_built_from_its_windows_usage_alone() {
+        let now = datetime!(2026-03-10 07:30 UTC);
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::TokenBudget,
+            Period::Month,
+            dec!(5),
+        );
+        let past = l.past(now);
+        assert_eq!(
+            past.since,
+            Since::Days(datetime!(2026-03-01 0:00 UTC).date())
+        );
+        assert_eq!(past.until, Some(datetime!(2026-04-01 0:00 UTC)));
+        assert_eq!(past.last_day(), Some(datetime!(2026-03-31 0:00 UTC).date()));
+        // Berlin's March ends within the last UTC day it reaches into.
+        l.zone = Some("Europe/Berlin".into());
+        let past = l.past(now);
+        assert_eq!(past.until, Some(datetime!(2026-03-31 22:00 UTC)));
+        assert_eq!(past.last_day(), Some(datetime!(2026-03-31 0:00 UTC).date()));
+        l.period = Period::Hour;
+        l.rolling = Some(5);
+        assert_eq!(l.past(now).until, Some(datetime!(2026-03-10 9:00 UTC)));
+        l.rolling = None;
+        l.period = Period::Total;
+        assert_eq!((l.past(now).since, l.past(now).until), (Since::Ever, None));
+        assert_eq!(l.past(now).last_day(), None);
     }
 
     #[test]

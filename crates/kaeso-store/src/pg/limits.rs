@@ -1,5 +1,6 @@
 use kaeso_core::limits::{
-    Kind, Limit, Measure, NamedModel, Period, Resets, Scope, ScopedModel, Since, Subject, Weekday,
+    Kind, Limit, Measure, NamedModel, Past, Period, Resets, Scope, ScopedModel, Since, Subject,
+    Weekday,
 };
 use rust_decimal::Decimal;
 use sqlx::{PgConnection, PgExecutor};
@@ -965,7 +966,7 @@ impl<'a> Counted<'a> {
 async fn used_daily(
     db: impl PgExecutor<'_>,
     c: &Counted<'_>,
-    since: Option<Date>,
+    (since, last): (Option<Date>, Option<Date>),
     writes: &[Uuid],
 ) -> Result<(Used, Beside), StoreError> {
     let (level, user, account, key) = subject_columns(c.subject);
@@ -982,7 +983,7 @@ async fn used_daily(
            AND ($13::uuid IS NULL OR (org_id, user_id) IN (SELECT gm.org_id, gm.user_id FROM org_group_members gm WHERE gm.group_id = $13)) \
            AND ($8 OR catalogue_model_id = ANY($9::uuid[]) OR provider = ANY($10::text[]) \
              OR provider || '/' || model_id = ANY($11::text[])) \
-           AND ($12::date IS NULL OR day >= $12)",
+           AND ($12::date IS NULL OR day >= $12) AND ($15::date IS NULL OR day <= $15)",
         c.org,
         &c.projects,
         c.observed,
@@ -996,7 +997,8 @@ async fn used_daily(
         &c.named,
         since,
         c.group,
-        writes
+        writes,
+        last
     )
     .fetch_one(db)
     .await?;
@@ -1024,7 +1026,7 @@ async fn used_daily(
 async fn used_by_quarter(
     db: impl PgExecutor<'_>,
     c: &Counted<'_>,
-    from: OffsetDateTime,
+    (from, until): (OffsetDateTime, Option<OffsetDateTime>),
     writes: &[Uuid],
 ) -> Result<(Vec<(OffsetDateTime, Used)>, Beside), StoreError> {
     let (level, user, account, key) = subject_columns(c.subject);
@@ -1058,6 +1060,7 @@ async fn used_by_quarter(
            AND ($13::uuid IS NULL OR (org_id, user_id) IN (SELECT gm.org_id, gm.user_id FROM org_group_members gm WHERE gm.group_id = $13)) \
            AND ($8 OR catalogue_model_id = ANY($9::uuid[]) OR provider = ANY($10::text[]) \
              OR provider || '/' || model_id = ANY($11::text[])) \
+           AND ($15::timestamptz IS NULL OR quarter < $15) \
          GROUP BY quarter ORDER BY quarter NULLS FIRST",
         c.org,
         &c.projects,
@@ -1072,7 +1075,8 @@ async fn used_by_quarter(
         &c.named,
         from,
         c.group,
-        writes
+        writes,
+        until
     )
     .fetch_all(db)
     .await?;
@@ -1107,14 +1111,15 @@ fn whole(at: OffsetDateTime, secs: i64) -> OffsetDateTime {
 async fn used_since(
     db: impl PgExecutor<'_>,
     c: &Counted<'_>,
-    since: Since,
+    past: Past,
     writes: &[Uuid],
 ) -> Result<(Used, Beside), StoreError> {
-    match since {
-        Since::Ever => used_daily(db, c, None, writes).await,
-        Since::Days(day) => used_daily(db, c, Some(day), writes).await,
+    match past.since {
+        Since::Ever => used_daily(db, c, (None, past.last_day()), writes).await,
+        Since::Days(day) => used_daily(db, c, (Some(day), past.last_day()), writes).await,
         Since::At(at) => {
-            let (quarters, beside) = used_by_quarter(db, c, whole(at, 900), writes).await?;
+            let span = (whole(at, 900), past.until);
+            let (quarters, beside) = used_by_quarter(db, c, span, writes).await?;
             let mut sum = Used::default();
             for (_, used) in &quarters {
                 sum.add(used);
@@ -1134,18 +1139,18 @@ fn counted(project: Option<Uuid>, l: &Limit) -> Option<Counted<'_>> {
     }
 }
 
-/// What a limit has used since its window began, and which of `writes` that holds, from one
+/// What a limit has used in `past`, and which of `writes` that holds, from one
 /// statement: a write counts in both or in neither. `project` is the project of a project's
 /// limit; an organization's limit names its own.
 pub async fn used_beside(
     db: impl PgExecutor<'_>,
     project: Option<Uuid>,
     l: &Limit,
-    since: Since,
+    past: Past,
     writes: &[Uuid],
 ) -> Result<(Used, Beside), StoreError> {
     match counted(project, l) {
-        Some(c) => used_since(db, &c, since, writes).await,
+        Some(c) => used_since(db, &c, past, writes).await,
         None => Ok((Used::default(), Beside::default())),
     }
 }
@@ -1156,12 +1161,12 @@ pub async fn used_observed(
     project_id: Uuid,
     subject: Subject,
     scope: &Scope,
-    since: Since,
+    past: Past,
 ) -> Result<Used, StoreError> {
     used_since(
         db,
         &Counted::of_project(project_id, subject, scope, true),
-        since,
+        past,
         &[],
     )
     .await
@@ -1174,9 +1179,9 @@ pub async fn observed_of_org(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
     l: &Limit,
-    since: Since,
+    past: Past,
 ) -> Result<Used, StoreError> {
-    used_since(db, &Counted::of_org(org_id, l, true), since, &[])
+    used_since(db, &Counted::of_org(org_id, l, true), past, &[])
         .await
         .map(|(used, _)| used)
 }
@@ -1185,9 +1190,9 @@ pub async fn observed_of_org(
 pub async fn observed_of_group(
     db: impl PgExecutor<'_>,
     l: &Limit,
-    since: Since,
+    past: Past,
 ) -> Result<Used, StoreError> {
-    used_since(db, &Counted::of_group(l, true), since, &[])
+    used_since(db, &Counted::of_group(l, true), past, &[])
         .await
         .map(|(used, _)| used)
 }
@@ -1197,14 +1202,15 @@ pub async fn used_by_hour(
     db: impl PgExecutor<'_>,
     project: Option<Uuid>,
     l: &Limit,
-    from: OffsetDateTime,
+    (from, until): (OffsetDateTime, Option<OffsetDateTime>),
     writes: &[Uuid],
 ) -> Result<(Vec<HourUsed>, Beside), StoreError> {
     let Some(counted) = counted(project, l) else {
         return Ok((Vec::new(), Beside::default()));
     };
     let mut hours: Vec<HourUsed> = Vec::new();
-    let (quarters, beside) = used_by_quarter(db, &counted, whole(from, 3600), writes).await?;
+    let (quarters, beside) =
+        used_by_quarter(db, &counted, (whole(from, 3600), until), writes).await?;
     for (quarter, used) in quarters {
         let hour = whole(quarter, 3600);
         match hours.last_mut() {

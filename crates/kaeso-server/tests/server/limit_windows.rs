@@ -556,6 +556,37 @@ async fn budgets_count_a_day_whose_quarter_hours_began_at_its_midnight_once() {
 }
 
 #[tokio::test]
+async fn a_window_leaves_out_what_a_clock_that_ran_ahead_recorded_after_it() {
+    let env = common::v1::env(None, None).await;
+    let day = tomorrow(&env);
+    for at in [day + time::Duration::days(2), day] {
+        env.app.clock.set(utc(at, 12, 5));
+        assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+    }
+    env.app.state.in_flight.settled().await;
+    let mut limits = Vec::new();
+    for (zone, window, counted) in [
+        (Value::Null, json!({ "period": "day" }), "1"),
+        (Value::Null, json!({ "period": "hour", "rolling": 3 }), "1"),
+        (Value::Null, json!({ "period": "total" }), "2"),
+        (json!("Europe/Berlin"), json!({ "period": "hour" }), "1"),
+    ] {
+        set_zone(&env, zone).await;
+        let lim = limit(&env, request_budget(100, &window)).await;
+        assert_eq!(lim["used"], counted, "{window}, not written yet");
+        limits.push((lim["id"].as_str().unwrap().to_owned(), window, counted));
+    }
+    settle(&env).await;
+    for (id, window, counted) in limits {
+        let r = env
+            .app
+            .get(&format!("{}/limits/{id}", base(&env)), &env.owner.cookie)
+            .await;
+        assert_eq!(r.body["used"], counted, "{window}, written");
+    }
+}
+
+#[tokio::test]
 async fn a_time_zone_that_comes_back_counts_what_was_used_meanwhile() {
     let env = common::v1::env(None, None).await;
     let day = tomorrow(&env);

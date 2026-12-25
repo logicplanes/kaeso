@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM stored_responses r USING projects p WHERE r.project_id = p.id AND r.expires_at < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9979fd8f11b1ec6dd280d612707ebe9c39eabe63f06969ad76b6708e92b54320"
+}

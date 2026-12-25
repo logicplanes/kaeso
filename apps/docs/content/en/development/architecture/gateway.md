@@ -158,7 +158,7 @@ Every gateway runs the jobs in `crates/kaeso-server/src/jobs/mod.rs`, each first
 | `exchange_rates` | 5 minutes | Fetches the ECB's reference rates 6 hours after the last fetch that worked, or 15 minutes after one that failed ([currencies](../../concepts/currencies.md)) |
 | `model_lines` | 10 minutes | Moves each project's model lines to the provider's newest model, by their policy |
 | `org_deletion` | 10 minutes | Deletes the organizations whose deletion is due |
-| `cleanup` | 1 hour | Deletes stale sessions, tokens and invitations, old agent activity and webhook deliveries, and the ids of usage writes after 30 days, and revokes unused agents |
+| `cleanup` | 1 hour | Deletes stale sessions, tokens and invitations, old agent activity and webhook deliveries, and the ids of usage writes and what was noted of stored responses after 30 days, and revokes unused agents |
 | `key_expiry_warnings` | 1 hour | Emails 7 days and 1 day before an API key or platform key expires |
 | `model_lifecycle` | 1 hour | Sends model shutdown announcements and warnings, and on a shutdown day moves to or adds the replacement ([model lifecycle](../../concepts/model-lifecycle.md)) |
 
