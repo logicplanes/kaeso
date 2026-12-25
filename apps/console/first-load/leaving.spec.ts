@@ -49,10 +49,20 @@ async function open(browser: Browser, answers: Answers, { waitsFor, gone }: { wa
   return { tab, arrives, /** When the browser asked for the console's page. */ consoles, /** When it asked for the file that is gone. */ missed };
 }
 
+interface Link {
+  href: string;
+  click(): void;
+}
+
+/** Puts a link into the page and presses it there, in one go: a search for an element first would press later. */
 const press = (tab: Page, href: string) =>
-  tab.evaluate(
-    `(() => { const link = Object.assign(document.createElement("a"), { href: ${JSON.stringify(href)} }); document.body.append(link); link.click(); })()`,
-  );
+  tab.evaluate((to) => {
+    const { document } = globalThis as unknown as { document: { createElement(name: "a"): Link; body: { append(link: Link): void } } };
+    const link = document.createElement("a");
+    link.href = to;
+    document.body.append(link);
+    link.click();
+  }, href);
 
 const WAYS: Record<string, (tab: Page) => Promise<unknown>> = {
   "a link": (tab) => press(tab, ELSEWHERE),
