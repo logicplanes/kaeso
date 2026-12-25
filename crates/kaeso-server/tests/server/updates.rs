@@ -1999,6 +1999,8 @@ async fn automatic_in_the_next_hour(
         ],
     )
     .await;
+    // Half an hour before the window at any time of day, so a check made now is due again once it opens.
+    app.clock.set(next_hour(&app) + time::Duration::minutes(30));
     let owner = app.setup().await;
     let window = next_hour(&app);
     update_settings(
