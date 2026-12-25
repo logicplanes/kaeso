@@ -24,7 +24,7 @@ import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
-import { change, formatRate, METRICS, PREVIOUS, type MetricId, type Ranked } from "./metrics";
+import { formatRate, METRICS, PREVIOUS, type MetricId, type Ranked } from "./metrics";
 import { utcTimeFormat } from "./timeline";
 
 export const hourLabel = utcTimeFormat({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -225,17 +225,11 @@ export function rank(
   limit: number,
 ): { items: RankItem[]; loading: boolean; count: number; listed: number; failed: boolean; retry: (() => unknown) | undefined } {
   const q = o.grouped[dim];
-  const before = o.groupedBefore[dim];
+  const changes = o.changes[dim];
   const m = METRICS[metric];
   const rows = [...(q?.data ?? [])].filter((r) => m.rank(r) > 0).sort((a, b) => m.rank(b) - m.rank(a));
   const total = rows.reduce((a, r) => a + m.rank(r), 0) || 1;
   const shares = wholeShares(rows.map(m.rank));
-  const was = before?.data ? new Map(before.data.map((r) => [r.key, m.rank(r)])) : undefined;
-  const moved = (r: UsageRow) => {
-    if (!was) return {};
-    const c = change(m.rank(r), was.get(r.key));
-    return { change: c === undefined ? t("kaeso.analytics.newInPeriod", "New") : { value: c, better: m.better } };
-  };
   return {
     loading: !q || q.isPending || o.namesLoading,
     failed: !!q?.isError,
@@ -248,7 +242,7 @@ export function rank(
       label: entityLabel(o, dim, r),
       value: m.formatRank(m.rank(r), o.money),
       secondary: metric === "errors" ? formatRate(r.errors / r.requests) : shares[i],
-      ...moved(r),
+      change: changes?.of(metric, r),
       share: m.rank(r) / total,
     })),
   };

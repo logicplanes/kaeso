@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { usageRow } from "~/test/fixtures/org";
 import { moneyIn } from "~/format/currency";
-import { changeSoFar, forecast, forecastFrom, formatRate, formatShare, formatWith, METRICS, metricTotal, runningTotal } from "./metrics";
+import { changeSoFar, forecast, forecastFrom, formatRate, formatShare, formatWith, METRICS, metricTotal, formatTotal, without, runningTotal } from "./metrics";
 import { cellSpan } from "./spans";
 
 describe("the month's spend forecast", () => {
@@ -50,8 +50,31 @@ describe("the month's spend forecast", () => {
 
 describe("the cache hit", () => {
   it("is nothing without input tokens, and ranks by the tokens read from the cache", () => {
-    expect(metricTotal("cache", [])).toBe(0);
+    expect(metricTotal("cache", [])).toBeNaN();
+    expect(formatTotal("cache", [], moneyIn("USD"))).toBe("—");
     expect(METRICS.cache.rank(usageRow("2026-11-01", { cache_read_tokens: 400 }))).toBe(400);
+  });
+});
+
+describe("a rate", () => {
+  it("has no value on a day without requests, where a count has zero", () => {
+    const idle = usageRow("2026-11-01", { requests: 0, errors: 0, input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0 });
+    for (const row of [undefined, idle]) {
+      expect([METRICS.errors.of(row), METRICS.cache.of(row)]).toEqual([NaN, NaN]);
+      expect([METRICS.requests.of(row), METRICS.tokens.of(row), METRICS.tools.of(row)]).toEqual([0, 0, 0]);
+    }
+    expect(METRICS.errors.of(usageRow("2026-11-01", { requests: 40, errors: 0 }))).toBe(0);
+    expect(formatTotal("errors", [idle], moneyIn("USD"))).toBe("—");
+  });
+});
+
+describe("a row without today", () => {
+  it("holds what the other days had, and never less than nothing", () => {
+    const row = usageRow("proj_a", { requests: 120, errors: 6, input_tokens: 900, cost: "3.5", converted_cost: "3.5" });
+    const today = usageRow("proj_a", { requests: 20, errors: 1, input_tokens: 1_000, cost: "0.5", converted_cost: "0.5" });
+    expect(without(row, today)).toMatchObject({ requests: 100, errors: 5, input_tokens: 0 });
+    expect(Number(without(row, today).converted_cost)).toBe(3);
+    expect(without(row, undefined)).toBe(row);
   });
 });
 

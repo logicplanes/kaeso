@@ -48,7 +48,9 @@ function FailedCell({ o }: { o: Overview }) {
           ? { value: "—" }
           : {
               value: formatNumber(o.now.errors),
-              detail: t("kaeso.overview.ofRequests", "{rate} of requests", { rate: formatRate(o.now.requests ? o.now.errors / o.now.requests : 0) }),
+              detail: o.now.requests
+                ? t("kaeso.overview.ofRequests", "{rate} of requests", { rate: formatRate(o.now.errors / o.now.requests) })
+                : t("kaeso.usage.noRequests", "No requests in this period"),
             })}
         loading={o.loading}
       />
