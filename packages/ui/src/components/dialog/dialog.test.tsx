@@ -1439,3 +1439,12 @@ describe("LayerDialog header", () => {
     expect(header.querySelector("[data-dialog-close]")).toContainElement(screen.getByRole("button", { name: "Close" }));
   });
 });
+
+describe("LayerDialog on a phone", () => {
+  it("keeps one height while its pages and their rows change, by a rule on what marks its pages", () => {
+    render(<LayerDialog open layers={[{ title: "Add models", content: <p>Rows</p> }]} />);
+    expect(screen.getByText("Rows").closest("[data-dialog-layer]")).not.toBeNull();
+    const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
+    expect(css).toMatch(/@utility phone-dialog \{[^}]*&:has\(\[data-dialog-layer\]\) \{\s+height: calc\(100dvh - var\(--k-keyboard, 0px\)/);
+  });
+});

@@ -21,7 +21,7 @@ Give each app and script its own API key, and limit what it may call and spend. 
 > [!IMPORTANT]
 > Copy the key before you close the dialog. Kaeso keeps only a hash of it and can't show it again. If you haven't copied it, the console asks before it closes.
 
-The default expiry is 90 days, or the longest choice allowed. When the organization or the project sets a maximum key lifetime, longer choices and **Never** are hidden.
+The default expiry is 90 days, or the longest choice allowed. When the organization or the project sets a maximum key lifetime, longer choices and **Never** are hidden. On a phone, **Create now** in the first step makes the key at once, with this expiry and **Inference** alone.
 
 Creating a key needs these rights:
 

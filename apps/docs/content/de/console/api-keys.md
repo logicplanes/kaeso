@@ -21,7 +21,7 @@ Geben Sie jeder App und jedem Skript einen eigenen API-Schlüssel, und begrenzen
 > [!IMPORTANT]
 > Kopieren Sie den Schlüssel, bevor Sie den Dialog schließen. Kaeso speichert nur einen Hash davon und kann ihn nicht erneut anzeigen. Haben Sie ihn nicht kopiert, fragt die Konsole vor dem Schließen nach.
 
-Standardmäßig läuft ein Schlüssel nach 90 Tagen ab, oder nach der längsten erlaubten Option. Setzt die Organisation oder das Projekt eine maximale Schlüssellaufzeit, sind längere Optionen und **Nie** ausgeblendet.
+Standardmäßig läuft ein Schlüssel nach 90 Tagen ab, oder nach der längsten erlaubten Option. Setzt die Organisation oder das Projekt eine maximale Schlüssellaufzeit, sind längere Optionen und **Nie** ausgeblendet. Auf einem Smartphone erstellt **Jetzt erstellen** im ersten Schritt den Schlüssel sofort, mit dieser Ablaufzeit und nur mit **Inferenz**.
 
 Einen Schlüssel zu erstellen erfordert diese Rechte:
 
