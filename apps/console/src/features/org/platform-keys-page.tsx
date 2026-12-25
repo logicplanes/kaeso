@@ -275,10 +275,7 @@ function CreatePlatformKeyDialog({ org, onClose }: { org: string; onClose: () =>
           {
             id: "name",
             title: t("org.platformKeys.whatUses", "What uses it?"),
-            description: t(
-              "org.platformKeys.whatUsesHint",
-              "A script or tool, like Terraform; it has the Admin role's rights here and never calls models.",
-            ),
+            description: t("org.platformKeys.whatUsesHint", "A script or tool, like Terraform; it has the Admin role's rights here and never calls models."),
             blockedReason: name.trim() ? undefined : t("org.platformKeys.nameIt", "Give the key a name"),
             content: (
               <Input aria-label={common.name()} placeholder="Terraform" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
