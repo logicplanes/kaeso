@@ -90,8 +90,15 @@ updates:
       - dependency-name: shiki
         versions:
           - "4.6.1"
+      # 7 replaces the compiler's API, which typescript-eslint (typescript-eslint/typescript-eslint#13457), openapi-typescript
+      # (openapi-ts/openapi-typescript#2841) and our own scripts use; 6 still has it.
+      - dependency-name: typescript
+        versions:
+          - ">=7"
 
-  - package-ecosystem: pip
+  # Not `pip`, which compiles these files for one platform: `uv` takes `--universal`, the Python version and the hashes from
+  # the command at the file's head.
+  - package-ecosystem: uv
     directories:
       - /e2e
       - /apps/desktop/scripts/dmg

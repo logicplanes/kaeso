@@ -472,7 +472,7 @@
   "instance.updates.waitsSteps": "Kaeso {version} needs steps by hand; it waits for you.",
   "instance.updates.waitsUnprepared": "The updater can't install Kaeso {version}; it waits for you.",
   "instance.updates.weekly": "Weekly",
-  "instance.updates.whatsNew": "See what's new",
+  "instance.updates.whatsNew": "What's new",
   "instance.updates.when": "When",
   "instance.updates.whyCompose": "Your Compose files have changes the updater can't apply; follow the detail or update with the installer.",
   "instance.updates.whyDocker": "The updater couldn't reach Docker.",

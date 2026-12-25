@@ -144,10 +144,10 @@ describe("presets", () => {
     expect(presetDays("all", now)).toEqual({ from: "2026-10-14", to: "2026-10-14" });
   });
   it("compare with the prior period, except All time and a today that isn't over", () => {
-    expect(comparedWith("6m", "2026-04-15", "2026-10-14", now)).toBe("vs. prior 6 months");
-    expect(comparedWith("12m", "2025-10-15", "2026-10-14", now)).toBe("vs. prior 12 months");
-    expect(comparedWith("7d", "2026-10-08", "2026-10-14", now)).toBe("vs. prior 7 days");
-    expect(comparedWith(undefined, "2026-10-13", "2026-10-13", now)).toBe("vs. prior 1 day");
+    expect(comparedWith("6m", "2026-04-15", "2026-10-14", now)).toBe("Previous 6 months");
+    expect(comparedWith("12m", "2025-10-15", "2026-10-14", now)).toBe("Previous 12 months");
+    expect(comparedWith("7d", "2026-10-08", "2026-10-14", now)).toBe("Previous 7 days");
+    expect(comparedWith(undefined, "2026-10-13", "2026-10-13", now)).toBe("Previous day");
     expect(comparedWith("all", "2026-08-15", "2026-10-14", now)).toBeUndefined();
     expect(comparedWith("today", "2026-10-14", "2026-10-14", now)).toBeUndefined();
     expect(comparedWith(undefined, "2026-10-14", "2026-10-14", now)).toBeUndefined();

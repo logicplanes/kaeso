@@ -213,7 +213,7 @@ function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (r
           control={
             <div className="flex min-w-0 flex-wrap items-center gap-8">
               <Button size="sm" variant="ghost" onClick={showWhatsNew}>
-                {t("instance.updates.whatsNew", "See what's new")}
+                {t("instance.updates.whatsNew", "What's new")}
               </Button>
               {status}
               {!running && latest && u.can_apply && (

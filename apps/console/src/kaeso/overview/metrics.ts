@@ -122,9 +122,9 @@ const TOO_MUCH = 10;
 // Fewer requests than this make any change chance.
 const LEAST_REQUESTS = 100;
 
-/** A period up to today against the one before, day for day: today is still running, so it and its counterpart stay out. */
-export function changeSoFar(id: MetricId, days: { row: UsageRow | undefined }[], before: { row: UsageRow | undefined }[]): number | undefined {
-  const whole = (list: typeof days) => list.slice(0, days.length - 1).flatMap((d) => (d.row ? [d.row] : []));
+/** A period against the one before, day for day: in one up to today, which still runs, today and its counterpart stay out. */
+export function changeSoFar(id: MetricId, days: { row: UsageRow | undefined }[], before: { row: UsageRow | undefined }[], live = true): number | undefined {
+  const whole = (list: typeof days) => (live ? list.slice(0, days.length - 1) : list).flatMap((d) => (d.row ? [d.row] : []));
   const [now, then] = [whole(days), whole(before)];
   const [requests, base] = [metricTotal("requests", now), metricTotal("requests", then)];
   if (base < LEAST_REQUESTS || requests >= base * TOO_MUCH) return undefined;
