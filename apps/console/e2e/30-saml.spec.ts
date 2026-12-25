@@ -36,6 +36,8 @@ test("an identity provider is connected over SAML, and a new person signs in thr
   await page.getByRole("option", { name: /Join as Member/ }).click();
   await submitSteps(dialog, editing ? "Save" : "Connect");
   await expect(toastText(page, /Identity provider connected|Single sign-on saved/)).toBeVisible();
+  // The dialog, whose choice has the same words, is still leaving.
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByText("SAML 2.0", { exact: true })).toBeVisible();
   await expect(page.getByText("Register it at the provider as the reply address.")).toBeVisible();
   verifyDomain("saml.example");
