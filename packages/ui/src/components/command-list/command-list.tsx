@@ -232,6 +232,8 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const commands = value === undefined && !multiple;
   const checks = !multiple && !commands;
   const selected = useMemo(() => new Set(value == null ? [] : typeof value === "string" ? [value] : value), [value]);
+  // The column of the check only where there is one: without it the numbers would end before the edge for no reason.
+  const checkColumn = checks && selected.size > 0;
 
   const shown = useMemo(() => visibleGroups(groups, query, match), [groups, query, match]);
   const { rows, options, spans } = useMemo(() => buildRows(shown), [shown]);
@@ -405,7 +407,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
           {group.label}
         </span>
         {count !== undefined && <span className="ml-auto shrink-0 font-regular text-fg-tertiary tabular">{count}</span>}
-        {count !== undefined && checks && <span className="size-16 shrink-0" />}
+        {count !== undefined && checkColumn && <span className="size-16 shrink-0" />}
       </div>
     );
   };
@@ -442,7 +444,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
           </span>
         )}
         {item.meta !== undefined && <span className={cn(MENU_HINT, "pl-8 font-regular", figures(item.meta))}>{item.meta}</span>}
-        {checks && (
+        {checkColumn && (
           <span aria-hidden className="flex size-16 shrink-0 items-center justify-center text-fg">
             {isSelected && <Icon icon={icons.check} size="sm" />}
           </span>
@@ -517,7 +519,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
           className={cn("min-w-0 flex-1 bg-transparent text-ellipsis text-fg outline-none placeholder:text-fg-tertiary", look.input)}
         />
       </div>
-      {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-8 px-12 py-8 hairline-b-strong">{toolbar}</div>}
+      {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-8 px-4 py-6 hairline-b-strong">{toolbar}</div>}
       <div
         ref={scroller}
         id={listId}

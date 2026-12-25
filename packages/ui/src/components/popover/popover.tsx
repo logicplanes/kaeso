@@ -15,8 +15,8 @@ export type { PopoverProps } from "./popover-root.js";
 
 export const KAESO_POPOVER_VARIANTS = {
   padding: {
-    form: { classes: "p-12", description: "12px: forms and free content (default)" },
-    list: { classes: "p-6", description: "6px: lists of rows, concentric with 4px items" },
+    form: { classes: "p-16", description: "16px: forms and free content (default)" },
+    list: { classes: "p-6", description: "6px: lists of rows, concentric with their 8px corners" },
     none: { classes: "p-0", description: "No padding: calendars and custom layouts" },
   },
 } as const;
@@ -30,7 +30,7 @@ type Side = "top" | "bottom" | "left" | "right";
 type Align = "start" | "center" | "end";
 
 export const POPOVER_POPUP =
-  "z-50 rounded-popover bg-raised text-body text-fg shadow-raised outline-none popup-motion max-h-(--available-height) max-w-(--available-width) overflow-auto overscroll-contain scrollbar-quiet";
+  "z-50 rounded-popover layer-tone bg-raised text-body text-fg shadow-raised outline-none popup-motion away max-h-(--available-height) max-w-(--available-width) overflow-auto overscroll-contain scrollbar-quiet";
 
 export interface PopoverContentProps {
   children: ReactNode;
@@ -69,7 +69,7 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
           {...(layer.phone ? { initialFocus: popup } : {})}
           data-phone-layer=""
           {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
-          className={cn(POPOVER_POPUP, KAESO_POPOVER_VARIANTS.padding[padding].classes, layer.sheet && ["foot:phone-sheet-popup", SHEET[padding]], className)}
+          className={cn(POPOVER_POPUP, KAESO_POPOVER_VARIANTS.padding[padding].classes, layer.sheet && ["foot:phone-sheet-popup foot:phone-plate", SHEET[padding]], className)}
         >
           {layer.phone && (
             <PhoneLayerHead
@@ -77,7 +77,7 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
               // Base UI keeps the focus in it, and the page behind it away from screen readers, only while it holds a close button.
               close={
                 <PopoverClose>
-                  <Button variant="ghost" size="xs" icon={icons.close} aria-label={t("popover.close", "Close")} tooltip={false} className="-mr-6" />
+                  <Button variant="quiet" size="sm" icon={icons.close} aria-label={t("popover.close", "Close")} tooltip={false} className="-my-4 -mr-8" />
                 </PopoverClose>
               }
             >
@@ -85,7 +85,7 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
             </PhoneLayerHead>
           )}
           {title && (
-            <BasePopover.Title className={cn("mb-8 text-body font-semibold text-fg wrap-anywhere", layer.sheet && "foot:sr-only")}>{title}</BasePopover.Title>
+            <BasePopover.Title className={cn("mb-12 text-body-lg font-semibold text-fg wrap-anywhere", layer.sheet && "foot:sr-only")}>{title}</BasePopover.Title>
           )}
           <InsetContent inset={false}>
             <GutterContent padded={padding === "form"}>{children}</GutterContent>

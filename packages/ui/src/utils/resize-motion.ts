@@ -6,7 +6,8 @@ interface Size {
 }
 
 const px = (v: string) => parseFloat(v) || 0;
-const ms = (v: string) => px(v) * (/\ds\s*$/.test(v) ? 1000 : 1);
+/** A duration of the stylesheet in milliseconds: built, it may be written in seconds. */
+export const ms = (v: string) => px(v) * (/\ds\s*$/.test(v) ? 1000 : 1);
 const sizeOf = (box: HTMLElement): Size => {
   const s = getComputedStyle(box);
   return { w: px(s.width), h: px(s.height) };
@@ -49,7 +50,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     };
     const play = (from: Size, to: Size, duration: number, easing: string, at: number) => {
       for (const body of box.querySelectorAll<HTMLElement>("[data-dialog-body]"))
-        if (body.scrollHeight <= body.clientHeight) body.setAttribute("data-resize-clip", "");
+        if (body.scrollHeight <= body.clientHeight || body.querySelector("[data-leaving]")) body.setAttribute("data-resize-clip", "");
       box.setAttribute("data-resizing", "");
       const run = box.animate(
         [
@@ -75,7 +76,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       const to = sizeOf(box);
       const style = getComputedStyle(box);
       const duration = ms(style.getPropertyValue("--k-duration-dialog"));
-      const easing = style.getPropertyValue("--k-ease-move").trim() || "ease-out";
+      const easing = style.getPropertyValue("--k-ease-drawer").trim() || "ease-out";
       if (running && origin && size && near(to, size)) return play(origin, to, duration, easing, at);
       size = to;
       const resized = view !== (view = viewport());
@@ -94,6 +95,16 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
       }
       play(from, to, duration, easing, 0);
     };
+    // What a finger or a pointer is on stands still until the press is over, or the click would go nowhere.
+    const hold = () => {
+      const held = motion;
+      if (!held) return;
+      held.pause();
+      const release = () => setTimeout(() => motion === held && held.play());
+      window.addEventListener("pointerup", release, { once: true });
+      window.addEventListener("pointercancel", release, { once: true });
+    };
+    box.addEventListener("pointerdown", hold);
     const observer = new ResizeObserver(change);
     sync.current = () => {
       const now = new Set(resizeSources(box));
@@ -115,6 +126,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     return () => {
       sync.current = null;
       observer.disconnect();
+      box.removeEventListener("pointerdown", hold);
       stop();
     };
   }, [box]);

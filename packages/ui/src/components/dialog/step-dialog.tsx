@@ -1,6 +1,7 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../button/button.js";
-import { Dialog, KAESO_DIALOG_VARIANTS, type UnsavedQuestion } from "./dialog.js";
+import { Dialog, KAESO_DIALOG_VARIANTS, StepCount, type UnsavedQuestion } from "./dialog.js";
+import { useTurn } from "./leaving.js";
 import { focusDialogSection } from "./focus.js";
 import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { useUiText } from "../../i18n/context.js";
@@ -64,10 +65,6 @@ export function useStepDialog(): StepDialogControls | null {
   return useContext(StepDialogContext);
 }
 
-function reducedMotion() {
-  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-}
-
 const bodyOf = (el: HTMLElement | null | undefined) => el?.closest<HTMLElement>("[data-dialog-body]") ?? null;
 
 export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function StepDialog(
@@ -80,7 +77,6 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   const t = useUiText();
   const [announced, setAnnounced] = useState(false);
   const [continuing, setContinuing] = useState(false);
-  const [enter, setEnter] = useState<"forward" | "back" | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const [opened, setOpened] = useState({ open, defaultStep });
   if (opened.open !== open || opened.defaultStep !== defaultStep) {
@@ -88,18 +84,19 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
     if (open || opened.defaultStep !== defaultStep) {
       setIndex(defaultStep);
       setAnnounced(false);
-      setEnter(null);
     }
   }
   const sections = useRef<(HTMLElement | null)[]>([]);
+  const { leaving, enter, gone } = useTurn(index, sections);
   const resultSection = useRef<HTMLElement | null>(null);
   const moved = useRef(false);
   const shown = useRef(index);
+  const stood = useRef(0);
   const go = (to: number) => {
+    stood.current = bodyOf(sections.current[index])?.scrollTop ?? 0;
     moved.current = true;
     setRefused(null);
     setAnnounced(true);
-    setEnter(reducedMotion() ? null : to > index ? "forward" : "back");
     setIndex(to);
   };
   useLayoutEffect(() => {
@@ -162,7 +159,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   const continueLabel = t("stepDialog.continue", "Continue");
   const [heardBefore, heardAfter = ""] = t("stepDialog.stepAnnouncement", "Step {current} of {total}: {title}", progress).split("{title}");
   const stepList = (
-    <div className="-m-8 overflow-clip p-8">
+    <div className="relative">
       {steps.map((s, i) => (
         <section
           key={s.id}
@@ -170,14 +167,14 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
             sections.current[i] = el;
           }}
           aria-labelledby={`${uid}-step-${s.id}`}
-          {...(i !== index ? { hidden: true } : enter ? { "data-enter": enter } : {})}
-          className="flex min-w-0 flex-col gap-16 step-motion"
+          {...(i === leaving ? { "data-leaving": "", inert: true, onAnimationEnd: gone, style: { marginTop: -stood.current } } : i !== index ? { hidden: true } : enter ? { "data-enter": enter } : {})}
+          className="flex min-w-0 animate-layer-in flex-col gap-16"
         >
           <div className="flex flex-col gap-4">
-            <h3 id={`${uid}-step-${s.id}`} tabIndex={-1} className="text-body-lg font-medium text-fg outline-none">
+            <h3 id={`${uid}-step-${s.id}`} tabIndex={-1} className="text-title-sm font-semibold text-fg text-balance outline-none">
               {s.title}
             </h3>
-            {s.description && <p className="text-small text-fg-secondary">{s.description}</p>}
+            {s.description && <p className="text-body text-fg-secondary text-pretty">{s.description}</p>}
           </div>
           {s.content}
           {i === index && refused && (
@@ -197,18 +194,19 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   };
   if (result)
     return (
+      <StepCount value={false}>
       <Dialog ref={ref} {...frame} anchor="top" size={result.size ?? size} title={result.title} description={result.description} footer={result.footer}>
         <p className="sr-only" aria-live="polite">
           {result.title}
         </p>
-        <div className="-m-8 overflow-clip p-8">
-          <section ref={resultSection} {...(reducedMotion() ? {} : { "data-enter": "forward" })} className="flex min-w-0 flex-col step-motion">
-            {result.content}
-          </section>
-        </div>
+        <section ref={resultSection} data-enter="forward" className="flex min-w-0 animate-layer-in flex-col">
+          {result.content}
+        </section>
       </Dialog>
+      </StepCount>
     );
   return (
+    <StepCount value={steps.length > 1}>
     <Dialog
       ref={ref}
       {...frame}
@@ -258,6 +256,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
       </p>
       <StepDialogContext.Provider value={controls}>{stepList}</StepDialogContext.Provider>
     </Dialog>
+    </StepCount>
   );
 });
 StepDialog.displayName = "StepDialog";

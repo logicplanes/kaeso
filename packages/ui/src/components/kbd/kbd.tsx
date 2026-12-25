@@ -5,6 +5,7 @@ import { englishText, useUiText, type UiText } from "../../i18n/context.js";
 export const KAESO_KBD_VARIANTS = {
   tone: {
     default: { classes: "bg-fill-1 text-fg-secondary shadow-ring", description: "On panels and raised surfaces" },
+    plain: { classes: "min-w-0 bg-transparent px-0 text-current shadow-none", description: "Without a cap, beside the label of a menu's item" },
     onInk: { classes: "bg-on-ink/15 text-on-ink/80 shadow-none", description: "Inside ink surfaces (toasts, the selection bar)" },
   },
 } as const;
@@ -97,7 +98,7 @@ export const Kbd = forwardRef<HTMLElement, KbdProps>(function Kbd({ children, ke
       {steps.map((chord, i) => (
         <Fragment key={i}>
           {i > 0 && <span className={cn("text-caption font-medium", tone === "onInk" ? "text-on-ink/70" : "text-fg-secondary")}>{t("kbd.then", "then")}</span>}
-          <span className="inline-flex items-center gap-2">
+          <span className={cn("inline-flex items-center", tone === "plain" ? "gap-4" : "gap-2")}>
             {chord.map((k, j) => (
               <KeyCap key={`${k}-${j}`} tone={tone}>
                 {k}

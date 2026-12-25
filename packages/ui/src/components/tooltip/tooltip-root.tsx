@@ -10,7 +10,7 @@ import { KAESO_TOOLTIP_DEFAULT_VARIANTS, KAESO_TOOLTIP_VARIANTS, type TooltipPro
 import type { TriggerProps, TriggerPropsStore } from "./trigger-props.js";
 
 // A tooltip is a dark island in both themes, so it never reads as another light control beside the one it names.
-const popupClasses = "flex items-center gap-8 bg-tooltip text-small font-medium text-fg shadow-xs popup-motion";
+const popupClasses = "flex items-center gap-8 bg-tooltip text-small font-medium text-fg shadow-xs popup-motion away";
 
 export function TooltipRoot({
   content,
@@ -25,6 +25,10 @@ export function TooltipRoot({
   delay,
   sideOffset = 8,
 }: TooltipProps & { triggerProps: TriggerPropsStore }) {
+  // It leaves with the words it had, also where what it says changes back as it goes.
+  const [last, setLast] = useState(content);
+  if (open !== false && last !== content) setLast(content);
+  const shown = open === false ? last : content;
   return (
     <BaseTooltip.Root
       {...(open !== undefined ? { open } : {})}
@@ -43,8 +47,8 @@ export function TooltipRoot({
           className="z-70"
         >
           <TooltipPopup shape={shape}>
-            <span>{content}</span>
-            {shortcut && <Kbd keys={shortcut} />}
+            <span>{shown}</span>
+            {shortcut && <Kbd keys={shortcut} tone="plain" className="text-fg-tertiary" />}
           </TooltipPopup>
         </BaseTooltip.Positioner>
       </BaseTooltip.Portal>
@@ -64,7 +68,12 @@ HandOver.displayName = "Tooltip.HandOver";
 // open, so a hovered or focused button would turn to its pressed look half a second later.
 export function mergeTriggerProps(given: TriggerProps, own: object): object {
   const { ref: _ref, "data-popup-open": _open, onFocus, ...props } = given as TriggerProps & { "data-popup-open"?: unknown | undefined };
-  const focused = onFocus && { onFocus: (e: FocusEvent<Element>) => void (focusMoves() || onFocus(e)) };
+  // Focus that comes back from a menu or a dialog as it closes asks for nothing.
+  const returns = (e: FocusEvent<Element>) => {
+    const layer = e.relatedTarget?.closest("[data-phone-layer], [role=menu], [role=listbox]");
+    return !!layer && !layer.contains(e.currentTarget);
+  };
+  const focused = onFocus && { onFocus: (e: FocusEvent<Element>) => void (focusMoves() || returns(e) || onFocus(e)) };
   return mergeProps<"button">({ ...props, ...focused }, own);
 }
 

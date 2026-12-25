@@ -62,6 +62,16 @@
   }
 }
 @custom-variant focus-within-visible (:root:not([data-k-pointer]) &:has(:focus-visible), &[data-force~="focus"]);
+@custom-variant night {
+  [data-theme="dark"] & {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) & {
+      @slot;
+    }
+  }
+}
 @custom-variant dragging (&[data-dragging], &[data-force~="dragging"]);
 @custom-variant reduced (@media (prefers-reduced-motion: reduce));
 @custom-variant dialog-narrow (@container (width < 24rem));
@@ -218,14 +228,15 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
   &[data-disabled],
   &[aria-disabled="true"],
   &[data-force~="disabled"] {
-    opacity: 0.4;
+    background-color: var(--k-fill-2);
+    color: var(--k-text-disabled);
     box-shadow: none;
     filter: none;
   }
@@ -255,14 +266,15 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
   &[data-disabled],
   &[aria-disabled="true"],
   &[data-force~="disabled"] {
-    opacity: 0.4;
+    background-color: var(--k-fill-2);
+    color: var(--k-text-disabled);
     box-shadow: none;
     filter: none;
   }
@@ -348,7 +360,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -381,7 +393,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -412,7 +424,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -446,7 +458,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -870,82 +882,80 @@
 /* Popups grow from their trigger (Base UI's --transform-origin), never from nothing; opened or closed from the
    keyboard, or a tooltip right after another (data-instant), they appear and go at once. */
 @utility popup-motion {
+  --k-away: translateY(-4px) scale(0.98);
   transform-origin: var(--transform-origin, center);
   transition-property: opacity, transform;
-  transition-duration: var(--k-duration-overlay);
+  transition-duration: var(--k-duration-press), var(--k-duration-overlay);
   transition-timing-function: var(--k-ease-overlay);
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  &[data-ending-style] {
-    transition-duration: var(--k-duration-close-overlay);
-    transition-timing-function: var(--k-ease-exit);
-  }
-  &[data-instant] {
-    transition-duration: 0ms;
+  &[data-side="top"] {
+    --k-away: translateY(4px) scale(0.98);
   }
 }
 /* Dialogs grow in place, centred. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
 @utility dialog-motion {
+  --k-away: translateY(6px) scale(0.985);
   transition-property: opacity, transform;
-  transition-duration: var(--k-duration-dialog);
+  transition-duration: var(--k-duration-fast), var(--k-duration-dialog);
   transition-timing-function: var(--k-ease-overlay);
-  &[data-starting-style],
-  &[data-ending-style] {
+  /* Under another dialog it steps back, and the dim that lies over the page lies over it too. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: var(--k-overlay);
     opacity: 0;
-    transform: scale(0.95);
-  }
-  &[data-ending-style] {
-    transition-duration: var(--k-duration-close-dialog);
-    transition-timing-function: var(--k-ease-exit);
+    transition: opacity var(--k-duration-dialog) var(--k-ease-standard);
     pointer-events: none;
   }
-  :root:not([data-k-pointer]) & {
-    transition-duration: 0ms;
+  &[data-nested] {
+    margin-top: 56px;
+  }
+  &[data-nested-dialog-open] {
+    transform: translateY(-8px) scale(0.96);
+    &::after {
+      opacity: 1;
+    }
   }
 }
 @utility backdrop-motion {
   transition-property: opacity;
-  transition-duration: var(--k-duration-dialog);
+  transition-duration: var(--k-duration-fast);
   transition-timing-function: var(--k-ease-standard);
+}
+/* How a layer comes and goes. Each kind says where it is while it isn't there (`--k-away`, and `--k-gone` for one that stays
+   opaque); one that mounts already open starts from there as well, and one a key opened or closed is there at once. */
+@utility away {
   &[data-starting-style],
   &[data-ending-style] {
-    opacity: 0;
+    opacity: var(--k-gone, 0);
+    transform: var(--k-away, none);
+  }
+  @starting-style {
+    opacity: var(--k-gone, 0);
+    transform: var(--k-away, none);
   }
   &[data-ending-style] {
-    transition-duration: var(--k-duration-close-dialog);
+    transition-duration: var(--k-leave, var(--k-duration-close-overlay));
+    transition-timing-function: var(--k-ease-exit);
     pointer-events: none;
   }
+  &[data-instant],
+  &[data-swiping],
   :root:not([data-k-pointer]) & {
     transition-duration: 0ms;
   }
 }
 @utility sheet-motion {
+  --k-away: translateX(16px);
+  --k-leave: var(--k-duration-close-sheet);
   transition-property: opacity, transform;
   transition-duration: var(--k-duration-sheet);
   transition-timing-function: var(--k-ease-drawer);
-  --k-sheet-from: translateX(16px);
   &[data-side="left"] {
-    --k-sheet-from: translateX(-16px);
+    --k-away: translateX(-16px);
   }
   &[data-side="bottom"] {
-    --k-sheet-from: translateY(16px);
-  }
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 0;
-    transform: var(--k-sheet-from);
-  }
-  &[data-ending-style] {
-    transition-duration: var(--k-duration-close-sheet);
-    transition-timing-function: var(--k-ease-exit);
-    pointer-events: none;
-  }
-  :root:not([data-k-pointer]) &,
-  &[data-swiping] {
-    transition-duration: 0ms;
+    --k-away: translateY(16px);
   }
 }
 @utility indicator-motion {
@@ -1500,7 +1510,7 @@
    the positioner with inline styles, so these need their !important. */
 @utility phone-sheet {
   position: fixed !important;
-  inset: auto 0 var(--k-keyboard, 0px) 0 !important;
+  inset: auto 8px calc(var(--k-keyboard, 0px) + 8px) !important;
   width: auto !important;
   max-width: none !important;
   transform: none !important;
@@ -1526,30 +1536,10 @@
   min-width: 0 !important;
   max-width: none !important;
   max-height: min(76dvh, calc(100dvh - var(--k-keyboard, 0px) - 64px)) !important;
-  /* The room of the home bar, whatever padding the popup itself has. */
-  border-bottom: env(safe-area-inset-bottom, 0px) solid transparent;
-  border-radius: var(--k-radius-dialog) var(--k-radius-dialog) 0 0;
   box-shadow: var(--k-shadow-dialog);
-  transition-duration: var(--k-duration-sheet);
-  transition-timing-function: var(--k-ease-drawer);
   /* A menu closed by a press or a key goes at once beside its button; across a whole screen it would only vanish. */
-  &[data-instant] {
+  &[data-instant]:not([data-swiping]) {
     transition-duration: var(--k-duration-sheet);
-  }
-  &[data-swiping] {
-    transition-duration: 0ms;
-  }
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 1;
-    transform: translateY(100%);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &[data-starting-style],
-    &[data-ending-style] {
-      opacity: 0;
-      transform: none;
-    }
   }
 }
 /* A sheet beside a page fills a phone's screen. */
@@ -1562,9 +1552,7 @@
 }
 /* A searchable picker keeps one height while its rows come and go, and ends on the keyboard. */
 @utility phone-picker {
-  inset: calc(56px + env(safe-area-inset-top, 0px)) 0 var(--k-keyboard, 0px) 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  border-radius: var(--k-radius-dialog) var(--k-radius-dialog) 0 0;
+  inset: calc(56px + env(safe-area-inset-top, 0px)) 8px calc(var(--k-keyboard, 0px) + 8px);
 }
 /* The grip a layer is dragged away by, at the middle of its head. */
 @utility phone-layer-grip {
@@ -1583,42 +1571,33 @@
 }
 /* A dialog on a phone, the same way: across the screen's foot, its action at the end nearest the thumb. */
 @utility phone-dialog-room {
-  align-items: flex-end;
-  padding: 24px 0 var(--k-keyboard, 0px);
+  justify-content: flex-end;
+  &::before {
+    content: none;
+  }
+  padding: 24px 8px calc(var(--k-keyboard, 0px) + 8px);
 }
 @utility phone-dialog {
   /* One whose pages take each other's place keeps one height, so neither a page nor its rows' arrival moves its head. */
   &:has([data-dialog-layer]) {
-    height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
+    height: 100dvh;
   }
-  width: 100%;
   max-width: none;
-  max-height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
+  max-height: calc(100dvh - var(--k-keyboard, 0px) - 32px - env(safe-area-inset-top, 0px));
+}
+/* A plate at the foot of a phone's screen floats a thumb's edge over it, with the room of the home bar inside. */
+@utility phone-plate {
+  --k-gone: 1;
+  --k-leave: var(--k-duration-close-sheet);
+  --k-away: translateY(calc(100% + 8px)) !important;
+  border-bottom: max(0px, env(safe-area-inset-bottom, 0px) - 8px) solid transparent;
+  border-radius: var(--k-radius-dialog);
   transition-duration: var(--k-duration-sheet);
   transition-timing-function: var(--k-ease-drawer);
-  &[data-swiping] {
-    transition-duration: 0ms;
-  }
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 1;
-    transform: translateY(100%);
-  }
   @media (prefers-reduced-motion: reduce) {
-    &[data-starting-style],
-    &[data-ending-style] {
-      opacity: 0;
-      transform: none;
-    }
+    --k-gone: 0;
+    --k-away: none !important;
   }
-}
-@utility phone-dialog-frame {
-  width: 100%;
-  max-width: none;
-  max-height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 /* The button of a chip that can only go covers the whole chip, 44px high for a finger. */
 @utility chip-tap {
@@ -2268,8 +2247,15 @@
     padding: 0;
     text-align: center;
   }
+  @media (pointer: coarse) and (max-width: 639px) {
+    .k-cal td.k-day > button {
+      min-width: 40px;
+      min-height: 40px;
+    }
+  }
   .k-cal td.k-day > button {
     display: inline-flex;
+    vertical-align: top;
     width: 36px;
     height: 36px;
     align-items: center;
@@ -2306,15 +2292,7 @@
     background: transparent;
   }
   .k-cal td.k-range-middle {
-    background: var(--k-fill-2);
-  }
-  .k-cal td.k-range-middle:first-child {
-    border-top-left-radius: 9999px;
-    border-bottom-left-radius: 9999px;
-  }
-  .k-cal td.k-range-middle:last-child {
-    border-top-right-radius: 9999px;
-    border-bottom-right-radius: 9999px;
+    background: var(--k-fill-1);
   }
   .k-cal td.k-range-middle > button {
     background: transparent;
@@ -2327,10 +2305,10 @@
     }
   }
   .k-cal td.k-range-start:not(.k-range-end) {
-    background: linear-gradient(90deg, transparent 50%, var(--k-fill-2) 50%);
+    background: linear-gradient(90deg, transparent 50%, var(--k-fill-1) 50%);
   }
   .k-cal td.k-range-end:not(.k-range-start) {
-    background: linear-gradient(90deg, var(--k-fill-2) 50%, transparent 50%);
+    background: linear-gradient(90deg, var(--k-fill-1) 50%, transparent 50%);
   }
   .k-cal td.k-selected > button,
   .k-cal td.k-range-start > button,
@@ -2389,45 +2367,35 @@
   }
 }
 
-/* A dialog's layers and steps crossfade in place: content that slides sideways inside a popup that is itself
-   fading and scaling reads as two motions fighting. */
-@keyframes k-layer-in {
+/* A dialog's layers and steps take each other's place in one movement: the old one fades out over the new one as it comes,
+   so no frame is empty, while the box takes its new size and its foot rides on the edge. */
+@keyframes k-fade-in {
   from {
     opacity: 0;
-    filter: blur(2px);
+    transform: translateX(var(--k-from, 8px));
+  }
+}
+@keyframes k-fade-out {
+  to {
+    opacity: 0;
   }
 }
 @utility animate-layer-in {
-  animation: k-layer-in var(--k-duration-dialog) var(--k-ease-overlay);
-}
-@utility step-motion {
   &[data-enter] {
-    animation: k-layer-in var(--k-duration-dialog) var(--k-ease-overlay);
+    animation: k-fade-in var(--k-duration-dialog) var(--k-ease-standard);
+  }
+  &[data-enter="back"] {
+    --k-from: -8px;
+  }
+  &[data-leaving] {
+    position: absolute;
+    inset: 0 0 auto;
+    animation: k-fade-out 80ms var(--k-ease-standard) forwards;
   }
 }
-[data-resizing] {
-  overflow: hidden;
-}
+[data-resizing],
 [data-resizing] [data-resize-clip] {
-  overflow-y: hidden;
-}
-/* While a dialog's box resizes, its frame already has the size and place it ends at, and the box's edges move over
-   it. A footer that rode the moving bottom edge slid out from under a press, and the click went nowhere. The box clips
-   rather than hides: a hidden overflow scrolls, so focus or scrollIntoView moved the frame and it slid back. */
-[data-resizing]:has(> [data-dialog-frame]) {
   overflow: clip;
-}
-[data-resizing] > [data-dialog-frame] {
-  flex: none;
-}
-[data-resizing]:not(.dialog-limits-top):has(> [data-dialog-frame]) {
-  justify-content: center;
-}
-/* On a phone it stands on the screen's foot, so its footer does too while its top edge moves. */
-@media (pointer: coarse) and (max-width: 639px) {
-  [data-resizing]:is(.dialog-limits, .dialog-limits-top):has(> [data-dialog-frame]) {
-    justify-content: flex-end;
-  }
 }
 @keyframes k-row-fresh {
   from {
@@ -2449,17 +2417,88 @@
     animation: k-row-fresh var(--k-duration-fresh) var(--k-ease-standard);
   }
 }
+/* The last rows of a list that goes on fade into its surface, until its end is reached. */
+@keyframes k-more {
+  0%,
+  90% {
+    opacity: 1;
+  }
+}
+@utility scroll-more {
+  &::after {
+    content: "";
+    position: sticky;
+    bottom: -6px;
+    z-index: 1;
+    flex: none;
+    height: 32px;
+    margin-top: -32px;
+    background: linear-gradient(transparent, var(--k-bg-raised));
+    opacity: 0;
+    pointer-events: none;
+    /* Apart, or a minifier writes the timeline into the shorthand, which no browser reads. */
+    @supports (animation-timeline: scroll()) {
+      animation: k-more linear;
+    }
+    animation-timeline: scroll();
+  }
+}
+/* The ways out at the foot: at the right, and in a question or on a phone across the whole plate. Two that don't fit beside
+   each other stand one over the other, the main one on top. */
+@utility dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  &[data-answers] {
+    flex-wrap: wrap-reverse;
+    & > * {
+      flex: 1 1 calc(50% - 4px);
+    }
+  }
+  @container (width < 27rem) {
+    flex-wrap: wrap-reverse;
+    & > *,
+    & > .contents > * {
+      flex: 1 1 calc(50% - 4px);
+      min-height: 48px;
+    }
+    & [data-shortcut] {
+      display: none;
+    }
+  }
+}
+/* What lies over the page is one step lighter than the page's own cards in dark, and so is all that stands on it. */
+@utility layer-tone {
+  --k-shadow-control: inset 0 0 0 1px var(--k-line-strong);
+  @variant night {
+    --k-bg-raised: #1a1a1a;
+    --k-raised-hover: #242424;
+    --k-raised-pressed: #2e2e2e;
+    --k-item-hover: #282828;
+    --k-item-pressed: #313131;
+    --k-fill-1: #212121;
+    --k-fill-2: #282828;
+    --k-fill-3: #363636;
+    --k-line: #303030;
+    --k-line-strong: #454545;
+    --k-danger-tint: #351d1c;
+  }
+}
 @utility dialog-limits {
   max-height: calc(100dvh - 48px);
   max-width: calc(100vw - 32px);
 }
-@utility pt-dialog-top {
-  padding-top: max(16px, 12vh);
+/* Every dialog's head stands on one line, a sixth down the window; one too tall for that rises until it fits. */
+@utility dialog-line {
+  &::before {
+    content: "";
+    flex: 0 1 calc(16vh - 24px);
+  }
 }
-@utility dialog-limits-top {
-  max-height: calc(100dvh - 2 * max(16px, 12vh));
-  max-width: calc(100vw - 32px);
-}
+
 @utility sheet-limits-x {
   max-width: calc(100vw - var(--k-sheet-start, 8px) - 8px);
 }
@@ -2472,6 +2511,12 @@
 }
 @utility sheet-limits-y {
   max-height: calc(100dvh - 64px);
+}
+@utility dim-quick {
+  transition: opacity 80ms linear;
+  @starting-style {
+    opacity: 0;
+  }
 }
 @utility pt-palette {
   padding-top: 20vh;

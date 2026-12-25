@@ -67,7 +67,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
   };
   const unchanged = sameDay(draft?.from, range?.from) && sameDay(draft?.to ?? draft?.from, range?.to);
   const item = cn(
-    "flex min-h-34 w-full cursor-pointer items-center justify-between gap-10 rounded-item px-10 text-left text-body font-medium text-fg transition-control select-none coarse:min-h-44",
+    "flex min-h-34 w-full cursor-pointer items-center justify-between gap-10 rounded-item px-10 text-left text-body text-fg transition-control select-none coarse:min-h-44",
     "hover:bg-item-hover active:bg-item-pressed focus-ring-inset",
     wide && "coarse:min-h-40",
   );
@@ -83,7 +83,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
     >
       <div className={cn("flex", !wide && "flex-col")}>
         <div
-          className={cn("shrink-0 gap-2 p-6", wide ? "flex min-w-160 flex-col hairline-r" : cn("grid grid-cols-2", (!phone || custom) && "hairline-b"))}
+          className={cn("shrink-0 p-6", wide ? "flex min-w-160 flex-col hairline-r" : cn("grid grid-cols-2", (!phone || custom) && "hairline-b"))}
           role="listbox"
           aria-label={t("datePicker.presets", "Presets")}
           aria-orientation={wide ? "vertical" : undefined}
@@ -119,7 +119,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
           </button>
         </div>
         {/* On a phone the days wait for Custom: a preset is one tap, and the list stays within the thumb's reach. */}
-        <div className={cn("flex-col p-12", !phone || custom ? "flex" : "hidden", !wide && "items-center")}>
+        <div className={cn("flex-col p-12 foot:px-16", !phone || custom ? "flex" : "hidden", !wide && "items-center")}>
           <Calendar
             mode="range"
             numberOfMonths={months}

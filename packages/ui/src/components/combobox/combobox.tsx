@@ -346,7 +346,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
                       {o.meta && <span className={cn("shrink-0 text-small font-regular text-fg-tertiary", figures(o.meta))}>{o.meta}</span>}
                       <BaseCombobox.ItemIndicator
                         keepMounted
-                        className="flex size-16 shrink-0 items-center justify-center text-fg opacity-0 data-selected:opacity-100"
+                        className={cn("size-16 shrink-0 items-center justify-center text-fg opacity-0 data-selected:opacity-100", chosenKey ? "flex" : "hidden")}
                       >
                         <Icon icon={icons.check} size="sm" />
                       </BaseCombobox.ItemIndicator>

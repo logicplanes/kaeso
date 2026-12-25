@@ -99,7 +99,7 @@ export const ChartTooltip = forwardRef<HTMLDivElement, ChartTooltipProps>(functi
       role="presentation"
       aria-hidden
       className={cn(
-        "pointer-events-none absolute z-10 w-max min-w-160 max-w-360 rounded-tooltip bg-raised p-10 text-small shadow-raised opacity-motion @chart-legend:min-w-200",
+        "pointer-events-none absolute z-10 w-max min-w-160 max-w-360 rounded-tooltip layer-tone bg-raised p-10 text-small shadow-raised opacity-motion @chart-legend:min-w-200",
         visible && own.w ? "opacity-100" : "opacity-0",
       )}
       style={{
