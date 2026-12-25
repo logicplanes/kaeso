@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { asPhone } from "~/test/phone";
+import { endsWithItsTest } from "~/test/render";
 import { lazyPending } from "./lazy-pending";
 import { RoutePending } from "./route-pending";
 import { RoutePending as Loading } from "./route-pending-load";
@@ -21,6 +22,7 @@ async function open(frame: () => Promise<View>) {
     history: createMemoryHistory({ initialEntries: ["/"] }),
     defaultPendingComponent: lazyPending(frame),
   });
+  endsWithItsTest(router);
   const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)));
   render(<RouterProvider router={router} />);
   await settle();
