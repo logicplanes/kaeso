@@ -28,7 +28,7 @@ import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
 import { cacheHit, type Dimension, formatRate, formatShare, type MetricId } from "./metrics";
-import { logsRange, RankModel, roomFor } from "./parts";
+import { logsRange, RankModel, useRoom } from "./parts";
 import { useRowChanges } from "./row-changes";
 import { keyLogFilter } from "~/features/project/sources/names";
 
@@ -254,13 +254,8 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const loading = now.isPending || o.namesLoading;
   const moversLoading = changes.pending || o.namesLoading;
 
-  const cellProps = {
-    rows: roomFor(loading, entities.length, movers.length),
-    busy: loading,
-    failed: now.isError,
-    onRetry: () => void now.refetch(),
-    onOpen: open,
-  };
+  const room = useRoom(loading, entities.length, movers.length);
+  const cellProps = { rows: room, busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
 
   const heads = {
     requests: t("common.requests", "Requests"),

@@ -378,6 +378,57 @@ describe("the analytics control room", () => {
     expect(within(screen.getByRole("grid", { name: "Models in the period" })).getAllByRole("row")[1]).toHaveTextContent(/400—100%/);
   });
 
+  it("gives the figures of Reliability and Cost their change, what they come to per request, and the line of the days before", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(
+      USAGE,
+      { day: [usageRow({ key: "2026-10-13", requests: 400, errors: 20, cost: "3", converted_cost: "3" })] },
+      { day: [usageRow({ key: "2026-09-29", requests: 200, errors: 20, cost: "2", converted_cost: "2" })] },
+    );
+    on("GET", `${USAGE}/timeline`, { data: [] });
+    const { user } = await renderApp(projectPath(`analytics/reliability?${PERIOD}`));
+    const drawn = async (title: string) => {
+      const chart = cell(title);
+      await user.click(within(chart).getByRole("button", { name: "View as table" }));
+      const rows = await within(chart).findAllByRole("row");
+      return rows.map((r) => r.textContent).filter((r) => /This period|13 Oct/.test(r ?? ""));
+    };
+    await waitFor(() => expect(cell("Failed requests")).toHaveTextContent(/^Failed requests20↓5 pt better5% of requestsPer day, UTCPrevious 14 days/));
+    expect(await drawn("Failed requests")).toEqual(["TimeThis periodPrevious 14 days", "13 Oct2020"]);
+    await view("Cost and efficiency");
+    await waitFor(() => expect(cell("Cost")).toHaveTextContent(/^Cost\$3\.00↑50%\$0\.0075 per requestPer day, UTCPrevious 14 days/));
+    expect(await drawn("Cost")).toEqual(["TimeThis periodPrevious 14 days", "13 Oct$3.00$2.00"]);
+  });
+
+  it("keeps a list only the room of its rows, also while another period loads, and draws no plates behind nearly equal hours", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    let wait = false;
+    on("GET", USAGE, ({ query }: { query: URLSearchParams }) =>
+      wait
+        ? new Promise(() => {})
+        : { data: query.get("group_by") === "key" ? [usageRow({ key: "key_web", requests: 25 }), usageRow({ key: "playground", requests: 15 })] : [] },
+    );
+    on("GET", `${USAGE}/timeline`, { data: [bucket("2026-10-13T09:00:00Z"), bucket("2026-10-12T09:00:00Z")] });
+    const { router } = await renderApp(projectPath(`analytics/keys?${PERIOD}`));
+    const list = () => screen.getByRole("list", { name: "Share of requests" });
+    await waitFor(() => expect(within(list()).getAllByRole("button")).toHaveLength(2));
+    // Two rows and the room of a third, where there was the room of five.
+    expect(list().nextElementSibling?.children).toHaveLength(1);
+    wait = true;
+    await router.navigate({ href: projectPath("analytics/keys?from=2026-09-01&to=2026-09-10") });
+    await waitFor(() => expect(list()).toHaveAttribute("aria-busy", "true"));
+    expect(list().children).toHaveLength(3);
+    wait = false;
+    await router.navigate({ href: projectPath(`analytics/reliability?${PERIOD}`) });
+    const slowest = await screen.findByRole("list", { name: "Slowest hours, 95th percentile" });
+    await waitFor(() => expect(within(slowest).getAllByRole("button")).toHaveLength(2));
+    expect(slowest.querySelector(".rank-share")).toBeNull();
+  });
+
   it("says in Analytics too that a project is too new to compare", async () => {
     signedIn();
     projectData();
@@ -1349,7 +1400,8 @@ describe("the analytics views", () => {
     usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 30, errors: 3 })] });
     await renderApp(`/orgs/${ORG}/analytics/${view}?${PERIOD}`);
     await waitFor(() => expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(1));
-    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+    // One level further down is only what a chart under a card's figure shows.
+    expect(new Set(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent))).toEqual(new Set(["Per day, UTC"]));
   });
 
   it("splits an organization's cost by project on its own view, naming a project that's gone by its id", async () => {

@@ -6,7 +6,7 @@ import { t } from "~/i18n";
 import { ChartCell, UsageTabs } from "./control-room";
 import type { Overview } from "./data";
 import { formatRate, type MetricId, METRICS } from "./metrics";
-import { roomFor } from "./parts";
+import { useRoom } from "./parts";
 import { useRowChanges } from "./row-changes";
 import { isTimelineBy, type AnalyticsSearch, type OrgAnalyticsSearch } from "./views";
 
@@ -45,7 +45,7 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
   const shares = wholeShares(ranked.map(m.rank));
   const top = ranked.slice(0, ROWS);
   const hrefs = new Map(top.map((r) => [r.key, rows.href?.(r, metric === "errors")]));
-  const room = roomFor(rows.loading, rows.data.length);
+  const room = useRoom(rows.loading, rows.data.length);
   const title = rankTitle(metric, by);
   return (
     <DashboardCell className="col-span-full" title={title} lead={lead}>

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { CellInset, Dashboard, DashboardCell, Readout } from "./dashboard.js";
+import { CellHeader, CellInset, Dashboard, DashboardCell, Readout } from "./dashboard.js";
 import { Legend } from "./legend.js";
 import { RankList } from "./rank-list.js";
 import { MetricTabs } from "./metric-tabs.js";
@@ -572,5 +572,20 @@ describe("dashboard figures", () => {
     );
     expect(screen.getByRole("group", { name: "Reliability" })).not.toHaveClass("bg-line");
     expect(screen.getByRole("heading", { name: "Failures by kind" }).closest("section")).toHaveClass("rounded-group", "shadow-xs");
+  });
+});
+
+describe("a second line in a cell", () => {
+  it("stands as the cell's own does, one heading below it, with its actions", () => {
+    render(
+      <Dashboard aria-label="Cost" headingLevel={2}>
+        <DashboardCell title="Cost">
+          <CellHeader sub title="Per day, UTC" actions={<button type="button">View as table</button>} />
+        </DashboardCell>
+      </Dashboard>,
+    );
+    const [own, second] = [screen.getByRole("heading", { level: 2, name: "Cost" }), screen.getByRole("heading", { level: 3, name: "Per day, UTC" })];
+    expect(second.className).toBe(own.className);
+    expect(screen.getByRole("button", { name: "View as table" }).closest("header")).toContainElement(second);
   });
 });

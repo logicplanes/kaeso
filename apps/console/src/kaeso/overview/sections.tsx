@@ -9,7 +9,7 @@ import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import { figureChange } from "./figures";
-import { CHART, ChartLine, DayContext, FAILED, logsRange, MetricChart, PHONE_CHART, rank, roomFor, useOpenRow, type ChartView, type Drawn } from "./parts";
+import { CHART, ChartLine, DayContext, FAILED, logsRange, MetricChart, PHONE_CHART, rank, useRoom, useOpenRow, type ChartView, type Drawn } from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
 import { cacheHit, formatRate, formatShare, METRICS, metricTotal, type MetricId } from "./metrics";
@@ -60,7 +60,7 @@ function FailedCell({ o }: { o: Overview }) {
             })}
         loading={o.loading}
       />
-      <LeadChart o={o} id="errors" drawn={FAILED} none={t("project.overview.noErrors", "No failed requests")} />
+      <LeadChart o={o} id="errors" drawn={FAILED} {...(o.now.errors ? {} : { none: t("project.overview.noErrors", "No failed requests") })} />
     </DashboardCell>
   );
 }
@@ -79,6 +79,7 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
     value: formatNumber(n),
     share: n,
   }));
+  const room = useRoom(failures.isPending, items.length);
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={title}>
@@ -88,7 +89,7 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
         loading={failures.isPending}
         error={failures.isError}
         onRetry={failures.refetch}
-        rows={roomFor(failures.isPending, items.length)}
+        rows={room}
         empty={t("project.overview.noErrors", "No failed requests")}
         {...(logs
           ? { onOpen: (kind: string) => void navigate({ href: `${logs}?failed=true${kind ? `&error=${encodeURIComponent(kind)}` : ""}&${logsRange(o)}` }) }
@@ -102,6 +103,7 @@ function FailedByCell({ o, wide }: { o: Overview; wide: boolean }) {
   const dim = o.project ? "model" : "project";
   const title = o.project ? t("kaeso.overview.failedByModel", "Failed requests by model") : t("kaeso.overview.failedByProject", "Failed requests by project");
   const r = rank(o, dim, "errors", ROWS);
+  const room = useRoom(r.loading, r.items.length);
   const open = useOpenRow(o, dim, true);
   return (
     <DashboardCell className={wide ? "col-span-full" : "@dashboard-2:col-span-1"} title={title}>
@@ -111,7 +113,7 @@ function FailedByCell({ o, wide }: { o: Overview; wide: boolean }) {
         loading={r.loading}
         error={r.failed}
         onRetry={r.retry}
-        rows={roomFor(r.loading, r.items.length)}
+        rows={room}
         empty={t("project.overview.noErrors", "No failed requests")}
         {...(open ? { onOpen: open } : {})}
       />
@@ -135,6 +137,7 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
       // No plate behind them: the slowest hours are all nearly as slow.
       value: formatDuration(b.p95),
     }));
+  const room = useRoom(hours.isPending, items.length);
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   // Every listed hour is one of these.
   const p95 = new Map(all.map((b) => [b.start, b.p95]));
@@ -146,7 +149,7 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
         loading={hours.isPending}
         error={hours.isError}
         onRetry={hours.refetch}
-        rows={roomFor(hours.isPending, items.length)}
+        rows={room}
         empty={t("kaeso.overview.nothing", "Nothing in this period")}
         {...(logs
           ? {
@@ -302,6 +305,7 @@ function CostSplitCell({ o }: { o: Overview }) {
   const dim = o.project ? "model" : "project";
   const title = o.project ? t("kaeso.overview.costByModel", "Cost by model") : t("kaeso.overview.costByProject", "Cost by project");
   const r = rank(o, dim, "cost", ROWS);
+  const room = useRoom(r.loading, r.items.length);
   const open = useOpenRow(o, dim, false);
   return (
     <DashboardCell className="@dashboard-2:col-span-1" title={title}>
@@ -311,7 +315,7 @@ function CostSplitCell({ o }: { o: Overview }) {
         loading={r.loading}
         error={r.failed}
         onRetry={r.retry}
-        rows={roomFor(r.loading, r.items.length)}
+        rows={room}
         empty={t("kaeso.overview.noCost", "No cost in this period")}
         {...(open ? { onOpen: open } : {})}
       />

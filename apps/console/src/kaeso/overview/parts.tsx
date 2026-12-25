@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { keyLogFilter } from "~/features/project/sources/names";
 import {
@@ -54,8 +55,16 @@ export const PHONE_CHART = 208;
 const ROWS = 5;
 const FEWEST_ROWS = 3;
 
-/** The room a ranking keeps: that of its rows, so a grouping with few of them leaves no gap, at one height for every ranking of it. */
-export const roomFor = (loading: boolean, ...counts: number[]): number => (loading ? ROWS : Math.min(ROWS, Math.max(FEWEST_ROWS, ...counts)));
+/**
+ * The room a ranking keeps: that of its rows, so a grouping with few of them leaves no gap, at one height for every ranking of
+ * it. While another period loads it stays as it was, so nothing under it moves twice.
+ */
+export function useRoom(loading: boolean, ...counts: number[]): number {
+  const [last, setLast] = useState(ROWS);
+  const room = loading ? last : Math.min(ROWS, Math.max(FEWEST_ROWS, ...counts));
+  if (room !== last) setLast(room);
+  return room;
+}
 
 function series(o: Overview, id: string, m: Drawn): TimeSeries[] {
   const now: TimeSeries = {

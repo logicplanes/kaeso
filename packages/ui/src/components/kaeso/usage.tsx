@@ -79,7 +79,7 @@ export const UsageBreakdown = forwardRef<
               </dt>
               <dd className="pl-18 text-body font-medium text-fg tabular">
                 {loading ? (
-                  <Skeleton shape="word" className="w-40" />
+                  <Skeleton shape="word" className="w-56" />
                 ) : Math.abs(count) < 1000 ? (
                   shown
                 ) : (
