@@ -134,6 +134,22 @@ describe("project guardrails", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Choose guardrails" })).toHaveFocus());
   });
 
+  it("hands the keyboard from the heading's button to the empty row's once the last is left out", async () => {
+    setUp([]);
+    let current = [used()];
+    on("GET", USED, () => paged(current));
+    on("GET", ALL, paged([org()]));
+    on("PUT", SET, () => paged((current = [])));
+    const { user } = await renderApp(projectPath("settings"));
+    await screen.findByRole("grid", { name: "Guardrails" });
+    await user.click(screen.getByRole("button", { name: "Choose guardrails" }));
+    const dialog = await screen.findByRole("dialog", { name: "Choose guardrails" });
+    await user.click(await within(dialog).findByRole("checkbox", { name: /PII check/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await screen.findByText("No guardrails; requests go to models unchecked.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Choose guardrails" })).toHaveFocus());
+  });
+
   it("points to the organization's settings when it has no guardrails", async () => {
     setUp([]);
     on("GET", ALL, paged([]));

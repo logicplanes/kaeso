@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, CopyButton, Field, SettingsGroup, SettingsRow, Text } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { common } from "~/i18n/common";
@@ -45,13 +45,12 @@ export function SavedField({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const shown = changed || saving;
-  const wasShown = useRef(shown);
-  useLayoutEffect(() => {
-    // Save leaves with the change, so a keyboard that pressed it goes on from its field; a touch keyboard stays closed.
-    if (wasShown.current && !shown && document.activeElement === document.body && !window.matchMedia("(pointer: coarse)").matches)
-      box.current?.querySelector("input")?.focus({ preventScroll: true });
-    wasShown.current = shown;
-  }, [shown]);
+  // Save leaves with the change, also under the question it may ask first, so the keyboard goes back to the field before it
+  // does. A touch keyboard stays closed.
+  const save = () => {
+    if (!window.matchMedia("(pointer: coarse)").matches) box.current?.querySelector("input")?.focus({ preventScroll: true });
+    onSave();
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (!(e.target instanceof HTMLInputElement) || e.nativeEvent.isComposing || !changed || saving) return;
     if (e.key === "Enter" && !reason) onSave();
@@ -68,13 +67,23 @@ export function SavedField({
             disabled={!!reason}
             {...(reason ? { disabledReason: reason } : {})}
             loading={saving}
-            onClick={onSave}
+            onClick={save}
           >
             {common.save()}
           </Button>
         )}
       </div>
     </Field>
+  );
+}
+
+/** What a setting does, and under it why this person can't change it. */
+export function HintAndReason({ hint, reason }: { hint: ReactNode; reason: string | undefined }) {
+  return (
+    <>
+      {hint}
+      {reason && <span className="block">{reason}</span>}
+    </>
   );
 }
 

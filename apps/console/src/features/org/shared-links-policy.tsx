@@ -6,6 +6,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
+import { HintAndReason } from "~/kaeso/setting-controls";
 import { expiryLabel } from "~/kaeso/share-button";
 import { toast } from "~/shell/toast";
 
@@ -30,7 +31,7 @@ export function SharedLinksPolicy({ org, policy }: { org: string; policy: Policy
       <SettingsGroup>
         <SettingsRow
           title={t("org.sharedPolicy.allow", "Allow shared links")}
-          description={missing ?? t("org.sharedPolicy.allowHint", "Tightening it applies to links made before, too.")}
+          description={<HintAndReason hint={t("org.sharedPolicy.allowHint", "Tightening it applies to links made before, too.")} reason={missing} />}
           control={
             <div className="sm:w-200">
               <Select

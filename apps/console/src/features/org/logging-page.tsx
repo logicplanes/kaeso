@@ -43,7 +43,7 @@ import { afterUtcToday, pickedDay, UTC_DAY_PRESETS } from "~/format/picked-day";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { EmptyRow, SavedField, refusal } from "~/kaeso/setting-controls";
+import { EmptyRow, HintAndReason, SavedField, refusal } from "~/kaeso/setting-controls";
 import { OrgResponseCacheRow } from "./response-cache-row";
 import { OrgStoredResponsesRow } from "./stored-responses-row";
 import type { LoggingTab } from "~/api/queries/settings-prefetch";
@@ -166,7 +166,7 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
     invalidates: [["orgs", org, "logs"], orgViewKey(org), projectListKey(org), projectViews(org), projectLogSettings(org)],
     onSuccess: (saved, body) => {
       queryClient.setQueryData(logSettingsQuery(org).queryKey, saved);
-      setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([field]) => !(field in body))));
+      setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([field, typed]) => body[field as RetentionField] !== Number(typed))));
       toast.success(
         body.keep_media !== undefined
           ? body.keep_media
@@ -283,7 +283,9 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
         <SettingsGroup>
           <SettingsRow
             title={t("org.logging.metadata", "Metadata")}
-            description={locked ?? t("org.logging.metadataHint", "Timing, tokens, cost and errors; up to {days}.", { days: maxMetadata })}
+            description={
+              <HintAndReason hint={t("org.logging.metadataHint", "Timing, tokens, cost and errors; up to {days}.", { days: maxMetadata })} reason={locked} />
+            }
             control={retention(
               "metadata_retention_days",
               metadata,
@@ -294,7 +296,9 @@ function LogSettingsForm({ org, settings, canManage }: { org: string; settings: 
           />
           <SettingsRow
             title={t("org.logging.contentTitle", "Content")}
-            description={locked ?? t("org.logging.contentHint", "Bodies, up to {days}, no longer than metadata.", { days: maxContent })}
+            description={
+              <HintAndReason hint={t("org.logging.contentHint", "Bodies, up to {days}, no longer than metadata.", { days: maxContent })} reason={locked} />
+            }
             control={retention(
               "content_retention_days",
               content,

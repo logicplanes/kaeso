@@ -146,6 +146,7 @@ describe("log settings", () => {
     expect(await notifications().findByText("Retention saved")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(requests("PATCH", "orgs/:org/logs/settings").map((r) => r.body)).toEqual([{ metadata_retention_days: 60 }]);
+    await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Metadata retention" })).toHaveFocus());
   });
 
   it("explains a shorter content retention in its own words and closes when it is refused", async () => {
@@ -213,7 +214,14 @@ describe("log settings", () => {
     await hoverReason(user, screen.getByRole("switch", { name: "Keep media" }), "You need Manage log settings; ask an owner or admin for it.");
     expect(screen.getByRole("spinbutton", { name: "Metadata retention" })).toBeDisabled();
     expect(screen.getByRole("spinbutton", { name: "Content retention" })).toBeDisabled();
-    expect(screen.getAllByText("You need Manage log settings; ask an owner or admin for it.").length).toBeGreaterThanOrEqual(2);
+    for (const [name, hint] of [
+      ["Metadata retention", "Timing, tokens, cost and errors; up to 365 days."],
+      ["Content retention", "Bodies, up to 180 days, no longer than metadata."],
+    ] as const) {
+      const row = screen.getByRole("spinbutton", { name }).closest<HTMLElement>("[role=group] > *");
+      expect(row).toHaveTextContent(hint);
+      expect(row).toHaveTextContent("You need Manage log settings; ask an owner or admin for it.");
+    }
     expect(screen.queryByRole("tab", { name: "Storage" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Deletions" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/logs/storage")).toHaveLength(0);

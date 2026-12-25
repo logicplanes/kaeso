@@ -314,6 +314,7 @@
   "account.sidebarSolid": "Solid",
   "account.sidebarTranslucent": "Translucent",
   "account.signIn": "Sign-in",
+  "account.signInHint": "Single sign-on leaves the second factor to your provider.",
   "account.signOutEverywhere": "Sign out everywhere",
   "account.signOutEverywhereConfirm": "Sign out everywhere else?",
   "account.signOutEverywhereConfirmHint": "Every other browser signed in to your account is signed out; this one stays signed in.",

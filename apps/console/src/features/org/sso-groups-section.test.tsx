@@ -99,6 +99,26 @@ describe("single sign-on groups", () => {
     expect(screen.getByRole("textbox", { name: "Groups claim" })).toHaveValue("roles");
   });
 
+  it("keeps what is typed while a change is saved", async () => {
+    signedIn();
+    let current = groups();
+    let answer = () => {};
+    on("GET", "orgs/:org/security", security({ sso: sso() }));
+    on("GET", GROUPS, () => current);
+    on("PUT", GROUPS, ({ body }: { body: SsoGroups }) => new Promise((resolve) => (answer = () => resolve((current = groups(body))))));
+    const { user } = await renderApp(PATH);
+    const claim = await screen.findByRole("textbox", { name: "Groups claim" });
+    await user.clear(claim);
+    await user.type(claim, "roles");
+    await user.click(screen.getByRole("button", { name: "Save group rules" }));
+    await waitFor(() => expect(requests("PUT", GROUPS)).toHaveLength(1));
+    await user.type(screen.getByRole("textbox", { name: "Extra scopes" }), "offline");
+    answer();
+    expect(await notifications().findByText("Group rules saved")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Extra scopes" })).toHaveValue("offline");
+    expect(screen.getByRole("button", { name: "Save group rules" })).toBeInTheDocument();
+  });
+
   it("shows the groups of your last sign-in, a missing claim, and removes a rule", async () => {
     signedIn();
     on("GET", "orgs/:org/security", security({ sso: sso() }));

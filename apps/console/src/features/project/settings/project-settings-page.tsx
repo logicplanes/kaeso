@@ -20,7 +20,7 @@ import { orgQuery } from "~/api/queries/orgs";
 import { projectListKey, projectQuery, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
-import { CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
+import { CopyValue, HintAndReason, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { useProjectColors } from "~/kaeso/project-picture";
 import { GuardrailsSection } from "./guardrails-section";
 import { ResponseCacheRows } from "./response-cache-rows";
@@ -289,6 +289,7 @@ function KeyLifetime({ org, project, days, archived }: { org: string; project: s
             {...(archived ? { disabledReason: archivedReadOnly() } : {})}
             onCheckedChange={(on) => {
               const next = on ? null : (orgMax ?? 90);
+              draft.reset();
               save.mutate(next);
             }}
           />
@@ -297,7 +298,12 @@ function KeyLifetime({ org, project, days, archived }: { org: string; project: s
       {!inherit && (
         <SettingsRow
           title={t("project.settings.maxLifetime", "Maximum lifetime")}
-          description={archived ? archivedReadOnly() : t("project.settings.maxLifetimeHint", "Keys created here can't expire later than this.")}
+          description={
+            <HintAndReason
+              hint={t("project.settings.maxLifetimeHint", "New keys only; existing keys keep their expiry.")}
+              reason={archived ? archivedReadOnly() : undefined}
+            />
+          }
           control={
             <SavedField
               number

@@ -56,7 +56,7 @@ describe("project search cap", () => {
     const select = await screen.findByRole("combobox", { name: NAME });
     await waitFor(() => expect(select).toHaveTextContent("5 searches"));
     expect(select).toBeDisabled();
-    expect(screen.getAllByText("An archived project can't change").length).toBeGreaterThan(0);
+    expect(select.closest("[role=group] > *")).toHaveTextContent("The cap per request when an app such as Codex sends none.An archived project can't change");
   });
 
   it("isn't shown to someone who doesn't see the limits", async () => {

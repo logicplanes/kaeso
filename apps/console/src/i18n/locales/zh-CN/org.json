@@ -104,12 +104,12 @@
   "org.invites.title": "邀请",
   "org.keyLifetime.enterDays": "请输入天数",
   "org.keyLifetime.max": "最长有效期",
-  "org.keyLifetime.maxHint": "适用于新密钥；项目可以设置更短的有效期。",
+  "org.keyLifetime.maxHint": "仅适用于新密钥；现有密钥保留其过期时间。",
   "org.keyLifetime.never": "密钥可以永不过期。",
   "org.keyLifetime.noLimit": "密钥有效期不限",
   "org.keyLifetime.saved": "密钥有效期已保存",
   "org.keyLifetime.title": "密钥最长有效期",
-  "org.keyLifetime.within": "新密钥最长有效 {days}。",
+  "org.keyLifetime.within": "新密钥最长 {days}后过期；项目可以设置更短的期限。",
   "org.logging.asReceived": "按接收时计",
   "org.logging.backupText": "作为实例管理员，请将主密钥与数据库备份分开保存；具体方法见{backups}。",
   "org.logging.backupTitle": "备份主密钥",
@@ -954,5 +954,6 @@
   "org.general.currencyAndZone": "货币和时区",
   "org.ownership.transferShort": "转让",
   "org.sso.copyClientId": "复制客户端 ID",
-  "org.ssoGroups.projectsHint": "规则还可以授予项目中的角色。"
+  "org.ssoGroups.projectsHint": "规则还可以授予项目中的角色。",
+  "org.networks.note": "适用于 API 密钥；不检查登录。"
 }

@@ -36,6 +36,8 @@ const settingsOf = (claim: string, scopes: string[], mode: SsoGroupsView["mode"]
 
 type Settings = ReturnType<typeof settingsOf>;
 
+const settingsOfDraft = ({ claim, scopes, mode, rules }: GroupsDraft): Settings => settingsOf(claim, scopes.split(/\s+/).filter(Boolean), mode, rules);
+
 const groupsQuery = (org: string) => ({
   queryKey: ["orgs", org, "security", "sso", "groups"] as const,
   queryFn: async (): Promise<SsoGroupsView> => data(await api.GET("/platform/v1/orgs/{org}/security/sso/groups", { params: { path: { org } } })),
@@ -59,7 +61,7 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
   const orgRoles = rolesOfScope(roles, "org").filter((r) => r.id !== "owner");
   const projectRoles = rolesOfScope(roles, "project");
   const projects = useQuery(orgProjectsQuery(org)).data ?? [];
-  const settings = settingsOf(claim, scopes.split(/\s+/).filter(Boolean), mode, rules);
+  const settings = settingsOfDraft({ claim, scopes, mode, rules });
   const changed = JSON.stringify(settings) !== JSON.stringify(stored);
   const queryClient = useQueryClient();
   const save = useApiMutation({
@@ -71,9 +73,10 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
         }),
       ),
     invalidates: [groupsQuery(org).queryKey],
-    onSuccess: (saved) => {
+    onSuccess: (saved, sent) => {
       queryClient.setQueryData(groupsQuery(org).queryKey, saved);
-      setDraft(null);
+      // What was typed while it was saved stays, to be saved next.
+      setDraft((now) => (now && JSON.stringify(settingsOfDraft(now)) !== JSON.stringify(sent) ? now : null));
       toast.success(t("org.ssoGroups.saved", "Group rules saved"));
     },
   });
