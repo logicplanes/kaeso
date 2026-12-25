@@ -57,8 +57,9 @@ function BackScroll() {
     const arrive = router.subscribe("onRendered", ({ toLocation, pathChanged }) => {
       if (traversal && pathChanged) arrived(keyOf(toLocation.state));
     });
-    // Right after a reload, someone may have gone back before this was loaded.
-    if (!pageBody()?.scrollTop) arrived(keyOf(router.state.location.state));
+    // Right after a reload, someone may have gone back before this was loaded. A page still on its way is heard of above.
+    const { location, resolvedLocation } = router.state;
+    if (resolvedLocation && keyOf(location.state) === keyOf(resolvedLocation.state) && !pageBody()?.scrollTop) arrived(keyOf(location.state));
     const actions = router.history.subscribe(({ action }) => {
       traversal = action.type !== "PUSH" && action.type !== "REPLACE";
     });
