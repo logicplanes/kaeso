@@ -228,9 +228,13 @@ const RailItem = forwardRef<HTMLElement, AppSidebarRailItemProps>(function AppSi
   // On a phone the area whose pages the sheet shows is the chosen one.
   const chosen = floating ? !!area && area === at.shown : active;
   const says = mark ? t("sidebar.marked", "{name}: {mark}", { name: label, mark }) : label;
+  // The press says whether it is a finger's: WebKit calls the click that follows a mouse's. A key's click, or a script's, has
+  // no press of its own (`detail` 0), so one that never became a click counts for nothing.
+  const finger = useRef(false);
   const toggles = (e: MouseEvent<HTMLElement>) => {
+    const touched = finger.current && e.detail > 0;
+    finger.current = false;
     if (!area || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const touched = (e.nativeEvent as PointerEvent).pointerType === "touch";
     if (floating) {
       // On a phone an area shows its pages in the sheet; a page then leaves it.
       if (!sheet || sheet.peek) return;
@@ -251,6 +255,7 @@ const RailItem = forwardRef<HTMLElement, AppSidebarRailItemProps>(function AppSi
     ...(area
       ? {
           "data-area": area,
+          onPointerDown: (e: ReactPointerEvent<HTMLElement>) => (finger.current = e.pointerType === "touch"),
           onPointerEnter: (e: ReactPointerEvent<HTMLElement>) => setRests(e.pointerType !== "touch"),
           onPointerLeave: () => setRests(false),
         }

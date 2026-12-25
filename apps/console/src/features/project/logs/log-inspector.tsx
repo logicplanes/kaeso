@@ -164,6 +164,7 @@ export function LogInspector({
   // The header is drawn from the list's row while the request loads, so it's final from the first frame: on a phone the
   // subtitle wraps beside the actions, and a different subtitle or set of actions would push the body down.
   const head = e ?? (summary?.id === logId ? summary : undefined);
+  const headName = head?.model && modelName(head.provider, head.model);
   const playground = rights.has("logs.content.view") && rights.has("playground.use");
   const toDataset = rights.has("datasets.logs.add");
   const readsContent = rights.has("logs.content.view");
@@ -183,7 +184,7 @@ export function LogInspector({
           head ? (
             <span className="flex min-w-0 items-center gap-8 max-sm:items-baseline">
               {running ? <RunningStatus running={running} spinner /> : <StatusCode code={head.status} className="shrink-0" />}
-              <span className="max-sm:min-w-0 sm:truncate">{head.model ? modelName(head.provider, head.model) : head.endpoint}</span>
+              <span className={`max-sm:min-w-0 sm:truncate ${headName && headName === head.model ? "mono" : ""}`}>{headName || head.endpoint}</span>
             </span>
           ) : (
             t("logs.inspector.title", "Request")

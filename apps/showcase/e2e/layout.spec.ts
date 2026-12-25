@@ -164,23 +164,42 @@ test("a list row in a card keeps a third of its width for the title, and a long 
 
 test("a page header keeps a page's name whole beside more tabs than fit, and cuts only a title that would squeeze the tabs", async ({ page }) => {
   await open(page, "/components/page-header/states");
-  const header = (title: string) =>
-    page
+  const LONG = "Anfrageprotokolle für alle Projekte dieser Organisation";
+  const header = async (title: string) =>
+    (await page
       .locator("main header")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) })
-      .first();
-  const sizes = (title: string) =>
-    header(title).evaluate((el) => {
+      .first()
+      .elementHandle())!;
+  const [short, long] = [await header("Analytics"), await header(LONG)];
+  const sizes = (el: typeof short) =>
+    el.evaluate((el) => {
       const text = el.querySelector("h1 > *, h2 > *") as HTMLElement;
       const list = el.querySelector("[role=tablist]") as HTMLElement;
-      return { cut: text.scrollWidth > text.clientWidth, tabs: list.getBoundingClientRect().width, scrolls: list.scrollWidth > list.clientWidth };
+      const style = getComputedStyle(el);
+      return {
+        cut: text.scrollWidth > text.clientWidth,
+        tabs: list.getBoundingClientRect().width,
+        scrolls: list.scrollWidth > list.clientWidth,
+        room: el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+      };
     });
-  const analytics = await sizes("Analytics");
-  expect(analytics.cut).toBe(false);
-  expect(analytics.scrolls).toBe(true);
-  const long = await sizes("Anfrageprotokolle für alle Projekte dieser Organisation");
-  expect(long.cut).toBe(true);
-  expect(long.tabs).toBeGreaterThanOrEqual(160);
+  // In a small header the tabs leave the title more: they keep 14% of it, and never less than 56px.
+  expect(await sizes(short)).toMatchObject({ cut: false, scrolls: true });
+  const small = await sizes(long);
+  expect(small.room).toBeLessThan(600);
+  expect(small.cut).toBe(true);
+  expect(small.tabs).toBeCloseTo(Math.max(56, small.room * 0.14), 0);
+
+  // In a wide one they keep 160px, here beside a title whose words are set so far apart that it is longer than the header.
+  for (const el of [short, long]) await el.evaluate((node) => void ((node as HTMLElement).style.width = "1200px"));
+  await long.evaluate((node) => void ((node as HTMLElement).style.wordSpacing = "240px"));
+  await nextFrame(page);
+  expect((await sizes(short)).cut).toBe(false);
+  const wide = await sizes(long);
+  expect(wide.room).toBeGreaterThan(1143);
+  expect(wide.cut).toBe(true);
+  expect(wide.tabs).toBeCloseTo(160, 0);
 });
 
 test("a dashboard spreads its cells by its own width, keeps its metrics on one row, not the window's, and keeps every title whole", async ({ page }) => {

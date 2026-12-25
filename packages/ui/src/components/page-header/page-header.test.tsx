@@ -68,7 +68,7 @@ describe("PageHeader", () => {
       />,
     );
     // The tabs start at no width beside the title, so only the room the title leaves is theirs; a title gives way only once
-    // they're down to 160px, so a page's name is never cut short for a tab.
+    // they're down to 14% of the header, from 56px in a small one to 160px in a wide one, so a page's name is never cut short for a tab.
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.className).not.toMatch(/shrink-/);
     expect(screen.getByRole("tablist").closest(".tabs-room")).toHaveClass("flex-1");
