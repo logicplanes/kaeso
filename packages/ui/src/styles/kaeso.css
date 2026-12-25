@@ -62,6 +62,16 @@
   }
 }
 @custom-variant focus-within-visible (:root:not([data-k-pointer]) &:has(:focus-visible), &[data-force~="focus"]);
+@custom-variant night {
+  [data-theme="dark"] & {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) & {
+      @slot;
+    }
+  }
+}
 @custom-variant dragging (&[data-dragging], &[data-force~="dragging"]);
 @custom-variant reduced (@media (prefers-reduced-motion: reduce));
 @custom-variant dialog-narrow (@container (width < 24rem));
@@ -218,14 +228,15 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
   &[data-disabled],
   &[aria-disabled="true"],
   &[data-force~="disabled"] {
-    opacity: 0.4;
+    background-color: var(--k-fill-2);
+    color: var(--k-text-disabled);
     box-shadow: none;
     filter: none;
   }
@@ -255,14 +266,15 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
   &[data-disabled],
   &[aria-disabled="true"],
   &[data-force~="disabled"] {
-    opacity: 0.4;
+    background-color: var(--k-fill-2);
+    color: var(--k-text-disabled);
     box-shadow: none;
     filter: none;
   }
@@ -348,7 +360,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -381,7 +393,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -412,7 +424,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -446,7 +458,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -471,12 +483,13 @@
   &:where([data-force~="hover"]) {
     box-shadow: var(--k-shadow-field-hover);
   }
-  /* Rings step by weight, never by blur: 1px at rest, 2px of ink while the field takes typing, as a selected control. */
+  /* Rings step by weight, never by blur: 1px at rest, one and a half of ink while the field takes typing. A form opens with
+     its first field focused, so this is the first thing people see of it: clear, and not the loudest. */
   &:focus-visible,
   &:has(:focus-visible),
   &[data-focused],
   &[data-force~="focus"] {
-    box-shadow: var(--k-shadow-control-selected);
+    box-shadow: inset 0 0 0 1.5px var(--k-ink);
   }
   &[aria-invalid="true"],
   &[data-invalid],
@@ -484,7 +497,7 @@
   &[data-force~="invalid"] {
     box-shadow: inset 0 0 0 1px var(--k-danger);
     &:is(:focus-visible, :has(:focus-visible), [data-focused], [data-force~="focus"]) {
-      box-shadow: inset 0 0 0 2px var(--k-danger);
+      box-shadow: inset 0 0 0 1.5px var(--k-danger);
     }
   }
   &:disabled,
@@ -531,14 +544,14 @@
   &[data-force~="open"],
   :root:not([data-k-pointer]) &:focus-visible,
   &[data-force~="focus"] {
-    box-shadow: var(--k-shadow-control-selected);
+    box-shadow: inset 0 0 0 1.5px var(--k-ink);
   }
   &[aria-invalid="true"],
   &[data-force~="invalid"] {
     box-shadow: inset 0 0 0 1px var(--k-danger);
     &:is([data-popup-open], [data-force~="open"], [data-force~="focus"]),
     :root:not([data-k-pointer]) &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--k-danger);
+      box-shadow: inset 0 0 0 1.5px var(--k-danger);
     }
   }
   &:disabled,
@@ -870,82 +883,95 @@
 /* Popups grow from their trigger (Base UI's --transform-origin), never from nothing; opened or closed from the
    keyboard, or a tooltip right after another (data-instant), they appear and go at once. */
 @utility popup-motion {
+  --k-away: translateY(-4px) scale(0.98);
   transform-origin: var(--transform-origin, center);
-  transition-property: opacity, transform;
-  transition-duration: var(--k-duration-overlay);
+  transition-duration: var(--k-duration-press), var(--k-duration-overlay);
   transition-timing-function: var(--k-ease-overlay);
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  &[data-ending-style] {
-    transition-duration: var(--k-duration-close-overlay);
-    transition-timing-function: var(--k-ease-exit);
-  }
-  &[data-instant] {
-    transition-duration: 0ms;
+  &[data-side="top"] {
+    --k-away: translateY(4px) scale(0.98);
   }
 }
-/* Dialogs grow in place, centred. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
+/* Dialogs settle upwards onto their line. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
 @utility dialog-motion {
-  transition-property: opacity, transform;
-  transition-duration: var(--k-duration-dialog);
+  --k-away: translateY(6px) scale(0.985);
+  transition-duration: var(--k-duration-fast), var(--k-duration-dialog), var(--k-duration-dialog);
   transition-timing-function: var(--k-ease-overlay);
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  &[data-ending-style] {
-    transition-duration: var(--k-duration-close-dialog);
-    transition-timing-function: var(--k-ease-exit);
-    pointer-events: none;
-  }
-  :root:not([data-k-pointer]) & {
-    transition-duration: 0ms;
+  transform: var(--k-behind, none);
+  &[data-nested],
+  [data-base-ui-portal]:has(> [data-backdrop][data-open]) ~ [data-base-ui-portal] & {
+    margin-top: 56px;
   }
 }
 @utility backdrop-motion {
-  transition-property: opacity;
-  transition-duration: var(--k-duration-dialog);
+  transition-duration: var(--k-duration-fast);
   transition-timing-function: var(--k-ease-standard);
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 0;
-  }
-  &[data-ending-style] {
-    transition-duration: var(--k-duration-close-dialog);
-    pointer-events: none;
-  }
-  :root:not([data-k-pointer]) & {
-    transition-duration: 0ms;
-  }
 }
-@utility sheet-motion {
-  transition-property: opacity, transform;
-  transition-duration: var(--k-duration-sheet);
-  transition-timing-function: var(--k-ease-drawer);
-  --k-sheet-from: translateX(16px);
-  &[data-side="left"] {
-    --k-sheet-from: translateX(-16px);
-  }
-  &[data-side="bottom"] {
-    --k-sheet-from: translateY(16px);
-  }
+/* How a layer comes and goes. Each kind says where it is while it isn't there (`--k-away`, and `--k-gone` for one that stays
+   opaque); one that mounts already open starts from there as well, and one a key opened or closed is there at once, but for a
+   tooltip, which a pointer asks for without a press. */
+@utility away {
+  transition-property: opacity, transform, filter;
   &[data-starting-style],
   &[data-ending-style] {
-    opacity: 0;
-    transform: var(--k-sheet-from);
+    opacity: var(--k-gone, 0);
+    transform: var(--k-away, none);
+  }
+  @starting-style {
+    opacity: var(--k-gone, 0);
+    transform: var(--k-away, none);
   }
   &[data-ending-style] {
-    transition-duration: var(--k-duration-close-sheet);
+    transition-duration: var(--k-leave, var(--k-duration-close-overlay));
     transition-timing-function: var(--k-ease-exit);
     pointer-events: none;
   }
-  :root:not([data-k-pointer]) &,
-  &[data-swiping] {
-    transition-duration: 0ms;
+  &[data-instant],
+  &[data-swiping],
+  :root:not([data-k-pointer]) &:not(.bg-tooltip) {
+    transition-duration: 0ms !important;
+  }
+}
+/* A layer over a layer, whoever opened it: the first one's dim lies over the page, the others add none, and each that has one
+   over it goes back a step and darkens by as much itself. */
+[data-base-ui-portal] {
+  --k-under: none;
+  --k-behind: none;
+  /* As much as the dim of the page, `overlay`. */
+  --k-dim: brightness(0.88);
+  @variant night {
+    --k-dim: brightness(0.5);
+  }
+}
+[data-phone-layer],
+[data-nav-sheet] {
+  filter: var(--k-under);
+}
+[data-nested-dialog-open],
+[data-base-ui-portal]:has(> [data-backdrop][data-open]):has(~ [data-base-ui-portal] > [data-backdrop][data-open]) {
+  --k-under: var(--k-dim);
+  --k-behind: translateY(-8px) scale(0.96);
+}
+[data-base-ui-portal]:has(> [data-backdrop][data-open]) ~ [data-base-ui-portal] > [data-backdrop] {
+  opacity: 0;
+}
+@media (pointer: coarse) and (max-width: 639px) {
+  [data-base-ui-portal]:has(> [data-base-ui-portal] > [class~="foot:phone-sheet"][data-open]) {
+    --k-under: var(--k-dim);
+  }
+  [data-base-ui-portal] > [data-base-ui-portal] > [class~="foot:phone-sheet"]::before {
+    content: none;
+  }
+}
+@utility sheet-motion {
+  --k-away: translateX(16px);
+  --k-leave: var(--k-duration-close-sheet);
+  transition-duration: var(--k-duration-sheet);
+  transition-timing-function: var(--k-ease-drawer);
+  &[data-side="left"] {
+    --k-away: translateX(-16px);
+  }
+  &[data-side="bottom"] {
+    --k-away: translateY(16px);
   }
 }
 @utility indicator-motion {
@@ -1225,9 +1251,6 @@
     animation-duration: 0s !important;
   }
   /* What happens at once without reduced motion stays at once with it, against the fast fade above. */
-  .popup-motion[data-instant],
-  :root:not([data-k-pointer]) :is(.dialog-motion, .backdrop-motion, .sheet-motion),
-  .sheet-motion[data-swiping],
   .collapse-motion[data-ending-style] {
     transition-duration: 0ms !important;
   }
@@ -1498,9 +1521,14 @@
 }
 /* A popup on a phone comes from the bottom of the screen, within the thumb's reach, whatever opened it. Base UI places
    the positioner with inline styles, so these need their !important. */
+@keyframes k-dim {
+  from {
+    opacity: 0;
+  }
+}
 @utility phone-sheet {
   position: fixed !important;
-  inset: auto 0 var(--k-keyboard, 0px) 0 !important;
+  inset: auto 8px calc(var(--k-keyboard, 0px) + 8px) !important;
   width: auto !important;
   max-width: none !important;
   transform: none !important;
@@ -1512,12 +1540,12 @@
     z-index: -1;
     background-color: var(--k-overlay);
     pointer-events: none;
-    transition: opacity var(--k-duration-dialog) var(--k-ease-standard);
-    @starting-style {
-      opacity: 0;
-    }
+    transition: opacity var(--k-duration-close-sheet) var(--k-ease-standard);
+    /* Not a starting style: WebKit has none for a pseudo-element, and the page went dim before the sheet had moved. */
+    animation: k-dim var(--k-duration-dialog) var(--k-ease-standard);
   }
   &[data-closed]::before {
+    animation: none;
     opacity: 0;
   }
 }
@@ -1525,31 +1553,11 @@
   width: 100% !important;
   min-width: 0 !important;
   max-width: none !important;
-  max-height: min(76dvh, calc(100dvh - var(--k-keyboard, 0px) - 64px)) !important;
-  /* The room of the home bar, whatever padding the popup itself has. */
-  border-bottom: env(safe-area-inset-bottom, 0px) solid transparent;
-  border-radius: var(--k-radius-dialog) var(--k-radius-dialog) 0 0;
+  max-height: calc(100dvh - var(--k-keyboard, 0px) - 64px) !important;
   box-shadow: var(--k-shadow-dialog);
-  transition-duration: var(--k-duration-sheet);
-  transition-timing-function: var(--k-ease-drawer);
   /* A menu closed by a press or a key goes at once beside its button; across a whole screen it would only vanish. */
-  &[data-instant] {
-    transition-duration: var(--k-duration-sheet);
-  }
-  &[data-swiping] {
-    transition-duration: 0ms;
-  }
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 1;
-    transform: translateY(100%);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &[data-starting-style],
-    &[data-ending-style] {
-      opacity: 0;
-      transform: none;
-    }
+  &[data-instant]:not([data-swiping]) {
+    transition-duration: var(--k-duration-sheet) !important;
   }
 }
 /* A sheet beside a page fills a phone's screen. */
@@ -1562,9 +1570,9 @@
 }
 /* A searchable picker keeps one height while its rows come and go, and ends on the keyboard. */
 @utility phone-picker {
-  inset: calc(56px + env(safe-area-inset-top, 0px)) 0 var(--k-keyboard, 0px) 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  border-radius: var(--k-radius-dialog) var(--k-radius-dialog) 0 0;
+  position: fixed;
+  width: auto;
+  inset: calc(56px + env(safe-area-inset-top, 0px)) 8px calc(var(--k-keyboard, 0px) + 8px);
 }
 /* The grip a layer is dragged away by, at the middle of its head. */
 @utility phone-layer-grip {
@@ -1572,53 +1580,42 @@
   &::before {
     content: "";
     position: absolute;
-    top: 8px;
-    left: 50%;
-    width: 36px;
+    inset: 8px calc(50% - 18px) auto;
     height: 4px;
     border-radius: 2px;
     background-color: var(--k-fill-3);
-    transform: translateX(-50%);
   }
 }
 /* A dialog on a phone, the same way: across the screen's foot, its action at the end nearest the thumb. */
 @utility phone-dialog-room {
-  align-items: flex-end;
-  padding: 24px 0 var(--k-keyboard, 0px);
+  justify-content: flex-end;
+  &::before {
+    content: none;
+  }
+  padding: 24px 8px calc(var(--k-keyboard, 0px) + 8px);
 }
 @utility phone-dialog {
-  /* One whose pages take each other's place keeps one height, so neither a page nor its rows' arrival moves its head. */
-  &:has([data-dialog-layer]) {
-    height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
+  /* One that searches through rows keeps one height, so neither their arrival nor what is typed moves its head; any other is
+     as high as what it holds. */
+  &:has([data-dialog-toolbar]) {
+    height: 100dvh;
   }
-  width: 100%;
   max-width: none;
-  max-height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
+  max-height: calc(100dvh - var(--k-keyboard, 0px) - 32px - env(safe-area-inset-top, 0px));
+}
+/* A plate at the foot of a phone's screen floats a thumb's edge over it, with the room of the home bar inside. */
+@utility phone-plate {
+  --k-gone: 1;
+  --k-leave: var(--k-duration-close-sheet);
+  --k-away: translateY(calc(100% + 8px)) !important;
+  border-bottom: max(0px, env(safe-area-inset-bottom, 0px) - 8px) solid transparent;
+  border-radius: var(--k-radius-dialog);
   transition-duration: var(--k-duration-sheet);
   transition-timing-function: var(--k-ease-drawer);
-  &[data-swiping] {
-    transition-duration: 0ms;
-  }
-  &[data-starting-style],
-  &[data-ending-style] {
-    opacity: 1;
-    transform: translateY(100%);
-  }
   @media (prefers-reduced-motion: reduce) {
-    &[data-starting-style],
-    &[data-ending-style] {
-      opacity: 0;
-      transform: none;
-    }
+    --k-gone: 0;
+    --k-away: none !important;
   }
-}
-@utility phone-dialog-frame {
-  width: 100%;
-  max-width: none;
-  max-height: calc(100dvh - var(--k-keyboard, 0px) - 24px - env(safe-area-inset-top, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 /* The button of a chip that can only go covers the whole chip, 44px high for a finger. */
 @utility chip-tap {
@@ -2268,8 +2265,15 @@
     padding: 0;
     text-align: center;
   }
+  @media (pointer: coarse) and (max-width: 639px) {
+    .k-cal td.k-day > button {
+      min-width: 40px;
+      min-height: 40px;
+    }
+  }
   .k-cal td.k-day > button {
     display: inline-flex;
+    vertical-align: top;
     width: 36px;
     height: 36px;
     align-items: center;
@@ -2288,6 +2292,9 @@
   @media (hover: hover) and (pointer: fine) {
     .k-cal td.k-day > button:where(:hover) {
       background: var(--k-item-hover);
+    }
+    .k-cal td.k-range-middle > button:where(:hover) {
+      background: var(--k-fill-3);
     }
   }
   :root:not([data-k-pointer]) .k-cal td.k-day > button:focus-visible {
@@ -2308,29 +2315,24 @@
   .k-cal td.k-range-middle {
     background: var(--k-fill-2);
   }
-  .k-cal td.k-range-middle:first-child {
-    border-top-left-radius: 9999px;
-    border-bottom-left-radius: 9999px;
-  }
-  .k-cal td.k-range-middle:last-child {
-    border-top-right-radius: 9999px;
-    border-bottom-right-radius: 9999px;
-  }
-  .k-cal td.k-range-middle > button {
-    background: transparent;
-    color: var(--k-text);
-    border-radius: 9999px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .k-cal td.k-range-middle > button:where(:hover) {
-      background: var(--k-fill-3);
-    }
-  }
-  .k-cal td.k-range-start:not(.k-range-end) {
+  .k-cal td.k-range-start {
     background: linear-gradient(90deg, transparent 50%, var(--k-fill-2) 50%);
   }
-  .k-cal td.k-range-end:not(.k-range-start) {
+  .k-cal td.k-range-end {
     background: linear-gradient(90deg, var(--k-fill-2) 50%, transparent 50%);
+  }
+  /* Where a week or a month cuts the choice, it ends in a row's corners; where the choice itself ends, in the day's round. */
+  .k-cal td:is(:first-child, .invisible + td) {
+    border-start-start-radius: 8px;
+    border-end-start-radius: 8px;
+  }
+  .k-cal td:is(:last-child, :has(+ .invisible)) {
+    border-start-end-radius: 8px;
+    border-end-end-radius: 8px;
+  }
+  .k-cal td.k-range-start:is(.k-range-end, :last-child, :has(+ .invisible)),
+  .k-cal td.k-range-end:is(:first-child, .invisible + td) {
+    background: none;
   }
   .k-cal td.k-selected > button,
   .k-cal td.k-range-start > button,
@@ -2342,10 +2344,6 @@
   .k-cal td.k-range-middle.k-selected > button {
     background: transparent;
     color: var(--k-text);
-  }
-  .k-cal td.k-range-start:not(.k-range-end):last-child,
-  .k-cal td.k-range-end:not(.k-range-start):first-child {
-    background: none;
   }
 }
 
@@ -2389,45 +2387,25 @@
   }
 }
 
-/* A dialog's layers and steps crossfade in place: content that slides sideways inside a popup that is itself
-   fading and scaling reads as two motions fighting. */
-@keyframes k-layer-in {
+/* A dialog's layers and steps take each other's place in one movement: the new one is there in the first frame, so none is
+   empty and no two texts lie over each other, and settles while the box takes its size and its foot rides on the edge. */
+@keyframes k-page-in {
   from {
-    opacity: 0;
-    filter: blur(2px);
+    opacity: 0.3;
+    transform: translateX(var(--k-from, 8px));
   }
 }
 @utility animate-layer-in {
-  animation: k-layer-in var(--k-duration-dialog) var(--k-ease-overlay);
-}
-@utility step-motion {
   &[data-enter] {
-    animation: k-layer-in var(--k-duration-dialog) var(--k-ease-overlay);
+    animation: k-page-in var(--k-duration-dialog) var(--k-ease-standard);
+  }
+  &[data-enter="back"] {
+    --k-from: -8px;
   }
 }
-[data-resizing] {
-  overflow: hidden;
-}
+[data-resizing],
 [data-resizing] [data-resize-clip] {
-  overflow-y: hidden;
-}
-/* While a dialog's box resizes, its frame already has the size and place it ends at, and the box's edges move over
-   it. A footer that rode the moving bottom edge slid out from under a press, and the click went nowhere. The box clips
-   rather than hides: a hidden overflow scrolls, so focus or scrollIntoView moved the frame and it slid back. */
-[data-resizing]:has(> [data-dialog-frame]) {
   overflow: clip;
-}
-[data-resizing] > [data-dialog-frame] {
-  flex: none;
-}
-[data-resizing]:not(.dialog-limits-top):has(> [data-dialog-frame]) {
-  justify-content: center;
-}
-/* On a phone it stands on the screen's foot, so its footer does too while its top edge moves. */
-@media (pointer: coarse) and (max-width: 639px) {
-  [data-resizing]:is(.dialog-limits, .dialog-limits-top):has(> [data-dialog-frame]) {
-    justify-content: flex-end;
-  }
 }
 @keyframes k-row-fresh {
   from {
@@ -2449,17 +2427,114 @@
     animation: k-row-fresh var(--k-duration-fresh) var(--k-ease-standard);
   }
 }
+/* Room parts the groups of a list; where the colours are forced the border shows. */
+@utility group-gap {
+  flex-shrink: 0;
+  margin-block: 4px;
+  border-top: 1px solid transparent;
+}
+/* The one sign that a list goes on: its rows fade into its surface at the edge that has more behind it (hooks/scroll-edges.ts).
+   It reaches over more than a row, so wherever the edge cuts, a line of text lies in it; what the keyboard reaches stays clear of it. */
+@utility scroll-more {
+  scroll-padding-block: calc(var(--k-more-top, 0px) + 44px) 44px;
+  &::before,
+  &::after {
+    content: "";
+    position: sticky;
+    z-index: 1;
+    display: block;
+    flex: none;
+    pointer-events: none;
+    @media (forced-colors: active) {
+      display: none;
+    }
+  }
+  &::before {
+    top: var(--k-more-start, 0px);
+    height: var(--scroll-area-overflow-y-start, 0px);
+    margin-bottom: calc(-1 * var(--scroll-area-overflow-y-start, 0px));
+    background: linear-gradient(var(--k-bg-raised), transparent);
+  }
+  &::after {
+    bottom: var(--k-more-end, 0px);
+    height: var(--scroll-area-overflow-y-end, 0px);
+    margin-top: calc(-1 * var(--scroll-area-overflow-y-end, 0px));
+    background: linear-gradient(transparent, var(--k-bg-raised));
+  }
+}
+/* A list in a dialog stands on the dialog's own plate, from edge to edge, and ends where the plate does. */
+@utility list-flush {
+  margin-inline: -20px;
+  &:last-child {
+    margin-bottom: calc(-1 * var(--k-plate-end, 0px));
+  }
+}
+/* The ways out at the foot: at the right, and in a question or on a phone across the whole plate. Two that don't fit beside
+   each other stand one over the other, the main one on top. */
+@utility dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  &[data-answers] {
+    flex-wrap: wrap-reverse;
+    & > * {
+      flex: 1 1 calc(50% - 4px);
+    }
+  }
+  @variant foot {
+    flex-wrap: wrap-reverse;
+    & > *,
+    & > .contents > * {
+      flex: 1 1 calc(50% - 4px);
+      min-height: 48px;
+    }
+    & [data-shortcut] {
+      display: none;
+    }
+  }
+}
+/* Under a thumb a layer's fields are as high as its rows. */
+@media (pointer: coarse) and (max-width: 639px) {
+  [data-phone-layer] :is(.material-field, .material-selector.w-full) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+/* What lies over the page is one step lighter than the page's own cards in dark, and so is all that stands on it. */
+@utility layer-tone {
+  --k-shadow-control: inset 0 0 0 1px var(--k-line-strong);
+  @variant night {
+    --k-bg-raised: #1a1a1a;
+    --k-raised-hover: #242424;
+    --k-item-hover: #282828;
+    --k-fill-1: #212121;
+    --k-fill-2: #2c2c2c;
+    --k-fill-3: #363636;
+    --k-line: #303030;
+    --k-line-strong: #454545;
+    --k-danger-tint: #351d1c;
+  }
+}
 @utility dialog-limits {
   max-height: calc(100dvh - 48px);
   max-width: calc(100vw - 32px);
 }
-@utility pt-dialog-top {
-  padding-top: max(16px, 12vh);
+/* Every dialog's head stands on one line, a sixth down the window, and its foot at least 24px above the window's; between them
+   the body scrolls. Only a window too low for that has it at the top, in the app for Mac under the line of its buttons. */
+@utility dialog-line {
+  &::before {
+    content: "";
+    flex: none;
+    height: calc(16vh - 24px);
+    @media (height < 560px) {
+      height: max(0px, var(--k-shell-titlebar, 0px) - 24px);
+    }
+  }
 }
-@utility dialog-limits-top {
-  max-height: calc(100dvh - 2 * max(16px, 12vh));
-  max-width: calc(100vw - 32px);
-}
+
 @utility sheet-limits-x {
   max-width: calc(100vw - var(--k-sheet-start, 8px) - 8px);
 }
@@ -2520,21 +2595,18 @@
 .k-toast[data-behind]:not([data-expanded]) {
   height: var(--toast-frontmost-height, auto);
 }
-.k-toast[data-behind]:not([data-expanded]) .k-toast-content {
-  opacity: 0;
-}
 .k-toast[data-behind]:not([data-expanded]) .k-toast-surface {
   width: var(--k-front-width, auto);
   height: var(--toast-frontmost-height, auto);
   min-height: 0;
   max-width: none;
   overflow: hidden;
-  border-radius: var(--k-radius-pill);
+  border-radius: var(--k-front-radius);
 }
 .k-toast[data-behind]:not([data-expanded]) .k-toast-content {
   position: absolute;
   inset-inline: 16px;
-  white-space: nowrap;
+  opacity: 0;
 }
 .k-toast[data-expanded][data-behind]::after {
   content: "";

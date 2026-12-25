@@ -15,10 +15,11 @@ The column centres in the panel, never in the window, and only beside the sideba
 
 | Where                                         | Gutter                                                                                                                                            |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The content panel                             | 24px, and 16px below 640px: page header, toolbar, page body, lists, tables, the bar, dialogs and sheets                                           |
+| The content panel                             | 24px, and 16px below 640px: page header, toolbar, page body, lists, tables, the bar                                                               |
 | The sidebar                                   | 16px; its items pad their content 12px, so icons and the wordmark sit 28px in                                                                     |
 | The app sidebar                               | The rail's 36px tiles sit 8px in; the panel 8px, its rows, headings and title pad their content 8px, so icons and headings share one line 16px in |
 | Settings groups, inset lists and inset tables | 20px inside the group                                                                                                                             |
+| Dialogs and sheets                            | 20px at every width                                                                                                                               |
 | Menus, selects and the command palette        | Their own inset (6px), with rows padded 10px; a popup is a surface, not part of the page                                                          |
 
 ## Boxes sit on the gutter

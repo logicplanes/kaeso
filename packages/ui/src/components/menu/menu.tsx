@@ -6,6 +6,7 @@ import {
   useContext,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type HTMLAttributes,
@@ -22,6 +23,8 @@ import { useLinkComponent } from "../../utils/link-provider.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { Kbd } from "../kbd/kbd.js";
 import { icons } from "../../icons/vocabulary.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
+import { scrollEdges } from "../../hooks/scroll-edges.js";
 import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { openerName, PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
 import { usePhoneSheets } from "../../theme/theme-provider.js";
@@ -105,9 +108,12 @@ function framed(header: ReactNode, footer: ReactNode, head: ReactNode) {
     const { role, id, "aria-labelledby": labelledBy, "aria-orientation": orientation, children, className, ...rest } = props;
     return (
       <div {...rest} className={cn(className, "overflow-hidden p-0")}>
-        <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-menu p-6 scrollbar-quiet", !!head && "pt-0")}>
+        <div
+          ref={scrollEdges}
+          className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-menu p-6 scroll-more scrollbar-quiet", !!head && "px-10 pt-0")}
+        >
           {head}
-          {header && <div className="-mx-6 mb-6 px-16 pt-6 pb-10 hairline-b-strong">{header}</div>}
+          {header && <div className="-mx-6 mb-6 px-16 pt-6 pb-10 hairline-b-strong foot:-mx-10 foot:px-20">{header}</div>}
           <div role={role} id={id} aria-labelledby={labelledBy} aria-orientation={orientation} className="flex flex-col">
             {children}
           </div>
@@ -128,6 +134,7 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
   const popup = useRef<HTMLDivElement | null>(null);
   const layer = usePopupLayer<HTMLDivElement>();
   const framing = !!(header || footer);
+  const refs = useMemo(() => mergeRefs(popup, layer.ref, ref, framing ? undefined : scrollEdges), [layer.ref, ref, framing]);
   // What it is: its title, else the words of the button that opened it; a header of its own says it by itself.
   const head = layer.phone && <PhoneLayerHead>{title ?? (!header && openerName(trigger?.current))}</PhoneLayerHead>;
   return (
@@ -143,12 +150,7 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
         className={cn("z-50 outline-none", layer.sheet && "foot:phone-sheet")}
       >
         <BaseMenu.Popup
-          ref={(el) => {
-            popup.current = el;
-            layer.ref(el);
-            if (typeof ref === "function") ref(el);
-            else if (ref) ref.current = el;
-          }}
+          ref={refs}
           data-phone-layer=""
           finalFocus={() => {
             const at = document.activeElement;
@@ -156,7 +158,13 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
             return trigger?.current?.isConnected ? trigger.current : true;
           }}
           tabIndex={0}
-          className={cn(MENU_POPUP, layer.sheet && "foot:phone-sheet-popup foot:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
+          className={cn(
+            MENU_POPUP,
+            !framing && "scroll-more",
+            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:px-10 foot:pt-0",
+            KAESO_MENU_VARIANTS.width[width].classes,
+            className,
+          )}
           style={anchored ? anchorWidthStyle(triggerWidth) : undefined}
           {...(framing ? { render: framed(header, footer, head) } : {})}
         >
@@ -228,7 +236,7 @@ function ItemContent({
       {(shortcut || hint) && (
         <span id={hintId} aria-hidden className={cn(MENU_HINT, figures(hint))}>
           {hint}
-          {shortcut && <Kbd keys={shortcut} />}
+          {shortcut && <Kbd keys={shortcut} tone="plain" className="foot:hidden" />}
         </span>
       )}
     </>
@@ -558,6 +566,7 @@ const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" 
   const popup = useRef<HTMLDivElement | null>(null);
   const layer = usePopupLayer<HTMLDivElement>();
   const framing = !!(header || footer);
+  const refs = useMemo(() => mergeRefs(popup, layer.ref, ref, framing ? undefined : scrollEdges), [layer.ref, ref, framing]);
   const head = layer.phone && <PhoneLayerHead>{title}</PhoneLayerHead>;
   return (
     <BaseContextMenu.Portal container={usePortalContainer()}>
@@ -568,12 +577,7 @@ const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" 
         className={cn("z-50 outline-none", layer.sheet && "foot:phone-sheet")}
       >
         <BaseContextMenu.Popup
-          ref={(el: HTMLDivElement | null) => {
-            popup.current = el;
-            layer.ref(el);
-            if (typeof ref === "function") ref(el);
-            else if (ref) ref.current = el;
-          }}
+          ref={refs}
           data-phone-layer=""
           finalFocus={() => {
             const at = document.activeElement;
@@ -581,7 +585,13 @@ const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" 
             return opener?.current?.isConnected ? opener.current : true;
           }}
           tabIndex={0}
-          className={cn(MENU_POPUP, layer.sheet && "foot:phone-sheet-popup foot:pt-0", KAESO_MENU_VARIANTS.width[width].classes, className)}
+          className={cn(
+            MENU_POPUP,
+            !framing && "scroll-more",
+            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:px-10 foot:pt-0",
+            KAESO_MENU_VARIANTS.width[width].classes,
+            className,
+          )}
           {...(framing ? { render: framed(header, footer, head) } : {})}
         >
           {!framing && head}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
@@ -10,7 +10,7 @@ import { KAESO_TOOLTIP_DEFAULT_VARIANTS, KAESO_TOOLTIP_VARIANTS, type TooltipPro
 import type { TriggerProps, TriggerPropsStore } from "./trigger-props.js";
 
 // A tooltip is a dark island in both themes, so it never reads as another light control beside the one it names.
-const popupClasses = "flex items-center gap-8 bg-tooltip text-small font-medium text-fg shadow-xs popup-motion";
+const popupClasses = "flex items-center gap-8 bg-tooltip text-small font-medium text-fg shadow-xs popup-motion away";
 
 export function TooltipRoot({
   content,
@@ -25,11 +25,19 @@ export function TooltipRoot({
   delay,
   sideOffset = 8,
 }: TooltipProps & { triggerProps: TriggerPropsStore }) {
+  // It leaves with the words it had, also where what it says changes back as it goes.
+  const [last, setLast] = useState(content);
+  if (open !== false && last !== content) setLast(content);
+  const shown = open === false ? last : content;
+  const pressed = usePressed(triggerProps);
   return (
     <BaseTooltip.Root
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
-      {...(onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {})}
+      onOpenChange={(o: boolean, details: BaseTooltip.Root.ChangeEventDetails) => {
+        if (o && pressed.current) return details.cancel();
+        onOpenChange?.(o);
+      }}
       {...(disabled !== undefined ? { disabled } : {})}
     >
       <BaseTooltip.Trigger render={(props) => <HandOver store={triggerProps} props={props} />} {...(delay !== undefined ? { delay } : {})} />
@@ -43,8 +51,8 @@ export function TooltipRoot({
           className="z-70"
         >
           <TooltipPopup shape={shape}>
-            <span>{content}</span>
-            {shortcut && <Kbd keys={shortcut} />}
+            <span>{shown}</span>
+            {shortcut && <Kbd keys={shortcut} tone="plain" className="text-fg-tertiary" />}
           </TooltipPopup>
         </BaseTooltip.Positioner>
       </BaseTooltip.Portal>
@@ -52,6 +60,29 @@ export function TooltipRoot({
   );
 }
 TooltipRoot.displayName = "Tooltip.Root";
+
+/** Whether the trigger has been pressed since a person came to it. They know what it is by then: its tooltip stays away, also
+    when a menu it opened gives the focus back, until the pointer or the focus has left it for something else. */
+function usePressed(trigger: TriggerPropsStore) {
+  const pressed = useRef(false);
+  useEffect(() => {
+    const el = trigger.element();
+    if (!el) return;
+    const press = () => void (pressed.current = true);
+    const key = (e: Event) => void ((e as KeyboardEvent).key === "Enter" || (e as KeyboardEvent).key === " " ? press() : undefined);
+    const leave = () => void (pressed.current = false);
+    const blur = (e: Event) => {
+      const to = (e as globalThis.FocusEvent).relatedTarget;
+      if (!(to instanceof Element && to.closest("[data-phone-layer]"))) leave();
+    };
+    const heard = { pointerdown: press, keydown: key, pointerleave: leave, focusout: blur };
+    for (const [type, listener] of Object.entries(heard)) el.addEventListener(type, listener);
+    return () => {
+      for (const [type, listener] of Object.entries(heard)) el.removeEventListener(type, listener);
+    };
+  }, [trigger]);
+  return pressed;
+}
 
 function HandOver({ store, props }: { store: TriggerPropsStore; props: TriggerProps }) {
   useLayoutEffect(() => store.set(props));

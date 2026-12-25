@@ -55,17 +55,19 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
       <BaseDialog.Root {...state}>
         <BaseDialog.Trigger render={trigger} />
         <BaseDialog.Portal container={container}>
-          <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-50 bg-overlay opacity-50 backdrop-motion" />
+          <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-50 bg-overlay backdrop-motion away" />
           <BaseDialog.Popup
             ref={refs}
             data-phone-layer=""
             data-side="bottom"
-            className="phone-picker fixed z-50 flex flex-col overflow-hidden bg-raised text-fg shadow-dialog outline-none sheet-motion"
+            className="foot:phone-picker foot:phone-plate z-50 flex flex-col overflow-hidden layer-tone bg-raised text-fg shadow-dialog outline-none sheet-motion away"
           >
-            <div data-layer-handle="" className="foot:phone-layer-grip relative flex min-h-60 shrink-0 items-center gap-12 px-16 pt-12 pb-4">
+            <div data-layer-handle="" className="foot:phone-layer-grip relative flex min-h-60 shrink-0 items-center gap-12 px-20 pt-12 pb-4">
               <BaseDialog.Title className="min-w-0 flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere">{title}</BaseDialog.Title>
               <BaseDialog.Close
-                render={<Button variant="ghost" size="sm" icon={icons.close} aria-label={t("pickerPopover.close", "Close")} tooltip={false} />}
+                render={
+                  <Button variant="quiet" size="sm" className="-mr-10" icon={icons.close} aria-label={t("pickerPopover.close", "Close")} tooltip={false} />
+                }
               />
             </div>
             <CommandListHeightContext.Provider value="fill">{children}</CommandListHeightContext.Provider>
@@ -90,7 +92,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
             ref={ref}
             aria-label={title}
             className={cn(
-              "flex max-w-(--available-width) flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion",
+              "flex max-w-(--available-width) flex-col overflow-hidden rounded-popover layer-tone bg-raised text-fg shadow-raised outline-none popup-motion away",
               KAESO_PICKER_POPOVER_VARIANTS.width[width].classes,
             )}
           >

@@ -976,7 +976,7 @@ export const SelectionBar = forwardRef<HTMLDivElement, SelectionBarProps>(functi
       aria-label={t("list.selection", "Selection")}
       className="pointer-events-none fixed right-0 bottom-24 left-0 z-50 flex justify-center px-16"
     >
-      <div className="pointer-events-auto flex min-h-44 items-center gap-4 rounded-pill bg-toast py-6 pr-6 pl-16 text-body font-medium text-toast-fg shadow-toast popup-motion">
+      <div className="pointer-events-auto flex min-h-44 items-center gap-4 rounded-pill bg-toast py-6 pr-6 pl-16 text-body font-medium text-toast-fg shadow-toast popup-motion away">
         <span className="pr-8 tabular">{t("list.selected", "{count} selected", { count: String(count) })}</span>
         <span className="mr-4 h-20 w-1 bg-toast-action" aria-hidden />
         {children}
