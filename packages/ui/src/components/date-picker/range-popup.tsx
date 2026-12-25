@@ -157,6 +157,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
               size="sm"
               variant="primary"
               fullWidth={!wide}
+              className="foot:min-h-48"
               onClick={() => {
                 if (!draft?.from) {
                   setProblem({ field: "from", problem: "missing" });

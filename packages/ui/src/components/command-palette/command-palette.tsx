@@ -191,7 +191,7 @@ function Palette({
                 {item.shortcut && (
                   <span className="flex items-center foot:hidden">
                     <span className="sr-only">, </span>
-                    <Kbd keys={item.shortcut} />
+                    <Kbd keys={item.shortcut} tone="plain" className="text-fg-tertiary" />
                   </span>
                 )}
                 {item.children && <Icon icon={icons.chevronRight} size="sm" className="text-fg-tertiary" />}
@@ -271,19 +271,19 @@ function Palette({
           keyHints && (
             <div className="flex h-40 shrink-0 items-center gap-16 px-18 coarse:hidden text-caption font-medium text-fg-tertiary hairline-t-strong">
               <span className="inline-flex items-center gap-6">
-                <Kbd>up</Kbd>
-                <Kbd>down</Kbd> {t("commandPalette.toNavigate", "to navigate")}
+                <Kbd tone="plain" className="text-fg-secondary">up</Kbd>
+                <Kbd tone="plain" className="text-fg-secondary">down</Kbd> {t("commandPalette.toNavigate", "to navigate")}
               </span>
               <span className="inline-flex items-center gap-6">
-                <Kbd>enter</Kbd> {t("commandPalette.toOpen", "to open")}
+                <Kbd tone="plain" className="text-fg-secondary">enter</Kbd> {t("commandPalette.toOpen", "to open")}
               </span>
               {pages.length > 0 && (
                 <span className="inline-flex items-center gap-6">
-                  <Kbd>backspace</Kbd> {t("commandPalette.toGoBack", "to go back")}
+                  <Kbd tone="plain" className="text-fg-secondary">backspace</Kbd> {t("commandPalette.toGoBack", "to go back")}
                 </span>
               )}
               <span className="ml-auto inline-flex items-center gap-6">
-                <Kbd>esc</Kbd> {t("commandPalette.toClose", "to close")}
+                <Kbd tone="plain" className="text-fg-secondary">esc</Kbd> {t("commandPalette.toClose", "to close")}
               </span>
             </div>
           )

@@ -300,6 +300,7 @@ const RailItem = forwardRef<HTMLElement, AppSidebarRailItemProps>(function AppSi
     <Tooltip
       content={says}
       side="right"
+      sideOffset={14}
       disabled={!!area && !floating && (rests ? !active || collapsed : active && !collapsed)}
       {...(shortcut ? { shortcut } : {})}
     >
@@ -356,7 +357,7 @@ const RailSwitcher = forwardRef<HTMLButtonElement, AppSidebarRailSwitcherProps>(
   const says = caption ? t("sidebar.marked", "{name}: {mark}", { name: label, mark: caption }) : label;
   if (children === undefined)
     return (
-      <Tooltip content={says} side="right">
+      <Tooltip content={says} side="right" sideOffset={14}>
         <span role="img" aria-label={says} className={cn("inline-flex size-36 shrink-0 items-center justify-center coarse:size-44", className)}>
           {avatar}
         </span>
@@ -364,7 +365,7 @@ const RailSwitcher = forwardRef<HTMLButtonElement, AppSidebarRailSwitcherProps>(
     );
   return (
     <>
-      <Tooltip content={says} side="right" disabled={open}>
+      <Tooltip content={says} side="right" sideOffset={14} disabled={open}>
         <MenuButton
           ref={ref}
           side="right"
