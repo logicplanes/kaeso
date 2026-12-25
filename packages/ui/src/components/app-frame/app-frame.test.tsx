@@ -14,6 +14,7 @@ import { Button } from "../button/button.js";
 import { Banner } from "../banner/banner.js";
 import { Menu } from "../menu/menu.js";
 import { Dialog } from "../dialog/dialog.js";
+import { Section } from "../section/section.js";
 import { List } from "../list/list.js";
 import { Tabs } from "../tabs/tabs.js";
 import { Toolbar } from "../toolbar/toolbar.js";
@@ -29,7 +30,7 @@ const setViewport = (width: number) =>
 beforeEach(() => setViewport(1280));
 afterEach(() => void vi.restoreAllMocks());
 
-function Page({ children = <p>Rows</p>, ...props }: { place?: string; children?: ReactNode }) {
+function Page({ children = <p>Rows</p>, ...props }: { description?: string; place?: string; children?: ReactNode }) {
   return (
     <Sidebar.Provider shortcut={false}>
       <AppFrame.Settings title="Members" actions={<Button size="sm">Invite member</Button>} {...props}>
@@ -56,26 +57,64 @@ describe("AppFrame.Settings", () => {
       screen.getByRole("button", { name: "Invite member" }).parentElement,
     ]);
   });
+  it("puts the actions on the title's line and the description below both", () => {
+    render(<Page description="People in the organization and their rights in it." />);
+    const title = screen.getByRole("heading", { level: 1, name: "Members" });
+    const actions = screen.getByRole("button", { name: "Invite member" }).parentElement!;
+    const description = screen.getByText("People in the organization and their rights in it.");
+    expect(title.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(actions.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(description).toHaveClass("basis-full");
+  });
   it("lets a long title take the room beside the actions instead of wrapping onto a line of its own above them", () => {
     render(<Page />);
     const title = screen.getByRole("heading", { level: 1, name: "Members" });
     expect(title).toHaveClass("flex-1", "min-w-0");
   });
   it("makes the actions' line no taller than the title's, so a header with actions is as tall as one without", () => {
-    render(<Page />);
+    render(<Page description="People in the organization and their rights in it." />);
     const actions = screen.getByRole("button", { name: "Invite member" }).parentElement!;
     expect(actions).toHaveClass("min-h-32");
     expect(actions.className.split(" ")).not.toContain("h-34");
   });
-  it("on a phone, puts the title over its place and the actions in the page's bar", () => {
+  it("keeps the actions on the title's line without a description", () => {
+    render(<Page />);
+    const line = screen.getByRole("heading", { level: 1, name: "Members" }).parentElement!;
+    expect(line).toContainElement(screen.getByRole("button", { name: "Invite member" }));
+  });
+  it("on a phone, puts the title over its place and the actions in the page's bar, and starts the page with the description", () => {
     phone();
-    render(<Page place="Northwind Labs" />);
+    render(<Page description="People in the organization and their rights in it." place="Northwind Labs" />);
     const bar = screen.getByRole("heading", { level: 1, name: "Members" }).closest<HTMLElement>("[data-page-bar]")!;
     expect(within(bar).getByText("Northwind Labs")).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Invite member" })).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByText("People in the organization and their rights in it.").closest("[data-frame-body]")).not.toBeNull();
     expect(document.querySelector("[data-settings-head]")).toBeNull();
+  });
+  it("begins a first section 32px under the title, and keeps its room under the deprecated description as it was", () => {
+    const first = (
+      <Section spacing="settings" title="Details">
+        Rows
+      </Section>
+    );
+    const section = () => screen.getByRole("heading", { level: 2 }).closest("section")!;
+    const { rerender } = render(<Page>{first}</Page>);
+    expect(section()).toHaveClass("first:mt-16");
+    expect(section().parentElement).toHaveClass("pt-16");
+    rerender(<Page description="People in the organization and their rights in it.">{first}</Page>);
+    expect(section()).toHaveClass("first:mt-32");
+    expect(section().parentElement).toHaveClass("mt-24");
+    rerender(first);
+    expect(section(), "outside a settings page").toHaveClass("first:mt-32");
+  });
+  it("on a phone, begins with the content under the bar, or with the deprecated description over it", () => {
+    phone();
+    const { rerender } = render(<Page />);
+    expect(screen.getByText("Rows").parentElement).not.toHaveClass("mt-8");
+    rerender(<Page description="People in the organization and their rights in it." />);
+    expect(screen.getByText("Rows").parentElement).toHaveClass("mt-8");
   });
   it("on a phone, runs a list from edge to edge instead of in a card", () => {
     const list = <List aria-label="Members" items={[{ id: "a", title: "Ada Okafor" }]} />;

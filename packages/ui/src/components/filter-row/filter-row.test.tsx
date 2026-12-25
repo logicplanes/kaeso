@@ -115,6 +115,23 @@ describe("FilterRow's action", () => {
   const button = () => screen.getByRole("button", { name: "Invite members" });
   const whole = () => within(button()).queryByText("Invite members") !== null;
 
+  it("comes and goes without drawing the filters anew, whose row without it is one line that wraps", () => {
+    const { rerender } = render(
+      <FilterRow data-testid="row">
+        <input aria-label="Search" />
+      </FilterRow>,
+    );
+    const search = screen.getByRole("textbox", { name: "Search" });
+    expect(screen.getByTestId("row")).toHaveClass("flex-wrap", "justify-between");
+    expect(screen.getByRole("toolbar").parentElement).toHaveClass("contents");
+    rerender(
+      <FilterRow data-testid="row" action={invite}>
+        <input aria-label="Search" />
+      </FilterRow>,
+    );
+    expect(screen.getByRole("textbox", { name: "Search" })).toBe(search);
+    expect(screen.getByTestId("row")).not.toHaveClass("flex-wrap");
+  });
   it("stands after the filters, outside their toolbar", () => {
     render(
       <FilterRow action={invite}>

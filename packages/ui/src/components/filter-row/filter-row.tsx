@@ -35,6 +35,8 @@ export const KAESO_FILTER_ROW_DEFAULT_VARIANTS = { size: "md" } as const;
 // Two lines of 32px controls are taller than this, one never is.
 const ONE_LINE = 44;
 
+const LINE = "flex min-w-0 flex-wrap items-center justify-between gap-x-16 gap-y-12";
+
 interface Fit {
   width: number;
   /** What the row was too narrow for with the whole action: its filters' line, or its tabs, which then scroll. */
@@ -99,8 +101,13 @@ export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function Fil
     return observeResize([line], () => setFit((f) => (f.width === line.offsetWidth ? f : { width: line.offsetWidth, crowded: null, short: false })));
   }, [acts]);
   return (
-    <div ref={ref} className={cn("flex min-w-0 shrink-0 items-start gap-8", KAESO_FILTER_ROW_VARIANTS.size[size].classes, className)} {...props}>
-      <div ref={left} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-16 gap-y-12">
+    <div
+      ref={ref}
+      className={cn(acts ? "flex min-w-0 shrink-0 items-start gap-8" : `shrink-0 ${LINE}`, KAESO_FILTER_ROW_VARIANTS.size[size].classes, className)}
+      {...props}
+    >
+      {/* Always there, so an action that comes or goes doesn't draw the filters anew and lose what is typed in them. */}
+      <div ref={left} className={acts ? `flex-1 ${LINE}` : "contents"}>
         {tabs && <div className="flex max-w-full min-w-0">{tabs}</div>}
         {children && (
           <div
