@@ -88,7 +88,21 @@ const fold = (bodies) => {
   return paragraphs([intro, ...rendered]);
 };
 
-const folded = (version) => (name) => name === "Unreleased" || (isStable(version) && name.startsWith(`${version}-`));
+// A release takes over the sections nobody got a release for: those of its own pre-releases, and of versions withdrawn after
+// their tag.
+const folded =
+  (version, withdrawn = []) =>
+  (name) =>
+    name === "Unreleased" || (isStable(version) && name.startsWith(`${version}-`)) || withdrawn.includes(name);
+
+// The compare view of a section that another takes over ends at a tag nobody got.
+const takenOver = (sections, folds) =>
+  sections
+    .filter(({ name }) => folds(name))
+    .map(({ name, body }) => {
+      const at = name === UNRELEASED ? -1 : body.findIndex((line) => line.startsWith("**Full changes:** "));
+      return at === -1 ? body : trim([...body.slice(0, at), ...body.slice(at + (body[at + 1]?.trim() === "" ? 2 : 1))]);
+    });
 
 const unreleasedLink = (links) => links.find((line) => linkName(line) === "Unreleased");
 const repositoryOf = (links) => /^\[Unreleased\]: (.+)\/compare\//.exec(unreleasedLink(links) ?? "")?.[1] ?? null;
@@ -258,31 +272,21 @@ const drafted = (changelog, pulls, folds, strict = true) => {
   return changelog.sections.map((section) => (section === pending ? { ...section, body } : section));
 };
 
-export function releasable(text, version, pulls = []) {
+export function releasable(text, version, pulls = [], withdrawn = []) {
   const changelog = parse(text);
   if (changelog.sections.some(({ name }) => name === version)) return true;
-  const folds = folded(version);
-  return (
-    fold(
-      drafted(changelog, pulls, folds, false)
-        .filter(({ name }) => folds(name))
-        .map(({ body }) => body),
-    ).length > 0
-  );
+  const folds = folded(version, withdrawn);
+  return fold(takenOver(drafted(changelog, pulls, folds, false), folds)).length > 0;
 }
 
-export function draft(text, version, pulls = []) {
-  const folds = folded(version);
-  return fold(
-    drafted(parse(text), pulls, folds)
-      .filter(({ name }) => folds(name))
-      .map((section) => section.body),
-  );
+export function draft(text, version, pulls = [], withdrawn = []) {
+  const folds = folded(version, withdrawn);
+  return fold(takenOver(drafted(parse(text), pulls, folds), folds));
 }
 
-export function context(text, version) {
+export function context(text, version, withdrawn = []) {
   const { sections, links } = parse(text);
-  const folds = folded(version);
+  const folds = folded(version, withdrawn);
   const markdown = (section) => section?.body.join("\n") ?? "";
   const previous = sections.find(({ name }) => !folds(name));
   const pending = sections.find(({ name }) => name === UNRELEASED);
@@ -294,15 +298,15 @@ export function context(text, version) {
   };
 }
 
-export function release(text, version, date, pulls = [], written = null) {
+export function release(text, version, date, pulls = [], written = null, withdrawn = []) {
   const changelog = parse(text);
   if (changelog.sections.some(({ name }) => name === version)) return text;
-  const folds = folded(version);
+  const folds = folded(version, withdrawn);
   const unreleased = unreleasedLink(changelog.links);
   const base = repositoryOf(changelog.links);
   if (!base) throw new Error("CHANGELOG.md has no [Unreleased] compare link");
   const drafts = written ? changelog.sections : drafted(changelog, pulls, folds);
-  const body = written ? trim(written) : fold(drafts.filter(({ name }) => folds(name)).map((section) => section.body));
+  const body = written ? trim(written) : fold(takenOver(drafts, folds));
   const sections = [{ heading: `## [${UNRELEASED}]`, body: [] }, { heading: `## [${version}] - ${date}`, body }, ...drafts.filter(({ name }) => !folds(name))];
   const links = changelog.links.flatMap((line) => {
     if (line === unreleased) return [`[Unreleased]: ${base}/compare/v${version}...HEAD`, `[${version}]: ${base}/releases/tag/v${version}`];
@@ -387,15 +391,17 @@ export function history(text) {
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "..", "CHANGELOG.md");
 const pullsOf = (data) => (Array.isArray(data) ? data : (data?.pulls ?? data));
-const pullsFrom = (path) => (path ? pullsOf(JSON.parse(readFileSync(path, "utf8"))) : []);
+const collectedFrom = (path) => (path ? JSON.parse(readFileSync(path, "utf8")) : []);
+const pullsFrom = (path) => pullsOf(collectedFrom(path));
+const withdrawnFrom = (path) => collectedFrom(path)?.withdrawn ?? [];
 const writtenFrom = (path) => (path ? readFileSync(path, "utf8").split("\n") : null);
 const commands = {
   check: (version, pulls) => {
-    if (!releasable(readFileSync(file, "utf8"), version, pullsFrom(pulls))) process.exitCode = 1;
+    if (!releasable(readFileSync(file, "utf8"), version, pullsFrom(pulls), withdrawnFrom(pulls))) process.exitCode = 1;
   },
   release: (version, date, pulls, written) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) throw new Error("release needs a date like 2026-10-16");
-    writeFileSync(file, release(readFileSync(file, "utf8"), version, date, pullsFrom(pulls), writtenFrom(written)));
+    writeFileSync(file, release(readFileSync(file, "utf8"), version, date, pullsFrom(pulls), writtenFrom(written), withdrawnFrom(pulls)));
   },
   notes: (version) => process.stdout.write(`${notes(readFileSync(file, "utf8"), version)}\n`),
   draft: (pulls) => process.stdout.write(`${generate(pullsFrom(pulls)).join("\n")}\n`),

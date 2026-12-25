@@ -197,6 +197,7 @@ Jeder Schlüssel ist vorhanden und `null`, bis der Anbieter ihn ankündigt. `sta
 | `input_audio`, `output_audio` | Audio-Tokens der Eingabe und Ausgabe |
 | `input_image`, `output_image` | Bild-Tokens der Eingabe und Ausgabe |
 | `cache_read_image` | Bildeingabe, die aus dem Cache gelesen wird |
+| `cache_read_audio` | Audioeingabe, die aus dem Cache gelesen wird, wo ihr Preis von `cache_read` abweicht |
 | `tiers` | Preise für lange Kontexte, das niedrigste `context_above` zuerst, oder leer ([Stufen für lange Kontexte](#stufen-für-lange-kontexte)) |
 | `above_200k` | Eine ältere Form der Preise für lange Kontexte, für ältere Leser behalten und oft `null`. Lesen Sie `tiers`, das die genaue Schwelle hat |
 | `per_unit` | Preise je Bild, Sekunde oder anderer Einheit, für Medienmodelle ([Preise je Einheit](#preise-je-einheit)) |

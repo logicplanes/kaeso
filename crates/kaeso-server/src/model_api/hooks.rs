@@ -300,6 +300,9 @@ pub struct Outcome {
     pub cancelled: bool,
     pub stream_progress: Option<StreamProgress>,
     pub usage_estimated: bool,
+    /// The provider answered with a reply it bills, whatever then became of the request, such as
+    /// a stream that broke off or a reply a guardrail blocked.
+    pub answered: bool,
     /// The web searches the request's reservation held, which it is charged when the provider's
     /// own count never came.
     pub searches_held: u64,

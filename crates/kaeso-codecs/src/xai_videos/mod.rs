@@ -483,6 +483,12 @@ impl Codec for XaiVideos {
         decode_poll(body, ctx)
     }
 
+    // "When your request is deemed to be in violation of our usage guideline by our system, we will
+    // still charge for the generation of the request" (https://docs.x.ai/developers/pricing).
+    fn video_billed(job: &VideoJob) -> bool {
+        job.status == VideoStatus::Completed || job.extras.form_flag(D, MODERATED)
+    }
+
     // `usage.cost_in_usd_ticks` is the amount billed, 10^10 ticks to the dollar
     // (https://docs.x.ai/developers/rest-api-reference/inference/videos).
     fn video_cost(job: &VideoJob) -> Option<crate::Amount> {

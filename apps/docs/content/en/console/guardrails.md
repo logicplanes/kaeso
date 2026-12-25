@@ -79,7 +79,7 @@ The reply phase checks chat replies only. A reply to any other request passes un
 
 The request phase runs once per request, after Kaeso has read it and knows the caller may use the model, and before the [response cache](response-cache.md) and the first step of an [alias route](../concepts/alias-routes.md). A blocked request is never answered from the cache, the cache keys on the text the guardrails left, and every step of a route gets the checked text.
 
-A caller over one of its request rates is refused before Kaeso asks the guardrail. A blocked request reaches no provider and costs nothing, but counts as a request in the log and against the request rates.
+A caller over one of its request rates is refused before Kaeso asks the guardrail. A blocked request reaches no provider and costs nothing, but counts as a request in the log and against the request rates. A blocked reply costs what the provider billed for it.
 
 A batch file's lines are checked when you upload the file, before it goes to the provider. Kaeso first checks that every line is well formed, so a malformed file is refused before any guardrail is asked; then it asks the guardrails about 16 lines at a time. A blocked line refuses the whole file, names the first such line and counts against the request rates. A line a guardrail rewrites is written again from the checked request; the others go out as you wrote them. A batch takes a file only when every request guardrail the project uses now checked it on upload; after you add a guardrail, upload such a file again.
 

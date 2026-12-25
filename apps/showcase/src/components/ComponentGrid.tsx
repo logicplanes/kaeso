@@ -38,10 +38,10 @@ import { ToastCapsule } from "@kaeso-ui-src/components/toast/toast";
 import { keys, models } from "~/fixtures/kaeso";
 import { DocsLocale, docsText, useDocsLang } from "~/lib/locale";
 import { localizedPath } from "~/lib/languages";
-import demos from "~/generated/demos.json";
+import titles from "~/generated/titles.json";
 
-function Cell({ slug, children }: { slug: keyof typeof demos; children: ReactNode }) {
-  const title = demos[slug].title;
+function Cell({ slug, children }: { slug: keyof typeof titles; children: ReactNode }) {
+  const title = titles[slug];
   const { lang } = useDocsLang();
   return (
     <section aria-label={title} className="group/cell flex min-h-240 min-w-0 flex-col bg-panel p-24 md:min-h-320">

@@ -146,7 +146,9 @@ Kaeso charges such a request, and a stream that broke off, what the provider rep
 - the input from the provider's usage at the start of the stream, or else from its token-counting endpoint, or else from the size of the request;
 - the output from the content received.
 
-Kaeso charges a request that isn't streamed its input, estimated from its size, once it has sent the request to the provider.
+Kaeso charges a request that isn't streamed its input once it has sent the request to the provider and no answer comes: the app leaves, a timeout passes, or a person stops its session. It estimates the input from the request's text, with about 1,600 tokens for a picture or a PDF page. A reply that a guardrail blocks costs what the provider reported.
+
+A provider that answers with an error costs nothing. When a route goes on after a step that timed out, the log entry and its cost are those of the step that answered; the provider of the first step may bill what it had started.
 
 Some OpenAI-compatible providers leave usage out. When a reply or stream finishes without any usage from the provider, Kaeso estimates it the same way, with the output from the whole reply.
 

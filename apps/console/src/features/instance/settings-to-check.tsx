@@ -1,7 +1,22 @@
 import { Section, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
-import { formatNumber } from "@logicplanes/kaeso-ui/format";
-import type { SettingToCheck } from "~/api/generated/types";
+import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
+import type { SettingProblem, SettingToCheck } from "~/api/generated/types";
 import { t } from "~/i18n";
+
+const WRONG_NOW: SettingProblem[] = ["clock_wrong", "postgres_disk_full", "clickhouse_disk_full", "clickhouse_password_refused"];
+
+function titleOf({ problem, setting }: SettingToCheck): string {
+  switch (problem) {
+    case "clock_wrong":
+      return t("instance.check.clock", "Server clock");
+    case "postgres_disk_full":
+      return "PostgreSQL";
+    case "clickhouse_disk_full":
+      return "ClickHouse";
+    default:
+      return setting;
+  }
+}
 
 function advice({ problem, found, limit }: SettingToCheck): string {
   const value = found ?? "";
@@ -49,25 +64,61 @@ function advice({ problem, found, limit }: SettingToCheck): string {
         "instance.check.signInLinksNotSent",
         "Passwords are off, and sign-in links only go to the gateway's log, so people can sign in only through single sign-on. Set up an SMTP server.",
       );
+    case "clock_wrong": {
+      const seconds = Number(value);
+      const time = formatDuration(Math.abs(seconds) * 1000);
+      return seconds < 0
+        ? t(
+            "instance.check.clockSlow",
+            "The clock of the gateway's server is {time} slow. Codes from authenticator apps and single sign-on can fail, and times in logs and usage are wrong. Turn on the server's time synchronization (NTP).",
+            { time },
+          )
+        : t(
+            "instance.check.clockFast",
+            "The clock of the gateway's server is {time} fast. Codes from authenticator apps and single sign-on can fail, and times in logs and usage are wrong. Turn on the server's time synchronization (NTP).",
+            { time },
+          );
+    }
+    case "postgres_disk_full":
+      return t(
+        "instance.check.postgresDiskFull",
+        "Its disk was full within the last 10 minutes. New entries can't be saved then, and PostgreSQL may stop. Make room or enlarge the disk; Kaeso needs no restart.",
+      );
+    case "clickhouse_disk_full":
+      return t(
+        "instance.check.clickhouseDiskFull",
+        "Its disk is full, so request logs wait in the gateway's memory and are lost if the gateway stops. Make room or enlarge the disk; Kaeso needs no restart.",
+      );
+    case "clickhouse_password_refused":
+      return t(
+        "instance.check.clickhousePasswordRefused",
+        "ClickHouse refuses this user or password, so no request logs are written. Set the one ClickHouse has and restart the gateway, or change it in ClickHouse.",
+      );
   }
 }
 
-/** Settings of the gateway or its stores that are likely a mistake, on the System page. */
+/** What is wrong with the gateway's server or stores, and settings that are likely a mistake, on the System page. */
 export function SettingsToCheck({ settings }: { settings: SettingToCheck[] }) {
   if (settings.length === 0) return null;
   return (
     <Section
       spacing="settings"
-      title={t("instance.check.title", "Settings to check")}
-      description={t("instance.check.hint", "Valid, but likely a mistake in the gateway's configuration or its stores.")}
+      title={t("instance.check.title", "What to check")}
+      description={t("instance.check.hint", "What is wrong or looks like a mistake in the settings, server or stores.")}
     >
       <SettingsGroup>
         {settings.map((s) => (
           <SettingsRow
             key={`${s.setting} ${s.problem}`}
-            title={s.setting}
+            title={titleOf(s)}
             description={advice(s)}
-            control={<Status tone="warning">{t("instance.check.mark", "Warning")}</Status>}
+            control={
+              WRONG_NOW.includes(s.problem) ? (
+                <Status tone="danger">{t("instance.check.wrong", "Problem")}</Status>
+              ) : (
+                <Status tone="warning">{t("instance.check.mark", "Warning")}</Status>
+              )
+            }
           />
         ))}
       </SettingsGroup>

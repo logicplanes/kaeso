@@ -24,6 +24,10 @@ Kaeso refuses a request that could cost more than what's left of a hard budget o
 
 Kaeso can't bound a request that sets no output limit, to a model with neither an output limit nor a context window. Nor can it bound audio it never reads: a link or a file id sent to a model priced by its length, or a chat request's part it can't read; nor an image sent as a link to a model priced per megapixel of input. Such a request passes when nothing else runs, so it can overrun a limit by itself. Under a hard budget with no finished request in its period or the 30 days before, it runs alone, though videos and image generations still being made don't stop it.
 
+A hard budget can end somewhat above its amount, because the input a request holds is an estimate of 4 bytes a token. Code and languages such as Chinese take more tokens than that, and so does what the provider adds itself, such as the pages it reads for a search. Each request still running when the budget runs out can add that difference once; then the budget refuses the next ones. The pass that Claude makes for a compaction at a token threshold isn't held either.
+
+Under a spend budget, a request that asks for Claude's fast mode or its US-only inference holds the [dearer rate](currencies.md#project-prices). When an OpenAI project's own setting serves requests in a dearer tier, Kaeso learns that only from the reply and counts the list price.
+
 ## Features a spend budget can't price
 
 Kaeso prices a request by its tokens, and by the web searches its provider reports when the model has a price per search. Some features bill per call or at a higher rate that Kaeso has no price or no count for. So while any spend budget applies to a request, hard or soft, Kaeso refuses it with status 403 before it reaches the provider when it uses:

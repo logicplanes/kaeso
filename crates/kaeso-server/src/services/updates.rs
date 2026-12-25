@@ -352,12 +352,16 @@ async fn fetch_page(
     if let Some(tag) = etag {
         req = req.header(IF_NONE_MATCH, tag);
     }
+    let asked_at = state.clock.now();
     let mut resp = req
         .send()
         .await
         .map_err(|e| CheckError::Unreachable(host.clone(), kind_of(&e)))?;
     let status = resp.status();
     let stars = stars_of(resp.headers());
+    if status.is_success() || status == StatusCode::NOT_MODIFIED {
+        state.server_clock.heard(&host, asked_at, resp.headers());
+    }
     if status == StatusCode::NOT_MODIFIED {
         return Ok(Page::NotModified { stars });
     }

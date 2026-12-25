@@ -96,10 +96,13 @@ async fn a_provider_that_never_answers_fails_within_its_timeouts_streamed_or_not
     settle(&env).await;
     assert_eq!(statuses(&env).await, [504, 504], "each is logged");
     assert_eq!(usage_requests(&env).await, 2);
+    let asked = kaeso_kpp::GenerateRequest::new(MODEL)
+        .with_message(kaeso_kpp::Message::user(hang.as_str()));
+    let input = kaeso_core::estimate::input_tokens(&asked).unwrap();
     assert_eq!(
         usage_failed_and_cost(&env).await,
-        (2, 0),
-        "both failed and cost nothing"
+        (2, i64::try_from(2 * input * 1_000).unwrap()),
+        "both failed, and each costs the input its provider got, at $1 a million tokens"
     );
 }
 
