@@ -202,13 +202,19 @@ impl Valkey {
         Ok(())
     }
 
-    /// Sends a message on a channel of this install; how many gateways listen there.
-    pub async fn ask(&self, channel: &str, message: &str) -> Result<usize, StoreError> {
-        Ok(redis::cmd("PUBLISH")
+    /// Sends a message on a channel of this install: how many gateways listen there, and how many
+    /// there are, by the channel of the invalidations.
+    pub async fn ask(&self, channel: &str, message: &str) -> Result<(usize, usize), StoreError> {
+        let (heard, all): (usize, (String, usize)) = redis::pipe()
+            .cmd("PUBLISH")
             .arg(self.key(channel))
             .arg(message)
+            .cmd("PUBSUB")
+            .arg("NUMSUB")
+            .arg(self.key(INVALIDATE))
             .query_async(&mut self.conn())
-            .await?)
+            .await?;
+        Ok((heard, all.1))
     }
 
     pub fn subscribe_invalidations(&self) -> mpsc::Receiver<Invalidation> {

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use futures::future::{BoxFuture, FutureExt, Shared};
 use kaeso_store::valkey::Invalidation;
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -32,7 +33,8 @@ const SILENCE: Duration = Duration::from_secs(30);
 pub struct Heard {
     /// Writes of theirs that PostgreSQL has.
     pub written: Vec<Uuid>,
-    /// Gateways whose last seconds may be missing: they didn't answer in time or couldn't write.
+    /// Gateways whose last seconds may be missing: they didn't answer in time, couldn't write or
+    /// are of a release that doesn't know the question.
     pub missing: usize,
 }
 
@@ -43,6 +45,9 @@ pub struct Others {
     asks: Mutex<HashMap<Uuid, mpsc::UnboundedSender<Option<Vec<Uuid>>>>>,
     // How many gateways didn't answer lately, and until when they aren't waited for.
     silent: Mutex<Option<(usize, Instant)>>,
+    // One question at a time; those who come while one is out share the next.
+    turn: tokio::sync::Mutex<()>,
+    next: Mutex<Option<Shared<BoxFuture<'static, Heard>>>>,
 }
 
 impl Default for Others {
@@ -52,6 +57,8 @@ impl Default for Others {
             listening: AtomicBool::new(false),
             asks: Mutex::default(),
             silent: Mutex::default(),
+            turn: tokio::sync::Mutex::default(),
+            next: Mutex::default(),
         }
     }
 }
@@ -86,8 +93,28 @@ impl Drop for Asked<'_> {
     }
 }
 
-/// Has the other gateways write what they counted, and waits for them for `PATIENCE` at most.
+/// Has the other gateways write what they counted. Every counter marked before the question goes
+/// out may use its answer, so requests that wait for theirs at the same time share one.
 pub(super) async fn ask(state: &AppState) -> Heard {
+    let question = {
+        let mut next = lock(&state.others.next);
+        next.get_or_insert_with(|| {
+            let state = state.clone();
+            // On its own task, so a request that is dropped doesn't end the others' question.
+            let asked = tokio::spawn(async move {
+                let _turn = state.others.turn.lock().await;
+                *lock(&state.others.next) = None;
+                put(&state).await
+            });
+            asked.map(Result::unwrap_or_default).boxed().shared()
+        })
+        .clone()
+    };
+    question.await
+}
+
+// Asks, and waits for the answers for `PATIENCE` at most.
+async fn put(state: &AppState) -> Heard {
     let others = &state.others;
     let nonce = Uuid::now_v7();
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -95,18 +122,24 @@ pub(super) async fn ask(state: &AppState) -> Heard {
     let _asked = Asked(others, nonce);
     let began = Instant::now();
     let message = format!("ask:{}:{nonce}", others.me);
-    let heard = match state.valkey.ask(CHANNEL, &message).await {
-        Ok(heard) => heard.saturating_sub(usize::from(others.is_listening())),
+    let (heard, unaware) = match state.valkey.ask(CHANNEL, &message).await {
+        Ok((heard, all)) => (
+            heard.saturating_sub(usize::from(others.is_listening())),
+            all.saturating_sub(heard),
+        ),
         Err(e) => {
             tracing::warn!(error = %e, "cannot ask the other gateways for the usage they haven't written");
             return Heard::default();
         }
     };
+    let mut out = Heard {
+        missing: unaware,
+        ..Heard::default()
+    };
     if heard == 0 {
-        return Heard::default();
+        return out;
     }
     let awaited = heard.saturating_sub(others.silent());
-    let mut out = Heard::default();
     let mut answers = 0;
     let deadline = tokio::time::Instant::now() + PATIENCE;
     while answers < awaited {

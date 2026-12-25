@@ -2506,6 +2506,39 @@ async fn a_rebuilt_counter_holds_what_another_gateway_has_not_written_yet() {
 }
 
 #[tokio::test]
+async fn a_gateway_of_an_older_release_is_not_waited_for_and_its_usage_raised_later() {
+    use kaeso_server::services::limits::{self, others};
+    let env = common::v1::env(None, None).await;
+    // It listens to invalidations alone, as releases before this one do.
+    let older = env.second_gateway().await;
+    let state = &env.app.state;
+    others::listen(state);
+    common::eventually("both gateways listening", || async {
+        state.others.is_listening() && older.state.caches.is_subscribed()
+    })
+    .await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let lim = limit(&env, total_of(&id, 1000)).await;
+    assert_eq!(ask_at(&older, &secret).await, StatusCode::OK);
+    older.state.in_flight.settled().await;
+    lose_counters(&env).await;
+    let began = tokio::time::Instant::now();
+    assert_eq!(ask(&env, &secret).await.status, StatusCode::OK);
+    assert!(began.elapsed() < Duration::from_millis(900));
+    used(&env, lim["id"].as_str().unwrap(), "28").await;
+
+    kaeso_server::services::usage::flush(&older.state)
+        .await
+        .unwrap();
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    let limits = limits::project_limits(state, project.uuid()).await.unwrap();
+    let at = kaeso_core::clock::Clock::now(&env.app.clock);
+    let raised = limits::raise(state, project.uuid(), limits.first().unwrap(), at).await;
+    assert!(raised.unwrap());
+    used(&env, lim["id"].as_str().unwrap(), "56").await;
+}
+
+#[tokio::test]
 async fn a_request_that_ends_elsewhere_while_a_counter_is_built_counts_in_it() {
     let env = common::v1::env(None, None).await;
     let second = beside(&env, &[]).await;
