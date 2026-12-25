@@ -446,6 +446,8 @@ final class WindowTitleLineTests: XCTestCase {
     // buttons leading its line.
     func testASignInPageAnotherSiteAndAProblemStandOnTheConsolesCard() {
         harness = WindowHarness(style: .translucent)
+        // The first word about the network counts as a change, on which a page that failed loads again, over what the test loads.
+        settle { !NetworkMonitor.shared.state.interfaces.isEmpty }
         let material = harness.window.contentView!.subviews.first { $0 is NSVisualEffectView }!
         harness.html = { FakeConsole.html(title: $0.name, console: false) }
         let page = harness.show(0, until: .publicPage)
