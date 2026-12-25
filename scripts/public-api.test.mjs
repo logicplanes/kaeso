@@ -33,8 +33,9 @@ const files = {
     export declare const steps: readonly number[];`,
   "dist/components/chart.js": "export const share = () => 1;",
   "dist/types/components/chart.d.ts": "export declare function share(value: number): number;",
-  "dist/styles.css": ".h-16 { height: 1rem } @utility px-gutter { padding: 1rem } :root { --lib-gap: 4px }",
-  "README.md": "Rows use `px-gutter`.",
+  "dist/styles.css":
+    ".h-16 { height: 1rem } .table { display: table } @utility px-gutter { padding: 1rem } @utility mono { font-family: monospace } :root { --lib-gap: 4px }",
+  "README.md": "Rows use `px-gutter`, and a table keeps its names in mono.",
 };
 let made = 0;
 function pack(changes = {}) {
@@ -119,6 +120,13 @@ test("a hook that is called differently is for a person to judge", async () => {
 test("a class nobody was told to use may go, a tokens package's custom property may not", async () => {
   const now = edited("dist/styles.css", ".h-16 { height: 1rem }", "");
   assert.deepEqual([await levels(now, "breaking"), await levels(now, "look")], [[], ["h-16 gone from the stylesheet"]]);
+  const words = pack({
+    "dist/styles.css": files["dist/styles.css"].replace(".table { display: table }", "").replace("@utility mono { font-family: monospace }", ""),
+  });
+  assert.deepEqual(
+    [await levels(words, "breaking"), (await levels(words, "look")).sort()],
+    [[], ["mono gone from the stylesheet", "table gone from the stylesheet"]],
+  );
   const without = edited("dist/styles.css", "--lib-gap: 4px", "");
   assert.deepEqual(await levels(without, "breaking"), []);
   assert.deepEqual(await levels(without, "breaking", "lib-tokens"), ["--lib-gap gone from the stylesheet"]);

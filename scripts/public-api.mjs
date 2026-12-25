@@ -394,11 +394,11 @@ export async function compare(sides, ts) {
           e.name === "node_modules" ? [] : e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
         )
       : [];
-  /** The files of the published package itself that tell an app what to use. */
+  /** What the published package's own guides write as code: in prose `ring` and `table` are words, not names. */
   const guides = (dir) =>
     [...walk(join(dir, "foundations")), ...["README.md", "AGENTS.md", REGISTRY].map((f) => join(dir, f))]
       .filter(existsSync)
-      .map((f) => ({ file: relative(dir, f), text: read(f) }));
+      .map((f) => ({ file: relative(dir, f), text: (read(f).match(/`[^`]+`/g) ?? []).join("\n") }));
   const toldIn = (all, name) => {
     const re = new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
     return all.filter((g) => re.test(g.text)).map((g) => g.file);
@@ -417,7 +417,8 @@ export async function compare(sides, ts) {
       const [x, y] = [names(a, re), names(b, re)];
       for (const n of x) {
         if (y.has(n) || (kind === "class" && /^\d/.test(n))) continue;
-        const by = toldIn(told, kind === "utility" ? n.replace(/-?\*$/, "") : n);
+        // The classes Tailwind writes are those the library itself uses, as its README says; an app brings its own.
+        const by = kind === "class" ? [] : toldIn(told, n.replace(/-?\*$/, ""));
         // A tokens package is its custom properties; a component library's own sheet holds only those it uses itself.
         const promised = by.length || (kind === "custom property" && name.endsWith("tokens"));
         say(promised ? "breaking" : "look", name, kind, `${n} gone from the stylesheet`, by.length ? `named in ${by.join(", ")}` : "named in no guide", "gone");
