@@ -1,5 +1,5 @@
 import { createElement, lazy, type ComponentType, type ReactNode } from "react";
-import { CatchBoundary } from "@tanstack/react-router";
+import { Contained } from "./late";
 
 type PendingView<P> = (props: P) => ReactNode;
 
@@ -12,11 +12,6 @@ export function lazyPending<P extends object = object>(load: () => Promise<Pendi
   let loaded: PendingView<P> | undefined;
   const module = () => load().then((component) => ({ default: (loaded = component) }));
   const View = lazy(module) as ComponentType<P>;
-  const Pending = (props: P) =>
-    createElement(CatchBoundary, {
-      getResetKey: () => "",
-      errorComponent: () => null,
-      children: createElement(loaded ?? View, props),
-    });
+  const Pending = (props: P) => createElement(Contained, { quiet: true, children: createElement(loaded ?? View, props) });
   return Object.assign(Pending, { preload: () => module().then(() => undefined) });
 }

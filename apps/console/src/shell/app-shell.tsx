@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useReducer } from "react";
 import { AppFrame, AppSidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
+import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
 import { SsoErrorHost } from "~/auth/sso-error-host";
 import { ConsoleSidebar } from "./app-sidebar";
@@ -7,31 +8,34 @@ import type { Area } from "./areas";
 import { CommandPaletteHost } from "./palette";
 import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
+import { Late, sayPartIsMissing } from "~/shell/late";
 import "./early-keys";
 import { ViewAsHost } from "./view-as-host";
 import { later } from "./use-phone";
 import { WhatsNewHost } from "./whats-new-host";
 import { ShownPage, ShownPlace } from "./shown-place";
-import { loadSettingsSidebar, loadedSettingsSidebar } from "./settings-sidebar-load";
 
 // Under this the panel would leave the page less than the 768px it has always had, so it starts hidden.
 const PANEL_FROM = 1080;
 
 const ShellListeners = lazy(() => import("./listeners"));
+const settingsSidebar = lazyModule(() => import("./settings-sidebar"), { base: () => import.meta.url });
 
-if (location.pathname.startsWith("/settings")) void loadSettingsSidebar();
+if (location.pathname.startsWith("/settings")) preload(settingsSidebar);
 
 function SettingsPanelSlot({ area }: { area: Area }) {
-  const [loaded, setLoaded] = useState(loadedSettingsSidebar);
+  const [, arrived] = useReducer((n: number) => n + 1, 0);
+  const loaded = settingsSidebar.current();
   useEffect(() => {
-    if (!loaded) void loadSettingsSidebar().then(setLoaded);
-  }, [loaded]);
+    // Each area's pages stand in it, so another area asks again.
+    if (!loaded) settingsSidebar.load().then(arrived, sayPartIsMissing);
+  }, [loaded, area]);
   return loaded ? <loaded.SettingsPanel area={area} /> : <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{undefined}</AppSidebar.Title>;
 }
 
 export function AppShell() {
   useEffect(() => {
-    const timer = setTimeout(() => void loadSettingsSidebar(), later());
+    const timer = setTimeout(() => preload(settingsSidebar), later());
     return () => clearTimeout(timer);
   }, []);
   return (
@@ -43,9 +47,9 @@ export function AppShell() {
               <ViewAsHost />
               <ShownPage />
             </AppFrame>
-            <Suspense fallback={null}>
+            <Late>
               <ShellListeners />
-            </Suspense>
+            </Late>
           </AppSidebar.Provider>
           <CommandPaletteHost />
           <RecentSignInHost />

@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppFrame, Dashboard } from "@logicplanes/kaeso-ui";
 import { orgProjectsQuery } from "~/api/queries/projects";
@@ -11,6 +10,7 @@ import type { HomeSearch } from "~/kaeso/overview/home-search";
 import type { FiguresLayout } from "~/kaeso/overview/home-figures";
 import { HomeChart, PeriodSwitch } from "~/kaeso/overview/home-parts";
 import { OrgHeader } from "~/shell/org-header";
+import { Late } from "~/shell/late";
 import { orgPath } from "~/shell/pages";
 import { CostByProject, HomeFigures, OrgGlance, OrgStep, ReleaseBanner, RetiringProjects } from "./org-overview-parts";
 import { ReleaseBannerPending } from "./release-banner-pending";
@@ -43,12 +43,12 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
       <OrgHeader org={org} page={t("orgHome.overview", "Overview")} actions={canUsage && <PeriodSwitch home={home} />} />
       <AppFrame.Body padding="cards">
         <div className="flex flex-col gap-12">
-          <Suspense fallback={<ReleaseBannerPending />}>
+          <Late fallback={<ReleaseBannerPending />}>
             <ReleaseBanner />
-          </Suspense>
-          <Suspense fallback={null}>
+          </Late>
+          <Late>
             <RetiringProjects org={org} />
-          </Suspense>
+          </Late>
           <Dashboard aria-label={t("orgHome.label", "This organization at a glance")} columns={3} surface="cards" busy={home.refreshing} headingLevel={2}>
             {canUsage && (
               <>
@@ -60,22 +60,22 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
                     </OrgStep>
                   )}
                 />
-                <Suspense fallback={null}>
+                <Late>
                   <HomeFigures
                     home={home}
                     layout={layout}
                     monthExtra={
                       split && (
-                        <Suspense fallback={null}>
+                        <Late>
                           <CostByProject org={org} spenders={spenders} />
-                        </Suspense>
+                        </Late>
                       )
                     }
                   />
-                </Suspense>
+                </Late>
               </>
             )}
-            <Suspense
+            <Late
               fallback={
                 <GlancePending
                   rows={Math.min(LEAD_ROWS, count || LEAD_ROWS)}
@@ -84,7 +84,7 @@ export function OrgOverviewPage({ org, search }: { org: string; search: HomeSear
               }
             >
               <OrgGlance org={org} home={home} narrow={canUsage && layout.side === "row"} />
-            </Suspense>
+            </Late>
           </Dashboard>
         </div>
       </AppFrame.Body>

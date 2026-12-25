@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState, type ReactNode } from "react";
-import { Button, CellInset, DashboardCell, icons, Legend, Segmented, Skeleton } from "@logicplanes/kaeso-ui";
+import { lazy, useState, type ReactNode } from "react";
+import { Button, CellInset, DashboardCell, icons, Legend, Segmented, Skeleton, Text } from "@logicplanes/kaeso-ui";
 import { partialBuckets } from "~/format/buckets";
 import { dayLabel, utcDay } from "~/format/period";
 import { previousDays } from "~/format/previous";
 import { t } from "~/i18n";
+import { Late } from "~/shell/late";
 import { useBar, usePhone } from "~/shell/use-phone";
 import { Figures, short } from "./figures";
 import type { Home } from "./home";
@@ -23,9 +24,9 @@ export function PeriodSwitch({ home }: { home: Home }) {
   const [open, setOpen] = useState(false);
   if (useBar())
     return (
-      <Suspense fallback={periodButton(home, () => setOpen(true))}>
+      <Late stays fallback={periodButton(home, () => setOpen(true))} asked={open} onFail={() => setOpen(false)}>
         <PeriodMenu home={home} open={open} onOpenChange={setOpen} />
-      </Suspense>
+      </Late>
     );
   return (
     <Segmented
@@ -93,7 +94,14 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
     >
       <CellInset grow>
         <div id="home-chart" className="mt-8">
-          <Suspense fallback={<Skeleton shape="chart" />}>
+          <Late
+            fallback={<Skeleton shape="chart" />}
+            failed={
+              <Text as="p" tone="secondary" className="my-96 text-center">
+                {t("kaeso.usage.chartFailed", "Couldn't load this chart")}
+              </Text>
+            }
+          >
             <TimeseriesChart
               aria-label={m.label()}
               series={series}
@@ -110,13 +118,13 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
               onRetry={() => void now.refetch()}
               // Without its days it is a plain plate: they would be drawn as zero.
               empty={home.loading || empty}
-              emptyText={home.idle ? <Suspense fallback={null}>{unused(nothing)}</Suspense> : nothing}
+              emptyText={home.idle ? <Late>{unused(nothing)}</Late> : nothing}
               timeZone="UTC"
               tickAt="points"
               formatTime={(time: Date) => dayLabel(utcDay(time))}
               partial={partialBuckets(home.from, home.today, "day", home.today)}
             />
-          </Suspense>
+          </Late>
         </div>
       </CellInset>
     </DashboardCell>

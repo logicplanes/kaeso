@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { closeTopLayer, hasTopLayer } from "@logicplanes/kaeso-ui/utils";
@@ -12,6 +12,9 @@ import { ShortcutsHost } from "./shortcuts";
 import { usePhone } from "./use-phone";
 import { FeedbackHost } from "./feedback-host";
 import { LocaleSync } from "~/i18n/sync";
+import { t } from "~/i18n";
+import { Late, onPartMissing } from "~/shell/late";
+import { toast } from "./toast";
 
 export { openFeedback } from "./feedback-host";
 
@@ -173,6 +176,22 @@ function BackClosesLayers() {
   return null;
 }
 
+function MissingPartNotice() {
+  useEffect(
+    () =>
+      onPartMissing(() =>
+        toast.warning(t("shell.late.title", "Part of the console couldn't load"), {
+          id: "late-part",
+          description: t("shell.late.description", "Kaeso may have been updated since you opened it."),
+          timeout: 0,
+          action: { label: t("shell.late.reload", "Reload"), onClick: () => window.location.reload() },
+        }),
+      ),
+    [],
+  );
+  return null;
+}
+
 const UsageReportNotice = lazy(() => import("./usage-report-notice"));
 
 // Here rather than beside What's new, so the shell's first load doesn't carry it; it waits until What's new has nothing
@@ -185,9 +204,9 @@ function UsageReportNoticeHost() {
   const [closed, setClosed] = useState(false);
   if (!pending || closed || !news.data || news.data.releases.length > 0 || asked > askedBefore) return null;
   return (
-    <Suspense fallback={null}>
+    <Late>
       <UsageReportNotice onClose={() => setClosed(true)} />
-    </Suspense>
+    </Late>
   );
 }
 
@@ -196,6 +215,7 @@ export default function ShellListeners() {
     <>
       <SignInWhenSessionEnds />
       <ConnectionToast />
+      <MissingPartNotice />
       <ShortcutsHost />
       <BackScroll />
       <BackClosesLayers />
