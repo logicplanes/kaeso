@@ -370,6 +370,11 @@ test("a provider key's name of 16 letters stands whole in a window 1280px wide, 
     const tab = await context.newPage();
     await tab.addInitScript({ content: `localStorage.setItem("kaeso:locale", "${locale}")` });
     await served(tab, answers);
+    // The account's language wins over the browser's once the shell's late parts are in: with another one, the page would change it.
+    await tab.route(/\/auth\/session(\?|$)/, async (route) => {
+      const session = await answers.answer(route.request().url(), "GET", null);
+      await route.fulfill({ ...session, body: JSON.stringify({ ...(JSON.parse(session.body) as object), locale }) });
+    });
     const at = "2026-10-01T12:00:00Z";
     const key = { id: "cred_1", name, provider: "gemini-enterprise", is_default: true, key_id: "mk_1", last4: "9f3c", auth_method: "api_key", projects: [] };
     await tab.route(/\/credentials(\?|$)/, (route) =>
