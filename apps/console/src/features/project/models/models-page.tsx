@@ -318,26 +318,13 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
     ...(search.provider
       ? [{ id: "provider", label: common.provider(), value: catalog.name(search.provider), onRemove: () => setSearch({ provider: undefined }) }]
       : []),
-    ...(search.cap
-      ? [
-          {
-            id: "cap",
-            label: t("models.capability", "Capability"),
-            value: capabilityOptions().find((c) => c.value === search.cap)?.label ?? search.cap,
-            onRemove: () => setSearch({ cap: undefined }),
-          },
-        ]
-      : []),
-    ...(search.status
-      ? [
-          {
-            id: "status",
-            label: t("models.status", "Status"),
-            value: statusOptions().find((s) => s.value === search.status)?.label ?? search.status,
-            onRemove: () => setSearch({ status: undefined }),
-          },
-        ]
-      : []),
+    // The address holds only values these lists have.
+    ...capabilityOptions()
+      .filter((c) => c.value === search.cap)
+      .map((c) => ({ id: "cap", label: t("models.capability", "Capability"), value: c.label, onRemove: () => setSearch({ cap: undefined }) })),
+    ...statusOptions()
+      .filter((s) => s.value === search.status)
+      .map((s) => ({ id: "status", label: t("models.status", "Status"), value: s.label, onRemove: () => setSearch({ status: undefined }) })),
     ...(search.overridden
       ? [{ id: "overridden", label: t("models.onlyOverridden", "Only overridden"), onRemove: () => setSearch({ overridden: undefined }) }]
       : []),

@@ -293,7 +293,8 @@ test("on a phone, one bar of 48px holds the menu button, the page's name over wh
   await toggle.tap();
   const sheet = phone.getByRole("dialog", { name: "Navigation" });
   await expect(sheet).toBeVisible();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  // Behind the open sheet the page is hidden from the accessibility tree, and from a search by role.
+  await expect(bar.locator("[data-sidebar-expand]")).toHaveAttribute("aria-expanded", "true");
   await phone.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(toggle).toBeFocused();

@@ -190,6 +190,16 @@ describe("RouteEditorPage", () => {
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("fast");
   });
 
+  it("on a phone or a tablet, shows what changed since the last save from that menu", async () => {
+    width(false);
+    setUp();
+    const { user } = await renderApp(projectPath("models/aliases/al_fast"));
+    await user.type(await screen.findByRole("textbox", { name: "Name" }), "er");
+    await user.click(await screen.findByRole("button", { name: /^Actions for/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Changes" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
   it("offers no changes for a new alias", async () => {
     setUp();
     await renderApp(projectPath("models/aliases/new"));

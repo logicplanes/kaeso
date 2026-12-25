@@ -1,2 +1,4 @@
 @import "tailwindcss";
 @import "@logicplanes/kaeso-ui/tailwind.css";
+/* Text, not code: a word in it is no class. */
+@source not "../content";

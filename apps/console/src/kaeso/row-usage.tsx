@@ -70,7 +70,8 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
       );
     }
     if (phone) {
-      if (usage.isPending) return <Skeleton shape="word" className="w-48" />;
+      // With its margin as tall as the figure's line, so no row grows when it arrives.
+      if (usage.isPending) return <Skeleton shape="word" className="my-4 w-48" />;
       return costs ? cost : <Text tabular>{formatNumber(row?.requests ?? 0)}</Text>;
     }
     const days = trends[drawn.indexOf(id)]?.data;

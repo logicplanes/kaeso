@@ -64,7 +64,7 @@ describe("instance organizations list", () => {
   it("on a phone, says an organization in two lines: its name over how people sign in, and what is wrong over its members", async () => {
     asPhone();
     signedIn();
-    orgs();
+    orgs([{ ...NORTHWIND, avatar_url: "/avatars/northwind.webp" }, CONTOSO, FABRIKAM, ORPHAN]);
     await renderApp(PATH);
     const row = async (name: RegExp) => await screen.findByRole("row", { name });
     const [contoso, end] = within(await row(/Contoso/)).getAllByRole("gridcell");

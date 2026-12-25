@@ -3,13 +3,14 @@ import { themeScript } from "@logicplanes/kaeso-ui";
 import { neutral } from "@logicplanes/kaeso-tokens";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, readdirSync, realpathSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { writeSitePolicy } from "../../scripts/csp.mjs";
 import { kaesoVersion } from "./scripts/content/docs.ts";
 import { githubStars } from "./scripts/content/github.ts";
 import { kaesoDocs } from "./scripts/content/plugin.ts";
+import { uiEntries, uiImports, unusedUiParts } from "./scripts/ui-parts.ts";
 import { localeScript } from "./src/i18n/preference.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -88,29 +89,8 @@ function contentSecurityPolicy(): Plugin {
 
 function uiEntryImports(): Plugin {
   const dist = fileURLToPath(new URL("./node_modules/@logicplanes/kaeso-ui/dist", import.meta.url));
-  const names = (src: string) =>
-    [...src.matchAll(/export \{([^}]*)\}/g)].flatMap((m) =>
-      (m[1] ?? "")
-        .split(",")
-        .map(
-          (part) =>
-            part
-              .trim()
-              .split(/\s+as\s+/)
-              .pop() ?? "",
-        )
-        .filter(Boolean),
-    );
-  const entries = new Map<string, string>();
+  let entries = new Map<string, string>();
   const iconExports = new Map<string, string>();
-  const scan = (dir: string, prefix: string) => {
-    if (!existsSync(`${dist}/${dir}`)) return;
-    for (const f of readdirSync(`${dist}/${dir}`).filter((f) => f.endsWith(".js")))
-      for (const n of names(readFileSync(`${dist}/${dir}/${f}`, "utf8"))) if (!entries.has(n)) entries.set(n, `${prefix}${f.replace(/\.js$/, "")}`);
-  };
-  const scanFile = (file: string, from: string) => {
-    for (const n of names(readFileSync(`${dist}/${file}`, "utf8"))) if (!entries.has(n)) entries.set(n, from);
-  };
   return {
     name: "kaeso-ui-entry-imports",
     apply: "build",
@@ -124,12 +104,7 @@ function uiEntryImports(): Plugin {
         const name = byIcon.get(icon);
         if (name) iconExports.set(meaning, name);
       }
-      entries.clear();
-      scanFile("theme.js", "@logicplanes/kaeso-ui/theme");
-      scanFile("utils.js", "@logicplanes/kaeso-ui/utils");
-      scan("components/kaeso", "@logicplanes/kaeso-ui/kaeso/");
-      scan("components", "@logicplanes/kaeso-ui/");
-      scan("blocks", "@logicplanes/kaeso-ui/blocks/");
+      entries = uiEntries(dist);
     },
     transform(code, id) {
       const file = id.split("?")[0] ?? id;
@@ -162,11 +137,40 @@ function uiEntryImports(): Plugin {
   };
 }
 
+// The library's stylesheet has the classes of all its parts. The site compiles only those of the parts its pages can load.
+function uiPartStyles(): Plugin {
+  const dist = realpathSync(fileURLToPath(new URL("./node_modules/@logicplanes/kaeso-ui/dist", import.meta.url)));
+  const src = join(root, "src");
+  let unused = new Set<string>();
+  return {
+    name: "kaeso-ui-part-styles",
+    apply: "build",
+    enforce: "pre",
+    buildStart() {
+      const entries = uiEntries(dist);
+      const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
+      unused = new Set(unusedUiParts(dist, new Set(files.flatMap((f) => uiImports(readFileSync(join(src, f), "utf8"), entries)))));
+    },
+    transform(code, id) {
+      const file = id.split("?")[0] ?? id;
+      if (file === join(src, "styles.css")) {
+        const from = relative(src, dist);
+        // Their source maps hold the same classes.
+        return { code: `${code}\n${[...unused].map((part) => `@source not "${from}/${part}*";`).join("\n")}\n`, map: null };
+      }
+      if (unused.has(relative(dist, file)))
+        this.error(`${relative(dist, file)} is in the build, but its classes are not in the stylesheet: scripts/ui-parts.ts missed what loads it`);
+      return null;
+    },
+  };
+}
+
 export default defineConfig({
   cacheDir: process.env.KAESO_VITE_CACHE ?? "node_modules/.vite",
   plugins: [
     kaesoDocs({ root, contentDir, editBase, siteUrl, version: kaesoVersion(root), stars: () => githubStars({ token: process.env.GITHUB_TOKEN }) }),
     uiEntryImports(),
+    uiPartStyles(),
     headScript(),
     themeColor(),
     fontPreload(),
