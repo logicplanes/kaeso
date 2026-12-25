@@ -14,6 +14,7 @@ export const CSV_PRICES = [
   "cache_read_image_price",
   "input_audio_price",
   "output_audio_price",
+  "cache_read_audio_price",
 ] as const;
 
 export const CSV_COLUMNS = ["provider", "model_id", "starts_at", "percent", "currency", ...CSV_PRICES, "note"] as const;

@@ -117,7 +117,8 @@ fn block_tokens(block: &Block) -> Option<u64> {
     })
 }
 
-fn text_tokens(text: &str) -> u64 {
+/// About how many tokens a text is.
+pub fn text_tokens(text: &str) -> u64 {
     let (mut n, mut word) = (0u64, 0u64);
     for c in text.chars() {
         if c.is_ascii_alphanumeric() {
