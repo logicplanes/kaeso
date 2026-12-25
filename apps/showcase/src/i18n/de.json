@@ -1416,6 +1416,7 @@
   "Names the navigation for screen readers, as the menu's own.": "Benennt die Navigation für Screenreader, wie das Menü selbst.",
   "Why there is no menu, once it couldn't be loaded. Rows that load stand there until then.": "Warum es kein Menü gibt, wenn es nicht geladen werden konnte. Bis dahin stehen dort Zeilen, die laden.",
   "Names what the list shows, such as the area: another one arrives instead of changing in place, at its own top.": "Benennt, was die Liste zeigt, etwa den Bereich: Ein anderer kommt herein, statt sich an Ort und Stelle zu ändern, und beginnt oben.",
+  "The address of the page on screen. When it changes, a panel that lies over the page goes, whatever led there.": "Die Adresse der Seite auf dem Bildschirm. Ändert sie sich, verschwinden die Seiten eines Bereichs, die über dem Inhalt liegen, gleich was dorthin geführt hat.",
   "The area the page is in, by the `area` of its item in the rail: marked there, and pressing it hides or shows the panel.": "Der Bereich, in dem die Seite liegt, nach dem `area` seines Eintrags in der Leiste: dort markiert, und ein Druck darauf blendet die Seiten aus oder ein.",
   "Names the navigation for screen readers.": "Benennt die Navigation für Screenreader.",
   "The panel of an area: its `AppSidebar.Title`, then `AppSidebar.Content`. It is asked for the area the pointer rests on, too.": "Die Seiten eines Bereichs: sein `AppSidebar.Title`, dann `AppSidebar.Content`. Auch nach dem Bereich, auf dem der Mauszeiger ruht, wird gefragt.",

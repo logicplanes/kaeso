@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { moveFocus } from "../../utils/move-focus.js";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, clampWidth, useSidebar } from "../sidebar/sidebar-state.js";
 import { reducedMotion, slideColumn, slideTiming } from "../sidebar/sidebar-slide.js";
@@ -27,28 +27,51 @@ export interface FeelProps {
   panel: RefObject<HTMLElement | null>;
   /** The area the page is in. */
   area: string;
+  /** The address of the page on screen. */
+  page: string | undefined;
   /** The panel is hidden. */
   hidden: boolean;
   /** Sets the column's width while the edge is dragged; 0 hides the panel. */
   follow: (width: number) => void;
 }
 
-export function Feel({ nav, panel, area, hidden, follow }: FeelProps) {
+export function Feel({ nav, panel, area, page, hidden, follow }: FeelProps) {
   const { peeking } = useSidebar();
-  usePeek(nav, area, hidden);
-  usePageLeft(nav);
+  usePeek(nav, area, page, hidden);
   useArrival(panel, hidden && peeking);
   return hidden ? null : <Edge follow={follow} />;
 }
 Feel.displayName = "AppSidebar.Feel";
 
 // Resting on an area shows its pages in the panel, over the page while the panel is hidden. A pointer that only crosses the
-// rail changes nothing, whichever way it goes.
-function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: boolean) {
+// rail changes nothing, whichever way it goes. Over the page it goes with the page, whatever led to the next one: a row, a list
+// or a menu opened from here, the palette, or going back.
+function usePeek(nav: RefObject<HTMLElement | null>, current: string, page: string | undefined, hidden: boolean) {
   const { peeking, peekArea, peek, setPeeking, setCollapsed, held } = useSidebar();
   const open = useRef(peeking);
   const stays = useRef(held);
   const shown = useRef<string | undefined>(undefined);
+  // An area whose panel was just put away stays quiet until the pointer has left it.
+  const quiet = useRef<string | undefined>(undefined);
+  const at = useRef(page);
+  // Whether the focus was in the panel: what had it there may be gone with the last place's rows.
+  const focused = useRef(false);
+  const toRail = useCallback(
+    (area: string | undefined) => {
+      if (focused.current) moveFocus(nav.current?.querySelector<HTMLElement>(`[data-area="${area}"]`));
+    },
+    [nav],
+  );
+  const hovered = useCallback(() => nav.current?.querySelector<HTMLElement>("[data-area]:hover")?.dataset.area, [nav]);
+  // Before the next page is painted.
+  useLayoutEffect(() => {
+    if (at.current === page) return;
+    at.current = page;
+    if (!hidden || !open.current) return;
+    toRail(current);
+    quiet.current = hovered();
+    setPeeking(false);
+  }, [page, current, hidden, toRail, hovered, setPeeking]);
   useEffect(() => {
     open.current = peeking;
     stays.current = held;
@@ -66,12 +89,13 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
     let resting: ReturnType<typeof setTimeout> | undefined;
     let leaving: ReturnType<typeof setTimeout> | undefined;
     let over: { area: string; x: number; y: number } | undefined;
-    // An area whose panel was just put away stays quiet until the pointer has left it.
-    let quiet = root.querySelector<HTMLElement>("[data-area]:hover")?.dataset.area;
+    quiet.current = hovered();
+    // The pointer went into a list or a menu opened from here: closing that closes one layer, not two.
+    let kept = false;
     // What someone types into a field of the panel would go to the page instead.
     const leave = () => {
-      if (stays.current) return;
-      if (root.querySelector(OPENED) || (doc.activeElement instanceof HTMLInputElement && root.contains(doc.activeElement))) leaving = setTimeout(leave, LEAVE);
+      if (stays.current || kept || root.querySelector(OPENED)) return;
+      if (doc.activeElement instanceof HTMLInputElement && root.contains(doc.activeElement)) leaving = setTimeout(leave, LEAVE);
       else setPeeking(false);
     };
     const stop = () => {
@@ -81,8 +105,8 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
     const onMove = (e: globalThis.PointerEvent) => {
       if (e.pointerType === "touch" || e.buttons) return stop();
       const area = (e.target as Element).closest<HTMLElement>("[data-area]")?.dataset.area;
-      if (area !== quiet) quiet = undefined;
-      if (!area || area === quiet || shown.current === area) return stop();
+      if (area !== quiet.current) quiet.current = undefined;
+      if (!area || area === quiet.current || shown.current === area) return stop();
       if (over?.area === area && Math.hypot(e.clientX - over.x, e.clientY - over.y) < STILL) return;
       stop();
       over = { area, x: e.clientX, y: e.clientY };
@@ -91,33 +115,39 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
         peek(area);
       }, REST);
     };
-    const toRail = () => {
-      if (root.contains(doc.activeElement)) moveFocus(root.querySelector<HTMLElement>(`[data-area="${shown.current}"]`));
-    };
     const onLeave = (e: globalThis.PointerEvent) => {
       stop();
       clearTimeout(leaving);
+      kept = !!root.querySelector(OPENED);
       if (e.pointerType !== "touch") leaving = setTimeout(leave, LEAVE);
     };
-    const onEnter = () => clearTimeout(leaving);
+    const onEnter = () => {
+      kept = false;
+      clearTimeout(leaving);
+    };
     const swallow = (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
     };
     const onPress = (e: globalThis.PointerEvent) => {
-      if (root.contains(e.target as Element) || root.querySelector(OPENED) || doc.querySelector(COVERED)) return;
-      // A finger that puts the panel away means only that, not what lies under it; a drag that follows brings no click.
-      if (open.current && hidden && e.pointerType === "touch") {
+      if (root.contains(e.target as Element) || doc.querySelector(COVERED)) return;
+      const menu = root.querySelector(OPENED);
+      // A finger that puts away the panel, or a list opened from it, means only that, not what lies under it; a drag that
+      // follows brings no click.
+      if (open.current && hidden && e.pointerType === "touch" && (!menu || (e.target as Element).closest("[data-sidebar-follows]"))) {
         doc.addEventListener("click", swallow, { capture: true, once: true });
         setTimeout(() => doc.removeEventListener("click", swallow, true), 500);
       }
-      setPeeking(false);
+      if (!menu) setPeeking(false);
     };
     // Docked, the chosen page's area is the one the panel already shows.
     const onChosen = (e: MouseEvent) => {
-      if (!hidden || !(e.target as Element).closest("[data-sidebar-panel] a[href]")) return;
+      const link = hidden && (e.target as Element).closest<HTMLAnchorElement>("[data-sidebar-panel] a[href]");
+      if (!link) return;
       // Chosen by keyboard: the panel goes, and takes no focus with it.
-      if (!e.detail) toRail();
+      if (!e.detail) toRail(shown.current);
+      // To another page it goes with that; people are on this one already.
+      if (at.current !== undefined && link.pathname !== at.current) return;
       // Only once the link has had its click: with its panel gone first, the browser would load the whole page.
       clearTimeout(leaving);
       leaving = setTimeout(() => setPeeking(false));
@@ -126,9 +156,11 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
       if (e.key !== "Escape" || !open.current || root.querySelector(OPENED) || doc.querySelector(COVERED)) return;
       // Asked for from the page, it gives the focus back there.
       if (stays.current) return setCollapsed(true);
-      toRail();
+      toRail(shown.current);
       setPeeking(false);
     };
+    const onFocus = (e: FocusEvent) => (focused.current = !!(e.target as Element).closest("[data-sidebar-panel]"));
+    doc.addEventListener("focusin", onFocus);
     root.addEventListener("pointermove", onMove);
     root.addEventListener("pointerleave", onLeave);
     root.addEventListener("pointerenter", onEnter);
@@ -139,6 +171,7 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
     return () => {
       stop();
       clearTimeout(leaving);
+      doc.removeEventListener("focusin", onFocus);
       root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerleave", onLeave);
       root.removeEventListener("pointerenter", onEnter);
@@ -146,19 +179,7 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, hidden: bo
       doc.removeEventListener("pointerdown", onPress, true);
       doc.removeEventListener("keydown", onKey, true);
     };
-  }, [nav, hidden, held, peek, setPeeking, setCollapsed]);
-}
-
-/** A panel someone opened over the page goes with the page, also when the next one is chosen elsewhere, as in the palette. */
-function usePageLeft(nav: RefObject<HTMLElement | null>) {
-  const { held, setPeeking } = useSidebar();
-  const page = useRef<string | null>(null);
-  useEffect(() => {
-    const now = nav.current?.querySelector("[data-sidebar-panel] [aria-current=page]")?.getAttribute("href");
-    if (!now) return;
-    if (held && page.current && page.current !== now) setPeeking(false);
-    page.current = now;
-  });
+  }, [nav, hidden, held, peek, setPeeking, setCollapsed, toRail, hovered]);
 }
 
 function useArrival(panel: RefObject<HTMLElement | null>, over: boolean) {

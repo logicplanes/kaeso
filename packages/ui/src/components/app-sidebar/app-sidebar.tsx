@@ -66,6 +66,8 @@ const AreaCtx = createContext<{ area: string | undefined; shown: string | undefi
 export interface AppSidebarProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
   /** The area the page is in, by the `area` of its rail item. */
   area: string;
+  /** The address of the page on screen. When it changes, a panel that lies over the page goes. */
+  page?: string | undefined;
   rail: ReactNode;
   /** The panel of an area: its `AppSidebar.Title`, then `AppSidebar.Content`. It is asked for the area the pointer rests on, too. */
   panel: (area: string) => ReactNode;
@@ -74,7 +76,7 @@ export interface AppSidebarProps extends Omit<HTMLAttributes<HTMLElement>, "chil
 }
 
 const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
-  { area, rail, panel: content, resizable = true, className, style, "aria-label": ariaLabel, ...props },
+  { area, page, rail, panel: content, resizable = true, className, style, "aria-label": ariaLabel, ...props },
   ref,
 ) {
   const { width, collapsed, peeking, peekArea } = useSidebar();
@@ -160,7 +162,7 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
       >
         {nav}
       </div>
-      {resizable && mod && <mod.Feel nav={navEl} panel={panel} area={area} hidden={hidden} follow={follow} />}
+      {resizable && mod && <mod.Feel nav={navEl} panel={panel} area={area} page={page} hidden={hidden} follow={follow} />}
     </div>
   );
 });
@@ -442,6 +444,7 @@ const Title = forwardRef<HTMLDivElement, AppSidebarTitleProps>(function AppSideb
   const [open, setOpen] = useState(false);
   const [wanted, setWanted] = useState(false);
   const sheet = useContext(SidebarSheetContext);
+  const at = useContext(AreaCtx);
   const purpose = useHiddenDescription(list?.label);
   const change = (next: boolean) => {
     setOpen(next);
@@ -491,6 +494,7 @@ const Title = forwardRef<HTMLDivElement, AppSidebarTitleProps>(function AppSideb
         <Picker
           {...list}
           anchor={button}
+          here={at.shown === at.area}
           open={open}
           onOpenChange={change}
           onPicked={() => {

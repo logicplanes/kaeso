@@ -720,7 +720,7 @@ pub(crate) async fn delete_as(
         };
         // Deleting a job at its provider doesn't stop its bill everywhere (Google's delete
         // removes only the record), so a job Kaeso can still reach is kept until it is billed.
-        let given_up = row.created_at <= state.clock.now() - super::media::GIVEN_UP_AFTER;
+        let given_up = row.created_at <= super::media::given_up_before(state);
         if row.accounted_at.is_none() && reached.is_ok() && !given_up {
             return Err(still_running());
         }
@@ -991,7 +991,7 @@ async fn refresh(asking: &Asking<'_>, row: VideoRow) -> Result<VideoRow, KppErro
             // job younger than a minute may not be visible at its provider yet.
             Err(e)
                 if (e.kind == ErrorKind::NotFound || e.status == Some(404))
-                    && row.created_at <= state.clock.now() - super::media::ASKED_AFTER =>
+                    && !super::media::is_new(state, row.created_at) =>
             {
                 metrics::counter!(crate::metrics::MEDIA_JOBS_GIVEN_UP, "kind" => "video")
                     .increment(1);
@@ -1030,18 +1030,14 @@ fn owner_of(row: &VideoRow) -> Caller {
 pub(crate) async fn look_after(
     state: &AppState,
 ) -> Result<(usize, usize), kaeso_store::StoreError> {
-    use super::media::{ASK_TIMEOUT, ASKED_AFTER, ASKED_AT_ONCE, ASKED_PER_RUN, GIVEN_UP_AFTER};
+    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN};
     use futures::stream::{self, StreamExt as _};
-    let now = state.clock.now();
-    super::media::renew_holds(
-        state,
-        store::unsettled_requests(&state.pg, now - GIVEN_UP_AFTER).await?,
-    )
-    .await;
+    let given_up = super::media::given_up_before(state);
+    super::media::renew_holds(state, store::unsettled_requests(&state.pg, given_up).await?).await;
     let rows = store::unsettled(
         &state.pg,
-        now - GIVEN_UP_AFTER,
-        now - ASKED_AFTER,
+        given_up,
+        super::media::asked_again(state),
         ASKED_PER_RUN,
     )
     .await?;
@@ -1065,7 +1061,7 @@ pub(crate) async fn look_after(
         .collect()
         .await;
     let done = billed.iter().filter(|b| **b).count();
-    let ended = end_overdue(state, now).await?;
+    let ended = end_overdue(state, given_up).await?;
     Ok((done + ended, billed.len() - done))
 }
 
@@ -1077,11 +1073,11 @@ const GAVE_UP: &str = "expired";
 /// still runs, or can't be asked about, ends as failed. Returns how many it ended.
 async fn end_overdue(
     state: &AppState,
-    now: OffsetDateTime,
+    given_up: OffsetDateTime,
 ) -> Result<usize, kaeso_store::StoreError> {
-    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN, GIVEN_UP_AFTER};
+    use super::media::{ASK_TIMEOUT, ASKED_AT_ONCE, ASKED_PER_RUN};
     use futures::stream::{self, StreamExt as _};
-    let rows = store::overdue(&state.pg, now - GIVEN_UP_AFTER, ASKED_PER_RUN).await?;
+    let rows = store::overdue(&state.pg, given_up, ASKED_PER_RUN).await?;
     let ended: Vec<bool> = stream::iter(rows)
         .map(|row| async move {
             let viewer = Viewer {

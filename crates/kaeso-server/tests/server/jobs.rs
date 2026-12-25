@@ -89,6 +89,9 @@ async fn job_runs_that_find_nothing_to_do_log_at_debug_and_runs_that_do_somethin
         .with_max_level(tracing::Level::DEBUG)
         .with_writer(logs.clone())
         .finish();
+    // With a single subscriber, a job another test runs at the same time could switch these lines
+    // off for every thread; a second one keeps them on.
+    let _second = tracing::Dispatch::new(tracing_subscriber::registry());
     let _logging = tracing::subscriber::set_default(subscriber);
     let s = TestServices::start().await;
     let app = App::start(&s).await;
@@ -320,4 +323,49 @@ async fn expiring_platform_keys_warn_who_may_rotate_them_once() {
         .unwrap();
     assert_eq!(again, Ran::idle("sent 0 key expiry warnings"));
     s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_wrong_clock_deletes_nothing() {
+    let env = common::v1::env(None, None).await;
+    let state = &env.app.state;
+    let right = kaeso_core::clock::Clock::now(&env.app.clock);
+    let ask = || {
+        let body = crate::limits::capped("Hi", crate::limits::MOCK_OUTPUT_TOKENS);
+        common::v1::call(&env, "/v1/messages", Some(&env.key), true, Some(body))
+    };
+    assert_eq!(ask().await.status, StatusCode::OK);
+    state.in_flight.settled().await;
+    kaeso_server::services::usage::flush(state).await.unwrap();
+    let quarters = async || {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM usage_quarter_hours")
+            .fetch_one(&state.pg)
+            .await
+            .unwrap()
+    };
+    let cleanup = *kaeso_server::jobs::all()
+        .iter()
+        .find(|j| j.name == "cleanup")
+        .unwrap();
+    let soon = std::time::Duration::from_secs(300);
+    let hundred = time::Duration::days(100);
+    // PostgreSQL's server has another date.
+    env.app.clock.set(right + hundred);
+    assert_eq!(kaeso_server::jobs::turn(state, cleanup).await, soon);
+    assert_eq!(quarters().await, 1);
+
+    // It agrees, as on the same server, but nobody else has said the time yet.
+    env.app.clock.set(right);
+    assert_eq!(kaeso_server::jobs::turn(state, cleanup).await, soon);
+
+    // It agrees, and KPMR says that both are wrong.
+    common::kpmr_says(state, right - hundred);
+    assert_eq!(kaeso_server::jobs::turn(state, cleanup).await, soon);
+
+    common::kpmr_says(state, right);
+    assert_eq!(
+        kaeso_server::jobs::turn(state, cleanup).await,
+        cleanup.every
+    );
+    assert_eq!(quarters().await, 1, "they are not that old");
 }

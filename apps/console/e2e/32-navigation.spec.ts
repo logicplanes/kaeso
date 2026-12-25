@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test, OWNER, signInAsOwner } from "./support";
+import { expect, test, FIRST_PROJECT, OWNER, signInAsOwner } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -393,6 +393,69 @@ test("on a tablet held upright, the first press on an area shows its pages, the 
   await expect(panel).not.toHaveAttribute("data-panel-over");
   await context.close();
 });
+
+for (const [where, options, bring] of [
+  ["on a tablet held sideways", { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true }, "tap"],
+  ["in a small window with a mouse", { viewport: { width: 700, height: 800 } }, "["],
+] as const)
+  test(`${where}, choosing a project closes the panel over the page together with the page, and closing the list only closes the list`, async ({ page }) => {
+    await signInAsOwner(page);
+    const org = orgOf(page);
+    const project = await projectWithRequests(page, org);
+    const browser = page.context().browser();
+    if (!browser) throw new Error("no browser");
+    const context = await browser.newContext({ ...options, reducedMotion: "reduce", storageState: await page.context().storageState() });
+    await context.addInitScript({ content: `if (location.protocol !== "about:") localStorage.setItem("kaeso:kaeso:sidebar:collapsed", "true")` });
+    const tab = await context.newPage();
+    await tab.goto(`/orgs/${org}/projects`);
+    await expect(tab.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
+    await tab.waitForLoadState("networkidle");
+    const panel = tab.locator("[data-sidebar-panel]");
+    const press = (l: Locator) => (bring === "tap" ? l.tap() : l.click());
+    if (bring === "tap") await tab.locator("[data-sidebar-rail] [data-area=project]").tap();
+    else {
+      await tab.goto(`/orgs/${org}/projects/${project}/keys`);
+      await expect(tab.getByRole("heading", { level: 1, name: "API keys" })).toBeVisible();
+      await tab.waitForLoadState("networkidle");
+      await tab.keyboard.press("[");
+    }
+    await expect(panel).toHaveAttribute("data-panel-over");
+    const name = panel.locator("[data-sidebar-head] button[aria-haspopup=dialog]");
+    const list = tab.getByRole("option");
+
+    await press(name);
+    await expect(list.first()).toBeVisible();
+    await tab.keyboard.press("Escape");
+    await expect(list).toHaveCount(0);
+    await expect(panel).toHaveAttribute("data-panel-over");
+    const before = tab.url();
+    await press(name);
+    await expect(list.first()).toBeVisible();
+    const { width, height } = options.viewport;
+    if (bring === "tap") await tab.touchscreen.tap(width - 200, 200);
+    else await tab.mouse.click(width - 20, height - 20);
+    await expect(list).toHaveCount(0);
+    await expect(panel).toHaveAttribute("data-panel-over");
+    expect(tab.url(), "a press beside the list opens nothing under it").toBe(before);
+
+    // At each frame: whether the last page is there, and whether the panel lies over it.
+    await tab.evaluate(`(() => {
+      const last = document.querySelector("main h1").closest("header");
+      window.mixed = 0;
+      const look = () => {
+        window.mixed += Number(last.isConnected !== !!document.querySelector("[data-panel-over]"));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    })()`);
+    await press(name);
+    await press(list.filter({ hasText: bring === "tap" ? PROJECT : FIRST_PROJECT }).first());
+    await expect(panel).not.toHaveAttribute("data-panel-over");
+    await expect(tab).toHaveURL(new RegExp(bring === "tap" ? `/projects/${project}$` : "/keys$"));
+    expect(tab.url()).not.toBe(before);
+    expect(await tab.evaluate("window.mixed"), "frames with the panel gone and the last page there, or the other way round").toBe(0);
+    await context.close();
+  });
 
 test("on a phone, one bar of 48px holds the menu button, the page's name over where it is, and stays while the tabs scroll away", async ({ page }) => {
   await signInAsOwner(page);

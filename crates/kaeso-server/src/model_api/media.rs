@@ -36,11 +36,34 @@ pub(super) fn logged_request(r: &ImageRequest, mut keep: Keep) -> Bytes {
 // The background job leaves a started job to its app for a minute after anyone last asked
 // about it, gives it up a day after it started (no provider keeps a job running that long), and
 // asks about a few at a time, each for a short while, so one slow provider holds up no other.
-pub(super) const ASKED_AFTER: time::Duration = time::Duration::minutes(1);
-pub(super) const GIVEN_UP_AFTER: time::Duration = time::Duration::days(1);
+const ASKED_AFTER: time::Duration = time::Duration::minutes(1);
+const GIVEN_UP_AFTER: time::Duration = time::Duration::days(1);
 pub(super) const ASKED_PER_RUN: i64 = 200;
 pub(super) const ASKED_AT_ONCE: usize = 8;
 pub(super) const ASK_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Jobs that started at or before this are given up: a day ago by the right time, as a clock that
+/// is ahead would end jobs that are still being made. None, until another server has said it.
+pub(super) fn given_up_before(state: &AppState) -> time::OffsetDateTime {
+    if state.server_clock.doubt(time::Duration::MAX).is_some() {
+        return time::OffsetDateTime::UNIX_EPOCH;
+    }
+    let ahead = state.server_clock.off().unwrap_or_default();
+    state.clock.now() - ahead.max(time::Duration::ZERO) - GIVEN_UP_AFTER
+}
+
+/// Jobs started or asked about last at or before the first are asked about again, and those
+/// after the second: only a clock that was ahead can have noted a time to come.
+pub(super) fn asked_again(state: &AppState) -> (time::OffsetDateTime, time::OffsetDateTime) {
+    let now = state.clock.now();
+    (now - ASKED_AFTER, now + ASKED_AFTER)
+}
+
+/// Whether a job started so recently that its provider may not know it yet.
+pub(super) fn is_new(state: &AppState, created_at: time::OffsetDateTime) -> bool {
+    let (before, after) = asked_again(state);
+    created_at > before && created_at <= after
+}
 
 /// Renews what each started job nobody has billed yet holds of its budgets: cheap, and done for
 /// every one before asking any provider, so a slow run never lets a hold lapse.

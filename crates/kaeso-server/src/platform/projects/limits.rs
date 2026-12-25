@@ -242,7 +242,7 @@ pub(crate) async fn view(
             project,
             l.subject,
             &l.scope,
-            l.since(now),
+            l.past(now),
         )
         .await
         {
@@ -856,7 +856,7 @@ pub(crate) async fn preview_of(
     } else {
         // An organization's or a group's limit has no project of its own, and names none here.
         let project = project.unwrap_or_default();
-        let used = engine::used_by(state, project, l, l.since(now))
+        let used = engine::used_by(state, project, l, l.past(now))
             .await
             .map_err(|e| match e {
                 engine::LimitsError::Store(e) => ApiError::from(e),

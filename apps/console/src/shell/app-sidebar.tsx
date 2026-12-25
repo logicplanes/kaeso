@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
-import { AppSidebar, PhoneNavPending, icons, useInNavigationSheet, useNavigationSheet } from "@logicplanes/kaeso-ui";
+import { AppSidebar, type AppSidebarProps, PhoneNavPending, icons, useInNavigationSheet, useNavigationSheet } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
@@ -17,7 +17,7 @@ import { ORG_AREA_PAGES, ORG_SETTINGS_RIGHTS, PROJECT_GROUPS, orgPath, projectPa
 import { usePinnedProjects } from "./pins";
 import { PROJECTS_AT_MOST, lastProjectRows, shownProjects, useKeptProjectRows, useRecentProjects } from "./project-list";
 import { useProjectPages } from "./project-pages";
-import { useShown } from "./shown-place";
+import { usePageOnScreen, useShown } from "./shown-place";
 import { useSidebarMenus, useSidebarMenusAgain } from "./sidebar-menus-load";
 
 function useShellOrg(): string | undefined {
@@ -35,6 +35,9 @@ export interface LeftPages {
   project?: string;
   settings?: string;
 }
+
+/** Apart, so that a page that arrives draws only the column anew, not what stands in it. */
+const Sidebar = (props: AppSidebarProps) => <AppSidebar {...props} page={usePageOnScreen()} />;
 
 /** The console's navigation: the rail of its areas and the panel of the one the page is in. */
 export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNode }) {
@@ -68,7 +71,7 @@ export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNo
     );
   return (
     <>
-      <AppSidebar
+      <Sidebar
         aria-label={pathname.startsWith("/settings") ? t("common.settings", "Settings") : t("shell.sidebar", "Console")}
         area={area}
         rail={<Rail area={area} org={org} project={project} update={marks.updates} left={gone ? {} : left} none={listed?.length === 0} />}

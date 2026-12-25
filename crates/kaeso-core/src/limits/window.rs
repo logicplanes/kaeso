@@ -106,6 +106,23 @@ pub enum Since {
     At(OffsetDateTime),
 }
 
+/// The usage a counter is built from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Past {
+    pub since: Since,
+    /// Where it ends, as a clock that ran ahead recorded usage at times yet to come. A total
+    /// counts that too.
+    pub until: Option<OffsetDateTime>,
+}
+
+impl Past {
+    /// The last UTC day it reaches into.
+    pub fn last_day(&self) -> Option<Date> {
+        let last = self.until?.checked_sub(time::Duration::NANOSECOND)?;
+        Some(last.to_offset(time::UtcOffset::UTC).date())
+    }
+}
+
 /// The calendar window `now` falls in, as `[start, end)`, or none for minute rates and totals.
 pub fn calendar(
     period: Period,
