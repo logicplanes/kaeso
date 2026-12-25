@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, Select, SettingsGroup, SettingsRow, Section, Switch } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Select, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { modelLabel } from "~/format/agent";
 import { api, data } from "~/api/client";
@@ -11,6 +11,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+import { SavedSwitch } from "~/kaeso/saved-switch";
 
 function agentDetail(agent: OrgAgentView): string {
   const model = modelLabel(agent.model);
@@ -30,6 +31,7 @@ export function OrgAgents({ org }: { org: string }) {
   const save = useApiMutation({
     mutationFn: async (next: { allowed: boolean; max: string }) =>
       data(await api.PUT("/platform/v1/orgs/{org}/security/agents", { params: { path: { org } }, body: next })),
+    answers: orgAgentPolicyQuery(org),
     invalidates: [
       ["orgs", org, "agent-policy"],
       ["orgs", org, "agents"],
@@ -57,13 +59,12 @@ export function OrgAgents({ org }: { org: string }) {
               title={t("org.agents.allow", "Allow members' agents")}
               description={t("org.agents.allowHint", "Off stops every agent here at its next call.")}
               control={
-                <Switch
+                <SavedSwitch
                   aria-label={t("org.agents.allow", "Allow members' agents")}
                   checked={p.allowed}
                   disabled={!canManage}
                   {...locked}
-                  loading={save.isPending}
-                  onCheckedChange={(allowed) => save.mutate({ allowed, max: p.max })}
+                  save={(allowed) => save.mutateAsync({ allowed, max: p.max })}
                 />
               }
             />

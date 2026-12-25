@@ -1272,10 +1272,14 @@ async fn once_it_waits(
             tokio::task::yield_now().await;
         }
     };
-    tokio::select! {
-        r = &mut request => panic!("the save did not wait for the refresh: {:?}", r.body),
-        () = waiting => {}
-    }
+    let early = tokio::select! {
+        r = &mut request => Some(r.body),
+        () = waiting => None,
+    };
+    assert!(
+        early.is_none(),
+        "the save did not wait for the refresh: {early:?}"
+    );
     held.commit().await.unwrap();
     request.await
 }

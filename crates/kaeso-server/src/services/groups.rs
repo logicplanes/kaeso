@@ -140,27 +140,6 @@ fn named<'a>(found: &'a [store::Group], value: &str) -> Option<&'a store::Group>
         })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn claim_values_are_trimmed_kept_once_and_bounded() {
-        let long = "x".repeat(MAX_NAME + 1);
-        let read = claim_values(&[
-            " Platform-Team ".into(),
-            "Platform-Team".into(),
-            String::new(),
-            "   ".into(),
-            long,
-            "平台团队".into(),
-        ]);
-        assert_eq!(read, ["Platform-Team", "平台团队"]);
-        let many: Vec<String> = (0..MAX_CLAIMED + 5).map(|i| format!("g{i}")).collect();
-        assert_eq!(claim_values(&many).len(), MAX_CLAIMED);
-    }
-}
-
 /// The limits a group's deletion takes with it, by their descriptions, for its audit event.
 pub async fn limits_of(
     tx: &mut sqlx::PgConnection,
@@ -401,4 +380,25 @@ pub async fn regrant(
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn claim_values_are_trimmed_kept_once_and_bounded() {
+        let long = "x".repeat(MAX_NAME + 1);
+        let read = claim_values(&[
+            " Platform-Team ".into(),
+            "Platform-Team".into(),
+            String::new(),
+            "   ".into(),
+            long,
+            "平台团队".into(),
+        ]);
+        assert_eq!(read, ["Platform-Team", "平台团队"]);
+        let many: Vec<String> = (0..MAX_CLAIMED + 5).map(|i| format!("g{i}")).collect();
+        assert_eq!(claim_values(&many).len(), MAX_CLAIMED);
+    }
 }
