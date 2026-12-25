@@ -612,6 +612,25 @@ pub async fn alias_names(
     .collect())
 }
 
+/// The models of several projects, as [`list`] returns each project's.
+pub async fn list_of_projects(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    project_ids: &[Uuid],
+) -> Result<Vec<EntryRow>, StoreError> {
+    Ok(sqlx::query_as!(
+        EntryRow,
+        "SELECT id, org_id, project_id, provider, model_id, overrides, custom, delisted_at, last_known, \
+         availability, availability_checked_at, created_by_kind, created_by_id, created_at, updated_at, revision, line_target \
+         FROM catalogue_models WHERE org_id = $1 AND project_id = ANY($2) \
+         ORDER BY project_id, provider, model_id",
+        org_id,
+        project_ids
+    )
+    .fetch_all(db)
+    .await?)
+}
+
 pub async fn list_aliases(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
