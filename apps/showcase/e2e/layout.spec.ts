@@ -191,9 +191,9 @@ test("a page header keeps a page's name whole beside more tabs than fit, and cut
   expect(small.cut).toBe(true);
   expect(small.tabs).toBeCloseTo(Math.max(56, small.room * 0.14), 0);
 
-  // In a wide one they keep 160px, here beside a title longer than the whole header.
+  // In a wide one they keep 160px, here beside a title whose words are set so far apart that it is longer than the header.
   for (const el of [short, long]) await el.evaluate((node) => void ((node as HTMLElement).style.width = "1200px"));
-  await long.evaluate((el, text) => void ((el.querySelector("h1 > *, h2 > *") as HTMLElement).textContent = text), `${LONG} `.repeat(4));
+  await long.evaluate((node) => void ((node as HTMLElement).style.wordSpacing = "240px"));
   await nextFrame(page);
   expect((await sizes(short)).cut).toBe(false);
   const wide = await sizes(long);
