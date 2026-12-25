@@ -133,6 +133,7 @@ pub(crate) fn decode_usage(raw: &Raw, origin: &Origin) -> Result<Usage, KppError
     u.cache_read_image_tokens = modality_tokens(&value, "cacheTokensDetails", "IMAGE");
     u.output_image_tokens = modality_tokens(&value, "candidatesTokensDetails", "IMAGE");
     u.input_audio_tokens = uncached("AUDIO");
+    u.cache_read_audio_tokens = modality_tokens(&value, "cacheTokensDetails", "AUDIO");
     u.output_audio_tokens = modality_tokens(&value, "candidatesTokensDetails", "AUDIO");
     u.raw = Some(RawUsage::new(origin.clone(), value));
     Ok(u)

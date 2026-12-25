@@ -1,9 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { contentHash, gitSeed, lastmodProblems, liveDate, readLastmod, readReleases, today, updateLastmod, writeLastmod } from "../../../scripts/lastmod.mjs";
-import { inLanguage, languageOf } from "../../../scripts/check-site.mjs";
-
-export const LASTMOD_COMMAND = "pnpm --filter kaeso-showcase lastmod";
+import { contentHash, dateLastmod, datesOf, readLastmod, today, writeLastmod } from "../../../scripts/lastmod.mjs";
 
 const TAG = /<(?:[^>"']|"[^"]*"|'[^']*')*>/g;
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -30,39 +27,16 @@ export function pageText(html, version) {
   return version ? text.replace(new RegExp(`(?<![\\d.])${escapeRegExp(version)}(?![\\d.])`, "g"), "{{version}}") : text;
 }
 
-export function sourcesOf(address, root) {
-  const language = languageOf(address);
-  const within = inLanguage(address, "en");
-  const component = /^\/components\/([\w-]+)$/.exec(within)?.[1];
-  const page = within === "/" ? "index" : within.slice(1);
-  const files = component
-    ? [`src/demos/${component}.tsx`, `../../packages/ui/src/components/${component}`]
-    : [
-        `src/pages/[...lang]/${page}.astro`,
-        `src/guides/${page}/${language}.md`,
-        `src/guides/${page}/${language}.mdx`,
-        ...(page === "for-agents" && language === "en" ? ["../../packages/ui/AGENTS.md"] : []),
-        ...(page === "index" ? ["src/components/ComponentGrid.tsx"] : []),
-      ];
-  return files.filter((file) => existsSync(join(root, file)));
-}
-
-export function datePages({ root, addresses, htmlOf, version, mode = "check", now = new Date() }) {
+// `release` is the day of the release that writes the dates. Every other build only reads them, and says today for a page
+// that changed since.
+export function datePages({ root, addresses, htmlOf, version, release, now = new Date() }) {
   const file = join(root, "lastmod.json");
+  const known = readLastmod(file);
+  if (!known) return {};
   const hashes = new Map(addresses.map((address) => [address, contentHash(pageText(htmlOf(address), version))]));
-  const releases = readReleases(join(root, "../../CHANGELOG.md"));
-  const live = (manifest) => Object.fromEntries(Object.entries(manifest).map(([page, entry]) => [page, liveDate(entry, releases)]));
-  const read = readLastmod(file, LASTMOD_COMMAND);
-  if (mode === "check") {
-    if (!read) return { dates: {}, problems: [`lastmod.json is missing; run \`${LASTMOD_COMMAND}\``] };
-    return { dates: live(read.manifest), problems: lastmodProblems(read, hashes, "lastmod.json", LASTMOD_COMMAND) };
-  }
-  const dated = { date: today(now), since: version };
-  const { manifest } = updateLastmod(mode === "seed" ? null : (read?.manifest ?? null), hashes, (address) =>
-    mode === "seed" ? (gitSeed(sourcesOf(address, root), root) ?? dated) : dated,
-  );
-  writeLastmod(file, manifest);
-  return { dates: live(manifest), problems: [] };
+  const { manifest } = dateLastmod(known, hashes, release ?? today(now));
+  if (release) writeLastmod(file, manifest);
+  return datesOf(manifest);
 }
 
 export const packageVersion = (root) => JSON.parse(readFileSync(join(root, "../../package.json"), "utf8")).version;

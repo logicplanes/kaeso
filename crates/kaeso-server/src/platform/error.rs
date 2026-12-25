@@ -248,8 +248,18 @@ impl IntoResponse for ApiError {
 pub const DATABASE_UNAVAILABLE: &str =
     "Kaeso cannot reach its database right now; try again shortly.";
 
+/// A code from an authenticator app is made of the time, so a wrong clock refuses every one.
+pub const SERVER_CLOCK_WRONG: &str =
+    "That code isn't valid; this server's clock is wrong, so ask your admin to set it.";
+
+pub const DATABASE_DISK_FULL: &str =
+    "Kaeso's database has no room left on its disk; ask your admin to make room.";
+
 impl From<kaeso_store::StoreError> for ApiError {
     fn from(e: kaeso_store::StoreError) -> ApiError {
+        if e.is_postgres_disk_full() {
+            return ApiError::unavailable(DATABASE_DISK_FULL, e);
+        }
         if e.is_unavailable() {
             return ApiError::unavailable(DATABASE_UNAVAILABLE, e);
         }

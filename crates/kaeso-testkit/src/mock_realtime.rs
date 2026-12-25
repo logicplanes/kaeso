@@ -178,7 +178,9 @@ async fn send_fixture(ws: &mut WebSocket, ctx: &Ctx, rel: &str) -> bool {
 /// A key named `refuse` is refused at the handshake, a model whose name holds `refused` with 400
 /// and one holding `busy` with 429. An event holding `[mock:error]` gets an
 /// `error` event that quotes a key, `[mock:failed]` a failed `response.done`, `[mock:garbage]`
-/// text that is no event, and `[mock:close]` a close with code 1011.
+/// text that is no event, and `[mock:close]` a close with code 1011. A `response.create` holding
+/// `[mock:slow]` gets its events without the `response.done`, which follows a `response.cancel`,
+/// or never when it holds `[mock:silent]` too.
 pub(crate) async fn openai_socket(
     State(ctx): State<Ctx>,
     OriginalUri(uri): OriginalUri,
@@ -235,6 +237,7 @@ async fn serve_openai(mut ws: WebSocket, ctx: Ctx, path: String) {
     if !send_fixture(&mut ws, &ctx, "server/session-created.json").await {
         return;
     }
+    let mut held = None;
     while let Some(Ok(msg)) = ws.recv().await {
         let Message::Text(text) = msg else {
             if matches!(msg, Message::Close(_)) {
@@ -301,6 +304,10 @@ async fn serve_openai(mut ws: WebSocket, ctx: Ctx, path: String) {
                 };
                 let mut sent = true;
                 for line in openai_fixture(&ctx, turn).lines() {
+                    if text.contains("[mock:slow]") && line.contains("\"response.done\"") {
+                        held = (!text.contains("[mock:silent]")).then(|| line.to_owned());
+                        break;
+                    }
                     sent = ws.send(Message::Text(line.to_owned().into())).await.is_ok();
                     if !sent {
                         break;
@@ -308,6 +315,10 @@ async fn serve_openai(mut ws: WebSocket, ctx: Ctx, path: String) {
                 }
                 sent
             }
+            Some("response.cancel") => match held.take() {
+                Some(line) => ws.send(Message::Text(line.into())).await.is_ok(),
+                None => true,
+            },
             _ => true,
         };
         if !sent {

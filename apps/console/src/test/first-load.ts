@@ -1,0 +1,48 @@
+// The Platform API as first-load/ serves it to the built console, with something on every page it opens.
+import { signedIn, signedOut } from "./fixtures";
+import { fetchStub, on, page, resetNetwork } from "./network";
+import { agents } from "./fixtures/agents";
+import { instanceSettings, updates } from "./fixtures/instance-account";
+import { logRow, logsData } from "./fixtures/project-logs";
+import { apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
+import { methods } from "./fixtures/public";
+
+const unanswered = new Set<string>();
+
+/** The requests nothing here answered: their part of the page shows an error instead of its content. */
+export const missing = (): string[] => [...unanswered];
+
+export function serve(origin: string, signed: boolean): void {
+  // The network's handlers read the page's address, and here there is no page.
+  Object.assign(globalThis, { window: { location: { href: origin } } });
+  resetNetwork();
+  unanswered.clear();
+  on("GET", "auth/methods", methods());
+  if (!signed) return signedOut();
+  signedIn();
+  on("GET", "instance/settings", instanceSettings());
+  on("GET", "instance/settings/agents", { allowed: true, max: "configure" });
+  on("GET", "instance/orgs", page([]));
+  on("GET", "instance/updates", updates());
+  on("GET", "me/agents/catalogue", agents);
+  on("GET", "orgs/:org/audit-log", page([]));
+  on("GET", "orgs/:org/credentials", page([]));
+  on("GET", "orgs/:org/groups", page([]));
+  on("GET", "orgs/:org/invites", page([]));
+  on("GET", "orgs/:org/limits", page([]));
+  on("GET", "orgs/:org/mcp-servers", page([]));
+  on("GET", "orgs/:org/members", page([]));
+  on("GET", "orgs/:org/usage", { data: [usageRow()] });
+  on("GET", "orgs/:org/projects/:project/audit-log", page([]));
+  on("GET", "orgs/:org/projects/:project/usage", { data: [usageRow()] });
+  on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [] });
+  modelsApi();
+  projectData({ limits: [limit()], keys: [apiKey()], models: [catalogueModel()] });
+  logsData({ rows: [logRow()] });
+}
+
+export async function answer(url: string, method: string, body: string | null): Promise<{ status: number; headers: Record<string, string>; body: string }> {
+  const response = await fetchStub(url, { method, ...(body === null ? {} : { body }) });
+  if (response.status === 404) unanswered.add(`${method} ${new URL(url).pathname}`);
+  return { status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() };
+}

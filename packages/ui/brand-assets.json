@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "reviewed": "2026-12-10",
+  "reviewed": "2026-12-24",
   "about": "Every third-party mark, logo, icon and font Kaeso draws or ships, and the rights behind each: trade mark, copyright, contract and distribution, each judged on its own. BRAND_ASSETS.md explains the fields, the legal research and each decision; NOTICE.md gives the attributions. An asset ships only while its distribution status is included, and scripts/brand-assets.mjs fails the build when a held-back drawing appears in the source or a build.",
   "contact": "devin@logicplanes.com",
   "assets": [
@@ -4862,51 +4862,52 @@
       "owner": "Cartesia",
       "product": "Cartesia API",
       "rightsHolder": "Cartesia AI, Inc.",
-      "contexts": ["interface"],
-      "uses": [],
+      "contexts": ["interface", "documentation"],
+      "uses": [
+        {
+          "module": "provider",
+          "key": "cartesia",
+          "context": "interface",
+          "sha256": "a161335fecb0efe9d042ea8c43035f46e2ccbdc29f9e646a6cf238e85bb4a021"
+        }
+      ],
       "source": {
-        "description": "Archie, the symbol of Cartesia's logo, from the primary Archie SVG of [Cartesia's brand page](https://cartesia.ai/brand), its one path scaled from the 504px canvas to 22 units on the 24px grid and rounded to three decimals, in Cartesia's Verdant `#309D4B`, unchanged on light and dark, as the brand page asks not to recolour it.",
-        "retrieved": "2026-12-10",
-        "url": "https://www.cartesia.ai/brand"
+        "description": "Archie, the symbol of Cartesia's logo: the primary SVG of [Cartesia's brand page](https://www.cartesia.ai/brand), its path and colour (Verdant `#309D4B`) as published, the same on light and dark.",
+        "retrieved": "2026-12-24",
+        "url": "https://www.cartesia.ai/brand/primary-archie.svg",
+        "sha256": "f77b7416c76a7d8836a4860c748dbb16cee303b07c7e0b0ce22b4da8c4be189b"
       },
-      "modifications": ["scaled to the 24-unit grid"],
+      "modifications": ["set on a square canvas with a margin, so it has the weight of the others on a tile"],
       "trademark": {
         "status": "authorized-with-conditions",
-        "basis": "Cartesia's brand page, written for partners, press and developers, allows the Archie symbol in its approved forms and colours. Where a condition isn't met, the use rests on the statutory limitation: Functional identification of the owner's own service next to its name in Kaeso's interface: Art. 14(1)(c) and (2) EUTMR, § 23 Abs. 1 Nr. 3 and Abs. 2 MarkenG, UK Trade Marks Act 1994 s. 11(2)(c) and US nominative fair use, subject to honest practices (BRAND_ASSETS.md, Trade marks).",
+        "basis": "With Cartesia's written permission: small and beside the name, only to identify the owner's own service, in Kaeso and its published copies, until the owner withdraws it. Cartesia's brand page asks to use the symbol in approved configurations only: not altered, recoloured, outlined, turned or combined with other graphics.",
         "guidelines": "https://www.cartesia.ai/brand"
       },
       "copyright": {
         "status": "authorized-with-conditions",
         "originality": "stylized",
-        "basis": "Cartesia's brand page offers the primary Archie SVG to developers; Kaeso shows it in Verdant, unchanged on light and dark."
+        "basis": "Cartesia's own file, shown unchanged with its written permission, which covers Kaeso's published copies."
       },
       "contract": {
         "status": "permits",
-        "basis": "Cartesia's terms §4.2 bar using logos displayed through its services; its brand page, written for partners, press and developers, allows the Archie symbol in approved forms and colours. Kaeso shows it in Verdant, unchanged.",
+        "basis": "Cartesia's brand page, written for partners, press and developers, offers the symbol with rules Kaeso follows; its terms §4.2 bar only logos displayed through its services.",
         "terms": "https://cartesia.ai/terms"
       },
       "distribution": {
-        "status": "excluded",
-        "basis": "Held back while Kaeso clarifies the use of provider logos with each provider. The interface names the provider in words, beside the provider icon.",
-        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry; the bases above are Kaeso's and don't license anyone else's use. A fork that shows a mark elsewhere, or a self-hoster bound by the owner's terms, makes its own assessment.",
-        "geography": "worldwide; assessed under EU, German, UK and US law"
+        "status": "included",
+        "basis": "Ships with the owner's written permission.",
+        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry. The permission covers Kaeso and its published copies; it doesn't license anyone else's use. An app that shows the mark in another way asks the owner itself.",
+        "geography": "worldwide"
       },
       "permission": {
-        "state": "drafted",
-        "channel": "email"
+        "state": "granted",
+        "evidence": "private:cartesia-2026-12-11"
       },
       "fallback": "provider-icon",
-      "verified": "2026-12-10",
-      "nextReview": "2027-06-10",
+      "verified": "2026-12-24",
+      "nextReview": "2027-06-24",
       "maintainer": "Devin Oldenburg <devin@logicplanes.com>",
-      "questions": [],
-      "fingerprints": ["ff4dec67e77694e571dc9518e7e0c157c2b40679d7479821781f8c05040b0489"],
-      "restore": {
-        "commit": "1e42da0bd0949ff82deae435f6da32f7d01da3dc",
-        "file": "packages/ui/src/components/kaeso/provider-marks.ts",
-        "keys": ["cartesia"],
-        "colours": "packages/tokens/src/tokens.ts"
-      }
+      "questions": []
     },
     {
       "id": "cerebras-c",
@@ -5229,6 +5230,59 @@
       }
     },
     {
+      "id": "docker-symbol",
+      "kind": "provider-mark",
+      "owner": "Docker",
+      "product": "Docker Model Runner",
+      "rightsHolder": "Docker, Inc.",
+      "contexts": ["interface", "documentation"],
+      "uses": [
+        {
+          "module": "provider",
+          "key": "docker-model-runner",
+          "context": "interface",
+          "sha256": "8aba9be57b6fbf58c27d9efcf1e5a68b1aa790f1d463e47d4db02c25a9b0e98d"
+        }
+      ],
+      "source": {
+        "description": "The symbol of Docker's identity of 2026: `symbol-zero.svg` from the logo package of [Docker's brand guidelines](https://www.docker.com/company/newsroom/media-resources/), its path and canvas as published, in two of the approved colourways: Ether (`#101010`) on Zero (`#FFFDFA`) on light, Zero on Ether on dark. Docker Model Runner has no mark of its own. The hash is the SVG's.",
+        "retrieved": "2026-12-24",
+        "url": "https://www.docker.com/static/docker-logos-26.zip",
+        "sha256": "27a481931c14b5f2f8be9076e5528c5406b849c095e413218eea2b50c75b2db1"
+      },
+      "modifications": [],
+      "trademark": {
+        "status": "authorized-with-conditions",
+        "basis": "With Docker's written permission: small and beside the name, only to identify the owner's own service, in Kaeso and its published copies, until the owner withdraws it. Docker's guidelines ask for a symbol at least 24px tall, half its width clear on every side, in an approved colourway, never altered, outlined, turned or given an effect. Kaeso draws it only where a tile keeps all of that; every smaller tile shows the provider icon.",
+        "guidelines": "https://www.docker.com/company/newsroom/media-resources/"
+      },
+      "copyright": {
+        "status": "authorized-with-conditions",
+        "originality": "stylized",
+        "basis": "Docker's own file, shown unchanged with its written permission, which covers Kaeso's published copies."
+      },
+      "contract": {
+        "status": "permits",
+        "basis": "Docker's trademark guidelines, part of its Subscription Service Agreement, allow its logos from its own materials with authorisation, which is on record.",
+        "terms": "https://www.docker.com/legal/trademark-guidelines/"
+      },
+      "distribution": {
+        "status": "included",
+        "basis": "Ships with the owner's written permission.",
+        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry. The permission covers Kaeso and its published copies; it doesn't license anyone else's use. An app that shows the mark in another way asks the owner itself.",
+        "geography": "worldwide"
+      },
+      "permission": {
+        "state": "granted",
+        "evidence": "private:docker-2026-12-11"
+      },
+      "fallback": "provider-icon",
+      "verified": "2026-12-24",
+      "nextReview": "2027-06-24",
+      "maintainer": "Devin Oldenburg <devin@logicplanes.com>",
+      "questions": []
+    },
+    {
       "id": "docker-whale",
       "kind": "provider-mark",
       "owner": "Docker",
@@ -5254,31 +5308,24 @@
       },
       "contract": {
         "status": "restricts",
-        "basis": "Docker's Subscription Service Agreement incorporates its trademark guidelines, which allow logos only from Docker's own materials after authorisation; the maintainer uses Docker under that agreement. Docker has also rebranded: Kaeso's classic whale is no longer Docker's mark.",
+        "basis": "Docker's Subscription Service Agreement incorporates its trademark guidelines, which allow logos only from Docker's own current materials.",
         "terms": "https://www.docker.com/legal/docker-subscription-service-agreement/"
       },
       "distribution": {
         "status": "excluded",
-        "basis": "Held back: Docker rebranded, so the classic whale no longer identifies it, and Docker's guidelines, binding through its subscription agreement, allow logos only from its own materials after authorisation.",
+        "basis": "Held back for good: Docker replaced the classic whale with a new symbol, the asset `docker-symbol`, and it no longer identifies Docker.",
         "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry; the bases above are Kaeso's and don't license anyone else's use. A fork that shows a mark elsewhere, or a self-hoster bound by the owner's terms, makes its own assessment.",
         "geography": "worldwide; assessed under EU, German, UK and US law"
       },
       "permission": {
-        "state": "drafted",
-        "channel": "email"
+        "state": "not-requested"
       },
       "fallback": "provider-icon",
-      "verified": "2026-12-10",
-      "nextReview": "2027-06-10",
+      "verified": "2026-12-24",
+      "nextReview": "2027-06-24",
       "maintainer": "Devin Oldenburg <devin@logicplanes.com>",
       "questions": [],
-      "fingerprints": ["484488a1e384291d1bd1937b2aee4da83821d2fb283b2b51c737282d95a8ffbf"],
-      "restore": {
-        "commit": "cc078b869162e80868e8a0a7db73eee4686dfc84",
-        "file": "packages/ui/src/components/kaeso/provider-marks.ts",
-        "keys": ["docker-model-runner"],
-        "colours": "packages/tokens/src/tokens.ts"
-      }
+      "fingerprints": ["484488a1e384291d1bd1937b2aee4da83821d2fb283b2b51c737282d95a8ffbf"]
     },
     {
       "id": "elevenlabs-icon",
@@ -5761,48 +5808,50 @@
       "owner": "KoboldCpp",
       "product": "KoboldCpp",
       "rightsHolder": "LostRuins (Concedo)",
-      "contexts": ["interface"],
-      "uses": [],
+      "contexts": ["interface", "documentation"],
+      "uses": [
+        {
+          "module": "vendor",
+          "key": "koboldcpp",
+          "context": "interface",
+          "sha256": "5df0180bb5ee338089a5275d2533e067adfad7130796bfd116cf0bd6b91b7fa1"
+        }
+      ],
       "source": {
-        "description": "the head of Niko, the kobold in KoboldCpp's icon (`niko.ico` and `nikogreen.ico` in the [KoboldCpp repository](https://github.com/LostRuins/koboldcpp)), traced from the 256px raster to a vector silhouette with the eyes cut out, without the illustration's inner lines and colours so it stays legible at small sizes, scaled to the 24px grid, in the text colour: black on light and white on dark.",
-        "retrieved": "2026-12-10"
+        "description": "KoboldCpp's own icon, Niko the kobold: the 64px picture inside `niko.ico` of the [KoboldCpp repository](https://github.com/LostRuins/koboldcpp), byte for byte. The project publishes no vector file. The hash is the `.ico` file's.",
+        "retrieved": "2026-12-24",
+        "url": "https://github.com/LostRuins/koboldcpp/blob/concedo/niko.ico",
+        "sha256": "fd0c9b54b837296ff4bf25abe785a9df434db3675b4bbffe1f237ebd0e942969"
       },
       "modifications": [],
       "trademark": {
-        "status": "statutory-basis",
-        "basis": "Functional identification of the owner's own service next to its name in Kaeso's interface: Art. 14(1)(c) and (2) EUTMR, § 23 Abs. 1 Nr. 3 and Abs. 2 MarkenG, UK Trade Marks Act 1994 s. 11(2)(c) and US nominative fair use, subject to honest practices (BRAND_ASSETS.md, Trade marks)."
+        "status": "authorized-with-conditions",
+        "basis": "With KoboldCpp's written permission: small and beside the name, only to identify the owner's own service, in Kaeso and its published copies, until the owner withdraws it."
       },
       "copyright": {
-        "status": "pending-review",
+        "status": "authorized-with-conditions",
         "originality": "pictorial",
-        "basis": "Pictorial or elaborate artwork that is likely protected by copyright, without a licence or permission from its owner."
+        "basis": "KoboldCpp's own icon, shown unchanged with its owner's written permission, which covers Kaeso's published copies. The permission stands beside the AGPL-3.0 of the repository the file comes from, so the icon reaches Kaeso under the permission and not under that licence."
       },
       "contract": {
         "status": "not-applicable",
-        "basis": "KoboldCpp is an open-source project with no terms for Kaeso to accept; its icon is under AGPL-3.0."
+        "basis": "KoboldCpp is an open-source project with no terms for Kaeso to accept."
       },
       "distribution": {
-        "status": "excluded",
-        "basis": "Held back: the traced Niko icon comes from an AGPL-3.0 repository, a licence Kaeso's MIT package can't carry.",
-        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry; the bases above are Kaeso's and don't license anyone else's use. A fork that shows a mark elsewhere, or a self-hoster bound by the owner's terms, makes its own assessment.",
-        "geography": "worldwide; assessed under EU, German, UK and US law"
+        "status": "included",
+        "basis": "Ships with the owner's written permission.",
+        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry. The permission covers Kaeso and its published copies; it doesn't license anyone else's use. An app that shows the mark in another way asks the owner itself.",
+        "geography": "worldwide"
       },
       "permission": {
-        "state": "drafted",
-        "channel": "the owner's issue tracker"
+        "state": "granted",
+        "evidence": "private:koboldcpp-2026-12-11"
       },
       "fallback": "provider-icon",
-      "verified": "2026-12-10",
-      "nextReview": "2027-06-10",
+      "verified": "2026-12-24",
+      "nextReview": "2027-06-24",
       "maintainer": "Devin Oldenburg <devin@logicplanes.com>",
-      "questions": [],
-      "fingerprints": ["05644cb691d2791753a270ea42a0bc47b66308b475ccea6a39326d0ba3658f08"],
-      "restore": {
-        "commit": "cc078b869162e80868e8a0a7db73eee4686dfc84",
-        "file": "packages/ui/src/components/kaeso/provider-marks.ts",
-        "keys": ["koboldcpp"],
-        "colours": "packages/tokens/src/tokens.ts"
-      }
+      "questions": []
     },
     {
       "id": "llamacpp-llama",
@@ -6788,51 +6837,52 @@
       "owner": "SiliconFlow",
       "product": "SiliconFlow",
       "rightsHolder": "SILICONFLOW LABS PTE. LTD.",
-      "contexts": ["interface"],
-      "uses": [],
+      "contexts": ["interface", "documentation"],
+      "uses": [
+        {
+          "module": "provider",
+          "key": "siliconflow",
+          "context": "interface",
+          "sha256": "ad0003780d2b05d287dad4a854b7d4e4dd735b0bd9d3e0cc327f9cb357de3c48"
+        }
+      ],
       "source": {
-        "description": "the mark from the favicon of [SiliconFlow's documentation](https://docs.siliconflow.com), a PNG file, as [LobeHub Icons](https://github.com/lobehub/lobe-icons) 1.102.0 (MIT) draws it as SVG under the name of SiliconFlow's platform, `SiliconCloud`, scaled to the width of the 24px grid, in SiliconFlow's purple `#6E29F6` on light and in the lighter `#844BF7` from the palette of [siliconflow.com](https://www.siliconflow.com) on dark, to stand out from the tile.",
-        "retrieved": "2026-12-10",
-        "url": "https://www.siliconflow.cn/brand"
+        "description": "The symbol of SiliconFlow's logo: `siliconflow_logo_SVG/siliconflow_Single graphic LOGO.svg` from the logo package of [SiliconFlow's brand page](https://www.siliconflow.cn/brand), its path and purple (`#6E29F5`) as published; the package shows the same purple on dark. The hash is the SVG's.",
+        "retrieved": "2026-12-24",
+        "url": "https://static02.siliconflow.cn/www/cn/res/20260615/SiliconFlow_LOGO.zip",
+        "sha256": "05c50978b752802e478fec109a1ff911370124ec848efaa4a438073e3345cb1f"
       },
-      "modifications": ["purple lightened on dark"],
+      "modifications": ["the empty margin of the file's canvas is left out"],
       "trademark": {
-        "status": "statutory-basis",
-        "basis": "Functional identification of the owner's own service next to its name in Kaeso's interface: Art. 14(1)(c) and (2) EUTMR, § 23 Abs. 1 Nr. 3 and Abs. 2 MarkenG, UK Trade Marks Act 1994 s. 11(2)(c) and US nominative fair use, subject to honest practices (BRAND_ASSETS.md, Trade marks).",
+        "status": "authorized-with-conditions",
+        "basis": "With SiliconFlow's written permission: small and beside the name, only to identify the owner's own service, in Kaeso and its published copies, until the owner withdraws it.",
         "guidelines": "https://www.siliconflow.cn/brand"
       },
       "copyright": {
-        "status": "no-protection-assessed",
+        "status": "authorized-with-conditions",
         "originality": "simple",
-        "basis": "Letters, numerals or basic geometric shapes in a commonplace arrangement: assessed as below the originality threshold (§ 2 Abs. 2 UrhG; CJEU Infopaq and Cofemel; US Copyright Office Compendium §§ 906.1, 906.2, 914.1). Confidence: high."
+        "basis": "SiliconFlow's own file, shown unchanged with its written permission, which covers Kaeso's published copies."
       },
       "contract": {
-        "status": "no-restriction-found",
-        "basis": "SiliconFlow's terms §2.3: nothing grants a licence to use its trademarks without prior written permission — a non-grant, not a covenant.",
+        "status": "permits",
+        "basis": "SiliconFlow's terms §2.3 grant no licence to its trademarks without prior written permission, which is on record.",
         "terms": "https://docs.siliconflow.com/en/legals/terms-of-service"
       },
       "distribution": {
-        "status": "excluded",
-        "basis": "Held back while Kaeso clarifies the use of provider logos with each provider. The interface names the provider in words, beside the provider icon.",
-        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry; the bases above are Kaeso's and don't license anyone else's use. A fork that shows a mark elsewhere, or a self-hoster bound by the owner's terms, makes its own assessment.",
-        "geography": "worldwide; assessed under EU, German, UK and US law"
+        "status": "included",
+        "basis": "Ships with the owner's written permission.",
+        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry. The permission covers Kaeso and its published copies; it doesn't license anyone else's use. An app that shows the mark in another way asks the owner itself.",
+        "geography": "worldwide"
       },
       "permission": {
-        "state": "drafted",
-        "channel": "email"
+        "state": "granted",
+        "evidence": "private:siliconflow-2026-12-11"
       },
       "fallback": "provider-icon",
-      "verified": "2026-12-10",
-      "nextReview": "2027-06-10",
+      "verified": "2026-12-24",
+      "nextReview": "2027-06-24",
       "maintainer": "Devin Oldenburg <devin@logicplanes.com>",
-      "questions": [],
-      "fingerprints": ["24adf500d69b5bc9e75fb3587b01dbe0f248e5e19c28bce016675cd6507778ef"],
-      "restore": {
-        "commit": "1e42da0bd0949ff82deae435f6da32f7d01da3dc",
-        "file": "packages/ui/src/components/kaeso/provider-marks.ts",
-        "keys": ["siliconflow"],
-        "colours": "packages/tokens/src/tokens.ts"
-      }
+      "questions": []
     },
     {
       "id": "spacex-x",
@@ -6892,50 +6942,51 @@
       "owner": "Standard Compute",
       "product": "Standard Compute",
       "rightsHolder": "Standard Compute AS",
-      "contexts": ["interface"],
-      "uses": [],
+      "contexts": ["interface", "documentation"],
+      "uses": [
+        {
+          "module": "provider",
+          "key": "standardcompute",
+          "context": "interface",
+          "sha256": "5da3c35576177539bc9dcd5e7504c43d0a30810ed1a95844536901c77514e0f4"
+        }
+      ],
       "source": {
-        "description": "the gold bar of Standard Compute's logo, from the icon its site and documentation serve (`https://standardcompute.com/icon.svg`), scaled to 22 of the 24px grid's height in its own proportions. Its gold `#E2C07F` shows on dark; on light it is darkened to `#BE8C2B` to stand out from white. Standard Compute has no brand page.",
-        "retrieved": "2026-12-10"
+        "description": "The gold bar of Standard Compute's logo: the icon its site serves, its canvas and gold (`#E2C07F`) as published, the same on light and dark. Standard Compute has no brand page.",
+        "retrieved": "2026-12-24",
+        "url": "https://standardcompute.com/icon.svg",
+        "sha256": "b8ba9a992247f59bd2af8206354e76e8cebcb5a39a885150366f3cf1aeaad1c9"
       },
-      "modifications": [],
+      "modifications": ["the rectangle is written as a path"],
       "trademark": {
-        "status": "statutory-basis",
-        "basis": "Functional identification of the owner's own service next to its name in Kaeso's interface: Art. 14(1)(c) and (2) EUTMR, § 23 Abs. 1 Nr. 3 and Abs. 2 MarkenG, UK Trade Marks Act 1994 s. 11(2)(c) and US nominative fair use, subject to honest practices (BRAND_ASSETS.md, Trade marks)."
+        "status": "authorized-with-conditions",
+        "basis": "With Standard Compute's written permission: small and beside the name, only to identify the owner's own service, in Kaeso and its published copies, until the owner withdraws it."
       },
       "copyright": {
-        "status": "no-protection-assessed",
+        "status": "authorized-with-conditions",
         "originality": "simple",
-        "basis": "Letters, numerals or basic geometric shapes in a commonplace arrangement: assessed as below the originality threshold (§ 2 Abs. 2 UrhG; CJEU Infopaq and Cofemel; US Copyright Office Compendium §§ 906.1, 906.2, 914.1). Confidence: high."
+        "basis": "Standard Compute's own file, shown unchanged with its written permission, which covers Kaeso's published copies."
       },
       "contract": {
-        "status": "restricts",
-        "basis": "Standard Compute's terms §6: its name and logo 'may not be used without permission'; the maintainer accepted these terms to build and test Kaeso's integration (Kaeso's fixtures hold live recordings from this API).",
+        "status": "permits",
+        "basis": "Standard Compute's terms §6 allow its name and logo only with permission, which is on record.",
         "terms": "https://standardcompute.com/terms"
       },
       "distribution": {
-        "status": "excluded",
-        "basis": "Held back: Standard Compute's terms §6 say its logo may not be used without permission.",
-        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry; the bases above are Kaeso's and don't license anyone else's use. A fork that shows a mark elsewhere, or a self-hoster bound by the owner's terms, makes its own assessment.",
-        "geography": "worldwide; assessed under EU, German, UK and US law"
+        "status": "included",
+        "basis": "Ships with the owner's written permission.",
+        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry. The permission covers Kaeso and its published copies; it doesn't license anyone else's use. An app that shows the mark in another way asks the owner itself.",
+        "geography": "worldwide"
       },
       "permission": {
         "state": "granted",
-        "channel": "email",
         "evidence": "private:standardcompute-2026-12-10"
       },
       "fallback": "provider-icon",
-      "verified": "2026-12-10",
-      "nextReview": "2027-06-10",
+      "verified": "2026-12-24",
+      "nextReview": "2027-06-24",
       "maintainer": "Devin Oldenburg <devin@logicplanes.com>",
-      "questions": [],
-      "fingerprints": ["a04d359361b19ac5e3447088eb53e1977721391eedb230fe03f74d855dd62102"],
-      "restore": {
-        "commit": "cc078b869162e80868e8a0a7db73eee4686dfc84",
-        "file": "packages/ui/src/components/kaeso/provider-marks.ts",
-        "keys": ["standardcompute"],
-        "colours": "packages/tokens/src/tokens.ts"
-      }
+      "questions": []
     },
     {
       "id": "stepfun-disc",
@@ -7515,21 +7566,30 @@
       "owner": "Xinference",
       "product": "Xinference",
       "rightsHolder": "Xinference Holdings Pte. Ltd.",
-      "contexts": ["interface"],
-      "uses": [],
+      "contexts": ["interface", "documentation"],
+      "uses": [
+        {
+          "module": "provider",
+          "key": "xinference",
+          "context": "interface",
+          "sha256": "ac546c5a5b8728a436bdbee2ced894987b6cca6bd6c766be7180f7020500641b"
+        }
+      ],
       "source": {
-        "description": "the icon from `doc/source/_static/favicon.svg` in the [Xinference repository](https://github.com/xorbitsai/inference) (Apache-2.0), its three shapes scaled to the 24px grid, each with the icon's own gradient across that shape: orange `#E9A85E` to pink `#F52B76` on the two upper shapes, the orange darkened to `#D7801D` on light, and violet `#6A0CF5` to lilac `#AB66F3` on the ring, the violet lightened to `#7A25F6` on dark.",
-        "retrieved": "2026-12-10"
+        "description": "The icon from `doc/source/_static/favicon.svg` in the [Xinference repository](https://github.com/xorbitsai/inference) (Apache-2.0): its three shapes, canvas and gradients (`#E9A85E` to `#F52B76`, `#6A0CF5` to `#AB66F3`) as published, the same on light and dark.",
+        "retrieved": "2026-12-24",
+        "url": "https://github.com/xorbitsai/inference/blob/main/doc/source/_static/favicon.svg",
+        "sha256": "a150ef94f99cd18afe58aec1742a2ff1789e16fcda6309aa41ad6c32d1123b0f"
       },
-      "modifications": ["scaled to the 24-unit grid", "orange darkened on light and violet lightened on dark"],
+      "modifications": [],
       "trademark": {
-        "status": "statutory-basis",
-        "basis": "Functional identification of the owner's own service next to its name in Kaeso's interface: Art. 14(1)(c) and (2) EUTMR, § 23 Abs. 1 Nr. 3 and Abs. 2 MarkenG, UK Trade Marks Act 1994 s. 11(2)(c) and US nominative fair use, subject to honest practices (BRAND_ASSETS.md, Trade marks)."
+        "status": "authorized-with-conditions",
+        "basis": "With Xinference's written permission: small and beside the name, only to identify the owner's own service, in Kaeso and its published copies, until the owner withdraws it."
       },
       "copyright": {
         "status": "open-license",
         "originality": "stylized",
-        "basis": "doc/source/_static/favicon.svg from Xinference's Apache-2.0 repository xorbitsai/inference; Apache-2.0 §6 grants no trade mark rights.",
+        "basis": "doc/source/_static/favicon.svg from Xinference's Apache-2.0 repository xorbitsai/inference, unchanged; Apache-2.0 §6 grants no trade mark rights, which the owner's written permission covers.",
         "license": "Apache-2.0",
         "notice": "Copyright 2022-2026 Xinference Holdings Pte. Ltd."
       },
@@ -7539,31 +7599,20 @@
         "terms": "https://xinference.co/terms-of-service.html"
       },
       "distribution": {
-        "status": "excluded",
-        "basis": "Held back while Kaeso clarifies the use of provider logos with each provider. The interface names the provider in words, beside the provider icon.",
-        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry; the bases above are Kaeso's and don't license anyone else's use. A fork that shows a mark elsewhere, or a self-hoster bound by the owner's terms, makes its own assessment.",
-        "geography": "worldwide; assessed under EU, German, UK and US law"
+        "status": "included",
+        "basis": "Ships with the owner's written permission.",
+        "downstream": "Redistributors receive the artwork with Kaeso's NOTICE.md and this registry. The permission covers Kaeso and its published copies; it doesn't license anyone else's use. An app that shows the mark in another way asks the owner itself.",
+        "geography": "worldwide"
       },
       "permission": {
-        "state": "drafted",
-        "channel": "email"
+        "state": "granted",
+        "evidence": "private:xinference-2026-12-11"
       },
       "fallback": "provider-icon",
-      "verified": "2026-12-10",
-      "nextReview": "2027-06-10",
+      "verified": "2026-12-24",
+      "nextReview": "2027-06-24",
       "maintainer": "Devin Oldenburg <devin@logicplanes.com>",
-      "questions": [],
-      "fingerprints": [
-        "32ace6f55f085ac3eca13912aa133d303dd691032c3fabe8e7e25854c202e973",
-        "f924028d2b89018e0b14b75682c2156ff9cf35f7e677ae01325045cdf2633d7c",
-        "ce0a333be15649dc3fa8a7f464a73ac4fc90e704691c4948d804dcea87cdaeaf"
-      ],
-      "restore": {
-        "commit": "1e42da0bd0949ff82deae435f6da32f7d01da3dc",
-        "file": "packages/ui/src/components/kaeso/provider-marks.ts",
-        "keys": ["xinference"],
-        "colours": "packages/tokens/src/tokens.ts"
-      }
+      "questions": []
     },
     {
       "id": "zai-z",

@@ -135,7 +135,7 @@ function ProviderTiles({
                     )}
                   >
                     <span aria-hidden className="flex">
-                      <ProviderBadge provider={p.id} name={p.name} icon={p.icon} size="lg" />
+                      <ProviderBadge provider={p.id} name={p.name} icon={p.icon} size="xl" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="line-clamp-3 text-body font-medium text-pretty wrap-break-word text-fg">{nameOf(p)}</span>
