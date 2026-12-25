@@ -9,7 +9,6 @@ import { playgroundModelsQuery } from "~/api/queries/playground";
 import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import type { SearchPatch } from "~/search";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { onPress } from "~/shell/on-press";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
@@ -20,12 +19,12 @@ import { RunningStatus, RunningSummary } from "./running-cells";
 import { SessionStop } from "./session-stop";
 
 export const LogBody = onPress(
-  lazyModule(() => import("./log-body"), { base: () => import.meta.url }),
+  () => import("./log-body"),
   (m) => m.LogBody,
   () => <Skeleton announce shape="fields" lines={6} />,
 );
 const FromLogsDialog = onPress(
-  lazyModule(() => import("../datasets/from-logs-dialog"), { base: () => import.meta.url }),
+  () => import("../datasets/from-logs-dialog"),
   (m) => m.FromLogsDialog,
 );
 

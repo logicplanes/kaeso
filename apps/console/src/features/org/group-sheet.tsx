@@ -2,11 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Sheet, Skeleton } from "@logicplanes/kaeso-ui";
 import { groupQuery } from "~/api/queries/groups";
 import { t } from "~/i18n";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { onPress } from "~/shell/on-press";
 
 export const GroupBody = onPress(
-  lazyModule(() => import("./group-body"), { base: () => import.meta.url }),
+  () => import("./group-body"),
   (m) => m.GroupBody,
   () => <Skeleton announce shape="fields" />,
 );

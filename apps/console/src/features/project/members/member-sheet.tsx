@@ -3,11 +3,10 @@ import { Sheet, Skeleton } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { ProjectMemberView } from "~/api/generated/types";
 import { t } from "~/i18n";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { onPress } from "~/shell/on-press";
 
 export const MemberBody = onPress(
-  lazyModule(() => import("./member-body"), { base: () => import.meta.url }),
+  () => import("./member-body"),
   (m) => m.MemberBody,
   () => <Skeleton announce shape="fields" />,
 );

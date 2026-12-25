@@ -11,7 +11,6 @@ import { grantLabel } from "~/kaeso/grant";
 import { rolesOfScope, useRoles } from "~/kaeso/roles";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { Reach, onPress } from "~/shell/on-press";
 import { MemberBody, MemberSheet } from "./member-sheet";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -25,7 +24,7 @@ import { partyText } from "~/kaeso/party";
 import { patchSearch, type SearchPatch } from "~/search";
 
 const AddMemberDialog = onPress(
-  lazyModule(() => import("./add-member-dialog"), { base: () => import.meta.url }),
+  () => import("./add-member-dialog"),
   (m) => m.AddMemberDialog,
 );
 

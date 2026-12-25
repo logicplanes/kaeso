@@ -4,11 +4,10 @@ import type { RoleView } from "~/api/generated/types";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { useRoles } from "~/kaeso/roles";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { onPress } from "~/shell/on-press";
 
 export const RoleBody = onPress(
-  lazyModule(() => import("./role-body"), { base: () => import.meta.url }),
+  () => import("./role-body"),
   (m) => m.RoleBody,
   () => <Skeleton announce shape="fields" />,
 );

@@ -42,7 +42,6 @@ import { cacheLabel, outcomeLabel } from "./export";
 import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
 import { RunningAnnouncer } from "./running-cells";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { Reach, onPress, useReach } from "~/shell/on-press";
 import { LogBody, LogInspector } from "./log-inspector";
 import { LogVolume } from "./volume";
@@ -68,11 +67,11 @@ import { common } from "~/i18n/common";
 import { patchSearch, type SearchPatch } from "~/search";
 
 const ExportDialog = onPress(
-  lazyModule(() => import("./export-dialog"), { base: () => import.meta.url }),
+  () => import("./export-dialog"),
   (m) => m.ExportDialog,
 );
 const FromLogsDialog = onPress(
-  lazyModule(() => import("../datasets/from-logs-dialog"), { base: () => import.meta.url }),
+  () => import("../datasets/from-logs-dialog"),
   (m) => m.FromLogsDialog,
 );
 

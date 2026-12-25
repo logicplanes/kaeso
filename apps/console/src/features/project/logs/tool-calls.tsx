@@ -40,7 +40,6 @@ import { startedColumn, startedText } from "./columns";
 import { ReportedBy } from "../sources/reported-by";
 import { useSourceNames } from "../sources/names";
 import { PhoneActions } from "~/kaeso/phone-actions";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { onPress } from "~/shell/on-press";
 import { NotLogged } from "./not-logged";
 import { useLiveToolCalls } from "./live";
@@ -93,7 +92,7 @@ export function KindSwitch({ value, onChange }: { value: "models" | "tools"; onC
 }
 
 const ToolCallsExportDialog = onPress(
-  lazyModule(() => import("./export-dialog"), { base: () => import.meta.url }),
+  () => import("./export-dialog"),
   (m) => m.ToolCallsExportDialog,
 );
 

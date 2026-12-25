@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useReducer, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { List } from "@logicplanes/kaeso-ui";
-import type { LazyModule } from "@logicplanes/kaeso-ui/utils";
+import { lazyModule, type LazyModule } from "@logicplanes/kaeso-ui/utils";
 import { t } from "~/i18n";
 import { sayPartIsMissing } from "./late";
 import { MISSING_PART, MissingPart } from "./missing-part";
@@ -24,6 +24,9 @@ export type PressPart<P> = ((props: P) => ReactNode) &
     useWaiting: () => boolean;
   };
 
+/** Safari and Firefox don't say which file failed; its loader names it beside this one, as the build puts them all in one folder. */
+const late = <M,>(load: () => Promise<M>) => lazyModule(load, { base: () => import.meta.url });
+
 const quietly = <M,>(module: LazyModule<M>) =>
   module.load().then(
     () => undefined,
@@ -36,7 +39,8 @@ const quietly = <M,>(module: LazyModule<M>) =>
  * While it does, `waiting` stands in its place. When the code can't be fetched, as in a tab that was open during an update, the
  * part closes and the shell says what is missing (late.tsx); the next press tries again.
  */
-export function onPress<M, P extends Closable>(module: LazyModule<M>, part: (m: M) => ComponentType<P>, waiting?: () => ReactNode): PressPart<P> {
+export function onPress<M, P extends Closable>(load: () => Promise<M>, part: (m: M) => ComponentType<P>, waiting?: () => ReactNode): PressPart<P> {
+  const module = late(load);
   let presses = 0;
   let missed = false;
   const watchers = new Set<() => void>();
@@ -106,7 +110,8 @@ function LoadedPart<P extends object>({ part: Part, props }: { part: ComponentTy
  * A page's tab or other half that isn't shown at first, whose code comes when it is chosen. A list's bars stand there
  * meanwhile; when the code can't be fetched, its place says so and offers to reload.
  */
-export function onTab<M, P extends object>(module: LazyModule<M>, part: (m: M) => ComponentType<P>): ((props: P) => ReactNode) & Preloaded {
+export function onTab<M, P extends object>(load: () => Promise<M>, part: (m: M) => ComponentType<P>): ((props: P) => ReactNode) & Preloaded {
+  const module = late(load);
   function Tab(props: P) {
     const [failed, setFailed] = useState(false);
     const [, arrived] = useReducer((n: number) => n + 1, 0);

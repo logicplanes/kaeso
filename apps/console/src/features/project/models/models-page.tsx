@@ -40,7 +40,6 @@ import { monthLabel } from "~/format/period";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { capabilities, capabilityOptions, contextLabel, overriddenFields, priceLabel } from "./model-fields";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { Reach, onPress, onTab, useReach } from "~/shell/on-press";
 import { ModelBody, ModelSheet } from "./model-sheet";
 import { RetiringBanner, RetiringTab, shutdownLabel } from "./retiring";
@@ -53,15 +52,15 @@ import { common } from "~/i18n/common";
 import { patchSearch, type SearchPatch } from "~/search";
 
 const AddModelsDialog = onPress(
-  lazyModule(() => import("./add-models-dialog"), { base: () => import.meta.url }),
+  () => import("./add-models-dialog"),
   (m) => m.AddModelsDialog,
 );
 const AliasesTab = onTab(
-  lazyModule(() => import("./aliases-tab"), { base: () => import.meta.url }),
+  () => import("./aliases-tab"),
   (m) => m.AliasesTab,
 );
 const PricesTab = onTab(
-  lazyModule(() => import("./prices-tab"), { base: () => import.meta.url }),
+  () => import("./prices-tab"),
   (m) => m.PricesTab,
 );
 

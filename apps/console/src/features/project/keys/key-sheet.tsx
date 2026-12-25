@@ -3,11 +3,10 @@ import { Sheet, Skeleton } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { KeyView } from "~/api/generated/types";
 import { t } from "~/i18n";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { onPress } from "~/shell/on-press";
 
 export const KeyBody = onPress(
-  lazyModule(() => import("./key-body"), { base: () => import.meta.url }),
+  () => import("./key-body"),
   (m) => m.KeyBody,
   () => <Skeleton announce shape="fields" />,
 );

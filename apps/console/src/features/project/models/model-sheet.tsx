@@ -3,7 +3,6 @@ import { Sheet, Skeleton } from "@logicplanes/kaeso-ui";
 import { catalogueModelQuery } from "~/api/queries/models";
 import { modelName } from "~/format/models";
 import { common } from "~/i18n/common";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { onPress } from "~/shell/on-press";
 import { useRememberRecent } from "~/shell/recent";
 
@@ -11,7 +10,7 @@ import { useRememberRecent } from "~/shell/recent";
 export type OpenPrices = (key: string, change: boolean) => void;
 
 export const ModelBody = onPress(
-  lazyModule(() => import("./model-body"), { base: () => import.meta.url }),
+  () => import("./model-body"),
   (m) => m.ModelBody,
   () => <Skeleton announce shape="fields" />,
 );

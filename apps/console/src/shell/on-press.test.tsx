@@ -3,7 +3,6 @@ import { act, screen } from "@testing-library/react";
 import { useQuery } from "@tanstack/react-query";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { Button, Dialog } from "@logicplanes/kaeso-ui";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { renderUi } from "~/test/render";
 import { onPartMissing } from "./late";
 import { onPress, onTab, Reach, useReach } from "./on-press";
@@ -30,7 +29,7 @@ function late() {
 
 function page(load: () => Promise<typeof Details>) {
   const Part = onPress(
-    lazyModule(load),
+    load,
     (Loaded) => Loaded,
     () => <p>On its way</p>,
   );
@@ -160,7 +159,7 @@ describe("a part whose code comes with the first press", () => {
 });
 
 describe("a button that gets the props itself", () => {
-  const action = (load: () => Promise<typeof Details>) => onPress(lazyModule(load), (Loaded) => Loaded);
+  const action = (load: () => Promise<typeof Details>) => onPress(load, (Loaded) => Loaded);
 
   it("fetches once, whether it is drawn whole, as its icon or in the phone's bar", async () => {
     const { load } = late();
@@ -212,7 +211,7 @@ describe("a tab whose code comes when it is chosen", () => {
   it("shows a list's bars meanwhile", async () => {
     let arrive = () => {};
     const Tab = onTab(
-      lazyModule(() => new Promise<typeof Prices>((resolve) => (arrive = () => resolve(Prices)))),
+      () => new Promise<typeof Prices>((resolve) => (arrive = () => resolve(Prices))),
       (Loaded) => Loaded,
     );
     await renderUi(<Tab of="the project" />);
@@ -224,7 +223,7 @@ describe("a tab whose code comes when it is chosen", () => {
   it("offers to reload when it can't be fetched, and asks again when it is chosen again", async () => {
     const answers = [() => Promise.reject(new TypeError("Failed to fetch")), () => Promise.resolve(Prices)];
     const Tab = onTab(
-      lazyModule(() => answers.shift()?.() ?? Promise.reject(new Error("asked too often"))),
+      () => answers.shift()?.() ?? Promise.reject(new Error("asked too often")),
       (Loaded) => Loaded,
     );
     const { unmount } = await renderUi(<Tab of="the project" />);
@@ -237,7 +236,7 @@ describe("a tab whose code comes when it is chosen", () => {
 
   it("is there at once when its code came before", async () => {
     const Tab = onTab(
-      lazyModule(() => Promise.resolve(Prices)),
+      () => Promise.resolve(Prices),
       (Loaded) => Loaded,
     );
     await Tab.preload();

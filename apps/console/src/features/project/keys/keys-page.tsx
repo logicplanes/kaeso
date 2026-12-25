@@ -26,7 +26,6 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { ScopeTabs } from "~/kaeso/scope-tabs";
 import { LoadFailed } from "~/features/org/load-failed";
 import { ProjectHeader } from "~/shell/project-header";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { Reach, onPress } from "~/shell/on-press";
 import { KeyBody, KeySheet } from "./key-sheet";
 import { asKeyState, serviceAccountName, usePartyLabel } from "./party";
@@ -45,11 +44,11 @@ import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-l
 import { NameOnItsWay } from "~/kaeso/by-id";
 
 const CreateKeyDialog = onPress(
-  lazyModule(() => import("~/kaeso/create-key-flow"), { base: () => import.meta.url }),
+  () => import("~/kaeso/create-key-flow"),
   (m) => m.CreateKeyDialog,
 );
 const ConnectToolsDialog = onPress(
-  lazyModule(() => import("./connect-tools-dialog"), { base: () => import.meta.url }),
+  () => import("./connect-tools-dialog"),
   (m) => m.ConnectToolsDialog,
 );
 

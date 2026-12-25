@@ -10,11 +10,10 @@ import { useProjectRights } from "~/auth/rights";
 import { useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
 import { Reach, onPress } from "~/shell/on-press";
 
 const ClaimDialog = onPress(
-  lazyModule(() => import("./claim-dialog"), { base: () => import.meta.url }),
+  () => import("./claim-dialog"),
   (m) => m.ClaimDialog,
 );
 
