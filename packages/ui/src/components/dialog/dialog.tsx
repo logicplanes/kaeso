@@ -210,10 +210,7 @@ function DialogFrame({
           <div
             ref={ref}
             data-dialog-body=""
-            className={cn(
-              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-24 foot:px-16 pt-4 scrollbar-quiet",
-              footer || footerStart ? "pb-8" : "pb-24",
-            )}
+            className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-24 foot:px-16 pt-4 scrollbar-quiet", footer || footerStart ? "pb-8" : "pb-24")}
           >
             <GutterContent>
               <RaisedContent>{children}</RaisedContent>
