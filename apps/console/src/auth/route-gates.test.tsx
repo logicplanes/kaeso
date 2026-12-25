@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { ORG, PROJECT, membership, myMembership, signedIn, whoAmI } from "~/test/fixtures";
+import { ORG, PROJECT, membership, myMembership, project, signedIn, whoAmI } from "~/test/fixtures";
 import { memberUser } from "~/test/fixtures/public";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -112,6 +112,29 @@ describe("a project page that opens", () => {
     await renderApp(`${BASE}/limits`);
     expect(await screen.findByRole("heading", { name: "Limits", level: 1 })).toBeInTheDocument();
     expect(window.location.pathname).toBe(`${BASE}/limits`);
+  });
+
+  it("doesn't wait for the organization's whole project list", async () => {
+    signedIn();
+    let listed: (value: unknown) => void = () => undefined;
+    on("GET", "orgs/:org/projects", () => new Promise((resolve) => (listed = resolve)));
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    await renderApp(`${BASE}/limits`);
+    expect(await screen.findByRole("heading", { name: "Limits", level: 1 })).toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/projects")).toHaveLength(1);
+    listed(page([]));
+  });
+
+  it("waits for it in the project's settings, whose picture takes its colour among all projects", async () => {
+    signedIn();
+    let listed: (value: unknown) => void = () => undefined;
+    on("GET", "orgs/:org/projects", () => new Promise((resolve) => (listed = resolve)));
+    const shown = renderApp(`${BASE}/settings`);
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects")).toHaveLength(1));
+    expect(screen.queryByText("Picture")).not.toBeInTheDocument();
+    listed(page([project()]));
+    await shown;
+    expect(await screen.findByText("Picture")).toBeInTheDocument();
   });
 
   it("isn't remembered as the last place when it's only preloaded", async () => {

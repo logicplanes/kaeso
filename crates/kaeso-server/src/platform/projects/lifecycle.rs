@@ -22,13 +22,12 @@ use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
 use crate::platform::params::Path;
+use crate::services::catalogue::PROJECTS_AT_ONCE;
 use crate::services::lifecycle::{self as service, Affected, MovePlan};
 use crate::state::AppState;
 
 /// How far back the callers of a retiring model are counted.
 pub const CALLERS_DAYS: i64 = 30;
-/// How many projects' models the organization's summary reads at a time.
-const PROJECTS_AT_ONCE: usize = 100;
 /// The longest daily request chart, in days.
 pub const CHART_DAYS: i64 = 365;
 
@@ -423,7 +422,10 @@ async fn plan_of(state: &AppState, ctx: &Ctx, id: &str) -> ApiResult<MovePlan> {
         .parse()
         .map_err(|_| ApiError::not_found("catalogue model"))?;
     let project = ctx.project()?.project.id;
-    service::plan(service::find(state, project, id.uuid()).await?)
+    let plan = service::plan(service::find(state, project, id.uuid()).await?)?;
+    let aliases = kaeso_store::pg::catalogue::list_aliases(&state.pg, project).await?;
+    service::check_readable(&aliases, id.uuid())?;
+    Ok(plan)
 }
 
 #[utoipa::path(
@@ -632,7 +634,6 @@ pub async fn org_summary(
     .await?;
     let today = service::today(&state);
     let mut data = Vec::new();
-    // So many at a time that the models of a large organization aren't all held at once.
     for some in rows.chunks(PROJECTS_AT_ONCE) {
         let ids: Vec<uuid::Uuid> = some.iter().map(|p| p.id).collect();
         let affected = service::affected_by_project(&state, scope.org.id, &ids).await?;

@@ -557,7 +557,14 @@ pub async fn update(
             "`rules` is only for guardrails of kind `rules`.",
         ));
     }
-    let rules = req.rules.as_ref().map(checked_rules).transpose()?;
+    let rules = match (&req.rules, &before_row.rules) {
+        (Some(rules), Some(stored)) => {
+            checked_rules(rules)?;
+            Some(kaeso_core::stored::keeping(stored, rules).map_err(ApiError::internal)?)
+        }
+        (Some(rules), None) => Some(checked_rules(rules)?),
+        (None, _) => None,
+    };
     if rules_kind
         && req
             .phases
