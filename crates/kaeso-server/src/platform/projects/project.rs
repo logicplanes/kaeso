@@ -16,7 +16,7 @@ use crate::platform::grants::project_to_store;
 use crate::platform::json::Body;
 use crate::platform::networks;
 use crate::platform::orgs::security::validate_lifetime;
-use crate::platform::pagination::{List, PageParams};
+use crate::platform::pagination::{List, ShortRowsParams};
 use crate::platform::params::{Path, Query};
 use crate::platform::validate::validate_name;
 use crate::state::AppState;
@@ -87,14 +87,14 @@ pub struct ProjectFilter {
     role that sees every project, otherwise the projects the caller is a\n\
     member of.",
     tag = "projects",
-    params(("org" = OrgId, Path), PageParams, ProjectFilter),
+    params(("org" = OrgId, Path), ShortRowsParams, ProjectFilter),
     responses((status = 200, body = List<ProjectView>))
 )]
 pub async fn list(
     State(state): State<AppState>,
     ctx: Ctx,
     Path(_org): Path<String>,
-    Query(page): Query<PageParams>,
+    Query(page): Query<ShortRowsParams>,
     Query(filter): Query<ProjectFilter>,
 ) -> ApiResult<Json<List<ProjectView>>> {
     let scope = ctx.org()?;

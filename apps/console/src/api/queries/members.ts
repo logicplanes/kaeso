@@ -1,16 +1,16 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
 import type { ModelAccess, ProjectMemberView, ServiceAccountView } from "../generated/types";
-import { allPages, unarchived } from "../paging";
+import { unarchived, wholeList } from "../paging";
 
 export const projectMembersQuery = (org: string, project: string) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "members"],
     queryFn: (): Promise<ProjectMemberView[]> =>
-      allPages(async (after) =>
+      wholeList(async (page) =>
         data(
           await api.GET("/platform/v1/orgs/{org}/projects/{project}/members", {
-            params: { path: { org, project }, query: { limit: 100, ...(after ? { after } : {}) } },
+            params: { path: { org, project }, query: page },
           }),
         ),
       ),
@@ -20,10 +20,10 @@ export const serviceAccountsQuery = (org: string, project: string, includeArchiv
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "service-accounts", "list"],
     queryFn: (): Promise<ServiceAccountView[]> =>
-      allPages(async (after) =>
+      wholeList(async (page) =>
         data(
           await api.GET("/platform/v1/orgs/{org}/projects/{project}/service-accounts", {
-            params: { path: { org, project }, query: { limit: 100, include_archived: true, ...(after ? { after } : {}) } },
+            params: { path: { org, project }, query: { include_archived: true, ...page } },
           }),
         ),
       ),

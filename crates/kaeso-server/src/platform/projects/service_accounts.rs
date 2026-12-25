@@ -19,7 +19,7 @@ use crate::platform::grants::{
     lock_roles, project_from_store, project_to_store, project_view, requested_role,
 };
 use crate::platform::json::Body;
-use crate::platform::pagination::{List, PageParams};
+use crate::platform::pagination::{List, PageParams, ShortRowsParams};
 use crate::platform::params::{Path, Query, id_param};
 use crate::platform::validate::validate_name;
 use crate::state::AppState;
@@ -141,14 +141,14 @@ pub async fn list_in_org(
     path = "/orgs/{org}/projects/{project}/service-accounts",
     summary = "The project's service accounts.",
     tag = "projects",
-    params(("org" = OrgId, Path), ("project" = ProjectId, Path), PageParams, AccountFilter),
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), ShortRowsParams, AccountFilter),
     responses((status = 200, body = List<ServiceAccountView>))
 )]
 pub async fn list(
     State(state): State<AppState>,
     ctx: Ctx,
     Path(_p): Path<(String, String)>,
-    Query(page): Query<PageParams>,
+    Query(page): Query<ShortRowsParams>,
     Query(f): Query<AccountFilter>,
 ) -> ApiResult<Json<List<ServiceAccountView>>> {
     let page = page.page_of(f.ids.as_deref())?;
