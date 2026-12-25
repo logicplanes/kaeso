@@ -239,7 +239,12 @@ describe("AppSidebar's rail and panel", () => {
         wait(400);
         fireEvent.keyDown(document.body, { key: "Escape" });
         expect(over()).toBe(true);
+        // Closed, it was the only layer that key or press was for; the panel goes once the pointer has been back and left.
         opener.remove();
+        wait(400);
+        expect(over()).toBe(true);
+        fireEvent(nav(), pointer("pointerenter", 0, 0));
+        leave();
         wait(200);
         expect(over()).toBe(false);
       } finally {

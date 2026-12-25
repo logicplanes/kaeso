@@ -1416,6 +1416,7 @@
   "Names the navigation for screen readers, as the menu's own.": "为屏幕阅读器命名该导航，与菜单本身一致。",
   "Why there is no menu, once it couldn't be loaded. Rows that load stand there until then.": "菜单无法加载时说明原因。在此之前显示加载中的行。",
   "Names what the list shows, such as the area: another one arrives instead of changing in place, at its own top.": "标明列表显示的内容，例如区域：切换时新内容会移入，而不是原地变化，并从顶部开始。",
+  "The address of the page on screen. When it changes, a panel that lies over the page goes, whatever led there.": "屏幕上页面的地址。地址变化时，覆盖在页面上方的面板会收起，无论是通过什么方式前往的。",
   "The area the page is in, by the `area` of its item in the rail: marked there, and pressing it hides or shows the panel.": "页面所在的区域，对应窄栏中条目的 `area`：该条目会被标记，点按它可隐藏或显示面板。",
   "Names the navigation for screen readers.": "为屏幕阅读器命名该导航。",
   "The panel of an area: its `AppSidebar.Title`, then `AppSidebar.Content`. It is asked for the area the pointer rests on, too.": "某个区域的面板：先是 `AppSidebar.Title`，然后是 `AppSidebar.Content`。指针所停区域的内容也会被请求。",

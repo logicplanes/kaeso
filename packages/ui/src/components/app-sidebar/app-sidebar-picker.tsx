@@ -2,6 +2,8 @@ import { forwardRef, type RefObject } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
 import { icons } from "../../icons/vocabulary.js";
+import { moveFocus } from "../../utils/move-focus.js";
+import { useSidebar } from "../sidebar/sidebar-state.js";
 import { CommandList } from "../command-list/command-list.js";
 import { Highlight } from "../combobox/combobox.js";
 import { Icon } from "../icon/icon.js";
@@ -10,6 +12,8 @@ import type { AppSidebarOption, AppSidebarPicker } from "./app-sidebar.js";
 
 export interface AppSidebarPickerPopupProps extends AppSidebarPicker {
   anchor: RefObject<HTMLButtonElement | null>;
+  /** The page on screen is in the area whose name this is. */
+  here: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPicked: () => void;
@@ -40,10 +44,19 @@ const asLink = (LinkComp: ReturnType<typeof useLinkComponent>, { label, href }: 
       };
 
 export const AppSidebarPickerPopup = forwardRef<HTMLDivElement, AppSidebarPickerPopupProps>(function AppSidebarPickerPopup(
-  { label, placeholder, options, value, onValueChange, all, anchor, open, onOpenChange, onPicked },
+  { label, placeholder, options, value, onValueChange, all, anchor, here, open, onOpenChange, onPicked },
   ref,
 ) {
   const container = usePortalContainer();
+  const { setPeeking } = useSidebar();
+  // Where the panel is gone by then, its name can't be reached any more: the focus goes to the area it belongs to.
+  const back = () => {
+    const name = anchor.current;
+    if (name?.isConnected && !name.closest("[inert]")) return name;
+    // Once the list is gone from the page, as the name would get it.
+    queueMicrotask(() => moveFocus(document.querySelector<HTMLElement>("[data-sidebar-rail] [data-area][aria-current]")));
+    return false;
+  };
   const LinkComp = useLinkComponent();
   return (
     <Popover.Root
@@ -68,7 +81,7 @@ export const AppSidebarPickerPopup = forwardRef<HTMLDivElement, AppSidebarPicker
           <Popover.Popup
             ref={ref}
             aria-label={label}
-            finalFocus={anchor}
+            finalFocus={back}
             className="flex w-320 max-w-(--available-width) flex-col overflow-hidden rounded-popover bg-raised text-fg shadow-raised outline-none popup-motion"
           >
             <CommandList
@@ -87,7 +100,10 @@ export const AppSidebarPickerPopup = forwardRef<HTMLDivElement, AppSidebarPicker
               onSelect={(next) => {
                 onPicked();
                 if (next === ALL) all?.onSelect();
-                else if (next !== value) onValueChange(next);
+                // From another area's page even the place that is named leads there.
+                else if (next !== value || !here) onValueChange(next);
+                // People are there already: a panel over the page has nothing to wait for.
+                else setPeeking(false);
               }}
             />
           </Popover.Popup>
