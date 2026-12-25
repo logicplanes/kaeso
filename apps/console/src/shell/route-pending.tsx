@@ -1,9 +1,7 @@
 import { useMatch } from "@tanstack/react-router";
 import { t } from "~/i18n";
-import { lazyPending } from "./lazy-pending";
 import { SessionPending } from "./pending";
-
-export const PagePending = lazyPending(() => import("./page-pending").then((m) => m.PagePending));
+import { PagePending } from "./route-pending-load";
 
 /** What stands in for a slow route: inside the console its page's frame, and before the console, as on a public page, a card. */
 export function RoutePending() {

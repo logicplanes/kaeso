@@ -14,6 +14,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { moveFocus } from "../../utils/move-focus.js";
 import { observeResize } from "../../utils/observe-resize.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import { useStoredState } from "../../hooks/use-stored-state.js";
@@ -141,11 +142,11 @@ export function SidebarState({
       slide.current = options?.animate ?? true;
       setCollapsedState(v);
       setPeeking(false);
-      if (leaving) requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-sidebar-expand]")?.focus());
+      if (leaving) requestAnimationFrame(() => moveFocus(document.querySelector<HTMLElement>("[data-sidebar-expand]")));
       if (returning)
         requestAnimationFrame(() => {
           const back = lastFocus.current?.isConnected ? lastFocus.current : null;
-          (back ?? document.querySelector<HTMLElement>("[data-sidebar-root] [data-sidebar-collapse]"))?.focus();
+          moveFocus(back ?? document.querySelector<HTMLElement>("[data-sidebar-root] [data-sidebar-collapse]"));
         });
     },
     [setCollapsedState, setPeeking],

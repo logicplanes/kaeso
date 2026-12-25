@@ -17,10 +17,11 @@ import { ORG_AREA_PAGES, ORG_SETTINGS_RIGHTS, PROJECT_GROUPS, orgPath, projectPa
 import { usePinnedProjects } from "./pins";
 import { PROJECTS_AT_MOST, lastProjectRows, shownProjects, useKeptProjectRows, useRecentProjects } from "./project-list";
 import { useProjectPages } from "./project-pages";
+import { useShown } from "./shown-place";
 import { useSidebarMenus, useSidebarMenusAgain } from "./sidebar-menus-load";
 
 function useShellOrg(): string | undefined {
-  const org = useLocation({ select: (l) => placeOf(l.pathname).org });
+  const { org } = placeOf(useShown().pathname);
   const memberships = useMemberships();
   return org ?? readLast()?.org ?? memberships[0]?.org_id;
 }
@@ -37,7 +38,7 @@ export interface LeftPages {
 
 /** The console's navigation: the rail of its areas and the panel of the one the page is in. */
 export function ConsoleSidebar({ settings }: { settings: (area: Area) => ReactNode }) {
-  const pathname = useLocation({ select: (l) => l.pathname });
+  const { pathname } = useShown();
   const org = useShellOrg();
   const inSheet = useInNavigationSheet();
   // Couldn't they be loaded, a phone's menu tries again each time it is opened.
