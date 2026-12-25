@@ -1294,5 +1294,7 @@
   "errors.sessions.notHeld": "此会话未被停止或减速。",
   "errors.groupFilter": "`group` 必须是组 ID。",
   "errors.searchCapArchived": "该项目已归档，其搜索上限无法更改。",
-  "errors.searchCapRange": "`searches` 为 0 到 50。"
+  "errors.searchCapRange": "`searches` 为 0 到 50。",
+  "errors.databaseDiskFull": "Kaeso 数据库的磁盘已满；请联系管理员腾出空间。",
+  "errors.codeServerClock": "验证码无效；此服务器的时钟不准确，请联系管理员校准。"
 }

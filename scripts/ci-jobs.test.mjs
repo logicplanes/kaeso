@@ -83,7 +83,7 @@ test("a file that another part's tests read runs them", () => {
     }
 });
 
-test("every crate runs the Rust checks, and all but the command's own the gateway's jobs; the MCP view the UI library writes runs neither", () => {
+test("every crate runs the Rust checks, and all but the command's own the gateway's jobs", () => {
   // GitHub's filter matches with picomatch, these tests with minimatch: both have to read the patterns alike.
   const pnpm = new URL("../node_modules/.pnpm/", import.meta.url);
   const picomatch = createRequire(import.meta.url)(
@@ -103,12 +103,11 @@ test("every crate runs the Rust checks, and all but the command's own the gatewa
     .stdout.trim()
     .split("\n");
   assert.ok(tracked.length > 1000);
-  const view = "crates/kaeso-server/assets/mcp-stats.html";
   assert.deepEqual(
     tracked.filter((file) => !both("rust", file)),
-    [view],
+    [],
   );
-  const others = new Set(tracked.filter((file) => file !== view && !both("gateway", file)).map((file) => file.split("/").slice(0, 2).join("/")));
+  const others = new Set(tracked.filter((file) => !both("gateway", file)).map((file) => file.split("/").slice(0, 2).join("/")));
   const commandOnly = ["kaeso-cli", "kaeso-instances", "kaeso-setup"];
   assert.deepEqual([...others].sort(), ["crates/AGENTS.md", "crates/CLAUDE.md", ...commandOnly.map((crate) => `crates/${crate}`)]);
   for (const binary of ["kaeso-instance", "kaeso-updater", "kaeso-testkit", "kaeso-bench"])
@@ -182,18 +181,35 @@ test("a workflow that CI is made of runs CI's jobs", () => {
 test("this file, and the others that read crates and workflows, run for every change to them", () => {
   const { steps } = jobs["repository-tooling"];
   const tests = steps.find((step) => step.run?.startsWith("node --test")).run;
-  for (const name of ["ci-jobs", "settings-reference", "wordmark"]) assert.ok(tests.includes(`scripts/${name}.test.mjs`), name);
+  for (const name of ["ci-jobs", "settings-reference", "stack-ports", "wordmark"]) assert.ok(tests.includes(`scripts/${name}.test.mjs`), name);
   const release = steps
     .find((step) => step.run?.startsWith("pytest"))
     .run.split(" ")
     .filter((word) => word.endsWith(".py"));
   assert.deepEqual(release, ["e2e/install/test_release_images.py", "e2e/install/test_stable_names.py"]);
   for (const file of release) assert.match(read(file), /workflows.*release\.yml/);
-  for (const file of ["crates/kaeso-cli/src/main.rs", ".github/workflows/release.yml"])
+  for (const file of ["crates/kaeso-cli/src/main.rs", ".github/workflows/release.yml", "deploy/compose.dev.yaml", "apps/console/scripts/stack.mjs"])
     assert.ok(
       areasOf("repository-tooling").some((area) => covers(area, file)),
       file,
     );
+});
+
+test("a pull request that changes a file only a release writes is refused, and every such file is one", () => {
+  // Without a filter, as on dev and in a release, the output is false: there the release's own commit changes them.
+  assert.equal(
+    jobs.changes.outputs["written-by-a-release"],
+    "${{ steps.filter.outputs.written-by-a-release == 'true' && steps.filter.outputs.release-workflow != 'true' }}",
+  );
+  assert.deepEqual(filters["release-workflow"], [".github/workflows/release.yml"]);
+  const step = jobs.repository.steps.find((each) => each.if === "needs.changes.outputs.written-by-a-release == 'true'");
+  assert.match(step.run, /exit 1/);
+  const tag = parse(read(".github/workflows/release.yml")).jobs.tag.steps.find((each) => each.run?.includes("git tag --annotate")).run;
+  for (const file of filters["written-by-a-release"]) {
+    assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), file);
+    assert.ok(step.run.includes(file), file);
+    assert.ok(tag.includes(file), `${file} isn't one Tag takes`);
+  }
 });
 
 test("a run on dev goes to its end, and a push to a pull request replaces the run before it", () => {
@@ -343,6 +359,7 @@ test("pull requests and merge groups run the jobs of what they change; every oth
   assert.equal(filter.with.base, "${{ github.event.merge_group.base_ref }}");
   const onlyItsOwnWorkflow = ["cli", "cli-targets", "desktop"];
   for (const [area, output] of Object.entries(jobs.changes.outputs)) {
+    if (area === "written-by-a-release") continue;
     const paths = [area, ...(onlyItsOwnWorkflow.includes(area) ? [] : ["pipeline"])];
     assert.equal(output, `\${{ steps.filter.outcome != 'success' || ${paths.map((path) => `steps.filter.outputs.${path} == 'true'`).join(" || ")} }}`);
     assert.ok(filters[area], area);

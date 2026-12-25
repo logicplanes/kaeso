@@ -37,8 +37,8 @@
       "project": ["src/**/*.{ts,tsx,astro,mdx,css}", "scripts/**/*.mjs", "e2e/**/*.ts"]
     },
     "apps/console": {
-      "entry": ["src/routes/**/*.tsx", "stack/*.mjs"],
-      "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.mjs", "stack/**/*.mjs", "e2e/**/*.ts", "eslint/**/*.js"]
+      "entry": ["src/routes/**/*.tsx", "stack/*.mjs", "first-load/*.spec.ts"],
+      "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.mjs", "stack/**/*.mjs", "e2e/**/*.ts", "first-load/**/*.{ts,js}", "eslint/**/*.js"]
     },
     "apps/mcp-views": {
       "entry": ["scripts/*.mjs"],
