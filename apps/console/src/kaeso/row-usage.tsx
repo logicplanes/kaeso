@@ -70,7 +70,13 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
       );
     }
     if (phone) {
-      if (usage.isPending) return <Skeleton shape="word" className="w-48" />;
+      // As tall as the figure's line, so no row grows when it arrives.
+      if (usage.isPending)
+        return (
+          <span className="flex h-20 items-center">
+            <Skeleton shape="word" className="w-48" />
+          </span>
+        );
       return costs ? cost : <Text tabular>{formatNumber(row?.requests ?? 0)}</Text>;
     }
     const days = trends[drawn.indexOf(id)]?.data;

@@ -1,8 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { NOW, ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
-import { apiKey, listed, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
-import { on, requests } from "~/test/network";
+import { apiKey, listed, usageRow, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
+import { apiError, on, requests } from "~/test/network";
 import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
@@ -98,12 +98,26 @@ describe("KeysPage", () => {
     expect(within(row).queryByText("G")).toBeNull();
   });
 
+  it("on a phone, leaves the figures out when they can't load", async () => {
+    asPhone();
+    signedIn();
+    projectData({ keys: [apiKey()], members: [projectMember()] });
+    on("GET", "orgs/:org/projects/:project/usage", apiError(400, "invalid_request", "No figures."));
+    await renderApp(projectPath("keys"));
+    const row = await screen.findByRole("row", { name: /checkout-web/ });
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/usage")).not.toHaveLength(0));
+    await waitFor(() => expect(row.querySelector(".animate-skeleton")).toBeNull());
+    expect(row).not.toHaveTextContent("$");
+  });
+
   it("on a phone, counts a key's requests for someone who may not see costs", async () => {
     asPhone();
     signedIn({ projectRights: without("costs.view") });
-    projectData({ keys: [apiKey()], members: [projectMember()] });
+    projectData({ keys: [apiKey(), apiKey({ id: "key_idle", name: "idle" })], members: [projectMember()] });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [usageRow({ key: "key_web", requests: 4321 })] });
     await renderApp(projectPath("keys"));
-    await screen.findByRole("gridcell", { name: /checkout-web/ });
+    expect(await within(await screen.findByRole("row", { name: /checkout-web/ })).findByText("4,321")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /idle/ })).getByText("0")).toBeInTheDocument();
     expect(await screen.findByText("Requests, 30 days")).toBeInTheDocument();
     expect(screen.queryByText("Cost, 30 days")).not.toBeInTheDocument();
   });
