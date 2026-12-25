@@ -101,7 +101,7 @@ describe("a refusal with a budget or a rate", () => {
   it("translates every message about limits of each session", async () => {
     await speak("de");
     const said = async (m: string) => (await errorFromResponse(refusal(m))).message;
-    expect(await said("Session limit reached: the member's token budget of 1,000 tokens per session; start a new session.")).toBe(
+    expect(await said("Session limit reached: the member's token budget of 1000 tokens per session; start a new session.")).toBe(
       "Sitzungslimit des Mitglieds erreicht (Token-Budget von 1.000 Token pro Sitzung); eine neue Sitzung starten.",
     );
     expect(await said("Session limit reached: the project's request budget of 30 requests per session; start a new session.")).toBe(
@@ -248,7 +248,7 @@ describe("a refusal in English", () => {
   it("keeps the gateway's own numbers, dates and lists exactly as written", async () => {
     const limits = "First lower the limits that allow more than this one: member usr_01 (1200), key key_1 (5), the project (8).";
     expect((await errorFromResponse(refusal(limits))).message).toBe(limits);
-    const budget = "Budget used up: the project's monthly spend budget of 5,000 USD; it resets at 2026-11-01T00:00:00Z.";
+    const budget = "Budget used up: the project's monthly spend budget of 5000 USD; it resets at 2026-11-01T00:00:00Z.";
     expect((await errorFromResponse(refusal(budget))).message).toBe(budget);
   });
 });

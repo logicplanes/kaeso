@@ -135,8 +135,8 @@ describe("target names in snapshots", () => {
     expect(snapshotName({ target_kind: "key", after: { name: "checkout-web" } })).toBe("checkout-web");
     expect(snapshotName({ target_kind: "catalogue_model", after: { provider: "deepseek", model_id: "deepseek-flash" } })).toBe("deepseek/deepseek-flash");
     expect(snapshotName({ target_kind: "invite", after: { email: "sam@example.com" } })).toBe("sam@example.com");
-    expect(snapshotName({ target_kind: "limit", after: { description: "daily token budget of 20,000,000 tokens" } })).toBe(
-      "daily token budget of 20,000,000 tokens",
+    expect(snapshotName({ target_kind: "limit", after: { description: "daily token budget of 20000000 tokens" } })).toBe(
+      "daily token budget of 20000000 tokens",
     );
     expect(snapshotName({ target_kind: "org", after: { org: { id: "org_1", name: "Northwind Labs" } } })).toBe("Northwind Labs");
     expect(snapshotName({ target_kind: "org", before: { name: "Northwind" } })).toBe("Northwind");

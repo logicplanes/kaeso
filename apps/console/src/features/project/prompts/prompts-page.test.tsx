@@ -381,7 +381,7 @@ describe("PromptsPage", () => {
     expect(within(sheet).getByText("staging · v1")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "New version" }));
     dialog = await screen.findByRole("dialog", { name: "Add version" });
-    expect(dialog).toHaveTextContent("Versions never change, so a change is the next version.");
+    expect(dialog).toHaveTextContent("A change to empty is its next version; versions never change.");
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 1" }), "Be brief.");
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 2" }), "Hi");
     await user.type(within(dialog).getByRole("textbox", { name: /^What changed/ }), "{Enter}");

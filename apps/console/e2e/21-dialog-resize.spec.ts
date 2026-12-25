@@ -224,6 +224,27 @@ for (const viewport of [
       // A phone is a finger, too: a window this narrow with a mouse has its dialogs where every window has them.
       test.use({ colorScheme, hasTouch: viewport.name === "phone" });
 
+      test("inviting: each step at its own height, there and back, with the dialog's top edge (on a phone its foot) held throughout", async ({ page }) => {
+        await signInAsOwner(page);
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        const org = /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
+        await page.goto(`/settings/orgs/${org}/members?invite=true`);
+        const dialog = page.getByRole("dialog", { name: "Invite members" });
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole("textbox", { name: "Email addresses" }).fill(`resize-${viewport.name}-${colorScheme}@example.com`);
+        const heights = [(await anchoredAtNaturalSize(page, dialog)).height];
+        for (const heading of ["What can they do in the organization?", "Which projects?"]) {
+          const motion = await record(page, () => footerButton(dialog, "Continue").click());
+          await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
+          if (moved(motion)) expectAnchoredAndSmooth(motion, await heldTop(page));
+          heights.push((await anchoredAtNaturalSize(page, dialog)).height);
+        }
+        const back = await record(page, () => footerButton(dialog, "Back").click());
+        const top = await heldTop(page);
+        expect(top === null ? footHeld(back) : back.samples.every((s) => Math.abs(s.top - top) <= 1)).toBe(true);
+        expect(Math.abs((await anchoredAtNaturalSize(page, dialog)).height - (heights[1] ?? 0))).toBeLessThanOrEqual(1);
+      });
+
       test("creating a key: its closed part opens smoothly, the key is shown once in the same dialog, with its top edge (on a phone its foot) held throughout", async ({
         page,
       }) => {
@@ -296,39 +317,39 @@ for (const [viewport, colorScheme] of [
 ] as const) {
   test.describe(() => {
     test.use({ hasTouch: viewport.width < 640 });
-  test(`two-factor setup turns into the recovery codes in the same dialog, centered or on a phone at the foot (${viewport.width}px, ${colorScheme})`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    await signInWithPassword(page, OWNER.email, NEW_PASSWORD);
-    await expectSignedIn(page);
-    await page.setViewportSize(viewport);
-    await page.goto("/settings/account/security");
-    await page.getByRole("button", { name: "Set up" }).click();
-    const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
-    await expect(dialog.getByRole("img", { name: "QR code to add Kaeso to an authenticator app" })).toBeVisible();
-    await centredAtNaturalSize(dialog);
-    const secret = ((await dialog.locator("code").first().textContent()) ?? "").replace(/ /g, "");
-    const motion = await record(page, async () => {
-      await dialog.getByRole("textbox", { name: "Code from the app" }).fill(totp(secret));
-      await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();
+    test(`two-factor setup turns into the recovery codes in the same dialog, centered or on a phone at the foot (${viewport.width}px, ${colorScheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await signInWithPassword(page, OWNER.email, NEW_PASSWORD);
+      await expectSignedIn(page);
+      await page.setViewportSize(viewport);
+      await page.goto("/settings/account/security");
+      await page.getByRole("button", { name: "Set up" }).click();
+      const dialog = page.getByRole("dialog", { name: "Set up two-factor authentication" });
+      await expect(dialog.getByRole("img", { name: "QR code to add Kaeso to an authenticator app" })).toBeVisible();
+      await centredAtNaturalSize(dialog);
+      const secret = ((await dialog.locator("code").first().textContent()) ?? "").replace(/ /g, "");
+      const motion = await record(page, async () => {
+        await dialog.getByRole("textbox", { name: "Code from the app" }).fill(totp(secret));
+        await expect(page.getByRole("dialog", { name: "Store your recovery codes" })).toBeVisible();
+      });
+      const codes = page.getByRole("dialog", { name: "Store your recovery codes" });
+      if (viewport.width < 640) expect(footHeld(motion)).toBe(true);
+      else for (const s of motion.samples) expect(Math.abs(s.cy)).toBeLessThanOrEqual(1);
+      if (moved(motion)) expectCentredAndSmooth(motion, viewport.width < 640);
+      await centredAtNaturalSize(codes);
+      await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();
+      const recovery = (await codes.locator("pre").first().innerText()).trim().split(/\s+/)[0] ?? "";
+      await codes.getByRole("checkbox", { name: "I stored these codes" }).click();
+      await codes.getByRole("button", { name: "Done" }).click();
+      await expect(codes).toBeHidden();
+      await page.getByRole("button", { name: "Turn off" }).click();
+      const off = page.getByRole("dialog", { name: "Turn off two-factor authentication?" });
+      await off.getByRole("link", { name: "Use a recovery code" }).click();
+      await off.getByLabel("Recovery code").fill(recovery);
+      await off.getByRole("button", { name: "Turn off" }).click();
+      await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();
     });
-    const codes = page.getByRole("dialog", { name: "Store your recovery codes" });
-    if (viewport.width < 640) expect(footHeld(motion)).toBe(true);
-    else for (const s of motion.samples) expect(Math.abs(s.cy)).toBeLessThanOrEqual(1);
-    if (moved(motion)) expectCentredAndSmooth(motion, viewport.width < 640);
-    await centredAtNaturalSize(codes);
-    await expect(codes.getByRole("checkbox", { name: "I stored these codes" })).toBeFocused();
-    const recovery = (await codes.locator("pre").first().innerText()).trim().split(/\s+/)[0] ?? "";
-    await codes.getByRole("checkbox", { name: "I stored these codes" }).click();
-    await codes.getByRole("button", { name: "Done" }).click();
-    await expect(codes).toBeHidden();
-    await page.getByRole("button", { name: "Turn off" }).click();
-    const off = page.getByRole("dialog", { name: "Turn off two-factor authentication?" });
-    await off.getByRole("link", { name: "Use a recovery code" }).click();
-    await off.getByLabel("Recovery code").fill(recovery);
-    await off.getByRole("button", { name: "Turn off" }).click();
-    await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();
-  });
   });
 }
