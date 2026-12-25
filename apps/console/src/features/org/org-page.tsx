@@ -14,6 +14,7 @@ export function OrgPage({
   hidden,
   right,
   description,
+  plain,
   actions,
   children,
 }: {
@@ -22,6 +23,7 @@ export function OrgPage({
   hidden: string;
   right: string;
   description?: ReactNode;
+  plain?: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -39,7 +41,7 @@ export function OrgPage({
     );
   }
   return (
-    <SettingsPage title={title} context={context} {...(description ? { description } : {})} {...(actions ? { actions } : {})}>
+    <SettingsPage title={title} context={context} plain={!!plain} {...(description ? { description } : {})} {...(actions ? { actions } : {})}>
       <Suspense fallback={null}>
         {membership?.org_state === "scheduled_for_deletion" && <ScheduledForDeletion org={org} layout="inline" />}
         {children}

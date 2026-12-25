@@ -15,7 +15,11 @@ export function literal(src: string, i: number): { text: string; end: number } {
   let text = "";
   let j = i + 1;
   while (j < src.length && src[j] !== q) {
-    if (src[j] === "\\") {
+    const code = /^\\u([0-9a-f]{4})/i.exec(src.slice(j, j + 6))?.[1];
+    if (code) {
+      text += String.fromCharCode(parseInt(code, 16));
+      j += 6;
+    } else if (src[j] === "\\") {
       text += src[j + 1] ?? "";
       j += 2;
     } else if (q === "`" && src.startsWith("${", j)) {

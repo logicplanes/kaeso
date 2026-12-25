@@ -32,7 +32,7 @@ Coolify 会填写名称以 `SERVICE_` 开头的值：`SERVICE_URL_EDGE_8080` 是
    | `KAESO_SMTP_HOST`、`KAESO_SMTP_PORT`、`KAESO_SMTP_TLS`、`KAESO_SMTP_USER`、`KAESO_SMTP_PASSWORD`、`KAESO_SMTP_FROM` | 您的 SMTP 服务器 |
 
 4. 部署，并等待所有服务都健康。
-5. 把 **Environment Variables** 中的 `SERVICE_REALBASE64_32_MASTERKEY` 复制到密码管理器；主密钥是 `k1:` 加上这个值。Kaeso 用它加密提供商密钥，没有它就无法读取数据库备份（[备份和主密钥](../backups.md)）。
+5. 把 **Environment Variables** 中的 `SERVICE_REALBASE64_32_MASTERKEY` 复制到密码管理器；主密钥是 `k1:` 加上这个值。Kaeso 用它加密服务商密钥，没有它就无法读取数据库备份（[备份和主密钥](../backups.md)）。
 6. 打开设置链接创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。使用 SMTP 时，链接会发送到 `KAESO_SETUP_EMAIL`。否则在服务器上的终端或 Coolify 的服务器终端中输出它：
 
    ```bash

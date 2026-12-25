@@ -1,12 +1,12 @@
 import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { render, renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { SWATCHES } from "@logicplanes/kaeso-ui";
 import { queryClient } from "~/query";
 import { ORG, project as listed } from "~/test/fixtures";
 import { on, page } from "~/test/network";
-import { projectColors, useProjectColors } from "./project-picture";
+import { ProjectPicture, projectColors, useProjectColors } from "./project-picture";
 
 vi.mock("./picture-swatch", () => ({ pictureSwatches: (url: string) => Promise.resolve(url.endsWith("/teal") ? [2, 5] : null) }));
 
@@ -14,6 +14,23 @@ const project = (id: string, created_at: string, avatar_url: string | null = nul
 const a = project("proj_z", "2026-01-01T00:00:00Z");
 const b = project("proj_y", "2026-02-01T00:00:00Z");
 const c = project("proj_x", "2026-03-01T00:00:00Z");
+
+describe("ProjectPicture", () => {
+  it("stands empty in its place until its project is known", () => {
+    const { container } = render(createElement(QueryClientProvider, { client: queryClient }, createElement(ProjectPicture, { org: ORG, project: undefined })));
+    expect(container.firstElementChild).toHaveTextContent("?");
+  });
+});
+
+describe("useProjectColors", () => {
+  it("gives the colours out once for a list of projects, however many pictures ask", async () => {
+    on("GET", "orgs/:org/projects", page([listed({ id: "proj_1" }), listed({ id: "proj_2" })]));
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result } = renderHook(() => [useProjectColors(ORG), useProjectColors(ORG)] as const, { wrapper });
+    await waitFor(() => expect(result.current[0].size).toBe(2));
+    expect(result.current[0]).toBe(result.current[1]);
+  });
+});
 
 describe("projectColors", () => {
   it("gives projects the swatches in the order they were created, whatever order the list arrives in", () => {

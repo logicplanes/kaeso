@@ -160,6 +160,7 @@ export function WebhooksPage({ org }: { org: string }) {
       }
     >
       <List
+        stackOnPhone
         aria-label={t("org.webhooks.title", "Webhooks")}
         items={items}
         loading={hooks.isPending}

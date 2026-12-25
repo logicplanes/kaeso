@@ -25,6 +25,13 @@ async fn healthz() -> Json<Health> {
     Json(Health { status: "ok" })
 }
 
+/// Why ClickHouse is down, as far as its own answers say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClickHouseTrouble {
+    DiskFull,
+    PasswordRefused,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Readiness {
     pub status: &'static str,
@@ -34,6 +41,9 @@ pub struct Readiness {
     /// Why ClickHouse is down, when something else answers at its address.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clickhouse_reason: Option<String>,
+    /// For the System page only, as anyone may read this answer.
+    #[serde(skip)]
+    pub clickhouse_trouble: Option<ClickHouseTrouble>,
 }
 
 pub async fn check(state: &AppState) -> Readiness {
@@ -67,6 +77,14 @@ pub async fn check(state: &AppState) -> Readiness {
             None
         }
     };
+    // Its disk is full for writes alone, which this check makes none of.
+    let clickhouse_trouble = match &clickhouse {
+        Some(Ok(Err(e))) if e.is_clickhouse_password_refused() => {
+            Some(ClickHouseTrouble::PasswordRefused)
+        }
+        Some(_) if state.logs.disk_full() => Some(ClickHouseTrouble::DiskFull),
+        _ => None,
+    };
     let up = |r: Result<Result<(), StoreError>, _>| matches!(r, Ok(Ok(())));
     let (pg, valkey) = (up(pg), up(valkey));
     let clickhouse =
@@ -82,6 +100,7 @@ pub async fn check(state: &AppState) -> Readiness {
         valkey: word(valkey),
         clickhouse: clickhouse.map_or("off", word),
         clickhouse_reason,
+        clickhouse_trouble,
     }
 }
 

@@ -1,6 +1,21 @@
-import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, DateRangePicker, FilterChip, type FilterChipChoice, type FilterChipProps, Input, Menu, Select, Text, icons } from "@logicplanes/kaeso-ui";
+import {
+  Button,
+  DateRangePicker,
+  Empty,
+  Field,
+  FilterChip,
+  type FilterChipChoice,
+  type FilterChipProps,
+  Input,
+  List,
+  Menu,
+  Popover,
+  Select,
+  Text,
+  icons,
+} from "@logicplanes/kaeso-ui";
 import type { LogRange } from "~/api/queries/logs";
 import { allKeysQuery } from "~/api/queries/keys";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
@@ -9,7 +24,9 @@ import { useProjectRights } from "~/auth/rights";
 import { dayKey } from "~/format/zone";
 import { pickedDay, pickerDate } from "~/format/picked-day";
 import { t } from "~/i18n";
-import { keyLabel } from "../keys/party";
+import { usePhone } from "~/shell/use-phone";
+import { holdsKey } from "~/format/key-secret";
+import { keyLabel, useKeysById, usePartyName } from "../keys/party";
 import { scrollParentOf } from "./live";
 
 export const ranges = (): { value: LogRange; label: string }[] => [
@@ -17,6 +34,14 @@ export const ranges = (): { value: LogRange; label: string }[] => [
   { value: "24h", label: t("logs.range.day", "Last 24 hours") },
   { value: "7d", label: t("logs.range.week", "Last 7 days") },
   { value: "30d", label: t("logs.range.month", "Last 30 days") },
+];
+
+/** What a phone's bar has room for beside the switch and two buttons. */
+const shortRanges = (): { value: LogRange; label: string }[] => [
+  { value: "1h", label: t("logs.range.shortHour", "1 hour") },
+  { value: "24h", label: t("logs.range.shortDay", "24 hours") },
+  { value: "7d", label: t("logs.range.shortWeek", "7 days") },
+  { value: "30d", label: t("logs.range.shortMonth", "30 days") },
 ];
 
 export interface RangeSearch {
@@ -27,20 +52,21 @@ export interface RangeSearch {
 }
 
 export function RangeControls({ value, onChange }: { value: RangeSearch; onChange: (next: Required<RangeSearch>) => void }) {
+  const phone = usePhone();
   return (
     <>
       <div className="shrink-0">
         <Select
           aria-label={t("logs.timeRange", "Time range")}
           size="sm"
-          icon={icons.calendar}
+          {...(phone ? { appearance: "header" as const } : { icon: icons.calendar })}
           value={value.from ? "custom" : (value.range ?? "24h")}
           onValueChange={(v) =>
             v === "custom"
               ? onChange({ from: dayKey(new Date()), to: dayKey(new Date()), range: undefined, utc: undefined })
               : onChange({ range: ranges().find((r) => r.value === v && v !== "24h")?.value, from: undefined, to: undefined, utc: undefined })
           }
-          options={[...ranges(), { value: "custom", label: t("logs.range.custom", "Custom range") }]}
+          options={[...(phone ? shortRanges() : ranges()), { value: "custom", label: t("logs.range.custom", "Custom range") }]}
         />
       </div>
       {value.from && value.to && (
@@ -62,6 +88,11 @@ export function RangeControls({ value, onChange }: { value: RangeSearch; onChang
   );
 }
 
+type ValuesChip = (values: FilterChipChoice[], loading: boolean) => ReactNode;
+
+// A menu that opens by itself mustn't take the keys someone is typing elsewhere meanwhile.
+const typesElsewhere = () => !!document.activeElement?.matches("input, textarea, [contenteditable=true]");
+
 export interface FilterDef {
   id: string;
   label: string;
@@ -72,6 +103,8 @@ export interface FilterDef {
   groups?: FilterChipProps["groups"];
   /** Builds the groups only while the chip is shown, for choices too costly to build on every render of the page. */
   withGroups?: (chip: (groups: FilterChipProps["groups"]) => ReactNode) => ReactNode;
+  /** Loads the values once the chip is there, for lists nobody needs before. */
+  withValues?: (chip: ValuesChip) => ReactNode;
   width?: FilterChipProps["width"];
   searchable?: boolean;
   /** How the value compares, such as “contains”; “is” when left out. */
@@ -93,73 +126,132 @@ export function FilterBar({
   const [added, setAdded] = useState<string[]>([]);
   const present = filters.filter((f) => f.value !== undefined || adding === f.id);
   const active = [...present.filter((f) => !added.includes(f.id)), ...added.flatMap((id) => present.filter((f) => f.id === id))];
+  const rest = filters.filter((f) => !active.includes(f));
   const add = (f: FilterDef) => {
     setAdded((a) => [...a.filter((x) => x !== f.id), f.id]);
     if (f.flag) onChange(f.id, "true");
     else setAdding(f.id);
   };
+  const chips = active.map((f) => {
+    const id = f.id;
+    if (f.flag)
+      return (
+        <FilterChip
+          key={id}
+          property={f.label}
+          operator={t("logs.filter.is", "is")}
+          value={t("logs.filter.yes", "yes")}
+          onRemove={() => onChange(id, undefined)}
+        />
+      );
+    const picked = { current: false };
+    const chip = (groups = f.groups, values = f.values, loading = false) => (
+      <FilterChip
+        key={id}
+        property={f.label}
+        operator={f.operator ?? t("logs.filter.is", "is")}
+        value={
+          f.value
+            ? (f.valueLabel?.(f.value) ?? values?.find((c) => c.value === f.value)?.label ?? f.value)
+            : loading
+              ? t("shell.loading", "Loading")
+              : t("logs.filter.any", "any")
+        }
+        {...(groups ? { groups, width: f.width } : { values, searchable: !!f.searchable, width: f.width })}
+        {...(f.freeText ? { freeText: f.freeText } : {})}
+        selected={f.value ? [f.value] : []}
+        defaultValuesOpen={adding === id && !typesElsewhere()}
+        onValuesOpenChange={(open) => {
+          if (!open && !picked.current && adding === id) setAdding(null);
+        }}
+        onSelectedChange={(v) => {
+          picked.current = true;
+          setAdding(null);
+          onChange(id, v[0]);
+        }}
+        onRemove={() => {
+          setAdding(null);
+          onChange(id, undefined);
+        }}
+      />
+    );
+    if (f.withValues) return <Fragment key={id}>{f.withValues((values, loading) => chip(undefined, values, loading))}</Fragment>;
+    return f.withGroups ? <Fragment key={id}>{f.withGroups(chip)}</Fragment> : chip();
+  });
   return (
     <>
-      {active.map((f) => {
-        const id = f.id;
-        if (f.flag)
-          return (
-            <FilterChip
-              key={id}
-              property={f.label}
-              operator={t("logs.filter.is", "is")}
-              value={t("logs.filter.yes", "yes")}
-              onRemove={() => onChange(id, undefined)}
-            />
-          );
-        const picked = { current: false };
-        const chip = (groups = f.groups) => (
-          <FilterChip
-            key={id}
-            property={f.label}
-            operator={f.operator ?? t("logs.filter.is", "is")}
-            value={f.value ? (f.valueLabel?.(f.value) ?? f.values?.find((c) => c.value === f.value)?.label ?? f.value) : t("logs.filter.any", "any")}
-            {...(groups ? { groups, width: f.width } : { values: f.values, searchable: !!f.searchable, width: f.width })}
-            {...(f.freeText ? { freeText: f.freeText } : {})}
-            selected={f.value ? [f.value] : []}
-            defaultValuesOpen={adding === id}
-            onValuesOpenChange={(open) => {
-              if (!open && !picked.current && adding === id) setAdding(null);
-            }}
-            onSelectedChange={(v) => {
-              picked.current = true;
-              setAdding(null);
-              onChange(id, v[0]);
-            }}
-            onRemove={() => {
-              setAdding(null);
-              onChange(id, undefined);
-            }}
-          />
-        );
-        return f.withGroups ? <Fragment key={id}>{f.withGroups(chip)}</Fragment> : chip();
-      })}
-      <Menu>
-        <Menu.Trigger>
-          {compact ? (
-            <Button variant="ghost" icon={icons.add} size="sm" aria-label={t("logs.addFilter", "Add filter")} />
-          ) : (
+      {/* A phone's bar keeps its one line: the filters set stand on lines of their own under it. */}
+      {compact ? chips.length > 0 && <div className="order-last flex min-w-0 basis-full flex-wrap gap-8">{chips}</div> : chips}
+      {compact ? (
+        <PhoneAddFilter filters={rest} set={active.length} onAdd={add} />
+      ) : (
+        <Menu>
+          <Menu.Trigger>
             <Button variant="ghost" size="sm" leadingIcon={icons.add}>
               {t("logs.addFilter", "Add filter")}
             </Button>
-          )}
-        </Menu.Trigger>
-        <Menu.Content>
-          {filters
-            .filter((f) => !active.includes(f))
-            .map((f) => (
+          </Menu.Trigger>
+          <Menu.Content>
+            {rest.map((f) => (
               <Menu.Item key={f.id} onClick={() => add(f)}>
                 {f.label}
               </Menu.Item>
             ))}
-        </Menu.Content>
-      </Menu>
+          </Menu.Content>
+        </Menu>
+      )}
     </>
+  );
+}
+
+/** The log can be narrowed in more ways than a phone shows at once, so its list has a search on top. */
+function PhoneAddFilter({ filters, set, onAdd }: { filters: FilterDef[]; set: number; onAdd: (f: FilterDef) => void }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const label = t("logs.addFilter", "Add filter");
+  const q = query.trim().toLowerCase();
+  const shown = filters.filter((f) => f.label.toLowerCase().includes(q));
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (o) setQuery("");
+      }}
+    >
+      <Popover.Trigger>
+        {set ? (
+          <Button variant="ghost" leadingIcon={icons.filter} size="sm" aria-label={t("logs.addFilterSet", "Add filter, {count} set", { count: set })}>
+            {String(set)}
+          </Button>
+        ) : (
+          <Button variant="ghost" icon={icons.filter} size="sm" aria-label={label} />
+        )}
+      </Popover.Trigger>
+      <Popover.Content title={label}>
+        <div className="flex flex-col gap-8">
+          <Input
+            type="search"
+            aria-label={t("logs.findFilter", "Find a filter")}
+            placeholder={t("logs.findFilter", "Find a filter")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onClear={() => setQuery("")}
+          />
+          <List
+            aria-label={label}
+            items={shown.map((f) => ({ id: f.id, title: f.label }))}
+            onOpen={(item) => {
+              setOpen(false);
+              const picked = filters.find((f) => f.id === item.id);
+              if (picked) onAdd(picked);
+            }}
+            ghost={false}
+            empty={<Empty size="sm" title={t("logs.noSuchFilter", "No filter by that name")} />}
+          />
+        </div>
+      </Popover.Content>
+    </Popover>
   );
 }
 
@@ -186,56 +278,98 @@ export function LiveButton({ live, onChange }: { live: boolean; onChange: (live:
 
 export function IdSearch({ label, placeholder, onOpen }: { label: string; placeholder: string; onOpen: (id: string) => void }) {
   const [value, setValue] = useState("");
+  // It goes into the address, which ends in logs.
+  const key = holdsKey(value);
   return (
     <div className="hidden w-200 md:block lg:w-160 xl:w-200">
-      <Input
-        type="search"
-        size="sm"
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onClear={() => setValue("")}
-        onKeyDown={(e) => {
-          const id = value.trim();
-          if (e.key !== "Enter" || !id) return;
-          e.preventDefault();
-          onOpen(id);
-        }}
-      />
+      {/* The field stands around it from the start: put there with the error, it would take the focus from who types. */}
+      <Field error={key ? t("logs.keyNotId", "That's a key, not an id") : undefined}>
+        <Input
+          type="search"
+          size="sm"
+          aria-label={label}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onClear={() => setValue("")}
+          onKeyDown={(e) => {
+            const id = value.trim();
+            if (e.key !== "Enter" || !id) return;
+            e.preventDefault();
+            if (!key) onOpen(id);
+          }}
+        />
+      </Field>
     </div>
   );
 }
 
-export function usePartyFilters(org: string, project: string) {
+interface ChoicesProps {
+  org: string;
+  project: string;
+  chip: ValuesChip;
+}
+
+// Drawn anew once the values are in, so the menu of a filter just added opens with them.
+const loaded = (chip: ValuesChip, values: FilterChipChoice[], loading: boolean) => (
+  <Fragment key={loading ? "loading" : "in"}>{chip(loading ? [] : values, loading)}</Fragment>
+);
+
+function KeyChoices({ org, project, chip }: ChoicesProps) {
   const rights = useProjectRights(org, project);
   const keys = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: rights.has("keys.all.view") });
   const modelTokens = useQuery({ ...modelTokensQuery(org, project), enabled: rights.has("keys.all.view") });
-  const members = useQuery({ ...projectMembersQuery(org, project), enabled: rights.has("project.members.view") });
-  const accounts = useQuery({ ...serviceAccountsQuery(org, project, true), enabled: rights.has("service_accounts.view") });
-  // The tables' columns name keys with this, so it changes only with the keys: a new function draws every row again.
-  const keyName = useCallback(
-    (id: string) => {
-      const key = keys.data?.find((k) => k.id === id);
-      return key ? keyLabel(key) : (modelTokens.data?.items.find((token) => token.id === id)?.name ?? id);
-    },
-    [keys.data, modelTokens.data],
-  );
-  const keyOptions: FilterChipChoice[] = useMemo(
-    () => [
+  return loaded(
+    chip,
+    [
       ...(keys.data ?? []).map((k) => ({ value: k.id, label: keyLabel(k) })),
       ...(modelTokens.data?.items ?? []).map((token) => ({ value: token.id, label: token.name })),
     ],
-    [keys.data, modelTokens.data],
+    keys.isLoading || modelTokens.isLoading,
   );
-  const memberOptions = useMemo(
-    () => [
+}
+
+function MemberChoices({ org, project, chip }: ChoicesProps) {
+  const rights = useProjectRights(org, project);
+  const members = useQuery({ ...projectMembersQuery(org, project), enabled: rights.has("project.members.view") });
+  const accounts = useQuery({ ...serviceAccountsQuery(org, project, true), enabled: rights.has("service_accounts.view") });
+  return loaded(
+    chip,
+    [
       ...(members.data ?? []).map((m) => ({ value: `user:${m.user.id}`, label: m.user.name })),
-      ...(accounts.data ?? []).map((a) => ({ value: `sa:${a.id}`, label: t("logs.filter.serviceAccount", "{name} (service account)", { name: a.name }) })),
+      ...(accounts.data ?? []).map((a) => ({ value: `sa:${a.id}`, label: accountLabel(a.name) })),
     ],
-    [members.data, accounts.data],
+    members.isLoading || accounts.isLoading,
   );
-  return { keyName, keyOptions, memberOptions };
+}
+
+const accountLabel = (name: string) => t("logs.filter.serviceAccount", "{name} (service account)", { name });
+
+export function usePartyFilters(org: string, project: string) {
+  const rights = useProjectRights(org, project);
+  const { find } = useKeysById(org, project);
+  const modelTokens = useQuery({ ...modelTokensQuery(org, project), enabled: rights.has("keys.all.view") });
+  const partyName = usePartyName(org, project);
+  // The tables' columns name keys with this, so it changes only with the keys: a new function draws every row again.
+  const keyName = useCallback(
+    (id: string) => {
+      const token = modelTokens.data?.items.find((x) => x.id === id);
+      if (token) return token.name;
+      if (modelTokens.isLoading) return "…";
+      const key = find(id);
+      return key ? keyLabel(key) : key === undefined ? "…" : id;
+    },
+    [find, modelTokens.data, modelTokens.isLoading],
+  );
+  const memberName = (value: string): string => {
+    const [kind, id = ""] = value.split(":");
+    return kind === "sa" ? accountLabel(partyName({ kind: "service_account", id })) : partyName({ kind: "user", id });
+  };
+  const choices = (Choices: typeof KeyChoices): NonNullable<FilterDef["withValues"]> =>
+    function LoadedChoices(chip) {
+      return <Choices org={org} project={project} chip={chip} />;
+    };
+  return { keyName, memberName, keyChoices: choices(KeyChoices), memberChoices: choices(MemberChoices) };
 }
 
 export function useLoadMoreNearEnd(

@@ -3,6 +3,7 @@ import { scaleBand } from "d3-scale";
 import { radius } from "@logicplanes/kaeso-tokens";
 import { scaleLinear } from "./linear-scale.js";
 import { cn } from "../../utils/cn.js";
+import { usePhone } from "../../hooks/use-phone.js";
 import { useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import {
@@ -22,6 +23,7 @@ import {
   useChartKeys,
   useChartPointer,
   CHART_TOUCH,
+  INSIDE_TOP,
   PLOT,
   useSize,
   useTweened,
@@ -58,6 +60,11 @@ export interface BarChartProps extends ChartState {
   axisLabels?: string[] | undefined;
   dates?: readonly AxisDate[] | undefined;
   shares?: boolean | undefined;
+  /** `inside` writes the values on their lines and lets the plot take the whole width: the default on a phone, `beside` elsewhere. Not for horizontal bars. */
+  axis?: "beside" | "inside" | undefined;
+  /** Shows the chart or its table as the page says, in place of the chart's own View as table. */
+  view?: "chart" | "table" | undefined;
+  hideLegend?: boolean | undefined;
   partial?: { first?: boolean | undefined; last?: boolean | undefined; ongoing?: boolean | undefined } | undefined;
   "aria-label": string;
   className?: string | undefined;
@@ -132,6 +139,9 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
     axisLabels,
     dates,
     shares = true,
+    axis: axisAt,
+    view,
+    hideLegend,
     partial,
     className,
     "aria-label": ariaLabel,
@@ -150,6 +160,9 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const horizontal = layout === "horizontal";
   const stacked = layout === "stacked";
+  const phone = usePhone();
+  const inside = (axisAt ?? (phone ? "inside" : "beside")) === "inside" && !horizontal;
+  const top = inside ? INSIDE_TOP : PLOT.top;
   const shown = series.filter((s) => !hidden.has(s.id));
   const flat = shown.flatMap((s) => categories.map((_, ci) => s.values[ci] ?? NaN));
   const allHidden = series.length > 0 && shown.length === 0;
@@ -174,10 +187,13 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
     ? []
     : onlyZero(flat)
       ? [0]
-      : wholeTicks(
-          readableTicks(axis, axisLabel, horizontal || extent[0] < 0 ? 4 : 3, horizontal ? Infinity : height - PLOT.top - PLOT.bottom),
-          finite(flat),
-        ).filter((v) => v >= lo - 1e-9 && v <= hi + 1e-9);
+      : inside
+        ? // Written among the bars, a value would stand on them: only the outer lines, over the highest and under the lowest, keep theirs.
+          [...new Set([niceLo, 0, niceHi])]
+        : wholeTicks(
+            readableTicks(axis, axisLabel, horizontal || extent[0] < 0 ? 4 : 3, horizontal ? Infinity : height - top - PLOT.bottom),
+            finite(flat),
+          ).filter((v) => v >= lo - 1e-9 && v <= hi + 1e-9);
   const total = (ci: number) => {
     const known = finite(shown.map((s) => s.values[ci] ?? NaN));
     return known.length ? known.reduce((a, n) => a + n, 0) : NaN;
@@ -195,7 +211,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
         bottom: 0,
         left: Math.round(Math.min(160, cap, Math.max(48, widestCategory + 12 + 4))),
       }
-    : { top: PLOT.top, right: axisRoom(ticks.map(axisLabel), { max: cap }), bottom: PLOT.bottom, left: 0 };
+    : { top, right: inside ? 0 : axisRoom(ticks.map(axisLabel), { max: cap }), bottom: PLOT.bottom, left: 0 };
   const w = Math.max(0, size.width - M.left - M.right);
   const h = Math.max(0, height - M.top - M.bottom);
   const band = scaleBand<string>()
@@ -320,13 +336,14 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
         label={ariaLabel}
         height={height}
         table={table}
+        view={view}
         state={{
           ...state,
           empty,
           ...(allHidden && !state.empty ? { emptyText: t("chart.allHidden", "Every series is hidden. Choose one in the legend to show it.") } : {}),
         }}
         legend={
-          series.length > 1 ? (
+          !hideLegend && series.length > 1 ? (
             <Legend items={series.map((s) => ({ id: s.id, label: s.label, color: color(s) }))} hidden={hidden} onToggle={toggle} onHover={setFocus} />
           ) : undefined
         }
@@ -339,9 +356,11 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
                   ticks.map((tick) => (
                     <g key={tick} transform={`translate(0,${Math.round(v(tick)) + 0.5})`}>
                       {tick !== 0 && <line x2={w} {...AXIS.grid} />}
-                      <text x={w + 12} dy="0.32em" {...AXIS.label}>
-                        {axisLabel(tick)}
-                      </text>
+                      {!inside && (
+                        <text x={w + 12} dy="0.32em" {...AXIS.label}>
+                          {axisLabel(tick)}
+                        </text>
+                      )}
                     </g>
                   ))}
                 {!empty &&
@@ -442,6 +461,15 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
                       </g>
                     );
                   })}
+                {inside &&
+                  ticks.map(
+                    (tick) =>
+                      tick !== 0 && (
+                        <text key={tick} y={Math.round(v(tick)) - 6} {...AXIS.label}>
+                          {axisLabel(tick)}
+                        </text>
+                      ),
+                  )}
                 {!horizontal &&
                   categories.map((c, ci) =>
                     labelled.has(ci) ? (

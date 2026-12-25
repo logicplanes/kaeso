@@ -7,7 +7,7 @@ export const docs = {
     props: {
       children: "Filters at the end of the row: a `Select`, a search `Input`. At the start when there are no tabs.",
       filtersLabel: "The name of the filters' toolbar. Defaults to \"Filters\" in the provider's language.",
-      size: "By default `inset` in a settings column and `md` elsewhere.",
+      size: "By default `inset` in a settings column, and on a phone in every page with a gutter of its own; `md` elsewhere.",
       tabs: 'Pill tabs at the start of the row (`Tabs variant="pill"`). In a settings column their first label lines up with the title.',
     },
   },

@@ -4,6 +4,7 @@ import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
+import { RaisedContent } from "../../utils/inset.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Delta } from "../stat/delta.js";
 import { SwapValue, textOf } from "./swap-value.js";
@@ -11,12 +12,14 @@ import { SwapValue, textOf } from "./swap-value.js";
 export const KAESO_DASHBOARD_VARIANTS = {
   surface: {
     grid: {
-      classes: "grid gap-1 overflow-hidden rounded-group bg-line shadow-xs forced-line",
-      description: "Cells on one raised surface with 12px corners, split by hairlines (default)",
+      classes:
+        "grid gap-1 overflow-hidden rounded-group bg-line shadow-xs forced-line max-sm:gap-32 max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:shadow-none",
+      description: "Cells on one raised surface with 12px corners, split by hairlines; on a phone without the surface, 32px apart (default)",
     },
     cards: {
-      classes: "grid gap-12",
-      description: "Each cell a surface of its own, 12px apart, for parts that don't read as one table",
+      classes: "grid gap-12 max-sm:gap-32",
+      description:
+        "Each cell a surface of its own, 12px apart, for parts that don't read as one table; on a phone the cells give up their surface and side padding, so their content runs from margin to margin, 32px apart",
     },
   },
 } as const;
@@ -25,6 +28,7 @@ export const KAESO_DASHBOARD_DEFAULT_VARIANTS = { surface: "grid" } as const;
 export interface Change {
   value: number;
   better?: "up" | "down" | "none" | undefined;
+  unit?: "percent" | "points" | undefined;
 }
 
 // By the dashboard's own width (the container around its grid), not the window's: beside an open sidebar or in a narrow
@@ -86,38 +90,61 @@ export const DashboardCell = forwardRef<
     title?: ReactNode | undefined;
     href?: string | undefined;
     actions?: ReactNode | undefined;
+    lead?: ReactNode | undefined;
     children?: ReactNode | undefined;
     className?: string | undefined;
   }
->(function DashboardCell({ title, href, actions, children, className }, ref) {
+>(function DashboardCell({ title, href, actions, lead, children, className }, ref) {
   const Link = useLinkComponent();
   const Heading = useContext(HeadingLevel) === 2 ? "h2" : "h3";
   const card = useContext(CardCells);
   return (
-    <section ref={ref} className={cn("flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20", card && "rounded-group shadow-xs forced-line", className)}>
+    <section
+      ref={ref}
+      className={cn(
+        "flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20 max-sm:bg-transparent max-sm:p-0",
+        lead !== undefined && "pt-8",
+        card && "rounded-group shadow-xs forced-line max-sm:rounded-none max-sm:shadow-none",
+        className,
+      )}
+    >
+      {lead !== undefined && <div className="mb-12 min-w-0">{lead}</div>}
       {(title || actions) && (
         // A title is never cut: one too long for its cell wraps, beside other cells too, rather than lose its end.
-        <header className={cn("flex min-w-0 items-start justify-between gap-12", actions ? "pr-0" : "pr-12", href ? "pl-8" : "pl-12")}>
+        <header
+          className={cn(
+            "flex min-w-0 items-start justify-between gap-12",
+            actions ? "pr-0" : "pr-12",
+            href ? "pl-8" : "pl-12",
+            href ? "max-sm:-ml-4 max-sm:pl-0" : "max-sm:pl-0",
+          )}
+        >
           {title &&
             (href ? (
               <Heading className="min-w-0">
                 <Link
                   href={href}
-                  className="group relative inline-flex max-w-full items-center gap-2 rounded-cell px-4 py-3 text-small font-medium text-fg-secondary transition-control tap-target hover:text-fg focus-ring"
+                  className="group relative inline-flex max-w-full items-center gap-2 rounded-cell px-4 py-2 text-body font-medium text-fg transition-control tap-target focus-ring"
                 >
                   <span className="min-w-0 wrap-break-word">
                     {title}
-                    <Icon icon={icons.chevronRight} size="xs" className="ml-2 inline-block align-middle transition-control group-hover:translate-x-1" />
+                    <Icon
+                      icon={icons.chevronRight}
+                      size="xs"
+                      className="ml-2 inline-block align-middle text-fg-secondary transition-control group-hover:translate-x-1 group-hover:text-fg"
+                    />
                   </span>
                 </Link>
               </Heading>
             ) : (
-              <Heading className="min-w-0 py-3 text-small font-medium wrap-break-word text-fg-secondary">{title}</Heading>
+              <Heading className="min-w-0 py-2 text-body font-medium wrap-break-word text-fg">{title}</Heading>
             ))}
-          {actions && <div className="flex h-24 shrink-0 items-center gap-4">{actions}</div>}
+          {actions && <div className="flex h-24 shrink-0 items-center gap-4 max-sm:phone-ends-flush">{actions}</div>}
         </header>
       )}
-      <div className={cn("flex min-w-0 flex-1 flex-col", (title || actions) && "mt-6")}>{children}</div>
+      <div className={cn("flex min-w-0 flex-1 flex-col", (title || actions) && "mt-6")}>
+        <RaisedContent>{children}</RaisedContent>
+      </div>
     </section>
   );
 });
@@ -125,7 +152,7 @@ DashboardCell.displayName = "DashboardCell";
 
 export const CellInset = forwardRef<HTMLDivElement, { children: ReactNode; grow?: boolean | undefined }>(function CellInset({ children, grow }, ref) {
   return (
-    <div ref={ref} className={cn("min-w-0 px-12", grow && "flex flex-1 flex-col")}>
+    <div ref={ref} className={cn("min-w-0 px-12 max-sm:px-0", grow && "flex flex-1 flex-col")}>
       {children}
     </div>
   );
@@ -154,7 +181,7 @@ export const Readout = forwardRef<HTMLDivElement, ReadoutProps>(function Readout
   const md = size === "md";
   const text = textOf(value);
   return (
-    <div ref={ref} className="flex min-w-0 flex-col px-12">
+    <div ref={ref} className="flex min-w-0 flex-col px-12 max-sm:px-0">
       {label && <span className="truncate text-small text-fg-tertiary">{label}</span>}
       <span className={cn("flex min-w-0 items-center", md ? "h-34" : "mt-2 h-28")}>
         {loading ? (
@@ -174,7 +201,7 @@ export const Readout = forwardRef<HTMLDivElement, ReadoutProps>(function Readout
           <Skeleton shape="line" className={md ? "w-120" : "w-96"} />
         ) : (
           <>
-            {change && <Delta value={change.value} better={change.better ?? "up"} />}
+            {change && <Delta {...change} />}
             {detail && <span className="truncate text-small text-fg-tertiary">{detail}</span>}
           </>
         )}

@@ -10,7 +10,7 @@ use tower::ServiceExt;
 
 // The id of the mock's stored reply (`openai_responses/responses/text-input-string.json`).
 const STORED: &str = "resp_67ccd2bed1ec8190b14f964abc0542670bb6a6b452d3795b";
-const SETTING: &str = "Responses stored at the provider are off for this project; an admin can turn on \"Allow responses stored at the provider\" in the organization's and the project's settings, or send `store: false` and the whole conversation in `input`.";
+const SETTING: &str = "Responses stored at the provider are off for this project; an admin can turn on \"Stored responses\" in the organization's and the project's settings, or send `store: false` and the whole conversation in `input`.";
 
 async fn patch(env: &Env, path: &str, body: Value) -> common::Resp {
     env.app

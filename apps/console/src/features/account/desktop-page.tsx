@@ -16,6 +16,7 @@ export function DesktopPage() {
     <SettingsPage
       title={t("account.desktop", "Desktop")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.desktopHint", "The Kaeso app on this computer and how it updates.")}
     >
       {platform && (

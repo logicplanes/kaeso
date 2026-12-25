@@ -296,10 +296,15 @@ pub struct Outcome {
     /// The allowance `request_body` left when it was written as the log keeps it while the
     /// request was decoded; `None` when the record still writes it.
     pub request_logged: Option<crate::services::log_media::Keep>,
+    /// The parts `request_body` was cut into at the same time.
+    pub request_cuts: crate::services::log_parts::Cuts,
     pub reply: Option<Response>,
     pub cancelled: bool,
     pub stream_progress: Option<StreamProgress>,
     pub usage_estimated: bool,
+    /// The provider answered with a reply it bills, whatever then became of the request, such as
+    /// a stream that broke off or a reply a guardrail blocked.
+    pub answered: bool,
     /// The web searches the request's reservation held, which it is charged when the provider's
     /// own count never came.
     pub searches_held: u64,

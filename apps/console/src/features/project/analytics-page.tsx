@@ -35,6 +35,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
   const span = useQuery(usageSpanQuery(org, project));
   const routes = useQuery({ ...projectUsageQuery(org, project, o.from, o.to, "route"), enabled: by === "route" });
   const sources = useQuery({ ...projectUsageQuery(org, project, o.from, o.to, "source"), enabled: by === "source" });
+  const members = useQuery({ ...projectUsageQuery(org, project, o.from, o.to, "member"), enabled: by === "member" });
   const timelineBy = isTimelineBy(by) ? by : "client";
   const hourly = useQuery({
     ...timelineQuery(org, project, `${o.from}T00:00:00Z`, `${shiftDay(o.to, 1)}T00:00:00Z`, "hour", { group_by: timelineBy }),
@@ -67,7 +68,17 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
     </Tabs>
   );
   const table =
-    by === "day" ? o.daily : by === "route" ? routes : isTimelineBy(by) ? hourly : by === "source" ? sources : (o.grouped[by as Dimension] ?? o.daily);
+    by === "day"
+      ? o.daily
+      : by === "route"
+        ? routes
+        : isTimelineBy(by)
+          ? hourly
+          : by === "source"
+            ? sources
+            : by === "member"
+              ? members
+              : (o.grouped[by as Dimension] ?? o.daily);
 
   return (
     <>
@@ -114,7 +125,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
               />
             </Suspense>
           ) : view && DIM[view] ? (
-            <DimensionView o={o} dim={DIM[view]} />
+            <DimensionView key={view} o={o} dim={DIM[view]} metric={search.metric} />
           ) : (
             <ControlRoom o={o} {...(search.metric ? { initial: search.metric } : {})} />
           )}

@@ -53,11 +53,11 @@ describe("instance general page", () => {
     expect(screen.queryByRole("button", { name: "Edit domains" })).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Organizations can be deleted" })).toBeChecked();
     expect(screen.getByRole("spinbutton", { name: "Grace period" })).toHaveValue("7");
-    expect(within(section("Sign-in methods")).getAllByText("On")).toHaveLength(2);
-    expect(within(section("Sign-in methods")).queryByText("Off")).not.toBeInTheDocument();
+    expect(within(section("Sign-in page")).getAllByText("On")).toHaveLength(2);
+    expect(within(section("Sign-in page")).getAllByText("Off")).toHaveLength(1);
     expect(screen.queryByText("Single sign-on")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Time zone" })).toHaveValue("UTC");
-    expect(screen.getByText(/\(GMT\+0\)$/)).toBeInTheDocument();
+    expect(screen.getByText(/^For everyone on this install; it is .+ there\.$/)).toBeInTheDocument();
     expect(screen.queryByRole("spinbutton", { name: "Default metadata retention" })).not.toBeInTheDocument();
     expect(screen.queryByText("SMTP server")).not.toBeInTheDocument();
   });
@@ -66,32 +66,18 @@ describe("instance general page", () => {
     signedIn();
     settingsApi({ sign_in: { password: false, magic_link: true } });
     await renderApp(PATH);
-    await screen.findByRole("heading", { name: "Sign-in methods" });
-    expect(within(section("Sign-in methods")).getByText("Off")).toBeInTheDocument();
-    expect(within(section("Sign-in methods")).getAllByText("On")).toHaveLength(1);
+    await screen.findByRole("heading", { name: "Sign-in page" });
+    expect(within(section("Sign-in page")).getAllByText("Off")).toHaveLength(2);
+    expect(within(section("Sign-in page")).getAllByText("On")).toHaveLength(1);
   });
 
-  it("says search engines are kept out until the configuration lets them index the sign-in page", async () => {
-    signedIn();
-    settingsApi();
-    await renderApp(PATH);
-    await screen.findByRole("heading", { name: "Search engines" });
-    const off = section("Search engines");
-    expect(within(off).getByText("Set with KAESO_SEARCH_ENGINES for the gateway and the console.")).toBeInTheDocument();
-    expect(within(off).getByText("Index the sign-in page")).toBeInTheDocument();
-    expect(within(off).getByText("Every crawler is asked to keep out of this install.")).toBeInTheDocument();
-    expect(within(off).getByText("Off")).toBeInTheDocument();
-    expect(within(off).queryByRole("switch")).not.toBeInTheDocument();
-  });
-
-  it("says search engines may list the sign-in page when the configuration lets them", async () => {
+  it("says whether the configuration lets search engines list the sign-in page", async () => {
     signedIn();
     settingsApi({ search_engines: true });
     await renderApp(PATH);
-    await screen.findByRole("heading", { name: "Search engines" });
-    const on = section("Search engines");
-    expect(within(on).getByText("Search engines may list the sign-in page.")).toBeInTheDocument();
-    expect(within(on).getByText("On")).toBeInTheDocument();
+    const row = (await screen.findByText("Open to search engines")).closest("[role=group] > *") as HTMLElement;
+    expect(within(row).getByText("On")).toBeInTheDocument();
+    expect(within(row).queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("shows the API's message when the settings couldn't load", async () => {
@@ -131,7 +117,7 @@ describe("deleting organizations", () => {
     const save = () => screen.getByRole("button", { name: "Save" });
     await user.click(await screen.findByRole("switch", { name: "Organizations can be deleted" }));
     await waitFor(() => expect(toggle()).toHaveAttribute("aria-busy", "true"));
-    expect(save()).not.toHaveAttribute("aria-busy");
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     waiting.shift()?.();
     expect(await notifications().findByText("Organizations can't be deleted")).toBeInTheDocument();
     await waitFor(() => expect(toggle()).not.toHaveAttribute("aria-busy"));
@@ -149,7 +135,7 @@ describe("deleting organizations", () => {
     const { user } = await renderApp(PATH);
     await screen.findByRole("spinbutton", { name: "Grace period" });
     const save = () => screen.getByRole("button", { name: "Save" });
-    await hoverReason(user, save(), "No change to save");
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await setNumber(user, "Grace period", "91");
     await hoverReason(user, save(), "Enter 1 to 90 days");
     await setNumber(user, "Grace period", "14");
@@ -182,7 +168,7 @@ describe("request log retention", () => {
     const { user } = await renderApp(LOGGING);
     await screen.findByRole("spinbutton", { name: "Default metadata retention" });
     const save = (name: string) => screen.getByRole("button", { name });
-    await hoverReason(user, save("Save default metadata retention"), "No change to save");
+    expect(screen.queryByRole("button", { name: /^Save/ })).not.toBeInTheDocument();
     await setNumber(user, "Default content retention", "");
     await hoverReason(user, save("Save default content retention"), "Enter whole days, at least 1");
     await setNumber(user, "Default metadata retention", "400");
@@ -206,6 +192,21 @@ describe("request log retention", () => {
     expect(patches()).toEqual([{ metadata_retention_days: 60 }]);
     expect(screen.getByText("No organization keeps metadata longer.")).toBeInTheDocument();
     expect(screen.getByText("No organization keeps bodies longer.")).toBeInTheDocument();
+  });
+
+  it("takes back one unsaved retention with Escape and keeps the others", async () => {
+    signedIn();
+    settingsApi();
+    const { user } = await renderApp(LOGGING);
+    await screen.findByRole("spinbutton", { name: "Default metadata retention" });
+    await setNumber(user, "Default content retention", "14");
+    await setNumber(user, "Default metadata retention", "60");
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("spinbutton", { name: "Default metadata retention" })).toHaveValue("90");
+    expect(screen.queryByRole("button", { name: "Save default metadata retention" })).not.toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "Default content retention" })).toHaveValue("14");
+    expect(screen.getByRole("button", { name: "Save default content retention" })).toBeInTheDocument();
+    expect(patches()).toEqual([]);
   });
 
   it("keeps unsaved edits of the other retentions while one is saved", async () => {
@@ -448,7 +449,7 @@ describe("the time zone", () => {
     expect(await notifications().findByText("Times now show in Asia/Tokyo")).toBeInTheDocument();
     expect(patches()).toEqual([{ timezone: "Asia/Tokyo" }]);
     await waitFor(() => expect(formatTimeZone()).toBe("Asia/Tokyo"));
-    await waitFor(() => expect(screen.getByText(/\(GMT\+9\)$/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Time zone" })).toHaveValue("Asia/Tokyo"));
   });
 
   it("offers the browser's own zone when it differs", async () => {

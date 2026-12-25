@@ -1,25 +1,20 @@
-import { useState } from "react";
-import { Button, CellInset, Dashboard, DashboardCell, Legend, MetricTabs, RankList, Section, Skeleton, Text } from "@logicplanes/kaeso-ui";
-import { formatLocale, formatNumber } from "@logicplanes/kaeso-ui/format";
+import { useState, type ReactNode } from "react";
+import { Button, CellInset, Dashboard, DashboardCell, MetricTabs, RankList, Section, Skeleton, Text } from "@logicplanes/kaeso-ui";
+import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { bucketLabel, spansYears } from "~/format/buckets";
 import { utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { projectPath } from "~/shell/pages";
+import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
-import { METRICS, metricTotal, PREVIOUS, type MetricId } from "./metrics";
-import { DayContext, hourLabel, MetricChart, rank, tabRange, useOpenRow, type Ranked } from "./parts";
+import { METRICS, metricTotal, rankedBy, type MetricId, type Ranked } from "./metrics";
+import { ChartActions, DayContext, hourLabel, MetricChart, perBucket, rank, tabRange, useOpenRow, type ChartView } from "./parts";
 import { RatesNote } from "~/kaeso/rates-note";
 
 const TOP = 5;
-// German nouns keep their capital inside a sentence.
-const inSentence = (label: string) => (formatLocale().startsWith("de") ? label : label.toLowerCase());
-
-const perBucket = (o: Overview, metric: string) =>
-  t("kaeso.overview.perBucket", "{metric} per {granularity, select, hour {hour} week {week} month {month} other {day}}, UTC", {
-    metric,
-    granularity: o.step ?? o.g,
-  });
+const CHART = 280;
+const PHONE_CHART = 208;
 
 /** What a normal bucket looks like and where the highest one is, so one spike reads as a spike. */
 function shape(o: Overview, metric: MetricId): string | undefined {
@@ -38,56 +33,42 @@ function shape(o: Overview, metric: MetricId): string | undefined {
   );
 }
 
-export function ChartCell({ o, metric }: { o: Overview; metric: MetricId }) {
-  const m = METRICS[metric];
-  const what = metric === "errors" ? t("kaeso.overview.errorRate", "Error rate") : m.label();
+/** The period's figures, and the chosen one over its course: one line says what is drawn, the chart follows, and under it what is normal. */
+export function ChartCell({ o, metric, lead }: { o: Overview; metric: MetricId; lead: ReactNode }) {
+  const [view, setView] = useState<ChartView>("chart");
+  const phone = usePhone();
   const context = o.context && !o.step ? o.context : undefined;
   const note = context ? undefined : shape(o, metric);
+  const height = phone ? PHONE_CHART : CHART;
   return (
     <DashboardCell
       className="col-span-full"
-      title={context ? t("kaeso.overview.lastDays", "{metric} per day, the last 14 days, UTC", { metric: what }) : perBucket(o, what)}
+      lead={lead}
+      title={perBucket(o, !!context)}
+      actions={<ChartActions o={o} compared={!context} view={view} onView={setView} />}
     >
       <CellInset grow>
-        {/* The note keeps two lines' room in a narrow dashboard, where it wraps to show the peak's day, and one beside the
-            legend once the dashboard spreads to two columns, loading or not, and with nothing to say. The legend's words are known before the numbers,
-            so it stands meanwhile; without a line to explain (nothing to compare, or an empty prior period) its line stays
-            empty, so the chart sits at the same height for every period and answer. */}
-        <div className="flex flex-col items-start gap-y-6 @dashboard-2:flex-row @dashboard-2:items-center @dashboard-2:justify-between @dashboard-2:gap-x-24">
-          <Text variant="small" tone="tertiary" lines={2} className="max-w-full">
-            {note ?? (!context && o.pointsLoading ? <Skeleton shape="word" className="w-240" /> : "\u00a0")}
-          </Text>
-          {!context && (o.prevRows || (o.compare && o.loading)) ? (
-            <Legend
-              items={[
-                { id: "now", label: t("kaeso.overview.thisPeriod", "This period"), color: m.color },
-                { id: "before", label: o.compareLabel, color: PREVIOUS, dashed: true },
-              ]}
-            />
+        <div id="overview-chart" className="mt-8">
+          {context ? (
+            <DayContext o={o} context={context} metric={metric} height={height} view={view} />
           ) : (
-            <Text variant="small" aria-hidden>
-              {"\u00a0"}
-            </Text>
+            <MetricChart o={o} id={metric} height={height} view={view} />
           )}
         </div>
-        <div id="overview-chart" className="mt-16">
-          {context ? <DayContext o={o} context={context} metric={metric} height={280} /> : <MetricChart o={o} id={metric} height={280} />}
-        </div>
+        {/* Its line stays, loading or with nothing to say, so what follows never moves. */}
+        <Text variant="small" tone="tertiary" lines={2} className="mt-8">
+          {note ?? (!context && o.pointsLoading ? <Skeleton shape="word" className="w-240" /> : "\u00a0")}
+        </Text>
       </CellInset>
     </DashboardCell>
   );
 }
 
-const DIM_TITLE: Record<Ranked, (by: string) => string> = {
-  project: (by) => t("kaeso.overview.topProjects", "Projects by {metric}", { metric: by }),
-  model: (by) => t("kaeso.overview.topModels", "Models by {metric}", { metric: by }),
-  key: (by) => t("kaeso.overview.topKeys", "Keys by {metric}", { metric: by }),
-};
 const DIM_VIEW: Record<Ranked, string> = { project: "projects", model: "models", key: "keys" };
 
 function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricId }) {
   const r = rank(o, dim, metric, TOP);
-  const title = DIM_TITLE[dim](metric === "errors" ? t("kaeso.overview.failures", "failed requests") : inSentence(METRICS[metric].label()));
+  const title = rankedBy(dim, metric);
   const open = useOpenRow(o, dim, metric === "errors");
   const base = o.project ? `${projectPath(o.org, o.project)}/analytics` : `/orgs/${o.org}/analytics`;
   return (
@@ -117,7 +98,7 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
   );
 }
 
-/** The period's figure in one metric, with the others as tabs above it. */
+/** The period's figures, each a tab that charts it. */
 export function UsageTabs({ o, ids, metric, onMetric }: { o: Overview; ids: MetricId[]; metric: MetricId; onMetric: (metric: MetricId) => void }) {
   return (
     <MetricTabs
@@ -126,6 +107,7 @@ export function UsageTabs({ o, ids, metric, onMetric }: { o: Overview; ids: Metr
       loading={o.loading}
       value={metric}
       onValueChange={(v) => onMetric(v as MetricId)}
+      figures
       items={ids.map((id) => {
         const m = METRICS[id];
         if (o.daily.isError) return { id, label: m.label(), value: "—", detail: t("kaeso.usage.tileFailed", "Couldn't load") };
@@ -149,24 +131,32 @@ export function ControlRoom({ o, initial = "requests" }: { o: Overview; initial?
   const [metric, setMetric] = useState<MetricId>(initial);
   const ids: MetricId[] = ["requests", "tokens", ...(o.showCost ? (["cost"] as const) : []), "errors", ...(o.toolsTab ? (["tools"] as const) : [])];
   const top: Ranked[] = o.project ? ["model", "key"] : ["project", "model"];
+  const phone = usePhone();
+  const tops = (
+    <Dashboard aria-label={t("kaeso.overview.top", "Top usage")} busy={o.refreshing} columns={2} surface="cards" headingLevel={phone ? 2 : 3}>
+      {top.map((d) => (
+        <TopCell key={d} o={o} dim={d} metric={metric} />
+      ))}
+    </Dashboard>
+  );
   return (
     <>
-      <Dashboard aria-label={t("kaeso.overview.usage", "Usage in the period")} busy={o.refreshing} columns={2} headingLevel={2}>
-        <UsageTabs o={o} ids={ids} metric={metric} onMetric={setMetric} />
-        <ChartCell o={o} metric={metric} />
+      <Dashboard aria-label={t("kaeso.overview.usage", "Usage in the period")} busy={o.refreshing} columns={2} surface="cards" headingLevel={2}>
+        <ChartCell o={o} metric={metric} lead={<UsageTabs o={o} ids={ids} metric={metric} onMetric={setMetric} />} />
       </Dashboard>
       {o.showCost && (
         <div className="mt-8 empty:hidden">
           <RatesNote money={o.money} from={o.from} />
         </div>
       )}
-      <Section title={t("kaeso.overview.top", "Top usage")} rule={false}>
-        <Dashboard aria-label={t("kaeso.overview.top", "Top usage")} busy={o.refreshing} columns={2} surface="cards">
-          {top.map((d) => (
-            <TopCell key={d} o={o} dim={d} metric={metric} />
-          ))}
-        </Dashboard>
-      </Section>
+      {/* On a phone the rankings' own titles say it; one more above them only pushes them down. */}
+      {phone ? (
+        <div className="mt-32">{tops}</div>
+      ) : (
+        <Section title={t("kaeso.overview.top", "Top usage")} rule={false}>
+          {tops}
+        </Section>
+      )}
     </>
   );
 }

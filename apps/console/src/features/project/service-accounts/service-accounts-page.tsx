@@ -27,6 +27,7 @@ import { compareNames } from "~/format/collate";
 import { LoadFailed } from "~/features/org/load-failed";
 import { common } from "~/i18n/common";
 import { patchSearch, type SearchPatch } from "~/search";
+import { usePhone } from "~/shell/use-phone";
 
 export type ServiceAccountsSearch = { account?: string; scope?: "archived" | "all"; create?: boolean };
 
@@ -50,6 +51,7 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
     });
   };
 
+  const phone = usePhone();
   const list = useMemo(
     () => [...(accounts.data ?? [])].filter((a) => scope !== "archived" || a.archived_at).sort((a, b) => compareNames(a.name, b.name)),
     [accounts.data, scope],
@@ -57,23 +59,25 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
   const keyCount = (id: string) => (keys.data ?? []).filter((k) => k.principal.kind === "service_account" && k.principal.id === id).length;
   const items = list.map((a) => {
     const n = keyCount(a.id);
+    const count = keys.data && t("project.serviceAccounts.keyCount", "{count, plural, one {# key} other {# keys}}", { count: n });
     return {
       id: a.id,
       textValue: a.name,
       title: a.name,
       subtitle: a.created_by ? t("project.serviceAccounts.createdBy", "Created by {name}", { name: partyName({ kind: "user", id: a.created_by }) }) : undefined,
       meta: (
-        <span className="flex items-center gap-8">
+        <span className="flex min-w-0 items-center gap-8">
           {a.archived_at && <Badge>{common.archived()}</Badge>}
-          {keys.data && (
+          {count && !phone && (
             <Text variant="small" tone="secondary" tabular>
-              {t("project.serviceAccounts.keyCount", "{count, plural, one {# key} other {# keys}}", { count: n })}
+              {count}
             </Text>
           )}
-          <Badge>{grantLabel(a.grant)}</Badge>
+          <Badge shrink>{grantLabel(a.grant)}</Badge>
         </span>
       ),
-      date: formatDate(a.created_at),
+      // Under the role a phone has room for one fact: its keys say more than the day it was made.
+      date: phone && count ? count : formatDate(a.created_at),
     };
   });
 

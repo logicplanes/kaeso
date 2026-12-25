@@ -3,11 +3,17 @@ import type { DiagramTheme } from "./diagram.ts";
 interface PageJob {
   key: string;
   code: string;
+  styled: Record<DiagramTheme, string>;
+}
+
+export interface DiagramLook {
+  config: Record<string, unknown>;
+  css: string;
 }
 
 interface PageInput {
   jobs: PageJob[];
-  configs: Record<DiagramTheme, Record<string, unknown>>;
+  looks: Record<DiagramTheme, DiagramLook>;
   radius: number;
 }
 
@@ -16,20 +22,20 @@ type PageResult = { key: string; ok: true; svg: Record<string, string> } | { key
 interface MermaidApi {
   initialize(config: Record<string, unknown>): void;
   parse(code: string): Promise<unknown>;
-  render(id: string, code: string, container?: Element): Promise<{ svg: string }>;
+  render(id: string, code: string, container?: Element): Promise<{ svg: string; warnings: { message: string }[] }>;
 }
 
 export async function loadFonts(): Promise<void> {
   await Promise.all(["400", "500", "600"].map((w) => document.fonts.load(`${w} 14px "Inter Variable"`)));
 }
 
-export async function renderInPage({ jobs, configs, radius }: PageInput): Promise<PageResult[]> {
+export async function renderInPage({ jobs, looks, radius }: PageInput): Promise<PageResult[]> {
   const mermaid = (window as unknown as { mermaid: MermaidApi }).mermaid;
   const SHAPES = new Set(["rect", "circle", "ellipse", "polygon", "polyline", "path", "line"]);
   const TEXT = new Set(["text", "tspan", "textPath"]);
   const PAINT = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-dasharray", "stroke-opacity", "stroke-linecap", "stroke-linejoin"];
   const TYPE = ["font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline"];
-  const DEFAULTS: Record<string, string> = { opacity: "1", "fill-opacity": "1", "stroke-opacity": "1" };
+  const DEFAULTS: Record<string, string> = { opacity: "1", "fill-opacity": "1", "stroke-opacity": "1", "stroke-dasharray": "none" };
   const GEOMETRY = new Set([
     "d",
     "points",
@@ -50,38 +56,16 @@ export async function renderInPage({ jobs, configs, radius }: PageInput): Promis
     "ry",
     "dx",
     "dy",
-    "refX",
-    "refY",
   ]);
-  const ROUNDED = /\b(label-container|actor|note|cluster|basic|stateGroup|composit)/;
-  const lineOf = (error: unknown): number | undefined => {
-    const hash = (error as { hash?: { loc?: { first_line?: number }; line?: number } }).hash;
-    const fromHash = hash?.loc?.first_line ?? (typeof hash?.line === "number" ? hash.line + 1 : undefined);
-    if (fromHash) return fromHash;
-    const match = /line[:\s]+(\d+)/i.exec(String((error as { message?: string }).message ?? error));
-    return match ? Number(match[1]) : undefined;
-  };
+  const ROUNDED = "g.node > rect, g.cluster > rect, g.statediagram-cluster > rect, rect.actor, rect.note";
   const messageOf = (error: unknown) =>
     String((error as { message?: string }).message ?? error)
       .split("\n")
-      .filter((l) => l.trim() && !/^-*\^$/.test(l.trim()))
+      .filter((l) => l.trim() && !/^\s*\d*\s*\|/.test(l))
       .slice(0, 3)
       .join(" ")
       .replace(/\s+/g, " ")
       .trim();
-  const centre = (svg: SVGSVGElement) => {
-    for (const node of svg.querySelectorAll("g.node")) {
-      const label = [...node.children].find((c) => c.tagName === "g" && c.classList.contains("label")) as SVGGElement | undefined;
-      const shape = [...node.children].find((c) => c !== label && c.tagName !== "g") as SVGGraphicsElement | undefined;
-      const text = label?.querySelector("text");
-      const move = /translate\(\s*(-?[\d.]+)[,\s]+(-?[\d.]+)\s*\)/.exec(label?.getAttribute("transform") ?? "");
-      if (!label || !shape || !text || !move || getComputedStyle(text).textAnchor === "middle") continue;
-      const box = shape.getBBox();
-      const inner = text.getBBox();
-      const x = box.x + box.width / 2 - (inner.x + inner.width / 2);
-      if (Math.abs(x - Number(move[1])) > 0.5) label.setAttribute("transform", `translate(${x}, ${move[2]})`);
-    }
-  };
   const corner = (svg: SVGSVGElement, ground: string) => {
     type Box = { x: number; y: number; width: number; height: number };
     const inRoot = (el: SVGGraphicsElement): Box => {
@@ -96,12 +80,16 @@ export async function renderInPage({ jobs, configs, radius }: PageInput): Promis
       const m = p.getCTM() ?? new DOMMatrix();
       return Array.from({ length: Math.ceil(length / 4) + 1 }, (_, i) => p.getPointAtLength(Math.min(length, i * 4)).matrixTransform(m));
     };
-    const edges = [...svg.querySelectorAll("g.edgePaths path, path.flowchart-link")].flatMap((p) => along(p as SVGGeometryElement));
+    const edges = [...svg.querySelectorAll("g.edgePaths path")].flatMap((p) => along(p as SVGGeometryElement));
     const blocks = [...svg.querySelectorAll("g.node, g.edgeLabel")].map((el) => inRoot(el as SVGGraphicsElement)).filter((b) => b.width > 0);
     const clusters = [...svg.querySelectorAll("g.cluster")].flatMap((cluster) => {
       const frame = cluster.querySelector(":scope > rect") as SVGRectElement | null;
-      const label = cluster.querySelector(":scope > g.cluster-label") as SVGGElement | null;
-      return frame && label ? [{ frame, label, border: along(frame) }] : [];
+      const title = cluster.querySelector(":scope > text.cluster-label");
+      if (!frame || !title) return [];
+      const label = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      title.replaceWith(label);
+      label.append(title);
+      return [{ frame, label, border: along(frame) }];
     });
     const placed: Box[] = [];
     for (const { frame, label } of clusters) {
@@ -128,13 +116,7 @@ export async function renderInPage({ jobs, configs, radius }: PageInput): Promis
       mask.setAttribute("style", `fill:${ground};stroke:none`);
       label.prepend(mask);
       label.setAttribute("transform", `translate(${box.x + 12 - inner.x + spot.x - left}, ${box.y + 8 - inner.y + spot.y - top})`);
-      const topGroup = svg.querySelector(":scope > g") as SVGGElement | null;
-      const from = topGroup?.getCTM();
-      const to = label.getCTM();
-      if (!topGroup || !from || !to) continue;
-      const m = from.inverse().multiply(to);
-      label.setAttribute("transform", `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`);
-      topGroup.append(label);
+      svg.append(label);
     }
   };
   const focusOf = (svg: SVGSVGElement) => {
@@ -146,7 +128,6 @@ export async function renderInPage({ jobs, configs, radius }: PageInput): Promis
     return middles.length > 0 && whole.width > 0 ? middles.reduce((a, b) => a + b, 0) / middles.length : undefined;
   };
   const flatten = (svg: SVGSVGElement, ground: string) => {
-    centre(svg);
     corner(svg, ground);
     const focus = focusOf(svg);
     const plan: [Element, Record<string, string> | null][] = [];
@@ -161,26 +142,22 @@ export async function renderInPage({ jobs, configs, radius }: PageInput): Promis
       const parent = el === svg ? null : el.parentElement && getComputedStyle(el.parentElement);
       const names = [
         ...(el === svg || tag === "g" || TEXT.has(tag) ? TYPE : []),
-        ...(el === svg || tag === "g" || SHAPES.has(tag) || TEXT.has(tag) || tag === "marker" ? PAINT : []),
+        ...(el === svg || tag === "g" || SHAPES.has(tag) || TEXT.has(tag) ? PAINT : []),
       ];
       const attrs: Record<string, string> = {};
       for (const name of names) {
         const value = cs.getPropertyValue(name);
-        if (name === "stroke-dasharray") {
-          const lengths = value.split(/[\s,]+/).map(Number.parseFloat);
-          const gaps = lengths.length === 1 ? lengths : lengths.filter((_, i) => i % 2 === 1);
-          if (!gaps.some((gap) => gap > 0)) continue;
-        }
         if (!value || (parent ? parent.getPropertyValue(name) === value : DEFAULTS[name] === value)) continue;
         attrs[name] = value;
       }
       const opacity = cs.getPropertyValue("opacity");
       if (opacity && opacity !== "1") attrs.opacity = opacity;
-      if (tag === "rect" && el.closest("g") && ROUNDED.test(`${el.getAttribute("class") ?? ""} ${el.parentElement?.getAttribute("class") ?? ""}`)) {
+      if (el.matches(ROUNDED)) {
         const width = Number(el.getAttribute("width") ?? 0);
         const height = Number(el.getAttribute("height") ?? 0);
         const r = Math.min(radius, width / 2, height / 2);
-        if (r > 0) {
+        const pill = Number(el.getAttribute("rx") ?? 0) >= height / 2;
+        if (r > 0 && !pill) {
           attrs.rx = String(r);
           attrs.ry = String(r);
         }
@@ -192,6 +169,7 @@ export async function renderInPage({ jobs, configs, radius }: PageInput): Promis
         el.remove();
         continue;
       }
+      for (const name of [...PAINT, ...TYPE]) el.removeAttribute(name);
       for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
       el.removeAttribute("style");
       el.removeAttribute("class");
@@ -225,23 +203,30 @@ export async function renderInPage({ jobs, configs, radius }: PageInput): Promis
   for (const job of jobs) {
     const svg: Record<string, string> = {};
     let failure: PageResult | null = null;
-    for (const theme of Object.keys(configs) as DiagramTheme[]) {
-      mermaid.initialize(configs[theme]);
+    for (const theme of Object.keys(looks) as DiagramTheme[]) {
+      const { config, css } = looks[theme];
+      mermaid.initialize(config);
+      const sheet = document.createElement("style");
+      sheet.textContent = css;
+      document.head.append(sheet);
       try {
         await mermaid.parse(job.code);
         const host = document.createElement("div");
         document.body.append(host);
-        const { svg: markup } = await mermaid.render(`d${job.key}`, job.code, host);
+        const { svg: markup, warnings } = await mermaid.render(`d${job.key}`, job.styled[theme], host);
+        if (warnings[0]) throw new Error(warnings[0].message);
         host.innerHTML = markup;
         const root = host.querySelector("svg");
         if (!root) throw new Error("mermaid drew nothing");
-        flatten(root, String((configs[theme].themeVariables as Record<string, unknown> | undefined)?.background ?? "none"));
+        flatten(root, String((config.themeVariables as Record<string, unknown> | undefined)?.background ?? "none"));
         svg[theme] = new XMLSerializer().serializeToString(root);
         host.remove();
       } catch (error) {
-        const line = lineOf(error);
+        const { line } = error as { line?: number };
         failure = { key: job.key, ok: false, ...(line ? { line } : {}), message: messageOf(error) };
         break;
+      } finally {
+        sheet.remove();
       }
     }
     results.push(failure ?? { key: job.key, ok: true, svg });

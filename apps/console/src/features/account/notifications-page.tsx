@@ -7,7 +7,7 @@ import { notificationsQuery } from "~/api/queries/me";
 import { useApiMutation } from "~/auth/mutation";
 import { LoadFailed } from "~/features/org/load-failed";
 import { areaName, deliveryOptions, kindWords } from "~/kaeso/notification-kinds";
-import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
+import { SettingsLoading, headingLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 
 type Change = { kind: string; delivery: NotificationDelivery };
@@ -29,12 +29,13 @@ export function NotificationsPage() {
     <SettingsPage
       title={t("account.notifications", "Notifications")}
       context={t("account.title", "Account")}
+      plain
       description={t("account.notificationsPageHint", "The emails Kaeso sends you, and when they go out.")}
     >
       {current.isError ? (
         <LoadFailed query={current} title={t("account.notificationsFailed", "Your notification settings couldn't load")} />
       ) : !settings ? (
-        <SettingsLoading rows={4} />
+        <SettingsLoading sections={[2, 2, 8].map((rows) => ({ title: headingLoading, rows }))} />
       ) : (
         <>
           {!sends && (

@@ -101,6 +101,10 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     var isShown: Bool { window?.isVisible ?? false }
+    var bringForward: (NSWindow) -> Void = { window in
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
 
     // The panel grows and shrinks from its top edge, as Spotlight does, so the field stays under the pointer.
     private func fit(_ height: CGFloat) {
@@ -159,17 +163,18 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
         return NSPoint(x: x.rounded(), y: (top - size.height).rounded())
     }
 
-    func present(over frame: NSRect?) {
+    // Over the window it takes the window's look, which follows the console's theme; on its own it follows macOS.
+    func present(over frame: NSRect?, look: NSAppearance? = nil) {
         guard let window else { return }
         if !window.isVisible {
+            window.appearance = look
             settleContent()
             hostingView.layoutSubtreeIfNeeded()
             let screen = frame.flatMap(Self.screen(showing:)) ?? NSScreen.main ?? NSScreen.screens.first
             let area = frame ?? screen?.visibleFrame ?? .zero
             window.setFrameOrigin(Self.origin(for: window.frame.size, over: area, within: screen?.visibleFrame))
         }
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        bringForward(window)
         DispatchQueue.main.async { [weak window] in window?.invalidateShadow() }
     }
 

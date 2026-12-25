@@ -28,7 +28,7 @@ Die Kurse sind die [Euro-Referenzkurse](https://www.ecb.europa.eu/stats/policy_a
 - **Kurse je US-Dollar.** Ein Kurs je US-Dollar ist ein Kreuzkurs desselben Tages: der EZB-Kurs der Währung geteilt durch ihren Kurs des US-Dollar, auf 12 Nachkommastellen.
 - **Behaltene Kurse.** Schlägt ein Abruf fehl, behält Kaeso seine Kurse, und die Konsole zeigt ihr Datum. Eine Währung, die die EZB nicht mehr listet, behält ihren letzten Kurs.
 
-Instanz-Admins schalten den Abruf unter **Wechselkurse** in der [Instanzverwaltung](../console/instance-administration.md#installationseinstellungen-ändern) aus; die schon geholten Kurse bleiben. Betreiber lenken ihn mit `exchange_rates.url` auf einen Spiegel ([Konfiguration](../self-hosting/configuration.md#wechselkurse)).
+Instanz-Admins schalten den Abruf unter **Wechselkurse holen** in der [Instanzverwaltung](../console/instance-administration.md#installationseinstellungen-ändern) aus; die schon geholten Kurse bleiben. Betreiber lenken ihn mit `exchange_rates.url` auf einen Spiegel ([Konfiguration](../self-hosting/configuration.md#wechselkurse)).
 
 ## Ausgaben
 
@@ -55,9 +55,20 @@ Ein Projekt kann statt der Preise von KPMR eigene zahlen: einen ausgehandelten R
 - **Ab einem Beginn**: jetzt oder ein Tag bis zu fünf Jahre im Voraus, etwa der erste Tag eines Vertrags. Ein geplanter Preis lässt sich zurückziehen, bis er beginnt.
 - **Mit einer Notiz**, etwa „Vertrag 2027“.
 
-Die Reihenfolge ist **Projektpreis › Katalog von KPMR**. Ein Preis, den das Projekt ohne Preise für lange Prompts, Bilder, Audio, Reasoning oder Einheiten setzt, schaltet die von KPMR ab, sodass ein ausgehandelter Preis für jeden Prompt gilt. Die von OpenRouter gemeldeten Kosten und die Kosten, die Anbieter für Videojobs melden, sind für diese Anfragen der Preis von KPMR: Ein Prozentsatz gilt für sie, und die eigenen Token-Preise eines Projekts ersetzen sie nicht.
+Die Reihenfolge ist **Projektpreis › Katalog von KPMR**. Ein Preis, den das Projekt ohne Preise für lange Prompts, Bilder, Audio, Reasoning oder Einheiten setzt, schaltet die von KPMR ab, sodass ein ausgehandelter Preis für jeden Prompt gilt. Nur der Preis von KPMR pro Websuche bleibt, denn Anbieter berechnen Suchen zusätzlich zu den Tokens. Die von OpenRouter gemeldeten Kosten und die Kosten, die Anbieter für Videojobs melden, sind für diese Anfragen der Preis von KPMR: Ein Prozentsatz gilt für sie, und die eigenen Token-Preise eines Projekts ersetzen sie nicht.
 
 Alles, was die Kosten einer Anfrage berechnet, nutzt den Preis des Projekts: der Header `kaeso-cost` und `usage.cost`, das Anfrageprotokoll und seine Exporte, Analysen, Ausgabenbudgets samt dem, was laufende Anfragen halten ([wie Limits funktionieren](limits.md)), Budgetwarnungen, der Routenschritt `best: cheapest`, der Playground, Evals und Batches zum Batch-Anteil des Anbieters an diesem Preis. Ein Modell, das KPMR nicht bepreisen kann, hat einen Preis, sobald das Projekt ihn setzt, sodass ein Ausgabenbudget es zulässt.
+
+Manche Antworten sagen, dass der Anbieter sie zu einem anderen Satz als seiner Preisliste berechnet. Kaeso multipliziert dann den Preis, den das Projekt zahlt, außer für Websuchen:
+
+| Die Antwort sagt | Kaeso berechnet |
+| --- | --- |
+| `speed: "fast"` von Anthropic ([Fast Mode](https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing)) | Das 2-Fache des Preises |
+| `inference_geo: "us"` von Anthropic ([Datenresidenz](https://platform.claude.com/docs/en/about-claude/pricing#data-residency-pricing)) | Das 1,1-Fache des Preises |
+| `service_tier: "flex"` von OpenAI ([Flex Processing](https://developers.openai.com/api/docs/guides/flex-processing)) | Den halben Preis |
+| Jeder andere `service_tier` von OpenAI mit eigenen Preisen, etwa `fast` oder `priority`, oder das Advisor-Tool von Anthropic, das ein anderes Modell beantwortet | Den Listenpreis, als **Unbekannt** markiert: Der Anbieter berechnet mehr, und KPMR listet keinen Preis dafür |
+
+Eine Komprimierung (Compaction) durch Claude zählt als eigener Aufruf, zum Preis für die Länge ihres eigenen Prompts.
 
 Der Verlauf bleibt, wie er war. Eine Anfrage kostet den Preis, der galt, als Kaeso sie zuließ, auch wenn sich der Preis ändert, während sie läuft, und nichts schon Protokolliertes wird neu berechnet. Das Anfrageprotokoll hält für jede Anfrage fest, woher ihr Preis kam (`kpmr`, `project`, `provider` oder `source`), die Preisversion des Projekts und die Token-Preise, zu denen sie berechnet wurde. Preisänderungen von KPMR ändern nie den Preis eines Projekts; **Preise** zeigt, wenn sich der Preis von KPMR geändert hat, seit der des Projekts gesetzt wurde.
 
@@ -69,7 +80,7 @@ Ein Ausgabenbudget wird in der Währung der Organisation gesetzt, gezeigt und ge
 
 ## In der Platform API
 
-`GET /platform/v1/orgs/{org}` liefert `currency`, und `PATCH` setzt sie. Die Nutzungs- und Zeitverlauf-Endpunkte, das Anfrageprotokoll und geteilte Links geben jede `cost` in US-Dollar und `converted_cost` in der `currency` der Organisation an. `amount` und `used` eines Ausgabenbudgets sind in seiner `currency`, und der Filter `min_cost` des Anfrageprotokolls nimmt einen Betrag in der Währung der Organisation. `GET /platform/v1/me/exchange-rates` listet die Kurse ([Platform API](../api/platform-api.md)).
+`GET /platform/v1/orgs/{org}` liefert `currency`, und `PATCH` setzt sie. Die Nutzungs- und Zeitverlauf-Endpunkte, das Anfrageprotokoll und geteilte Links geben jede `cost` in US-Dollar und `converted_cost` in der `currency` der Organisation an. `amount` und `used` eines Ausgabenbudgets sind in seiner `currency`, und der Filter `min_cost` des Anfrageprotokolls nimmt einen Betrag in der Währung der Organisation. `GET /platform/v1/me/exchange-rates` listet die Kurse ([Platform API](../api/platform-api.md)). Das Anfrage-Log speichert Kosten auf 12 Nachkommastellen eines Dollars und die Nutzung auf 9, und ein Budget rundet jede Anfrage auf die neunte auf; ihre Summen können daher um ein Milliardstel Dollar pro Anfrage abweichen.
 
 ## Nächste Schritte
 

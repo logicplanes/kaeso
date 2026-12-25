@@ -11,6 +11,7 @@ import {
   Empty,
   Input,
   Link,
+  MODEL_SERVER_SITES,
   Menu,
   ProviderBadge,
   ProviderPicker,
@@ -125,6 +126,29 @@ function serverName(servers: readonly ServerView[], server: ServerKind | null | 
   return servers.find((s) => s.server === server)?.name;
 }
 
+/** The software a custom provider runs, with its mark, its name and its own site. */
+function ServerSoftware({ servers, server }: { servers: readonly ServerView[]; server: string | null | undefined }) {
+  const known = servers.find((s) => s.server === server);
+  const mark = serverMark(known?.server);
+  const site = mark && MODEL_SERVER_SITES[mark];
+  if (!known || !site) return null;
+  return (
+    <div className="flex min-w-0 items-center gap-12">
+      <span aria-hidden className="flex">
+        <ProviderBadge provider={`custom:${known.server}`} mark={mark} name={known.name} size="page" />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <Link href={site} variant="standalone" external className="max-w-full">
+          {known.name}
+        </Link>
+        <Text variant="small" tone="secondary" truncate>
+          {new URL(site).host.replace(/^www\./, "")}
+        </Text>
+      </span>
+    </div>
+  );
+}
+
 function serverOptions(servers: readonly ServerView[]) {
   return [
     ...servers.map((s) => ({
@@ -237,7 +261,7 @@ export function CustomProvidersTab({ org, adding, onAddingChange }: { org: strin
         (p: CustomProviderView) => p,
         (p: CustomProviderView) => (
           <span className="flex min-w-0 items-center gap-8 sm:gap-12">
-            <ProviderBadge provider={`custom:${p.id}`} name={p.name} mark={serverMark(p.server)} size="lg" />
+            <ProviderBadge provider={`custom:${p.id}`} name={p.name} mark={serverMark(p.server)} size="xl" />
             <span className="flex min-w-0 flex-col">
               <span className="flex min-w-0 items-center gap-8">
                 <Text weight="medium" truncate>
@@ -513,6 +537,7 @@ function SettingsFields({
   const keysLeft = editing && draft.auth === "none" && editing.auth !== "none" && editing.in_use.keys > 0;
   return (
     <div className="flex flex-col gap-20">
+      <ServerSoftware servers={servers} server={draft.server} />
       <Input
         label={t("common.name", "Name")}
         value={draft.name}
@@ -767,6 +792,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
           onContinue: runDetection,
           content: (
             <div className="flex flex-col gap-20">
+              <ServerSoftware servers={servers} server={software} />
               <Input
                 label={t("orgHome.custom.baseUrl", "Base URL")}
                 description={t("orgHome.custom.serverUrlHint", "The address you'd give an SDK; Kaeso drops /v1 and endpoint paths.")}

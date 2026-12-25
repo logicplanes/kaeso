@@ -28,14 +28,23 @@ function readDir(dir) {
 
 const authorOf = (author) => (typeof author === "string" ? author : author?.name);
 
-/** One package per name and version, from `pnpm licenses list --json`, sorted by name. */
-export function packagesOf(listed) {
+const versionIn = (path) => JSON.parse(readFileSync(join(path, "package.json"), "utf8")).version;
+
+/**
+ * One package per name and version, from `pnpm licenses list --json`, sorted by name. A version installed with different
+ * peers has a folder for each, so its place in the list doesn't say which version a folder holds.
+ */
+export function packagesOf(listed, versionAt = versionIn) {
   const out = [];
   for (const packages of Object.values(listed))
-    for (const p of packages)
-      p.versions.forEach((version, i) =>
-        out.push({ name: p.name, version, license: p.license, author: authorOf(p.author), homepage: p.homepage, path: p.paths[i] }),
-      );
+    for (const p of packages) {
+      const folders = p.paths.map((path) => ({ path, version: versionAt(path) }));
+      for (const version of p.versions) {
+        const path = folders.find((folder) => folder.version === version)?.path;
+        if (!path) throw new Error(`pnpm lists no folder of ${p.name} ${version}`);
+        out.push({ name: p.name, version, license: p.license, author: authorOf(p.author), homepage: p.homepage, path });
+      }
+    }
   return out.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 }
 

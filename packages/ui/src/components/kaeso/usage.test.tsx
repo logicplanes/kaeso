@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { LimitMeter, UsageBreakdown } from "./usage.js";
+import { phone } from "../../../test/phone.js";
 import { LocaleProvider, type UiMessages } from "../../i18n/index.js";
 import de from "../../i18n/locales/de.js";
 import zhCN from "../../i18n/locales/zh-CN.js";
@@ -51,6 +52,14 @@ describe("UsageBreakdown", () => {
 });
 
 describe("LimitMeter", () => {
+  it("on a phone says what happened, how much and when it starts over in whole lines, none beginning with a dot", () => {
+    phone();
+    render(<LimitMeter kind="spend" scope="Spend budget" window="Per month" used={7290} limit={90} valueLabel="$7,290.13 of $90.00" resets="Resets 1 Jan" />);
+    const over = screen.getByText("Over the limit, requests refused");
+    expect(over).toHaveClass("max-sm:block");
+    expect(over.parentElement).toHaveTextContent("Over the limit, requests refused$7,290.13 of $90.00 · Per month");
+    vi.restoreAllMocks();
+  });
   it("shows a hard limit with its window and reset", () => {
     const { container } = render(
       <LimitMeter kind="spend" scope="Production" window="per month" used={400} limit={500} valueLabel="$400.00 of $500.00" resets="Resets 1 Nov" />,

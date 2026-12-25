@@ -8,7 +8,7 @@ Let your members sign in through your organization's identity provider instead o
 
 ## Connect an identity provider
 
-Single sign-on lets members sign in through your identity provider, over OpenID Connect or SAML 2.0. First create an app for Kaeso at your provider. Then, under **Security**, choose **Connect an identity provider** and answer five steps. The first step chooses the protocol; this list follows OpenID Connect, and [SAML single sign-on](../self-hosting/sign-in-saml.md) has SAML's steps:
+Single sign-on lets members sign in through your identity provider, over OpenID Connect or SAML 2.0. First create an app for Kaeso at your provider. Then, under **Security**, choose **Connect** beside **Identity provider** and answer five steps. The first step chooses the protocol; this list follows OpenID Connect, and [SAML single sign-on](../self-hosting/sign-in-saml.md) has SAML's steps:
 
 1. **Where is your identity provider?** The step shows the **Redirect URL** to register in the app as its sign-in callback. Enter the app's issuer URL, such as `https://login.example.com`.
 2. **Which app signs people in?** Enter its client id and client secret.
@@ -73,7 +73,7 @@ Under **Security**, you can tighten how members get into the organization:
 
 - **Require single sign-on.** Accounts at its verified domains sign in only through SSO; guests keep their own sign-in. The accounts it manages can't sign in with a password or a sign-in link anywhere on the install, and their other sessions end, with the agents and portal clients approved in them. It needs a connected provider.
 - **Require two-factor authentication.** Members need a sign-in with a code from their authenticator, with a password or a sign-in link. A sign-in through single sign-on is enough too, from the organization's own provider or the one that manages the member's account.
-- **Maximum key lifetime.** The longest a new key may live, in days, or **No limit**. Existing keys keep their expiry, and a project can set a shorter limit.
+- **Maximum key lifetime.** The longest a new key may live, in days, or **Unlimited key lifetime**. Existing keys keep their expiry, and a project can set a shorter limit.
 
 Turning on **Require two-factor authentication** asks first and names the active members without an authenticator app whom it would lock out, leaving out accounts the organization manages while it requires single sign-on.
 

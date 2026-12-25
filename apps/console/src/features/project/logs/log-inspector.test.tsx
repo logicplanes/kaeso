@@ -8,6 +8,7 @@ import { alias, apiKey, catalogueModel, externalSource, me, projectData, project
 import { logContent, logEntry, logRow, logsData, playgroundModel } from "~/test/fixtures/project-logs";
 import { notifications } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 
 const sheet = () => screen.findByRole("dialog", { name: /^\d{3}/ });
@@ -39,6 +40,15 @@ const kppReply = {
 };
 
 describe("LogInspector", () => {
+  it("on a phone, says under the title that a request streamed, where a wide sheet has a badge", async () => {
+    asPhone();
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    logsData({ rows: [logRow()], entries: [logEntry({ id: "req_0042", endpoint: "/v1/messages", stream: true })] });
+    await renderApp(projectPath("logs?log=req_0042"));
+    await waitFor(async () => expect(await sheet()).toHaveTextContent("/v1/messages · Streamed · req_0042"));
+  });
+
   it("sums up a failed streamed request from the playground", async () => {
     signedIn();
     projectData({ accounts: [serviceAccount()], models: [catalogueModel()] });

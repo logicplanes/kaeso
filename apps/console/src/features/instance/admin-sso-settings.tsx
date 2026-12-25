@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Select, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
+import { Select, SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { SettingsView } from "~/api/generated/types";
 import { instanceSsoOrgsQuery } from "~/api/queries/instance";
@@ -9,7 +9,7 @@ import { t } from "~/i18n";
 
 const NONE = "none";
 
-export function AdminSsoSettings({ settings }: { settings: SettingsView }) {
+export function AdminSsoRow({ settings }: { settings: SettingsView }) {
   const orgs = useQuery(instanceSsoOrgsQuery);
   const current = settings.admin_sso ?? null;
   const save = useApiMutation({
@@ -34,30 +34,22 @@ export function AdminSsoSettings({ settings }: { settings: SettingsView }) {
       ? t("instance.adminSso.onHint", "Applies to admins whose account the organization manages.")
       : t("instance.adminSso.disconnected", "{org} has no SSO connection, so this has no effect.", { org: current.name });
   return (
-    <Section
-      spacing="settings"
-      title={t("instance.adminSso.title", "Instance admins")}
-      description={t("instance.adminSso.sectionHint", "Changing it needs a recent sign-in with a password or an email link.")}
-    >
-      <SettingsGroup>
-        <SettingsRow
-          title={t("instance.adminSso.label", "Single sign-on for instance admins")}
-          description={description}
-          control={
-            <div className="w-full sm:w-240">
-              <Select
-                aria-label={t("instance.adminSso.label", "Single sign-on for instance admins")}
-                size="sm"
-                fullWidth
-                value={current?.org ?? NONE}
-                disabled={save.isPending || orgs.isPending}
-                onValueChange={(v: string) => v !== (current?.org ?? NONE) && save.mutate(v === NONE ? null : v)}
-                options={options}
-              />
-            </div>
-          }
-        />
-      </SettingsGroup>
-    </Section>
+    <SettingsRow
+      title={t("instance.adminSso.label", "Single sign-on for instance admins")}
+      description={description}
+      control={
+        <div className="w-full sm:w-240">
+          <Select
+            aria-label={t("instance.adminSso.label", "Single sign-on for instance admins")}
+            size="sm"
+            fullWidth
+            value={current?.org ?? NONE}
+            disabled={save.isPending || orgs.isPending}
+            onValueChange={(v: string) => v !== (current?.org ?? NONE) && save.mutate(v === NONE ? null : v)}
+            options={options}
+          />
+        </div>
+      }
+    />
   );
 }

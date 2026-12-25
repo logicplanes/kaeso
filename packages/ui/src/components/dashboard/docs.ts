@@ -12,7 +12,7 @@ export const docs = {
       wideColumns:
         "More columns once the dashboard is wide enough for those too, when its cells need more room each than `columns` alone would leave them: two from 768px and four from 1024px keeps every cell wide enough to read. A cell spans in both (`@dashboard-2:col-span-1 @dashboard-4:col-span-2`).",
       surface:
-        "How the cells meet: `grid` joins them on one surface split by hairlines, for totals with the chart they pick; `cards` sets each apart, for lists and charts that stand alone.",
+        "How the cells meet: `grid` joins them on one surface split by hairlines, for totals with the chart they pick; `cards` sets each apart, for lists and charts that stand alone, and on a phone leaves the surfaces out, so they run from margin to margin.",
       columns:
         "Columns once the dashboard is wide enough for them: two from 768px of its own width, three and twelve from 960px, four from 1024px, five from 1280px, six from 1536px. 12 for free layouts.",
     },
@@ -24,6 +24,7 @@ export const docs = {
       actions: 'Ghost buttons that open the page behind the cell: "Request logs", "Limits".',
       children: "The cell's content: a `Readout`, then a chart, a meter or a `RankList`.",
       href: "Turns the title into a link with a chevron, to the page that tells the cell's whole story.",
+      lead: "What stands above the title, across the cell: `MetricTabs` with `figures` over the chart they pick.",
       title: 'What the cell shows: "Cache hit", "Models by requests".',
     },
   },
@@ -37,11 +38,13 @@ export const docs = {
   },
   MetricTabs: {
     description:
-      "The head of a `Dashboard`'s lead chart: a row of quiet pills names the metrics, and under it the chosen one's total stands alone and large, with its change and note. It decides what the chart below draws; arrow keys, Home and End move between them, and the row scrolls sideways where it doesn't fit. Never a grid of boxed totals.",
+      "The head of a `Dashboard`'s lead chart: a row of quiet pills names the metrics, and under it the chosen one's total stands alone and large, with its change and note. With `figures` every total stands under its name instead, for a page people read at a glance. It decides what the chart below draws; arrow keys, Home and End move between them, and the row of pills scrolls sideways where it doesn't fit. Never a grid of boxed totals: only the chosen one has a fill.",
     props: {
       "aria-label": 'The tabs\' accessible name, such as "Metric to chart".',
       controls: "The id of the chart the tabs drive.",
-      items: 'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days".',
+      figures: "Every total under its name with its change, in one row of equal columns, two by two on a phone. Put it in a `DashboardCell`'s `lead`.",
+      items:
+        'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days"; with `figures`, `about` says in a tooltip and to screen readers what the change compares, or why there is none.',
       loading: "While the totals load: the pills stay usable, and the headline keeps its height and shows the number's shape.",
       orientation:
         "Pills over one headline (`horizontal`), or totals in a side column (`vertical`) from 1280px and a two-by-two grid below it, each tab with its number on its own line and its trend underneath.",
@@ -75,6 +78,7 @@ export const docs = {
       loading: "While the rows load: `rows` lines of their shape.",
       onOpen:
         "Called with a row's id when it is chosen; without it, rows are plain text, as is a row with `opens: false`. Rows that open something grow to 44px on a touch screen.",
+      fill: "Shares the cell's height among the rows, up to 56px each, so a short list ends with the cells beside it; `rows` then only shapes loading and empty.",
       onRetry: "Loads the rows again; shows Try again under a failure.",
       rows: "How many lines the list holds room for: the loading state shows that many, an empty list draws that many faintly, and while it can load (`loading` is passed) a short list keeps that room, so nothing under it moves.",
     },

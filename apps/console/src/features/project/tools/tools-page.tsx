@@ -6,9 +6,10 @@ import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
+import { usePhone } from "~/shell/use-phone";
 import type { Hint } from "~/kaeso/mcp-servers";
 import { ConnectTab } from "./connect-tab";
-import { ServersTab, type ServersSort } from "./servers-tab";
+import { ServersTab, UseServer, type ServersSort } from "./servers-tab";
 import { ToolSheet } from "./tool-sheet";
 import { ToolsTab } from "./tools-tab";
 
@@ -31,6 +32,7 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
   const grants = useQuery(portalGrantsQuery(org, project));
   const setSearch = (patch: SearchPatch<ToolsSearch>) =>
     void navigate({ to: "/orgs/$org/projects/$project/tools", params: { org, project }, search: patchSearch(search, patch), replace: true });
+  const phone = usePhone();
   const connect = () => setSearch({ tab: "connect", tool: undefined });
   const connectLabel = t("project.tools.connect", "Connect a client");
   usePageCreateAction(tab === "connect" ? null : { label: connectLabel, run: connect });
@@ -57,10 +59,14 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
           </Tabs>
         }
         actions={
-          tab !== "connect" && (
-            <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={connect}>
-              {connectLabel}
-            </Button>
+          phone && tab === "servers" ? (
+            <UseServer org={org} project={project} primary />
+          ) : (
+            tab !== "connect" && (
+              <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={connect}>
+                {connectLabel}
+              </Button>
+            )
           )
         }
       />

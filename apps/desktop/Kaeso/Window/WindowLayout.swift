@@ -1,45 +1,60 @@
 import AppKit
 
-// Where the page's parts sit around the window's title bar. The title bar is AppKit's (TitlebarMetrics) and never scales
-// with the page. Below it the console draws its card, on a wide window 8 CSS pixels in from the window's other edges
-// (shell.css); page zoom scales those pixels, so the card's inset and radius follow it.
+// The console's page fills the window beside the sidebar, up to its top edge: its header is the title bar's row, and its corners
+// are the window's own (shell.css). The title bar is AppKit's (TitlebarMetrics) and never scales with the page.
 struct ChromeLayout: Equatable, Sendable {
     var zoom: CGFloat
     var titlebar: CGFloat
-    var inset: CGFloat
-    var radius: CGFloat
 
-    // The console's lg breakpoint, 64rem: below it the console shows its phone bar and no card.
+    // The console's lg breakpoint, 64rem: below it the console shows its phone bar and no sidebar.
     static let wideWidth: CGFloat = 1024
 
-    static func make(zoom: CGFloat, width: CGFloat, showsConsole: Bool, titlebar: CGFloat) -> ChromeLayout {
-        let zoom = zoom > 0 ? zoom : 1
-        let inset = showsConsole && isWide(width: width, zoom: zoom) ? Titlebar.cardInset * zoom : 0
-        return ChromeLayout(zoom: zoom, titlebar: titlebar, inset: inset, radius: Titlebar.cardRadius * zoom)
+    static func make(zoom: CGFloat, titlebar: CGFloat) -> ChromeLayout {
+        ChromeLayout(zoom: zoom > 0 ? zoom : 1, titlebar: titlebar)
     }
 
     static func isWide(width: CGFloat, zoom: CGFloat) -> Bool {
         width / (zoom > 0 ? zoom : 1) >= wideWidth
     }
 
-    func geometry(leading: CGFloat) -> ShellGeometry {
-        ShellGeometry(titlebar: (titlebar / zoom).rounded(), leading: (leading / zoom).rounded(), control: (Titlebar.buttonSize / zoom).rounded())
-    }
-
-    // The page starts its content at the title bar's height in whole CSS pixels, so a zoomed page may start a fraction of a
-    // point off the title bar; the window's own views follow the page.
-    var contentTop: CGFloat { geometry(leading: 0).titlebar * zoom }
-}
-
-enum PageCard {
-    static func frame(in bounds: NSRect, layout: ChromeLayout, sidebar: CGFloat, wide: Bool) -> NSRect {
-        guard wide else { return bounds }
-        let x = sidebar > 0 ? sidebar : layout.inset
-        return NSRect(
-            x: x, y: layout.inset,
-            width: max(0, bounds.width - x - layout.inset), height: max(0, bounds.height - layout.contentTop - layout.inset)
+    // What the page needs, in its own pixels: the rail is as wide as the window buttons with the same room on both sides of them,
+    // and the page's line leaves room for back and forward, or for all three buttons while the panel is hidden.
+    @MainActor
+    func geometry(leading: CGFloat, rail: CGFloat, card: Bool) -> ShellGeometry {
+        let history = Titlebar.lineEdge + 2 * Titlebar.buttonSize + Titlebar.buttonGap + Titlebar.pageGap
+        return ShellGeometry(
+            titlebar: (titlebar / zoom).rounded(),
+            leading: (leading / zoom).rounded(),
+            rail: Self.rail(rail, zoom: zoom) / zoom,
+            inset: Card.inset / zoom,
+            corner: Card.radius / zoom,
+            history: history / zoom,
+            controls: (history + Titlebar.buttonSize + Titlebar.sidebarGap) / zoom,
+            card: card
         )
     }
+
+    // The console's rail is 52 CSS pixels wide and never gets narrower, so a page zoomed far in widens it past the buttons' own room.
+    static func rail(_ width: CGFloat, zoom: CGFloat) -> CGFloat { max(width, 52 * zoom) }
+
+    static func page(in bounds: NSRect, sidebar: CGFloat, inset: CGFloat = 0) -> NSRect {
+        let x = min(sidebar, bounds.width)
+        return NSRect(x: x, y: inset, width: max(0, bounds.width - x - inset), height: max(0, bounds.height - 2 * inset))
+    }
+}
+
+// Beside a rail the sidebar's panel and the page are one card on the window's ground, its corners on the window's centres.
+enum Card {
+    static let inset: CGFloat = 8
+    @MainActor static var radius: CGFloat { max(6, SystemWindow.cornerRadius - inset) }
+}
+
+// The glass pane of a sidebar without a rail floats inside the window, with the corners of a sidebar of macOS 26.
+enum GlassPane {
+    static let inset: CGFloat = 8
+    static let radius: CGFloat = 26 - inset
+    // How far shell.css moves the sidebar's rows in from the pane's edges.
+    static let padding: CGFloat = 6
 }
 
 enum WindowTitle {

@@ -1,6 +1,6 @@
 {
   "name": "kaeso",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "private": true,
   "description": "Kaeso, the open-source, self-hosted AI gateway: the TypeScript workspace of the console, the documentation and the UI library.",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "url": "https://github.com/logicplanes/kaeso/issues"
   },
   "type": "module",
-  "packageManager": "pnpm@11.21.0",
+  "packageManager": "pnpm@11.29.1",
   "engines": {
     "node": ">=24.12.0"
   },
@@ -31,7 +31,6 @@
     "i18n": "pnpm -r --if-present i18n",
     "knip": "pnpm build:packages && pnpm --filter kaeso-console generate && pnpm --filter kaeso-showcase gen && knip",
     "licenses:check": "node scripts/licenses.mjs && node scripts/brand-assets.mjs && pnpm -r --if-present licenses:check",
-    "lastmod": "pnpm --filter kaeso-docs lastmod && pnpm --filter kaeso-showcase lastmod",
     "release:check": "node scripts/check-pack.mjs",
     "release:notes": "node scripts/release-notes.mjs",
     "e2e": "pnpm -r --workspace-concurrency=1 --if-present e2e",

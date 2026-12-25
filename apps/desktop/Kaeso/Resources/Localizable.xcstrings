@@ -506,23 +506,6 @@
         }
       }
     },
-    "Close Tab" : {
-      "comment" : "File menu item.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab schließen"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭标签页"
-          }
-        }
-      }
-    },
     "Close Window" : {
       "comment" : "File menu item.",
       "localizations" : {
@@ -1203,23 +1186,6 @@
         }
       }
     },
-    "New Tab" : {
-      "comment" : "File menu item.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuer Tab"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新建标签页"
-          }
-        }
-      }
-    },
     "Next Match" : {
       "comment" : "Find bar button.",
       "localizations" : {
@@ -1356,23 +1322,6 @@
         }
       }
     },
-    "Open Link in New Tab" : {
-      "comment" : "Context menu item of a link in the page.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link in neuem Tab öffnen"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在新标签页中打开链接"
-          }
-        }
-      }
-    },
     "Open in Browser" : {
       "comment" : "Opens the instance's page in the default browser.",
       "localizations" : {
@@ -1505,23 +1454,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出 Kaeso"
-          }
-        }
-      }
-    },
-    "Recent Pages" : {
-      "comment" : "The title bar's clock button, which lists the pages opened last.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letzte Seiten"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近的页面"
           }
         }
       }
@@ -1679,23 +1611,6 @@
         }
       }
     },
-    "Reopen Last Closed Tab" : {
-      "comment" : "File menu item.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zuletzt geschlossenen Tab wieder öffnen"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新打开上次关闭的标签页"
-          }
-        }
-      }
-    },
     "Search instances or enter an address" : {
       "comment" : "Placeholder and accessibility label of the instance list's field.",
       "localizations" : {
@@ -1798,40 +1713,6 @@
         }
       }
     },
-    "Show Next Tab" : {
-      "comment" : "Window menu item.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nächsten Tab anzeigen"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示下一个标签页"
-          }
-        }
-      }
-    },
-    "Show Previous Tab" : {
-      "comment" : "Window menu item.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vorherigen Tab anzeigen"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示上一个标签页"
-          }
-        }
-      }
-    },
     "Show Sidebar" : {
       "comment" : "View menu item.",
       "localizations" : {
@@ -1879,23 +1760,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示替换"
-          }
-        }
-      }
-    },
-    "Show Tab %lld" : {
-      "comment" : "Hidden Window menu item for ⌘1 to ⌘9; %lld is the tab's place.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab %lld anzeigen"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示标签页 %lld"
           }
         }
       }

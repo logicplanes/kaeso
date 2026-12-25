@@ -285,6 +285,16 @@ export const providerMark = {
   "amazon-bedrock-layers": mode("#5c596a", "#b8b2c7"),
   "fal-lens": mode("#275d85", "#9ac7ec"),
   "qianfan-sails": mode("#965526", "#e1ab79"),
+  // The owners' own colours, which their permission leaves unchanged in both themes; Docker's are its approved pairs.
+  cartesia: mode("#309d4b", "#309d4b"),
+  "docker-model-runner": mode("#101010", "#fffdfa"),
+  "docker-model-runner-ground": mode("#fffdfa", "#101010"),
+  siliconflow: mode("#6e29f5", "#6e29f5"),
+  standardcompute: mode("#e2c07f", "#e2c07f"),
+  "xinference-orange": mode("#e9a85e", "#e9a85e"),
+  "xinference-pink": mode("#f52b76", "#f52b76"),
+  "xinference-violet": mode("#6a0cf5", "#6a0cf5"),
+  "xinference-lilac": mode("#ab66f3", "#ab66f3"),
 } as const;
 
 export const type = {
@@ -307,7 +317,7 @@ export const weight = {
 } as const;
 
 export const font = {
-  sans: '"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+  sans: '"Inter Variable", Inter, "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
   mono: '"Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
   features: '"cv11", "ss01", "ss03"',
 } as const;
@@ -456,7 +466,9 @@ export const width = {
   // A summary under a title: about 70 characters of Inter a line, where 68ch ran to 90.
   summary: "52ch",
   settings: 760,
+  /** @deprecated Settings pages have one width, `settings`; goes with the next minor release. */
   settingsWide: 1040,
+  /** @deprecated Settings pages have one width, `settings`; goes with the next minor release. */
   settingsSplit: 968,
   auth: 400,
   menuMin: 220,

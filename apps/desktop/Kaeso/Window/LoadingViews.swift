@@ -1,24 +1,26 @@
 import AppKit
 
-// Stands in for the console while it loads: its card in the console's own color where the console last had it, and a
-// spinner only when loading takes long enough to notice.
+// Stands in for the console while it loads: its page in the console's own color where the console last had it, as a card or
+// parted from the sidebar by the line shell.css draws, and a spinner only when loading takes long enough to notice.
 @MainActor
 final class PagePlaceholder: NSView {
-    private let card = CALayer()
+    private let page = CALayer()
+    private let edge = CALayer()
     private let spinner = NSProgressIndicator()
     private let caption = NSTextField(labelWithString: "")
     private var waiting: Task<Void, Never>?
 
-    var cardFrame: NSRect? { didSet { needsLayout = true } }
-    var cardColor: NSColor? { didSet { needsDisplay = true } }
-    var cardRadius: CGFloat = 0 { didSet { needsDisplay = true } }
-    var cardEdge = false { didSet { needsDisplay = true } }
+    var pageFrame: NSRect? { didSet { needsLayout = true } }
+    var pageColor: NSColor? { didSet { needsDisplay = true } }
+    var look = Look.parted { didSet { needsLayout = true } }
+
+    enum Look { case plain, parted, card }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.addSublayer(card)
-        card.cornerCurve = .continuous
+        layer?.addSublayer(page)
+        layer?.addSublayer(edge)
         spinner.style = .spinning
         spinner.controlSize = .regular
         spinner.isDisplayedWhenStopped = false
@@ -42,14 +44,8 @@ final class PagePlaceholder: NSView {
 
     override func updateLayer() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            card.backgroundColor = cardColor?.cgColor
-            card.cornerRadius = cardRadius
-            card.borderWidth = cardEdge ? 0.5 : 0
-            card.borderColor = NSColor.separatorColor.cgColor
-            card.shadowOpacity = cardEdge && cardRadius > 0 ? 1 : 0
-            card.shadowColor = NSColor.black.withAlphaComponent(0.06).cgColor
-            card.shadowRadius = 10
-            card.shadowOffset = CGSize(width: 0, height: -3)
+            page.backgroundColor = pageColor?.cgColor
+            edge.backgroundColor = NSColor.labelColor.withAlphaComponent(0.09).cgColor
         }
     }
 
@@ -57,10 +53,14 @@ final class PagePlaceholder: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        card.frame = cardFrame ?? .zero
-        card.isHidden = cardFrame == nil || cardColor == nil
+        page.frame = pageFrame ?? .zero
+        page.isHidden = pageFrame == nil || pageColor == nil
+        edge.frame = NSRect(x: page.frame.minX - 0.5, y: page.frame.minY, width: 0.5, height: page.frame.height)
+        edge.isHidden = page.isHidden || look != .parted || page.frame.minX == 0
+        page.cornerRadius = look == .card ? Card.radius : 0
+        page.cornerCurve = .continuous
         CATransaction.commit()
-        let area = cardFrame ?? bounds
+        let area = pageFrame ?? bounds
         let size = spinner.fittingSize
         spinner.frame = NSRect(x: (area.midX - size.width / 2).rounded(), y: (area.midY - size.height / 2).rounded(), width: size.width, height: size.height)
         let text = caption.fittingSize

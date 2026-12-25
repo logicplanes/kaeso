@@ -180,9 +180,11 @@ export function OrgLimitsPage({ org }: { org: string }) {
       }
     >
       <List
+        stackOnPhone
         aria-label={t("org.limits.title", "Limits")}
         items={items}
         loading={limits.isPending}
+        {...(canManage ? { onOpen: (item: { id: string }) => open(list.find((l) => l.id === item.id)) } : {})}
         ghost={!limits.isError && { subtitle: false, meta: 1 }}
         empty={
           limits.isError ? (

@@ -10,7 +10,7 @@ Die Anleitungen folgen der Reihenfolge, in der ein neues Team sie braucht: zuers
 
 ## In der Konsole zurechtfinden
 
-Die Seitenleiste zeigt die Seiten der Organisation, oder die eines Projekts, wenn Sie darin arbeiten. Das Menü oben wechselt die Organisation und öffnet die **Organisationseinstellungen**, auch in einem Projekt; dort führt **Alle Projekte** unter **Suchen** zurück, und der Name des Projekts steht über seinen Seiten. Unter den Projekten einer Organisation führt **Verwaltung** zu ihren Mitgliedern, Limits, dem Audit-Log und den Einstellungen. **Suchen** darunter öffnet die Befehlspalette.
+Die Seitenleiste zeigt die Seiten der Organisation, oder die eines Projekts, wenn Sie darin arbeiten. Das Menü oben wechselt die Organisation und öffnet die **Organisationseinstellungen**, auch in einem Projekt; dort führt **Alle Projekte** unter **Suchen** zurück, und der Name des Projekts steht über seinen Seiten. Bei mehr als 20 Projekten zeigt eine Organisation die fünf, die Sie in diesem Browser zuletzt geöffnet haben, und einen Link zu allen. Unter den Projekten führt **Verwaltung** zu den Mitgliedern, Limits, dem Audit-Log und den Einstellungen. **Suchen** darunter öffnet die Befehlspalette.
 
 Auf den Seiten der Organisation führt **Zuletzt geöffnet** unter den Projekten die Schlüssel, Modelle, Mitglieder, Dienstkonten und Anfragen auf, die Sie darin zuletzt geöffnet haben. Die Seiten eines Projekts stehen in drei Gruppen: zuerst die für die tägliche Arbeit, dann **Gateway** für das, was das Projekt bereitstellt, und **Verwaltung** für seine Mitglieder, das Audit-Log und die Einstellungen.
 

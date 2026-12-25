@@ -135,7 +135,7 @@ describe("the command palette", () => {
     await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
     const found = await screen.findByRole("option", { name: /north-batch/ });
     const list = screen.getByRole("listbox", { name: "Results" });
-    expect(within(list).getByText("Find (in the first 100 of each list)")).toBeInTheDocument();
+    expect(within(list).getByText("Find")).toBeInTheDocument();
     expect(within(list).getByRole("option", { name: /north-web/ })).toHaveTextContent("Key");
     expect(await within(list).findByRole("option", { name: /north-chat/ })).toHaveTextContent("Model");
     expect(within(list).getByRole("option", { name: /Grace Hopper/ })).toHaveTextContent("Member");
@@ -144,6 +144,109 @@ describe("the command palette", () => {
     await user.click(found);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/service-accounts`));
     expect(router.state.location.search).toMatchObject({ account: "sa_north" });
+  });
+
+  describe("where a project has more keys than the first hundred", () => {
+    const KEYS = "orgs/:org/projects/:project/keys";
+    const searched = () => requests("GET", KEYS).flatMap((r) => r.query.get("search") ?? []);
+    const withMoreKeys = (found: (search: string) => unknown) => {
+      signedIn();
+      projectData();
+      on("GET", KEYS, ({ query }: { query: URLSearchParams }) =>
+        query.has("search") ? found(query.get("search") ?? "") : query.has("after") ? paged([]) : paged([apiKey({ name: "north-web" })], "cur_2"),
+      );
+    };
+
+    it("asks the server for a word once it is typed, and shows what it holds meanwhile", async () => {
+      let answer = () => {};
+      withMoreKeys(() => new Promise((resolve) => (answer = () => resolve(paged([apiKey({ id: "key_late", name: "north-late" })])))));
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.click(screen.getByPlaceholderText(PLACEHOLDER));
+      await user.paste("north");
+      expect(await screen.findByRole("option", { name: /north-web/ })).toHaveTextContent("Key");
+      await waitFor(() => expect(searched()).toEqual(["north"]));
+      answer();
+      expect(await screen.findByRole("option", { name: /north-late/ })).toHaveTextContent("Key");
+    });
+
+    it("says when there are more matches than it was given", async () => {
+      withMoreKeys(() =>
+        paged(
+          Array.from({ length: 100 }, (_, i) => apiKey({ id: `key_n${i}`, name: `north-${i}` })),
+          "cur_2",
+        ),
+      );
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
+      expect(await screen.findByText("Find (20 of 100+; type more to narrow them down)")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["alone", (key: string) => key],
+      ["after a space", (key: string) => ` ${key}`],
+      ["in quotes", (key: string) => `"${key}"`],
+      ["in a header", (key: string) => `Bearer ${key}`],
+      ["as a variable", (key: string) => `KAESO_API_KEY=${key}`],
+    ])("sends only the start a key shows when a whole one is pasted %s", async (_, pasted) => {
+      withMoreKeys(() => paged([apiKey({ id: "key_pasted", name: "pasted-one" })]));
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.click(screen.getByPlaceholderText(PLACEHOLDER));
+      const secret = `sk-kso-AbC123${"x".repeat(42)}`;
+      await user.paste(pasted(secret));
+      expect(await screen.findByRole("option", { name: /pasted-one/ }, { timeout: 10_000 })).toBeInTheDocument();
+      expect(searched()).toEqual(["sk-kso-AbC123"]);
+      expect(requests().filter((r) => r.url.href.includes("xxxx"))).toEqual([]);
+    });
+
+    it("says when the other keys couldn't be searched, instead of that nothing matches", async () => {
+      withMoreKeys(() => apiError(403, "permission_denied", "No."));
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.click(screen.getByPlaceholderText(PLACEHOLDER));
+      await user.paste("no-such-name");
+      expect(await screen.findByText("Not every key could be searched. Try again in a moment.")).toBeInTheDocument();
+    });
+
+    it("keeps the highlight on a project while keys arrive", async () => {
+      let answer = () => {};
+      withMoreKeys(
+        () =>
+          new Promise((resolve) => (answer = () => resolve(paged(Array.from({ length: 30 }, (_, i) => apiKey({ id: `key_n${i}`, name: `north-key-${i}` })))))),
+      );
+      on("GET", "orgs/:org/projects", paged([project(), ...Array.from({ length: 30 }, (_, i) => project({ id: `proj_n${i}`, name: `north-${i}` }))]));
+      const { user } = await renderApp(LIMITS);
+      await openPalette(user);
+      await user.click(screen.getByPlaceholderText(PLACEHOLDER));
+      await user.paste("north");
+      const input = screen.getByPlaceholderText(PLACEHOLDER);
+      const highlighted = () => document.getElementById(input.getAttribute("aria-activedescendant") ?? "")?.textContent;
+      await waitFor(() => expect(searched()).toEqual(["north"]));
+      const projects = screen.getAllByRole("option", { name: /^north-\d+.*Project$/ });
+      for (let i = 1; i < projects.length; i++) await user.keyboard("{ArrowDown}");
+      const last = projects.at(-1)?.textContent;
+      expect(highlighted()).toBe(last);
+      answer();
+      expect((await screen.findAllByRole("option", { name: /north-key-/ })).length).toBeGreaterThan(3);
+      expect(highlighted()).toBe(last);
+    });
+  });
+
+  it("gives every kind a place among many matches, and says how many there are", async () => {
+    signedIn({ projects: [project(), ...Array.from({ length: 30 }, (_, i) => project({ id: `proj_n${i}`, name: `north-${i}` }))] });
+    projectData({
+      keys: Array.from({ length: 30 }, (_, i) => apiKey({ id: `key_n${i}`, name: `north-key-${i}` })),
+      accounts: [serviceAccount({ id: "sa_north", name: "north-batch" })],
+    });
+    const { user } = await renderApp(LIMITS);
+    await openPalette(user);
+    await user.type(screen.getByPlaceholderText(PLACEHOLDER), "north");
+    expect(await screen.findByText("Find (20 of 61; type more to narrow them down)")).toBeInTheDocument();
+    const found = within(screen.getByRole("listbox", { name: "Results" })).getAllByRole("option", { name: /north/ });
+    const of = (kind: string) => found.filter((o) => o.textContent.endsWith(kind)).length;
+    expect([of("Project"), of("Key"), of("Service account")]).toEqual([10, 9, 1]);
   });
 
   it("opens a pasted request id in the project's request log", async () => {
@@ -220,6 +323,20 @@ describe("the command palette", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
   });
 
+  it.each([
+    ["a project's", LIMITS],
+    ["the organization's", `/orgs/${ORG}`],
+  ])("still finds members on %s pages while the list of projects can't be loaded", async (_, path) => {
+    signedIn();
+    projectData({ members: [projectMember({ user: { id: "usr_lin", name: "Lin Park", email: "lin@example.com" } })] });
+    on("GET", "orgs/:org/members", paged([member({ user: { id: "usr_lin", name: "Lin Park", email: "lin@example.com" } })]));
+    on("GET", "orgs/:org/projects", apiError(500, "internal", "The gateway hit an error."));
+    const { user } = await renderApp(path);
+    await openPalette(user);
+    await user.type(screen.getByPlaceholderText(/^Search pages, /), "lin park");
+    expect(await screen.findByRole("option", { name: /Lin Park/ })).toHaveTextContent("Member");
+  });
+
   it("finds another project by its name inside a project", async () => {
     signedIn();
     projectData();
@@ -262,7 +379,7 @@ describe("the command palette", () => {
     await waitFor(() => expect(screen.queryByPlaceholderText(PLACEHOLDER)).not.toBeInTheDocument());
     const list = await openPalette(user);
     expect(screen.getByPlaceholderText(PLACEHOLDER)).toHaveValue("");
-    expect(within(list).queryByText("Find (in the first 100 of each list)")).not.toBeInTheDocument();
+    expect(within(list).queryByText("Find")).not.toBeInTheDocument();
     expect(within(list).queryByRole("option", { name: /north-web/ })).not.toBeInTheDocument();
   });
 

@@ -10,7 +10,7 @@ The guides follow the order a new team needs them: providers, models and keys fi
 
 ## Find your way around the console
 
-The sidebar shows the organization's pages, or a project's when you work in one. The menu at its top switches organization and opens **Organization settings**, also in a project, where **All projects** under **Search** leads back and the project's name heads its pages. Under an organization's projects, **Administration** leads to its members, limits, audit log and settings. **Search** under it opens the command palette.
+The sidebar shows the organization's pages, or a project's when you work in one. The menu at its top switches organization and opens **Organization settings**, also in a project, where **All projects** under **Search** leads back and the project's name heads its pages. With more than 20 projects, an organization lists the five you opened last in this browser and links to all of them. Under the projects, **Administration** leads to its members, limits, audit log and settings. **Search** under it opens the command palette.
 
 On the organization's pages, **Recent** under the projects lists the keys, models, members, service accounts and requests you opened last in it. A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings.
 

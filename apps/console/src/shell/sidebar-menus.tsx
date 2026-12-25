@@ -1,9 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Icon, Menu, Text, icons } from "@logicplanes/kaeso-ui";
+import { Avatar, Menu, icons } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
-import { projectQuery } from "~/api/queries/projects";
 import { toastApiError } from "~/api/toast-error";
 import type { LegalLinksView } from "~/api/generated/types";
 import { useMemberships, useSession } from "~/auth/session";
@@ -13,7 +12,6 @@ import { forgetUserData } from "~/auth/user-data";
 import { anyLegalLink } from "./legal-links";
 import { docsPage } from "~/format/docs";
 import { desktopShell, switchInstance } from "./desktop";
-import { useShellParams } from "./params";
 
 // This file loads right after the shell, so the loading page is in before a page is slow enough to need it, and costs the
 // first load nothing.
@@ -137,24 +135,5 @@ function LegalMenuItems({ legal }: { legal: LegalLinksView }) {
         </Menu.LinkItem>
       )}
     </>
-  );
-}
-
-// On a phone the sidebar that heads a project's pages with its name is closed, so the bar says which project they are in.
-export function PhoneProject() {
-  const { org, project } = useShellParams();
-  return org && project ? <ProjectName org={org} project={project} /> : null;
-}
-
-function ProjectName({ org, project }: { org: string; project: string }) {
-  const name = useQuery(projectQuery(org, project)).data?.name;
-  if (!name) return null;
-  return (
-    <span className="ml-4 flex max-w-[60%] shrink-0 items-center gap-4">
-      <Icon icon={icons.chevronRight} size="xs" className="shrink-0" />
-      <Text truncate className="min-w-0">
-        {name}
-      </Text>
-    </span>
   );
 }

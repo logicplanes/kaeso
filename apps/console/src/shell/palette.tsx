@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { later } from "./use-phone";
 import { onPaletteOpen, setPaletteShown } from "./palette-store";
 
 const PaletteUI = lazy(() => import("./palette-ui"));
@@ -34,7 +35,7 @@ export function CommandPaletteHost() {
   }, []);
   useEffect(() => onPaletteOpen(show), [show]);
   useEffect(() => {
-    const t = setTimeout(() => void import("./palette-ui"), 1500);
+    const t = setTimeout(() => void import("./palette-ui"), later());
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {

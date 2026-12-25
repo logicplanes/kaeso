@@ -513,7 +513,7 @@ sequenceDiagram
 - Wählen Sie den passenden Typ: `flowchart` für Teile und wie sie verbunden sind, `sequenceDiagram` für Anfragen und Antworten zwischen Beteiligten, `stateDiagram-v2` für einen Lebenszyklus. `flowchart TD`, von oben nach unten, bleibt auf dem Telefon lesbar. Die Website zeigt ein Diagramm mittig auf einer Fläche wie einen Codeblock; ist es breiter als die Spalte, scrollt es darin.
 - `accTitle:` benennt das Diagramm in wenigen Wörtern, ist Pflicht und steht als Bildunterschrift darunter. `accDescr:` sagt in ein oder zwei Sätzen, was es zeigt; Screenreader lesen beides vor, und die Suche findet beides, ebenso wie die Beschriftungen des Diagramms.
 - Halten Sie Beschriftungen kurz, in der Sprache der Seite; Namen aus dem Code bleiben, wie sie sind. `<br>` bricht eine Beschriftung in eine zweite Zeile um.
-- Markieren Sie den Teil von Kaeso, um den es im Diagramm geht, mit `:::accent`, etwa `gateway[Gateway]:::accent`, und Beteiligte außerhalb der Installation, etwa Apps und Anbieter, mit `:::outside`. Die Website zeichnet den ersten Teil in Tinte und die anderen gestrichelt. Ein Diagramm, das breiter als ein Smartphone ist, öffnet beim Teil in Tinte. Ein `subgraph` zeichnet eine Grenze, etwa den Server, auf dem Kaeso läuft. Sein Titel steht in der oberen linken Ecke, oder weiter rechts am oberen Rand, wo sonst eine Linie unter ihm verliefe.
+- Markieren Sie den Teil von Kaeso, um den es im Diagramm geht, mit `:::accent`, etwa `gateway[Gateway]:::accent`, und Beteiligte außerhalb der Installation, etwa Apps und Anbieter, mit `:::outside`. Die Website zeichnet den ersten Teil in Tinte und die anderen gestrichelt. Ein Diagramm, das breiter als ein Smartphone ist, öffnet beim Teil in Tinte. Ein `subgraph` zeichnet eine Grenze, etwa den Server, auf dem Kaeso läuft. Sein Titel steht in der oberen linken Ecke; verliefe dort eine Linie unter ihm, rückt er am oberen Rand nach rechts oder an den unteren Rand.
 - Zeichnen Sie ein Diagramm nur, wo es hilft; eine kurze Liste oder eine Tabelle ist oft klarer.
 - Keine `%%`-Kommentare, kein `%%{init}` und keine Zeilen mit `classDef`, `class` oder `style`: Die Website setzt Farben, Schrift und Radius aus Kaesos Tokens.
 
@@ -598,5 +598,5 @@ Prüfen Sie jede Seite, die der Pull Request hinzufügt oder ändert:
 - [ ] Schnellstarts und Anleitungen enden mit nächsten Schritten aus zwei bis vier Links, Übersichten mit einem Link pro Seite; jeder Link hat einen Satz.
 - [ ] Jede Aussage stimmt mit dem Code auf `dev` überein, und die Version steht als `\{{version}}` da.
 - [ ] Die deutsche und die chinesische Seite sagen dasselbe, natürlich formuliert, mit denselben Überschriften, Hinweisboxen und Codeblöcken.
-- [ ] `pnpm --filter kaeso-docs lastmod` hat die geänderten Seiten datiert, damit die Sitemap es Suchmaschinen sagt, und `pnpm --filter kaeso-docs check:content` läuft durch.
+- [ ] `pnpm --filter kaeso-docs check:content` läuft durch. Das nächste Release [datiert die Seite](architecture/docs-site.md#änderungsdaten) für die Sitemap; ändern Sie `lastmod.json` daher nicht.
 - [ ] Sie haben die Seite auf der Website gelesen, hell und dunkel, in Desktop-Breite und bei 375 px.

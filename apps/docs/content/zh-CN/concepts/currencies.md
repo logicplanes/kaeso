@@ -28,7 +28,7 @@ flowchart LR
 - **美元汇率。** 每美元汇率是同一天的交叉汇率：欧洲央行该货币的汇率除以其美元汇率，保留 12 位小数。
 - **保留的汇率。** 获取失败时，Kaeso 保留已有汇率，控制台显示其日期。欧洲央行不再列出的货币保留其最后一个汇率。
 
-实例管理员可在[实例管理](../console/instance-administration.md#更改实例设置)的**汇率**中关闭获取；已获取的汇率保留。运维人员可用 `exchange_rates.url` 指向镜像（[配置](../self-hosting/configuration.md#汇率)）。
+实例管理员可在[实例管理](../console/instance-administration.md#更改实例设置)的**获取汇率**中关闭获取；已获取的汇率保留。运维人员可用 `exchange_rates.url` 指向镜像（[配置](../self-hosting/configuration.md#汇率)）。
 
 ## 支出
 
@@ -55,9 +55,20 @@ KPMR 提供的价格以美元计；控制台按最新汇率以组织的货币显
 - **从某个开始时间起**：立即，或最多五年后的某一天，例如合同的第一天。计划的价格在生效前可以取消。
 - **附带备注**，例如“合同 2027”。
 
-顺序为**项目价格 › KPMR 的目录**。项目设置的价格如果不含长提示词、图片、音频、推理或按单位价格，就会关闭 KPMR 的这些价格，使协商的价格适用于所有提示词。OpenRouter 报告的费用以及服务商为视频任务报告的费用，就是这些请求的 KPMR 价格：百分比适用于它们，项目自己的 Token 价格不会取代它们。
+顺序为**项目价格 › KPMR 的目录**。项目设置的价格如果不含长提示词、图片、音频、推理或按单位价格，就会关闭 KPMR 的这些价格，使协商的价格适用于所有提示词。只有 KPMR 的每次网页搜索价格会保留，因为服务商在 Token 之外另行收取搜索费用。OpenRouter 报告的费用以及服务商为视频任务报告的费用，就是这些请求的 KPMR 价格：百分比适用于它们，项目自己的 Token 价格不会取代它们。
 
 所有计算请求费用的地方都使用项目的价格：`kaeso-cost` 头和 `usage.cost`、请求日志及其导出、分析、支出预算以及进行中的请求所占用的额度（[限额的工作方式](limits.md)）、预算提醒、`best: cheapest` 路由步骤、Playground、评估，以及按服务商的批处理比例计算的批处理。KPMR 无法定价的模型，一旦项目为它设置价格就有了价格，因此支出预算会放行它。
+
+有些回复会说明服务商按不同于价目表的费率计费。这时 Kaeso 会在项目支付的价格上乘以相应倍数，网页搜索除外：
+
+| 回复中的说明 | Kaeso 的计费 |
+| --- | --- |
+| Anthropic 的 `speed: "fast"`（[快速模式](https://platform.claude.com/docs/en/about-claude/pricing#fast-mode-pricing)） | 价格的 2 倍 |
+| Anthropic 的 `inference_geo: "us"`（[数据驻留](https://platform.claude.com/docs/en/about-claude/pricing#data-residency-pricing)） | 价格的 1.1 倍 |
+| OpenAI 的 `service_tier: "flex"`（[Flex 处理](https://developers.openai.com/api/docs/guides/flex-processing)） | 价格的一半 |
+| OpenAI 其他有单独价格的 `service_tier`，例如 `fast` 或 `priority`，或由另一个模型回答的 Anthropic advisor 工具 | 目录价格，并标记为**未知**：服务商收费更高，而 KPMR 没有列出其价格 |
+
+Claude 执行的压缩（compaction）算作单独的一次调用，按其自身提示词长度对应的价格计费。
 
 历史保持不变。请求按 Kaeso 接受它时生效的价格计费，即使价格在请求运行期间发生变化也是如此，已记录的请求不会重新计费。请求日志为每个请求记录其价格来源（`kpmr`、`project`、`provider` 或 `source`）、项目的价格版本以及计费所用的 Token 价格。KPMR 的价格变化绝不会改变项目的价格；**价格**会显示自项目设置价格以来 KPMR 的价格何时发生了变化。
 
@@ -69,7 +80,7 @@ KPMR 提供的价格以美元计；控制台按最新汇率以组织的货币显
 
 ## 在 Platform API 中
 
-`GET /platform/v1/orgs/{org}` 返回 `currency`，`PATCH` 设置它。用量和时间线端点、请求日志和共享链接以美元给出每个 `cost`，以组织的 `currency` 给出 `converted_cost`。支出预算的 `amount` 和 `used` 以其 `currency` 计，请求日志的 `min_cost` 筛选接受以组织货币计的金额。`GET /platform/v1/me/exchange-rates` 列出汇率（[Platform API](../api/platform-api.md)）。
+`GET /platform/v1/orgs/{org}` 返回 `currency`，`PATCH` 设置它。用量和时间线端点、请求日志和共享链接以美元给出每个 `cost`，以组织的 `currency` 给出 `converted_cost`。支出预算的 `amount` 和 `used` 以其 `currency` 计，请求日志的 `min_cost` 筛选接受以组织货币计的金额。`GET /platform/v1/me/exchange-rates` 列出汇率（[Platform API](../api/platform-api.md)）。请求日志将费用保留到美元小数点后 12 位，用量保留到 9 位，预算则将每个请求向上取整到第 9 位，因此它们的总和可能每个请求相差十亿分之一美元。
 
 ## 后续步骤
 

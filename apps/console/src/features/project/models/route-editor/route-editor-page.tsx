@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { AlertDialog, AppFrame, Button, DialogScope, Loader, Menu, PageHeader, Tabs, icons } from "@logicplanes/kaeso-ui";
 import { FlowCanvas, FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
 import { formatDuration } from "@logicplanes/kaeso-ui/format";
@@ -9,6 +9,7 @@ import type { AliasView, CatalogueModelView, RouteStep } from "~/api/generated/t
 import { allKeysQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { aliasQuery, aliasesQuery, catalogueQuery } from "~/api/queries/models";
+import { projectQuery } from "~/api/queries/projects";
 import { projectCatalogue } from "~/api/queries/invalidation";
 import { useApiMutation } from "~/auth/mutation";
 import { useRequestLogs, useSession } from "~/auth/session";
@@ -19,7 +20,8 @@ import { catalogueModelOption } from "~/kaeso/model-options";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import { useModelPickerProviders, useProviders } from "~/kaeso/providers";
 import { toast } from "~/shell/toast";
-import { useBelowDesktop } from "~/shell/use-phone";
+import { useLeaveQuestion } from "~/kaeso/unsaved";
+import { useBar, useBelowDesktop } from "~/shell/use-phone";
 import { usePageTitle } from "~/shell/title";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -47,6 +49,7 @@ import {
   toRoute,
   walk,
   type DraftStep,
+  type Move,
   type Removal,
   type StepKind,
   type Template,
@@ -141,22 +144,30 @@ export function RouteEditorPage({ org, project, alias, from }: { org: string; pr
 function Frame({ org, project, title, children }: { org: string; project: string; title: string; children: React.ReactNode }) {
   return (
     <>
-      <PageHeader start={<Start org={org} project={project} />} title={title} />
+      <PageHeader start={<Start org={org} project={project} />} title={title} place={useProjectName(org, project)} />
       {children}
     </>
   );
 }
 
+function useProjectName(org: string, project: string): string {
+  return useQuery(projectQuery(org, project)).data?.name ?? "\u00a0";
+}
+
 function Start({ org, project }: { org: string; project: string }) {
   const navigate = useNavigate();
+  const bar = useBar();
   return (
     <span className="flex items-center gap-4">
-      <AppFrame.MenuButton />
+      {!bar && <AppFrame.MenuButton />}
       <Button
         icon={icons.chevronLeft}
         size="sm"
         variant="ghost"
         aria-label={t("models.route.back", "Back to aliases")}
+        data-leads-back
+        // In the bar its picture stands on the gutter.
+        className="max-lg:-ml-8"
         onClick={() => void navigate({ to: "/orgs/$org/projects/$project/models", params: { org, project }, search: { tab: "aliases" } })}
       />
     </span>
@@ -206,6 +217,8 @@ function Editor({
   const logs = useRequestLogs();
   // Below 1280px the header can't hold the name, the tabs and every action in one row.
   const narrow = useBelowDesktop();
+  const bar = useBar();
+  const place = useProjectName(org, project);
   const sender = useRouteSend(org, project);
   const [started, setStarted] = useState<{ kind: Template; root: DraftStep } | null>(() => (start ? null : { kind: "single", root: history.present.root }));
   const [json, setJson] = useState(false);
@@ -371,7 +384,10 @@ function Editor({
           : undefined;
   const canSave = !saveReason;
 
-  const blocker = useBlocker({ shouldBlockFn: () => dirty && !leaving.current && !readOnly, enableBeforeUnload: () => dirty && !readOnly, withResolver: true });
+  const question = useLeaveQuestion(
+    () => dirty && !leaving.current && !readOnly,
+    () => dirty && !readOnly,
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -413,6 +429,7 @@ function Editor({
     stepName: (s) => stepName(s, { models, names }),
     onChange: change,
     onRemove: removeStep,
+    onMove: (id: string, to: Move) => reshape(move(doc.root, id, to)),
     onAddFallback: addFallback,
   };
 
@@ -587,6 +604,7 @@ function Editor({
       <PageHeader
         start={<Start org={org} project={project} />}
         className="wide-tabs"
+        place={place}
         title={saved?.name ?? (doc.name.trim() || t("models.route.newAlias", "New alias"))}
         tabs={
           <Tabs variant="pill" value={tab} onValueChange={(v) => setTab(v === "audit" || v === "test" ? v : "editor")}>
@@ -599,7 +617,7 @@ function Editor({
         }
         actions={
           <span className="flex flex-wrap items-center justify-end gap-8">
-            {!readOnly && (
+            {!readOnly && !bar && (
               <>
                 <Button
                   size="sm"
@@ -632,6 +650,16 @@ function Editor({
                   />
                 </Menu.Trigger>
                 <Menu.Content align="end">
+                  {bar && !readOnly && tab === "editor" && (
+                    <>
+                      <Menu.Item icon={icons.undo} disabled={!history.canUndo} onClick={history.undo}>
+                        {t("models.route.undo", "Undo")}
+                      </Menu.Item>
+                      <Menu.Item icon={icons.redo} disabled={!history.canRedo} onClick={history.redo}>
+                        {t("models.route.redo", "Redo")}
+                      </Menu.Item>
+                    </>
+                  )}
                   {seeRequests && (
                     <Menu.Item icon={icons.requestLog} onClick={seeRequests}>
                       {t("models.route.seeRequests", "See its requests")}
@@ -763,13 +791,13 @@ function Editor({
         </DialogScope>
       )}
       <AlertDialog
-        open={blocker.status === "blocked"}
-        onOpenChange={(o) => !o && blocker.reset?.()}
+        open={question.asked}
+        onOpenChange={(o) => !o && question.stay()}
         tone="danger"
         title={t("models.route.leaveTitle", "Leave without saving?")}
         description={t("models.route.leaveHint", "Your changes to this route are lost; requests keep taking the saved route.")}
         confirmLabel={t("models.route.leave", "Leave")}
-        onConfirm={() => blocker.proceed?.()}
+        onConfirm={question.leave}
       />
     </>
   );

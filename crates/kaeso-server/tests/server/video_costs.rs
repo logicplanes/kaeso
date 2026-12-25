@@ -66,12 +66,16 @@ async fn env((provider, secret, model): (&str, &str, &str), extra: Value) -> Env
 }
 
 async fn finished(env: &Env, model: &str, seconds: &str) -> Outcome {
+    finished_as(env, model, seconds, "A marble rolling").await
+}
+
+async fn finished_as(env: &Env, model: &str, seconds: &str, prompt: &str) -> Outcome {
     let r = call(
         env,
         "/v1/videos",
         Some(&env.key),
         false,
-        Some(json!({ "model": model, "prompt": "A marble rolling", "seconds": seconds, "size": "1280x720" })),
+        Some(json!({ "model": model, "prompt": prompt, "seconds": seconds, "size": "1280x720" })),
     )
     .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
@@ -135,6 +139,19 @@ async fn spacex_bills_its_cost_in_ticks_when_no_catalogue_price_matches() {
         (usd("0.48"), true, "source"),
         "4,800,000,000 ticks of `usage.cost_in_usd_ticks` at 10^10 to the dollar"
     );
+}
+
+// SpaceX charges for a video it made and then withheld by its usage guidelines.
+#[tokio::test]
+async fn a_video_spacex_withholds_costs_what_a_finished_one_does() {
+    let env = env(XAI, json!({})).await;
+    let o = finished_as(&env, XAI.2, "8", "A marble [mock:job=withheld]").await;
+    assert_eq!(
+        billed(&o),
+        (usd("0.84"), true, ""),
+        "the 6 s SpaceX made at KPMR's $0.14 a second of 720p"
+    );
+    assert_eq!(o.error_kind.as_deref(), Some("content_filtered"));
 }
 
 #[tokio::test]

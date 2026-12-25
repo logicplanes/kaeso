@@ -35,6 +35,7 @@ import { LastUsed } from "~/kaeso/last-used";
 import { hostOf, projectServerWord } from "~/kaeso/mcp-servers";
 import type { SearchPatch } from "~/search";
 import { toast } from "~/shell/toast";
+import { usePhone } from "~/shell/use-phone";
 import type { ToolsSearch } from "./tools-page";
 
 export type ServersSort = "name" | "calls" | "used" | "on";
@@ -64,45 +65,41 @@ export function ServersTab({
   onTools: () => void;
 }) {
   const rights = useProjectRights(org, project);
-  const orgRights = useOrgRights(org);
-  const orgNeeds = useNeedsRight(org);
+  const phone = usePhone();
   const canManage = rights.has("tools.manage");
-  const canPick = orgRights.has("mcp_servers.view");
-  const reason = canPick ? undefined : orgNeeds("mcp_servers.view");
   const servers = useQuery(projectServersQuery(org, project));
   const [stopping, setStopping] = useState<ProjectMcpServerView | null>(null);
   const [stopOpen, setStopOpen] = useState(false);
   const sort = search.sort ?? "name";
   const list = servers.data ?? [];
-  const use = canManage && (
-    <UseServer
-      org={org}
-      project={project}
-      used={list}
-      {...(reason ? { reason } : {})}
-      onUsed={(name) => toast(t("project.tools.serverUsed", "{name} is in use; turn its tools on", { name }))}
-    />
-  );
   return (
     <>
-      <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")}>
-        <Select
-          aria-label={t("project.tools.sort", "Sort")}
-          size="sm"
-          icon={icons.sort}
-          value={sort}
-          onValueChange={(v) => setSearch({ sort: v === "calls" || v === "used" || v === "on" ? v : undefined })}
-          options={[
-            { value: "name", label: t("project.tools.sortName", "Name") },
-            { value: "calls", label: t("project.tools.sortCalls", "Calls in 7 days") },
-            { value: "used", label: t("project.tools.sortUsed", "Last used") },
-            { value: "on", label: t("project.tools.sortOn", "Tools on") },
-          ]}
-        />
-        <Toolbar.Spacer />
-        {use}
-      </Toolbar>
-      <AppFrame.Body padding="list">
+      <AppFrame.Body
+        padding="list"
+        top={
+          <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")}>
+            <Select
+              aria-label={t("project.tools.sort", "Sort")}
+              size="sm"
+              icon={icons.sort}
+              value={sort}
+              onValueChange={(v) => setSearch({ sort: v === "calls" || v === "used" || v === "on" ? v : undefined })}
+              options={[
+                { value: "name", label: t("project.tools.sortName", "Name") },
+                { value: "calls", label: t("project.tools.sortCalls", "Calls in 7 days") },
+                { value: "used", label: t("project.tools.sortUsed", "Last used") },
+                { value: "on", label: t("project.tools.sortOn", "Tools on") },
+              ]}
+            />
+            {!phone && (
+              <>
+                <Toolbar.Spacer />
+                <UseServer org={org} project={project} />
+              </>
+            )}
+          </Toolbar>
+        }
+      >
         <Servers
           list={sorted(list, sort)}
           pending={servers.isPending}
@@ -221,19 +218,13 @@ function setServers(org: string, project: string, servers: string[]) {
   return api.PUT("/platform/v1/orgs/{org}/projects/{project}/mcp-servers", { params: { path: { org, project } }, body: { servers } });
 }
 
-function UseServer({
-  org,
-  project,
-  used,
-  reason,
-  onUsed,
-}: {
-  org: string;
-  project: string;
-  used: ProjectMcpServerView[];
-  reason?: string;
-  onUsed: (name: string) => void;
-}) {
+/** Takes one of the organization's servers into the project: in the tab's toolbar, or as a phone's `primary` button beside the title. */
+export function UseServer({ org, project, primary = false }: { org: string; project: string; primary?: boolean }) {
+  const canManage = useProjectRights(org, project).has("tools.manage");
+  const canPick = useOrgRights(org).has("mcp_servers.view");
+  const needs = useNeedsRight(org);
+  const servers = useQuery(projectServersQuery(org, project));
+  const used = servers.data ?? [];
   const [open, setOpen] = useState(false);
   const all = useQuery({ ...mcpServersQuery(org), enabled: open });
   const options = (all.data ?? []).filter((s) => !used.some((u) => u.id === s.id)).map((s) => ({ value: s.id, label: s.name, description: hostOf(s.url) }));
@@ -242,25 +233,26 @@ function UseServer({
     invalidates: [projectToolViews(org)],
     onSuccess: (_list, server) => {
       setOpen(false);
-      onUsed(server.name);
+      toast(t("project.tools.serverUsed", "{name} is in use; turn its tools on", { name: server.name }));
     },
   });
   const label = t("project.tools.useServer", "Use a server");
-  if (reason)
+  if (!canManage || (primary && !canPick)) return null;
+  if (!canPick)
     return (
-      <Button size="sm" leadingIcon={icons.add} disabled disabledReason={reason}>
+      <Button size="sm" leadingIcon={icons.add} disabled disabledReason={needs("mcp_servers.view")}>
         {label}
       </Button>
     );
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Popover.Trigger>
-        <Button size="sm" leadingIcon={icons.add} loading={add.isPending}>
+        <Button size="sm" {...(primary ? { variant: "primary" as const } : {})} leadingIcon={icons.add} loading={add.isPending}>
           {label}
         </Button>
       </Popover.Trigger>
       <Popover.Content aria-label={label} align="end">
-        <div className="w-320 max-w-full">
+        <div className="w-320 max-w-full max-sm:w-full">
           <Combobox
             aria-label={t("project.tools.server", "Server")}
             placeholder={t("project.tools.pickServer", "Find a server")}

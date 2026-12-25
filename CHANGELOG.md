@@ -4,6 +4,40 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-24
+
+Version 0.11.2 changes how request costs are counted so they follow what providers bill, including early-ended streams, Claude compaction, realtime sessions and withheld videos. The gateway keeps idle connections longer, which avoids 502 answers behind load balancers, and a longer Kubernetes grace period now lets streams run on. Instance › System reports more causes of trouble, and replies that are cut off, blocked or refused reach apps in their own format. Nothing here requires a change when upgrading.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.11.1...v0.11.2](https://github.com/logicplanes/kaeso/compare/v0.11.1...v0.11.2)
+
+### Changed
+
+#### Gateway
+
+- The log, `Instance › System` and the last-error fields show the address of a mirror only up to the first path part that looks like a key or token, followed by an ellipsis. This applies to mirrors of the KPMR catalogue and of the exchange rates. The user name, password and query were left out already, and lines already in the log stay. ([#2180](https://github.com/logicplanes/kaeso/pull/2180))
+
+#### Documentation
+
+- Troubleshooting has three new entries, in English, German and Chinese: a full disk, a wrong server clock, and an updater that is gone because `.env` lost its updater profile line, with how the installer puts it back. ([#2187](https://github.com/logicplanes/kaeso/pull/2187))
+
+### Fixed
+
+- Raising `gateway.terminationGracePeriodSeconds` now gives streams that time; the gateway used to end them 30 seconds after the signal whatever the value. The chart passes the time on through `KAESO_SHUTDOWN_GRACE`, and with the defaults nothing changes. A `KAESO_SHUTDOWN_GRACE` or `shutdown_grace` of your own goes first, and with `gateway.extraEnvFrom` the chart sets none. The Kubernetes page now also covers restarting gateways after a Secret changes and finishing an upgrade that broke off. ([#2167](https://github.com/logicplanes/kaeso/pull/2167))
+- Analytics lists models, keys, members and projects that had requests in the period before and none now under "Changed the most", with "↓100%". On a phone, a breakdown ranked by Tokens or Error rate shows that column, names and reasons take a second line before being cut, and a failed request says why right after its status. Nothing changes on a desktop. The Windows and Linux app says so when the demo can't be reached. ([#2172](https://github.com/logicplanes/kaeso/pull/2172))
+- The gateway keeps an idle connection for 620 seconds instead of closing it after 30, which avoids 502 answers when a load balancer reuses a connection just as the gateway closes it. The new `KAESO_SERVER_IDLE_TIMEOUT` changes that. Once more than half of `KAESO_SERVER_MAX_CONNECTIONS` are taken, connections idle longer than `KAESO_SERVER_HEADER_READ_TIMEOUT` (30 seconds as before) are closed within 5 seconds. An install that has `KAESO_SERVER_HEADER_READ_TIMEOUT` set keeps ending idle connections after that value, as before, unless `KAESO_SERVER_IDLE_TIMEOUT` is set too. The console image's server also keeps idle connections for 620 seconds instead of 310. ([#2174](https://github.com/logicplanes/kaeso/pull/2174))
+- When an app speaks one format and the provider another, the app now learns in its own format that a reply was cut off, blocked or refused. A stream survives a strict tool call that Claude breaks off, which used to end every app's stream with an error. Forced tool calls run in apps built on Anthropic's SDK when a Chat Completions provider answers, and an OpenAI refusal is a refusal in Anthropic and Gemini apps. The Gemini 4 effort `xhigh` is no longer lowered to `high`, and a Gemini stream that brings nothing is an error. A reply that stays in its format reaches the app as the provider wrote it. ([#2175](https://github.com/logicplanes/kaeso/pull/2175))
+- What's new shows a pre-release only on installs whose Releases setting is Stable and pre-releases; the release an install runs always shows. A pre-release whose name ends in "(withdrawn)" is left out like a draft on installs that read their releases from GitHub or a copy of its list, so automatic updates on the pre-release channel can no longer pick it. ([#2176](https://github.com/logicplanes/kaeso/pull/2176))
+- When ClickHouse is away and the request log buffer is full beyond `KAESO_LOGS_BUFFER_SIZE`, the gateway's log now says how many rows it dropped, at most once a minute. The Health and metrics page gains a table of what happens while PostgreSQL, Valkey or ClickHouse is away, and Requirements says how much disk PostgreSQL needs. ([#2177](https://github.com/logicplanes/kaeso/pull/2177))
+- `Instance › System` now starts with "What to check" and flags a server clock more than a minute off, a full PostgreSQL disk, a full ClickHouse disk and a ClickHouse that refuses its password. A refused authenticator code now says the server's clock is wrong instead of the device's, a full PostgreSQL disk gives 503 instead of 500, and the gateway's log says why PostgreSQL can't be reached. ([#2179](https://github.com/logicplanes/kaeso/pull/2179))
+- A request costs what its provider bills in more cases. A stream that ends early costs what the provider had written by then, and a non-streaming request that ends without an answer costs its input counted from text, pictures and pages rather than body size. A blocked reply costs what the provider billed, Claude's compaction counts, Claude's fast mode costs twice the price and its US-only inference 1.1 times, and OpenAI's flex costs half. A reply OpenAI bills at a tier KPMR lists no price for, such as `fast` or `priority`, shows its cost as unknown. Web searches in a Message Batch cost the full price. Amounts already recorded stay as they are. ([#2184](https://github.com/logicplanes/kaeso/pull/2184))
+- A realtime session that ends mid-reply costs what OpenAI made of it: Kaeso cancels the reply, waits up to 3 seconds for OpenAI's count, and otherwise estimates it and marks the usage as estimated. Transcripts count at KPMR's price for the transcription model, and cached audio can have its own price, which a project can set as "Audio cache read price". A video SpaceX withheld under its usage guidelines costs what a finished one does and still ends as failed with `moderation_blocked`. A fresh install starts with KPMR's model data as of 24 December 2026, 4,584 models. Amounts already recorded stay. ([#2195](https://github.com/logicplanes/kaeso/pull/2195))
+
+#### UI library
+
+- The examples on the UI library's showcase site now compile as they are when copied, with imports, data and parts included; 84 of 116 did not before. Three import lines naming parts the package doesn't export are gone, the installation page is corrected for Next.js and most routers, and search leads with a component's own name. German and Chinese pages load much less text up front. The pages look as before. ([#2185](https://github.com/logicplanes/kaeso/pull/2185))
+
 ## [0.11.1] - 2026-12-24
 
 Version 0.11.1 fixes two problems. A Helm upgrade that is stopped midway no longer loses the generated master keys, and an upgrade now stops instead of creating new keys if the Secret is gone. The console no longer stays empty now and then when a project's page is opened for the first time over the network.
@@ -2851,7 +2885,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.2...HEAD
+[0.11.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.2
 [0.11.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.1
 [0.11.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.0
 [0.10.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.7

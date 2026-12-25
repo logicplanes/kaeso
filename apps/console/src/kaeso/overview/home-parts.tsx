@@ -1,196 +1,157 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { CellInset, Dashboard, DashboardCell, Legend, MetricTabs, Readout, Segmented, Skeleton, Text } from "@logicplanes/kaeso-ui";
-import { formatNumber } from "@logicplanes/kaeso-ui/format";
-import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
+import { Button, CellInset, DashboardCell, icons, Legend, MetricTabs, Segmented, Skeleton } from "@logicplanes/kaeso-ui";
+import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import { partialBuckets } from "~/format/buckets";
-import { dayFormat, dayLabel, shiftDay, utcDay } from "~/format/period";
+import { dayLabel, shiftDay, utcDay } from "~/format/period";
 import { t } from "~/i18n";
-import { useOrgMoney } from "~/kaeso/org-money";
-import { byBucket, totals } from "~/kaeso/usage-panels";
-import { cacheHit, forecast, forecastFrom, formatWith, METRICS, metricTotal, PREVIOUS, type MetricId } from "./metrics";
+import { totals } from "~/kaeso/usage-panels";
+import { useBar, usePhone } from "~/shell/use-phone";
+import type { Home } from "./home";
+import { WINDOWS, type HomeMetric, type Window } from "./home-search";
+import { periodButton } from "./period-button";
+import { formatWith, METRICS, metricTotal, PREVIOUS } from "./metrics";
 
-// The trends draw only once their numbers arrive, so their chart code loads beside the data instead of with the page.
-const Sparkline = lazy(() => import("@logicplanes/kaeso-ui/charts/sparkline").then((m) => ({ default: m.Sparkline })));
+// The chart draws only once its numbers arrive, so its code loads beside the data instead of with the page.
 const TimeseriesChart = lazy(() => import("@logicplanes/kaeso-ui/charts/timeseries").then((m) => ({ default: m.TimeseriesChart })));
 
-const monthName = dayFormat({ month: "long" });
+const CHART_HEIGHT = 220;
 
-type Window = "7d" | "14d" | "30d";
-const WINDOW_DAYS: Record<Window, number> = { "7d": 7, "14d": 14, "30d": 30 };
-const CHART_HEIGHT = 260;
+// A count in full while it is short enough to read at a glance.
+const short = (n: number) => (n < 100_000 ? formatNumber(n) : formatTokens(n));
 
-type HomeMetric = Extract<MetricId, "requests" | "tokens" | "cost" | "errors">;
+const PeriodMenu = lazy(() => import("./period-menu").then((m) => ({ default: m.PeriodMenu })));
 
-export function HomeMetrics({
-  org,
-  project,
-  canUsage,
-  showCost,
-  analytics,
-  monthExtra,
-}: {
-  org: string;
-  project?: string | undefined;
-  canUsage: boolean;
-  showCost: boolean;
-  analytics: string;
-  monthExtra?: ReactNode;
-}) {
-  const [range, setRange] = useState<Window>("14d");
-  const [metric, setMetric] = useState<HomeMetric>("requests");
-  const today = utcDay(new Date());
-  const days = WINDOW_DAYS[range];
-  const from = shiftDay(today, -(days - 1));
-  const before = { from: shiftDay(from, -days), to: shiftDay(from, -1) };
-  const monthStart = `${today.slice(0, 8)}01`;
-  const money = useOrgMoney(org);
-  const usage = (f: string, to: string) => (project ? projectUsageQuery(org, project, f, to, "day") : orgUsageQuery(org, f, to, "day"));
-  const now = useQuery({ ...usage(from, today), enabled: canUsage, placeholderData: (p) => p, refetchInterval: 60_000 });
-  const prev = useQuery({ ...usage(before.from, before.to), enabled: canUsage, placeholderData: (p) => p });
-  const monthFrom = forecastFrom(today);
-  const month = useQuery({ ...usage(monthFrom, today), enabled: canUsage && showCost, refetchInterval: 60_000 });
-  if (!canUsage) return null;
-  const daily = byBucket(now.data ?? [], from, today);
-  const earlier = byBucket(prev.data ?? [], before.from, before.to);
-  const all = now.data ?? [];
-  const was = prev.data ?? [];
-  const window = range === "14d" ? "30d" : range;
-  const link = (metric?: MetricId) => `${analytics}?period=${window}${metric ? `&metric=${metric}` : ""}`;
-  const loading = now.isPending;
-  const s = totals(all);
-  const hit = cacheHit(all);
-  const spent = totals((month.data ?? []).filter((r) => r.key >= monthStart)).cost ?? "0";
-  const ahead = month.data ? forecast(month.data, monthFrom, today) : undefined;
-  const m = METRICS[metric];
-  const compared = was.some((r) => r.requests > 0);
-  const ids: HomeMetric[] = ["requests", "tokens", ...(showCost ? (["cost"] as const) : []), "errors"];
-  const amounts: Record<HomeMetric, { value: string; detail?: string }> = {
-    requests: { value: formatNumber(s.requests) },
-    tokens: { value: METRICS.tokens.format(s.tokens, money) },
-    cost: {
-      value: money.period(s.cost ?? "0"),
-      ...(s.unpriced ? { detail: t("kaeso.usage.unpriced", "{count, plural, one {# request} other {# requests}} unknown", { count: s.unpriced }) } : {}),
-    },
-    errors: {
-      value: METRICS.errors.format(metricTotal("errors", all), money),
-      detail: t("kaeso.home.failedCount", "{count, plural, one {# request} other {{formatted} requests}} failed", {
-        count: s.errors,
-        formatted: formatNumber(s.errors),
-      }),
-    },
-  };
-  // The legend and the chart name the same two lines.
-  const lines = [
-    { id: metric as string, label: t("kaeso.overview.thisPeriod", "This period"), color: m.color, dashed: false },
-    ...(compared ? [{ id: `${metric}-before`, label: t("kaeso.home.before", "Previous {days} days", { days }), color: PREVIOUS, dashed: true }] : []),
-  ];
-  const series = lines.map((line) => ({
-    ...line,
-    points: daily.map((d, i) => ({ t: new Date(`${d.day}T00:00:00Z`), v: m.of((line.dashed ? earlier[i] : d)?.row) })),
-  }));
+export function PeriodSwitch({ home }: { home: Home }) {
+  // Held here, so a press before the menu's code is in, or as it arrives, opens it all the same.
+  const [open, setOpen] = useState(false);
+  if (useBar())
+    return (
+      <Suspense fallback={periodButton(home, () => setOpen(true))}>
+        <PeriodMenu home={home} open={open} onOpenChange={setOpen} />
+      </Suspense>
+    );
   return (
-    <>
-      <div className="mb-12 flex items-center justify-between gap-12">
-        <Text as="h2" variant="title-sm">
-          {t("kaeso.home.activity", "Activity")}
-        </Text>
-        <Segmented
-          aria-label={t("kaeso.home.window", "Days shown")}
-          size="sm"
-          value={range}
-          onValueChange={(v) => setRange(v as Window)}
-          options={(["7d", "14d", "30d"] as const).map((w) => ({ value: w, label: t("kaeso.home.days", "{count}d", { count: WINDOW_DAYS[w] }) }))}
-        />
-      </div>
-      <Dashboard aria-label={t("kaeso.home.activity", "Activity")} columns={2} busy={now.isPlaceholderData}>
-        <MetricTabs
-          aria-label={t("kaeso.overview.metric", "Metric to chart")}
-          controls="home-chart"
-          loading={loading}
-          value={metric}
-          onValueChange={(v) => setMetric(v as HomeMetric)}
-          items={ids.map((id) => ({ id, label: METRICS[id].label(), ...(now.isLoadingError ? { value: "—" } : amounts[id]) }))}
-        />
-        <DashboardCell className="col-span-full" title={t("kaeso.home.perDay", "{metric} per day", { metric: m.label() })} href={link(metric)}>
-          <CellInset grow>
-            <div>
-              {compared ? (
-                <Legend items={lines} />
-              ) : (
-                <Text variant="small" aria-hidden>
-                  {"\u00a0"}
-                </Text>
-              )}
-            </div>
-            <div id="home-chart" className="mt-12">
-              <Suspense fallback={<Skeleton shape="chart" />}>
-                <TimeseriesChart
-                  aria-label={m.label()}
-                  series={series}
-                  kind="area"
-                  height={CHART_HEIGHT}
-                  hideLegend
-                  shares={false}
-                  formatValue={formatWith(metric, money)}
-                  loading={loading}
-                  error={now.isError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
-                  onRetry={() => void now.refetch()}
-                  empty={!now.isPending && all.length === 0 && !compared}
-                  emptyText={t("kaeso.usage.noRequests", "No requests in this period")}
-                  timeZone="UTC"
-                  tickAt="points"
-                  formatTime={(time: Date) => dayLabel(utcDay(time))}
-                  partial={partialBuckets(from, today, "day", today)}
-                />
-              </Suspense>
-            </div>
-          </CellInset>
-        </DashboardCell>
-        {showCost && (
-          <DashboardCell
-            className="@dashboard-2:col-span-1"
-            title={t("kaeso.home.monthSpend", "{month} spend", { month: monthName(monthStart) })}
-            href={link("cost")}
-          >
-            <Readout
-              value={month.isLoadingError ? "—" : money.period(spent)}
-              {...(ahead ? { detail: t("project.home.onPace", "On pace for {amount}", { amount: money.period(ahead.projected.toFixed(2)) }) } : {})}
-              loading={month.isPending}
+    <Segmented
+      aria-label={t("kaeso.home.window", "Days shown")}
+      size="sm"
+      value={home.window}
+      onValueChange={(v) => home.setWindow(v as Window)}
+      options={(Object.keys(WINDOWS) as Window[]).map((w) => ({ value: w, label: t("kaeso.home.days", "{count}d", { count: WINDOWS[w] }) }))}
+    />
+  );
+}
+
+function HomeTabs({ home }: { home: Home }) {
+  const phone = usePhone();
+  const { now, rows, money } = home;
+  const s = totals(rows);
+  const cost = s.cost ?? "0";
+  const ids: HomeMetric[] = ["requests", "tokens", ...(home.showCost ? (["cost"] as const) : []), "errors"];
+  // Half a phone has room for ten figures at most, and a figure cut short would read as another one.
+  const amount = (id: HomeMetric) => {
+    if (phone && id === "requests" && s.requests >= 10_000_000) return formatTokens(s.requests);
+    if (id === "cost") return phone && Number(cost) >= 100_000 ? money.format(cost, { decimals: 0 }) : money.period(cost);
+    return METRICS[id].format(metricTotal(id, rows), money);
+  };
+  const { before } = home;
+  const span = (a: string, b: string) => t("kaeso.home.span", "{from} to {to}", { from: dayLabel(a), to: dayLabel(b) });
+  // Today still runs, so it and the day it would be held against stay out of every change.
+  const compares = t("kaeso.home.changeAbout", "{days} against {before}: whole days only, without today", {
+    days: span(home.from, shiftDay(home.today, -1)),
+    before: span(before.from, shiftDay(before.to, -1)),
+  });
+  const detail: Partial<Record<HomeMetric, string>> = {
+    ...(s.unpriced ? { cost: t("kaeso.home.unpriced", "{count} without a price", { count: short(s.unpriced) }) } : {}),
+    ...(s.errors ? { errors: t("kaeso.home.failed", "{count} failed", { count: short(s.errors) }) } : {}),
+  };
+  return (
+    <MetricTabs
+      figures
+      aria-label={t("kaeso.overview.metric", "Metric to chart")}
+      controls="home-chart"
+      loading={now.isPending}
+      value={home.metric}
+      onValueChange={(v) => home.setMetric(v as HomeMetric)}
+      items={ids.map((id) => {
+        const label = METRICS[id].label();
+        if (now.isLoadingError) return { id, label, value: "—" };
+        const c = home.changeOf(id);
+        const about = c !== undefined ? compares : home.tooNew && s.requests ? t("kaeso.home.tooNew", "Too new to compare") : undefined;
+        const change = c === undefined ? {} : { change: { value: c, better: METRICS[id].better, ...(id === "errors" ? { unit: "points" as const } : {}) } };
+        return { id, label, value: amount(id), detail: detail[id], about, ...change };
+      })}
+    />
+  );
+}
+
+/** The period's figures, and the chosen one by day against the days before; `unused` says what to do where there are none. */
+export function HomeChart({ home, unused }: { home: Home; unused: (text: string) => ReactNode }) {
+  const [view, setView] = useState<"chart" | "table">("chart");
+  const phone = usePhone();
+  const { now, metric, money, compared } = home;
+  const m = METRICS[metric];
+  // The legend and the chart name the same line.
+  const previous = { id: `${metric}-before`, label: t("kaeso.home.before", "Previous {days} days", { days: home.count }), color: PREVIOUS, dashed: true };
+  const at = (day: string) => new Date(`${day}T00:00:00Z`);
+  const series = [
+    {
+      id: metric as string,
+      label: t("kaeso.overview.thisPeriod", "This period"),
+      color: m.color,
+      points: home.days.map((d) => ({ t: at(d.day), v: m.of(d.row) })),
+    },
+    ...(compared ? [{ ...previous, points: home.days.map((d, i) => ({ t: at(d.day), v: m.of(home.earlier[i]?.row) })) }] : []),
+  ];
+  const empty = !home.loading && !now.isLoadingError && home.rows.length === 0 && !compared;
+  const nothing = t("kaeso.usage.noRequests", "No requests in this period");
+  const other = view === "chart" ? t("kaeso.home.viewTable", "View as table") : t("kaeso.home.viewChart", "View as chart");
+  return (
+    <DashboardCell
+      className="col-span-full"
+      lead={<HomeTabs home={home} />}
+      title={t("kaeso.home.byDay", "Per day, UTC")}
+      href={home.link({ metric })}
+      actions={
+        <>
+          {compared && <Legend items={[previous]} />}
+          <Button
+            size="sm"
+            variant="quiet"
+            icon={view === "chart" ? icons.list : icons.chart}
+            aria-label={other}
+            disabled={empty || home.loading || now.isLoadingError}
+            onClick={() => setView(view === "chart" ? "table" : "chart")}
+          />
+        </>
+      }
+    >
+      <CellInset grow>
+        <div id="home-chart" className="mt-8">
+          <Suspense fallback={<Skeleton shape="chart" />}>
+            <TimeseriesChart
+              aria-label={m.label()}
+              series={series}
+              kind="area"
+              height={CHART_HEIGHT}
+              hideLegend
+              view={view}
+              axis={phone ? "inside" : "beside"}
+              shares={false}
+              formatValue={formatWith(metric, money)}
+              {...(metric === "requests" ? { formatAxis: short } : {})}
+              loading={home.loading}
+              error={now.isLoadingError && t("kaeso.usage.chartFailed", "Couldn't load this chart")}
+              onRetry={() => void now.refetch()}
+              empty={empty}
+              emptyText={home.idle ? <Suspense fallback={null}>{unused(nothing)}</Suspense> : nothing}
+              timeZone="UTC"
+              tickAt="points"
+              formatTime={(time: Date) => dayLabel(utcDay(time))}
+              partial={partialBuckets(home.from, home.today, "day", home.today)}
             />
-            {monthExtra && (
-              <CellInset>
-                <div className="mt-16">{monthExtra}</div>
-              </CellInset>
-            )}
-          </DashboardCell>
-        )}
-        <DashboardCell className={showCost ? "@dashboard-2:col-span-1" : "col-span-full"} title={METRICS.cache.label()} href={link()}>
-          <Readout value={hit === null ? "—" : METRICS.cache.format(hit, money)} loading={loading} />
-          {/* The line sits under its number rather than at the cell's foot: the month cell's extra often comes after the first
-              frame and grows the row, which would slide the line down. The plate keeps the line's height meanwhile. */}
-          <CellInset>
-            <div className="mt-16">
-              {loading ? (
-                <Skeleton shape="trend" />
-              ) : (
-                <Suspense fallback={<Skeleton shape="trend" />}>
-                  <Sparkline
-                    values={daily.map((d) => METRICS.cache.of(d.row))}
-                    fluid
-                    height={48}
-                    color={METRICS.cache.color}
-                    labels={daily.map((d) => dayLabel(d.day))}
-                    seriesLabel={METRICS.cache.label()}
-                    formatValue={formatWith("cache", money)}
-                    aria-label={t("kaeso.home.perDay", "{metric} per day", { metric: METRICS.cache.label() })}
-                  />
-                </Suspense>
-              )}
-            </div>
-          </CellInset>
-        </DashboardCell>
-      </Dashboard>
-    </>
+          </Suspense>
+        </div>
+      </CellInset>
+    </DashboardCell>
   );
 }

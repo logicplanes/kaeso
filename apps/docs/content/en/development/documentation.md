@@ -511,7 +511,7 @@ sequenceDiagram
 - Choose the type that fits: `flowchart` for parts and how they connect, `sequenceDiagram` for requests and replies between parties, `stateDiagram-v2` for a lifecycle. `flowchart TD`, top to bottom, stays readable on a phone. The site centres a diagram on a well, like a code block; one wider than the column scrolls inside it.
 - `accTitle:` names the diagram in a few words, is required, and shows as the caption under it. `accDescr:` says in one or two sentences what it shows; screen readers read both, and search finds them with the diagram's labels.
 - Keep labels short, in the page's language; names from the code stay as they are. `<br>` breaks a label onto a second line.
-- Mark the part of Kaeso the diagram is about with `:::accent`, as in `gateway[Gateway]:::accent`, and parties outside the install, such as apps and providers, with `:::outside`. The site draws the first in ink and the second dashed. A diagram wider than a phone opens on the inked part. A `subgraph` draws a boundary, such as the server Kaeso runs on. Its title sits in the top-left corner, or further along the top where a line would run under it.
+- Mark the part of Kaeso the diagram is about with `:::accent`, as in `gateway[Gateway]:::accent`, and parties outside the install, such as apps and providers, with `:::outside`. The site draws the first in ink and the second dashed. A diagram wider than a phone opens on the inked part. A `subgraph` draws a boundary, such as the server Kaeso runs on. Its title sits in the top-left corner; where a line would run under it, it moves along the top or to the bottom.
 - Draw a diagram only where it helps; a short list or a table is often clearer.
 - No `%%` comments, no `%%{init}` and no `classDef`, `class` or `style` lines: the site sets the colours, the type and the radius from Kaeso's tokens.
 
@@ -596,5 +596,5 @@ Check every page the pull request adds or changes:
 - [ ] Quick starts and guides end with next steps of two to four links, and overviews with one link per page; each link has one sentence.
 - [ ] Every statement matches the code on `dev`, and the version is written as `\{{version}}`.
 - [ ] The German and Chinese pages say the same, naturally, with the same headings, callouts and code.
-- [ ] `pnpm --filter kaeso-docs lastmod` has dated the pages you changed, so the sitemap tells search engines, and `pnpm --filter kaeso-docs check:content` passes.
+- [ ] `pnpm --filter kaeso-docs check:content` passes. The next release [dates the page](architecture/docs-site.md#dates) for the sitemap, so leave `lastmod.json` alone.
 - [ ] You have read the page on the site in light and dark, at desktop width and at 375 px.

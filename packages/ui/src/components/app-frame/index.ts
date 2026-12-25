@@ -4,6 +4,6 @@ export {
   KAESO_APP_FRAME_BODY_VARIANTS,
   KAESO_APP_FRAME_DEFAULT_VARIANTS,
   KAESO_APP_FRAME_VARIANTS,
-  useAppFrame,
 } from "./app-frame.js";
+export { useAppFrame } from "./frame-context.js";
 export type { AppFrameBodyProps, AppFrameProps, SettingsPageProps } from "./app-frame.js";

@@ -315,12 +315,12 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
 
     const all = [
       col.custom(
-        { id: "provider", header: t("common.provider", "Provider"), size: 136, minWidth: 128, priority: 1, grow: true },
+        { id: "provider", header: t("common.provider", "Provider"), size: 224, minWidth: 128, priority: 1, grow: true },
         (r: Row) => r,
         (r: Row) => (
           <span className="flex min-w-0 items-center gap-8 sm:gap-12">
-            {r.first ? <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="lg" /> : <span aria-hidden className="w-28 shrink-0" />}
-            <Text weight={r.first ? "medium" : undefined} tone={r.first ? "default" : "tertiary"} truncate>
+            {r.first ? <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="xl" /> : <span aria-hidden className="w-40 shrink-0" />}
+            <Text weight={r.first ? "medium" : undefined} tone={r.first ? "default" : "tertiary"} className="line-clamp-2 min-w-0 wrap-break-word">
               {providers.name(r.provider)}
             </Text>
           </span>
@@ -370,7 +370,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
           ].filter((part) => part !== null);
           return (
             <span className="flex min-w-0 items-center gap-12">
-              {phone && <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="lg" />}
+              {phone && <ProviderBadge provider={r.provider} name={providers.name(r.provider)} size="xl" />}
               <span className="flex min-w-0 flex-col">
                 <span className="flex min-w-0 items-center gap-8">
                   {phone && (
@@ -509,22 +509,27 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         </AppFrame.Body>
       ) : (
         <>
-          {canView && searchable && (
-            <FilterRow>
-              <div className="w-240">
-                <Input
-                  type="search"
-                  size="sm"
-                  aria-label={t("orgHome.searchProviderKeys", "Search provider keys")}
-                  placeholder={t("orgHome.providerKeyOrProject", "Provider, key or project")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onClear={() => setQuery("")}
-                />
-              </div>
-            </FilterRow>
-          )}
-          <AppFrame.Body padding="list">
+          <AppFrame.Body
+            padding="list"
+            top={
+              canView &&
+              searchable && (
+                <FilterRow>
+                  <div className="min-w-0 max-sm:flex-1 sm:w-240">
+                    <Input
+                      type="search"
+                      size="sm"
+                      aria-label={t("orgHome.searchProviderKeys", "Search provider keys")}
+                      placeholder={t("orgHome.providerKeyOrProject", "Provider, key or project")}
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      onClear={() => setQuery("")}
+                    />
+                  </div>
+                </FilterRow>
+              )
+            }
+          >
             {!canView ? (
               <Empty
                 icon={icons.provider}

@@ -115,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let from = main.isShowingInstance ? main.window?.frame : nil
         selectorModel.prepare(returnTo: from == nil ? nil : store.current?.id)
         store.showSelector()
-        selector.present(over: from)
+        selector.present(over: from, look: from == nil ? nil : main.window?.appearance)
     }
 
     private func selectorDismissed() {
