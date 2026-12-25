@@ -123,6 +123,7 @@
   "errors.fieldGivenTwice": "`{name}` ist mehrfach angegeben.",
   "errors.fieldIdPrefix": "`{name}` muss eine ID sein, die mit `{prefix}` beginnt.",
   "errors.fieldInvalidId": "`{name}` ist keine gültige ID.",
+  "errors.ids": "`{param}` muss aus 1 bis 100 durch Kommas getrennten IDs bestehen, die mit `{prefix}` beginnen.",
   "errors.fieldLength100": "`{name}` muss 1 bis 100 Zeichen lang sein.",
   "errors.fieldOutOfRange": "`{name}` liegt außerhalb des gültigen Bereichs.",
   "errors.fieldPositive": "`{name}` muss positiv sein.",

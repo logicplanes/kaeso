@@ -114,6 +114,7 @@ pub async fn get_for_update(
 pub async fn list(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
+    ids: Option<&[Uuid]>,
     include_archived: bool,
     after: Option<Uuid>,
     limit: i64,
@@ -124,11 +125,35 @@ pub async fn list(
          r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", s.created_by, s.archived_at, s.created_at \
          FROM service_accounts s LEFT JOIN org_roles r ON r.id = s.role_id \
          WHERE s.project_id = $1 AND ($2 OR s.archived_at IS NULL) AND ($3::uuid IS NULL OR s.id > $3) \
-         ORDER BY s.id LIMIT $4",
+         AND ($5::uuid[] IS NULL OR s.id = ANY($5)) ORDER BY s.id LIMIT $4",
         project_id,
         include_archived,
         after,
-        limit
+        limit,
+        ids
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+pub async fn list_org(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    ids: &[Uuid],
+    include_archived: bool,
+    after: Option<Uuid>,
+) -> Result<Vec<ServiceAccount>, StoreError> {
+    Ok(sqlx::query_as!(
+        ServiceAccount,
+        "SELECT s.id, s.project_id, s.name, s.preset, s.role_id, s.rights_added, s.rights_removed, r.name AS \"role_name?\", \
+         r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", s.created_by, s.archived_at, s.created_at \
+         FROM service_accounts s JOIN projects p ON p.id = s.project_id LEFT JOIN org_roles r ON r.id = s.role_id \
+         WHERE p.org_id = $1 AND s.id = ANY($2) AND ($3 OR s.archived_at IS NULL) AND ($4::uuid IS NULL OR s.id > $4) \
+         ORDER BY s.id",
+        org_id,
+        ids,
+        include_archived,
+        after
     )
     .fetch_all(db)
     .await?)
