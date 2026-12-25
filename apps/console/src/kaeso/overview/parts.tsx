@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { keyLogFilter } from "~/features/project/sources/names";
 import { BarChart, ModelLabel, Text, TimeseriesChart, wholeShares, type RankItem, type TimeSeries } from "@logicplanes/kaeso-ui";
+import { NameOnItsWay } from "~/kaeso/by-id";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import type { UsageRow } from "~/api/generated/types";
 import { bucketAxisLabel, bucketLabel, partialBuckets, spansYears } from "~/format/buckets";
@@ -120,7 +121,8 @@ function entityLabel(o: Overview, dim: Ranked, { key, name: kpmrName }: UsageRow
       </>
     );
   }
-  return <span className="min-w-0 truncate">{o.keyName(key)}</span>;
+  const { name, waits } = o.keyLabelled(key);
+  return waits ? <NameOnItsWay /> : <span className="min-w-0 truncate">{name}</span>;
 }
 
 /** The rows of one grouping, largest first by the metric, each with its share and its change against the period before. */

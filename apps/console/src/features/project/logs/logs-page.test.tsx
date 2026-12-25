@@ -606,6 +606,31 @@ describe("LogsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ error_message: "context length" }));
   });
 
+  it("takes a chosen error message as it is, and only the key's own characters out of a typed one", async () => {
+    signedIn();
+    projectData();
+    const chosen = "Publisher Model projects/shop/locations/europe/publishers/google/models/gemini was not found";
+    logsData({ rows: [logRow()], errors: [errorGroup({ example: chosen })] });
+    const { user, router } = await renderApp(projectPath("logs?failed=true"));
+    const filter = async () => {
+      await user.click(screen.getByRole("button", { name: "Add filter" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Error message" }));
+    };
+    await screen.findByRole("list", { name: "Most common errors" });
+    await filter();
+    await user.click(await screen.findByRole("menuitemradio", { name: chosen }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ failed: true, error_message: chosen }));
+    await user.click(screen.getByRole("button", { name: "Remove the Error message filter" }));
+    await filter();
+    await waitFor(() => expect(document.activeElement).toHaveRole("searchbox"));
+    await user.paste(`Incorrect API key provided: sk-proj-${"x".repeat(42)}. You can find it at platform.example.com/account/api-keys`);
+    await user.keyboard("{Enter}");
+    const typed = "Incorrect API key provided: sk-[redacted]. You can find it at platform.example.com/account/api-keys";
+    await waitFor(() => expect(router.state.location.search).toEqual({ failed: true, error_message: typed }));
+    await waitFor(() => expect(lastQuery()).toMatchObject({ error_message: typed }));
+    expect(requests().filter((r) => r.url.href.includes("xxxx"))).toEqual([]);
+  });
+
   it("filters by the client app, from the address or the menu", async () => {
     signedIn();
     projectData();
@@ -864,6 +889,31 @@ describe("LogsPage", () => {
     expect(chips.map((c) => c.getAttribute("aria-label"))).toEqual(["Filter: Status", "Filter: Key"]);
   });
 
+  it("keeps the rows' names and the focus while a filter just added loads its list", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    logsData({ rows: [logRow()] });
+    let answer = () => {};
+    on("GET", "orgs/:org/projects/:project/keys", ({ query }: { query: URLSearchParams }) =>
+      query.has("ids") ? page([apiKey()]) : new Promise((resolve) => (answer = () => resolve(page([apiKey()])))),
+    );
+    const { user } = await renderApp(projectPath("logs"));
+    const row = await screen.findByRole("row", { name: /checkout-web/ });
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Key" }));
+    const chip = await screen.findByRole("group", { name: "Filter: Key" });
+    expect(chip).toHaveTextContent("Loading");
+    expect(row).toHaveTextContent("checkout-web");
+    const byId = screen.getByRole("searchbox", { name: "Open a request by id" });
+    await user.click(byId);
+    await user.keyboard("req_");
+    answer();
+    await waitFor(() => expect(screen.getByRole("group", { name: "Filter: Key" })).toHaveTextContent("any"));
+    await user.keyboard("1");
+    expect(byId).toHaveFocus();
+    expect(byId).toHaveValue("req_1");
+  });
+
   it("names requests and the key filter by an identity provider token entry", async () => {
     signedIn();
     projectData({ keys: [apiKey()] });
@@ -1019,6 +1069,23 @@ describe("LogsPage", () => {
     await user.type(search, "{Enter}");
     expect(router.state.location.search).toEqual({});
     await user.type(search, "  req_9999 {Enter}");
+    await waitFor(() => expect(router.state.location.search).toEqual({ log: "req_9999" }));
+    await user.clear(search);
+    await user.click(search);
+    await user.paste(`Bearer sk-kso-AbC123${"x".repeat(42)}`);
+    expect(search).toBeInvalid();
+    expect(search).toHaveFocus();
+    expect(search).toHaveAccessibleDescription("That's a key, not an id");
+    await user.keyboard("{Enter}");
+    expect(router.state.location.search).toEqual({ log: "req_9999" });
+    await user.clear(search);
+    expect(search).toBeValid();
+    await user.paste(`resp_${"0123456789abcdef".repeat(3)}`);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.search).toEqual({ log: `resp_${"0123456789abcdef".repeat(3)}` }));
+    await user.clear(search);
+    await user.paste("req_9999");
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.search).toEqual({ log: "req_9999" }));
     await user.keyboard("j");
     expect(router.state.location.search).toEqual({ log: "req_9999" });

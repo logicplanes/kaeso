@@ -2,7 +2,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::id::{OrgId, ProjectId, ServiceAccountId, UserId};
-use kaeso_core::rights::ProjectGrant;
+use kaeso_core::rights::{ProjectGrant, ProjectRight};
 use kaeso_store::pg::key_lifecycle;
 use kaeso_store::pg::service_accounts::{self, ServiceAccount};
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 
 use super::{ARCHIVED, ensure_active};
-use crate::platform::access::Ctx;
+use crate::platform::access::{Ctx, projects_with};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{
@@ -67,6 +67,73 @@ fn view(s: &ServiceAccount) -> ApiResult<ServiceAccountView> {
 pub struct AccountFilter {
     #[doc = "Include archived accounts (default false)."]
     pub include_archived: Option<bool>,
+    #[doc = "Only these service accounts: 1 to 100 ids separated by commas. Ids that aren't in\n\
+        this list are left out; `limit` is then 100 by default, and every other filter\n\
+        still applies."]
+    #[serde(
+        default,
+        deserialize_with = "crate::platform::params::ids::<ServiceAccountId, _>"
+    )]
+    #[param(value_type = Option<String>, example = "svc_01k7a3f8m2xq4v9c5r6t8w0yz1,svc_01k7a3f8m2xq4v9c5r6t8w0yz2")]
+    pub ids: Option<Vec<uuid::Uuid>>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct OrgAccountFilter {
+    #[doc = "The service accounts: 1 to 100 ids separated by commas. One that doesn't exist,\n\
+        or whose project the caller has no `service_accounts.view` in, is left out. They\n\
+        come on one page: `limit` is 100 by default here."]
+    #[serde(deserialize_with = "required_ids")]
+    #[param(value_type = String, example = "svc_01k7a3f8m2xq4v9c5r6t8w0yz1,svc_01k7a3f8m2xq4v9c5r6t8w0yz2")]
+    pub ids: Vec<uuid::Uuid>,
+    #[doc = "Include archived accounts (default false)."]
+    pub include_archived: Option<bool>,
+}
+
+fn required_ids<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<uuid::Uuid>, D::Error> {
+    crate::platform::params::ids::<ServiceAccountId, D>(d)?
+        .ok_or_else(|| serde::de::Error::missing_field("ids"))
+}
+
+#[utoipa::path(
+    get,
+    path = "/orgs/{org}/service-accounts",
+    summary = "Service accounts of any of the organization's projects, by id.",
+    description = "Names the service accounts that usage and logs give by id, each with its \
+        project. Only those of projects in which the caller holds `service_accounts.view`.",
+    tag = "projects",
+    params(("org" = OrgId, Path), PageParams, OrgAccountFilter),
+    responses((status = 200, body = List<ServiceAccountView>))
+)]
+pub async fn list_in_org(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(_org): Path<String>,
+    Query(page): Query<PageParams>,
+    Query(f): Query<OrgAccountFilter>,
+) -> ApiResult<Json<List<ServiceAccountView>>> {
+    let page = page.page_of(Some(&f.ids))?;
+    let found = service_accounts::list_org(
+        &state.pg,
+        ctx.org()?.org.id,
+        &f.ids,
+        f.include_archived.unwrap_or(false),
+        page.after,
+    )
+    .await?;
+    let projects = found.iter().map(|a| a.project_id).collect();
+    let readable = projects_with(&state, &ctx, ProjectRight::ServiceAccountsView, projects).await?;
+    let rows = found
+        .into_iter()
+        .filter(|a| readable.contains(&a.project_id))
+        .collect();
+    let list = List::from_rows(&page, rows, |s| s.id, |s| s);
+    Ok(Json(List {
+        data: list.data.iter().map(view).collect::<ApiResult<_>>()?,
+        has_more: list.has_more,
+        next_cursor: list.next_cursor,
+    }))
 }
 
 #[utoipa::path(
@@ -84,10 +151,11 @@ pub async fn list(
     Query(page): Query<PageParams>,
     Query(f): Query<AccountFilter>,
 ) -> ApiResult<Json<List<ServiceAccountView>>> {
-    let page = page.page()?;
+    let page = page.page_of(f.ids.as_deref())?;
     let rows = service_accounts::list(
         &state.pg,
         ctx.project()?.project.id,
+        f.ids.as_deref(),
         f.include_archived.unwrap_or(false),
         page.after,
         page.fetch(),

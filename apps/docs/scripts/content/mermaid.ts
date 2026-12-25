@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Browser } from "@playwright/test";
-import { DIAGRAM_RADIUS, DIAGRAM_THEMES, mermaidConfig, type DiagramTheme } from "./diagram.ts";
-import { loadFonts, renderInPage } from "./mermaid-page.ts";
+import { DIAGRAM_RADIUS, DIAGRAM_THEMES, diagramCss, mermaidConfig, styledCode, type DiagramTheme } from "./diagram.ts";
+import { loadFonts, renderInPage, type DiagramLook } from "./mermaid-page.ts";
 
 export interface MermaidSource {
   key: string;
@@ -36,8 +36,13 @@ export async function renderMermaid(sources: MermaidSource[], options: { fonts: 
     await page.addStyleTag({ content: options.fonts.map(fontFace).join("\n") });
     await page.addScriptTag({ path: require.resolve("mermaid/dist/mermaid.min.js") });
     await page.evaluate(loadFonts);
-    const configs = Object.fromEntries(DIAGRAM_THEMES.map((t) => [t, mermaidConfig(t)])) as Record<DiagramTheme, Record<string, unknown>>;
-    const results = await page.evaluate(renderInPage, { jobs: sources.map((s) => ({ key: s.key, code: s.code })), configs, radius: DIAGRAM_RADIUS });
+    const looks = Object.fromEntries(DIAGRAM_THEMES.map((t) => [t, { config: mermaidConfig(t), css: diagramCss(t) }])) as Record<DiagramTheme, DiagramLook>;
+    const styled = (code: string) => Object.fromEntries(DIAGRAM_THEMES.map((t) => [t, styledCode(code, t)])) as Record<DiagramTheme, string>;
+    const results = await page.evaluate(renderInPage, {
+      jobs: sources.map((s) => ({ key: s.key, code: s.code, styled: styled(s.code) })),
+      looks,
+      radius: DIAGRAM_RADIUS,
+    });
     await page.close();
     return results as MermaidResult[];
   } finally {

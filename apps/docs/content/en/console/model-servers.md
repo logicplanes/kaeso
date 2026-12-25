@@ -18,21 +18,21 @@ Kaeso knows how the inference servers below differ from the format they speak. A
 
 | Server | Detected by | Listens on | Notes |
 | --- | --- | --- | --- |
-| Docker Model Runner | owner `docker` | `12434`, under `/engines` | Give the base URL with `/engines`, such as `http://host.docker.internal:12434/engines`. |
-| Jan | owner `llama.cpp`, `mlx` or `remote` | `1337` | Turn on the local API server in Jan's settings; it needs a key for any address but `127.0.0.1`. |
-| KoboldCpp | owner `koboldcpp` | `5001` | `--password` sets a key. |
-| llama.cpp | `server: llama.cpp` header, owner `llamacpp` | `9931` since v0.7.0, `8080` in llamafile | `--host 0.0.0.0` for other machines, `--api-key` for a key. Thinking is on by default. |
-| LM Studio | owner `organization_owner` | `1234` | Turn on **Serve on Local Network** for other machines, and **Require Authentication** for a key. |
-| LMDeploy | owner `lmdeploy` | `23333` | `--api-keys` sets keys, `--reasoning-parser` and `--tool-call-parser` turn on thinking and tools. |
-| LocalAI | `/version` | `8080` | `LOCALAI_API_KEY` sets a key. |
-| MLX LM | can't be | `8080` | `mlx_lm.server` serves Chat Completions only. |
-| NVIDIA NIM | can't be | `8000` | Choose it by hand. NVIDIA's hosted API is the built-in [NVIDIA](../concepts/supported-providers.md) provider. |
-| Ollama | `/api/version` | `11434` | `OLLAMA_HOST=0.0.0.0` for other machines. Ollama takes no key, so choose **No key**. Kaeso refuses `logit_bias`, which Ollama ignores. |
-| SGLang | owner `sglang` | `30000` | `--api-key` sets a key, `--reasoning-parser` and `--tool-call-parser` turn on thinking and tools. |
-| TabbyAPI | owner `tabbyAPI` | `5000` | Needs a key from `api_tokens.yml` unless `disable_auth` is set. |
-| Text Generation Inference | `/info` | `3000`, `80` in its image | Chat Completions only, without thinking. Kaeso refuses `logit_bias`, which it ignores. Hugging Face no longer develops it. |
-| vLLM | owner `vllm` | `8000` | `--api-key` sets a key, `--reasoning-parser` turns on thinking, `--enable-auto-tool-choice --tool-call-parser <parser>` turns on tools. Takes videos as `video_url`. |
-| Xinference | owner `xinference` | `9997` | Asks for a key unless `XINFERENCE_AUTH_ADVANCED=false`. |
+| [Docker Model Runner](https://docs.docker.com/ai/model-runner/) | owner `docker` | `12434`, under `/engines` | Give the base URL with `/engines`, such as `http://host.docker.internal:12434/engines`. |
+| [Jan](https://jan.ai) | owner `llama.cpp`, `mlx` or `remote` | `1337` | Turn on the local API server in Jan's settings; it needs a key for any address but `127.0.0.1`. |
+| [KoboldCpp](https://github.com/LostRuins/koboldcpp) | owner `koboldcpp` | `5001` | `--password` sets a key. |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | `server: llama.cpp` header, owner `llamacpp` | `9931` since v0.7.0, `8080` in llamafile | `--host 0.0.0.0` for other machines, `--api-key` for a key. Thinking is on by default. |
+| [LM Studio](https://lmstudio.ai) | owner `organization_owner` | `1234` | Turn on **Serve on Local Network** for other machines, and **Require Authentication** for a key. |
+| [LMDeploy](https://github.com/InternLM/lmdeploy) | owner `lmdeploy` | `23333` | `--api-keys` sets keys, `--reasoning-parser` and `--tool-call-parser` turn on thinking and tools. |
+| [LocalAI](https://localai.io) | `/version` | `8080` | `LOCALAI_API_KEY` sets a key. |
+| [MLX LM](https://github.com/ml-explore/mlx-lm) | can't be | `8080` | `mlx_lm.server` serves Chat Completions only. |
+| [NVIDIA NIM](https://developer.nvidia.com/nim) | can't be | `8000` | Choose it by hand. NVIDIA's hosted API is the built-in [NVIDIA](../concepts/supported-providers.md) provider. |
+| [Ollama](https://ollama.com) | `/api/version` | `11434` | `OLLAMA_HOST=0.0.0.0` for other machines. Ollama takes no key, so choose **No key**. Kaeso refuses `logit_bias`, which Ollama ignores. |
+| [SGLang](https://www.sglang.io) | owner `sglang` | `30000` | `--api-key` sets a key, `--reasoning-parser` and `--tool-call-parser` turn on thinking and tools. |
+| [TabbyAPI](https://github.com/theroyallab/tabbyAPI) | owner `tabbyAPI` | `5000` | Needs a key from `api_tokens.yml` unless `disable_auth` is set. |
+| [Text Generation Inference](https://huggingface.co/docs/text-generation-inference) | `/info` | `3000`, `80` in its image | Chat Completions only, without thinking. Kaeso refuses `logit_bias`, which it ignores. Hugging Face no longer develops it. |
+| [vLLM](https://vllm.ai) | owner `vllm` | `8000` | `--api-key` sets a key, `--reasoning-parser` turns on thinking, `--enable-auto-tool-choice --tool-call-parser <parser>` turns on tools. Takes videos as `video_url`. |
+| [Xinference](https://xinference.co) | owner `xinference` | `9997` | Asks for a key unless `XINFERENCE_AUTH_ADVANCED=false`. |
 
 A server that can't be detected, or one behind a proxy, gets its software when you choose it in the first step or under **Edit**. Choosing other software changes how Kaeso talks to the server, never where it sends requests.
 

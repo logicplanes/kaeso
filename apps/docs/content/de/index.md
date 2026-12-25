@@ -71,19 +71,19 @@ Kaeso liefert außerdem Bilder, Videos, Sprache und Transkription, verwaltet ver
 flowchart TD
   accTitle: Wie die Teile zusammenspielen
   accDescr: Ihre Apps rufen die Modell-API des Gateways unter /v1 auf, und Menschen nutzen die Konsole, die die Platform API des Gateways unter /platform/v1 aufruft. Das Gateway speichert seine Daten in PostgreSQL, ClickHouse und Valkey Ihrer Installation und ruft die Modellanbieter mit Ihren Anbieter-Schlüsseln auf.
-  apps[Ihre Apps]:::outside
-  people[Menschen im Browser]:::outside
+  people([Menschen im Browser]):::outside
+  apps([Ihre Apps]):::outside
   subgraph install [Ihre Kaeso-Installation]
     console[Konsole]
+    stores[(Daten)]
     gateway[Gateway]:::accent
-    stores[(PostgreSQL, ClickHouse<br>und Valkey)]
   end
-  providers[Modellanbieter]:::outside
+  providers([Modellanbieter]):::outside
   people --> console
   apps -- Modell-API, /v1 --> gateway
-  console -- Platform API, /platform/v1 --> gateway
-  gateway --> stores
-  gateway -- Ihre Anbieter-Schlüssel --> providers
+  console --> gateway
+  stores <--> gateway
+  gateway --> providers
 ```
 
 - **Das Gateway** ist der Server, den Ihre Apps aufrufen. Er stellt die Modell-API unter `/v1`, `/v1beta` und `/v2` bereit und die Platform API unter `/platform/v1`.

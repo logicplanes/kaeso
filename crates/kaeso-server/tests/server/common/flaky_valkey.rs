@@ -1,6 +1,5 @@
 use std::net::SocketAddr;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -9,8 +8,11 @@ use tokio::sync::watch;
 pub struct FlakyValkey {
     pub url: String,
     up: watch::Sender<bool>,
-    drop_next_reply: Arc<AtomicBool>,
+    unanswered: Unanswered,
 }
+
+// What the command that gets no answer names, until it was sent.
+type Unanswered = Arc<Mutex<Option<String>>>;
 
 impl FlakyValkey {
     pub async fn start() -> FlakyValkey {
@@ -19,8 +21,8 @@ impl FlakyValkey {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr: SocketAddr = listener.local_addr().unwrap();
         let (up, watcher) = watch::channel(true);
-        let drop_next_reply = Arc::new(AtomicBool::new(false));
-        let armed = drop_next_reply.clone();
+        let unanswered = Unanswered::default();
+        let armed = unanswered.clone();
         tokio::spawn(async move {
             loop {
                 let Ok((client, _)) = listener.accept().await else {
@@ -43,7 +45,7 @@ impl FlakyValkey {
         FlakyValkey {
             url: format!("redis://{addr}"),
             up,
-            drop_next_reply,
+            unanswered,
         }
     }
 
@@ -55,8 +57,10 @@ impl FlakyValkey {
         self.up.send_replace(true);
     }
 
-    pub fn drop_before_next_reply(&self) {
-        self.drop_next_reply.store(true, Ordering::SeqCst);
+    /// Valkey runs the next command that names `part`, but its connection ends without the answer.
+    /// The gateway sends commands of its own at any time, such as a PING, and those are answered.
+    pub fn drop_reply_to(&self, part: &str) {
+        *self.unanswered.lock().unwrap() = Some(part.to_owned());
     }
 }
 
@@ -64,13 +68,17 @@ async fn relay(
     client: TcpStream,
     server: TcpStream,
     mut watcher: watch::Receiver<bool>,
-    drop_next_reply: Arc<AtomicBool>,
+    unanswered: Unanswered,
 ) {
     let (mut from_client, mut to_client) = client.into_split();
     let (mut from_server, mut to_server) = server.into_split();
+    let (silent, silenced) = watch::channel(false);
     let upstream = async move {
         let mut buf = [0_u8; 16 * 1024];
         while let Ok(n) = from_client.read(&mut buf).await {
+            if names(&buf[..n], &unanswered) {
+                silent.send_replace(true);
+            }
             if n == 0 || to_server.write_all(&buf[..n]).await.is_err() {
                 return;
             }
@@ -79,10 +87,7 @@ async fn relay(
     let downstream = async move {
         let mut buf = [0_u8; 16 * 1024];
         while let Ok(n) = from_server.read(&mut buf).await {
-            if n == 0 {
-                return;
-            }
-            if drop_next_reply.swap(false, Ordering::SeqCst) {
+            if n == 0 || *silenced.borrow() {
                 return;
             }
             if to_client.write_all(&buf[..n]).await.is_err() {
@@ -95,4 +100,12 @@ async fn relay(
         () = downstream => {}
         _ = watcher.wait_for(|up| !*up) => {}
     }
+}
+
+fn names(sent: &[u8], unanswered: &Unanswered) -> bool {
+    unanswered
+        .lock()
+        .unwrap()
+        .take_if(|part| sent.windows(part.len()).any(|w| w == part.as_bytes()))
+        .is_some()
 }

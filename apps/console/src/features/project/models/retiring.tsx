@@ -41,8 +41,7 @@ export function shutdownLabel(m: Pick<RetiringModelView, "lifecycle" | "days_lef
   return day ? t("models.retiring.shutsDownOn", "Shuts down {date}", { date: fullDayLabel(day) }) : null;
 }
 
-export function RetiringBanner({ count, onShow }: { count: number; onShow: () => void }) {
-  if (count === 0) return null;
+function SoonBanner({ count, onShow }: { count: number; onShow: () => void }) {
   return (
     <Banner
       tone="warning"
@@ -55,6 +54,34 @@ export function RetiringBanner({ count, onShow }: { count: number; onShow: () =>
     >
       {t("models.retiring.bannerHint", "Their providers retire them within {days} days; move apps and aliases to the replacements.", { days: SOON_DAYS })}
     </Banner>
+  );
+}
+
+/** Warns above the catalogue. Where the page is drawn before the answer, its place is held until the page is left, so the list never moves. */
+export function RetiringBanner({ org, project, onShow }: { org: string; project: string; onShow: () => void }) {
+  const retiring = useQuery(retiringQuery(org, project));
+  const [held] = useState(retiring.isPending);
+  const soon = retiring.data?.soon ?? 0;
+  if (!held) return soon > 0 ? <SoonBanner count={soon} onShow={onShow} /> : null;
+  return (
+    <div className="grid *:col-start-1 *:row-start-1">
+      <div className="invisible" aria-hidden inert>
+        <SoonBanner count={soon || 1} onShow={onShow} />
+      </div>
+      {soon > 0 ? (
+        <SoonBanner count={soon} onShow={onShow} />
+      ) : (
+        <Banner
+          title={
+            retiring.isPending
+              ? t("models.retiring.checking", "Checking which models shut down soon")
+              : retiring.isError
+                ? t("models.retiring.loadFailed", "The retiring models couldn't load")
+                : t("models.retiring.noneSoon", "No model shuts down soon")
+          }
+        />
+      )}
+    </div>
   );
 }
 

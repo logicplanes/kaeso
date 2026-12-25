@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use axum::Json;
 use axum::extract::State;
@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use kaeso_core::decimal_input::LimitAmount;
 use kaeso_core::id::{GroupId, LimitId, OrgId, ProjectId};
 use kaeso_core::limits::{self, Kind, Limit, NamedModel, Period, Scope, Subject};
-use kaeso_core::rights::{ProjectRight, effective_project_rights};
+use kaeso_core::rights::ProjectRight;
 use kaeso_store::pg::limits as store;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use crate::platform::access::Ctx;
+use crate::platform::access::{Ctx, projects_with};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
@@ -795,36 +795,15 @@ pub async fn preview(
 
 // The limit's model list mustn't show a model from a catalogue the caller couldn't open, so each
 // project's own access decides, as it would for a request to that project.
-async fn catalogues_readable(state: &AppState, ctx: &Ctx) -> ApiResult<Vec<Uuid>> {
-    let scope = ctx.org()?;
-    if scope.every_project.contains(ProjectRight::ModelsView) {
-        return Ok(kaeso_store::pg::projects::ids_of_org(&state.pg, scope.org.id).await?);
-    }
-    // A member reads only where a membership adds the right; one query instead of one per project.
-    if ctx.agent().is_none()
-        && let (Some(me), Some(grant)) = (ctx.acting_user(), scope.grant.as_ref())
-    {
-        let mut readable = Vec::new();
-        for p in
-            kaeso_store::pg::members::projects_in_org(&state.pg, me.uuid(), scope.org.id).await?
-        {
-            let held = crate::platform::grants::project_from_store(&p.grant())?;
-            if effective_project_rights(Some(grant), Some(&held)).contains(ProjectRight::ModelsView)
-            {
-                readable.push(p.project_id);
-            }
-        }
-        return Ok(readable);
-    }
-    let mut readable = Vec::new();
-    for project in kaeso_store::pg::projects::ids_of_org(&state.pg, scope.org.id).await? {
-        let rights =
-            crate::platform::access::rights_in(state, ctx, ProjectId::from_uuid(project)).await?;
-        if rights.is_some_and(|r| r.contains(ProjectRight::ModelsView)) {
-            readable.push(project);
-        }
-    }
-    Ok(readable)
+async fn catalogues_readable(state: &AppState, ctx: &Ctx) -> ApiResult<BTreeSet<Uuid>> {
+    let all = kaeso_store::pg::projects::ids_of_org(&state.pg, ctx.org()?.org.id).await?;
+    projects_with(
+        state,
+        ctx,
+        ProjectRight::ModelsView,
+        all.into_iter().collect(),
+    )
+    .await
 }
 
 #[utoipa::path(

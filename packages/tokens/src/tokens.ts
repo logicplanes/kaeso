@@ -285,6 +285,16 @@ export const providerMark = {
   "amazon-bedrock-layers": mode("#5c596a", "#b8b2c7"),
   "fal-lens": mode("#275d85", "#9ac7ec"),
   "qianfan-sails": mode("#965526", "#e1ab79"),
+  // The owners' own colours, which their permission leaves unchanged in both themes; Docker's are its approved pairs.
+  cartesia: mode("#309d4b", "#309d4b"),
+  "docker-model-runner": mode("#101010", "#fffdfa"),
+  "docker-model-runner-ground": mode("#fffdfa", "#101010"),
+  siliconflow: mode("#6e29f5", "#6e29f5"),
+  standardcompute: mode("#e2c07f", "#e2c07f"),
+  "xinference-orange": mode("#e9a85e", "#e9a85e"),
+  "xinference-pink": mode("#f52b76", "#f52b76"),
+  "xinference-violet": mode("#6a0cf5", "#6a0cf5"),
+  "xinference-lilac": mode("#ab66f3", "#ab66f3"),
 } as const;
 
 export const type = {
