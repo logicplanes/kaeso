@@ -7675,44 +7675,46 @@
         {
           "file": ".github/assets/demo-light.gif",
           "context": "documentation",
-          "sha256": "6fb4a9bfb891ff1bf7718650893013a093c7335b18ad65a5c7126532dd19c31e"
+          "sha256": "13a22d18f66521c68bf5c64663f0cd90ab8a9bff7bb6c6c95854302ab28edb51"
         },
         {
           "file": ".github/assets/demo-dark.gif",
           "context": "documentation",
-          "sha256": "7f73ab674a927f77c58a5a34dfec9cb975c12135e4c6fa596852d075a7510fe3"
+          "sha256": "dfb4013158d20d12a4da085eb56b9e9f142ba5f8aaf8d72d37311de076a4edfe"
         }
       ],
       "source": {
-        "description": "A screen recording of Kaeso's console made with `pnpm demo` on 2026-12-10, after provider logos were held back. Its provider list, provider picker and request log show Kaeso's provider icon beside each provider's name, as the console does.",
-        "retrieved": "2026-12-10"
+        "description": "A screen recording of Kaeso's console made with `pnpm demo` on 2026-12-25. Its provider picker shows Kaeso's provider icon beside each provider's name, Kaeso's own drawings for Amazon Bedrock and Baidu Qianfan, and Cartesia's symbol, as the console does. Its provider list and request log show the provider icon alone.",
+        "retrieved": "2026-12-25"
       },
       "modifications": [],
       "trademark": {
-        "status": "not-applicable",
-        "basis": "The recording shows the interface as it is; it shows no third-party mark, only providers' names beside Kaeso's own icons."
+        "status": "authorized-with-conditions",
+        "basis": "The one third-party mark in it is Cartesia's symbol (`cartesia-archie`), small and beside the name in the provider picker, only to identify Cartesia's own service. Cartesia's written permission covers it in Kaeso's documentation. Every other provider is named beside Kaeso's own icons."
       },
       "copyright": {
         "status": "own-work",
         "originality": "not-applicable",
-        "basis": "Kaeso's own screen recording of its own interface, under Kaeso's MIT licence."
+        "basis": "Kaeso's own screen recording of its own interface, under Kaeso's MIT licence. Cartesia's symbol in it is shown unchanged, with Cartesia's written permission."
       },
       "contract": {
-        "status": "not-applicable",
-        "basis": "No third-party artwork."
+        "status": "permits",
+        "basis": "Cartesia's brand page offers its symbol with rules Kaeso follows (`cartesia-archie`); no other third-party artwork.",
+        "terms": "https://cartesia.ai/terms"
       },
       "distribution": {
         "status": "included",
-        "basis": "Recorded after provider logos were held back; re-record it whenever the marks the console shows change.",
-        "downstream": "Kaeso's own recording under its MIT licence.",
+        "basis": "Shows only marks that ship with their owner's written permission; re-record it whenever the marks the console shows change.",
+        "downstream": "Kaeso's own recording under its MIT licence, which gives no right to Cartesia's symbol on its own.",
         "geography": "worldwide"
       },
       "permission": {
-        "state": "not-needed"
+        "state": "granted",
+        "evidence": "private:cartesia-2026-12-11"
       },
       "fallback": "text",
-      "verified": "2026-12-10",
-      "nextReview": "2027-06-10",
+      "verified": "2026-12-25",
+      "nextReview": "2027-06-25",
       "maintainer": "Devin Oldenburg <devin@logicplanes.com>",
       "questions": []
     },

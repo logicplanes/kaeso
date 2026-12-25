@@ -8,7 +8,8 @@ const CONSOLE = process.env.KAESO_CONSOLE_URL ?? "http://localhost:3000";
 // The console writes its own address into the commands it shows, so the browser opens it under the pages' example address.
 const ORIGIN = "https://kaeso.example.com";
 const CONTENT = join(dirname(fileURLToPath(import.meta.url)), "../content");
-const VIEWPORT = { width: 1040, height: 680 };
+// Under 1080px the sidebar's panel starts hidden, and a picture would show the narrow rail alone.
+const VIEWPORT = { width: 1088, height: 712 };
 const SCALE = 2;
 const QUALITY = 0.86;
 const THEMES = ["light", "dark"] as const;
@@ -69,15 +70,16 @@ async function seeded(request: APIRequestContext): Promise<Seeded> {
   return { org, project, logged, alias: (aliases.find((a) => a.name === ALIAS) ?? aliases[0])?.id, member };
 }
 
+// A picture never shows a part that is still loading: a placeholder that stays fails the run.
+async function settled(page: Page): Promise<void> {
+  await page.waitForLoadState("networkidle");
+  await page.waitForFunction(() => !document.querySelector(".animate-skeleton, [aria-busy='true']"), undefined, { timeout: 15_000 });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
 async function open(page: Page, path: string): Promise<void> {
   await page.goto(ORIGIN + path);
-  await page.waitForLoadState("networkidle");
-  await page
-    .locator('[aria-busy="true"]')
-    .first()
-    .waitFor({ state: "detached", timeout: 5000 })
-    .catch(() => undefined);
-  await page.evaluate(() => document.fonts.ready);
+  await settled(page);
 }
 
 const project = (s: Seeded, page = "") => `/orgs/${s.org}/projects/${s.project}${page}`;
@@ -122,7 +124,6 @@ const SHOTS: Shot[] = [
         .getByRole("button", { name: new RegExp(MEMBER) })
         .click();
       await page.getByRole("dialog").waitFor({ state: "detached" });
-      await page.waitForLoadState("networkidle");
     },
   ),
   shot("console/images/project-settings", (s) => project(s, "/settings")),
@@ -185,6 +186,7 @@ async function capture(browser: Browser, locale: Locale, theme: Theme, only: str
     if (!file.includes(only)) continue;
     const page = await context.newPage();
     await take(page, s);
+    await settled(page);
     const to = join(CONTENT, locale, `${file}${theme === "dark" ? ".dark" : ""}.webp`);
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, await webp(browser, await page.screenshot({ animations: "disabled", caret: "hide" })));
