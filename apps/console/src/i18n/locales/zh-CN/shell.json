@@ -216,7 +216,7 @@
   "shell.area.home": "首页",
   "shell.searchProjects": "搜索项目",
   "shell.projectSettings": "项目设置",
-  "shell.create.prompt": "新建提示词",
+  "shell.create.prompt": "创建提示词",
   "shell.create.source": "添加来源",
   "shell.mark.usedUp": "有预算已用完",
   "shell.mark.nearlyUsed": "有预算已使用超过 90%",

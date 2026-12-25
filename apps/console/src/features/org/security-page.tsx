@@ -407,7 +407,7 @@ function DisconnectDialog({ org, required, open, onOpenChange }: { org: string; 
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("org.sso.disconnectConfirm", "Disconnect the identity provider?")}
+      title={t("org.sso.disconnectConfirm", "Disconnect identity provider?")}
       description={
         required
           ? t("org.sso.disconnectRequiredHint", "Required single sign-on turns off too; members sign in with a password or a sign-in link again.")
@@ -835,14 +835,23 @@ function Require2faDialog({ org, open, onOpenChange }: { org: string; open: bool
     if (locked.isError) return t("org.twoFactor.checkFailed", "Kaeso couldn't check who would be locked out; members without it can't open the organization.");
     const others = locked.data.filter((m) => m.id !== session.user.id);
     const self = others.length < locked.data.length;
-    const you = self
-      ? ` ${t("org.twoFactor.requireConfirmHint", "You don't use it yet; the organization closes to you and members without it until you set it up.")}`
-      : "";
-    if (others.length === 0) return `${t("org.twoFactor.nobodyLockedOut", "Every other active member has it or signs in through single sign-on.")}${you}`;
+    if (others.length === 0)
+      return self
+        ? t("org.twoFactor.onlyYou", "Only you don't use it yet: the organization closes to you until you set it up.")
+        : t("org.twoFactor.nobodyLockedOut", "Every active member has it or signs in through single sign-on.");
     const named = others.slice(0, NAMED).map((m) => m.name);
     const rest = others.length - named.length;
     const names = rest > 0 ? listOf([...named, t("org.twoFactor.andMore", "{count, plural, other {# more}}", { count: rest })]) : listOf(named);
-    return `${t("org.twoFactor.lockedOut", "{count, plural, one {# member} other {# members}} without it can't open the organization until they set it up: {names}.", { count: others.length, names })}${you}`;
+    return self
+      ? t(
+          "org.twoFactor.lockedOutAndYou",
+          "You and {count, plural, one {# member} other {# members}} can't open the organization until you set it up: {names}.",
+          { count: others.length, names },
+        )
+      : t("org.twoFactor.lockedOut", "{count, plural, one {# member} other {# members}} can't open the organization until they set it up: {names}.", {
+          count: others.length,
+          names,
+        });
   };
   return (
     <AlertDialog
@@ -851,7 +860,7 @@ function Require2faDialog({ org, open, onOpenChange }: { org: string; open: bool
       tone="warning"
       title={t("org.twoFactor.requireConfirm", "Require two-factor authentication?")}
       description={description()}
-      confirmLabel={t("org.twoFactor.require", "Require two-factor authentication")}
+      confirmLabel={t("org.twoFactor.requireShort", "Require it")}
       loading={require2fa.isPending}
       onConfirm={() => require2fa.mutateAsync(true)}
     />

@@ -175,7 +175,7 @@ test("the role changes for everyone who has it, can't be deleted while held, the
   await sheet.getByRole("checkbox", { name: "View usage", exact: true }).click();
   await sheet.getByRole("button", { name: "Save role" }).click();
   const confirm = page.getByRole("alertdialog");
-  await expect(confirm).toContainText(`Change ${ROLE} for 1 member or service account?`);
+  await expect(confirm).toContainText(`1 member or service account has ${ROLE}; the change applies at once.`);
   await confirm.getByRole("button", { name: "Save role" }).click();
   await expect(toastText(page, `${ROLE} saved for 1 member or service account`)).toBeVisible();
 

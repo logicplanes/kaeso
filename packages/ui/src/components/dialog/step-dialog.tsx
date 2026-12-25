@@ -1,6 +1,7 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "../button/button.js";
-import { Dialog, KAESO_DIALOG_VARIANTS, type UnsavedQuestion } from "./dialog.js";
+import { Dialog, KAESO_DIALOG_VARIANTS, StepCount, type UnsavedQuestion } from "./dialog.js";
+import { useTurn } from "./turn.js";
 import { focusDialogSection } from "./focus.js";
 import { usePhoneSheet } from "../../hooks/use-phone.js";
 import { useUiText } from "../../i18n/context.js";
@@ -20,7 +21,7 @@ export const KAESO_STEP_DIALOG_DEFAULT_VARIANTS = { size: "sm", tone: "default" 
 
 export interface DialogStep {
   id: string;
-  title: ReactNode;
+  title?: ReactNode | undefined;
   description?: ReactNode | undefined;
   content: ReactNode;
   blockedReason?: string | undefined;
@@ -64,10 +65,6 @@ export function useStepDialog(): StepDialogControls | null {
   return useContext(StepDialogContext);
 }
 
-function reducedMotion() {
-  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-}
-
 const bodyOf = (el: HTMLElement | null | undefined) => el?.closest<HTMLElement>("[data-dialog-body]") ?? null;
 
 export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function StepDialog(
@@ -80,7 +77,6 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   const t = useUiText();
   const [announced, setAnnounced] = useState(false);
   const [continuing, setContinuing] = useState(false);
-  const [enter, setEnter] = useState<"forward" | "back" | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const [opened, setOpened] = useState({ open, defaultStep });
   if (opened.open !== open || opened.defaultStep !== defaultStep) {
@@ -88,10 +84,10 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
     if (open || opened.defaultStep !== defaultStep) {
       setIndex(defaultStep);
       setAnnounced(false);
-      setEnter(null);
     }
   }
   const sections = useRef<(HTMLElement | null)[]>([]);
+  const enter = useTurn(index);
   const resultSection = useRef<HTMLElement | null>(null);
   const moved = useRef(false);
   const shown = useRef(index);
@@ -99,7 +95,6 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
     moved.current = true;
     setRefused(null);
     setAnnounced(true);
-    setEnter(reducedMotion() ? null : to > index ? "forward" : "back");
     setIndex(to);
   };
   useLayoutEffect(() => {
@@ -120,13 +115,32 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
     moved.current = false;
     focusDialogSection(sections.current[index]);
   }, [index]);
+  // Two quick presses are one: until a step has arrived, neither its main button nor Enter takes the second for an answer to it.
+  const arriving = () => !!sections.current[index]?.getAnimations?.().some((a) => a.playState === "running");
+  useLayoutEffect(() => {
+    const section = sections.current[index];
+    const arrival = section?.getAnimations?.()[0];
+    const frame = section?.closest<HTMLElement>("[data-dialog-frame]");
+    const foot = frame?.querySelector<HTMLElement>("[data-dialog-footer]");
+    if (!arrival || !frame || !foot) return;
+    // The press falls through to the frame then, which would take the focus from the step's first field.
+    const keep = (e: globalThis.MouseEvent) => void (e.target === frame && e.preventDefault());
+    const free = () => {
+      foot.style.pointerEvents = "";
+      frame.removeEventListener("mousedown", keep);
+    };
+    foot.style.pointerEvents = "none";
+    frame.addEventListener("mousedown", keep);
+    arrival.finished.then(free, free);
+    return free;
+  }, [index]);
   const step = steps[Math.min(index, steps.length - 1)];
   const last = index >= steps.length - 1;
   const blocked = step?.blockedReason;
   if (refused && refused !== blocked) setRefused(null);
   const next = () => {
     if (blocked) return setRefused(blocked);
-    if (submitting || continuing) return;
+    if (submitting || continuing || arriving()) return;
     if (last) return onSubmit();
     const check = step?.onContinue;
     if (!check) return go(index + 1);
@@ -141,10 +155,11 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
       .finally(() => setContinuing(false));
   };
   const latestNext = useRef(next);
-  const backTo = useRef((to: number) => to !== index && go(to));
+  const backTo = useRef((_to: number) => {});
   useLayoutEffect(() => {
     latestNext.current = next;
-    backTo.current = (to) => to !== index && go(to);
+    // Refused where people already are, as in a form of one step: the field that says why takes the focus.
+    backTo.current = (to) => (to === index ? focusDialogSection(sections.current[to]) : go(to));
   });
   const [advanced, setAdvanced] = useState(0);
   useEffect(() => {
@@ -161,24 +176,28 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   const progress = { current: index + 1, total: steps.length };
   const continueLabel = t("stepDialog.continue", "Continue");
   const [heardBefore, heardAfter = ""] = t("stepDialog.stepAnnouncement", "Step {current} of {total}: {title}", progress).split("{title}");
+  // One step without a title of its own is a plain form: the dialog's title names it, and its sentence stands under that.
+  const plain = steps.length === 1 && !step?.title;
   const stepList = (
-    <div className="-m-8 overflow-clip p-8">
+    <div>
       {steps.map((s, i) => (
         <section
           key={s.id}
           ref={(el) => {
             sections.current[i] = el;
           }}
-          aria-labelledby={`${uid}-step-${s.id}`}
+          {...(plain ? {} : { "aria-labelledby": `${uid}-step-${s.id}` })}
           {...(i !== index ? { hidden: true } : enter ? { "data-enter": enter } : {})}
-          className="flex min-w-0 flex-col gap-16 step-motion"
+          className="flex min-w-0 animate-layer-in flex-col gap-16"
         >
-          <div className="flex flex-col gap-4">
-            <h3 id={`${uid}-step-${s.id}`} tabIndex={-1} className="text-body-lg font-medium text-fg outline-none">
-              {s.title}
-            </h3>
-            {s.description && <p className="text-small text-fg-secondary">{s.description}</p>}
-          </div>
+          {!plain && (
+            <div className="flex flex-col gap-4">
+              <h3 id={`${uid}-step-${s.id}`} tabIndex={-1} className="text-title-sm font-semibold text-fg text-balance outline-none">
+                {s.title}
+              </h3>
+              {s.description && <p className="text-body text-fg-secondary text-pretty">{s.description}</p>}
+            </div>
+          )}
           {s.content}
           {i === index && refused && (
             <p data-step-refused="" className="text-small text-fg-secondary">
@@ -197,67 +216,69 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   };
   if (result)
     return (
-      <Dialog ref={ref} {...frame} anchor="top" size={result.size ?? size} title={result.title} description={result.description} footer={result.footer}>
-        <p className="sr-only" aria-live="polite">
-          {result.title}
-        </p>
-        <div className="-m-8 overflow-clip p-8">
-          <section ref={resultSection} {...(reducedMotion() ? {} : { "data-enter": "forward" })} className="flex min-w-0 flex-col step-motion">
+      <StepCount value={false}>
+        <Dialog ref={ref} {...frame} anchor="top" size={result.size ?? size} title={result.title} description={result.description} footer={result.footer}>
+          <p className="sr-only" aria-live="polite">
+            {result.title}
+          </p>
+          <section ref={resultSection} data-enter="forward" className="flex min-w-0 animate-layer-in flex-col">
             {result.content}
           </section>
-        </div>
-      </Dialog>
+        </Dialog>
+      </StepCount>
     );
   return (
-    <Dialog
-      ref={ref}
-      {...frame}
-      anchor="top"
-      busy={waiting}
-      {...(unsaved ? { unsaved } : {})}
-      size={size}
-      title={title}
-      description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : undefined}
-      onSubmit={next}
-      footer={
-        <>
-          {finishes ? (
-            <Button onClick={onSubmit} loading={submitting} disabled={continuing}>
-              {finishes}
+    <StepCount value={steps.length > 1}>
+      <Dialog
+        ref={ref}
+        {...frame}
+        anchor="top"
+        busy={waiting}
+        {...(unsaved ? { unsaved } : {})}
+        size={size}
+        title={title}
+        description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : plain ? step?.description : undefined}
+        onSubmit={next}
+        footer={
+          <>
+            {finishes ? (
+              <Button onClick={onSubmit} loading={submitting} disabled={continuing}>
+                {finishes}
+              </Button>
+            ) : index > 0 ? (
+              <Button onClick={() => go(index - 1)} disabled={waiting}>
+                {t("stepDialog.back", "Back")}
+              </Button>
+            ) : (
+              <Button onClick={() => onOpenChange?.(false)} disabled={waiting}>
+                {t("stepDialog.cancel", "Cancel")}
+              </Button>
+            )}
+            <Button
+              variant={last && tone === "danger" ? "danger" : "primary"}
+              loading={last ? submitting : continuing}
+              disabled={!!blocked}
+              {...(blocked ? { disabledReason: blocked } : {})}
+              onClick={next}
+            >
+              {last ? submitLabel : (step?.continueLabel ?? continueLabel)}
             </Button>
-          ) : index > 0 ? (
-            <Button onClick={() => go(index - 1)} disabled={waiting}>
-              {t("stepDialog.back", "Back")}
-            </Button>
-          ) : (
-            <Button onClick={() => onOpenChange?.(false)} disabled={waiting}>
-              {t("stepDialog.cancel", "Cancel")}
-            </Button>
-          )}
-          <Button
-            variant={last && tone === "danger" ? "danger" : "primary"}
-            loading={last ? submitting : continuing}
-            disabled={!!blocked}
-            {...(blocked ? { disabledReason: blocked } : {})}
-            onClick={next}
-          >
-            {last ? submitLabel : (step?.continueLabel ?? continueLabel)}
-          </Button>
-        </>
-      }
-    >
-      <p className="sr-only" aria-live="polite">
-        {refused ??
-          (announced && step && (
-            <>
-              {heardBefore}
-              {step.title}
-              {heardAfter}
-            </>
-          ))}
-      </p>
-      <StepDialogContext.Provider value={controls}>{stepList}</StepDialogContext.Provider>
-    </Dialog>
+          </>
+        }
+      >
+        <p className="sr-only" aria-live="polite">
+          {refused ??
+            (announced && step && (
+              <>
+                {heardBefore}
+                {step.title}
+                {heardAfter}
+              </>
+            ))}
+        </p>
+        <StepDialogContext.Provider value={controls}>{stepList}</StepDialogContext.Provider>
+      </Dialog>
+    </StepCount>
   );
 });
 StepDialog.displayName = "StepDialog";

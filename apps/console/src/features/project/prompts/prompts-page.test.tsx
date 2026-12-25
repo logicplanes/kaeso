@@ -167,8 +167,8 @@ describe("PromptsPage", () => {
     });
     on("GET", `${PROMPTS}/prompt_new`, created);
     const { user, router } = await renderApp(projectPath("prompts?add=true"));
-    const dialog = await screen.findByRole("dialog", { name: /New prompt/ });
-    const add = within(dialog).getByRole("button", { name: "Add prompt" });
+    const dialog = await screen.findByRole("dialog", { name: /Create prompt/ });
+    const add = within(dialog).getByRole("button", { name: "Create prompt" });
     await hoverReason(user, add, /Give it a name/);
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "welcome");
     await hoverReason(user, add, /Write every message/);
@@ -184,7 +184,7 @@ describe("PromptsPage", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "Maximum output tokens" }), "200");
     await user.click(within(dialog).getByRole("combobox", { name: "Reasoning effort" }));
     await user.click(await screen.findByRole("option", { name: "low" }));
-    await user.type(within(dialog).getByRole("textbox", { name: "What changed" }), "First");
+    await user.type(within(dialog).getByRole("textbox", { name: /^What changed/ }), "First");
     await user.click(add);
     expect(await within(dialog).findByText("A message needs some text.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: /Label it production/ }));
@@ -212,8 +212,8 @@ describe("PromptsPage", () => {
     promptsApi();
     await renderApp(projectPath("prompts?prompt=prompt_support&add=true"));
     const sheet = await screen.findByRole("dialog", { name: "support-reply" });
-    expect(screen.queryByRole("dialog", { name: /New prompt/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New prompt" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: /Create prompt/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create prompt" })).not.toBeInTheDocument();
     await within(sheet).findByRole("heading", { name: "Versions" });
     expect(within(sheet).queryByRole("button", { name: "New version" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("button", { name: "Archive prompt" })).not.toBeInTheDocument();
@@ -256,14 +256,14 @@ describe("PromptsPage", () => {
     await within(sheet).findByText("You answer mail for {{company}}.");
 
     await user.click(within(sheet).getByRole("button", { name: "New version" }));
-    const dialog = await screen.findByRole("dialog", { name: "New version of support-reply" });
+    const dialog = await screen.findByRole("dialog", { name: "Add version" });
     expect(dialog).toHaveTextContent("Starts from v1");
     await user.clear(within(dialog).getByRole("textbox", { name: "Text of message 2" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 2" }), "Shorter");
     await user.clear(within(dialog).getByRole("textbox", { name: "Temperature" }));
     on("GET", `${PROMPT}/versions`, page([version({ id: "pver_3", version: 3 }), two, version({ labels: [] })]));
     await user.click(within(dialog).getByRole("button", { name: "Add version" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New version of support-reply" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add version" })).not.toBeInTheDocument());
     expect(body("POST", `${PROMPT}/versions`)).toEqual({
       messages: [
         { role: "system", content: "You answer mail for {{company}}." },
@@ -288,7 +288,7 @@ describe("PromptsPage", () => {
     await waitFor(() => expect(requests("DELETE", `${PROMPT}/labels/production`)).toHaveLength(1));
 
     await user.click(within(sheet).getByRole("button", { name: "Archive prompt" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Archive support-reply?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive prompt?" });
     await user.click(within(confirm).getByRole("button", { name: "Archive prompt" }));
     await waitFor(() => expect(requests("DELETE", PROMPT)).toHaveLength(1));
   });
@@ -300,7 +300,7 @@ describe("PromptsPage", () => {
     on("GET", `${PROMPTS}/prompt_empty/usage`, { ...usage, versions: [] });
     const { user, router } = await renderApp(projectPath("prompts?prompt=prompt_support&scope=all"));
     const sheet = await screen.findByRole("dialog", { name: "support-reply" });
-    expect(await within(sheet).findByText(/Archived .*Requests that name it are refused/)).toBeInTheDocument();
+    await waitFor(() => expect(sheet).toHaveTextContent(/Archived .*Requests that name it are refused/));
     const next = within(sheet).getByRole("button", { name: "New version" });
     await hoverReason(user, next, /Archived prompts can't change/);
     expect(within(sheet).queryByRole("button", { name: "Archive prompt" })).not.toBeInTheDocument();
@@ -356,15 +356,15 @@ describe("PromptsPage", () => {
     await waitFor(() => expect(within(grid).getAllByRole("gridcell")).toHaveLength(2));
 
     await user.keyboard("c");
-    let dialog = await screen.findByRole("dialog", { name: /New prompt/ });
+    let dialog = await screen.findByRole("dialog", { name: /Create prompt/ });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "{Enter}");
     expect(requests("POST", PROMPTS)).toHaveLength(0);
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /New prompt/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Create prompt/ })).not.toBeInTheDocument());
 
-    await user.click(screen.getByRole("button", { name: "New prompt" }));
-    dialog = await screen.findByRole("dialog", { name: /New prompt/ });
-    await user.type(within(dialog).getByRole("textbox", { name: "Description" }), "Greets people.");
+    await user.click(screen.getByRole("button", { name: "Create prompt" }));
+    dialog = await screen.findByRole("dialog", { name: /Create prompt/ });
+    await user.type(within(dialog).getByRole("textbox", { name: /^Description/ }), "Greets people.");
     await user.click(within(dialog).getByRole("combobox", { name: "Message 2" }));
     await user.click(await screen.findByRole("option", { name: "Assistant" }));
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 1" }), "Hi");
@@ -380,14 +380,14 @@ describe("PromptsPage", () => {
     expect(await within(sheet).findByText("No description")).toBeInTheDocument();
     expect(within(sheet).getByText("staging · v1")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "New version" }));
-    dialog = await screen.findByRole("dialog", { name: "New version of empty" });
-    expect(dialog).toHaveTextContent("Versions never change, so a change is the next version.");
+    dialog = await screen.findByRole("dialog", { name: "Add version" });
+    expect(dialog).toHaveTextContent("A change to empty is its next version; versions never change.");
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 1" }), "Be brief.");
     await user.type(within(dialog).getByRole("textbox", { name: "Text of message 2" }), "Hi");
-    await user.type(within(dialog).getByRole("textbox", { name: "What changed" }), "{Enter}");
+    await user.type(within(dialog).getByRole("textbox", { name: /^What changed/ }), "{Enter}");
     expect(await within(dialog).findByText("A version needs at least one message.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New version of empty" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add version" })).not.toBeInTheDocument());
 
     await router.navigate({ href: projectPath("prompts?prompt=prompt_support") });
     sheet = await screen.findByRole("dialog", { name: "support-reply" });
@@ -396,11 +396,11 @@ describe("PromptsPage", () => {
     await user.click(within(sheet).getByRole("combobox", { name: "Version" }));
     await user.click(await screen.findByRole("option", { name: "v2" }));
     await user.click(await within(sheet).findByRole("button", { name: "New version" }));
-    dialog = await screen.findByRole("dialog", { name: "New version of support-reply" });
+    dialog = await screen.findByRole("dialog", { name: "Add version" });
     expect(within(dialog).getByRole("textbox", { name: "Model" })).toHaveValue("");
     expect(within(dialog).getByRole("textbox", { name: "Maximum output tokens" })).toHaveValue("");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New version of support-reply" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add version" })).not.toBeInTheDocument());
     await user.click(within(sheet).getByRole("button", { name: "Label v2" }));
     dialog = await screen.findByRole("dialog", { name: "Label v2" });
     await user.type(within(dialog).getByRole("textbox", { name: "Label" }), "{Enter}");

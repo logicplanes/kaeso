@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, DialogScope, Input, KeyValue, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, DialogScope, Field, Input, KeyValue, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { FeedbackView, LogEntryView } from "~/api/generated/types";
@@ -148,8 +148,8 @@ function ScoreDialog({
       onOpenChange={onOpenChange}
       unsaved={unsaved}
       size="sm"
-      title={t("logs.feedback.dialogTitle", "Score this request")}
-      description={t("logs.feedback.dialogHint", "Yes counts as 1 and No as 0. A score replaces the request's score of the same name.")}
+      title={t("logs.feedback.dialogTitle", "Score request")}
+      description={t("logs.feedback.dialogHint", "Yes counts as 1, No as 0; a score replaces an earlier one of the same name.")}
       onSubmit={() => !blocked && save.mutate()}
       footer={
         <>
@@ -171,23 +171,26 @@ function ScoreDialog({
       <div className="flex flex-col gap-16">
         <Input
           label={t("common.name", "Name")}
+          description={t("logs.feedback.nameHint", "What the score is about, such as tone.")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="off"
           maxLength={64}
           {...(nameError ? { error: nameError } : {})}
         />
-        <Segmented
-          aria-label={t("logs.feedback.score", "Score")}
-          value={verdict}
-          onValueChange={(v) => setVerdict(v as Verdict)}
-          fullWidth
-          options={[
-            { value: "yes", label: t("logs.feedback.yes", "Yes") },
-            { value: "no", label: t("logs.feedback.no", "No") },
-            { value: "number", label: t("logs.feedback.number", "Number") },
-          ]}
-        />
+        <Field label={t("logs.feedback.score", "Score")}>
+          <Segmented
+            aria-label={t("logs.feedback.score", "Score")}
+            value={verdict}
+            onValueChange={(v) => setVerdict(v as Verdict)}
+            fullWidth
+            options={[
+              { value: "yes", label: t("logs.feedback.yes", "Yes") },
+              { value: "no", label: t("logs.feedback.no", "No") },
+              { value: "number", label: t("logs.feedback.number", "Number") },
+            ]}
+          />
+        </Field>
         {verdict === "number" && (
           <Input
             label={t("logs.feedback.numberLabel", "Score from 0 to 1")}
@@ -198,7 +201,7 @@ function ScoreDialog({
             {...(number && numberError ? { error: numberError } : {})}
           />
         )}
-        <Textarea label={t("logs.feedback.comment", "Comment")} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
+        <Textarea label={t("logs.feedback.comment", "Comment")} optional value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
       </div>
     </Dialog>
   );

@@ -80,7 +80,7 @@ describe("an organization seen from the instance", () => {
     const projects = await screen.findByRole("grid", { name: "Projects" });
     await waitFor(() => expect(projects.querySelector('img[src="/avatars/checkout.webp"]')).not.toBeNull());
     await user.click(screen.getByRole("button", { name: "Add owner" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add an owner" });
+    const dialog = await screen.findByRole("dialog", { name: "Add owner" });
     await user.click(within(dialog).getByRole("combobox", { name: "User" }));
     const option = await screen.findByRole("option", { name: /Grace Hopper/ });
     expect(option.querySelector('img[src="/avatars/grace.webp"]')).not.toBeNull();
@@ -168,7 +168,7 @@ describe("renaming the organization", () => {
     on("PATCH", "instance/orgs/:org", ({ body }: { body: { name: string } }) => instanceOrg({ name: body.name }));
     const { user } = await renderApp(path());
     await user.click(await screen.findByRole("button", { name: "Rename" }));
-    const dialog = await screen.findByRole("dialog", { name: "Rename the organization" });
+    const dialog = await screen.findByRole("dialog", { name: "Rename organization" });
     const input = within(dialog).getByRole("textbox", { name: "Name" });
     await hoverReason(user, within(dialog).getByRole("button", { name: "Rename" }), "Enter a new name");
     await user.clear(input);
@@ -180,7 +180,7 @@ describe("renaming the organization", () => {
     await user.click(within(dialog).getByRole("button", { name: "Rename" }));
     expect(await notifications().findByText("Renamed to Northwind Research")).toBeInTheDocument();
     expect(requests("PATCH", "instance/orgs/:org").map((r) => r.body)).toEqual([{ name: "Northwind Research" }]);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename the organization" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename organization" })).not.toBeInTheDocument());
   });
 
   it("submits from the keyboard and closes on cancel", async () => {
@@ -189,14 +189,14 @@ describe("renaming the organization", () => {
     on("PATCH", "instance/orgs/:org", apiError(409, "conflict", "That name is taken."));
     const { user } = await renderApp(path());
     await user.click(await screen.findByRole("button", { name: "Rename" }));
-    const dialog = await screen.findByRole("dialog", { name: "Rename the organization" });
+    const dialog = await screen.findByRole("dialog", { name: "Rename organization" });
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(requests("PATCH", "instance/orgs/:org")).toHaveLength(0);
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), " Two");
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect((await notifications().findAllByText("That name is taken.")).length).toBeGreaterThan(0);
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename the organization" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename organization" })).not.toBeInTheDocument());
   });
 });
 
@@ -212,7 +212,7 @@ describe("appointing an owner", () => {
     on("POST", "instance/orgs/:org/owner", instanceOrg({ owners: 2 }));
     const { user } = await renderApp(path());
     await user.click(await screen.findByRole("button", { name: "Add owner" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add an owner" });
+    const dialog = await screen.findByRole("dialog", { name: "Add owner" });
     expect(within(dialog).queryByRole("button", { name: "Add me" })).not.toBeInTheDocument();
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add owner" }), "Choose a user");
     await user.click(within(dialog).getByRole("combobox", { name: "User" }));
@@ -223,7 +223,7 @@ describe("appointing an owner", () => {
     expect(await notifications().findByText("Owner added")).toBeInTheDocument();
     expect(requests("POST", "instance/orgs/:org/owner").map((r) => r.body)).toEqual([{ user_id: "usr_grace" }]);
     expect(requests("GET", "instance/users").map((r) => r.query.get("state"))).toContain("active");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add an owner" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add owner" })).not.toBeInTheDocument());
   });
 
   it("opens with no user chosen after a choice was cancelled", async () => {
@@ -232,14 +232,14 @@ describe("appointing an owner", () => {
     on("GET", "instance/users", paged([instanceUser(), instanceUser({ id: "usr_linus", name: "Linus Park", email: null })]));
     const { user } = await renderApp(path());
     await user.click(await screen.findByRole("button", { name: "Add owner" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add an owner" });
+    const dialog = await screen.findByRole("dialog", { name: "Add owner" });
     await user.click(within(dialog).getByRole("combobox", { name: "User" }));
     await user.click(await screen.findByRole("option", { name: /Grace Hopper/ }));
     expect(within(dialog).getByRole("combobox", { name: "User" })).toHaveValue("Grace Hopper");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add an owner" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add owner" })).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Add owner" }));
-    const again = await screen.findByRole("dialog", { name: "Add an owner" });
+    const again = await screen.findByRole("dialog", { name: "Add owner" });
     expect(within(again).getByRole("combobox", { name: "User" })).toHaveValue("");
     expect(within(again).getByRole("button", { name: "Add owner" })).toHaveAttribute("aria-disabled", "true");
     expect(requests("POST", "instance/orgs/:org/owner")).toHaveLength(0);
@@ -253,7 +253,7 @@ describe("appointing an owner", () => {
     const { user } = await renderApp(path(OTHER));
     expect(await screen.findByText("Nobody can manage it until an owner is appointed.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Add owner" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add an owner" });
+    const dialog = await screen.findByRole("dialog", { name: "Add owner" });
     await user.click(within(dialog).getByRole("button", { name: "Add me" }));
     expect(await notifications().findByText("You're an owner now")).toBeInTheDocument();
     expect(requests("POST", "instance/orgs/:org/owner").map((r) => [r.params, r.body])).toEqual([[{ org: OTHER }, { user_id: USER }]]);
@@ -267,7 +267,7 @@ describe("appointing an owner", () => {
     on("POST", "instance/orgs/:org/owner", () => new Promise((resolve) => waiting.push(() => resolve(instanceOrg({ id: OTHER, name: "Contoso", owners: 1 })))));
     const { user } = await renderApp(path(OTHER));
     await user.click(await screen.findByRole("button", { name: "Add owner" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add an owner" });
+    const dialog = await screen.findByRole("dialog", { name: "Add owner" });
     await user.click(within(dialog).getByRole("combobox", { name: "User" }));
     await user.click(await screen.findByRole("option", { name: /Grace Hopper/ }));
     await user.click(within(dialog).getByRole("button", { name: "Add owner" }));
@@ -285,7 +285,7 @@ describe("appointing an owner", () => {
     on("POST", "instance/orgs/:org/owner", () => new Promise((resolve) => waiting.push(() => resolve(instanceOrg({ id: OTHER, name: "Contoso", owners: 1 })))));
     const { user } = await renderApp(path(OTHER));
     await user.click(await screen.findByRole("button", { name: "Add owner" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add an owner" });
+    const dialog = await screen.findByRole("dialog", { name: "Add owner" });
     await user.click(within(dialog).getByRole("combobox", { name: "User" }));
     await user.click(await screen.findByRole("option", { name: /Grace Hopper/ }));
     await user.click(within(dialog).getByRole("button", { name: "Add owner" }));
@@ -306,7 +306,7 @@ describe("appointing an owner", () => {
     on("POST", "instance/orgs/:org/owner", apiError(409, "conflict", "Grace is deactivated."));
     const { user } = await renderApp(path());
     await user.click(await screen.findByRole("button", { name: "Add owner" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add an owner" });
+    const dialog = await screen.findByRole("dialog", { name: "Add owner" });
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(requests("POST", "instance/orgs/:org/owner")).toHaveLength(0);
     await user.click(within(dialog).getByRole("combobox", { name: "User" }));
@@ -314,7 +314,7 @@ describe("appointing an owner", () => {
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect((await notifications().findAllByText("Grace is deactivated.")).length).toBeGreaterThan(0);
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add an owner" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add owner" })).not.toBeInTheDocument());
   });
 });
 

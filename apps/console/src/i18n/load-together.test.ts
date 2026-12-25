@@ -10,7 +10,12 @@ const loadUiMessages = vi.hoisted(() => vi.fn(async () => ({ "dialog.close": "Sc
 
 vi.mock("virtual:kaeso-catalog/de", async () => {
   await gate.promise;
-  return { shell: { "signIn.title": "Anmelden" }, errors: async () => ({ default: {} }), routes: {} };
+  return {
+    shell: { "signIn.title": "Anmelden" },
+    errors: async () => ({ default: {} }),
+    late: async () => ({ default: {} }),
+    routes: {},
+  };
 });
 vi.mock("./library", () => ({ LocaleProvider: () => null, loadUiMessages }));
 

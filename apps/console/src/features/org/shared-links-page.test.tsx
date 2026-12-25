@@ -80,9 +80,9 @@ describe("the organization's shared links", () => {
     expect(second).toHaveTextContent("1 view · Never expires");
 
     await user.click(within(first as HTMLElement).getByRole("button", { name: "Revoke" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Revoke October spend?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Revoke link?" });
     expect(dialog).toHaveTextContent("opened 3 times");
-    await user.click(within(dialog).getByRole("button", { name: "Revoke" }));
+    await user.click(within(dialog).getByRole("button", { name: "Revoke link" }));
     await waitFor(() => expect(requests("DELETE", `${LINKS}/:link`).map((r) => r.path)).toEqual([`/platform/v1/orgs/${ORG}/shared-links/shl_1`]));
     expect(await notifications().findByText("October spend no longer works")).toBeInTheDocument();
     await waitFor(() => expect(within(list).getAllByRole("row")).toHaveLength(4));

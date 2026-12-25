@@ -43,7 +43,7 @@ describe("single sign-on links", () => {
     expect(await screen.findByText("Linked; you can sign in through its SSO.")).toBeInTheDocument();
     expect(screen.getByText("Not linked; link it to sign in through its SSO.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Unlink" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Unlink from Contoso's single sign-on?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Unlink single sign-on?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(requests("DELETE", "me/sso-links/:org")).toHaveLength(0);
@@ -57,8 +57,8 @@ describe("single sign-on links", () => {
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("Linked; you can sign in through Contoso ID.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Unlink" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Unlink from Contoso's single sign-on?" });
-    expect(within(confirm).getByText("Its identity provider stops signing you in, and the sessions it signed you in to end.")).toBeInTheDocument();
+    const confirm = await screen.findByRole("alertdialog", { name: "Unlink single sign-on?" });
+    expect(confirm).toHaveTextContent("Contoso's identity provider stops signing you in, and the sessions it opened end.");
     await user.click(within(confirm).getByRole("button", { name: "Unlink" }));
     expect(await (await notifications()).findByText("Unlinked from single sign-on")).toBeInTheDocument();
     expect(requests("DELETE", "me/sso-links/:org").map((r) => r.params.org)).toEqual(["org_contoso"]);
@@ -74,7 +74,7 @@ describe("single sign-on links", () => {
     on("DELETE", "me/sso-links/:org", () => (++calls === 1 ? apiError(403, "recent_sign_in_required", "Sign in again to do this.") : noContent()));
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Unlink" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Unlink from Contoso's single sign-on?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Unlink single sign-on?" });
     await user.click(within(confirm).getByRole("button", { name: "Unlink" }));
     const again = await screen.findByRole("dialog", { name: "Sign in again to continue" });
     await user.type(await within(again).findByLabelText("Password"), "correct horse battery");
@@ -90,7 +90,7 @@ describe("single sign-on links", () => {
     on("DELETE", "me/sso-links/:org", apiError(404, "not_found", "No such link, or you cannot see it."));
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Unlink" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Unlink from Contoso's single sign-on?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Unlink single sign-on?" });
     await user.click(within(confirm).getByRole("button", { name: "Unlink" }));
     expect((await (await notifications()).findAllByText("No such link, or you cannot see it.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());

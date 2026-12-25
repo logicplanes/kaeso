@@ -28,6 +28,16 @@ export const docs = {
       title: 'What the cell shows: "Cache hit", "Models by requests".',
     },
   },
+  CellHeader: {
+    description:
+      "The line over what a cell holds, as every `DashboardCell` draws it for its `title`. Place one yourself where a chart under a cell's figure needs a name and actions of its own.",
+    props: {
+      actions: "Buttons at the line's end, such as View as table.",
+      href: "Turns the title into a link with a chevron.",
+      sub: "A second line in a cell, under its figure: a heading one level below the cell's own.",
+      title: 'What follows shows: "Per day, UTC".',
+    },
+  },
   CellInset: {
     description:
       "Places a chart, a meter or a note on the cell's text edge, 12px in from where rows start, so it lines up with the label and the number above.",

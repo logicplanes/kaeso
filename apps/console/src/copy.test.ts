@@ -132,7 +132,7 @@ describe("descriptions", () => {
   it("finds the descriptions it checks", () => {
     const found = (component: string, file: string) => all.some((d) => d.component === component && d.where.startsWith(file));
     expect(found("SettingsRow", "src/features/account/profile-page.tsx")).toBe(true);
-    expect(found("AlertDialog", "src/features/account/keys-page.tsx")).toBe(true);
+    expect(found("AlertDialog", "src/features/account/memberships-page.tsx")).toBe(true);
     expect(found("Dialog", "src/shell/shortcut-sheet.tsx")).toBe(true);
     expect(found(STEP, "src/features/org/invite-dialog.tsx")).toBe(true);
     expect(found("Empty", "src/auth/org-access.tsx")).toBe(true);

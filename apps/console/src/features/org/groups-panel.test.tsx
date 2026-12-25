@@ -143,7 +143,7 @@ describe("organization groups", () => {
     expect(await within(sheet).findByText("Nobody in it yet")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Delete group" }));
     const confirm = await screen.findByRole("alertdialog");
-    expect(confirm).toHaveTextContent("Nobody is in it.");
+    expect(confirm).toHaveTextContent("Nobody is in");
     await user.click(within(confirm).getByRole("button", { name: "Delete group" }));
     expect(await notifications().findByText(`${LONG} deleted`)).toBeInTheDocument();
     expect(requests("DELETE", "orgs/:org/groups/:group").map((r) => r.params.group)).toEqual(["grp_long"]);

@@ -158,7 +158,7 @@ describe("Dialog", () => {
     await frames();
     expect(screen.getByRole("button", { name })).toHaveFocus();
   });
-  it("without a field or a footer, opens on its first control, and on Close when it has none", async () => {
+  it("without a field or a footer, opens on its first control, and on the dialog itself when it has none", async () => {
     const { unmount } = render(
       <Dialog defaultOpen title="Key created">
         <p>The key is shown once.</p>
@@ -174,8 +174,7 @@ describe("Dialog", () => {
       </Dialog>,
     );
     await frames();
-    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
-    expect(screen.getByRole("dialog")).not.toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toHaveFocus();
   });
   it("prefers the control marked data-autofocus over the first field", async () => {
     render(
@@ -719,6 +718,21 @@ describe("LayerDialog", () => {
 });
 
 describe("StepDialog", () => {
+  it("with a single step that has no title is a plain form: the step's sentence stands under the dialog's title", () => {
+    render(
+      <StepDialog
+        open
+        title="Create key"
+        submitLabel="Create key"
+        onSubmit={() => {}}
+        steps={[{ id: "key", description: "For deploy-bot.", content: <input aria-label="Name" /> }]}
+      />,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Create key" });
+    expect(dialog).toHaveAccessibleDescription("For deploy-bot.");
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.queryByText("Step 1 of 1")).not.toBeInTheDocument();
+  });
   it("goes one step at a time and submits on the last", async () => {
     const onSubmit = vi.fn();
     function Demo() {
@@ -985,7 +999,24 @@ describe("StepDialog", () => {
     const fixedSizes = (dialog: HTMLElement) =>
       [dialog, ...dialog.querySelectorAll<HTMLElement>("*")].filter((el) => el.style.height || el.style.minHeight || el.style.maxHeight || el.style.width);
 
+    const byPointer = () => document.documentElement.setAttribute("data-k-pointer", "");
+    afterEach(() => document.documentElement.removeAttribute("data-k-pointer"));
+
+    it("is there at once after a key, so whoever types ahead of it is not kept waiting, and a key held down answers one step", async () => {
+      render(<Heights heights={[40, 300, 40]} />);
+      await frames();
+      const dialog = screen.getByRole("dialog");
+      const field = (name: string) => screen.getByRole("textbox", { name });
+      fireEvent.keyDown(field("Field 1"), { key: "Enter" });
+      expect(shownStep(dialog)).not.toHaveAttribute("data-enter");
+      expect(fireEvent.keyDown(field("Field 2"), { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "Continue" }), { key: "Enter", repeat: true })).toBe(false);
+      expect(field("Field 2")).toBeVisible();
+      fireEvent.keyDown(field("Field 2"), { key: "Enter", metaKey: true });
+      expect(field("Field 3")).toBeVisible();
+    });
     it("leaves every step at its own height: no fixed height, shorter and taller, and the drift on step changes only", async () => {
+      byPointer();
       render(<Heights heights={[40, 300, 40]} />);
       await frames();
       const dialog = screen.getByRole("dialog");
@@ -1000,18 +1031,18 @@ describe("StepDialog", () => {
       expect(shownStep(dialog)).toHaveAttribute("data-enter", "back");
       expect(screen.getByRole("textbox", { name: "Field 1" })).toHaveFocus();
     });
-    it("leaves as much room under a tall step as above it", () => {
+    it("keeps the room above a tall step, and gives it up only in a low window", () => {
       const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
-      expect(css).toMatch(/@utility pt-dialog-top \{\s*padding-top: max\(16px, 12vh\);/);
-      expect(css).toMatch(/@utility dialog-limits-top \{\s*max-height: calc\(100dvh - 2 \* max\(16px, 12vh\)\);/);
+      expect(css).toMatch(/@utility dialog-line \{\s*&::before \{\s*content: "";\s*flex: none;\s*height: calc\(16vh - 24px\);\s*@media \(height < 560px\)/);
+      expect(css).toMatch(/@utility dialog-limits \{\s*max-height: calc\(100dvh - 48px\);/);
     });
-    it("keeps its top edge between steps: the popup hangs from a fixed top offset, its frame fills it and nothing else pins it", async () => {
+    it("keeps its top edge between steps: the popup hangs from the line all dialogs share, its frame fills it and nothing else pins it", async () => {
       render(<Heights heights={[40, 300]} />);
       await frames();
       const dialog = screen.getByRole("dialog");
-      expect(dialog.parentElement).toHaveClass("fixed", "inset-0", "flex", "items-start", "pt-dialog-top", "justify-center");
-      expect(dialog.parentElement).not.toHaveClass("items-center");
-      expect(dialog).toHaveClass("dialog-limits-top");
+      expect(dialog.parentElement).toHaveClass("fixed", "inset-0", "flex", "flex-col", "items-center", "dialog-line", "py-24");
+      expect(dialog.parentElement).not.toHaveClass("justify-center");
+      expect(dialog).toHaveClass("dialog-limits", "min-h-0");
       expect(dialog.querySelector("[data-dialog-frame]")).toHaveClass("flex-1", "min-h-0");
       await userEvent.click(screen.getByRole("button", { name: "Continue" }));
       expect(dialog.getAttributeNames().filter((n) => n.startsWith("data-step"))).toEqual([]);
@@ -1088,20 +1119,20 @@ describe("StepDialog", () => {
 });
 
 describe("Dialog anchor", () => {
-  it("centers by default and hangs from a fixed top edge with anchor top", () => {
+  it("stands on the line all dialogs share, and in the middle with anchor center", () => {
     const { rerender } = render(
       <Dialog open title="Rename key">
         <p>Body</p>
       </Dialog>,
     );
-    expect(screen.getByRole("dialog").parentElement).toHaveClass("items-center");
+    expect(screen.getByRole("dialog").parentElement).toHaveClass("dialog-line");
     rerender(
-      <Dialog open anchor="top" title="Rename key">
+      <Dialog open anchor="center" title="Rename key">
         <p>Body</p>
       </Dialog>,
     );
-    expect(screen.getByRole("dialog").parentElement).toHaveClass("items-start", "pt-dialog-top");
-    expect(screen.getByRole("dialog")).toHaveClass("dialog-limits-top");
+    expect(screen.getByRole("dialog").parentElement).toHaveClass("justify-center");
+    expect(screen.getByRole("dialog").parentElement).not.toHaveClass("dialog-line");
   });
 });
 
@@ -1422,7 +1453,7 @@ describe("StepDialog Continue", () => {
 });
 
 describe("LayerDialog header", () => {
-  it("keeps the close circle in a bar above the title on every layer, with Back at its start from the second layer", async () => {
+  it("keeps Back, the title and the close circle on one line from the second layer on", async () => {
     render(
       <LayerDialog
         inline
@@ -1434,7 +1465,8 @@ describe("LayerDialog header", () => {
       />,
     );
     const header = screen.getByRole("heading", { name: "Add a custom model" }).closest("[data-dialog-header]")!;
-    expect(header).toHaveAttribute("data-bar");
+    expect(header.firstElementChild).toHaveAttribute("data-dialog-start");
+    expect(header.lastElementChild).toHaveAttribute("data-dialog-close");
     expect(header.querySelector("[data-dialog-start]")).toContainElement(screen.getByRole("button", { name: "Back" }));
     expect(header.querySelector("[data-dialog-close]")).toContainElement(screen.getByRole("button", { name: "Close" }));
   });
@@ -1442,8 +1474,112 @@ describe("LayerDialog header", () => {
 
 describe("LayerDialog on a phone", () => {
   // The height itself is measured in a browser (apps/console/first-load/small-window.spec.ts).
-  it("marks its pages, by which it keeps one height while they and their rows change", () => {
-    render(<LayerDialog open layers={[{ title: "Add models", content: <p>Rows</p> }]} />);
-    expect(screen.getByText("Rows").closest("[data-dialog-layer]")).not.toBeNull();
+  it("marks the bar it searches with, by which it keeps one height while its rows change", () => {
+    render(<LayerDialog open layers={[{ title: "Add models", toolbar: <input aria-label="Search models" />, content: <p>Rows</p> }]} />);
+    expect(screen.getByRole("textbox", { name: "Search models" }).closest("[data-dialog-toolbar]")).not.toBeNull();
+  });
+});
+
+describe("what leaves and what stays", () => {
+  const unsaved = { title: "Close without saving?", description: "What you entered will be lost.", confirmLabel: "Discard", cancelLabel: "Keep editing" };
+  it("makes staying the main button of the question before what was entered is lost, last and with the focus", async () => {
+    render(
+      <Dialog open title="Create key" unsaved={unsaved}>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Close" }));
+    const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
+    await frames();
+    const stay = screen.getByRole("button", { name: "Keep editing" });
+    expect(stay).toHaveClass("material-primary");
+    expect(screen.getByRole("button", { name: "Discard" })).toHaveClass("material-secondary");
+    expect([...question.querySelectorAll("button")].at(-1)).toBe(stay);
+    expect(stay).toHaveFocus();
+  });
+  it("puts the focus of a deletion on Cancel, and leaves its ring to the keyboard", async () => {
+    render(<AlertDialog open title="Delete key?" description="Its requests stay." confirmLabel="Delete key" onConfirm={vi.fn()} />);
+    await frames();
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveFocus();
+    expect(cancel).toHaveClass("focus-ring");
+    expect(cancel.className).not.toMatch(/(^| )focus:/);
+  });
+  it("takes two quick presses on Continue for one: until the next step has arrived, its button and Enter wait", async () => {
+    const steps = ["one", "two", "three"].map((id) => ({ id, title: `Step ${id}`, content: <input aria-label={id} /> }));
+    render(<StepDialog open title="Create key" submitLabel="Create key" onSubmit={vi.fn()} steps={steps} />);
+    await frames();
+    let arrived = () => {};
+    const arrival = { playState: "running", finished: new Promise<void>((resolve) => (arrived = resolve)) };
+    const playing = vi
+      .spyOn(Element.prototype, "getAnimations")
+      .mockImplementation(() => (arrival.playState === "running" ? [arrival as unknown as Animation] : []));
+    const foot = () => screen.getByRole("dialog").querySelector<HTMLElement>("[data-dialog-footer]")!;
+    arrival.playState = "finished";
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    arrival.playState = "running";
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "two" }), { key: "Enter" });
+    expect(screen.getByRole("heading", { name: "Step two" })).toBeVisible();
+    arrival.playState = "finished";
+    arrived();
+    await frames();
+    expect(foot().style.pointerEvents).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("heading", { name: "Step three" })).toBeVisible();
+    playing.mockRestore();
+  });
+  it("is never wider than its plate, so a window narrower than it cuts nothing off", async () => {
+    render(
+      <>
+        <Dialog open size="lg" title="Compare models">
+          rows
+        </Dialog>
+        <AlertDialog open title="Delete?" description="It is gone then." confirmLabel="Delete" cancelLabel="Cancel" onConfirm={vi.fn()} />
+      </>,
+    );
+    await frames();
+    for (const frame of [document.querySelector("[data-dialog-frame]"), document.querySelector("[data-answers]")!.parentElement])
+      expect(frame).toHaveClass("max-w-full");
+  });
+  it("comes from its starting place also when it is put into the page already open", async () => {
+    const seen: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const r of records)
+        for (const n of r.addedNodes) if (n instanceof Element && n.querySelector("[role=dialog][data-starting-style]")) seen.push("start");
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    render(
+      <Dialog open title="Rename key">
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await frames();
+    watch.disconnect();
+    expect(screen.getByRole("dialog", { name: "Rename key" })).toHaveAttribute("data-open");
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+    expect(seen.length + Number(screen.getByRole("dialog").hasAttribute("data-starting-style"))).toBeGreaterThan(0);
+  });
+  it("counts the steps beside the task and makes the question the headline", async () => {
+    render(
+      <StepDialog
+        open
+        title="Add a limit"
+        submitLabel="Add limit"
+        onSubmit={vi.fn()}
+        steps={[
+          { id: "a", title: "What should it limit?", content: <input aria-label="Kind" /> },
+          { id: "b", title: "How much?", content: <input aria-label="Amount" /> },
+        ]}
+      />,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Add a limit" });
+    expect(dialog).toHaveAccessibleDescription("Step 1 of 2");
+    expect(screen.getByRole("heading", { name: "Add a limit" })).toHaveClass("text-body", "text-fg-secondary");
+    // The count stays on its line, however long the task before it is.
+    expect(screen.getByRole("heading", { name: "Add a limit" })).toHaveClass("truncate");
+    expect(screen.getByText("Step 1 of 2")).toHaveClass("whitespace-nowrap");
+    expect(dialog.querySelector("[data-dialog-header]")).not.toHaveClass("flex-wrap");
+    expect(screen.getByRole("heading", { name: "What should it limit?" })).toHaveClass("text-title-sm");
   });
 });

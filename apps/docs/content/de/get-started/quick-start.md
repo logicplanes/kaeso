@@ -76,7 +76,7 @@ Apps und Tools senden mit jeder Anfrage einen Kaeso-API-Schlüssel:
 
 1. Wählen Sie im Projekt **API-Schlüssel**, dann **Schlüssel erstellen**.
 2. Benennen Sie den Schlüssel nach der App, die ihn nutzen wird, etwa `support-bot`.
-3. Behalten Sie die Laufzeit von 90 Tagen und den Zugriff **Inferenz** bei, und erstellen Sie den Schlüssel.
+3. Behalten Sie die Laufzeit von 90 Tagen und den Zugriff **Modelle** bei, und erstellen Sie den Schlüssel.
 
 Kopieren Sie den Schlüssel sofort: Kaeso zeigt ihn nur einmal an und speichert nur einen Hash davon. Übernehmen Sie ihn in Ihre Shell:
 

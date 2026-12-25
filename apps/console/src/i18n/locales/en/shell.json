@@ -13,7 +13,7 @@
   "shell.create.mcpServer": "Add MCP server",
   "shell.create.models": "Add models",
   "shell.create.project": "Create project",
-  "shell.create.prompt": "New prompt",
+  "shell.create.prompt": "Create prompt",
   "shell.create.serviceAccount": "Create service account",
   "shell.create.source": "Add source",
   "shell.createOrg": "Create organization",

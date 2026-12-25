@@ -237,7 +237,7 @@ function AddSourceDialog({ org, project, onClose }: { org: string; project: stri
         size: "lg",
         title: t("project.sources.connect", "Connect {name}", { name: created.source.name }),
         description: t("project.sources.connectHint", "Copy the key now, it's shown once; put these lines where they go, then use the client."),
-        footer: <Button onClick={once.done}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: (
           <div className="flex flex-col gap-24">
             <Connection org={org} project={project} source={created.source} />

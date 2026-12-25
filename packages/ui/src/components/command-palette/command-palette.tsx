@@ -2,6 +2,8 @@ import { usePortalContainer } from "../../utils/portal-context.js";
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { cn } from "../../utils/cn.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
+import { PhoneLayerHead, usePhoneLayer } from "../../utils/phone-layer.js";
 import { useRestoreFocus } from "../../utils/restore-focus.js";
 import { useOpenSession, useScopedDialog } from "../../utils/dialog-scope.js";
 import { icons } from "../../icons/vocabulary.js";
@@ -187,9 +189,9 @@ function Palette({
               )}
               <span className="ml-auto flex shrink-0 items-center gap-8">
                 {item.shortcut && (
-                  <span className="flex items-center dialog-narrow:hidden">
+                  <span className="flex items-center foot:hidden">
                     <span className="sr-only">, </span>
-                    <Kbd keys={item.shortcut} />
+                    <Kbd keys={item.shortcut} tone="plain" className="text-fg-tertiary" />
                   </span>
                 )}
                 {item.children && <Icon icon={icons.chevronRight} size="sm" className="text-fg-tertiary" />}
@@ -224,8 +226,8 @@ function Palette({
     <div
       ref={boxRef}
       className={cn(
-        "@container relative flex palette-limits min-h-0 flex-col overflow-hidden",
-        inline ? "w-640 rounded-palette bg-raised shadow-dialog" : "flex-1",
+        "@container relative flex palette-limits foot:max-h-none min-h-0 flex-col overflow-hidden",
+        inline ? "w-640 rounded-palette layer-tone bg-raised shadow-dialog" : "flex-1",
       )}
     >
       <CommandList
@@ -267,21 +269,35 @@ function Palette({
         }}
         footer={
           keyHints && (
-            <div className="flex h-40 shrink-0 items-center gap-16 px-18 text-caption font-medium text-fg-tertiary hairline-t-strong">
+            <div className="flex h-40 shrink-0 items-center gap-16 px-18 coarse:hidden text-caption font-medium text-fg-tertiary hairline-t-strong">
               <span className="inline-flex items-center gap-6">
-                <Kbd>up</Kbd>
-                <Kbd>down</Kbd> {t("commandPalette.toNavigate", "to navigate")}
+                <Kbd tone="plain" className="text-fg-secondary">
+                  up
+                </Kbd>
+                <Kbd tone="plain" className="text-fg-secondary">
+                  down
+                </Kbd>{" "}
+                {t("commandPalette.toNavigate", "to navigate")}
               </span>
               <span className="inline-flex items-center gap-6">
-                <Kbd>enter</Kbd> {t("commandPalette.toOpen", "to open")}
+                <Kbd tone="plain" className="text-fg-secondary">
+                  enter
+                </Kbd>{" "}
+                {t("commandPalette.toOpen", "to open")}
               </span>
               {pages.length > 0 && (
                 <span className="inline-flex items-center gap-6">
-                  <Kbd>backspace</Kbd> {t("commandPalette.toGoBack", "to go back")}
+                  <Kbd tone="plain" className="text-fg-secondary">
+                    backspace
+                  </Kbd>{" "}
+                  {t("commandPalette.toGoBack", "to go back")}
                 </span>
               )}
               <span className="ml-auto inline-flex items-center gap-6">
-                <Kbd>esc</Kbd> {t("commandPalette.toClose", "to close")}
+                <Kbd tone="plain" className="text-fg-secondary">
+                  esc
+                </Kbd>{" "}
+                {t("commandPalette.toClose", "to close")}
               </span>
             </div>
           )
@@ -322,21 +338,24 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(fu
   const container = usePortalContainer();
   const settled = useScopedDialog(inline ? false : isOpen);
   const session = useOpenSession(isOpen);
+  const layer = usePhoneLayer<HTMLDivElement>();
+  const refs = useMemo(() => mergeRefs(layer.ref, ref), [layer.ref, ref]);
   if (inline) return <Palette {...props} close={() => undefined} rootRef={ref} />;
-  // No motion on purpose: the palette opens many times a day, mostly from ⌘K, and any animation only delays it.
+  // No motion on purpose: the palette opens many times a day, mostly from ⌘K, and any animation only delays it; the dim behind it may take its time after a press.
   return (
     <BaseDialog.Root open={isOpen} onOpenChange={(o: boolean) => setOpen(o)} onOpenChangeComplete={settled}>
       <BaseDialog.Portal container={container}>
-        <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-50 bg-overlay" />
+        <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-50 bg-overlay backdrop-motion away" />
         <BaseDialog.Viewport className="fixed inset-0 z-50 flex items-start justify-center px-16 pt-palette">
           <BaseDialog.Popup
-            ref={ref}
+            ref={refs}
             data-phone-layer=""
             aria-label={t("commandPalette.label", "Command palette")}
             initialFocus={focus.initialFocus}
             finalFocus={focus.finalFocus}
-            className="flex w-640 max-w-full flex-col overflow-hidden rounded-palette bg-raised text-fg shadow-dialog outline-none"
+            className="flex w-640 max-w-full flex-col overflow-hidden rounded-palette layer-tone bg-raised text-fg shadow-dialog outline-none foot:phone-picker foot:phone-plate"
           >
+            {layer.phone && <PhoneLayerHead />}
             <Palette key={session} {...props} close={() => setOpen(false)} />
           </BaseDialog.Popup>
         </BaseDialog.Viewport>

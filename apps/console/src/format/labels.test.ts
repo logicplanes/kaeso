@@ -31,7 +31,7 @@ afterEach(() => setFormatLocale("en"));
 describe("limitDescription", () => {
   it("says a limit as the gateway does in English", () => {
     expect(limitDescription({ kind: "spend_budget", period: "month", amount: "50.00" })).toBe("monthly spend budget of 50 USD");
-    expect(limitDescription({ kind: "token_budget", period: "total", amount: "1000000" })).toBe("total token budget of 1000000 tokens");
+    expect(limitDescription({ kind: "token_budget", period: "total", amount: "1000000" })).toBe("total token budget of 1,000,000 tokens");
     expect(limitDescription({ kind: "request_rate", period: "minute", amount: "60" })).toBe("request rate of 60 requests per minute");
     expect(limitDescription({ kind: "spend_budget", period: "day", amount: "0.5" })).toBe("daily spend budget of 0.5 USD");
     expect(limitDescription({ kind: "spend_budget", period: "month", amount: "40", currency: "EUR" })).toBe("monthly spend budget of 40 EUR");
@@ -39,7 +39,7 @@ describe("limitDescription", () => {
 
   it("says windows, measures and request budgets as the gateway does", async () => {
     expect(limitDescription({ kind: "request_budget", period: "hour", amount: "500" })).toBe("hourly request budget of 500 requests");
-    expect(limitDescription({ kind: "token_budget", period: "week", amount: "5000", measure: "output" })).toBe("weekly output token budget of 5000 tokens");
+    expect(limitDescription({ kind: "token_budget", period: "week", amount: "5000", measure: "output" })).toBe("weekly output token budget of 5,000 tokens");
     expect(limitDescription({ kind: "token_rate", period: "minute", amount: "40", measure: "cached" })).toBe("cached token rate of 40 tokens per minute");
     expect(limitDescription({ kind: "token_budget", period: "day", rolling: 7, amount: "10" })).toBe("token budget of 10 tokens over 7 days");
     expect(limitDescription({ kind: "spend_budget", period: "hour", rolling: 1, amount: "5" })).toBe("spend budget of 5 USD over 1 hour");
@@ -68,7 +68,7 @@ describe("limitDescription", () => {
 
   it("says a session's limits as the gateway does, in each language", async () => {
     expect(limitDescription({ kind: "spend_budget", period: "session", amount: "5" })).toBe("spend budget of 5 USD per session");
-    expect(limitDescription({ kind: "token_budget", period: "session", amount: "1000" })).toBe("token budget of 1000 tokens per session");
+    expect(limitDescription({ kind: "token_budget", period: "session", amount: "1000" })).toBe("token budget of 1,000 tokens per session");
     expect(limitDescription({ kind: "request_budget", period: "session", amount: "300" })).toBe("request budget of 300 requests per session");
     expect(limitDescription({ kind: "tool_call_budget", period: "session", amount: "300" })).toBe("tool call budget of 300 tool calls per session");
     expect(limitDescription({ kind: "duration", period: "session", amount: "120" })).toBe("duration of 120 minutes per session");
@@ -89,9 +89,9 @@ describe("limitDescription", () => {
   });
 
   it("says every kind and period of limit", () => {
-    expect(limitDescription({ kind: "token_rate", period: "minute", amount: "40000" })).toBe("token rate of 40000 tokens per minute");
-    expect(limitDescription({ kind: "token_budget", period: "day", amount: "5000" })).toBe("daily token budget of 5000 tokens");
-    expect(limitDescription({ kind: "token_budget", period: "month", amount: "5000" })).toBe("monthly token budget of 5000 tokens");
+    expect(limitDescription({ kind: "token_rate", period: "minute", amount: "40000" })).toBe("token rate of 40,000 tokens per minute");
+    expect(limitDescription({ kind: "token_budget", period: "day", amount: "5000" })).toBe("daily token budget of 5,000 tokens");
+    expect(limitDescription({ kind: "token_budget", period: "month", amount: "5000" })).toBe("monthly token budget of 5,000 tokens");
     expect(limitDescription({ kind: "spend_budget", period: "total", amount: "0.123456789" })).toBe("total spend budget of 0.123457 USD");
     expect(limitDescription({ kind: "tool_call_rate", period: "minute", amount: "30" })).toBe("tool call rate of 30 tool calls per minute");
   });

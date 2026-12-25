@@ -222,7 +222,7 @@
   "errors.maxCustomRoles": "一个组织最多可有 {max} 个自定义角色。",
   "errors.maxDomains": "最多允许 {max} 个域名。",
   "errors.memberHoldsMoreRights": "该成员持有您没有的权限，因此您无法更改。",
-  "errors.serviceAccountHoldsMoreRights": "该服务账户持有您没有的权限，因此您无法更改。",
+  "errors.serviceAccountHoldsMoreRights": "该服务账号持有您没有的权限，因此您无法更改。",
   "errors.memberLimitSubject": "成员限额需指定 `user` 或 `service_account` 之一。",
   "errors.methodNotAllowed": "此端点不接受 `{method}` 请求。",
   "errors.missingRightOrg": "需要此组织中的 `{right}` 权限，请向组织管理员申请。",

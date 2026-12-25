@@ -33,14 +33,14 @@ Every motion stays under 300ms: presses 120ms, tooltips and menus 180ms, dialogs
 
 ## Easing
 
-| Token               | Curve                             | Use                                                                                    |
-| ------------------- | --------------------------------- | -------------------------------------------------------------------------------------- |
-| `--k-ease-standard` | `cubic-bezier(0.23, 1, 0.32, 1)`  | Anything that appears, changes color or responds to a press                            |
-| `--k-ease-overlay`  | `cubic-bezier(0.16, 1, 0.3, 1)`   | Popups and dialogs arriving                                                            |
-| `--k-ease-exit`     | `cubic-bezier(0.23, 1, 0.32, 1)`  | Anything leaving: it eases out too, never in                                           |
-| `--k-ease-move`     | `cubic-bezier(0.77, 0, 0.175, 1)` | Something already on screen that moves or changes shape: indicators, a dialog resizing |
-| `--k-ease-drawer`   | `cubic-bezier(0.32, 0.72, 0, 1)`  | Sheets and the sidebar sliding from their edge                                         |
-| `--k-ease-pulse`    | `cubic-bezier(0.4, 0, 0.6, 1)`    | Loading only                                                                           |
+| Token               | Curve                             | Use                                                                         |
+| ------------------- | --------------------------------- | --------------------------------------------------------------------------- |
+| `--k-ease-standard` | `cubic-bezier(0.23, 1, 0.32, 1)`  | Anything that appears, changes color or responds to a press                 |
+| `--k-ease-overlay`  | `cubic-bezier(0.16, 1, 0.3, 1)`   | Popups and dialogs arriving                                                 |
+| `--k-ease-exit`     | `cubic-bezier(0.23, 1, 0.32, 1)`  | Anything leaving: it eases out too, never in                                |
+| `--k-ease-move`     | `cubic-bezier(0.77, 0, 0.175, 1)` | Something already on screen that moves or changes shape: indicators, charts |
+| `--k-ease-drawer`   | `cubic-bezier(0.32, 0.72, 0, 1)`  | Sheets and the sidebar sliding from their edge, a dialog taking a new size  |
+| `--k-ease-pulse`    | `cubic-bezier(0.4, 0, 0.6, 1)`    | Loading only                                                                |
 
 Never ease in: an element that starts slowly feels late. The CSS keywords (`ease`, `ease-in-out`) are too weak to use.
 
@@ -55,10 +55,11 @@ Loading keeps one beat of 600ms on the pulse easing. The spinner is three routes
 
 ## Rules
 
-- A pressed button scales to 0.97 and back, and never when it is disabled; `static` keeps one still where the movement would distract. With reduced motion it only darkens.
-- Popups (menus, popovers, selects, tooltips) grow from 0.95 at their trigger (`transform-origin` from Base UI's `--transform-origin`) as they fade in, and shrink back as they fade out. Dialogs grow from 0.95 in the center. Sheets slide from their edge. Nothing grows from 0.
+- A pressed button scales to 0.96 and back, and never when it is disabled; `static` keeps one still where the movement would distract. With reduced motion it only darkens.
+- A layer moves by the same few pixels whatever its size; one that only scaled would jump more the bigger it is. Popups (menus, popovers, selects, tooltips) come 4px from their trigger and from 0.98 at it (`transform-origin` from Base UI's `--transform-origin`); dialogs rise 6px from 0.985; sheets slide from their edge. Each says in `--k-away` where it is while it isn't there, and the class `away` plays the way in and out, also for a dialog that is mounted already open. One its owner removes while it is open leaves as a copy nothing can reach (`utils/last-look.ts`).
+- A surface is opaque before it has arrived (`--k-duration-fast` for the opacity), so the page's text never shows through its own for long.
 - The first tooltip waits 500ms; the next one opens at once and without motion while one has just been shown.
-- A dialog whose content changes stays centered and grows or shrinks to its new size from the size it has, in `--k-duration-dialog` on the `move` curve; a sheet from the bottom grows upwards. A dialog's content takes its new size and place at once and only the dialog's edges move over it, so a button never slides away from a pointer pressing it. Keep one dialog open through a task, and change its content, rather than closing one dialog and opening another. Its layers and steps cross-fade in place through a 2px blur.
+- Every dialog's head stands on one line, a sixth down the window, and one too tall for that rises until it fits. A dialog whose content changes grows or shrinks downwards from the size it has, a phone's sheet upwards, in `--k-duration-dialog` on the `drawer` curve, which moves in its first frame; its foot rides on the edge. While a pointer presses something in it, the movement waits for the click, so a button never slides away from under it. Keep one dialog open through a task, and change its content, rather than closing one dialog and opening another. A new layer or step is there in the first frame, never beside the old one or after an empty one, and settles by 8px from the side it lies on.
 - A collapsible takes its height at once and fades its content in; it closes at once.
 - Hover effects only exist where a fine pointer can hover (`@media (hover: hover) and (pointer: fine)`), so a tap never leaves one behind.
 - A state outranks hover. An open, pressed, selected, checked or invalid control keeps its look under the pointer, so it never turns back to the hover of its resting state and switches again when the pointer leaves. A state that answers the pointer says so itself (`selected:hover:bg-fill-3`). The `hover:` variant and every hover rule in the styles add no specificity (`:where(:hover)`).

@@ -50,11 +50,11 @@ export function ShareTrigger({
   );
 }
 
-export function Share({ org, target, compact }: { org: string; target: ShareTarget; compact?: boolean | undefined }) {
+export function Share({ org, target, ...look }: { org: string; target: ShareTarget; compact?: boolean | undefined; quiet?: boolean | undefined }) {
   return (
     // While its code loads, the button stands disabled in its place, as it does until the link policy is in, so the header doesn't move.
-    <Late stays fallback={<ShareTrigger compact={compact} disabled />}>
-      <ShareButton org={org} target={target} compact={compact} />
+    <Late stays fallback={<ShareTrigger {...look} disabled />}>
+      <ShareButton org={org} target={target} {...look} />
     </Late>
   );
 }

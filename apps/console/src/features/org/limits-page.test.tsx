@@ -77,7 +77,7 @@ describe("the organization's limits", () => {
         used: null,
         currency: null,
         hard: false,
-        description: "monthly token budget of 1000000 tokens",
+        description: "monthly token budget of 1,000,000 tokens",
       }),
     ]);
     await renderApp(PATH);

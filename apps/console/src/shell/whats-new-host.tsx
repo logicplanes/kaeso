@@ -5,7 +5,7 @@ import { whatsNewQuery } from "~/api/queries/whats-new";
 import { useWhatsNewAsked } from "./whats-new-request";
 import { Late } from "~/shell/late";
 
-const WhatsNew = lazy(() => import("./whats-new-dialog"));
+const WhatsNew = lazy(() => import("./late-windows").then((late) => late.whatsNewDialog()));
 
 export function WhatsNewHost() {
   const news = useQuery(whatsNewQuery);

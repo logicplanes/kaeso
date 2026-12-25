@@ -857,6 +857,17 @@ describe("the project overview", () => {
     expect(router.state.location.searchStr).toBe("?event=evt_1");
   });
 
+  it("says that a project had no changes yet", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", "orgs/:org/projects/:project/audit-log", listed([]));
+    usage({});
+    await renderApp(projectPath());
+    expect(await screen.findByText("No changes yet")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Recent changes" })).not.toBeInTheDocument();
+  });
+
   it("leaves the limits and the changes out without the right to see them", async () => {
     signedIn({ projectRights: without("limits.view", "project.audit_log.view") });
     projectData();

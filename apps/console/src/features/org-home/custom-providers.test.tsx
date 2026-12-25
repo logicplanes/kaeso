@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MODEL_SERVER_SITES, PROVIDER_MARKS } from "@logicplanes/kaeso-ui";
 import { describe, expect, it, vi } from "vitest";
 import type { CustomProviderDetection, CustomProviderView, ProviderView, ServerView } from "~/api/generated/types";
@@ -750,13 +750,17 @@ describe("custom providers", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for Research vLLM" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete Research vLLM?" });
-    expect(confirm).toHaveTextContent("Its 1 key and 3 models in 2 projects go too; requests to them fail.");
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete custom provider?" });
+    expect(confirm).toHaveTextContent("Research vLLM is deleted with its 1 key and 3 models in 2 projects; requests to them fail.");
     await user.click(within(confirm).getByRole("button", { name: "Delete provider" }));
 
     expect(await notifications().findByText("Research vLLM deleted")).toBeInTheDocument();
     expect(requests("DELETE", ONE)[0]?.headers.get("if-match")).toBe('"4"');
-    expect(deleteConsequence(customProvider({ in_use: { keys: 0, models: 0, projects: 0 } }))).toBe("Nothing uses it yet; requests are not affected.");
+  });
+
+  it("says that nothing changes while nothing uses it", () => {
+    const { container } = render(<>{deleteConsequence(customProvider({ in_use: { keys: 0, models: 0, projects: 0 } }))}</>);
+    expect(container).toHaveTextContent("Nothing uses Research vLLM yet; requests are not affected.");
   });
 
   it("hides the tab from members who can't see custom providers and explains a missing manage right", async () => {
@@ -814,7 +818,7 @@ describe("custom providers", () => {
 
     await user.click(await screen.findByRole("button", { name: "Actions for Research vLLM" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Delete Research vLLM?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete custom provider?" });
     await user.click(within(confirm).getByRole("button", { name: "Delete provider" }));
     expect(await notifications().findByText("This custom provider was changed since you loaded it; reload it and try again.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());

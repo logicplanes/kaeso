@@ -1,4 +1,4 @@
-import { MetricTabs } from "@logicplanes/kaeso-ui";
+import { MetricTabs, type Change } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import type { Money } from "~/format/currency";
@@ -33,6 +33,14 @@ function comparison({ from, to, before, live }: Against): string {
         before: span(before.from, shiftDay(before.to, -1)),
       })
     : t("kaeso.home.changeAgainst", "{days} against {before}", { days: span(from, to), before: span(before.from, before.to) });
+}
+
+/** A figure's change, and what it is held against or why it has none. */
+export function figureChange(id: MetricId, against: Against | undefined, used: boolean): { change?: Change | undefined; about?: string | undefined } {
+  if (!against) return {};
+  if (against.first >= against.before.from) return { about: used ? t("kaeso.home.tooNew", "Too new to compare") : undefined };
+  const change = asChange(id, changeSoFar(id, against.days, against.earlier, against.live));
+  return { change, about: change && comparison(against) };
 }
 
 /** A period's figures, each a tab that charts it, with its change and what stands behind it: on the overviews and in Analytics. */
@@ -73,7 +81,6 @@ export function Figures<Id extends MetricId>({
     ...(s.unpriced ? { cost: t("kaeso.home.unpriced", "{count} without a price", { count: short(s.unpriced) }) } : {}),
     ...(s.errors ? { errors: t("kaeso.home.failed", "{count} failed", { count: short(s.errors) }) } : {}),
   };
-  const tooNew = !!against && against.first >= against.before.from;
   return (
     <MetricTabs
       figures
@@ -86,9 +93,7 @@ export function Figures<Id extends MetricId>({
         const label = METRICS[id].label();
         const trendColor = METRICS[id].color;
         if (failed) return { id, label, trendColor, value: "—" };
-        const c = against && !tooNew ? changeSoFar(id, against.days, against.earlier, against.live) : undefined;
-        const about = c !== undefined && against ? comparison(against) : tooNew && s.requests ? t("kaeso.home.tooNew", "Too new to compare") : undefined;
-        return { id, label, trendColor, value: amount(id), detail: detail[id] ?? note, about, change: asChange(id, c) };
+        return { id, label, trendColor, value: amount(id), detail: detail[id] ?? note, ...figureChange(id, against, s.requests > 0) };
       })}
     />
   );

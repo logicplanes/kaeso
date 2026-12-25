@@ -30,6 +30,8 @@ interface FakeAnimation {
   options: KeyframeAnimationOptions;
   cancel: () => void;
   cancelled: boolean;
+  pause: () => void;
+  play: () => void;
   currentTime: number;
   onfinish: (() => void) | null;
 }
@@ -70,6 +72,8 @@ function animate(keyframes: Keyframe[], options: KeyframeAnimationOptions) {
     cancelled: false,
     currentTime: 0,
     onfinish: null,
+    pause: vi.fn(),
+    play: vi.fn(),
     cancel() {
       run.cancelled = true;
     },
@@ -90,7 +94,7 @@ beforeEach(() => {
   FakeObserver.all = [];
   runs = [];
   size = { w: 560, h: 300 };
-  tokens = { "--k-duration-dialog": "200ms", "--k-ease-move": "cubic-bezier(0.77, 0, 0.175, 1)" };
+  tokens = { "--k-duration-dialog": "200ms", "--k-ease-drawer": "cubic-bezier(0.32, 0.72, 0, 1)" };
   vi.stubGlobal("ResizeObserver", FakeObserver);
   vi.spyOn(window, "getComputedStyle").mockImplementation((el) => {
     const shown = el.hasAttribute("data-resizing") ? reached : size;
@@ -116,7 +120,7 @@ describe("useResizeMotion", () => {
     expect(runs).toEqual([]);
     expect(box()).not.toHaveAttribute("data-resizing");
   });
-  it("grows from the old size to the new one with the dialog's duration and the standard curve, and leaves nothing fixed behind", () => {
+  it("grows from the old size to the new one with the dialog's duration and a curve that moves at once, and leaves nothing fixed behind", () => {
     const settled = vi.fn();
     render(<Box rows={["Name"]} onSettle={settled} />);
     observer().fire();
@@ -128,7 +132,7 @@ describe("useResizeMotion", () => {
       { width: "560px", height: "300px" },
       { width: "560px", height: "420px" },
     ]);
-    expect(runs[0]!.options).toEqual({ duration: 200, easing: "cubic-bezier(0.77, 0, 0.175, 1)" });
+    expect(runs[0]!.options).toEqual({ duration: 200, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
     expect(box()).toHaveAttribute("data-resizing");
     expect(box().style.cssText).toBe("");
     expect(box().querySelector("[data-dialog-body]")).toHaveAttribute("data-resize-clip");
@@ -138,6 +142,28 @@ describe("useResizeMotion", () => {
     expect(box().style.cssText).toBe("");
     expect(screen.getByTestId("frame").style.cssText).toBe("");
     expect(settled).toHaveBeenCalledOnce();
+  });
+  it("stands still while it is pressed, so the button under the finger gets its click, and goes on after it", () => {
+    vi.useFakeTimers();
+    render(<Box rows={["Name"]} />);
+    observer().fire();
+    change({ h: 420 });
+    box().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(runs[0]!.pause).toHaveBeenCalledOnce();
+    window.dispatchEvent(new Event("pointerup"));
+    expect(runs[0]!.play, "not before the click").not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(runs[0]!.play).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+  it("stays still under a press also when its parts are laid out anew meanwhile", () => {
+    render(<Box rows={["Name"]} />);
+    observer().fire();
+    change({ w: 720, h: 420 });
+    box().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    observer().fire();
+    expect(runs).toHaveLength(2);
+    expect(runs[1]!.pause).toHaveBeenCalledOnce();
   });
   it("reads the duration token whether a stylesheet writes it in seconds or milliseconds", () => {
     tokens["--k-duration-dialog"] = " .2s";

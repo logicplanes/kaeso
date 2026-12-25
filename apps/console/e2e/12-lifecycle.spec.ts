@@ -113,14 +113,14 @@ test("an instance admin manages an organization from its instance page: rename, 
   await expect(page.getByRole("link", { name: "Open organization" })).toBeVisible();
 
   await page.getByRole("button", { name: "Rename" }).click();
-  const rename = page.getByRole("dialog", { name: "Rename the organization" });
+  const rename = page.getByRole("dialog", { name: "Rename organization" });
   await rename.getByRole("textbox", { name: "Name" }).fill("Northwind Logistics");
   await rename.getByRole("button", { name: "Rename" }).click();
   await expect(toastText(page, "Renamed to Northwind Logistics")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Northwind Logistics" })).toBeVisible();
 
   await page.getByRole("button", { name: "Add owner" }).click();
-  const add = page.getByRole("dialog", { name: "Add an owner" });
+  const add = page.getByRole("dialog", { name: "Add owner" });
   await expect(add.getByRole("button", { name: "Add me" })).toHaveCount(0);
   await add.getByRole("combobox", { name: "User" }).fill("Lin");
   await page.getByRole("option", { name: /Lin Park/ }).click();

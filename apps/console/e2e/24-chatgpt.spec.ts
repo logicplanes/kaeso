@@ -48,7 +48,7 @@ test("a ChatGPT account becomes an OpenAI key by pasting the address the browser
   await expect(page.getByRole("menuitem", { name: "Sign in again" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Replace" })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page.getByRole("alertdialog", { name: "Delete OpenAI · Owner's plan?" }).getByRole("button", { name: "Delete key" }).click();
+  await page.getByRole("alertdialog", { name: "Delete provider key?" }).getByRole("button", { name: "Delete key" }).click();
   await expect(toastText(page, "OpenAI · Owner's plan deleted")).toBeVisible();
   expect(await revokedSoFar()).toBe(before + 1);
 });

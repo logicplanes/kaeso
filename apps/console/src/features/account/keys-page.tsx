@@ -18,6 +18,7 @@ import { t } from "~/i18n";
 import { LastUsed } from "~/kaeso/last-used";
 import { WaitingKeys } from "~/kaeso/key-provisions";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
+import { archiveKeyHint } from "~/kaeso/archive-key";
 
 const keyQueries = (key: KeyView, org: string | undefined) => [["me", "keys"], ...(org ? [["orgs", org, "projects", key.project_id, "keys"]] : [])];
 
@@ -200,8 +201,8 @@ function ArchiveKeyDialog({ k, org, open, onOpenChange }: { k: KeyView; org: str
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("account.archiveKeyConfirm", "Archive {name}?", { name: k.name })}
-      description={t("account.archiveKeyConfirmHint", "Applications using it stop authenticating; archiving can't be undone, and its history stays.")}
+      title={t("account.archiveKeyConfirm", "Archive key?")}
+      description={archiveKeyHint(k)}
       confirmLabel={t("account.archiveKey", "Archive key")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}

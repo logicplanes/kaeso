@@ -14,7 +14,7 @@ export const KAESO_SOURCE_BADGE_VARIANTS = {
     sm: { classes: "size-16 rounded-cell", description: "16px, inside table cells" },
     md: { classes: "size-20 rounded-avatar", description: "20px (default)" },
     lg: { classes: "size-28 rounded-org", description: "28px" },
-    xl: { classes: "size-40 rounded-popover", description: "40px: a source's own page" },
+    xl: { classes: "size-40 rounded-textarea", description: "40px: a source's own page" },
   },
 } as const;
 export const KAESO_SOURCE_BADGE_DEFAULT_VARIANTS = { size: "md" } as const;

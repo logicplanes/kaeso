@@ -97,7 +97,7 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
       {!archived && (
         <div>
           {canManage && (
-            <Button variant="danger" leadingIcon={icons.delete} onClick={() => setOpen("archive")}>
+            <Button variant="danger-secondary" leadingIcon={icons.delete} onClick={() => setOpen("archive")}>
               {t("project.datasets.archive", "Archive dataset")}
             </Button>
           )}

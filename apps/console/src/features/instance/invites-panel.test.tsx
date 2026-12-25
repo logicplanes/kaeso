@@ -66,7 +66,7 @@ describe("invitations to the install", () => {
 
     await user.click(within(await row("ada@example.com")).getByRole("button", { name: "Actions for the invitation to ada@example.com" }));
     await user.click(await screen.findByRole("menuitem", { name: "Revoke" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Revoke the invitation to ada@example.com?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Revoke invitation?" });
     await user.click(within(confirm).getByRole("button", { name: "Revoke invitation" }));
     expect(await notifications().findByText("Invitation revoked")).toBeInTheDocument();
     expect(requests("DELETE", `${INVITES}/:invite`).map((r) => r.params.invite)).toEqual(["inv_ada"]);
