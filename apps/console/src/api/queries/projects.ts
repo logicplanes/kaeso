@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { projectsAs } from "~/auth/view-as";
 import { api, data } from "../client";
 import type { OrgRetirements, ProjectView } from "../generated/types";
-import { allPages, unarchived } from "../paging";
+import { unarchived, wholeList } from "../paging";
 
 export const projectListKey = (org: string) => ["orgs", org, "project-list"] as const;
 
@@ -20,10 +20,10 @@ export const orgProjectsQuery = (org: string, includeArchived = false) =>
   queryOptions({
     queryKey: projectListKey(org),
     queryFn: (): Promise<ProjectView[]> =>
-      allPages(async (after) =>
+      wholeList(async (page) =>
         data(
           await api.GET("/platform/v1/orgs/{org}/projects", {
-            params: { path: { org }, query: { limit: 100, include_archived: true, ...(after ? { after } : {}) } },
+            params: { path: { org }, query: { include_archived: true, ...page } },
           }),
         ),
       ).then((projects) => projectsAs(org, projects)),

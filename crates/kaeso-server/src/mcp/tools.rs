@@ -6,6 +6,7 @@ use kaeso_core::rights::Right;
 use serde_json::{Map, Value, json};
 
 use crate::platform::PREFIX;
+use crate::platform::pagination::{DEFAULT_LIMIT, MAX_LIMIT, MAX_LIMIT_SHORT_ROWS};
 use crate::services::agents::MODELS;
 
 pub const AGENT_MODEL: &str = "agent_model";
@@ -15,6 +16,9 @@ pub const AGENT_MODEL_IS: &str = "The model family you are; `unknown` if none of
 // The console names many things at once with a list's `ids`. An agent gets one by its id with that thing's own tool, so the
 // lists' tools leave it out. A route that only takes ids keeps it.
 const NARROWS_TO_IDS: &str = "ids";
+
+// The console reads a list of short rows whole. A model reads every row it asks for, so a tool's page stays at 100.
+const LIMIT: &str = "limit";
 
 #[derive(Clone, Debug)]
 pub struct Tool {
@@ -289,6 +293,14 @@ fn input_schema(doc: &Value, path: &str, op: &Value) -> (Value, Vec<String>, Vec
         if let (Some(obj), Some(d)) = (schema.as_object_mut(), p["description"].as_str()) {
             obj.entry("description").or_insert_with(|| json!(d));
         }
+        if let (LIMIT, Some(obj)) = (name, schema.as_object_mut())
+            && obj.get("maximum") == Some(&json!(MAX_LIMIT_SHORT_ROWS))
+        {
+            let says =
+                format!("How many items to return, 1 to {MAX_LIMIT}. Default {DEFAULT_LIMIT}.");
+            obj.insert("maximum".to_owned(), json!(MAX_LIMIT));
+            obj.insert("description".to_owned(), json!(says));
+        }
         properties.insert(name.to_owned(), schema);
         if place == "path" {
             required.push(name.to_owned());
@@ -502,6 +514,8 @@ pub enum ArgumentError {
     NotScalar(String),
     #[error("`{0}` is not an argument of this tool")]
     Unknown(String),
+    #[error("`{0}` must be between 1 and {1}.")]
+    TooHigh(String, u64),
 }
 
 pub fn call(tool: &Tool, args: &Map<String, Value>) -> Result<Call, ArgumentError> {
@@ -536,6 +550,15 @@ pub fn call(tool: &Tool, args: &Map<String, Value>) -> Result<Call, ArgumentErro
             }
             Some(v) => {
                 let v = scalar(v).ok_or_else(|| ArgumentError::NotScalar(q.clone()))?;
+                let most = tool
+                    .input_schema
+                    .pointer("/properties/limit/maximum")
+                    .and_then(Value::as_u64);
+                if let (LIMIT, Some(most)) = (q.as_str(), most)
+                    && v.parse::<u64>().is_ok_and(|asked| asked > most)
+                {
+                    return Err(ArgumentError::TooHigh(q.clone(), most));
+                }
                 query.append_pair(q, &v);
                 any = true;
             }
@@ -934,6 +957,37 @@ mod tests {
                 .unwrap()
                 .contains(&json!("ids"))
         );
+    }
+
+    #[test]
+    fn a_tools_page_stays_at_a_hundred_where_the_api_answers_with_a_thousand() {
+        for list in [
+            "get_org_members",
+            "get_org_projects",
+            "get_project_members",
+            "get_project_keys",
+            "get_project_service_accounts",
+        ] {
+            let t = tool(list);
+            let limit = &t.input_schema["properties"]["limit"];
+            assert_eq!(limit["maximum"], json!(100), "{list}");
+            assert_eq!(
+                limit["description"], "How many items to return, 1 to 100. Default 20.",
+                "{list}"
+            );
+            let asked = |limit: Value| {
+                let args = json!({ "org": "org_1", "project": "proj_1", "limit": limit });
+                let mut args = args.as_object().unwrap().clone();
+                args.retain(|k, _| k == "limit" || t.path_params.contains(k));
+                call(t, &args)
+            };
+            assert!(asked(json!(100)).unwrap().uri.contains("limit=100"));
+            for limit in [json!(101), json!(1000), json!("1000")] {
+                let refused = asked(limit).unwrap_err();
+                assert_eq!(refused, ArgumentError::TooHigh("limit".into(), 100));
+                assert_eq!(refused.to_string(), "`limit` must be between 1 and 100.");
+            }
+        }
     }
 
     #[test]

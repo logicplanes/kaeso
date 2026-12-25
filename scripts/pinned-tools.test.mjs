@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parse } from "yaml";
 import { COOLDOWN_DAYS, cratesReleases, githubReleases, HELD, look, newest, pinned, pinsOfTheRepository, report } from "./pinned-tools.mjs";
@@ -161,6 +163,29 @@ test("the repository's pins are found, and only tools it pins are held", () => {
     [],
   );
   for (const tool of Object.keys(HELD)) assert.ok(tools.has(tool), `${tool} is held but no longer pinned`);
+});
+
+test("the updater's image carries the licence and the notice of the Docker Compose it holds", () => {
+  const version = pinsOfTheRepository().find((pin) => pin.tool === "docker/compose").version;
+  const folder = new URL("../deploy/licenses/", import.meta.url);
+  assert.deepEqual(readdirSync(folder), [`docker-compose-${version}`]);
+  // Of the files with these names at github.com/docker/compose under the version's tag. A new version changes both sides.
+  const texts = {
+    LICENSE: "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+    NOTICE: "b7dca0a6b01fa7365e4892877a6321179ee343d72ee87a96cfc222141b99a1e6",
+  };
+  const held = new URL(`docker-compose-${version}/`, folder);
+  const sum = (name) =>
+    createHash("sha256")
+      .update(readFileSync(new URL(name, held)))
+      .digest("hex");
+  assert.deepEqual(Object.fromEntries(readdirSync(held).map((name) => [name, sum(name)])), texts);
+});
+
+test("no image downloads with ADD, which gives up at a server's first error", () => {
+  const files = execFileSync("git", ["ls-files", "--", "*Dockerfile"], { encoding: "utf8" }).split("\n").filter(Boolean);
+  assert.ok(files.includes("deploy/updater.Dockerfile"));
+  for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8").replaceAll("\\\n", " "), /^\s*ADD\s.*(?:https?:\/\/|git@)/im, file);
 });
 
 test("the check runs on a schedule and by hand, never for a pull request", () => {

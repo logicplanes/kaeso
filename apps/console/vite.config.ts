@@ -210,6 +210,22 @@ function closureOf(file: string, seen = new Set<string>()): Set<string> {
   for (const dep of chunk.imports ?? []) closureOf(dep, seen);
   return seen;
 }
+// The files the router splits off its routes load through src/shell/route-file.ts.
+function routeFiles(): Plugin {
+  return {
+    name: "kaeso-route-files",
+    transform(code, id) {
+      if (!/\/src\/routes\/[^?]+\.tsx$/.test(id) || !code.includes("lazyRouteComponent(")) return null;
+      const out = code.replace(
+        /import \{ lazyRouteComponent \} from ["']@tanstack\/react-router["']/,
+        'import { lazyRouteComponent } from "~/shell/route-file"',
+      );
+      if (out === code) this.error("The router's plugin imports lazyRouteComponent in another way now, so a route's file loads past src/shell/route-file.ts");
+      return { code: out, map: null };
+    },
+  };
+}
+
 function routePreloads(): Plugin {
   return {
     name: "kaeso-route-preloads",
@@ -256,6 +272,7 @@ export default defineConfig({
       routesDirectory: "src/routes",
       generatedRouteTree: "src/routeTree.gen.ts",
     }),
+    routeFiles(),
     react(),
     tailwindcss(),
   ],

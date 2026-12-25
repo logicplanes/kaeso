@@ -275,10 +275,10 @@ describe("KeysPage", () => {
 
     expect(await screen.findByText("No keys match these filters")).toBeInTheDocument();
     expect(screen.getByText("Remove a filter or clear the search to see more keys.")).toBeInTheDocument();
-    expect(keyRequests()).toContainEqual({ user: "usr_grace", include_archived: "true", limit: "100" });
+    expect(keyRequests()).toContainEqual({ user: "usr_grace", include_archived: "true", limit: "1000" });
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("No keys yet")).toBeInTheDocument();
-    expect(keyRequests()).toContainEqual({ include_archived: "true", limit: "100" });
+    expect(keyRequests()).toContainEqual({ include_archived: "true", limit: "1000" });
   });
 
   it("asks for a service account's keys and for archived keys", async () => {
@@ -287,7 +287,7 @@ describe("KeysPage", () => {
     await renderApp(projectPath("keys?owner=sa:sa_deploy&scope=all"));
 
     expect(await screen.findByText("No keys match these filters")).toBeInTheDocument();
-    expect(keyRequests()).toContainEqual({ service_account: "sa_deploy", include_archived: "true", limit: "100" });
+    expect(keyRequests()).toContainEqual({ service_account: "sa_deploy", include_archived: "true", limit: "1000" });
     expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
   });
 
@@ -298,7 +298,7 @@ describe("KeysPage", () => {
 
     await screen.findByRole("gridcell", { name: /checkout-web/ });
     await user.click(screen.getByRole("tab", { name: "All" }));
-    await waitFor(() => expect(keyRequests()).toContainEqual({ include_archived: "true", limit: "100" }));
+    await waitFor(() => expect(keyRequests()).toContainEqual({ include_archived: "true", limit: "1000" }));
   });
 
   it("lists only the archived keys under Archived, and says when there are none", async () => {
@@ -329,7 +329,7 @@ describe("KeysPage", () => {
     await user.click(screen.getByRole("combobox", { name: "Whose keys" }));
     expect(await screen.findByRole("option", { name: "ci-deploy (service account)" })).toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: "Grace Hopper" }));
-    await waitFor(() => expect(keyRequests()).toContainEqual({ user: "usr_grace", include_archived: "true", limit: "100" }));
+    await waitFor(() => expect(keyRequests()).toContainEqual({ user: "usr_grace", include_archived: "true", limit: "1000" }));
   });
 
   it("asks for the service accounts once and offers only active ones as owners", async () => {
@@ -474,7 +474,7 @@ describe("KeysPage", () => {
     await user.clear(picker);
     await user.tab();
     await waitFor(() => expect(router.state.location.search).toEqual({}));
-    await waitFor(() => expect(keyRequests()).toContainEqual({ include_archived: "true", limit: "100" }));
+    await waitFor(() => expect(keyRequests()).toContainEqual({ include_archived: "true", limit: "1000" }));
   });
 
   it("narrows the keys as you type, keeps the sort in the address and clears what matches nothing", async () => {

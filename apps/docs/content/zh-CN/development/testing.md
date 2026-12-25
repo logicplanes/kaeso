@@ -407,7 +407,7 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | Kubernetes test | 在 kind 集群上用网关、模拟服务商和控制台的镜像运行 `pytest -q e2e/kubernetes` |
 | TypeScript checks | 先运行 `pnpm knip`，再同时运行 `pnpm format:check`、`pnpm lint` 和 `pnpm i18n`，最后运行 `pnpm typecheck` |
 | TypeScript test | `pnpm test`：UI 库在一个作业中，令牌、文档站点、展示站点、脚本、MCP 视图以及 Windows 和 Linux 版应用的页面在另一个作业中，控制台分三个分片，其覆盖率由另一个作业合并并检查 |
-| TypeScript build | `pnpm build`、`pnpm licenses:check` 和 `pnpm release:check`；其摘要说明网关内置的 [MCP 视图](releasing.md#mcp-视图)是否就是这些源代码构建出的视图 |
+| TypeScript build | `pnpm build`、`pnpm licenses:check` 和 `pnpm release:check`；其摘要说明网关内置的 [MCP 视图](releasing.md#mcp-视图)是否就是这些源代码构建出的视图。在拉取请求中，`node scripts/public-api.mjs` 把 npm 包与最新版本对比：属性、导出、令牌或导入路径若已消失、变为必填或接受的值变少，任务就会失败，除非 `scripts/public-api-accepted.json` 写明下一个次版本为什么可以移除它 |
 | End-to-end console、docs 和 showcase | 每个包的 `e2e`；控制台分五部分，其中一部分还会构建控制台并运行其首次加载套件，展示站点分多个分片，其无障碍检查使用单独的分片，其 WebKit 测试在单独的一个作业中运行 |
 | App for Mac | 在最新的 macOS 镜像上使用 Xcode 27：检查 Xcode 项目没有被提交，用 XcodeGen 生成项目，并以临时签名运行[应用的测试](#mac-版应用) |
 | App for Linux、App for Windows | [应用的检查](#windows-和-linux-版应用)，然后构建软件包：Linux 上是 deb、rpm 和 AppImage，并且安装后的 deb 必须能启动；Windows 上是安装程序。软件包即产物 `desktop-linux` 和 `desktop-windows` |

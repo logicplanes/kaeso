@@ -68,6 +68,7 @@ Die Menüs der Seitenleiste und der Kalender laden außerdem, sobald die Seite u
 - Geben Sie Code, den der Einstiegspunkt importiert, den aber erst spätere Seiten nutzen, ein eigenes Modul.
 - Laden Sie, was das erste Zeichnen nicht braucht, erst bei Gebrauch oder sobald die Seite untätig ist.
 - Setzen Sie einen solchen Teil in `Late` (`src/shell/late.tsx`) statt in Reacts `Suspense`. In einem Tab aus der Zeit vor einem Update gibt es seine Datei nicht mehr; `Late` lässt dann nur den Platz dieses Teils frei und bietet an, neu zu laden, während der Fehler sonst die Seite oder die ganze Konsole mitnimmt.
+- Die eigenen Dateien einer Route laden über `src/shell/route-file.ts`, das der Build an die Stelle von `lazyRouteComponent` des Routers setzt. Für eine Datei, die sich nicht laden lässt, lädt der Router die Konsole neu. WebKit bricht Dateien aber auch ab, wenn jemand die Seite verlässt. Deshalb wird jede zweimal angefragt, und solange es sie auf dem Server noch gibt, wartet das Neuladen fünf Sekunden.
 
 Deutsche und chinesische Texte laden ebenso nach Route: Der Einstiegspunkt enthält keine, die ersten Texte einer Sprache laden vor dem ersten Zeichnen, und jede Route bringt die Texte mit, die ihr Code zeigen kann ([Kataloge nach Route](../translations.md#kataloge-nach-route)).
 

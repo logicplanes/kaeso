@@ -127,7 +127,7 @@ These actions need a recent sign-in:
 
 ### Lists
 
-A list takes `limit`, from 1 to 100 with a default of 20, and `after`, the `next_cursor` of the previous page. Further query parameters filter the list. Lists come in creation order, except request logs and audit logs, which come newest first.
+A list takes `limit`, from 1 to 100 with a default of 20, and `after`, the `next_cursor` of the previous page. An organization's projects and members and a project's members, service accounts and keys have short rows, so their `limit` goes up to 1,000. The [MCP server](mcp.md)'s tools keep to 100 there too. Further query parameters filter the list. Lists come in creation order, except request logs and audit logs, which come newest first.
 
 ```json
 { "data": [], "has_more": true, "next_cursor": "…" }

@@ -238,17 +238,22 @@ test("Back and Forward return a page to where it was scrolled, and a new page op
   await expect.poll(top).toBeGreaterThan(0);
   const scrolled = await top();
 
+  // The page's shape has its name too, and while it stands the page left is still there, hidden.
+  const arrived = async (name: string) => {
+    await expect(heading(page, name)).toBeVisible();
+    await expect(page.locator("main [data-bars-at-once]")).toHaveCount(0);
+  };
   await nav(page).locator(`a[href="/orgs/${org}/projects/${project}/keys"]`).click();
-  await expect(heading(page, "API keys")).toBeVisible();
+  await arrived("API keys");
   expect(await top()).toBe(0);
   await page.goBack();
-  await expect(heading(page, "Overview")).toBeVisible();
+  await arrived("Overview");
   await expect.poll(top).toBe(scrolled);
   await page.goForward();
-  await expect(heading(page, "API keys")).toBeVisible();
+  await arrived("API keys");
   expect(await top()).toBe(0);
   await page.goBack();
-  await expect(heading(page, "Overview")).toBeVisible();
+  await arrived("Overview");
   await expect.poll(top).toBe(scrolled);
 });
 
@@ -350,7 +355,8 @@ test("in a small window with a mouse, a dialog stands in the middle and a sheet 
     expect(grip, `the dialog at ${width}px has no grip to drag it by`).toBe("none");
 
     await page.goto(`${project}/logs`);
-    await page.locator("main [role=grid] [role=row]").last().click();
+    // An entry, not one of the rows of bars that stand there while the log loads.
+    await page.locator("main [role=grid] [role=row][data-row-index]").last().click();
     const sheet = page.locator("[data-side=right][role=dialog]");
     await expect(sheet).toBeVisible();
     await still(page);
