@@ -84,10 +84,11 @@ export function Figures<Id extends MetricId>({
       onValueChange={(v) => onChange(v as Id)}
       items={ids.map((id) => {
         const label = METRICS[id].label();
-        if (failed) return { id, label, value: "—" };
+        const trendColor = METRICS[id].color;
+        if (failed) return { id, label, trendColor, value: "—" };
         const c = against && !tooNew ? changeSoFar(id, against.days, against.earlier, against.live) : undefined;
         const about = c !== undefined && against ? comparison(against) : tooNew && s.requests ? t("kaeso.home.tooNew", "Too new to compare") : undefined;
-        return { id, label, value: amount(id), detail: detail[id] ?? note, about, change: asChange(id, c) };
+        return { id, label, trendColor, value: amount(id), detail: detail[id] ?? note, about, change: asChange(id, c) };
       })}
     />
   );

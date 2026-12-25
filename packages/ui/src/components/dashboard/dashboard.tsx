@@ -103,7 +103,7 @@ export const DashboardCell = forwardRef<
       ref={ref}
       className={cn(
         "flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20 foot:bg-transparent foot:p-0",
-        lead !== undefined && "pt-8",
+        lead !== undefined && "pt-0",
         card && "rounded-group shadow-xs forced-line foot:rounded-none foot:shadow-none",
         className,
       )}
