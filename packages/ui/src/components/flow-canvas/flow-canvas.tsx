@@ -68,6 +68,9 @@ const LEVELS = [0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.2, 1.5] as const;
 const MIN_K = 0.25;
 const MAX_K = 1.5;
 const FIT_MIN_K = 0.67;
+// On a phone a step keeps nearly its full size: its text stays readable and its buttons stay large enough for a finger.
+const PHONE = 640;
+const PHONE_FIT_MIN_K = 0.9;
 const PAD = 48;
 const RAIL = 64;
 const MARGIN = 24;
@@ -85,7 +88,7 @@ function fitView(bounds: FlowLayout["bounds"], width: number, height: number): V
   const w = bounds.maxX - bounds.minX + PAD * 2;
   const h = bounds.maxY - bounds.minY + PAD * 2;
   const whole = room > 0 && height > 0 ? Math.min(1, room / w, height / h) : 1;
-  const k = clampK(Math.max(FIT_MIN_K, whole));
+  const k = clampK(Math.max(width < PHONE ? PHONE_FIT_MIN_K : FIT_MIN_K, whole));
   // A route wider than the view shows its start, at the top centre, as far as the content reaches.
   const x =
     k * w <= room

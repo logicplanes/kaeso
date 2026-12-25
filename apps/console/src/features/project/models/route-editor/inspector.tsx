@@ -27,6 +27,7 @@ import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members
 import { useModelApiOrigin } from "~/auth/addresses";
 import { dialectLabel } from "~/format/labels";
 import { t } from "~/i18n";
+import { usePhone } from "~/shell/use-phone";
 import { CodeText } from "~/kaeso/code-text";
 import { tRich } from "~/i18n/rich";
 import {
@@ -52,6 +53,7 @@ import {
   labelProblem,
   shareEvenly,
   freshId,
+  moves,
   removals,
   type BestBy,
   type DraftBest,
@@ -62,10 +64,12 @@ import {
   type DraftSplit,
   type DraftStep,
   type Problem,
+  type Move,
   type Removal,
   type Template,
 } from "./draft";
 import {
+  moveLabel,
   bestNumber,
   bestValue,
   byHint,
@@ -103,6 +107,7 @@ export type InspectorContext = {
   stepName: (step: DraftStep) => string;
   onChange: (id: string, change: (step: DraftStep) => DraftStep, coalesce?: string) => void;
   onRemove: (id: string, how: Removal) => void;
+  onMove: (id: string, to: Move) => void;
   onAddFallback: (id: string) => void;
 };
 
@@ -140,6 +145,26 @@ function StepProblems({ ctx, id }: { ctx: InspectorContext; id: string }) {
   const server = ctx.errors.get(id);
   if (!found.length && !server) return null;
   return <Banner tone="warning">{server ? server.message : found.map(problemLabel).join(" · ")}</Banner>;
+}
+
+/** What can be done with the step as a whole. A phone moves it here too, in the thumb's reach, not only in its menu on the canvas. */
+function StepActions({ ctx, step }: { ctx: InspectorContext; step: DraftStep }) {
+  const phone = usePhone();
+  const shifts = phone && !ctx.readOnly ? moves(ctx.root, step.id) : [];
+  return (
+    <>
+      {shifts.map((to) => (
+        <Button
+          key={to}
+          size="sm"
+          icon={to === "earlier" ? icons.moveUp : icons.moveDown}
+          aria-label={moveLabel[to]()}
+          onClick={() => ctx.onMove(step.id, to)}
+        />
+      ))}
+      <RemoveMenu ctx={ctx} step={step} />
+    </>
+  );
 }
 
 function RemoveMenu({ ctx, step }: { ctx: InspectorContext; step: DraftStep }) {
@@ -192,7 +217,7 @@ export function ModelPanel({ ctx, step }: { ctx: InspectorContext; step: DraftMo
     <FlowWorkspace.Panel
       title={kindLabel.model()}
       description={t("models.route.modelHint", "Calls a model; when it fails as checked below, its fallback takes over.")}
-      actions={<RemoveMenu ctx={ctx} step={step} />}
+      actions={<StepActions ctx={ctx} step={step} />}
     >
       <StepProblems ctx={ctx} id={step.id} />
       <ModelPicker
@@ -452,7 +477,7 @@ export function ConditionPanel({ ctx, step }: { ctx: InspectorContext; step: Dra
     <FlowWorkspace.Panel
       title={kindLabel.condition()}
       description={t("models.route.conditionHint", "Requests that match the rules take Then; every other request takes Else.")}
-      actions={<RemoveMenu ctx={ctx} step={step} />}
+      actions={<StepActions ctx={ctx} step={step} />}
     >
       <StepProblems ctx={ctx} id={step.id} />
       {step.rules.length > 1 && (
@@ -516,7 +541,7 @@ export function SplitPanel({ ctx, step }: { ctx: InspectorContext; step: DraftSp
     <FlowWorkspace.Panel
       title={kindLabel.split()}
       description={t("models.route.splitHint", "Sends each request down one branch, by the branches' weights.")}
-      actions={<RemoveMenu ctx={ctx} step={step} />}
+      actions={<StepActions ctx={ctx} step={step} />}
     >
       <StepProblems ctx={ctx} id={step.id} />
       <Segmented
@@ -615,7 +640,7 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
     <FlowWorkspace.Panel
       title={kindLabel.best()}
       description={t("models.route.bestHint", "Sends each request down the branch that is best right now.")}
-      actions={<RemoveMenu ctx={ctx} step={step} />}
+      actions={<StepActions ctx={ctx} step={step} />}
     >
       <StepProblems ctx={ctx} id={step.id} />
       <Select
@@ -719,7 +744,7 @@ export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: Draf
     <FlowWorkspace.Panel
       title={kindLabel.classify()}
       description={t("models.route.classifyHint", "Asks a decision model which label fits each request and takes that label's branch.")}
-      actions={<RemoveMenu ctx={ctx} step={step} />}
+      actions={<StepActions ctx={ctx} step={step} />}
     >
       <StepProblems ctx={ctx} id={step.id} />
       {ctx.deciders.length === 0 && (

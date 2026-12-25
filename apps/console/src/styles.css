@@ -13,32 +13,50 @@
   #boot > * {
     @apply animate-skeleton;
   }
-  #boot span,
-  #boot .boot-chart {
+  #boot :is(span, i, .boot-chart) {
     @apply block rounded-bar bg-fill-2;
   }
   #boot .boot-bar {
-    @apply flex h-48 flex-col justify-center gap-8 pl-32;
-    & > :first-child {
+    @apply relative flex h-48 flex-col justify-center gap-8 pl-32;
+    /* The menu button's two lines, where the bar will have them. */
+    & > i {
+      @apply absolute left-2 h-2 w-12;
+    }
+    & > i:first-child {
+      top: 20px;
+    }
+    & > i:nth-child(2) {
+      top: 26px;
+    }
+    & > :nth-child(3) {
       @apply h-10 w-96;
     }
-    & > :last-child {
+    & > :nth-child(4) {
       @apply h-6 w-120 bg-fill-1;
     }
   }
   #boot .boot-figures {
-    @apply grid grid-cols-2 gap-8 pt-8;
+    @apply grid grid-cols-2 gap-x-8 gap-y-16 px-12 pt-12;
     & > span {
-      @apply h-56 rounded-group bg-fill-1;
+      @apply h-40 w-96 bg-fill-1;
     }
   }
   #boot .boot-chart {
-    @apply mt-56 h-160 rounded-group bg-fill-1;
+    @apply mt-48 h-160 rounded-group bg-fill-1;
   }
   #boot .boot-rows {
     @apply flex flex-col pt-16;
     & > span {
-      @apply my-20 h-16 bg-fill-1;
+      @apply flex h-56 flex-col justify-center gap-10 bg-transparent;
+    }
+    & i {
+      @apply h-8 w-160;
+    }
+    & i:last-child {
+      @apply h-6 w-112 bg-fill-1;
+    }
+    & > :nth-child(even) i {
+      @apply w-120;
     }
   }
   :root[data-boot="list"] #boot :is(.boot-figures, .boot-chart) {

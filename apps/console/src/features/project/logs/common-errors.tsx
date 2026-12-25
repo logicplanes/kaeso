@@ -60,7 +60,8 @@ export function CommonErrors({
       <RankList
         aria-label={label}
         loading={errors.isPending}
-        rows={SHOWN}
+        // Fewer than its room leave a phone's list under it no hole.
+        rows={phone && errors.data ? Math.max(1, shown.length) : SHOWN}
         items={shown.map((g, i) => {
           const kind = errorKindLabel(g.error_kind);
           return {
@@ -82,7 +83,7 @@ export function CommonErrors({
         empty={t("logs.commonErrorsNone", "No failures to group.")}
         onOpen={(id) => onPick(groups[Number(id)] as ErrorGroupView)}
       />
-      <div className={more ? "flex justify-end" : "invisible flex justify-end"} {...(more ? {} : { "aria-hidden": true })}>
+      <div className={more ? "flex justify-end" : phone && errors.data ? "hidden" : "invisible flex justify-end"} {...(more ? {} : { "aria-hidden": true })}>
         <Button size="sm" variant="ghost" onClick={() => setAll(!open)} {...(more ? {} : { tabIndex: -1 })}>
           {open ? t("logs.commonErrorsFewer", "Show the most common") : t("logs.commonErrorsAll", "Show all {count}", { count: formatNumber(groups.length) })}
         </Button>

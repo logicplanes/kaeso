@@ -49,6 +49,7 @@ import {
   toRoute,
   walk,
   type DraftStep,
+  type Move,
   type Removal,
   type StepKind,
   type Template,
@@ -427,6 +428,7 @@ function Editor({
     stepName: (s) => stepName(s, { models, names }),
     onChange: change,
     onRemove: removeStep,
+    onMove: (id: string, to: Move) => reshape(move(doc.root, id, to)),
     onAddFallback: addFallback,
   };
 

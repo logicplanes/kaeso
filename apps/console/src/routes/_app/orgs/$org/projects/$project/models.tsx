@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { Capability } from "@logicplanes/kaeso-ui";
+import { inTime } from "~/api/in-time";
 import { aliasesQuery, catalogueQuery, retiringQuery } from "~/api/queries/models";
 import { ModelsPage, type ModelStatus, type ModelsSearch, type ModelsSort } from "~/features/project/models/models-page";
 
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/models")
     Promise.all([
       queryClient.prefetchQuery(catalogueQuery(org, project)),
       queryClient.prefetchQuery(aliasesQuery(org, project)),
-      queryClient.prefetchQuery(retiringQuery(org, project)),
+      inTime(queryClient, retiringQuery(org, project)),
     ]),
   component: Models,
 });

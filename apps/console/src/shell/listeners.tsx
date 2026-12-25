@@ -14,16 +14,56 @@ import { LocaleSync } from "~/i18n/sync";
 
 export { openFeedback } from "./feedback-host";
 
+// In a window with tabs the pages behind the one in front take no room.
+const pageBody = () => [...document.querySelectorAll<HTMLElement>("main [data-frame-body]")].find((el) => el.clientHeight > 0);
+/** How long a list may take to come back before its place is given up. */
+const PLACE_MS = 6000;
+
+// Back and forward return to the place in the list a person left, also where its rows come from the network again: the
+// place is taken once the page is tall enough for it, unless the person has moved on by then.
 function BackScroll() {
   const router = useRouter();
   useEffect(() => {
+    const places = new Map<string, number>();
+    const keyOf = (state: { __TSR_key?: string; key?: string }) => state.__TSR_key ?? state.key ?? "";
     let traversal = false;
-    router.update({ ...router.options, scrollRestoration: () => traversal, scrollToTopSelectors: ["main > div"] });
-    return router.history.subscribe(({ action }) => {
+    let stop = () => {};
+    const leave = router.subscribe("onBeforeNavigate", ({ fromLocation, hrefChanged }) => {
+      stop();
+      const body = pageBody();
+      if (fromLocation && hrefChanged && body) places.set(keyOf(fromLocation.state), body.scrollTop);
+    });
+    const arrive = router.subscribe("onRendered", ({ toLocation, pathChanged }) => {
+      const place = traversal && pathChanged ? places.get(keyOf(toLocation.state)) : undefined;
+      if (place) stop = takePlace(place);
+    });
+    const actions = router.history.subscribe(({ action }) => {
       traversal = action.type !== "PUSH" && action.type !== "REPLACE";
     });
+    return () => (stop(), leave(), arrive(), actions());
   }, [router]);
   return null;
+}
+
+function takePlace(place: number): () => void {
+  const until = performance.now() + PLACE_MS;
+  const moved = new AbortController();
+  let frame = 0;
+  const stop = () => (cancelAnimationFrame(frame), moved.abort());
+  for (const type of ["pointerdown", "wheel", "keydown"]) window.addEventListener(type, stop, { signal: moved.signal, capture: true, passive: true });
+  let held = 0;
+  const step = () => {
+    const body = pageBody();
+    if (body && body.scrollHeight - body.clientHeight >= place - 1) {
+      if (Math.abs(body.scrollTop - place) > 1) body.scrollTop = place;
+      else held += 1;
+    }
+    // Rows that load above may still move it once it's there, so it is held for a few frames.
+    if (held > 10 || performance.now() > until) stop();
+    else frame = requestAnimationFrame(step);
+  };
+  step();
+  return stop;
 }
 
 // On a phone the back gesture closes what lies on the page before it leaves the page, as in an app.
@@ -42,6 +82,24 @@ function BackClosesLayers() {
       },
       enableBeforeUnload: false,
     });
+  }, [router, phone]);
+  // Opened from the home screen or a link, the first page has none before it, so back would leave the console with a layer
+  // still open. Once a layer opens there, the page gets an entry of its own over the first one, which back then passes by.
+  useEffect(() => {
+    if (!phone) return;
+    const index = () => (window.history.state as { __TSR_index?: number } | null)?.__TSR_index ?? 0;
+    let guarded = false;
+    const opened = () =>
+      setTimeout(() => {
+        if (guarded || index() > 0 || !hasTopLayer()) return;
+        guarded = true;
+        router.history.push(router.history.location.href);
+      }, 80);
+    document.addEventListener("click", opened, true);
+    const passed = router.history.subscribe(({ action }) => {
+      if (guarded && action.type === "BACK" && index() === 0) window.history.back();
+    });
+    return () => (document.removeEventListener("click", opened, true), passed());
   }, [router, phone]);
   return null;
 }
