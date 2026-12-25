@@ -136,7 +136,7 @@ export function HomeChart({ home, unused }: { home: Home; unused: (text: string)
           <Late
             fallback={<Skeleton shape="chart" />}
             failed={
-              <Text as="p" tone="secondary" className="grid place-items-center text-center" style={{ minHeight: CHART_HEIGHT }}>
+              <Text as="p" tone="secondary" className="my-96 text-center">
                 {t("kaeso.usage.chartFailed", "Couldn't load this chart")}
               </Text>
             }
