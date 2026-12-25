@@ -1,7 +1,7 @@
 import type { GroupBy } from "~/api/queries/usage";
 import type { OrgBreakdown } from "~/features/org-home/org-usage-breakdown";
 import { periodSearch, type PeriodSearch } from "~/format/period-search";
-import type { MetricId } from "./metrics";
+import type { Dimension, MetricId } from "./metrics";
 
 export const PROJECT_DIMENSIONS = ["models", "keys", "members"] as const;
 export const PROJECT_VIEWS = ["reliability", "efficiency", ...PROJECT_DIMENSIONS, "breakdown"] as const;
@@ -17,6 +17,10 @@ export type AnalyticsSearch = PeriodSearch & {
 /** The breakdowns read from the hourly timeline, which covers at most 62 days of the request log. */
 export const TIMELINE_BY = ["client", "repository", "branch"] as const;
 export type TimelineBy = (typeof TIMELINE_BY)[number];
+/** The grouping a view reads beside those every view does: its own, or the one a breakdown is by. */
+export const ownGrouping = (dim: Dimension | undefined, view: string | undefined, by: AnalyticsSearch["by"] | OrgAnalyticsSearch["by"]): GroupBy | undefined =>
+  dim ?? (view === "breakdown" && by && !isTimelineBy(by) ? by : undefined);
+
 export const isTimelineBy = (by: string | undefined): by is TimelineBy => TIMELINE_BY.some((b) => b === by);
 export type OrgAnalyticsSearch = PeriodSearch & { by?: OrgBreakdown; metric?: MetricId };
 

@@ -1,7 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useSourceNames } from "~/features/project/sources/names";
-import { useQuery } from "@tanstack/react-query";
-import type { UsageRow } from "~/api/generated/types";
+import { useQueries, useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
+import type { TimelineBucket, UsageRow } from "~/api/generated/types";
 import { awaitingFirst } from "~/api/first-answer";
 import { limitsQuery } from "~/api/queries/limits";
 import { mcpServersQuery } from "~/api/queries/mcp-servers";
@@ -9,7 +9,7 @@ import { catalogueQuery } from "~/api/queries/models";
 import { orgMemberByIdQuery } from "~/api/queries/by-id";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { projectServersQuery } from "~/api/queries/tools";
-import { orgUsageQuery, projectUsageQuery, timelineQuery, usageSpanQuery, type GroupBy, type TimelineStep } from "~/api/queries/usage";
+import { orgUsageQuery, projectUsageQuery, timelineQuery, usageSpanQuery, type GroupBy, type TimelineFilter, type TimelineStep } from "~/api/queries/usage";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights, useRequestLogs, useSession } from "~/auth/session";
 import { analyticsGranularity } from "~/format/buckets";
@@ -23,10 +23,10 @@ import { keyLabel, serviceAccountName, useKeysById, usePartyLabel } from "~/feat
 import { useOrgServiceAccounts } from "~/features/org/party";
 import { useById } from "~/kaeso/by-id";
 import { partyText } from "~/kaeso/party";
-import { keepWithin } from "./keep-within";
 import { forecast, forecastFrom, type Dimension } from "./metrics";
-import { useRowChanges, type Comparison, type RowChanges } from "./row-changes";
+import { changeQueries, useRowChanges, type Comparison, type RowChanges } from "./row-changes";
 import { fill, iso, useMinute } from "./timeline";
+import { useHeld } from "./use-held";
 
 const DAY_MS = 86_400_000;
 // The timeline answers by the hour for at most 62 days; a chart of hours stays readable for two.
@@ -38,7 +38,59 @@ export interface Scope {
   project?: string | undefined;
 }
 
-export function useOverview(scope: Scope, search: PeriodSearch) {
+/** The hours of the same period stay while its end moves with the minute; those of another one never stand in. */
+function sameDays(key: QueryKey) {
+  const days = (k: QueryKey) => {
+    const { from, to, ...rest } = k.at(-1) as { from: string; to: string };
+    return JSON.stringify([k.slice(0, -1), from, iso(Date.parse(to) - 1).slice(0, 10), rest]);
+  };
+  return (rows: TimelineBucket[] | undefined, query: { queryKey: QueryKey } | undefined) => (query && days(query.queryKey) === days(key) ? rows : undefined);
+}
+
+/** The questions a view asks about the period its address names, each with whether it is asked. */
+function periodQueries({ org, project }: Scope, search: PeriodSearch, first: string | null | undefined, nowMs: number, logsOn: boolean) {
+  const { from, to, period } = resolvePeriod(search, first);
+  const g = analyticsGranularity(from, to);
+  const before = previousPeriod(from, to);
+  const compare = comparedWith(period, from, to);
+  // Weeks and months aren't cut at today, so they count whole.
+  const live = g === "day" && to === utcDay(new Date(nowMs));
+  const startMs = Date.parse(`${from}T00:00:00Z`);
+  const endMs = Math.min(Date.parse(`${to}T00:00:00Z`) + DAY_MS, nowMs + 60_000);
+  const periodMs = Date.parse(`${to}T00:00:00Z`) + DAY_MS - startMs;
+  const hourly = logsOn && periodMs <= HOURLY_DAYS * DAY_MS;
+  const step: TimelineStep | undefined = hourly && periodMs <= CHART_HOURS_DAYS * DAY_MS ? "hour" : undefined;
+  const usage = (by: GroupBy) => (f: string, t: string) => (project ? projectUsageQuery(org, project, f, t, by) : orgUsageQuery(org, f, t, by));
+  const hours = (shift: number, filter?: TimelineFilter) => {
+    const q = timelineQuery(org, project, iso(startMs - shift), iso(endMs - shift), "hour", filter);
+    return { ...q, placeholderData: sameDays(q.queryKey) };
+  };
+  return {
+    from,
+    to,
+    period,
+    g,
+    before,
+    compare,
+    live,
+    startMs,
+    endMs,
+    periodMs,
+    hourly,
+    step,
+    daily: usage(g)(from, to),
+    previous: { ...usage(g)(before.from, before.to), enabled: !!compare },
+    fine: { ...hours(0), enabled: hourly, retry: false },
+    finePrev: { ...hours(periodMs), enabled: !!step && !!compare },
+    failures: { ...hours(0, { group_by: "error_kind", failed: true }), enabled: hourly, retry: false },
+    grouped: (by: GroupBy) => usage(by)(from, to),
+  };
+}
+
+const anyPending = (results: { isPending: boolean }[]) => results.some((r) => r.isPending);
+
+/** `own` is a grouping the view on the page adds to those every view reads, so another period waits for its rows too. */
+export function useOverview(scope: Scope, search: PeriodSearch, own?: GroupBy) {
   const { org, project } = scope;
   const session = useSession();
   const orgRights = useOrgRights(org);
@@ -50,62 +102,53 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const logsOn = useRequestLogs();
   const span = useQuery({ ...usageSpanQuery(org, project), enabled: canUsage });
   const first = span.data?.first_day;
-  const { from, to, period } = resolvePeriod(search, first);
   const money = useOrgMoney(org);
-  const ready = canUsage && (period !== "all" || !span.isPending);
-  const g = analyticsGranularity(from, to);
-  const before = previousPeriod(from, to);
-  const compare = comparedWith(period, from, to);
-  const base = (f: string, tt: string, by: GroupBy) => (project ? projectUsageQuery(org, project, f, tt, by) : orgUsageQuery(org, f, tt, by));
-  const usage = (f: string, tt: string, by: GroupBy) => {
-    const q = base(f, tt, by);
-    return { ...q, placeholderData: keepWithin(q.queryKey, by) };
-  };
-
-  const daily = useQuery({ ...usage(from, to, g), enabled: ready });
   const nowMs = useMinute();
-  const startMs = Date.parse(`${from}T00:00:00Z`);
-  const endMs = Math.min(Date.parse(`${to}T00:00:00Z`) + 86_400_000, nowMs + 60_000);
-  const periodMs = Date.parse(`${to}T00:00:00Z`) + 86_400_000 - startMs;
-  const hourly = logsOn && periodMs <= HOURLY_DAYS * DAY_MS;
-  const step: TimelineStep | undefined = hourly && periodMs <= CHART_HOURS_DAYS * DAY_MS ? "hour" : undefined;
-  const fine = useQuery({
-    ...timelineQuery(org, project, iso(startMs), iso(endMs), "hour"),
-    enabled: ready && hourly,
-    placeholderData: (p) => p,
-    retry: false,
-  });
+  const [main, second]: [Dimension, Dimension] = project ? ["model", "key"] : ["model", "project"];
+  const isReady = (id: PeriodSearch["period"]) => canUsage && (id !== "all" || !span.isPending);
+
+  // The period chosen, and the one on the page, which follows once its answers are in or a moment later.
+  const chosen = periodQueries(scope, search, first, nowMs, logsOn);
+  const asked = [
+    chosen.daily,
+    chosen.previous,
+    chosen.fine,
+    chosen.finePrev,
+    chosen.failures,
+    ...[...new Set<GroupBy>([main, second, ...(own ? [own] : [])])].flatMap((by) => {
+      const { beforeQuery, todayQuery } = changeQueries({ org, project, ...chosen, on: true }, by);
+      return [chosen.grouped(by), { ...beforeQuery, enabled: !!chosen.compare }, { ...todayQuery, enabled: !!chosen.compare && chosen.live }];
+    }),
+  ].filter((q) => isReady(chosen.period) && !("enabled" in q && q.enabled === false));
+  const waiting = useQueries({ queries: asked as unknown as UseQueryOptions[], combine: anyPending }) || (canUsage && !isReady(chosen.period));
+  const key = JSON.stringify([search.period, search.from, search.to]);
+  const shownKey = useHeld(key, waiting);
+  const [shownPeriod, shownFrom, shownTo] = JSON.parse(shownKey) as [PeriodSearch["period"], string?, string?];
+  const p = shownKey === key ? chosen : periodQueries(scope, { period: shownPeriod, from: shownFrom, to: shownTo }, first, nowMs, logsOn);
+  const { from, to, period, g, before, compare, live, startMs, endMs, periodMs, hourly, step } = p;
+  const ready = isReady(period);
+  const base = (f: string, tt: string, by: GroupBy) => (project ? projectUsageQuery(org, project, f, tt, by) : orgUsageQuery(org, f, tt, by));
+
+  const daily = useQuery({ ...p.daily, enabled: ready });
+  const fine = useQuery({ ...p.fine, enabled: ready && hourly });
   // The request log expires before the usage does; a day it no longer holds would chart as zero. A day the hours only
   // cover up to `until` may have had its requests later.
   const expired = (days: UsageRow[] | undefined, hours: typeof fine, until: number) =>
     !!hours.data &&
     !!days?.some((d) => d.requests > 0 && Date.parse(`${d.key}T00:00:00Z`) + DAY_MS <= until && !hours.data.some((b) => b.start.startsWith(d.key)));
-  const settled = !fine.isPlaceholderData && !daily.isPlaceholderData;
-  const fineStep = fine.isError || (step && settled && expired(daily.data, fine, endMs)) ? undefined : step;
-  const finePrev = useQuery({
-    ...timelineQuery(org, project, iso(startMs - periodMs), iso(endMs - periodMs), "hour"),
-    enabled: ready && !!step && !!compare,
-    placeholderData: (p) => p,
-  });
-  const failures = useQuery({
-    ...timelineQuery(org, project, iso(startMs), iso(endMs), "hour", { group_by: "error_kind", failed: true }),
-    enabled: ready && hourly,
-    placeholderData: (p) => p,
-    retry: false,
-  });
+  const fineStep = fine.isError || (step && expired(daily.data, fine, endMs)) ? undefined : step;
+  const finePrev = useQuery({ ...p.finePrev, enabled: ready && !!step && !!compare });
+  const failures = useQuery({ ...p.failures, enabled: ready && hourly });
   const today = utcDay(new Date(nowMs));
   const monthFrom = forecastFrom(today);
-  const month = useQuery({ ...usage(monthFrom, today, "day"), enabled: ready && showCost });
+  const month = useQuery({ ...base(monthFrom, today, "day"), enabled: ready && showCost });
   const single = from === to;
   const contextFrom = shiftDay(to, -13);
-  const context = useQuery({ ...usage(contextFrom, to, "day"), enabled: ready && single });
-  const previous = useQuery({ ...usage(before.from, before.to, g), enabled: ready && !!compare });
-  const [main, second]: [Dimension, Dimension] = project ? ["model", "key"] : ["model", "project"];
-  const byFirst = useQuery({ ...usage(from, to, main), enabled: ready });
-  const bySecond = useQuery({ ...usage(from, to, second), enabled: ready });
+  const context = useQuery({ ...base(contextFrom, to, "day"), enabled: ready && single });
+  const previous = useQuery({ ...p.previous, enabled: ready && !!compare });
+  const byFirst = useQuery({ ...p.grouped(main), enabled: ready });
+  const bySecond = useQuery({ ...p.grouped(second), enabled: ready });
   const grouped: Partial<Record<Dimension, typeof byFirst>> = { [main]: byFirst, [second]: bySecond };
-  // Weeks and months aren't cut at today, so they count whole.
-  const live = g === "day" && to === today;
   const comparison: Comparison = {
     org,
     project,
@@ -116,8 +159,8 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     live,
     tooNew: span.isPending ? undefined : !!first && first >= before.from,
   };
-  const firstChanges = useRowChanges(comparison, main, { stale: byFirst.isPlaceholderData });
-  const secondChanges = useRowChanges(comparison, second, { stale: bySecond.isPlaceholderData });
+  const firstChanges = useRowChanges(comparison, main);
+  const secondChanges = useRowChanges(comparison, second);
   const changes: Partial<Record<Dimension, RowChanges>> = { [main]: firstChanges, [second]: secondChanges };
 
   const models = useQuery({ ...catalogueQuery(org, project ?? ""), enabled: !!project && can("models.view") });
@@ -172,6 +215,10 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
   const servers = project ? projectServers.data : orgServers.data;
 
   const rows = daily.data ?? [];
+  // Once seen, their tab stays while another period loads, or it would leave and come back.
+  const calls = totals(rows).toolCalls > 0;
+  const [called, setCalled] = useState(calls);
+  if (daily.data && called !== calls) setCalled(calls);
   const prevDaily = previous.data;
   const points = fineStep
     ? fill(fine.data, startMs, endMs, fineStep)
@@ -207,14 +254,17 @@ export function useOverview(scope: Scope, search: PeriodSearch) {
     now: totals(rows),
     /** What the figures are held against, once both periods are in. */
     against:
-      compare && first && daily.data && previous.data && !daily.isPlaceholderData && !previous.isPlaceholderData
+      compare && first && daily.data && previous.data
         ? { days: byBucket(rows, from, to, g), earlier: prevRowsByIndex, from, to, before, live, first }
         : undefined,
     /** The period's rows couldn't load: its figures are unknown, not zero. */
     lost: daily.isLoadingError,
-    toolsTab: (servers?.length ?? 0) > 0 || totals(rows).toolCalls > 0,
+    toolsTab: (servers?.length ?? 0) > 0 || called,
     loading: daily.isPending || (!!compare && previous.isLoading),
-    refreshing: [daily, previous, byFirst, bySecond].some((q) => q.isPlaceholderData),
+    /** The page still shows the period before the one chosen. */
+    refreshing: shownKey !== key,
+    /** The period as the address names it, for what leads on from here. */
+    chosen: { from: chosen.from, to: chosen.to, period: chosen.period },
     single,
     step: fineStep,
     points,

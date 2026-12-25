@@ -39,7 +39,7 @@ function RankingCell({ o, by, metric, rows, lead }: { o: Overview; by: Breakdown
   // The hourly timeline behind a client, a repository or a branch is too long a read to repeat for the period before.
   const timeline = by !== "billed_to" && by !== "project" && isTimelineBy(by);
   const group = timeline ? "day" : by;
-  const changes = useRowChanges(o.comparison, group, { enabled: !timeline });
+  const changes = useRowChanges(o.comparison, group, !timeline);
   const total = rows.data.reduce((a, r) => a + m.rank(r), 0) || 1;
   const ranked = rows.data.filter((r) => m.rank(r) > 0).sort((a, b) => m.rank(b) - m.rank(a));
   const shares = wholeShares(ranked.map(m.rank));

@@ -123,8 +123,8 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const navigate = useNavigate();
   const before = previousPeriod(o.from, o.to);
   const usage = (from: string, to: string) => (o.project ? projectUsageQuery(o.org, o.project, from, to, dim) : orgUsageQuery(o.org, from, to, dim));
-  const now = useQuery({ ...usage(o.from, o.to), enabled: o.canUsage, placeholderData: (p) => p });
-  const changes = useRowChanges(o.comparison, dim, { stale: now.isPlaceholderData });
+  const now = useQuery({ ...usage(o.from, o.to), enabled: o.canUsage });
+  const changes = useRowChanges(o.comparison, dim);
   // Only for rows that are drawn: a name can cost a request.
   const nameOf = ({ key, name }: UsageRow): { name: string; waits?: boolean | undefined } =>
     dim === "key"
@@ -430,7 +430,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
 
   return (
     <div className="flex flex-col">
-      <Dashboard aria-label={dimensionTitle(dim)} columns={2} busy={now.isPlaceholderData} headingLevel={2} surface="cards">
+      <Dashboard aria-label={dimensionTitle(dim)} columns={2} busy={o.refreshing} headingLevel={2} surface="cards">
         {CARDS.filter((id) => (o.showCost ? id !== (metric === "tokens" ? "requests" : "tokens") : id !== "cost"))
           .sort((a, b) => Number(b === metric) - Number(a === metric))
           .map((id) => cards[id])}

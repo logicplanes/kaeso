@@ -8,7 +8,7 @@ import { presetDays } from "~/format/presets";
 import { ControlRoom } from "~/kaeso/overview/control-room";
 import { useOverview } from "~/kaeso/overview/data";
 import type { Dimension } from "~/kaeso/overview/metrics";
-import { isTimelineBy, PROJECT_VIEWS, type AnalyticsSearch, type ProjectView } from "~/kaeso/overview/views";
+import { isTimelineBy, ownGrouping, PROJECT_VIEWS, type AnalyticsSearch, type ProjectView } from "~/kaeso/overview/views";
 import { DimensionView } from "~/kaeso/overview/dimension";
 import { Efficiency, Reliability } from "~/kaeso/overview/sections";
 import { viewTitle } from "~/kaeso/overview/view-title";
@@ -31,7 +31,7 @@ const DIM: Partial<Record<ProjectView, Dimension>> = { models: "model", keys: "k
 
 export function AnalyticsPage({ org, project, search, view }: { org: string; project: string; search: AnalyticsSearch; view?: ProjectView | undefined }) {
   const navigate = useNavigate();
-  const o = useOverview({ org, project }, search);
+  const o = useOverview({ org, project }, search, ownGrouping(view && DIM[view], view, search.by));
   const rights = useProjectRights(org, project);
   const by = (isTimelineBy(search.by) && !o.hourly) || (search.by === "source" && !rights.has("sources.view")) ? "day" : (search.by ?? "day");
   const span = useQuery(usageSpanQuery(org, project));
@@ -91,8 +91,8 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
         tabs={tabs}
         actions={
           <>
-            <PeriodPicker from={o.from} to={o.to} period={o.period} days={(id) => presetDays(id, new Date(), span.data?.first_day)} onChange={setSearch} />
-            <Share compact org={org} target={{ kind: "analytics", project, from: o.from, to: o.to, costs: o.showCost }} />
+            <PeriodPicker {...o.chosen} days={(id) => presetDays(id, new Date(), span.data?.first_day)} onChange={setSearch} />
+            <Share compact org={org} target={{ kind: "analytics", project, from: o.chosen.from, to: o.chosen.to, costs: o.showCost }} />
           </>
         }
       />
