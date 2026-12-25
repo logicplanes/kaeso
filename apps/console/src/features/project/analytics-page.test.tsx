@@ -387,6 +387,22 @@ describe("AnalyticsPage", () => {
     expect(screen.getByRole("radio", { name: "By route" })).toBeChecked();
   });
 
+  it.each([
+    [916, ["Route", "Requests", "Change", "Error rate", "Tokens", "Cache hit", "Cost"]],
+    [327, ["Route", "Requests", "Cache hit"]],
+  ])("keeps the cache hit by route in a table %ipx wide, since it is what routes are read for", async (width, headers) => {
+    onPhone(width);
+    if (width > 639) vi.unstubAllGlobals();
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage({ route: [usageRow({ key: "anthropic_messages:anthropic_messages:anthropic", requests: 80, cache_hit_rate: 0.78 })] });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=route`));
+    const table = await breakdown();
+    await waitFor(() => expect(bodyRows(table)).toHaveLength(1));
+    expect(headersOf(table).map((h) => h.textContent)).toEqual(headers);
+    expect(cellUnder(table, "Cache hit", bodyRows(table)[0])).toHaveTextContent(/^78%$/);
+  });
+
   it("names media routes and shows what they made, and a cost no price covers as unknown", async () => {
     signedIn();
     projectData({ models: [catalogueModel()] });

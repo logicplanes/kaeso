@@ -47,6 +47,8 @@ export interface UsageTableProps {
   changes?: RowChanges | undefined;
   /** Whether a row's share of all requests says something, as it doesn't of a day. */
   shares?: boolean | undefined;
+  /** Whether the rows are read for their cache hit, as routes are: it stays when others give way, on a phone in place of the cost. */
+  cached?: boolean | undefined;
   /** Rows whose name takes two lines. */
   tall?: boolean | undefined;
   showCost: boolean;
@@ -75,6 +77,7 @@ export function UsageTable({
   loadNames,
   changes,
   shares = true,
+  cached,
   tall,
   showCost,
   money,
@@ -206,7 +209,7 @@ export function UsageTable({
       end,
     ),
     col.custom(
-      { id: "cache", header: heads.cache, size: fit(heads.cache, [widest.percent()], 96), priority: 6 },
+      { id: "cache", header: heads.cache, size: fit(heads.cache, [widest.percent()], phone ? 88 : 96), priority: cached ? 1 : 6 },
       inputCached,
       (v: number | null) => (v === null ? <Dash /> : formatShare(v)),
       end,
@@ -218,7 +221,7 @@ export function UsageTable({
               id: "cost",
               header: heads.cost,
               size: fit(heads.cost, [widest.money(money), ...rows.map((r) => money.period(r.converted_cost))], costWidth(phone ? 96 : 120, phone)),
-              priority: 1,
+              priority: phone && cached ? 2 : 1,
             },
             (r: UsageRow) => r.converted_cost ?? "",
             (_v: string, r: UsageRow) => <UsageCost row={r} money={money} />,

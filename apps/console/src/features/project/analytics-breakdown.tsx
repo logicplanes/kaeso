@@ -282,6 +282,7 @@ export function Breakdown({
         loadNames={loadNames}
         changes={compared && o.compare ? changes : undefined}
         shares={by !== "day"}
+        cached={by === "route"}
         tall={by === "route" || by === "branch"}
         showCost={showCost}
         money={money}
