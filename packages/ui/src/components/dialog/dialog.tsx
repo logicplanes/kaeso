@@ -33,6 +33,7 @@ import { focusDialogSection, initialDialogControl } from "./focus.js";
 import { useResizeMotion } from "../../utils/resize-motion.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { useTurn } from "./turn.js";
+import { useArrives } from "../../hooks/use-arrives.js";
 import { useLastLook } from "../../utils/last-look.js";
 import { usePhoneLayer } from "../../utils/phone-layer.js";
 
@@ -164,11 +165,13 @@ function DialogFrame({
           data-dialog-frame=""
           className={cn(
             "@container flex min-h-0 flex-col",
-            inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full flex-1 self-center",
+            inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
             KAESO_DIALOG_VARIANTS.size[size].classes,
             className,
           )}
           onKeyDown={(e: KeyboardEvent) => {
+            // A key held down answers one question, not the next ones too.
+            if (e.key === "Enter" && e.repeat && !(e.target as HTMLElement).matches("textarea, [contenteditable]")) return e.preventDefault();
             if (onSubmit && !busy && submitsOnEnter(e)) {
               e.preventDefault();
               onSubmit();
@@ -179,8 +182,8 @@ function DialogFrame({
             data-dialog-header=""
             data-layer-handle=""
             className={cn(
-              "flex shrink-0 flex-wrap items-start gap-x-12 px-20 pt-20 transition-control",
-              beside ? "pb-8" : "pb-16",
+              "flex shrink-0 items-start gap-x-12 px-20 pt-20 transition-control",
+              beside ? "pb-8" : "flex-wrap pb-16",
               !inline && "foot:phone-layer-grip",
               scrolled && !toolbar && !fades && "hairline-b-strong",
             )}
@@ -192,13 +195,18 @@ function DialogFrame({
             )}
             <Title
               className={cn(
-                "min-w-0 wrap-anywhere",
-                beside ? "text-body leading-24 font-medium text-fg-secondary" : "flex-1 text-title-sm font-semibold text-fg text-balance",
+                "min-w-0",
+                // The count of the steps never breaks; a long task before it gives way.
+                beside
+                  ? "truncate text-body leading-24 font-medium text-fg-secondary"
+                  : "flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere",
               )}
             >
               {title}
             </Title>
-            {beside && description && <Description className="flex-1 text-body leading-24 text-fg-tertiary tabular">{description}</Description>}
+            {beside && description && (
+              <Description className="flex-1 text-body leading-24 whitespace-nowrap text-fg-tertiary tabular">{description}</Description>
+            )}
             {close && (
               <span data-dialog-close="" className="-me-10 -my-4 flex h-32 items-center">
                 {close}
@@ -269,6 +277,7 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
   const { open, defaultOpen, onOpenChange, trigger, size = "md", anchor = "top", inline, busy, persistent, unsaved } = props;
   const [asking, setAsking] = useState(false);
   const actions = useRef<BaseDialog.Root.Actions | null>(null);
+  const shown = useArrives(open);
   const focus = useRestoreFocus(open, focusFirstControl);
   const container = usePortalContainer();
   const overSheet = use(OverNonModalSheet);
@@ -280,7 +289,7 @@ const Root = forwardRef<HTMLDivElement, DialogProps>(function Dialog(props, ref)
   return (
     <BaseDialog.Root
       actionsRef={actions}
-      {...(open !== undefined ? { open } : {})}
+      {...(shown !== undefined ? { open: shown } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       onOpenChange={(o: boolean, details: BaseDialog.Root.ChangeEventDetails) => {
         if (!o && busy) return details.cancel();
@@ -422,7 +431,10 @@ function AlertFrame({
   return (
     <div
       ref={frameRef}
-      className={cn("@container flex min-h-0 w-400 flex-col", inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full flex-1 self-center")}
+      className={cn(
+        "@container flex min-h-0 w-400 flex-col",
+        inline ? "rounded-dialog layer-tone bg-raised shadow-dialog" : "foot:w-full max-w-full flex-1 self-center",
+      )}
     >
       {!inline && <div data-layer-handle="" className="absolute inset-x-0 top-0 h-24 foot:phone-layer-grip" />}
       <div data-dialog-body="" className="flex min-h-0 flex-col gap-20 overflow-y-auto overscroll-contain px-20 pt-20 pb-4 scrollbar-quiet">
@@ -464,6 +476,7 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
     if (open === undefined) setInner(o);
     onOpenChange?.(o);
   };
+  const shown = useArrives(isOpen);
   const [busy, setBusy] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -480,7 +493,7 @@ export const AlertDialog = forwardRef<HTMLDivElement, AlertDialogProps>(function
   if (inline) return <AlertFrame {...props} close={() => undefined} busy={busy} setBusy={setBusy} rootRef={ref} />;
   return (
     <BaseAlertDialog.Root
-      open={isOpen}
+      open={shown}
       onOpenChange={(o: boolean, details: BaseAlertDialog.Root.ChangeEventDetails) => {
         if (!o && (busy || props.loading)) return details.cancel();
         setOpen(o);

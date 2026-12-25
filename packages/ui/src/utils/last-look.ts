@@ -41,6 +41,7 @@ function leave(popup: HTMLElement) {
     fill: "forwards" as const,
   };
   copy.inert = true;
+  copy.setAttribute("aria-hidden", "true");
   for (const el of [copy, ...copy.querySelectorAll("*")]) for (const mark of MARKS) el.removeAttribute(mark);
   queueMicrotask(() => {
     if (popup.isConnected || !place.isConnected) return;

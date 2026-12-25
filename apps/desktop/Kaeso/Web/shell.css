@@ -589,8 +589,9 @@
   top: clamp(8px, (var(--shell-full) - 100vw) * 99, var(--k-shell-titlebar, 52px)) !important;
 }
 
-/* A centered dialog as tall as a short window would rise into the title band under the window buttons. */
-:root[data-shell] .dialog-limits:not(.dialog-limits-top) {
+/* In an older console a centered dialog as tall as a short window would rise into the title band under the window buttons. From
+   0.11.4 on every dialog (`.away`) keeps clear of it by itself. */
+:root[data-shell] .dialog-limits:not(.dialog-limits-top, .away) {
   max-height: calc(100dvh - 2 * var(--k-shell-titlebar, 52px));
 }
 

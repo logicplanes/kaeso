@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
 import { fresh } from "../fresh";
 import type { KeyView } from "../generated/types";
-import { allPages } from "../paging";
+import { wholeList } from "../paging";
 
 export interface KeyFilter {
   user?: string;
@@ -45,10 +45,10 @@ export const allKeysQuery = (org: string, project: string, { include_archived, .
     queryKey: ["orgs", org, "projects", project, "keys", "all", owner],
     staleTime: fresh.moving,
     queryFn: (): Promise<KeyView[]> =>
-      allPages(async (after) =>
+      wholeList(async (page) =>
         data(
           await api.GET("/platform/v1/orgs/{org}/projects/{project}/keys", {
-            params: { path: { org, project }, query: { ...owner, include_archived: true, limit: 100, ...(after ? { after } : {}) } },
+            params: { path: { org, project }, query: { ...owner, include_archived: true, ...page } },
           }),
         ),
       ),

@@ -35,14 +35,20 @@ export interface BoundaryRect {
   readonly height: number;
 }
 
+// In the app for Mac the window's title bar lies over the page's top: what hangs on a control stays under it, as a dialog does,
+// with the 8px every popup keeps from an edge taken off.
+const top = () => Math.max(0, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--k-shell-titlebar")) || 0) - 8);
+
 const viewportRect: BoundaryRect = {
   x: 0,
-  y: 0,
+  get y() {
+    return top();
+  },
   get width() {
     return document.documentElement.clientWidth;
   },
   get height() {
-    return document.documentElement.clientHeight;
+    return document.documentElement.clientHeight - top();
   },
 };
 

@@ -1,8 +1,9 @@
 import "./shell/first-pop";
 import { isPhone } from "@logicplanes/kaeso-ui/utils";
-import { createRouter, lazyRouteComponent } from "@tanstack/react-router";
+import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { queryClient } from "./query";
+import { lazyRouteComponent } from "./shell/route-file";
 import { RoutePending } from "./shell/route-pending-load";
 
 const NotFound = lazyRouteComponent(() => import("./shell/not-found"), "NotFound");

@@ -14,7 +14,7 @@ import type {
   SecurityView,
   StorageView,
 } from "../generated/types";
-import { allPages } from "../paging";
+import { allPages, wholeList } from "../paging";
 
 export const orgViewKey = (org: string) => ["orgs", org, "view"] as const;
 
@@ -29,9 +29,7 @@ export const orgMembersQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "members"],
     queryFn: (): Promise<MemberView[]> =>
-      allPages(async (after) =>
-        data(await api.GET("/platform/v1/orgs/{org}/members", { params: { path: { org }, query: { limit: 100, ...(after ? { after } : {}) } } })),
-      ),
+      wholeList(async (page) => data(await api.GET("/platform/v1/orgs/{org}/members", { params: { path: { org }, query: page } }))),
   });
 
 export const orgOwnersQuery = (org: string) =>

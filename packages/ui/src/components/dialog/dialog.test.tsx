@@ -999,7 +999,24 @@ describe("StepDialog", () => {
     const fixedSizes = (dialog: HTMLElement) =>
       [dialog, ...dialog.querySelectorAll<HTMLElement>("*")].filter((el) => el.style.height || el.style.minHeight || el.style.maxHeight || el.style.width);
 
+    const byPointer = () => document.documentElement.setAttribute("data-k-pointer", "");
+    afterEach(() => document.documentElement.removeAttribute("data-k-pointer"));
+
+    it("is there at once after a key, so whoever types ahead of it is not kept waiting, and a key held down answers one step", async () => {
+      render(<Heights heights={[40, 300, 40]} />);
+      await frames();
+      const dialog = screen.getByRole("dialog");
+      const field = (name: string) => screen.getByRole("textbox", { name });
+      fireEvent.keyDown(field("Field 1"), { key: "Enter" });
+      expect(shownStep(dialog)).not.toHaveAttribute("data-enter");
+      expect(fireEvent.keyDown(field("Field 2"), { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "Continue" }), { key: "Enter", repeat: true })).toBe(false);
+      expect(field("Field 2")).toBeVisible();
+      fireEvent.keyDown(field("Field 2"), { key: "Enter", metaKey: true });
+      expect(field("Field 3")).toBeVisible();
+    });
     it("leaves every step at its own height: no fixed height, shorter and taller, and the drift on step changes only", async () => {
+      byPointer();
       render(<Heights heights={[40, 300, 40]} />);
       await frames();
       const dialog = screen.getByRole("dialog");
@@ -1512,6 +1529,37 @@ describe("what leaves and what stays", () => {
     expect(screen.getByRole("heading", { name: "Step three" })).toBeVisible();
     playing.mockRestore();
   });
+  it("is never wider than its plate, so a window narrower than it cuts nothing off", async () => {
+    render(
+      <>
+        <Dialog open size="lg" title="Compare models">
+          rows
+        </Dialog>
+        <AlertDialog open title="Delete?" description="It is gone then." confirmLabel="Delete" cancelLabel="Cancel" onConfirm={vi.fn()} />
+      </>,
+    );
+    await frames();
+    for (const frame of [document.querySelector("[data-dialog-frame]"), document.querySelector("[data-answers]")!.parentElement])
+      expect(frame).toHaveClass("max-w-full");
+  });
+  it("comes from its starting place also when it is put into the page already open", async () => {
+    const seen: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const r of records)
+        for (const n of r.addedNodes) if (n instanceof Element && n.querySelector("[role=dialog][data-starting-style]")) seen.push("start");
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    render(
+      <Dialog open title="Rename key">
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await frames();
+    watch.disconnect();
+    expect(screen.getByRole("dialog", { name: "Rename key" })).toHaveAttribute("data-open");
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+    expect(seen.length + Number(screen.getByRole("dialog").hasAttribute("data-starting-style"))).toBeGreaterThan(0);
+  });
   it("counts the steps beside the task and makes the question the headline", async () => {
     render(
       <StepDialog
@@ -1528,6 +1576,10 @@ describe("what leaves and what stays", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add a limit" });
     expect(dialog).toHaveAccessibleDescription("Step 1 of 2");
     expect(screen.getByRole("heading", { name: "Add a limit" })).toHaveClass("text-body", "text-fg-secondary");
+    // The count stays on its line, however long the task before it is.
+    expect(screen.getByRole("heading", { name: "Add a limit" })).toHaveClass("truncate");
+    expect(screen.getByText("Step 1 of 2")).toHaveClass("whitespace-nowrap");
+    expect(dialog.querySelector("[data-dialog-header]")).not.toHaveClass("flex-wrap");
     expect(screen.getByRole("heading", { name: "What should it limit?" })).toHaveClass("text-title-sm");
   });
 });
