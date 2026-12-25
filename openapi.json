@@ -20602,6 +20602,16 @@
             }
           },
           {
+            "name": "search",
+            "in": "query",
+            "description": "Part of the name, or of the start and the last four characters that\n`redacted` shows. At most 100 characters; never send a whole key.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "checkout"
+          },
+          {
             "name": "ids",
             "in": "query",
             "description": "Only these keys: 1 to 100 ids separated by commas. Ids that aren't in\nthis list are left out; `limit` is then 100 by default, and every other filter\nstill applies.",

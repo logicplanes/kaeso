@@ -133,14 +133,7 @@ pub async fn list(
     if search.is_some_and(|s| s.contains('\0')) {
         return Ok(Vec::new());
     }
-    let pattern = search.map(|s| {
-        format!(
-            "%{}%",
-            s.replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_")
-        )
-    });
+    let pattern = search.map(super::contains);
     Ok(match order {
         OrgOrder::Created => {
             sqlx::query_as!(

@@ -9,10 +9,12 @@ pub fn hashes_equal(a: &[u8], b: &[u8]) -> bool {
     a.ct_eq(b).into()
 }
 
+// The console cuts the same out of a typed error message (`apps/console/src/format/key-secret.ts`),
+// so it finds what is stored here. Both are tested with `tests/redaction.json`.
 const TOKEN_PREFIXES: &[&str] = &[
-    "sk-", "sk_", "org-", "proj_", "proj-", "key-", "xai-", "gsk_", "nvapi-", "AIza", "tgp_v1_",
-    "vck_", "cohere_", "ak-", "csk-", "AQ.", "ya29.", "fw_", "hf_", "jina_", "r8_", "doo_v1_",
-    "dop_v1_",
+    "sk-", "sk_", "kso_", "org-", "proj_", "proj-", "key-", "xai-", "gsk_", "nvapi-", "AIza",
+    "tgp_v1_", "vck_", "cohere_", "ak-", "csk-", "AQ.", "ya29.", "fw_", "hf_", "jina_", "r8_",
+    "doo_v1_", "dop_v1_",
 ];
 
 const ACCOUNT_LABELS: &[&str] = &[
@@ -158,6 +160,19 @@ pub fn redact_json(value: &mut serde_json::Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_examples_shared_with_the_console_are_redacted_as_they_say() {
+        let examples: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../tests/redaction.json")).unwrap();
+        assert!(!examples.is_empty());
+        for example in &examples {
+            let text = example["text"].as_str().unwrap();
+            let redacted = example["redacted"].as_str().unwrap_or(text);
+            assert_eq!(redact_tokens(text), redacted);
+            assert_eq!(redact_tokens(redacted), redacted, "twice");
+        }
+    }
 
     #[test]
     fn key_like_tokens_are_redacted_and_the_rest_is_kept() {

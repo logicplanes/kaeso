@@ -415,3 +415,89 @@ async fn a_list_of_100_ids_is_one_page() {
     assert_eq!(ids(&app.get(&path, &owner.cookie).await).len(), 20);
     s.cleanup().await;
 }
+
+#[tokio::test]
+async fn keys_are_found_by_a_part_of_their_name_or_of_what_they_show() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let project = common::first_project(&app, &owner).await;
+    let path = format!("/orgs/{}/projects/{project}/keys", owner.org_id);
+    let mut keys = Vec::new();
+    for name in ["Checkout web", "50%_off", "nightly", "Checkout old"] {
+        let made = app
+            .post(&path, json!({ "name": name }), Some(&owner.cookie))
+            .await
+            .expect_status(StatusCode::CREATED);
+        keys.push((
+            made.body["id"].as_str().unwrap().to_owned(),
+            made.body["redacted"].as_str().unwrap().to_owned(),
+            made.body["secret"].as_str().unwrap().to_owned(),
+        ));
+    }
+    let old = &keys[3].0;
+    app.post(
+        &format!("{path}/{old}/archive"),
+        json!({}),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let search = async |query: &str| {
+        let query: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
+        app.get(&format!("{path}?search={query}"), &owner.cookie)
+            .await
+    };
+    let id = |i: usize| &keys[i].0;
+    assert_eq!(ids(&search("CHECKOUT").await), sorted([id(0)]));
+    assert_eq!(ids(&search("%_").await), sorted([id(1)]));
+    assert_eq!(ids(&search("no such key").await), sorted([]));
+    let (start, end) = keys[2].1.split_once('…').unwrap();
+    // Every key starts with these, typed in part or whole.
+    for start in ["sk-k", "sk-kso", "SK-KSO-"] {
+        assert_eq!(
+            ids(&search(start).await),
+            sorted([id(0), id(1), id(2)]),
+            "{start}"
+        );
+    }
+    let elsewhere = common::create_project(&app, &owner.org_id, &owner.cookie, "Next door").await;
+    let next_door = format!("/orgs/{}/projects/{elsewhere}/keys", owner.org_id);
+    made(
+        &app,
+        &next_door,
+        json!({ "name": "checkout next door" }),
+        &owner.cookie,
+    )
+    .await;
+    assert_eq!(ids(&search("checkout").await), sorted([id(0)]));
+    for shown in [start, end, keys[2].1.as_str()] {
+        assert!(ids(&search(shown).await).contains(id(2)), "{shown}");
+    }
+    // A longer piece of the secret finds nothing, so a search can't be used to guess one.
+    let longer: String = keys[2].2.chars().take(start.chars().count() + 1).collect();
+    assert_eq!(ids(&search(&longer).await), sorted([]));
+
+    let both = format!("{path}?search=checkout&include_archived=true");
+    assert_eq!(
+        ids(&app.get(&both, &owner.cookie).await),
+        sorted([id(0), id(3)])
+    );
+    let named = format!("{both}&ids={},{}", id(0), id(1));
+    assert_eq!(ids(&app.get(&named, &owner.cookie).await), sorted([id(0)]));
+    for wrong in [String::new(), "x".repeat(101)] {
+        let r = search(&wrong).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+        assert_eq!(
+            r.body["error"]["message"],
+            "`search` must be 1 to 100 characters."
+        );
+    }
+    assert_eq!(
+        app.get(&format!("{path}?search=a%00b"), &owner.cookie)
+            .await
+            .status,
+        StatusCode::BAD_REQUEST
+    );
+    s.cleanup().await;
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Autocomplete,
@@ -44,20 +44,12 @@ import { askIf } from "~/kaeso/unsaved";
 import { CodeText } from "~/kaeso/code-text";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
+import { useDebounced } from "~/shell/use-debounced";
 
 type View = "search" | "review" | "custom" | "all" | "lines";
 
 const LAST_PROVIDER = ["add-models", "provider"];
 const MANY_MODELS = 50;
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return v;
-}
 
 interface AddModelsProps {
   org: string;
