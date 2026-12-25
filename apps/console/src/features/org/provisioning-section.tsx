@@ -104,8 +104,8 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
         open={deleting}
         onOpenChange={setDeleting}
         tone="danger"
-        title={t("org.scim.deleteConfirm", "Delete the SCIM token?")}
-        description={t("org.scim.deleteConfirmHint", "The identity provider stops adding and removing members at once. Members stay.")}
+        title={t("org.scim.deleteConfirm", "Delete SCIM token?")}
+        description={t("org.scim.deleteConfirmHint", "The identity provider stops adding and removing members at once; the members stay.")}
         confirmLabel={common.delete()}
         loading={remove.isPending}
         onConfirm={() => remove.mutateAsync()}
@@ -126,7 +126,7 @@ function TokenDialog({ token, onClose }: { token: string | null; onClose: () => 
         onOpenChange={(o) => !o && once.done()}
         title={t("org.scim.created", "SCIM token created")}
         description={t("org.scim.createdHint", "Copy it into your identity provider; a replaced token works 24 more hours.")}
-        footer={<Button onClick={once.done}>{common.finish()}</Button>}
+        footer={<Button onClick={once.done}>{common.done()}</Button>}
       >
         {token && <SecretReveal secret={token} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />}
       </Dialog>

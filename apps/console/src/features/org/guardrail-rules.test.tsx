@@ -111,7 +111,7 @@ describe("built-in rules", () => {
     await user.click(screen.getByRole("button", { name: "Actions for Built-in" }));
     expect(screen.queryByRole("menuitem", { name: "New secret" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
-    const dialog = await screen.findByRole("dialog", { name: "Edit Built-in" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit guardrail" });
     expect(within(dialog).getByRole("combobox", { name: "What order_id does" })).toHaveTextContent("Count only");
     await user.clear(within(dialog).getByLabelText("Name"));
     await hoverReason(user, within(dialog).getByRole("button", { name: "Save" }), "Give the guardrail a name");

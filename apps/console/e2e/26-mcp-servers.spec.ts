@@ -48,6 +48,6 @@ test("an MCP server is added with its read-only tools, shown in its sheet and de
 
   await sheet.getByRole("button", { name: "Server actions" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page.getByRole("alertdialog", { name: "Delete mock-x?" }).getByRole("button", { name: "Delete server" }).click();
+  await page.getByRole("alertdialog", { name: "Delete MCP server?" }).getByRole("button", { name: "Delete server" }).click();
   await expect(toastText(page, "mock-x deleted")).toBeVisible();
 });

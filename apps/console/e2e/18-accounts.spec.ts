@@ -39,7 +39,7 @@ test("allowed email domains: those addresses sign up, others are refused with th
   await openAccounts(page);
   await choose(page, "Account creation", "Allowed email domains");
   const dialog = page.getByRole("dialog", { name: "Allow email domains" });
-  const domains = dialog.getByLabel("Allowed domains");
+  const domains = dialog.getByLabel("Domains");
   await domains.pressSequentially("Example.ORG,*.example.net,");
   await expect(dialog.getByText("*.example.net", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Allow domains" }).click();

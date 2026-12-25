@@ -10,7 +10,7 @@ You need the right **View datasets** to see the tab (without **View evals**, the
 
 ## Add a dataset
 
-Open the project's **Evals** page, switch to **Datasets**, choose **New dataset**, give it a name and, optionally, a description. Open it to add items in one of three ways.
+Open the project's **Evals** page, switch to **Datasets**, choose **Create dataset**, give it a name and, optionally, a description. Open it to add items in one of three ways.
 
 - **Add item** takes a message, an optional system message, the **Expected reply** and **Prompt variables**.
 - **Upload** takes a JSON Lines file, one item per line. A file with one bad line adds nothing and names the line.

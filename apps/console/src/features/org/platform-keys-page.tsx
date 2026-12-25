@@ -45,6 +45,7 @@ import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { PageFilters } from "~/shell/settings-page";
 import { LastUsed } from "~/kaeso/last-used";
+import { archiveKeyHint } from "~/kaeso/archive-key";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
@@ -236,8 +237,8 @@ function ArchivePlatformKeyDialog({ org, k, open, onOpenChange }: { org: string;
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("org.platformKeys.archiveConfirm", "Archive {name}?", { name: k.name })}
-      description={t("org.platformKeys.archiveHint", "Scripts using it stop authenticating; archiving can't be undone, and its history stays.")}
+      title={t("org.platformKeys.archiveConfirm", "Archive platform key?")}
+      description={archiveKeyHint(k)}
       confirmLabel={t("org.platformKeys.archiveKey", "Archive key")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}
@@ -273,20 +274,19 @@ function CreatePlatformKeyDialog({ org, onClose }: { org: string; onClose: () =>
         onSubmit={() => name.trim() && (expiry !== "date" || date) && create.mutate()}
         steps={[
           {
-            id: "name",
-            title: t("org.platformKeys.whatUses", "What uses it?"),
-            description: t("org.platformKeys.whatUsesHint", "A script or tool, like Terraform; it has the Admin role's rights here and never calls models."),
-            blockedReason: name.trim() ? undefined : t("org.platformKeys.nameIt", "Give the key a name"),
+            id: "key",
+            description: t("org.platformKeys.whatUsesHint", "For a script or tool; it has the Admin role's rights here and never calls models."),
+            blockedReason: !name.trim()
+              ? t("org.platformKeys.nameIt", "Give the key a name")
+              : expiry === "date" && !date
+                ? t("org.platformKeys.chooseDate", "Choose the expiry date")
+                : undefined,
             content: (
-              <Input aria-label={common.name()} placeholder="Terraform" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
+              <div className="flex flex-col gap-16">
+                <Input label={common.name()} placeholder="Terraform" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
+                <ExpiryPicker value={expiry} onChange={setExpiry} date={date} onDateChange={setDate} maxDays={maxDays} scope="org" />
+              </div>
             ),
-          },
-          {
-            id: "expiry",
-            title: t("org.platformKeys.whenExpires", "When does it expire?"),
-            description: t("org.platformKeys.whenExpiresHint", "Creating a platform key needs a recent sign-in."),
-            blockedReason: expiry === "date" && !date ? t("org.platformKeys.chooseDate", "Choose the expiry date") : undefined,
-            content: <ExpiryPicker value={expiry} onChange={setExpiry} date={date} onDateChange={setDate} maxDays={maxDays} scope="org" />,
           },
         ]}
       />
@@ -316,11 +316,11 @@ function RotatePlatformKeyDialog({ org, k, onClose }: { org: string; k: OrgKeyVi
         open
         onOpenChange={(o) => !o && (created ? reveal.done() : onClose())}
         result={reveal.result}
-        title={t("org.platformKeys.rotateTitle", "Rotate {name}", { name: k.name })}
+        title={t("org.platformKeys.rotateTitle", "Rotate platform key")}
         submitLabel={t("org.platformKeys.rotateKey", "Rotate key")}
         submitting={rotate.isPending}
         onSubmit={() => choices.ready && rotate.mutate(choices.body)}
-        steps={rotationSteps(choices, maxDays, "org")}
+        steps={rotationSteps(choices, k.name, maxDays, "org")}
       />
       {reveal.confirm}
     </>
@@ -344,7 +344,7 @@ function usePlatformKeyReveal(org: string, created: CreatedKey_OrgKeyView | null
         description:
           heading?.description ??
           t("org.platformKeys.createdHint", "Copy the key for {name} now; it's shown once and Kaeso stores only a hash.", { name: created.name }),
-        footer: <Button onClick={once.done}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: (
           <SecretReveal
             secret={created.secret}

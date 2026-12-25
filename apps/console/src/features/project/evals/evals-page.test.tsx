@@ -270,8 +270,8 @@ describe("EvalsPage", () => {
     await renderApp(projectPath("evals"));
     expect(await screen.findByText("No evals yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Read about evals/ })).toHaveAttribute("href", expect.stringContaining("/console/evals"));
-    await userEvent.click(screen.getByRole("button", { name: "New eval" }));
-    expect(await screen.findByRole("dialog", { name: /New eval/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Create eval" }));
+    expect(await screen.findByRole("dialog", { name: /Create eval/ })).toBeInTheDocument();
   });
 
   it("says why the evals couldn't load", async () => {
@@ -302,7 +302,7 @@ describe("EvalsPage", () => {
     });
     on("GET", `${EVALS}/eval_new`, run({ id: "eval_new", name: "Fresh" }));
     const { user, router } = await renderApp(projectPath("evals?add=true&dataset=dset_support"));
-    const dialog = await screen.findByRole("dialog", { name: /New eval/ });
+    const dialog = await screen.findByRole("dialog", { name: /Create eval/ });
     const startButton = within(dialog).getByRole("button", { name: "Start eval" });
     await hoverReason(user, startButton, /Give it a name/);
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Fresh");
@@ -347,8 +347,8 @@ describe("EvalsPage", () => {
     evalsApi();
     await renderApp(projectPath("evals?eval=eval_one&add=true"));
     await screen.findByRole("dialog", { name: "GPT against Haiku" });
-    expect(screen.queryByRole("dialog", { name: /New eval/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New eval" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: /Create eval/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create eval" })).not.toBeInTheDocument();
   });
 
   it("shows an eval's summary, its items side by side, and exports it", async () => {
@@ -424,7 +424,7 @@ describe("EvalsPage", () => {
     const sheet = await screen.findByRole("dialog", { name: "GPT against Haiku" });
     expect(await within(sheet).findByText("At least $0.01")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Cancel eval" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Cancel GPT against Haiku?" });
+    const confirm = await screen.findByRole("alertdialog", { name: "Cancel eval?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel eval" }));
     expect(await notifications().findByText("Eval cancelled")).toBeInTheDocument();
 
@@ -487,11 +487,11 @@ describe("the eval forms and sheets", () => {
     const { user, router } = await renderApp(projectPath("evals"));
     const grid = await screen.findByRole("grid", { name: "Evals" });
     await user.keyboard("c");
-    await screen.findByRole("dialog", { name: /New eval/ });
+    await screen.findByRole("dialog", { name: /Create eval/ });
     await user.keyboard(ctrlEnter);
     expect(requests("POST", EVALS)).toHaveLength(0);
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /New eval/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Create eval/ })).not.toBeInTheDocument());
     await user.click(within(grid).getByText("GPT against Haiku"));
     await screen.findByRole("dialog", { name: "GPT against Haiku" });
     await waitFor(() => expect(router.state.location.search).toMatchObject({ eval: "eval_one" }));
@@ -524,7 +524,7 @@ describe("the eval forms and sheets", () => {
     });
     on("GET", `${EVALS}/eval_new`, run({ id: "eval_new", name: "Every scorer" }));
     const { user, router } = await renderApp(projectPath("evals?add=true"));
-    const dialog = await screen.findByRole("dialog", { name: /New eval/ });
+    const dialog = await screen.findByRole("dialog", { name: /Create eval/ });
     await user.click(within(dialog).getByRole("combobox", { name: "Dataset" }));
     await user.click(await screen.findByRole("option", { name: /Billing/ }));
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Every scorer");
@@ -571,7 +571,7 @@ describe("the eval forms and sheets", () => {
     evalsApi([]);
     on("GET", DATASETS, page([dataset({ item_count: 0 })]));
     const { user } = await renderApp(projectPath("evals?add=true"));
-    const dialog = await screen.findByRole("dialog", { name: /New eval/ });
+    const dialog = await screen.findByRole("dialog", { name: /Create eval/ });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Nothing to run");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Start eval" }), /Add a dataset with items first/);
     const addCandidate = within(dialog).getByRole("button", { name: "Add candidate" });
@@ -719,7 +719,7 @@ describe("the eval forms and sheets", () => {
     on("POST", EVALS, run({ id: "eval_new", name: "Big" }));
     on("GET", `${EVALS}/eval_new`, run({ id: "eval_new", name: "Big" }));
     const { user, router } = await renderApp(projectPath("evals?add=true&dataset=dset_support"));
-    const dialog = await screen.findByRole("dialog", { name: /New eval/ });
+    const dialog = await screen.findByRole("dialog", { name: /Create eval/ });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Big");
     await user.click(within(dialog).getByRole("button", { name: "Candidate 1" }));
     await user.click(await screen.findByRole("option", { name: /gpt-4o/ }));
@@ -750,7 +750,7 @@ describe("the eval forms and sheets", () => {
     evalsApi([]);
     on("POST", `${EVALS}/estimate`, { calls: 1000, cost: "12", converted_cost: "12", currency: "USD", complete: false });
     const { user } = await renderApp(projectPath("evals?add=true&dataset=dset_support"));
-    const dialog = await screen.findByRole("dialog", { name: /New eval/ });
+    const dialog = await screen.findByRole("dialog", { name: /Create eval/ });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Big");
     await user.click(within(dialog).getByRole("button", { name: "Candidate 1" }));
     await user.click(await screen.findByRole("option", { name: /gpt-4o/ }));

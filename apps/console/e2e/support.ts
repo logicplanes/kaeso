@@ -153,7 +153,8 @@ export const toastText = (page: Page, text: string | RegExp) => page.getByRole("
 
 export async function stepTo(dialog: Locator, target: Locator): Promise<void> {
   const step = dialog.getByText(/^Step \d+ of \d+$/);
-  await expect(step).toBeVisible();
+  // A form in one window has no steps: its target is there from the start.
+  await expect(step.or(target).first()).toBeVisible();
   for (let i = 0; i < 8 && !(await target.isVisible()); i++) {
     const at = (await step.textContent()) ?? "";
     await dialog.getByRole("button", { name: "Continue", exact: true }).click();

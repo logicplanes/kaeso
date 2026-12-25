@@ -10,7 +10,7 @@ Sie benötigen das Recht **Evals ansehen**, um die Evals auf der Seite **Evals**
 
 ## Ein Eval starten
 
-1. Öffnen Sie die Seite **Evals** des Projekts und wählen Sie **Neues Eval**, oder wählen Sie bei einem Datensatz **Eval ausführen**.
+1. Öffnen Sie die Seite **Evals** des Projekts und wählen Sie **Eval erstellen**, oder wählen Sie bei einem Datensatz **Eval ausführen**.
 2. Geben Sie einen Namen ein und wählen Sie den Datensatz.
 3. Fügen Sie bis zu 8 Kandidaten hinzu. Jeder nennt ein Modell aus dem Katalog des Projekts und optional einen Prompt aus der Bibliothek mit seiner Version; ohne Version nimmt er die mit dem Label `production`, und das Eval behält diese Nummer.
 4. Fügen Sie bis zu 16 Bewerter hinzu und wählen Sie, wie viele Aufrufe gleichzeitig laufen, von 1 bis 16.

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -7,6 +7,7 @@ import {
   Checkbox,
   CheckboxGroup,
   Code,
+  Dialog,
   DialogScope,
   Empty,
   Field,
@@ -18,9 +19,9 @@ import {
   Select,
   Sheet,
   StepDialog,
+  type StepDialogResult,
   Text,
   icons,
-  type StepDialogResult,
 } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -41,6 +42,8 @@ import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { PageSection } from "~/shell/settings-page";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 /** The notices a webhook can receive, in the order of the notification settings. */
 export const WEBHOOK_KINDS = [
@@ -305,7 +308,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
         description: t("org.webhooks.createdHint", "Copy the signing secret for {name} now; it's shown only once.", {
           name: secret.name,
         }),
-        footer: <Button onClick={once.done}>{common.finish()}</Button>,
+        footer: <Button onClick={once.done}>{common.done()}</Button>,
         content: <SecretReveal secret={secret.secret} name={secret.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />,
       }
     : undefined;
@@ -395,41 +398,41 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
 
 function RotateDialog({ org, webhook, onClose }: { org: string; webhook: WebhookView; onClose: () => void }) {
   const [secret, setSecret] = useState<string | null>(null);
+  const made = useRef(false);
   const once = useShownOnce(!!secret, onClose, secretQuestion());
   const rotate = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/webhooks/{webhook}/secret", { params: { path: { org, webhook: webhook.id } } })),
     invalidates: [webhooksKey(org)],
-    onSuccess: (r) => setSecret(r.secret),
+    onSuccess: (r) => {
+      made.current = true;
+      setSecret(r.secret);
+    },
   });
   return (
     <>
-      <StepDialog
-        open
-        onOpenChange={(o) => !o && (secret ? once.done() : onClose())}
-        result={
-          secret
-            ? {
-                size: "lg",
-                title: t("org.webhooks.rotated", "New signing secret"),
-                description: t("org.webhooks.rotatedHint", "Deliveries are signed with it from now on; update your receiver."),
-                footer: <Button onClick={once.done}>{common.finish()}</Button>,
-                content: <SecretReveal secret={secret} name={webhook.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />,
-              }
-            : undefined
-        }
-        title={t("org.webhooks.rotateTitle", "Rotate the secret of {name}", { name: webhook.name })}
-        submitLabel={t("org.webhooks.rotate", "Rotate secret")}
-        submitting={rotate.isPending}
-        onSubmit={() => rotate.mutate()}
-        steps={[
-          {
-            id: "confirm",
-            title: t("org.webhooks.rotateConfirm", "Replace the signing secret?"),
-            description: t("org.webhooks.rotateConfirmHint", "The old secret stops signing at once, so its receiver rejects deliveries until updated."),
-            content: null,
-          },
-        ]}
+      <AlertDialog
+        open={!secret}
+        // It also closes itself once the new one is there, which is no answer.
+        onOpenChange={(o) => !o && !made.current && onClose()}
+        tone="warning"
+        title={t("org.webhooks.rotateTitle", "Rotate signing secret?")}
+        description={tRich("org.webhooks.rotateConfirmHint", "The old secret stops at once: {name}'s receiver rejects deliveries until it has the new one.", {
+          name: <Named>{webhook.name}</Named>,
+        })}
+        confirmLabel={t("org.webhooks.rotate", "Rotate secret")}
+        loading={rotate.isPending}
+        onConfirm={() => rotate.mutateAsync()}
       />
+      <Dialog
+        open={!!secret}
+        onOpenChange={(o) => !o && once.done()}
+        size="lg"
+        title={t("org.webhooks.rotated", "New signing secret")}
+        description={t("org.webhooks.rotatedHint", "Deliveries are signed with it from now on; update your receiver.")}
+        footer={<Button onClick={once.done}>{common.done()}</Button>}
+      >
+        {secret && <SecretReveal secret={secret} name={webhook.name} snippets={false} baseUrl={instanceOrigin()} onCopied={once.onCopied} />}
+      </Dialog>
       {once.confirm}
     </>
   );
@@ -450,8 +453,8 @@ function DeleteDialog({ org, webhook, onClose }: { org: string; webhook: Webhook
       open
       onOpenChange={(o) => !o && onClose()}
       tone="danger"
-      title={t("org.webhooks.deleteConfirm", "Delete {name}?", { name: webhook.name })}
-      description={t("org.webhooks.deleteHint", "Events no longer go to it, and its deliveries are gone.")}
+      title={t("org.webhooks.deleteConfirm", "Delete webhook?")}
+      description={tRich("org.webhooks.deleteHint", "{name} gets no more events, and its past deliveries are gone.", { name: <Named>{webhook.name}</Named> })}
       confirmLabel={t("org.webhooks.deleteWebhook", "Delete webhook")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

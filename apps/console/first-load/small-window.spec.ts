@@ -177,17 +177,17 @@ test.describe("turning a tablet, across 1024 and 640px and back", () => {
     await tab.context().close();
   });
 
-  test("keeps a form's step, its open select and a secret that is shown once", async ({ browser, answers }) => {
+  test("keeps a form's open part, its open select and a secret that is shown once", async ({ browser, answers }) => {
     const tab = await open(browser, answers, `${project}/keys?create=true`, TABLET);
     const dialog = tab.getByRole("dialog", { name: /Create key/ });
     await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
-    await dialog.getByRole("button", { name: "Continue" }).click();
     await dialog.getByRole("combobox", { name: "Expires" }).click();
     await turn(tab, async (at) => await expect(tab.getByRole("option", { name: "In 7 days" }), at).toBeVisible());
     await tab.getByRole("option", { name: "In 7 days" }).click();
     await turn(tab, async (at) => await expect(dialog.getByRole("combobox", { name: "Expires" }), at).toHaveText(/In 7 days/));
-    await dialog.getByRole("button", { name: "Continue" }).click();
-    await dialog.getByRole("button", { name: "Continue" }).click();
+    const part = dialog.getByRole("button", { name: /^Models and limits/ });
+    await part.click();
+    await turn(tab, async (at) => await expect(part, at).toHaveAttribute("aria-expanded", "true"));
     await dialog.getByRole("button", { name: "Create key" }).click();
     await turn(tab, async (at) => await expect(tab.getByText(SECRET).first(), at).toBeVisible());
     await tab.context().close();
@@ -266,7 +266,6 @@ test.describe("back on the first page of a visit", () => {
     const dialog = tab.getByRole("dialog", { name: /Create key/ });
     await holds(tab);
     await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
-    await dialog.getByRole("button", { name: "Continue" }).tap();
     await dialog.getByRole("combobox", { name: "Expires" }).tap();
     await expect(tab.getByRole("option", { name: "In 7 days" })).toBeVisible();
     await back(tab);
@@ -338,7 +337,7 @@ test.describe("back on the first page of a visit", () => {
     await bar(tab).getByRole("button", { name: "Create key" }).tap();
     const dialog = tab.getByRole("dialog", { name: /Create key/ });
     await dialog.getByRole("textbox", { name: "Name" }).fill("checkout-web");
-    await dialog.getByRole("button", { name: "Create now" }).tap();
+    await dialog.getByRole("button", { name: "Create key" }).tap();
     await expect(tab.getByText(SECRET).first()).toBeVisible();
     await back(tab);
     await expect(tab.getByRole("alertdialog", { name: "Did you copy the key?" })).toBeVisible();

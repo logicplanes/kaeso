@@ -10,7 +10,7 @@ You need the right **View evals** to see the evals on the **Evals** page and **R
 
 ## Start an eval
 
-1. Open the project's **Evals** page and choose **New eval**, or choose **Run an eval** on a dataset.
+1. Open the project's **Evals** page and choose **Create eval**, or choose **Run an eval** on a dataset.
 2. Give it a name and choose the dataset.
 3. Add up to 8 candidates. Each names a model of the project's catalogue and, optionally, a prompt of the library and its version; without a version it takes the one labelled `production`, and the eval keeps that number.
 4. Add up to 16 scorers, and choose how many calls run at once, from 1 to 16.

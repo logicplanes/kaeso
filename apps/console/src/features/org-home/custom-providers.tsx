@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -51,6 +51,8 @@ import { serverMark } from "~/kaeso/providers";
 import { toast } from "~/shell/toast";
 import { locale, t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const GENERATIONS: GenerationDialect[] = ["openai_chat", "openai_responses", "anthropic_messages"];
 const COUNTING = new Set<GenerationDialect>(["openai_responses", "anthropic_messages"]);
@@ -204,13 +206,14 @@ function usage(p: CustomProviderView): string {
   return t("orgHome.custom.usage", "{keys, plural, one {# key} other {# keys}} · {models, plural, one {# model} other {# models}}", { keys, models });
 }
 
-export function deleteConsequence(p: CustomProviderView): string {
+export function deleteConsequence(p: CustomProviderView): ReactNode {
   const { keys, models, projects } = p.in_use;
-  if (!keys && !models) return t("orgHome.custom.deleteUnused", "Nothing uses it yet; requests are not affected.");
-  return t(
+  const name = <Named>{p.name}</Named>;
+  if (!keys && !models) return tRich("orgHome.custom.deleteUnused", "Nothing uses {name} yet; requests are not affected.", { name });
+  return tRich(
     "orgHome.custom.deleteUsed",
-    "Its {keys, plural, one {# key} other {# keys}} and {models, plural, one {# model} other {# models}} in {projects, plural, one {# project} other {# projects}} go too; requests to them fail.",
-    { keys, models, projects },
+    "{name} is deleted with its {keys, plural, one {# key} other {# keys}} and {models, plural, one {# model} other {# models}} in {projects, plural, one {# project} other {# projects}}; requests to them fail.",
+    { name, keys, models, projects },
   );
 }
 
@@ -407,7 +410,7 @@ function DeleteProviderDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("orgHome.custom.deleteQuestion", "Delete {name}?", { name: provider.name })}
+      title={t("orgHome.custom.deleteQuestion", "Delete custom provider?")}
       description={deleteConsequence(provider)}
       confirmLabel={t("orgHome.custom.delete", "Delete provider")}
       loading={remove.isPending}

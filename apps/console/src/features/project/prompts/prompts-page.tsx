@@ -25,7 +25,7 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
   const prompts = useQuery(promptsQuery(org, project));
   const canAdd = rights.has("prompts.manage");
   const [adding, setAdding] = useState(!!search.add && canAdd);
-  usePageCreateAction(canAdd ? { label: t("project.prompts.add", "New prompt"), run: () => setAdding(true) } : null);
+  usePageCreateAction(canAdd ? { label: t("project.prompts.create", "Create prompt"), run: () => setAdding(true) } : null);
 
   const setSearch = (patch: SearchPatch<PromptsSearch>) => {
     void navigate({
@@ -65,7 +65,7 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
   const addButton = (size?: "sm") =>
     canAdd ? (
       <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-        {t("project.prompts.add", "New prompt")}
+        {t("project.prompts.create", "Create prompt")}
       </Button>
     ) : null;
   return (

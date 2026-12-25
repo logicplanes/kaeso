@@ -219,7 +219,8 @@ function DomainsDialog({
       }
     >
       <TagInput
-        aria-label={t("instance.allowedDomains", "Allowed domains")}
+        label={t("instance.domainsLabel", "Domains")}
+        description={t("instance.domainsMany", "One or more, separated by commas or spaces.")}
         placeholder={EXAMPLE_DOMAIN}
         value={domains}
         onValueChange={(tags) => setDomains([...new Set(tags.map((tag) => tag.trim()).filter(Boolean))])}

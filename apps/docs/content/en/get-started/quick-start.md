@@ -76,7 +76,7 @@ Apps and tools send a Kaeso API key with every request:
 
 1. In the project, choose **API keys**, then **Create key**.
 2. Name the key after the app that will use it, such as `support-bot`.
-3. Keep the expiry of 90 days and the access **Inference**, and create the key.
+3. Keep the expiry of 90 days and the access **Models**, and create the key.
 
 Copy the key now: Kaeso shows it once and keeps only a hash of it. Put it in your shell:
 

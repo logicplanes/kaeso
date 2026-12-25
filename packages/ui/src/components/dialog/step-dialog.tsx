@@ -21,7 +21,7 @@ export const KAESO_STEP_DIALOG_DEFAULT_VARIANTS = { size: "sm", tone: "default" 
 
 export interface DialogStep {
   id: string;
-  title: ReactNode;
+  title?: ReactNode | undefined;
   description?: ReactNode | undefined;
   content: ReactNode;
   blockedReason?: string | undefined;
@@ -155,10 +155,11 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
       .finally(() => setContinuing(false));
   };
   const latestNext = useRef(next);
-  const backTo = useRef((to: number) => to !== index && go(to));
+  const backTo = useRef((_to: number) => {});
   useLayoutEffect(() => {
     latestNext.current = next;
-    backTo.current = (to) => to !== index && go(to);
+    // Refused where people already are, as in a form of one step: the field that says why takes the focus.
+    backTo.current = (to) => (to === index ? focusDialogSection(sections.current[to]) : go(to));
   });
   const [advanced, setAdvanced] = useState(0);
   useEffect(() => {
@@ -175,6 +176,8 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   const progress = { current: index + 1, total: steps.length };
   const continueLabel = t("stepDialog.continue", "Continue");
   const [heardBefore, heardAfter = ""] = t("stepDialog.stepAnnouncement", "Step {current} of {total}: {title}", progress).split("{title}");
+  // One step without a title of its own is a plain form: the dialog's title names it, and its sentence stands under that.
+  const plain = steps.length === 1 && !step?.title;
   const stepList = (
     <div>
       {steps.map((s, i) => (
@@ -183,16 +186,18 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
           ref={(el) => {
             sections.current[i] = el;
           }}
-          aria-labelledby={`${uid}-step-${s.id}`}
+          {...(plain ? {} : { "aria-labelledby": `${uid}-step-${s.id}` })}
           {...(i !== index ? { hidden: true } : enter ? { "data-enter": enter } : {})}
           className="flex min-w-0 animate-layer-in flex-col gap-16"
         >
-          <div className="flex flex-col gap-4">
-            <h3 id={`${uid}-step-${s.id}`} tabIndex={-1} className="text-title-sm font-semibold text-fg text-balance outline-none">
-              {s.title}
-            </h3>
-            {s.description && <p className="text-body text-fg-secondary text-pretty">{s.description}</p>}
-          </div>
+          {!plain && (
+            <div className="flex flex-col gap-4">
+              <h3 id={`${uid}-step-${s.id}`} tabIndex={-1} className="text-title-sm font-semibold text-fg text-balance outline-none">
+                {s.title}
+              </h3>
+              {s.description && <p className="text-body text-fg-secondary text-pretty">{s.description}</p>}
+            </div>
+          )}
           {s.content}
           {i === index && refused && (
             <p data-step-refused="" className="text-small text-fg-secondary">
@@ -232,7 +237,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
         {...(unsaved ? { unsaved } : {})}
         size={size}
         title={title}
-        description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : undefined}
+        description={steps.length > 1 ? t("stepDialog.stepOf", "Step {current} of {total}", progress) : plain ? step?.description : undefined}
         onSubmit={next}
         footer={
           <>

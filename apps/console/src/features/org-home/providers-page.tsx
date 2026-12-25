@@ -56,6 +56,8 @@ import { LastUsed } from "~/kaeso/last-used";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { usePhone } from "~/shell/use-phone";
 import { t } from "~/i18n";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 type Row = { id: string; provider: string; key: CredentialView; first: boolean };
 
@@ -669,15 +671,27 @@ function DeleteKeyDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("orgHome.deleteKeyQuestion", "Delete {title}?", { title: keyTitle(credential, providers) })}
+      title={t("orgHome.deleteKeyQuestion", "Delete provider key?")}
       description={
         !credential.is_default
           ? credential.projects.length
-            ? t("orgHome.deleteKeyProjectsSwitch", "Its projects without another {provider} key switch to the default.", { provider })
-            : t("orgHome.deleteKeyUnused", "No project uses it; requests are not affected.")
+            ? tRich(
+                "orgHome.deleteKeyProjectsSwitch",
+                "{count, plural, one {# project uses {title}; without another {provider} key it switches} other {# projects use {title}; without another {provider} key they switch}} to the default.",
+                { title: <Named>{keyTitle(credential, providers)}</Named>, provider, count: credential.projects.length },
+              )
+            : tRich("orgHome.deleteKeyUnused", "No project uses {title}; requests are not affected.", {
+                title: <Named>{keyTitle(credential, providers)}</Named>,
+              })
           : successor
-            ? t("orgHome.deleteKeySuccessor", "{name} becomes the {provider} default.", { name: successor.name, provider })
-            : t("orgHome.deleteKeyLast", "Requests to {provider} fail until the organization adds another key.", { provider })
+            ? tRich("orgHome.deleteKeySuccessor", "{title} is the default; {name} takes its place.", {
+                title: <Named>{keyTitle(credential, providers)}</Named>,
+                name: successor.name,
+              })
+            : tRich("orgHome.deleteKeyLast", "{title} is the only {provider} key: requests to it fail until there is another.", {
+                title: <Named>{keyTitle(credential, providers)}</Named>,
+                provider,
+              })
       }
       confirmLabel={t("orgHome.deleteKey", "Delete key")}
       loading={remove.isPending}
@@ -759,11 +773,7 @@ function RenameKeyDialog({ org, credential, onClose }: { org: string; credential
       open
       onOpenChange={(o) => !o && onClose()}
       size="sm"
-      title={
-        editing
-          ? t("orgHome.editKey", "Edit {title}", { title: keyTitle(credential, providers) })
-          : t("orgHome.renameKey", "Rename {title}", { title: keyTitle(credential, providers) })
-      }
+      title={editing ? t("orgHome.editKey", "Edit provider key") : t("orgHome.renameKey", "Rename provider key")}
       onSubmit={() => !blocked && rename.mutate()}
       footer={
         <>
@@ -847,11 +857,17 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
       open
       onOpenChange={(o) => !o && onClose()}
       size="sm"
-      title={t("orgHome.assignKey", "Assign {title}", { title: keyTitle(credential, providers) })}
+      title={t("orgHome.assignKey", "Assign to projects")}
       description={
         credential.is_default
-          ? t("orgHome.assignDefaultKeyHint", "These projects keep it for {provider} even when another key becomes the default.", { provider: label })
-          : t("orgHome.assignKeyHint", "These projects use it for {provider} instead of the default, beside their other keys.", { provider: label })
+          ? tRich("orgHome.assignDefaultKeyHint", "These projects keep {title} for {provider} even when another key becomes the default.", {
+              provider: label,
+              title: <Named>{keyTitle(credential, providers)}</Named>,
+            })
+          : tRich("orgHome.assignKeyHint", "These projects use {title} for {provider} instead of the default, beside their other keys.", {
+              provider: label,
+              title: <Named>{keyTitle(credential, providers)}</Named>,
+            })
       }
       onSubmit={() => save.mutate()}
       footer={
@@ -866,7 +882,7 @@ function AssignKeyDialog({ org, credential, keys, onClose }: { org: string; cred
             disabledReason={badWeight ? t("orgHome.keyWeightBlocked", "Give each weight from 1 to 100") : undefined}
             onClick={() => save.mutate()}
           >
-            {t("common.save", "Save")}
+            {t("orgHome.assign", "Assign")}
           </Button>
         </>
       }

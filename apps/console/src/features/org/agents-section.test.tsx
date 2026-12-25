@@ -39,7 +39,7 @@ describe("agents in an organization", () => {
     expect(screen.getByRole("heading", { name: "Agents with access" })).toBeInTheDocument();
     expect(screen.getByText("GPT · used never")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close access" }));
-    expect(await screen.findByText("Close this organization to Release helper?")).toBeInTheDocument();
+    expect(await screen.findByText("Close the organization to this agent?")).toBeInTheDocument();
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Close access" }));
     await waitFor(() => expect(requests("DELETE", "orgs/:org/agents/:agent")).toHaveLength(1));
   });

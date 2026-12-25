@@ -1,4 +1,4 @@
-import { locale, t } from "~/i18n";
+import { t } from "~/i18n";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 
 const titled = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
@@ -149,7 +149,7 @@ export function limitDescription(l: Described): string {
 }
 
 function kindDescription(l: Described): string {
-  const amount = formatNumber(Number(l.amount), { maximumFractionDigits: 6, useGrouping: locale() !== "en" });
+  const amount = formatNumber(Number(l.amount), { maximumFractionDigits: 6 });
   const period = l.rolling ? "rolling" : l.period;
   const window = l.rolling ? windowLength(l.period, l.rolling) : "";
   const measure = l.measure ?? "all";

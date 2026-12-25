@@ -25,7 +25,7 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
   const datasets = useQuery(datasetsQuery(org, project));
   const canRun = rights.has("evals.run");
   const [adding, setAdding] = useState(!!search.add && canRun);
-  usePageCreateAction(canRun ? { label: t("project.evals.add", "New eval"), run: () => setAdding(true) } : null);
+  usePageCreateAction(canRun ? { label: t("project.evals.create", "Create eval"), run: () => setAdding(true) } : null);
 
   const setSearch = (patch: SearchPatch<EvalsSearch>) => {
     void navigate({
@@ -58,7 +58,7 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
   const addButton = (size?: "sm") =>
     canRun ? (
       <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-        {t("project.evals.add", "New eval")}
+        {t("project.evals.create", "Create eval")}
       </Button>
     ) : null;
   const bare = evals.isSuccess && items.length === 0;

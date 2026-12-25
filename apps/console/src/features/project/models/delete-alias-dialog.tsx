@@ -6,7 +6,8 @@ import { aliasQuery } from "~/api/queries/models";
 import { useApiMutation } from "~/auth/mutation";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
-import { CodeText } from "~/kaeso/code-text";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 export function DeleteAliasDialog({
   org,
@@ -43,13 +44,14 @@ export function DeleteAliasDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("models.alias.deleteTitle", "Delete the alias {name}?", { name: alias.name })}
+      title={t("models.alias.deleteTitle", "Delete alias?")}
       description={
-        other !== undefined && !more && !alias.shadows_model ? (
-          <CodeText text={t("models.alias.deleteReaches", "Requests for this name then reach `{other}`, which differs only in case, `_` or `-`.", { other })} />
-        ) : (
-          t("models.alias.deleteHint", "Requests that send this name are refused, unless a model has the same name.")
-        )
+        other !== undefined && !more && !alias.shadows_model
+          ? tRich("models.alias.deleteReaches", "Requests that send {name} then reach {other}: only case, underscores or hyphens differ.", {
+              name: <Named>{alias.name}</Named>,
+              other: <Named>{other}</Named>,
+            })
+          : tRich("models.alias.deleteHint", "Requests that send {name} are refused, unless a model has the same name.", { name: <Named>{alias.name}</Named> })
       }
       confirmLabel={t("models.alias.delete", "Delete alias")}
       loading={remove.isPending}

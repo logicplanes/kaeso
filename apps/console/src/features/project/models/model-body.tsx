@@ -33,6 +33,8 @@ import { t } from "~/i18n";
 import { useUnsaved } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { usePhone } from "~/shell/use-phone";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const PRICE_KINDS = new Set<FieldKind>(["price", "tiers", "units"]);
 
@@ -330,9 +332,13 @@ function RemoveModelDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("models.removeTitle", "Remove {model}?", { model: modelName(model) })}
-      description={t("models.removeHint", "Requests naming it are refused, and aliases and model lists that name it lose it.")}
-      confirmLabel={t("models.removeFromCatalogue", "Remove from catalogue")}
+      title={t("models.removeTitle", "Remove model?")}
+      description={tRich(
+        "models.removeHint",
+        "Requests that name {model} are refused. Model lists lose it{count, plural, =0 {.} other {; aliases for it alone are deleted.}}",
+        { model: <Named>{modelName(model)}</Named>, count: model.aliases.length },
+      )}
+      confirmLabel={t("models.removeConfirm", "Remove model")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}
     />

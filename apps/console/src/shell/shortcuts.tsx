@@ -80,7 +80,7 @@ export function ShortcutsHost() {
   return <ShortcutSheetHost />;
 }
 
-const ShortcutSheet = lazy(() => import("./shortcut-sheet"));
+const ShortcutSheet = lazy(() => import("./late-windows").then((late) => late.shortcutSheet()));
 
 function ShortcutSheetHost() {
   const [open, setOpen] = useState(false);

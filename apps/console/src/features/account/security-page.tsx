@@ -32,6 +32,9 @@ import { fieldError } from "~/api/field-error";
 import { passwordHint, passwordOk } from "~/features/public/form";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
+import { common } from "~/i18n/common";
 
 export function SecurityPage() {
   const me = useQuery(meQuery);
@@ -454,7 +457,7 @@ function TwoFactorDialog({
             {...(stored ? {} : { disabledReason: t("account.confirmCodesStored", "Tick “I stored these codes” first") })}
             onClick={onClose}
           >
-            {t("common.finish", "Finish")}
+            {common.done()}
           </Button>
         }
       >
@@ -603,8 +606,10 @@ function UnlinkDialog({ target, open, onOpenChange }: { target: { org_id: string
       open={open}
       onOpenChange={onOpenChange}
       tone="warning"
-      title={t("account.ssoUnlinkConfirm", "Unlink from {org}'s single sign-on?", { org: target.org_name })}
-      description={t("account.ssoUnlinkConfirmHint", "Its identity provider stops signing you in, and the sessions it signed you in to end.")}
+      title={t("account.ssoUnlinkConfirm", "Unlink single sign-on?")}
+      description={tRich("account.ssoUnlinkConfirmHint", "{org}'s identity provider stops signing you in, and the sessions it opened end.", {
+        org: <Named>{target.org_name}</Named>,
+      })}
       confirmLabel={t("account.ssoUnlink", "Unlink")}
       loading={unlink.isPending}
       onConfirm={() => unlink.mutateAsync()}

@@ -36,6 +36,8 @@ import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { SavedSwitch } from "~/kaeso/saved-switch";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 // Its code loads with the pages that show it, so its chunk isn't named in every page's first load (scripts/budget.mjs);
 // the route starts it with the page's data, and this page's copy draws in the page's own frame once it's in.
@@ -563,8 +565,10 @@ function ArchiveDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("project.settings.archiveTitle", "Archive {name}?", { name })}
-      description={t("project.settings.archiveConfirmHint", "Its keys stop authenticating with the gateway; archiving is permanent, and history is kept.")}
+      title={t("project.settings.archiveTitle", "Archive project?")}
+      description={tRich("project.settings.archiveConfirmHint", "The keys of {name} stop working at once. This can't be undone; the history stays.", {
+        name: <Named>{name}</Named>,
+      })}
       confirmLabel={t("project.settings.archiveProject", "Archive project")}
       confirmText={name}
       loading={archive.isPending}

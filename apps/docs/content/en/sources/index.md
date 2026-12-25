@@ -39,7 +39,7 @@ In a source's sheet you can:
 - Rename it, or change whom its requests count for.
 - Turn **Match members by email** or **Keep prompts and replies** on or off.
 - Turn off **Accept its events** to have Kaeso refuse what it sends, for example while you move a client elsewhere.
-- Choose **Give it a new key**. The old key stops at once, so put the new one in the client's setup.
+- Choose **Rotate key**. The old key stops at once, so put the new one in the client's setup.
 - Choose **Archive source**. Archiving is permanent: the key stops working and the source's requests stay in the logs.
 
 ## Next steps

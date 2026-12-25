@@ -325,8 +325,8 @@ describe("LimitsSection", () => {
     const { user, section } = await memberLimits();
 
     await user.click(await within(section).findByRole("button", { name: "Remove the monthly spend budget of 20 USD" }));
-    const confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
-    expect(within(confirm).getByText("The monthly spend budget of 20 USD stops applying; the levels above it still do.")).toBeInTheDocument();
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
+    expect(confirm).toHaveTextContent("The monthly spend budget of 20 USD stops applying; the levels above it still do.");
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     expect(await notifications().findByText("Limit removed")).toBeInTheDocument();
     expect(requests("DELETE", LIMIT).map((r) => r.params.limit)).toEqual(["lim_member"]);
@@ -337,7 +337,7 @@ describe("LimitsSection", () => {
     const { user, section } = await memberLimits();
 
     await user.click(await within(section).findByRole("button", { name: "Remove the monthly spend budget of 20 USD" }));
-    let confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
+    let confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
     expect(await notifications().findByText("The limit is being changed; try again.")).toBeInTheDocument();
     await waitFor(() => expect(within(confirm).getByRole("button", { name: "Cancel" })).toBeEnabled());
@@ -346,7 +346,7 @@ describe("LimitsSection", () => {
 
     on("DELETE", LIMIT, undefined);
     await user.click(within(section).getByRole("button", { name: "Remove the monthly spend budget of 20 USD" }));
-    confirm = await screen.findByRole("alertdialog", { name: "Remove this limit?" });
+    confirm = await screen.findByRole("alertdialog", { name: "Remove limit?" });
     expect(within(confirm).getByRole("button", { name: "Remove limit" })).not.toHaveAttribute("aria-busy");
     expect(within(confirm).getByRole("button", { name: "Cancel" })).toBeEnabled();
     await user.click(within(confirm).getByRole("button", { name: "Remove limit" }));
