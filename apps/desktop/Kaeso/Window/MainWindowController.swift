@@ -362,8 +362,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private var band: CGFloat { titlebar.height }
 
-    // Where Kaeso's buttons start after the window's own.
-    private var controlsStart: CGFloat { titlebar.end + Titlebar.windowButtonsGap }
+    // Where Kaeso's buttons start after the window's own: where AppKit puts a toolbar's first item.
+    private var controlsStart: CGFloat { titlebar.end + SystemWindow.itemGap }
 
     // The room the page leaves on the title bar for the window's controls, all of them, as the console shows them.
     private var leading: CGFloat { controlsStart + Titlebar.controlsWidth + Titlebar.pageGap }

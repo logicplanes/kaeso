@@ -19,6 +19,7 @@ struct ChromeLayout: Equatable, Sendable {
 
     // What the page needs, in its own pixels: the rail is as wide as the window buttons with the same room on both sides of them,
     // and the page's line leaves room for back and forward, or for all three buttons while the panel is hidden.
+    @MainActor
     func geometry(leading: CGFloat, rail: CGFloat, card: Bool) -> ShellGeometry {
         let history = Titlebar.lineEdge + 2 * Titlebar.buttonSize + Titlebar.buttonGap + Titlebar.pageGap
         return ShellGeometry(
@@ -42,15 +43,10 @@ struct ChromeLayout: Equatable, Sendable {
     }
 }
 
-// The radius macOS gives a window under a unified toolbar.
-enum WindowCorner {
-    static let radius: CGFloat = if #available(macOS 27.0, *) { 16 } else if #available(macOS 26.0, *) { 26 } else { 10 }
-}
-
 // Beside a rail the sidebar's panel and the page are one card on the window's ground, its corners on the window's centres.
 enum Card {
     static let inset: CGFloat = 8
-    static let radius = max(6, WindowCorner.radius - inset)
+    @MainActor static var radius: CGFloat { max(6, SystemWindow.cornerRadius - inset) }
 }
 
 // The glass pane of a sidebar without a rail floats inside the window, with the corners of a sidebar of macOS 26.

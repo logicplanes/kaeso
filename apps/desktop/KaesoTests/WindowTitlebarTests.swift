@@ -318,6 +318,24 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertEqual(ours.midY, theirs.midY, accuracy: 0.01)
     }
 
+    // The card's corners are those AppKit gives a view as far inside this very window as the card is.
+    func testTheCardsCornersAreConcentricWithTheWindows() throws {
+        #if compiler(>=6.4)
+        guard #available(macOS 27.0, *) else { throw XCTSkip("AppKit tells its windows' corners from macOS 27 on") }
+        harness = WindowHarness(style: .solid)
+        harness.show()
+        let content = harness.window.contentView!
+        let inside = ConcentricReference(frame: content.bounds.insetBy(dx: Card.inset, dy: Card.inset))
+        content.addSubview(inside)
+        defer { inside.removeFromSuperview() }
+        harness.window.layoutIfNeeded()
+        let radii = try XCTUnwrap(inside.effectiveCornerRadii)
+        for radius in [radii.topLeft, radii.topRight, radii.bottomLeft, radii.bottomRight] { XCTAssertEqual(Card.radius, max(6, radius)) }
+        #else
+        throw XCTSkip("Xcode 26 has no name for a window's corners")
+        #endif
+    }
+
     // Zoom scales the sidebar, so back and forward move with its rows; the page's header stays the title bar's row, and the
     // bar itself, its buttons and the band keep their size and line.
     func testPageZoomNeverScalesTheTitleBarOrThePagesHeaderOnIt() throws {
@@ -439,3 +457,10 @@ private final class ReferenceToolbar: NSObject, NSToolbarDelegate {
         return item
     }
 }
+
+#if compiler(>=6.4)
+@available(macOS 27.0, *)
+private final class ConcentricReference: NSView {
+    override var cornerConfiguration: NSViewCornerConfiguration? { .uniformCorners(radius: .containerConcentric) }
+}
+#endif

@@ -9,8 +9,6 @@ enum Titlebar {
     // button's icon stands over it.
     static let rowEnd: CGFloat = 27
     static let controlsWidth = 3 * buttonSize + sidebarGap + buttonGap
-    // AppKit's own distance from the window's last button to a toolbar's first item.
-    static let windowButtonsGap: CGFloat = 13
     // From the card's edge to a button beside it on its first line.
     static let lineEdge: CGFloat = 8
     // Room the page leaves between the window's controls and its own content on the title bar.

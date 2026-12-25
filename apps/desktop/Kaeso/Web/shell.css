@@ -218,13 +218,13 @@
     }
     & [data-sidebar-rail] {
       width: var(--k-shell-rail, 98px);
-      padding-top: calc(var(--k-shell-titlebar, 52px) - 18px);
+      padding-top: calc(var(--k-shell-titlebar, 52px) * 0.7);
       cursor: default;
     }
-    /* The rail's upper part scrolls in a low window, below the window buttons. Its first picture stands beside the panel's first
-       row, which is less tall. */
+    /* The rail's upper part scrolls in a low window. It starts below the window buttons, which end before 0.7 of the title bar
+       at every page zoom, and its first picture stands beside the panel's first row, which is less tall. */
     & [data-sidebar-rail] > :first-child {
-      padding-top: 16px;
+      padding-top: calc(var(--k-shell-titlebar, 52px) * 0.3 - 2px);
     }
     & [data-sidebar-panel] {
       margin-block: var(--shell-inset);

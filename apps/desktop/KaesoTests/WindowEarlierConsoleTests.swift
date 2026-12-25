@@ -39,7 +39,7 @@ final class WindowEarlierConsoleTests: XCTestCase {
         XCTAssertEqual(harness.fromTop(page), NSRect(origin: .zero, size: harness.window.frame.size), what, line: line)
         XCTAssertEqual(page.superview?.layer?.cornerRadius, 0, what, line: line)
         XCTAssertTrue(material.isHidden, what, line: line)
-        XCTAssertEqual(sidebarButton.minX, harness.titlebar.end + Titlebar.windowButtonsGap, what, line: line)
+        XCTAssertEqual(sidebarButton.minX, harness.titlebar.end + SystemWindow.itemGap, what, line: line)
         XCTAssertEqual(forward.midY, harness.titlebar.center, what, line: line)
     }
 
@@ -86,7 +86,7 @@ final class WindowEarlierConsoleTests: XCTestCase {
         harness.html = { FakeConsole.html(title: $0.name, console: false) }
         harness.controller.show(harness.store.instances[0].id)
         harness.window.contentView?.layoutSubtreeIfNeeded()
-        XCTAssertEqual(sidebarButton.minX, harness.titlebar.end + Titlebar.windowButtonsGap, "before anything has loaded")
+        XCTAssertEqual(sidebarButton.minX, harness.titlebar.end + SystemWindow.itemGap, "before anything has loaded")
         XCTAssertTrue(material.isHidden, "before anything has loaded")
         let again = harness.show(0, until: .publicPage)
         settle { true }

@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 @testable import Kaeso
 
+@MainActor
 final class WindowLayoutTests: XCTestCase {
     // The title bar's height comes from AppKit; any value stands in for it here.
     private let titlebar: CGFloat = 52

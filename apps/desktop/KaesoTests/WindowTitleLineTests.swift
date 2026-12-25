@@ -180,11 +180,14 @@ final class WindowTitleLineTests: XCTestCase {
 
     func testBesideARailTheLineAndTheAxisHoldAtEveryPageZoom() {
         let page = showRail(size: NSSize(width: 1700, height: 860))
+        let windowButtonsEnd = harness.fromTop(harness.window.standardWindowButton(.closeButton)!).maxY
         let rail = harness.titlebar.axis * 2
         for level in Zoom.levels where level <= 1.5 {
             while page.webView.pageZoom != level { page.zoom(by: level < page.webView.pageZoom ? -1 : 1) }
             settle { abs(page.sidebarWidth - rail - 248 * level) < 2 && abs(box(of: "[data-sidebar-follows]").minY * level - Card.inset) < 0.5 }
             XCTAssertEqual(box(of: "[data-place]").midX * level, harness.titlebar.axis, accuracy: 1, "\(level)")
+            XCTAssertEqual(box(of: "[data-place]").midY, box(of: "[data-first-row]").midY, accuracy: 1.5, "\(level)")
+            XCTAssertGreaterThanOrEqual(box(of: "[data-sidebar-rail] > div").minY * level, windowButtonsEnd, "\(level): what scrolls ends below them")
             XCTAssertEqual(box(of: "h1").midY * level, harness.titlebar.center, accuracy: 1, "\(level)")
             XCTAssertEqual(box(of: "h1").minX * level, buttons[2].maxX + Titlebar.pageGap, accuracy: 2, "\(level)")
         }
