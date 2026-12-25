@@ -104,6 +104,29 @@ export function States() {
           </Dashboard>
         </div>
       </StateSection>
+      <StateSection title="Totals as tabs over the chart they pick, each a card of its own">
+        <div className="w-full">
+          <Dashboard aria-label="Totals as tabs" surface="cards" columns={3}>
+            <DashboardCell
+              className="col-span-full"
+              title="Per day, UTC"
+              lead={<MetricTabs figures aria-label="Metric to chart" items={TABS} value="requests" onValueChange={() => {}} />}
+            >
+              <CellInset grow>
+                <TimeseriesChart
+                  aria-label="Requests per day"
+                  kind="area"
+                  hideLegend
+                  height={200}
+                  timeZone="UTC"
+                  view="chart"
+                  series={[{ id: "now", label: "This period", color: "var(--k-viz-1)", points: points(NOW) }]}
+                />
+              </CellInset>
+            </DashboardCell>
+          </Dashboard>
+        </div>
+      </StateSection>
       <StateSection title="Rows: loading, plain, empty, failed">
         <div className="w-560">
           <Dashboard aria-label="Rows">

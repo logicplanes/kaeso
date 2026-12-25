@@ -19,7 +19,7 @@ export const KAESO_SKELETON_VARIANTS = {
     control: { classes: "h-36 rounded-pill", description: "The shape of a 36px control" },
     field: { classes: "h-32 rounded-pill", description: "The shape of a 32px control, such as a settings row's small field or button" },
     trend: { classes: "h-48 rounded-well", description: "The plate of a 48px trend line, such as a dashboard cell's fluid Sparkline" },
-    chart: { classes: "h-260 rounded-well", description: "The plate of a dashboard's lead chart while its code loads" },
+    chart: { classes: "h-220 rounded-well", description: "The plate of a dashboard's lead chart while its code loads" },
     fields: {
       classes: "grid grid-cols-kv content-start",
       description: "Label and value pairs in KeyValue's columns, for a sheet or a details panel still loading; `lines` sets how many (5 by default)",

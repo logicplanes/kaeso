@@ -60,6 +60,8 @@ export interface TimeseriesChartProps extends ChartState {
   kind?: keyof typeof KAESO_TIMESERIES_CHART_VARIANTS.kind | undefined;
   height?: number | undefined;
   formatValue?: ((v: number) => string) | undefined;
+  /** Writes the values along the axis, shorter than `formatValue` where numbers are long; as `formatValue` by default. */
+  formatAxis?: ((v: number) => string) | undefined;
   threshold?: { value: number; label: string } | undefined;
   hideLegend?: boolean | undefined;
   highlight?: number | undefined;
@@ -68,6 +70,10 @@ export interface TimeseriesChartProps extends ChartState {
   tickAt?: "time" | "points" | undefined;
   timeZone?: string | undefined;
   shares?: boolean | undefined;
+  /** `inside` writes the values on their lines and lets the plot take the whole width, for a chart as wide as a phone. */
+  axis?: "beside" | "inside" | undefined;
+  /** Shows the chart or its table as the page says, in place of the chart's own View as table. */
+  view?: "chart" | "table" | undefined;
   partial?: { first?: boolean | undefined; last?: boolean | undefined; ongoing?: boolean | undefined } | undefined;
   "aria-label": string;
   className?: string | undefined;
@@ -88,6 +94,18 @@ function tickFormat(locale: string, span: number, timeZone: string | undefined, 
     const wall = new Date(clock(d));
     return wall.getUTCMonth() === 0 ? String(wall.getUTCFullYear()) : month(d);
   };
+}
+
+// A value written on its line stands above it, the highest one too.
+const INSIDE_TOP = 22;
+const INSIDE_DATES = 3;
+// The page's colour around the letters, so a value reads where the line passes under it.
+const GROUND = { stroke: "var(--k-bg-panel)", strokeWidth: 6, strokeLinejoin: "round", paintOrder: "stroke" } as const;
+
+/** Three or four points at even steps back from the newest. */
+function fewDates(count: number): number[] {
+  const step = Math.max(1, Math.ceil((count - 1) / INSIDE_DATES));
+  return Array.from({ length: Math.floor((count - 1) / step) + 1 }, (_, i) => count - 1 - i * step).reverse();
 }
 
 type PlacedLabel = { key: number; x: number; anchor: "start" | "middle" | "end"; label: string };
@@ -132,6 +150,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
     kind = "line",
     height = 240,
     formatValue,
+    formatAxis,
     threshold,
     hideLegend,
     highlight,
@@ -140,6 +159,8 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
     tickAt = "time",
     timeZone,
     shares = true,
+    axis: axisAt = "beside",
+    view,
     partial,
     className,
     "aria-label": ariaLabel,
@@ -154,7 +175,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const format = formatValue ?? ((v: number) => formatNumber(v));
   const [box, size] = useSize<HTMLDivElement>();
   const gid = useId().replace(/:/g, "");
-  const axisLabel = tickLabel(formatValue ?? formatTokens);
+  const axisLabel = tickLabel(formatAxis ?? formatValue ?? formatTokens);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [focus, setFocus] = useState<string | null>(null);
   const [hover, setHover] = useState<{ i: number; y: number } | null>(null);
@@ -164,6 +185,8 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const allHidden = series.length > 0 && visible.length === 0;
   const empty = state.empty ?? (allHidden || times.length === 0 || !hasPoints(flatValues));
   const stacked = kind === "stacked";
+  const inside = axisAt === "inside";
+  const top = inside ? INSIDE_TOP : PLOT.top;
   const stackSums = (sign: number) =>
     times.map((_, ti) => visible.reduce((a, s) => a + (Number.isFinite(s.points[ti]?.v) && (s.points[ti]?.v ?? 0) * sign > 0 ? s.points[ti]!.v : 0), 0));
   const extent = valueExtent(stacked ? [...stackSums(1), ...stackSums(-1)] : flatValues, threshold ? [threshold.value] : []);
@@ -176,9 +199,9 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
     ? []
     : onlyZero(flatValues)
       ? [0]
-      : wholeTicks(readableTicks(axis, axisLabel, extent[0] < 0 ? 4 : 3, height - PLOT.top - PLOT.bottom), finite(flatValues));
+      : wholeTicks(readableTicks(axis, axisLabel, extent[0] < 0 ? 4 : 3, height - top - PLOT.bottom), finite(flatValues));
   const inView = (v: number) => v >= Math.min(lo, hi) - 1e-9 && v <= Math.max(lo, hi) + 1e-9;
-  const M = { top: PLOT.top, right: axisRoom(yTicks.map(axisLabel), { max: size.width ? size.width * 0.4 : Infinity }), bottom: PLOT.bottom, left: 0 };
+  const M = { top, right: inside ? 0 : axisRoom(yTicks.map(axisLabel), { max: size.width ? size.width * 0.4 : Infinity }), bottom: PLOT.bottom, left: 0 };
   const w = Math.max(0, size.width - M.left - M.right);
   const h = Math.max(0, height - M.top - M.bottom);
   axis.range([h, 0]);
@@ -205,16 +228,21 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
   const span = (times[times.length - 1]?.getTime() ?? 0) - (times[0]?.getTime() ?? 0);
   const fmt = formatTick ?? (times.length === 1 ? timeFormat(locale, DAY, zone) : tickFormat(locale, span, zone, clock));
   const xLabels: PlacedLabel[] =
-    tickAt === "points" || times.length === 1
-      ? axisLabelIndexes(
-          times.map(fmt),
-          ordinal ? slot : w,
-          ordinal && !lone ? { start: 0, end: M.right } : { start: w / 2, end: w / 2 + M.right },
-          times.map((d) => wallDay(d, clock)),
-        ).map((i) => ({ key: times[i]!.getTime(), x: Math.round(at(i)), anchor: "middle", label: fmt(times[i]!) }))
-      : times.length
-        ? timeLabels(t0, t1, w, w + M.right, (d) => x(d.getTime()), fmt, clock, !formatTick && span > 48 * H)
-        : [];
+    inside && ordinal && !lone
+      ? placeTimeLabels(
+          fewDates(times.length).map((i) => ({ key: times[i]!.getTime(), at: Math.round(at(i)), label: fmt(times[i]!) })),
+          w,
+        )
+      : tickAt === "points" || times.length === 1
+        ? axisLabelIndexes(
+            times.map(fmt),
+            ordinal ? slot : w,
+            ordinal && !lone ? { start: 0, end: M.right } : { start: w / 2, end: w / 2 + M.right },
+            times.map((d) => wallDay(d, clock)),
+          ).map((i) => ({ key: times[i]!.getTime(), x: Math.round(at(i)), anchor: "middle", label: fmt(times[i]!) }))
+        : times.length
+          ? timeLabels(t0, t1, w, w + M.right, (d) => x(d.getTime()), fmt, clock, !formatTick && span > 48 * H)
+          : [];
   const step = (times[1]?.getTime() ?? 0) - (times[0]?.getTime() ?? 0);
   const pointFormat =
     formatTime ??
@@ -333,6 +361,7 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
         label={ariaLabel}
         height={height}
         table={table}
+        view={view}
         state={{
           ...state,
           empty,
@@ -390,9 +419,11 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                 {yTicks.map((tick) => (
                   <g key={tick} transform={`translate(0,${Math.round(y(tick)) + 0.5})`} opacity={inView(tick) ? 1 : 0} className="opacity-motion">
                     {tick !== 0 && <line x2={w} {...AXIS.grid} />}
-                    <text x={w + 12} dy="0.32em" {...AXIS.label}>
-                      {axisLabel(tick)}
-                    </text>
+                    {!inside && (
+                      <text x={w + 12} dy="0.32em" {...AXIS.label}>
+                        {axisLabel(tick)}
+                      </text>
+                    )}
                   </g>
                 ))}
                 <line x2={w} y1={zero + 0.5} y2={zero + 0.5} {...AXIS.baseline} />
@@ -442,6 +473,23 @@ export const TimeseriesChart = forwardRef<HTMLDivElement, TimeseriesChartProps>(
                           </g>
                         ))}
                 </g>
+                {inside &&
+                  yTicks.map(
+                    (tick) =>
+                      tick !== 0 && (
+                        <text
+                          key={tick}
+                          x={0}
+                          y={Math.round(y(tick)) - 6}
+                          opacity={inView(tick) ? 1 : 0}
+                          className="opacity-motion"
+                          {...AXIS.label}
+                          {...GROUND}
+                        >
+                          {axisLabel(tick)}
+                        </text>
+                      ),
+                  )}
                 {threshold && y(threshold.value) >= 0 && y(threshold.value) <= h && (
                   <g transform={`translate(0,${Math.round(y(threshold.value)) + 0.5})`}>
                     <line x2={w} stroke="var(--k-danger)" strokeDasharray="4 4" strokeWidth={1} />

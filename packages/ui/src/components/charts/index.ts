@@ -16,6 +16,7 @@ export type { BarChartProps, BarSeries } from "./bar.js";
 export { KAESO_SPARKLINE_DEFAULT_VARIANTS, KAESO_SPARKLINE_VARIANTS, Sparkline } from "./sparkline.js";
 export { Donut, KAESO_DONUT_DEFAULT_VARIANTS, KAESO_DONUT_VARIANTS, KAESO_SHARE_BAR_DEFAULT_VARIANTS, KAESO_SHARE_BAR_VARIANTS, ShareBar } from "./donut.js";
 export type { Slice } from "./donut.js";
+export { wholeShares } from "./shares.js";
 export { Heatmap, KAESO_HEATMAP_DEFAULT_VARIANTS, KAESO_HEATMAP_VARIANTS } from "./heatmap.js";
 export { KAESO_SANKEY_DEFAULT_VARIANTS, KAESO_SANKEY_VARIANTS, Sankey } from "./sankey.js";
 export type { SankeyLinkIn, SankeyNodeIn } from "./sankey.js";

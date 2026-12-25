@@ -207,7 +207,7 @@ test("Back and Forward return a page to where it was scrolled, and a new page op
   await expect(heading(page, "Overview")).toBeVisible();
   // Before its answers are in, the overview is only as tall as its skeleton, and leaving it cancels them, so Back would
   // draw it loading again and the place scrolled to would be past its end.
-  await expect(page.getByRole("group", { name: "This project at a glance" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Latest requests" }).getByRole("button").first()).toBeVisible();
   await settled(page);
   const body = page.locator("main [data-frame-body]");
   const top = () => body.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);

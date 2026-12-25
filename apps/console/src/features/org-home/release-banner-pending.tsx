@@ -3,6 +3,7 @@ import { Announcement, Button, Dashboard, Skeleton } from "@logicplanes/kaeso-ui
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import { t } from "~/i18n";
 import { dismissedRelease } from "./release-dismissed";
+import { usePhone } from "~/shell/use-phone";
 import { showWhatsNew } from "~/shell/whats-new-request";
 
 // The releases newest first, the running one among them.
@@ -14,9 +15,10 @@ export function useReleases() {
 }
 
 export function ReadWhatsNew() {
+  const phone = usePhone();
   return (
-    <Button size="sm" onClick={() => showWhatsNew()}>
-      {t("kaeso.home.readWhatsNew", "Read what's new")}
+    <Button size="sm" variant="quiet" onClick={() => showWhatsNew()}>
+      {phone ? t("kaeso.home.whatsNew", "What's new") : t("kaeso.home.readWhatsNew", "Read what's new")}
     </Button>
   );
 }

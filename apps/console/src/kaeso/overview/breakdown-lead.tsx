@@ -1,16 +1,14 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Dashboard, DashboardCell, RankList, type RankItem } from "@logicplanes/kaeso-ui";
-import { formatPercent } from "@logicplanes/kaeso-ui/format";
+import { Dashboard, DashboardCell, RankList, wholeShares, type RankItem } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
 import { orgUsageQuery, projectUsageQuery } from "~/api/queries/usage";
 import { previousPeriod } from "~/format/period";
 import { t } from "~/i18n";
 import { ChartCell, UsageTabs } from "./control-room";
 import type { Overview } from "./data";
-import { formatShare } from "./parts";
-import { change, METRICS, type MetricId } from "./metrics";
+import { change, formatRate, type MetricId, METRICS } from "./metrics";
 import { isTimelineBy, type AnalyticsSearch, type OrgAnalyticsSearch } from "./views";
 
 export type BreakdownBy = NonNullable<AnalyticsSearch["by"] | OrgAnalyticsSearch["by"]>;
@@ -50,10 +48,9 @@ function RankingCell({ o, by, metric, rows }: { o: Overview; by: BreakdownBy; me
   });
   const was = timeline || !previous.data ? undefined : new Map(previous.data.map((r) => [r.key, m.rank(r)]));
   const total = rows.data.reduce((a, r) => a + m.rank(r), 0) || 1;
-  const top = rows.data
-    .filter((r) => m.rank(r) > 0)
-    .sort((a, b) => m.rank(b) - m.rank(a))
-    .slice(0, ROWS);
+  const ranked = rows.data.filter((r) => m.rank(r) > 0).sort((a, b) => m.rank(b) - m.rank(a));
+  const shares = wholeShares(ranked.map(m.rank));
+  const top = ranked.slice(0, ROWS);
   const moved = (r: UsageRow): Pick<RankItem, "change"> => {
     if (!was) return {};
     const c = change(m.rank(r), was.get(r.key));
@@ -68,11 +65,11 @@ function RankingCell({ o, by, metric, rows }: { o: Overview; by: BreakdownBy; me
       <div id="overview-chart">
         <RankList
           aria-label={title}
-          items={top.map((r) => ({
+          items={top.map((r, i) => ({
             id: r.key,
             label: rows.label(r),
             value: m.formatRank(m.rank(r), o.money),
-            secondary: metric === "errors" ? formatPercent(r.errors / r.requests) : formatShare(m.rank(r) / total),
+            secondary: metric === "errors" ? formatRate(r.errors / r.requests) : shares[i],
             ...moved(r),
             share: m.rank(r) / total,
             opens: hrefs.get(r.key) !== undefined,
