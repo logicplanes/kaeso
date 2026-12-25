@@ -172,7 +172,7 @@ describe("the analytics control room", () => {
       ).toEqual([expect.stringContaining("checkout-web"), expect.stringContaining("Playground")]),
     );
     const models = within(cell("Models by requests")).getAllByRole("button");
-    expect(models[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%↑100%30$/);
+    expect(models[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%30$/);
     expect(models[1]).toHaveTextContent(/gpt-5\.4-mini.*20%New8$/);
     expect(models[2]).toHaveTextContent("No model");
     expect(within(cell("Models by requests")).getByRole("link", { name: "Show all 3" })).toHaveAttribute(
@@ -192,7 +192,7 @@ describe("the analytics control room", () => {
     await user.click(tab(/^Error rate/));
     expect(await screen.findByRole("figure", { name: "Error rate" })).toBeInTheDocument();
     expect(cell("Per day, UTC")).toHaveTextContent("Highest: 10%, 13 Oct");
-    expect(cell("Models by failed requests")).toHaveTextContent(/Claude Sonnet 4\.5.*10%.*↑200% worse.*3/);
+    expect(cell("Models by failed requests")).toHaveTextContent(/Claude Sonnet 4\.5.*10%3gpt/);
 
     await user.click(tab(/^Tool calls/));
     expect(await screen.findByRole("heading", { name: "Models by tool calls" })).toBeInTheDocument();
@@ -218,6 +218,88 @@ describe("the analytics control room", () => {
     expect(tab(/^Cost(?! and)/)).toHaveTextContent(/^Cost\$3\.00↑50%$/);
     expect(tab(/^Error rate/)).toHaveTextContent(/^Error rate20 failed5%↓5 pt better$/);
     expect(screen.getByText("Previous 14 days", { selector: "li > span" })).toBeInTheDocument();
+  });
+
+  describe("in a period up to today, which still runs", () => {
+    atFixtureTime();
+
+    // Today is a tenth of the period and stays out of every change: 1,100 on the whole days against 1,000, up by 10%.
+    const RUNNING = "from=2026-10-02&to=2026-10-15";
+    const row = (key: string, requests: number, errors: number, overrides: Partial<UsageRow> = {}) => usageRow({ key, requests, errors, ...overrides });
+    const answers = (by: string, keys: [string, string]) =>
+      on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
+        const [from, to, group] = ["from", "to", "group_by"].map((name) => query.get(name));
+        const today = from === to;
+        const now = from === "2026-10-02";
+        if (group === "day")
+          return { data: now ? [row("2026-10-05", 1_100, 33), row("2026-10-15", 200, 100)] : [row("2026-09-20", 1_000, 20), row("2026-10-01", 500, 0)] };
+        if (group !== by) return { data: [] };
+        if (today) return { data: [row(keys[0], 200, 100)] };
+        // The days before end a day earlier too.
+        if (now) return { data: [row(keys[0], 1_300, 133)] };
+        return { data: to === "2026-09-30" ? [row(keys[0], 1_000, 20)] : [row(keys[0], 1_500, 20)] };
+      });
+    const asked = (by: string) =>
+      requests("GET", USAGE)
+        .filter((r) => r.query.get("group_by") === by)
+        .map((r) => `${r.query.get("from")} ${r.query.get("to")}`)
+        .sort();
+
+    it("gives a row the change of the figure above it, and asks for no more than today and the days before", async () => {
+      signedIn();
+      projectData();
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      answers("source", ["gateway", "gateway"]);
+      const { user } = await renderApp(projectPath(`analytics/breakdown?${RUNNING}&by=source`));
+      await waitFor(() => expect(tab(/^Requests/)).toHaveTextContent(/^Requests1,300↑10%$/));
+      await waitFor(() => expect(cell("Requests by source")).toHaveTextContent(/100%↑10%1,300$/));
+      expect(asked("source")).toEqual(["2026-09-18 2026-09-30", "2026-10-02 2026-10-15", "2026-10-15 2026-10-15"]);
+      // A rate's change is in points, beside the row as beside the figure: 3% of 1,100 after 2% of 1,000.
+      await user.click(tab(/^Error rate/));
+      expect(tab(/^Error rate/)).toHaveTextContent(/10\.2%↑1 pt worse$/);
+      expect(cell("Failed requests by source")).toHaveTextContent(/10\.2%↑1 pt worse133$/);
+    });
+
+    it("counts whole days in the rankings, in what changed the most and in the table too", async () => {
+      signedIn();
+      projectData({ models: [catalogueModel()] });
+      on("GET", "orgs/:org/projects/:project/logs", listed([]));
+      answers("model", ["openai/gpt-5.4-mini", ""]);
+      await renderApp(projectPath(`analytics/models?${RUNNING}`));
+      await waitFor(() => expect(cell("Changed the most")).toHaveTextContent(/gpt-5\.4-mini.*↑10%\+100$/));
+      expect(within(screen.getByRole("grid", { name: "Models in the period" })).getAllByRole("row")[1]).toHaveTextContent(/gpt-5\.4-mini.*1,300↑10%100%/);
+      await view("Overview");
+      await waitFor(() => expect(cell("Models by requests")).toHaveTextContent(/gpt-5\.4-mini.*100%↑10%1,300$/));
+    });
+  });
+
+  it("draws no value for a rate on a day without requests, instead of a fall to zero", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, { day: [usageRow({ key: "2026-10-12", requests: 40, errors: 4, input_tokens: 500, cache_read_tokens: 500, cache_write_tokens: 0 })] });
+    const { user } = await renderApp(projectPath(`analytics?${PERIOD}&metric=errors`));
+    const days = async (title: string) => {
+      const chart = await waitFor(() => cell(title));
+      await user.click(await within(chart).findByRole("button", { name: "View as table" }));
+      return (await within(chart).findAllByRole("row")).slice(-3).map((r) => within(r).getAllByRole("cell").at(-1)?.textContent);
+    };
+    await waitFor(() => expect(chosenFigure()).toHaveTextContent(/^Error rate/));
+    await waitFor(() => expect(within(cell("Per day, UTC")).getByRole("button", { name: "View as table" })).toBeEnabled());
+    expect(await days("Per day, UTC")).toEqual(["10%", "–", "–"]);
+    await view("Cost and efficiency");
+    expect(await days("Cache hit")).toEqual(["50%", "–", "–"]);
+  });
+
+  it("holds nothing against days in which the project had only begun, in the rows as in the figures", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    on("GET", `${USAGE}/span`, { first_day: "2026-09-20", last_day: "2026-10-14" });
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 400 })] }, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 200 })] });
+    await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    await waitFor(() => expect(cell("Changed the most")).toHaveTextContent("Too new to compare"));
+    expect(within(screen.getByRole("grid", { name: "Models in the period" })).getAllByRole("row")[1]).toHaveTextContent(/400—100%/);
   });
 
   it("says in Analytics too that a project is too new to compare", async () => {
@@ -867,9 +949,9 @@ describe("the analytics views", () => {
     signedIn();
     on("GET", "orgs/:org/members", listed([member()]));
     on("GET", "orgs/:org/service-accounts", page([serviceAccount({ id: "sa_ci", name: "ci-runner" })]));
-    usage(ORG_USAGE, { member: [orgRow("user:usr_ada", { requests: 9 })] }, { member: [orgRow("service_account:sa_ci", { requests: 40 })] });
+    usage(ORG_USAGE, { member: [orgRow("user:usr_ada", { requests: 9 })] }, { member: [orgRow("service_account:sa_ci", { requests: 400 })] });
     await renderApp(`/orgs/${ORG}/analytics/members?${PERIOD}`);
-    await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent(/ci-runner \(service account\).*↓100%.*−40/));
+    await waitFor(() => expect(cell(/^Changed the most/)).toHaveTextContent(/ci-runner \(service account\).*↓100%.*−400/));
   });
 
   it("keeps a project's other cards while someone who stopped is looked up", async () => {

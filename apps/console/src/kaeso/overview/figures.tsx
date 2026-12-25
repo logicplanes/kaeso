@@ -6,7 +6,7 @@ import { dayLabel, shiftDay } from "~/format/period";
 import { t } from "~/i18n";
 import { totals } from "~/kaeso/usage-panels";
 import { usePhone } from "~/shell/use-phone";
-import { changeSoFar, METRICS, metricTotal, type MetricId } from "./metrics";
+import { asChange, changeSoFar, formatTotal, METRICS, type MetricId } from "./metrics";
 
 type Buckets = { row: UsageRow | undefined }[];
 
@@ -67,7 +67,7 @@ export function Figures<Id extends MetricId>({
   const amount = (id: Id) => {
     if (phone && id === "requests" && s.requests >= 10_000_000) return formatTokens(s.requests);
     if (id === "cost") return phone && Number(cost) >= 100_000 ? money.format(cost, { decimals: 0 }) : money.period(cost);
-    return METRICS[id].format(metricTotal(id, rows), money);
+    return formatTotal(id, rows, money);
   };
   const detail: Partial<Record<MetricId, string>> = {
     ...(s.unpriced ? { cost: t("kaeso.home.unpriced", "{count} without a price", { count: short(s.unpriced) }) } : {}),
@@ -88,8 +88,7 @@ export function Figures<Id extends MetricId>({
         if (failed) return { id, label, trendColor, value: "—" };
         const c = against && !tooNew ? changeSoFar(id, against.days, against.earlier, against.live) : undefined;
         const about = c !== undefined && against ? comparison(against) : tooNew && s.requests ? t("kaeso.home.tooNew", "Too new to compare") : undefined;
-        const change = c === undefined ? {} : { change: { value: c, better: METRICS[id].better, ...(id === "errors" ? { unit: "points" as const } : {}) } };
-        return { id, label, trendColor, value: amount(id), detail: detail[id] ?? note, about, ...change };
+        return { id, label, trendColor, value: amount(id), detail: detail[id] ?? note, about, change: asChange(id, c) };
       })}
     />
   );
