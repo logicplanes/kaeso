@@ -4,6 +4,35 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.11.4] - 2026-12-25
+
+Kaeso 0.11.4 lets the console and the Platform API read long lists of keys, members, service accounts and projects in one answer of up to 1,000 rows. Dialogs ask everything in one window and say what a deletion takes with it, and everything that opens over a page shares one look. In Safari, a link pressed while the console is still loading now leads to its page. Nothing in this release is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.11.3...v0.11.4](https://github.com/logicplanes/kaeso/compare/v0.11.3...v0.11.4)
+
+### Changed
+
+- The console reads lists of keys, members, service accounts and projects in one answer of up to 1,000 rows instead of a hundred rows at a time. In the Platform API, `limit` goes up to 1,000 for an organization's projects and members and for a project's members, service accounts and keys; the default stays 20 and every other list stays at 100. A value above a list's limit is refused. MCP tools stay at 100 for these lists, and the command line still reads a hundred rows at a time. If a new console reaches a gateway that isn't updated yet, the list goes on a hundred rows at a time without an error. ([#2254](https://github.com/logicplanes/kaeso/pull/2254))
+- Dialogs ask everything in one window: creating a key took four steps and is now one window, with models and limits closed under one line that says what they hold. Rotating a key, platform keys, service accounts and sharing a link are one window each. Questions before a deletion name the act and the item and give a number where the console knows one, such as how many people leave a group. Several dialog texts are reworded, and in German and Chinese the texts of four windows that open late load with the first of them, 1.9 kB less before the first paint. No setting and no right disappeared. ([#2261](https://github.com/logicplanes/kaeso/pull/2261))
+- Dialogs, questions, sheets, menus, selects, pickers, popovers, date pickers, tooltips, toasts and the search share one look and one way of coming and going. The dim behind a dialog is lighter, the new step of a dialog is there in the first frame, and on a phone every layer floats at the foot. In the UI library nothing is removed, but some things look different: `Dialog`, `LayerDialog` and `AlertDialog` stand lower in the window, and `anchor="center"` keeps the old place of the first two. Some tokens have new values, and `Popover` with `padding="form"` has 16px instead of 12. `Popover.Content` takes a `footer`, `AlertDialog` the tone `leave` and `Kbd` the tone `plain`. ([#2259](https://github.com/logicplanes/kaeso/pull/2259))
+- Analytics' Reliability and Cost tabs say how failed requests and cost changed, and what they come to, such as a share of requests or a cost per request, as the Overview tab does. Failed requests are drawn as a curve with that of the days before behind it, and lists no longer keep room for rows they don't have. The small curve of a rate starts at zero, and a sign such as `$` or an arrow stays still while its number rolls. The UI library gains `CellHeader` and `Sparkline`'s `fromZero`. ([#2257](https://github.com/logicplanes/kaeso/pull/2257))
+- On Organization settings, Members, Invites, the rows no longer begin with a column kept for a checkbox. Each invitation has a round picture with the first letter of its address, and the checkbox takes its place under the pointer, with the keyboard and on every row once something is selected. A phone stays as it is, with its checkbox always showing. In the UI library `List` has a new prop `selectOnLeading`; without it nothing changes. ([#2252](https://github.com/logicplanes/kaeso/pull/2252))
+
+#### Console
+
+- German and Chinese questions before a deletion use the same words everywhere: "Das ist endgültig" in all German questions of that kind, and "Revoke access" on an agent's page. In German, removing a member from a project now says that their keys are archived too. Chinese uses 服务商 for a provider's key and a custom provider, and spacing in Chinese archive questions is fixed. Nothing works differently. ([#2263](https://github.com/logicplanes/kaeso/pull/2263))
+
+### Fixed
+
+- In Safari, a link pressed, Back or a typed address while the console is still loading now leads to its page instead of the console loading itself again. A page file that couldn't be loaded is asked for once more, and the console reloads at once if the file is gone or the browser is offline; if the file is there, the reload waits five seconds. After an update, Safari reloads once for each update, where before it did so once until the tab was closed. ([#2258](https://github.com/logicplanes/kaeso/pull/2258))
+
+#### Console
+
+- The Project tile in the console's rail opens the project used last, on the page where you left it, also after a reload on an organization's own page or after a visit to another organization. Before, it opened the first project of the list. A project that is no longer in the organization's list is still not offered. ([#2250](https://github.com/logicplanes/kaeso/pull/2250))
+- A key, a member or a request that is opened and closed again at once is listed under Recent in the command palette and the sidebar. Since the details of these sheets load with the first press, the listing had moved with them; now the sheet itself lists it as soon as it shows the name. Nothing loads earlier or more than before. ([#2253](https://github.com/logicplanes/kaeso/pull/2253))
+
 ## [0.11.3] - 2026-12-25
 
 Kaeso 0.11.3 redesigns the console around a two-part sidebar, new overviews and settings pages, with a phone layout and a rail that stays in small desktop windows. The app for Mac follows with one title line and no tabs. Large organizations load faster because the console asks for fewer things, and budgets now count requests that were missed after an update from 0.7.4 or older, a PostgreSQL outage, a counter rebuild or a server clock that ran ahead. A gateway also keeps working with settings a newer release stored. Nothing in this release is labelled breaking.
@@ -2965,7 +2994,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.3...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.11.4...HEAD
+[0.11.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.4
 [0.11.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.3
 [0.11.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.2
 [0.11.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.1
