@@ -207,6 +207,15 @@ describe("PhoneNav", () => {
 });
 
 describe("PhoneNavPending", () => {
+  it("says it is busy only while it is open: built before, it waits for nothing yet", () => {
+    render(
+      <SidebarSheetContext.Provider value={{ close: vi.fn(), peek: false, open: false }}>
+        <PhoneNavPending aria-label="Console" />
+      </SidebarSheetContext.Provider>,
+    );
+    expect(document.querySelector("[aria-busy=true]")).toBeNull();
+  });
+
   it("holds rows and can be closed while the menu loads, and says why there is none", async () => {
     const close = vi.fn();
     const app = (why?: string) => (

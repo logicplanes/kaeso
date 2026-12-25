@@ -127,7 +127,8 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
       page.getByRole("dialog"),
     ],
     ["back from the request", async () => void (await page.goBack()), heading(page, "Overview")],
-    ["home", () => nav(page).getByRole("link", { name: "Home", exact: true }).click(), heading(page, "Overview")],
+    // An area opens where it was left.
+    ["home", () => nav(page).getByRole("link", { name: "Home", exact: true }).click(), heading(page, "Analytics")],
     ["all projects", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["providers", () => nav(page).getByRole("link", { name: "Providers", exact: true }).click(), heading(page, "Providers")],
     ["settings", () => nav(page).getByRole("link", { name: "Organization settings" }).click(), heading(page, "General")],
@@ -138,8 +139,7 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
       async () => {
         await page.keyboard.press("[");
         await nav(page).getByRole("link", { name: "Organization settings" }).hover();
-        await expect(page.locator("[data-panel-over]")).toBeVisible();
-        await link(`/settings/orgs/${org}/members`).click();
+        await page.locator(`[data-panel-over] a[href="/settings/orgs/${org}/members"]`).click();
       },
       heading(page, "Members"),
     ],
@@ -163,7 +163,7 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
     ["its request logs again", () => link(`/orgs/${org}/projects/${project}/logs`).click(), rows(page).nth(2)],
     ["back", async () => void (await page.goBack()), heading(page, "Overview")],
     ["forward", async () => void (await page.goForward()), rows(page).nth(2)],
-    ["home again", () => nav(page).getByRole("link", { name: "Home", exact: true }).click(), heading(page, "Overview")],
+    ["home again", () => nav(page).getByRole("link", { name: "Home", exact: true }).click(), heading(page, "Providers")],
     ["all projects again", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["analytics again", () => nav(page).getByRole("link", { name: "Analytics", exact: true }).click(), heading(page, "Analytics")],
     [
@@ -293,7 +293,8 @@ test("on a phone, one bar of 48px holds the menu button, the page's name over wh
   await toggle.tap();
   const sheet = phone.getByRole("dialog", { name: "Navigation" });
   await expect(sheet).toBeVisible();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  // Behind the open sheet the page is hidden from the accessibility tree, and from a search by role.
+  await expect(bar.locator("[data-sidebar-expand]")).toHaveAttribute("aria-expanded", "true");
   await phone.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(toggle).toBeFocused();
@@ -324,6 +325,16 @@ test("on a phone, back closes what is open before it leaves, also on the first p
   await phone.context().close();
 });
 
+// Both in one look, and again until the line is laid out: WebKit answers for the style before that, with a width of 0.
+async function cutShort(text: Locator): Promise<void> {
+  const cut = () =>
+    text.evaluate((el) => {
+      const { clientWidth, scrollWidth } = el as unknown as { clientWidth: number; scrollWidth: number };
+      return clientWidth > 0 && scrollWidth > clientWidth;
+    });
+  await expect.poll(cut, "the name is longer than its place").toBe(true);
+}
+
 for (const locale of ["en-US", "de-DE", "zh-CN"] as const) {
   test(`on a phone in ${locale}, a long organization name ends in an ellipsis inside the bar`, async ({ page }) => {
     await signInAsOwner(page);
@@ -339,9 +350,7 @@ for (const locale of ["en-US", "de-DE", "zh-CN"] as const) {
     const bar = phone.locator("[data-page-bar]");
     const text = bar.getByText(LONG_NAME, { exact: true });
     await expect(text).toHaveCSS("text-overflow", "ellipsis");
-    expect(await text.evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth)).toBe(
-      true,
-    );
+    await cutShort(text);
     expect((await boxOf(bar)).height).toBe(48);
     expect(await phone.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
     await phone.context().close();
@@ -398,9 +407,7 @@ for (const [locale, navigation, open] of [
     const menu = phone.getByRole("dialog", { name: navigation });
     const name = menu.locator("header").getByText(LONG_NAME, { exact: true });
     await expect(name).toHaveCSS("text-overflow", "ellipsis");
-    expect(await name.evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth)).toBe(
-      true,
-    );
+    await cutShort(name);
     const place = await boxOf(name);
     expect(place.x + place.width).toBeLessThanOrEqual(390 - 16);
     await expect(menu.locator("[data-phone-nav-areas]")).not.toHaveAttribute("data-pictures-only");

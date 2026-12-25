@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@logicplanes/kaeso-ui";
 import type { ByIdQuery, Found } from "~/api/queries/by-id";
@@ -26,11 +26,20 @@ export function useById<T>(query: (id: string) => ByIdQuery<T>, enabled: boolean
   const queryClient = useQueryClient();
   const seen = useRef(new Set<string>());
   const [asked, setAsked] = useState<string[]>([]);
-  // Names are drawn while a page renders, rows of a long list even later: the lookup starts once that render is done.
+  // Names are drawn while a page renders, rows of a long list even later: the lookup starts once that render is done. React
+  // may put a page's first render aside, and what it sets meanwhile is lost, so those names wait until the page is there.
+  const there = useRef(false);
+  useLayoutEffect(() => {
+    there.current = true;
+    if (seen.current.size) setAsked([...seen.current]);
+    return () => {
+      there.current = false;
+    };
+  }, []);
   const ask = useCallback((id: string) => {
     if (seen.current.has(id)) return;
     seen.current.add(id);
-    queueMicrotask(() => setAsked([...seen.current]));
+    if (there.current) queueMicrotask(() => setAsked([...seen.current]));
   }, []);
   const answers = useQueries({ queries: asked.map((id) => ({ ...query(id), enabled })), combine: answersOf<T> });
   const known = useMemo(() => new Map(asked.map((id, i) => [id, answers[i]])), [asked, answers]);

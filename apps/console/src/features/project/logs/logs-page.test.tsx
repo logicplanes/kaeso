@@ -166,10 +166,11 @@ describe("LogsPage", () => {
     logsData({ rows: [logRow()] });
     const hour = new Date(Date.now() - (Date.now() % 3_600_000)).toISOString();
     on("GET", "orgs/:org/projects/:project/usage/timeline", page([{ start: hour, requests: 40, errors: 4 }]));
-    const { user } = await renderApp(projectPath("logs"));
+    const { user, router } = await renderApp(projectPath("logs"));
     await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
     await user.click(await screen.findByRole("button", { name: "View as table" }));
-    expect(await screen.findByRole("button", { name: "View as chart" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "View as chart" }));
+    expect(await screen.findByRole("button", { name: "View as table" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     const panel = await screen.findByRole("dialog", { name: "Add filter" });
@@ -180,6 +181,13 @@ describe("LogsPage", () => {
     expect(within(panel).getByText("Provider")).toBeInTheDocument();
     await user.click(within(panel).getByRole("button", { name: "Clear search" }));
     await waitFor(() => expect(filters()).toBe(all));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add filter" })).not.toBeInTheDocument());
+
+    for (const live of [true, undefined]) {
+      await user.click(screen.getByRole("button", { name: "Live" }));
+      await waitFor(() => expect(router.state.location.search.live).toBe(live));
+    }
   });
 
   it("on a phone, keeps Export and Add to dataset behind one button, and says why they're blocked", async () => {
@@ -585,6 +593,29 @@ describe("LogsPage", () => {
     await router.navigate({ to: projectPath("logs"), search: { failed: true, status: 429 } } as never);
     await waitFor(() => expect(within(screen.getByRole("list", { name: "Most common errors" })).getAllByRole("listitem")).toHaveLength(2));
     expect(screen.queryByRole("button", { name: /^Show (all|the most common)/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["shuts the room fewer errors leave when they arrive before the requests", "logs", "hidden"],
+    ["keeps that room when the requests stand there first, so they don't jump", "errors", "invisible"],
+  ])("on a phone, %s", async (_, late, room) => {
+    asPhone();
+    onTestFinished(() => void vi.unstubAllGlobals());
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })], errors: [errorGroup({ example: "", provider: "" })] });
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const path = late === "logs" ? "orgs/:org/projects/:project/logs" : "orgs/:org/projects/:project/logs/errors";
+    const answer = late === "logs" ? listPage([logRow({ status: 429 })]) : page([errorGroup({ example: "", provider: "" })]);
+    on("GET", path, () => arrived.then(() => answer));
+    await renderApp(projectPath("logs?failed=true"));
+    if (late === "logs") await waitFor(() => expect(screen.getByRole("list", { name: "Most common errors" })).toHaveTextContent("429"));
+    else await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    act(() => arrive());
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    await waitFor(() => expect(screen.getByRole("list", { name: "Most common errors" })).toHaveTextContent("429"));
+    expect(screen.getByText(/^Show all/).closest("div")).toHaveClass(room);
   });
 
   it("on a phone, names a common error by its message, status and provider", async () => {

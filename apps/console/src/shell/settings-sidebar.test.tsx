@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ORG, PROJECT, membership, signedIn, user as person, whoAmI } from "~/test/fixtures";
-import { instanceOrg, me, orgUsage, updates } from "~/test/fixtures/instance-account";
+import { available, instanceOrg, me, orgUsage, updates } from "~/test/fixtures/instance-account";
 import { member } from "~/test/fixtures/org";
 import { on, page, requests } from "~/test/network";
 import { defined } from "~/test/defined";
@@ -93,6 +93,14 @@ describe("the settings sidebar", () => {
       const drawings = within(group).getAllByRole("link").map(drawing);
       expect(new Set(drawings).size, group.textContent ?? "").toBe(drawings.length);
     }
+  });
+
+  it("marks Updates while a new version waits for the admin", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", page([member()]));
+    on("GET", "instance/updates", available({ can_apply: false }));
+    await renderApp(MEMBERS);
+    expect(await within(await sidebar()).findByRole("link", { name: /^Updates.*New$/ })).toHaveAttribute("href", "/settings/instance/updates");
   });
 
   it("shows only the organization pages the person may see and no instance pages to members", async () => {

@@ -203,6 +203,8 @@ describe("Tool calls in the request logs", () => {
     await screen.findByRole("row", { name: /x__create_post/ });
     await user.click(screen.getByRole("button", { name: "Live" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ live: true }));
+    await user.click(screen.getByRole("button", { name: "Live" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("live"));
     await user.click(screen.getByRole("button", { name: "Export" }));
     expect(await screen.findByRole("dialog", { name: "Export tool calls" })).toBeInTheDocument();
   });

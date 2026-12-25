@@ -71,6 +71,15 @@ describe("retiring models", () => {
     expect(within(screen.getByRole("gridcell", { name: /gpt-4o/ })).getByText("12")).toBeInTheDocument();
   });
 
+  it("on a phone, hold the banner's place at the page's margin while the answer takes long", async () => {
+    asPhone();
+    setUp([]);
+    on("GET", RETIRING, () => new Promise(() => {}));
+    await renderApp(projectPath("models"));
+    const checking = await screen.findByText("Checking which models shut down soon", {}, { timeout: 10_000 });
+    expect(checking.closest(".mx-16")).not.toBeNull();
+  });
+
   it("are counted in the tabs and warned about from the page's first frame, when their list arrives shortly after", async () => {
     setUp([]);
     let answer: (value: unknown) => void = () => undefined;
