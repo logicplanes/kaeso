@@ -1461,6 +1461,9 @@ jobs:
       - run: pnpm build
       - run: pnpm licenses:check
       - run: pnpm release:check
+      - name: Nothing public of the npm packages is gone since the last release, unless it is written down as accepted
+        if: github.event_name == 'pull_request'
+        run: node scripts/public-api.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: showcase
