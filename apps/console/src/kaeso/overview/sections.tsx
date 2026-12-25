@@ -9,7 +9,22 @@ import { t } from "~/i18n";
 import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import { figureChange } from "./figures";
-import { CHART, ChartLine, DayContext, FAILED, logsRange, MetricChart, PHONE_CHART, rank, useRoom, useOpenRow, type ChartView, type Drawn } from "./parts";
+import {
+  BESIDE,
+  CHART,
+  ChartLine,
+  DayContext,
+  FAILED,
+  logsRange,
+  MetricChart,
+  PHONE_CHART,
+  rank,
+  useOnce,
+  useRoom,
+  useOpenRow,
+  type ChartView,
+  type Drawn,
+} from "./parts";
 import type { Overview } from "./data";
 import { Limit } from "./limit";
 import { cacheHit, formatRate, formatShare, METRICS, metricTotal, type MetricId } from "./metrics";
@@ -121,7 +136,7 @@ function FailedByCell({ o, wide }: { o: Overview; wide: boolean }) {
   );
 }
 
-function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["hours"]> }) {
+function SlowestCell({ o, hours, className }: { o: Overview; hours: NonNullable<Overview["hours"]>; className: string }) {
   const navigate = useNavigate();
   const title = t("kaeso.overview.slowest", "Slowest hours, 95th percentile");
   // An hour of only observed requests whose source sends no timing has no latency.
@@ -142,7 +157,7 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
   // Every listed hour is one of these.
   const p95 = new Map(all.map((b) => [b.start, b.p95]));
   return (
-    <DashboardCell className="@dashboard-2:col-span-1" title={title}>
+    <DashboardCell className={className} title={title}>
       <RankList
         aria-label={title}
         items={items}
@@ -166,13 +181,16 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
 }
 
 export function Reliability({ o }: { o: Overview }) {
+  const phone = usePhone();
+  const kinds = useOnce(!o.failures?.isPending);
+  const above = useOnce(kinds && !o.hours?.isPending);
   return (
     <Dashboard aria-label={t("kaeso.overview.reliability", "Reliability")} busy={o.refreshing} columns={2} headingLevel={2} surface="cards">
       <FailedCell o={o} />
       {o.failures && <KindsCell o={o} failures={o.failures} />}
       {/* Two short lists beside each other, and the one with names and changes over the whole width. */}
-      {o.hours && <SlowestCell o={o} hours={o.hours} />}
-      <FailedByCell o={o} wide={!!o.failures === !!o.hours} />
+      {o.hours && (kinds || !phone) && <SlowestCell o={o} hours={o.hours} className={kinds ? "@dashboard-2:col-span-1" : BESIDE} />}
+      {above && <FailedByCell o={o} wide={!!o.failures === !!o.hours} />}
     </Dashboard>
   );
 }
@@ -198,11 +216,11 @@ function CostCell({ o }: { o: Overview }) {
   );
 }
 
-function CacheCell({ o }: { o: Overview }) {
+function CacheCell({ o, className }: { o: Overview; className: string }) {
   const hit = cacheHit(o.rows);
   const read = o.rows.reduce((a, r) => a + r.cache_read_tokens, 0);
   return (
-    <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.overview.cacheHit", "Cache hit")}>
+    <DashboardCell className={className} title={t("kaeso.overview.cacheHit", "Cache hit")}>
       <Readout
         value={hit === null ? "—" : formatShare(hit)}
         {...(o.lost ? {} : { detail: t("kaeso.overview.cacheRead", "{tokens} input tokens from cache", { tokens: formatTokens(read) }) })}
@@ -257,13 +275,16 @@ export const efficiencyTitle = (o: Pick<Overview, "showCost">) =>
   o.showCost ? t("kaeso.overview.costEfficiency", "Cost and efficiency") : t("kaeso.overview.efficiency", "Efficiency");
 
 export function Efficiency({ o }: { o: Overview }) {
+  const phone = usePhone();
+  const ranking = o.grouped[o.project ? "model" : "project"];
+  const split = useOnce(!o.showCost || (!!ranking && !ranking.isPending && !o.namesLoading));
   return (
     <Dashboard aria-label={efficiencyTitle(o)} busy={o.refreshing} columns={2} headingLevel={2} surface="cards">
       {o.showCost && <CostCell o={o} />}
       {o.showCost && <ForecastCell o={o} />}
       <TokenCell o={o} />
       {o.showCost && <CostSplitCell o={o} />}
-      <CacheCell o={o} />
+      {(split || !phone) && <CacheCell o={o} className={split ? "@dashboard-2:col-span-1" : BESIDE} />}
     </Dashboard>
   );
 }

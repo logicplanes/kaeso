@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -28,7 +29,7 @@ import { projectPath } from "~/shell/pages";
 import { usePhone } from "~/shell/use-phone";
 import type { Overview } from "./data";
 import { cacheHit, type Dimension, formatRate, formatShare, type MetricId } from "./metrics";
-import { logsRange, RankModel, useRoom } from "./parts";
+import { BESIDE, logsRange, RankModel, useOnce, useRoom } from "./parts";
 import { useRowChanges } from "./row-changes";
 import { keyLogFilter } from "~/features/project/sources/names";
 
@@ -79,6 +80,7 @@ function RankCell({
   empty = t("kaeso.overview.nothing", "Nothing in this period"),
   note,
   wide,
+  className,
   onOpen,
 }: {
   title: string;
@@ -92,10 +94,11 @@ function RankCell({
   empty?: string;
   note?: string | undefined;
   wide?: boolean;
+  className?: string | undefined;
   onOpen: ((key: string) => void) | undefined;
 }) {
   return (
-    <DashboardCell className={wide ? "col-span-full" : "@dashboard-2:col-span-1"} title={title}>
+    <DashboardCell className={className ?? (wide ? "col-span-full" : "@dashboard-2:col-span-1")} title={title}>
       <RankList
         aria-label={title}
         items={items}
@@ -254,7 +257,10 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
   const loading = now.isPending || o.namesLoading;
   const moversLoading = changes.pending || o.namesLoading;
 
-  const room = useRoom(loading, entities.length, movers.length);
+  // Both counts: what stopped has a row among those that changed, and only there.
+  const counted = !loading && !changes.pending;
+  const room = useRoom(!counted, entities.length, movers.length);
+  const known = useOnce(counted);
   const cellProps = { rows: room, busy: loading, failed: now.isError, onRetry: () => void now.refetch(), onOpen: open };
 
   const heads = {
@@ -378,11 +384,12 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
     ),
   ];
 
-  const cards = {
+  const cards = (className?: string): Record<(typeof CARDS)[number], ReactElement> => ({
     requests: (
       <RankCell
         key="requests"
         {...cellProps}
+        className={className}
         title={t("kaeso.analytics.requestShare", "Share of requests")}
         items={ranked(
           (e) => e.requests,
@@ -394,6 +401,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       <RankCell
         key="tokens"
         {...cellProps}
+        className={className}
         title={t("kaeso.analytics.tokenShare", "Share of tokens")}
         items={ranked(
           (e) => e.tokens,
@@ -405,6 +413,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       <RankCell
         key="cost"
         {...cellProps}
+        className={className}
         title={t("kaeso.analytics.costShareTitle", "Share of cost")}
         items={ranked(
           (e) => e.cost,
@@ -418,6 +427,7 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
       <RankCell
         key="errors"
         {...cellProps}
+        className={className}
         title={t("kaeso.analytics.flakiest", "Highest error rate")}
         items={failing}
         onOpen={openFailed}
@@ -429,15 +439,16 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
         wide={!o.compare}
       />
     ),
-  };
+  });
 
   return (
     <div className="flex flex-col">
       <Dashboard aria-label={dimensionTitle(dim)} columns={2} busy={o.refreshing} headingLevel={2} surface="cards">
         {CARDS.filter((id) => (o.showCost ? id !== (metric === "tokens" ? "requests" : "tokens") : id !== "cost"))
           .sort((a, b) => Number(b === metric) - Number(a === metric))
-          .map((id) => cards[id])}
-        {o.compare && (
+          .slice(0, known ? CARDS.length : phone ? 1 : 2)
+          .map((id, i) => cards(!known && i ? BESIDE : undefined)[id])}
+        {known && o.compare && (
           <RankCell
             {...cellProps}
             title={t("kaeso.analytics.movers", "Changed the most")}
@@ -450,19 +461,21 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
           />
         )}
       </Dashboard>
-      <div className="mt-48">
-        <DataTable
-          aria-label={t("kaeso.analytics.tableLabel", "{dimension} in the period", { dimension: dimensionTitle(dim) })}
-          data={entities}
-          columns={columns}
-          getRowId={(e) => e.key}
-          loading={loading}
-          error={now.isError}
-          onRetry={() => void now.refetch()}
-          {...(open ? { onRowClick: (e: Entity) => open(e.key) } : {})}
-          empty={<Empty size="compact" title={t("project.overview.noRequests", "No requests in this period")} />}
-        />
-      </div>
+      {known && (
+        <div className="mt-48">
+          <DataTable
+            aria-label={t("kaeso.analytics.tableLabel", "{dimension} in the period", { dimension: dimensionTitle(dim) })}
+            data={entities}
+            columns={columns}
+            getRowId={(e) => e.key}
+            loading={loading}
+            error={now.isError}
+            onRetry={() => void now.refetch()}
+            {...(open ? { onRowClick: (e: Entity) => open(e.key) } : {})}
+            empty={<Empty size="compact" title={t("project.overview.noRequests", "No requests in this period")} />}
+          />
+        </div>
+      )}
     </div>
   );
 }

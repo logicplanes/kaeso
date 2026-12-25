@@ -57,7 +57,8 @@ const FEWEST_ROWS = 3;
 
 /**
  * The room a ranking keeps: that of its rows, so a grouping with few of them leaves no gap, at one height for every ranking of
- * it. While another period loads it stays as it was, so nothing under it moves twice.
+ * it. While another period loads it stays as it was, so nothing under it moves twice. On a first load nobody knows how many
+ * rows there will be, so what stands under a ranking waits for `useOnce`.
  */
 export function useRoom(loading: boolean, ...counts: number[]): number {
   const [last, setLast] = useState(ROWS);
@@ -65,6 +66,16 @@ export function useRoom(loading: boolean, ...counts: number[]): number {
   if (room !== last) setLast(room);
   return room;
 }
+
+/** Whether something has been known since the page came: what may move until then isn't drawn before. */
+export function useOnce(known: boolean): boolean {
+  const [once, setOnce] = useState(known);
+  if (known && !once) setOnce(true);
+  return once || known;
+}
+
+/** Of two rankings side by side the second stands under the first where there is one column, and waits there. A phone never draws it before. */
+export const BESIDE = "hidden @dashboard-2:flex";
 
 function series(o: Overview, id: string, m: Drawn): TimeSeries[] {
   const now: TimeSeries = {
