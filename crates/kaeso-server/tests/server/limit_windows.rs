@@ -460,6 +460,101 @@ async fn a_window_that_starts_on_the_half_hour_leaves_out_what_came_before_it() 
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
 }
 
+// As after an update from a release without quarter hours, which ran at `since`.
+async fn quarters_began(env: &Env, since: OffsetDateTime) {
+    let pg = &env.app.state.pg;
+    sqlx::query("DELETE FROM usage_quarter_hours WHERE quarter < $1")
+        .bind(since)
+        .execute(pg)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE usage_quarter_hours_since SET since = $1")
+        .bind(since)
+        .execute(pg)
+        .await
+        .unwrap();
+}
+
+fn request_budget(amount: u32, window: &Value) -> Value {
+    let mut body = json!({ "level": "project", "kind": "request_budget", "amount": amount });
+    body.as_object_mut()
+        .unwrap()
+        .extend(window.as_object().unwrap().clone());
+    body
+}
+
+// Quarter hours are kept since the release that brought them, so on the day it was installed only
+// the day's total holds what was used before.
+#[tokio::test]
+async fn budgets_count_what_was_used_on_the_day_quarter_hours_began() {
+    let env = common::v1::env(None, None).await;
+    let day = tomorrow(&env);
+    set_zone(&env, json!("Europe/Berlin")).await;
+    for hour in [8, 9] {
+        env.app.clock.set(utc(day, hour, 5));
+        assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+        settle(&env).await;
+    }
+    quarters_began(&env, utc(day, 10, 0)).await;
+    env.app.clock.set(utc(day, 10, 20));
+    assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+    settle(&env).await;
+
+    for window in [
+        json!({ "period": "day" }),
+        json!({ "period": "month" }),
+        json!({ "period": "day", "rolling": 3 }),
+    ] {
+        let lim = limit(&env, request_budget(4, &window)).await;
+        assert_eq!(lim["used"], "3", "{window}");
+    }
+    // A window that starts later that day knows only the quarter hours.
+    let lim = limit(&env, request_budget(4, &json!({ "period": "hour" }))).await;
+    assert_eq!(lim["used"], "1");
+
+    // The counters admission reads are built from the same usage.
+    assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+    settle(&env).await;
+    let r = ask(&env, &env.key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+}
+
+// An install set up or updated in the first hour of a UTC day has quarters from that midnight on,
+// which hold the whole day.
+#[tokio::test]
+async fn budgets_count_a_day_whose_quarter_hours_began_at_its_midnight_once() {
+    let env = common::v1::env(None, None).await;
+    let before = tomorrow(&env);
+    let day = before.next_day().unwrap();
+    for at in [utc(before, 12, 5), utc(day, 0, 5), utc(day, 1, 5)] {
+        env.app.clock.set(at);
+        assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+        settle(&env).await;
+    }
+    quarters_began(&env, utc(day, 0, 0)).await;
+    env.app.clock.set(utc(day, 2, 20));
+
+    let midnight = json!({ "period": "hour", "rolling": 3 });
+    let lim = limit(&env, request_budget(3, &midnight)).await;
+    assert_eq!(at(&lim["window_start"]), utc(day, 0, 0));
+    assert_eq!(lim["used"], "2");
+    let day_before = json!({ "period": "hour", "rolling": 27 });
+    let lim = limit(&env, request_budget(100, &day_before)).await;
+    assert_eq!(at(&lim["window_start"]), utc(before, 0, 0));
+    assert_eq!(lim["used"], "3");
+    // Berlin's day begins within the day before, which is known only as a whole and left out.
+    set_zone(&env, json!("Europe/Berlin")).await;
+    let lim = limit(&env, request_budget(100, &json!({ "period": "day" }))).await;
+    assert!(at(&lim["window_start"]) < utc(day, 0, 0));
+    assert_eq!(lim["used"], "2");
+
+    // The counter of the budget from midnight on lets through only what is left of it.
+    assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+    settle(&env).await;
+    let r = ask(&env, &env.key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+}
+
 #[tokio::test]
 async fn a_time_zone_that_comes_back_counts_what_was_used_meanwhile() {
     let env = common::v1::env(None, None).await;
