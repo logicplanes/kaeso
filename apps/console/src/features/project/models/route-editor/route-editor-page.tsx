@@ -165,6 +165,7 @@ function Start({ org, project }: { org: string; project: string }) {
         size="sm"
         variant="ghost"
         aria-label={t("models.route.back", "Back to aliases")}
+        data-leads-back
         // In the bar its picture stands on the gutter.
         className="max-lg:-ml-8"
         onClick={() => void navigate({ to: "/orgs/$org/projects/$project/models", params: { org, project }, search: { tab: "aliases" } })}

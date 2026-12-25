@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Banner,
@@ -151,15 +152,26 @@ function StepProblems({ ctx, id }: { ctx: InspectorContext; id: string }) {
 function StepActions({ ctx, step }: { ctx: InspectorContext; step: DraftStep }) {
   const phone = usePhone();
   const shifts = phone && !ctx.readOnly ? moves(ctx.root, step.id) : [];
+  const buttons = useRef(new Map<string, HTMLElement>());
+  const moved = useRef(false);
+  // A step that has become the first or the last has only the other way left, which takes the focus of the one pressed.
+  useLayoutEffect(() => {
+    if (moved.current && document.activeElement === document.body) [...buttons.current.values()][0]?.focus();
+    moved.current = false;
+  });
   return (
     <>
       {shifts.map((to) => (
         <Button
           key={to}
+          ref={(el) => void (el ? buttons.current.set(to, el) : buttons.current.delete(to))}
           size="sm"
           icon={to === "earlier" ? icons.moveUp : icons.moveDown}
           aria-label={moveLabel[to]()}
-          onClick={() => ctx.onMove(step.id, to)}
+          onClick={() => {
+            moved.current = true;
+            ctx.onMove(step.id, to);
+          }}
         />
       ))}
       <RemoveMenu ctx={ctx} step={step} />

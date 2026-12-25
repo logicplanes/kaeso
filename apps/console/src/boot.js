@@ -13,15 +13,12 @@
 
   const path = location.pathname;
   if (path !== "/" && !/^\/(orgs|settings)(\/|$)/.test(path)) return;
+  // Without the console's code there is no page on its way.
+  addEventListener("error", (e) => e.target instanceof HTMLScriptElement && root.removeAttribute("data-boot"), true);
   root.dataset.boot = /^\/(orgs\/[^/]+(\/projects\/[^/]+)?\/?)?$/.test(path) ? "overview" : "list";
-  const inside = /^\/orgs\/([^/]+)(\/projects\/[^/]+)?/.exec(path);
-  const org = inside && `/platform/v1/orgs/${inside[1]}`;
-  for (const href of [
-    "/platform/v1/auth/session",
-    "/platform/v1/me/memberships",
-    ...(org ? [`${org}/providers`] : []),
-    ...(inside?.[2] ? [org + inside[2], `${org}${inside[2]}/my-rights`] : []),
-  ]) {
+  // Only what the console's first route asks for at once, signed in or not. A browser keeps an answer nobody took, a refusal
+  // too, and would hand it to the page a person opens after signing in.
+  for (const href of ["/platform/v1/auth/session", "/platform/v1/me/memberships"]) {
     const link = document.createElement("link");
     link.rel = "preload";
     link.as = "fetch";

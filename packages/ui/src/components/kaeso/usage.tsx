@@ -134,8 +134,12 @@ export const LimitMeter = forwardRef<HTMLDivElement, LimitMeterProps>(function L
               </>
             )}
             <span className="font-medium text-fg-secondary tabular">{valueLabel}</span>
-            {phone ? " " : " · "}
-            {phone && typeof win === "string" ? win.charAt(0).toLocaleLowerCase() + win.slice(1) : win}
+            {win && (
+              <>
+                {"\u00a0· "}
+                {win}
+              </>
+            )}
           </span>
           {resets && <span>{resets}</span>}
         </span>

@@ -47,7 +47,7 @@ describe("PageHeader", () => {
         }
       />,
     );
-    const slot = screen.getByRole("tablist").parentElement!.parentElement!;
+    const slot = screen.getByRole("tablist").closest(".tabs-room");
     expect(slot).toHaveClass("ml-8", "flex-1");
     expect(screen.getByRole("banner")).toHaveClass("px-gutter");
   });
@@ -71,7 +71,7 @@ describe("PageHeader", () => {
     // they're down to 160px, so a page's name is never cut short for a tab.
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.className).not.toMatch(/shrink-/);
-    expect(screen.getByRole("tablist").parentElement!.parentElement).toHaveClass("flex-1", "tabs-room");
+    expect(screen.getByRole("tablist").closest(".tabs-room")).toHaveClass("flex-1");
     // The box around a back button and the title steps aside, so the back button never shrinks under the tabs.
     expect(heading.parentElement).toHaveClass("lg:contents");
   });

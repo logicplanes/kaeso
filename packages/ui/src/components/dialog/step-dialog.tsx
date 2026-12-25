@@ -157,7 +157,7 @@ export const StepDialog = forwardRef<HTMLDivElement, StepDialogProps>(function S
   const controls = useMemo<StepDialogControls>(() => ({ advance: () => setAdvanced((n) => n + 1) }), []);
   const waiting = !!submitting || continuing;
   // The head of a phone's sheet closes it, so its foot has room for the way past steps that are fine as they are.
-  const finishes = phone && !last && !blocked && steps.slice(index + 1).every((s) => !s.blockedReason) ? step?.finishLabel : undefined;
+  const finishes = phone && !last && !blocked && steps.slice(index).every((s) => !s.blockedReason && !s.onContinue) ? step?.finishLabel : undefined;
   const progress = { current: index + 1, total: steps.length };
   const continueLabel = t("stepDialog.continue", "Continue");
   const [heardBefore, heardAfter = ""] = t("stepDialog.stepAnnouncement", "Step {current} of {total}: {title}", progress).split("{title}");

@@ -43,7 +43,7 @@ Every read is a TanStack Query query keyed by the request, and every change is a
 
 ## Styling
 
-The console has no styles of its own. `@logicplanes/kaeso-ui` provides every visible element and the stylesheet, and console code uses Tailwind only for layout, from the same token scale. A Vite plugin serves the library's pre-paint theme script as `/theme-init.js`, so the content security policy allows no inline script. The policy also requires Trusted Types for scripts and allows no Trusted Types policy, so no code can turn a string into HTML or a script, nor make a policy that would. The end-to-end suite's dev server reads these two rules from the image's `Caddyfile` and sends them too.
+The console has no styles of its own, except for the still shape of a page that `index.html` shows in a small window until the first page is drawn. `@logicplanes/kaeso-ui` provides every visible element and the stylesheet, and console code uses Tailwind only for layout, from the same token scale. A Vite plugin serves two pre-paint scripts as `/theme-init.js`: the library's, which sets the theme, and the console's `src/boot.js`, which marks that shape and asks at once who is signed in. Both come as a file, so the content security policy allows no inline script. The policy also requires Trusted Types for scripts and allows no Trusted Types policy, so no code can turn a string into HTML or a script, nor make a policy that would. The end-to-end suite's dev server reads these two rules from the image's `Caddyfile` and sends them too.
 
 ## Bundles
 

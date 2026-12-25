@@ -13,7 +13,7 @@ export const meta = {
     "The sidebar is a nav landmark and the panel is main.",
     "The first Tab stop is Skip to content, shown only while it has focus; it moves the focus to the panel, so the next Tab reaches the page's first control without passing the navigation.",
     "Below 1024px the page's own header is the one bar: its menu button first, named Open navigation, which says whether the sheet is open (aria-expanded) and takes the focus back when the sheet closes, then the title, the page's only h1. The page's tabs keep the keyboard's place when a tab brings a page of its own.",
-    "On a page whose header doesn't start with the menu button, the frame draws a bar itself, with the wordmark or phoneLead at its left and the same button at its right.",
+    "On a page whose header doesn't start with the menu button, and in a frame with phoneLead or phoneActions, the frame draws a bar itself, with the wordmark or phoneLead at its left and the same button at its right.",
     "A collapsed sidebar peeks when its expand button is held under the pointer for 750ms; the peek closes when the pointer leaves for the page, never dims it, and stays inside an embedded frame.",
     "Expanding the sidebar with the button or [ gives the focus back to the item that collapsed it, or to its collapse button.",
   ],
@@ -100,7 +100,6 @@ export function App() {
         <AppFrame
           fill="parent"
           wordmark={false}
-          phoneLead={switcher}
           sidebar={
             <Sidebar aria-label="Main">
               <Sidebar.Brand lead={switcher} wordmark={false}>
@@ -217,7 +216,6 @@ function Frame({
         <AppFrame
           fill="parent"
           wordmark={wordmark}
-          phoneLead={lead}
           sidebar={
             <Sidebar aria-label="Main">
               <Sidebar.Brand lead={lead} wordmark={wordmark}>

@@ -65,7 +65,8 @@ export function LogVolume({
                 section.current?.focus();
                 onFailed();
               }}
-              {...(v.errors > 0 && filters.failed === undefined ? {} : { className: "invisible", "aria-hidden": true, tabIndex: -1 })}
+              // Out of sight it only keeps the row's height.
+              {...(v.errors > 0 && filters.failed === undefined ? {} : { className: "invisible w-0 overflow-hidden", "aria-hidden": true, tabIndex: -1 })}
             >
               <span className="inline-flex items-center gap-6">
                 {phone && FAILED}

@@ -1,4 +1,4 @@
-import { forwardRef, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../utils/cn.js";
 import { Icon, type IconData } from "../icon/icon.js";
@@ -53,27 +53,36 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
       )}
       {/* The tabs start at no width and take only the room the title and actions leave, so a page's name is never cut
           short to make room for a tab; they scroll from there, and only a title that would leave them under 160px (260px in a header with `wide-tabs`) gives way. */}
-      {tabs && (wide ? <div className="ml-8 flex-1 tabs-room">{tabs}</div> : <PhoneTabs>{tabs}</PhoneTabs>)}
+      {tabs && <HeaderTabs wide={wide}>{tabs}</HeaderTabs>}
       <div className="page-head-actions ml-auto flex shrink-0 items-center justify-end gap-8">{actions}</div>
     </header>
   );
 });
 PageHeader.displayName = "PageHeader";
 
-// The tabs' own element, which AppFrame.Body takes in; on a page without one it is the header's second row.
-function PhoneTabs({ children }: { children: ReactNode }) {
+const never = () => () => undefined;
+const useInBrowser = () =>
+  useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+
+// The tabs stand in an element of their own, which AppFrame.Body takes in under 1024px; on a page without one, and beside
+// the sidebar, it stays in the header. It is the same one at every width, so a turned tablet keeps the tab that is chosen.
+function HeaderTabs({ wide, children }: { wide: boolean; children: ReactNode }) {
   const { tops } = useAppFrame();
   const home = useRef<HTMLDivElement | null>(null);
-  const [host] = useState(() => {
-    const el = document.createElement("div");
-    el.className = "phone-tabs";
-    return el;
-  });
-  useLayoutEffect(() => (home.current ? tops.head(host, home.current) : undefined), [tops, host]);
+  const inBrowser = useInBrowser();
+  const host = useMemo(() => (inBrowser ? document.createElement("div") : null), [inBrowser]);
+  useLayoutEffect(() => {
+    if (host) host.className = wide ? "contents" : "phone-tabs";
+  }, [host, wide]);
+  useLayoutEffect(() => (host && home.current ? tops.head(host, home.current) : undefined), [tops, host]);
   return (
-    <div ref={home} className="order-last basis-full empty:hidden">
-      {createPortal(children, host)}
+    <div ref={home} className={wide ? "ml-8 flex-1 tabs-room" : "order-last basis-full empty:hidden"}>
+      {host ? createPortal(children, host) : children}
     </div>
   );
 }
-PhoneTabs.displayName = "PageHeader.PhoneTabs";
+HeaderTabs.displayName = "PageHeader.Tabs";

@@ -62,16 +62,16 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   const Main = fill === "screen" ? "main" : "div";
   useEffect(() => (wide || fill === "parent" ? undefined : watchKeyboard()), [wide, fill]);
   const [tops] = useState(createTops);
+  const left = useRef(0);
   const frame = useMemo(
     () => ({
-      openNav: (from?: HTMLButtonElement) => {
-        if (from) toggle.current = from;
-        setNavOpen(true);
-      },
+      openNav: () => setNavOpen(true),
+      toggle,
       navOpen,
       embedded: fill === "parent",
       sheetReady,
       tops,
+      left,
     }),
     [fill, navOpen, tops],
   );
@@ -85,6 +85,8 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
       <div
         ref={ref}
         data-app-frame={fill}
+        // What only the frame's bar can show keeps that bar on every page.
+        {...(phoneLead || phoneActions ? { "data-keeps-bar": "" } : {})}
         className={cn(
           "relative isolate flex w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row lg:bg-chrome",
           KAESO_APP_FRAME_VARIANTS.fill[fill].classes,
@@ -290,6 +292,9 @@ function FrameSheet({
     dismiss();
   })?.NavSheet;
   const pending = (navOpen || peeking) && !NavSheet;
+  // Known until it has closed, since only then the focus goes back: to the button that opened it, and nowhere after a peek.
+  const [asked, setAsked] = useState(false);
+  if ((navOpen || peeking) && asked !== navOpen) setAsked(navOpen);
   useLayoutEffect(() => {
     ready.current = !!NavSheet;
   });
@@ -299,7 +304,7 @@ function FrameSheet({
     <NavSheet
       open={navOpen || peeking}
       peek={peeking && !navOpen}
-      {...(navOpen ? { returnFocus: toggle } : {})}
+      {...(asked ? { returnFocus: toggle } : {})}
       onOpenChange={(o) => {
         if (!o) dismiss();
       }}
@@ -330,9 +335,26 @@ function usePendingDismiss(pending: boolean, toggle: RefObject<HTMLElement | nul
   }, [pending, toggle, dismiss]);
 }
 
+/** How long the next page may take to bring its own menu button. */
+const HANDOVER = 10_000;
+
 const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function AppFrameMenuButton({ className }, ref) {
-  const { openNav, navOpen, sheetReady } = useAppFrame();
+  const { openNav, toggle, navOpen, sheetReady, left } = useAppFrame();
   const wide = useWide();
+  const own = useRef<HTMLButtonElement | null>(null);
+  const refs = useMemo(() => mergeRefs(own, ref), [ref]);
+  // A page takes its button with it. When a link in the navigation was followed, the next page's button is where the focus
+  // goes as the navigation closes, or takes it over if the first one had it back already.
+  useLayoutEffect(() => {
+    const el = own.current;
+    if (!el) return;
+    if (toggle.current && !toggle.current.isConnected) toggle.current = el;
+    if (performance.now() - left.current < HANDOVER && el.ownerDocument.activeElement === el.ownerDocument.body) el.focus({ preventScroll: true });
+    left.current = 0;
+    return () => {
+      if (el.ownerDocument.activeElement === el) left.current = performance.now();
+    };
+  }, [toggle, left]);
   const { collapsed, setCollapsed, peeking, setPeeking, shortcut } = useSidebar();
   const intent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(intent.current), []);
@@ -341,7 +363,7 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
     <Button
       variant="ghost"
       size="sm"
-      ref={ref}
+      ref={refs}
       onPointerEnter={() => {
         clearTimeout(intent.current);
         if (collapsed && wide && !peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
@@ -362,7 +384,10 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
       onClick={(e) => {
         clearTimeout(intent.current);
         if (collapsed && wide) setCollapsed(false, { animate: e.detail > 0 });
-        else openNav(e.currentTarget);
+        else {
+          toggle.current = e.currentTarget;
+          openNav();
+        }
       }}
       // In the bar its picture, not its box, stands on the gutter.
       className={cn("max-lg:-ml-8 lg:hidden", collapsed && "lg:inline-flex", className)}
@@ -430,19 +455,19 @@ const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody
       {!wide && (
         <div className="phone-top">
           <div ref={slot} />
-          {top}
+          {top && <div className="phone-top-bar">{top}</div>}
         </div>
       )}
       <GutterContent padded={padding === "page" || padding === "cards"}>{children}</GutterContent>
     </div>
   );
-  return wide && top ? (
+  // The body keeps its place among its siblings at every width and whether or not there is a top, so neither a turned
+  // tablet nor a toolbar that appears draws the page anew and loses what was typed in it.
+  return (
     <>
-      {top}
+      {wide ? top : null}
       {body}
     </>
-  ) : (
-    body
   );
 });
 Body.displayName = "AppFrame.Body";
@@ -483,11 +508,9 @@ const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrame
       </div>
     </Body>
   );
-  return wide ? (
-    page
-  ) : (
+  return (
     <>
-      <PageHeader start={<MenuButton />} title={title} place={place} actions={actions} />
+      {wide ? null : <PageHeader start={<MenuButton />} title={title} place={place} actions={actions} />}
       {page}
     </>
   );

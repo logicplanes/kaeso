@@ -61,6 +61,15 @@ describe("the back gesture on a phone", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     expect(router.state.location.pathname).toBe(projectPath("keys"));
 
+    // The entry is held again for the next layer, and still after the page has written its address anew, twice.
+    await waitFor(() => expect(held()).toBe(true));
+    const entries = window.history.length;
+    for (const search of ["?tab=archived", "?tab=active"]) {
+      await act(() => router.navigate({ href: projectPath("keys") + search, replace: true }));
+      await waitFor(() => expect(held()).toBe(true));
+      expect(window.history).toHaveLength(entries);
+    }
+
     // The next one leaves: it passes by the page's first entry, which would show the same page once more.
     await user.click(screen.getByRole("button", { name: "More actions" }));
     await screen.findByRole("menu");

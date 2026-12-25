@@ -1,4 +1,5 @@
 import { forwardRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { usePhone } from "../../hooks/use-phone.js";
 import { cn } from "../../utils/cn.js";
 import { useGutterPadded, useInset } from "../../utils/inset.js";
 import { arrowFocus } from "../../utils/arrow-focus.js";
@@ -30,7 +31,9 @@ export const FilterRow = forwardRef<HTMLDivElement, FilterRowProps>(function Fil
   ref,
 ) {
   const inset = useInset();
-  const padded = useGutterPadded();
+  const phone = usePhone();
+  // On a phone a settings page's lists and their controls run to its edges, so its own padding is theirs.
+  const padded = useGutterPadded() && phone;
   const t = useUiText();
   const size = sizeProp ?? (inset || padded ? "inset" : "md");
   return (

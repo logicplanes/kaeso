@@ -689,17 +689,27 @@
   }
 }
 
-/* The bar of a page takes the place of the frame's own, except in a desktop app's window, whose title bar that is. */
-:root:not([data-shell]) [data-app-frame]:has([data-page-bar]) > [data-phone-bar]:not(:has([data-frame-band])) {
-  display: none;
-}
-@media (width < 64rem) {
-  :root:not([data-shell]) [data-app-frame]:has([data-page-bar]):not(:has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] {
-    padding-top: env(safe-area-inset-top, 0px);
+/* The bar of a page takes the place of its own frame's, if it leads somewhere: to the navigation, or with `data-leads-back`
+   to where the page came from. Not where the frame's shows more than that button (`data-keeps-bar`, a window's tabs), and
+   not in a window of the app for Mac, whose title bar the frame's is. */
+:root:not([data-shell="macos"]) {
+  & [data-app-frame="parent"]:not([data-keeps-bar]):has([data-page-bar] :is([data-sidebar-expand], [data-leads-back])),
+  & [data-app-frame="screen"]:not([data-keeps-bar]):has([data-page-bar] :is([data-sidebar-expand], [data-leads-back]):not([data-app-frame="parent"] *)) {
+    & > [data-phone-bar]:not(:has([data-frame-band])) {
+      display: none;
+    }
+    @media (width < 64rem) {
+      &:not(:has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] {
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+    }
   }
-  /* A window's tabs keep the button that opens the navigation beside them, and so does the frame's bar on a page whose
-     header doesn't start with one. */
-  [data-app-frame]:has(> [data-phone-bar] [data-frame-band]) [data-sidebar-expand],
+}
+/* A frame's bar that stays has the button that opens the navigation, and so does the one on a page whose header doesn't
+   start with it. */
+@media (width < 64rem) {
+  [data-app-frame]:is([data-keeps-bar], :has(> [data-phone-bar] [data-frame-band])) > [data-sidebar-follows] [data-sidebar-expand],
+  :root[data-shell="macos"] [data-sidebar-expand],
   [data-sidebar-expand]:not([data-page-bar] *) {
     display: none;
   }
@@ -713,6 +723,12 @@
   }
   .px-gutter > * > &,
   .px-gutter > * > * > & {
+    @apply -mx-gutter;
+  }
+}
+/* What stands over the content brings its own gutter, also in a body that has one. */
+@utility phone-top-bar {
+  .px-gutter > * > & {
     @apply -mx-gutter;
   }
 }

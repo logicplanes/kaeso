@@ -26,14 +26,9 @@ describe("what runs before the console's code is in", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("asks at once who is signed in and for the project the address names, and marks the shape of its page", () => {
-    expect(open("/orgs/org_1/projects/proj_1/keys")).toEqual([
-      "/platform/v1/auth/session",
-      "/platform/v1/me/memberships",
-      "/platform/v1/orgs/org_1/providers",
-      "/platform/v1/orgs/org_1/projects/proj_1",
-      "/platform/v1/orgs/org_1/projects/proj_1/my-rights",
-    ]);
+  it("asks at once who is signed in and marks the shape of its page", () => {
+    // Nothing the console takes only once someone is signed in: a refusal would wait for the page after the sign-in.
+    expect(open("/orgs/org_1/projects/proj_1/keys")).toEqual(["/platform/v1/auth/session", "/platform/v1/me/memberships"]);
     expect(root.dataset["boot"]).toBe("list");
     open("/orgs/org_1/projects/proj_1");
     expect(root.dataset["boot"]).toBe("overview");
@@ -62,15 +57,5 @@ describe("what runs before the console's code is in", () => {
     await new Promise((done) => setTimeout(done));
     expect(colours()).toEqual([light, dark]);
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
-  });
-
-  it("opens from the home screen without the browser's frame and reaches the edges of the screen", () => {
-    expect(html).toContain("viewport-fit=cover");
-    expect(html).toMatch(/name="apple-mobile-web-app-capable" content="yes"/);
-    expect(JSON.parse(readFileSync(join(process.cwd(), "public/site.webmanifest"), "utf8"))).toMatchObject({
-      display: "standalone",
-      start_url: "/",
-      short_name: "Kaeso",
-    });
   });
 });

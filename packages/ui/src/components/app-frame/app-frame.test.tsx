@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRef, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFrame } from "./app-frame.js";
+import { useAppFrame } from "./frame-context.js";
 import { NavSheet } from "./nav-sheet.js";
 import { PageHeader } from "../page-header/page-header.js";
 import { Sidebar } from "../sidebar/sidebar.js";
@@ -583,11 +584,119 @@ describe("the page's own bar in a small window", () => {
   };
   const bodyOf = (el: HTMLElement) => el.closest("[data-frame-body]");
 
-  it("takes the place of the frame's bar, except in a desktop app's window", () => {
-    const css = readFileSync(join(process.cwd(), "src/styles/kaeso.css"), "utf8");
-    expect(css).toMatch(
-      /:root:not\(\[data-shell\]\) \[data-app-frame\]:has\(\[data-page-bar\]\) > \[data-phone-bar\]:not\(:has\(\[data-frame-band\]\)\) \{\s+display: none;/,
+  // That it is hidden is measured in a browser (apps/console/first-load/small-window.spec.ts).
+  it("leaves the frame its bar where that shows what nothing else does", () => {
+    phone();
+    const { rerender } = render(<Shell />);
+    const frame = () => document.querySelector("[data-app-frame]");
+    expect(frame()).not.toHaveAttribute("data-keeps-bar");
+    rerender(<Shell phoneLead={<OrgSwitcher name="Northwind Labs" />} />);
+    expect(frame()).toHaveAttribute("data-keeps-bar");
+    rerender(<Shell phoneActions={<Button size="sm" icon={icons.search} aria-label="Search" />} />);
+    expect(frame()).toHaveAttribute("data-keeps-bar");
+  });
+
+  it("keeps what was typed, chosen and opened when a turned tablet crosses the width of the sidebar", async () => {
+    const Turned = ({ settings = false }: { settings?: boolean }) => (
+      <Sidebar.Provider shortcut={false}>
+        <AppFrame sidebar={<Sidebar aria-label="Console">{null}</Sidebar>}>
+          {settings ? (
+            <AppFrame.Settings title="Preferences">
+              <input aria-label="Name" />
+            </AppFrame.Settings>
+          ) : (
+            <>
+              <PageHeader
+                start={<AppFrame.MenuButton />}
+                title="API keys"
+                tabs={
+                  <Tabs variant="pill" defaultValue="active">
+                    <Tabs.List aria-label="Keys">
+                      <Tabs.Tab value="active">Active</Tabs.Tab>
+                      <Tabs.Tab value="archived">Archived</Tabs.Tab>
+                    </Tabs.List>
+                  </Tabs>
+                }
+              />
+              <AppFrame.Body top={<Toolbar aria-label="Filters">Search</Toolbar>}>
+                <input aria-label="Name" />
+              </AppFrame.Body>
+            </>
+          )}
+        </AppFrame>
+      </Sidebar.Provider>
     );
+    const { rerender } = render(<Turned />);
+    const cross = async () => {
+      const field = screen.getByRole("textbox", { name: "Name" });
+      await userEvent.type(field, "checkout-web");
+      for (const width of [820, 600, 820, 1280]) {
+        act(() => setViewport(width));
+        expect(screen.getByRole("textbox", { name: "Name" }), `at ${width}px`).toBe(field);
+        expect(field).toHaveValue("checkout-web");
+      }
+    };
+    await userEvent.click(screen.getByRole("tab", { name: "Archived" }));
+    await cross();
+    expect(screen.getByRole("tab", { name: "Archived" })).toHaveAttribute("aria-selected", "true");
+    rerender(<Turned settings />);
+    await cross();
+  });
+
+  it("keeps the page when its toolbar comes or goes", async () => {
+    const Rows = ({ many }: { many: boolean }) => (
+      <AppFrame.Body top={many && <Toolbar aria-label="Filters">Search</Toolbar>}>
+        <input aria-label="Name" />
+      </AppFrame.Body>
+    );
+    const { rerender } = render(<Rows many={false} />);
+    const field = screen.getByRole("textbox", { name: "Name" });
+    rerender(<Rows many />);
+    expect(screen.getByRole("toolbar")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Name" })).toBe(field);
+  });
+
+  it("hands the focus to the next page's menu button when a link in the navigation takes the first one's away", async () => {
+    phone();
+    const Pages = () => {
+      const [page, setPage] = useState("Keys");
+      return (
+        <Sidebar.Provider shortcut={false}>
+          <AppFrame
+            sidebar={
+              <Sidebar aria-label="Console">
+                <Sidebar.Item icon={icons.key} onClick={() => setPage("Limits")}>
+                  Limits
+                </Sidebar.Item>
+              </Sidebar>
+            }
+          >
+            <PageHeader key={page} start={<AppFrame.MenuButton />} title={page} />
+          </AppFrame>
+        </Sidebar.Provider>
+      );
+    };
+    render(<Pages />);
+    await userEvent.click(within(document.querySelector<HTMLElement>("[data-page-bar]")!).getByRole("button", { name: "Open navigation" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Limits" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Limits", hidden: true })).toBeInTheDocument();
+    await waitFor(() => expect(within(document.querySelector<HTMLElement>("[data-page-bar]")!).getByRole("button", { name: "Open navigation" })).toHaveFocus());
+  });
+
+  it("opens the navigation for an app's own button too, whatever its click handler is given", async () => {
+    phone();
+    const Own = () => <Button onClick={useAppFrame().openNav}>Pages</Button>;
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <AppFrame sidebar={<Sidebar aria-label="Console">{null}</Sidebar>}>
+          <Own />
+        </AppFrame>
+      </Sidebar.Provider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Pages" }));
+    expect(await screen.findByRole("dialog", { name: "Navigation" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull());
   });
 
   it("opens the navigation from the page's menu button, says so, and gives it the focus back", async () => {

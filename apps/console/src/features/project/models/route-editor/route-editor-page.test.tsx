@@ -764,8 +764,12 @@ describe("RouteEditorPage", () => {
     expect(screen.queryByRole("button", { name: "Try earlier" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Try later" }));
     expect(names()).not.toEqual(before);
-    await user.click(await screen.findByRole("button", { name: "Try earlier" }));
+    // The step is the last now, so the button just pressed is gone and the other one has the focus.
+    expect(screen.queryByRole("button", { name: "Try later" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try earlier" })).toHaveFocus());
+    await user.keyboard("{Enter}");
     expect(names()).toEqual(before);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try later" })).toHaveFocus());
   });
 
   it("moves a fallback earlier or later and swaps a condition's branches from a step's actions", async () => {

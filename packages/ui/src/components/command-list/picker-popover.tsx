@@ -49,11 +49,18 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
   const layer = usePhoneLayer<HTMLDivElement>();
   const refs = useMemo(() => mergeRefs(layer.ref, ref), [layer.ref, ref]);
-  const change = onOpenChange ? { onOpenChange: (o: boolean) => onOpenChange(o) } : {};
-  const state = open !== undefined ? { open } : {};
+  // Held here, so one that is open stays open when a turned tablet makes a sheet of it or a popover again.
+  const [own, setOwn] = useState(false);
+  const state = {
+    open: open ?? own,
+    onOpenChange: (o: boolean) => {
+      setOwn(o);
+      onOpenChange?.(o);
+    },
+  };
   if (narrow)
     return (
-      <BaseDialog.Root {...state} {...change}>
+      <BaseDialog.Root {...state}>
         <BaseDialog.Trigger render={trigger} />
         <BaseDialog.Portal container={container}>
           <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay opacity-50 backdrop-motion" />
@@ -78,7 +85,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
       </BaseDialog.Root>
     );
   return (
-    <BasePopover.Root {...state} {...change} modal={false}>
+    <BasePopover.Root {...state} modal={false}>
       <BasePopover.Trigger render={trigger} />
       <BasePopover.Portal container={container}>
         <BasePopover.Positioner

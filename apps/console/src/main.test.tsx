@@ -40,8 +40,14 @@ describe("the console at start in a window that draws its pages in tabs", () => 
     Object.assign(window, { kaesoShell: { platform: "macos", tabs: { saved: null }, post: () => {} } });
     const root = document.createElement("div");
     root.id = "root";
-    document.body.append(root);
+    // What index.html and boot.js leave for the first page in a small window; this start has to clear it away like a browser's.
+    const shape = document.createElement("div");
+    shape.id = "boot";
+    document.body.append(root, shape);
+    document.documentElement.dataset["boot"] = "list";
     await import("./main");
     expect(await screen.findByText("Ihr Name, Ihr Bild und Ihre E-Mail-Adresse, wie Ihre Kollegen sie sehen.", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(shape.isConnected).toBe(false);
+    expect(document.documentElement).not.toHaveAttribute("data-boot");
   });
 });

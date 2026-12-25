@@ -10,7 +10,7 @@ export const docs = {
       place:
         "Under the title, 12px and quiet, in the bar of a small window: the project or area the page belongs to, which the sidebar says beside a wide one.",
       start:
-        "Before everything: AppFrame.MenuButton, which opens the navigation under 1024px and shows beside a wide window only while its sidebar is collapsed; an editor puts its way back there instead.",
+        "Before everything: AppFrame.MenuButton, which opens the navigation under 1024px and shows beside a wide window only while its sidebar is collapsed; an editor puts its way back there instead. Under 1024px a header that starts with either is the page's one bar, and the frame leaves out its own with `phoneLead` and `phoneActions`; mark a way back with `data-leads-back`.",
       tabs: "Pill tabs after the title.",
       title: "The page's title (17/600), alone: no label above it.",
     },

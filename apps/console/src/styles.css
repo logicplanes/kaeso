@@ -19,7 +19,7 @@
   #boot .boot-bar {
     @apply relative flex h-48 flex-col justify-center gap-8 pl-32;
     /* The menu button's two lines, where the bar will have them. */
-    & > i {
+    & > i:nth-child(-n + 2) {
       @apply absolute left-2 h-2 w-12;
     }
     & > i:first-child {

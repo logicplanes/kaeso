@@ -57,7 +57,7 @@ describe("LimitMeter", () => {
     render(<LimitMeter kind="spend" scope="Spend budget" window="Per month" used={7290} limit={90} valueLabel="$7,290.13 of $90.00" resets="Resets 1 Jan" />);
     const over = screen.getByText("Over the limit, requests refused");
     expect(over).toHaveClass("max-sm:block");
-    expect(over.parentElement).toHaveTextContent("Over the limit, requests refused$7,290.13 of $90.00 per month");
+    expect(over.parentElement).toHaveTextContent("Over the limit, requests refused$7,290.13 of $90.00 · Per month");
     vi.restoreAllMocks();
   });
   it("shows a hard limit with its window and reset", () => {

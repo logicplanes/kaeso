@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { longestLifetime } from "~/kaeso/expiry-picker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -390,7 +391,7 @@ function RotateKeyFlow({ org, project, k, open, onClose }: { org: string; projec
   const projectView = useQuery(projectQuery(org, project));
   const orgView = useQuery(orgQuery(org));
   const access = useQuery({ ...modelAccessQuery(org, project, { kind: "key", id: k.id }), enabled: rights.has("limits.view") });
-  const maxDays = projectView.data?.max_key_lifetime_days ?? orgView.data?.max_key_lifetime_days ?? null;
+  const maxDays = longestLifetime(projectView.data, orgView.data) ?? null;
   const choices = useRotationChoices(maxDays);
   const [created, setCreated] = useState<{ key: CreatedKey_KeyView; models: string[] } | null>(null);
   const reveal = useKeyReveal(org, project, created, onClose, {

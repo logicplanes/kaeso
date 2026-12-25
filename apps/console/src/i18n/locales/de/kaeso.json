@@ -704,6 +704,5 @@
   "kaeso.rowUsage.requestsPhone": "Anfragen, 30 Tage",
   "kaeso.home.lastDays": "Letzte {count} Tage",
   "kaeso.createKey.now": "Jetzt erstellen",
-  "kaeso.createKey.nowHint": "Jetzt erstellen: Er läuft in {count, plural, one {# Tag} other {# Tagen}} ab und ruft die Modell-API auf.",
-  "kaeso.createKey.nowHintAsIs": "Jetzt erstellen: Er ruft die Modell-API auf, wie in den nächsten Schritten eingestellt."
+  "kaeso.createKey.nowHint": "Wenn Sie ihn jetzt erstellen, läuft er in {count, plural, one {# Tag} other {# Tagen}} ab und ruft die Modell-API auf."
 }

@@ -7,6 +7,7 @@ import { SignInWhenSessionEnds } from "~/auth/session-end";
 import { useSession } from "~/auth/session";
 import { useWhatsNewAsked } from "./whats-new-request";
 import { ConnectionToast } from "./connection-banner";
+import { onFirstPop } from "./first-pop";
 import { ShortcutsHost } from "./shortcuts";
 import { usePhone } from "./use-phone";
 import { FeedbackHost } from "./feedback-host";
@@ -21,17 +22,32 @@ const PLACE_MS = 6000;
 
 // Back and forward return to the place in the list a person left, also where its rows come from the network again: the
 // place is taken once the page is tall enough for it, unless the person has moved on by then.
+const PLACES = "kaeso:places";
+const PLACES_KEPT = 60;
+// One for the whole window: entries have keys of their own in every tab, and a reload keeps the history and so the places.
+const places = new Map<string, number>(savedPlaces());
+
+function savedPlaces(): [string, number][] {
+  try {
+    return JSON.parse(sessionStorage.getItem(PLACES) ?? "[]") as [string, number][];
+  } catch {
+    return [];
+  }
+}
+
 function BackScroll() {
   const router = useRouter();
   useEffect(() => {
-    const places = new Map<string, number>();
     const keyOf = (state: { __TSR_key?: string; key?: string }) => state.__TSR_key ?? state.key ?? "";
     let traversal = false;
     let stop = () => {};
     const leave = router.subscribe("onBeforeNavigate", ({ fromLocation, hrefChanged }) => {
       stop();
       const body = pageBody();
-      if (fromLocation && hrefChanged && body) places.set(keyOf(fromLocation.state), body.scrollTop);
+      if (!fromLocation || !hrefChanged || !body) return;
+      const key = keyOf(fromLocation.state);
+      places.delete(key);
+      places.set(key, body.scrollTop);
     });
     const arrive = router.subscribe("onRendered", ({ toLocation, pathChanged }) => {
       const place = traversal && pathChanged ? places.get(keyOf(toLocation.state)) : undefined;
@@ -40,7 +56,15 @@ function BackScroll() {
     const actions = router.history.subscribe(({ action }) => {
       traversal = action.type !== "PUSH" && action.type !== "REPLACE";
     });
-    return () => (stop(), leave(), arrive(), actions());
+    const save = () => {
+      try {
+        sessionStorage.setItem(PLACES, JSON.stringify([...places].slice(-PLACES_KEPT)));
+      } catch {
+        // Without storage, a reload starts at the top.
+      }
+    };
+    window.addEventListener("pagehide", save);
+    return () => (stop(), leave(), arrive(), actions(), window.removeEventListener("pagehide", save));
   }, [router]);
   return null;
 }
@@ -52,15 +76,20 @@ function takePlace(place: number): () => void {
   const stop = () => (cancelAnimationFrame(frame), moved.abort());
   for (const type of ["pointerdown", "wheel", "keydown"]) window.addEventListener(type, stop, { signal: moved.signal, capture: true, passive: true });
   let held = 0;
+  let calm = 0;
+  let last = -1;
   const step = () => {
     const body = pageBody();
     if (body) {
       // A page still too short for it goes as far as it can, which also has a long list ask for its next rows.
       if (Math.abs(body.scrollTop - place) > 1) body.scrollTop = place;
       else held += 1;
+      // One that has become shorter for good, with nothing on its way, is left alone at its end.
+      calm = body.scrollTop === last && !body.querySelector('[aria-busy="true"], [role="status"]') ? calm + 1 : 0;
+      last = body.scrollTop;
     }
     // Rows that load above may still move it once it's there, so it is held for a few frames.
-    if (held > 10 || performance.now() > until) stop();
+    if (held > 10 || calm > 60 || performance.now() > until) stop();
     else frame = requestAnimationFrame(step);
   };
   step();
@@ -85,33 +114,46 @@ function BackClosesLayers() {
     });
   }, [router, phone]);
   // Opened from the home screen or a link, the first page has none before it, so back would leave the console with a layer
-  // still open. Once a layer opens there, the browser gets one more entry for the same page. The router doesn't hear of
-  // it: it would load the page again, and on a slow line show its loading shape in place of what was just opened.
+  // still open. Once a layer opens there, the browser gets one more entry for the same page, and back from it closes the
+  // layer and goes forward to it again. The router hears of none of this: it would load the page anew.
   useEffect(() => {
     if (!phone) return;
     const state = () => (window.history.state ?? {}) as { __TSR_index?: number; held?: boolean };
-    let held = state().held === true;
-    const opened = () =>
-      setTimeout(() => {
-        if (state().held || (state().__TSR_index ?? 0) > 0 || !hasTopLayer()) return;
+    const first = () => (state().__TSR_index ?? 0) === 0;
+    let held = first() && state().held === true;
+    let returning = false;
+    const hold = (add: "pushState" | "replaceState") => {
+      held = true;
+      History.prototype[add].call(window.history, { ...state(), held }, "", window.location.href);
+    };
+    const look = () => void (!held && first() && hasTopLayer() && hold("pushState"));
+    const layers = new MutationObserver(look);
+    layers.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-open"] });
+    look();
+    const popped = onFirstPop((e) => {
+      if (returning) {
+        returning = false;
         held = true;
-        History.prototype.pushState.call(window.history, { ...state(), held }, "", window.location.href);
-      }, 80);
-    const popped = (e: PopStateEvent) => {
+        e.stopImmediatePropagation();
+        setTimeout(closeTopLayer);
+        return;
+      }
       const from = held;
-      held = state().held === true;
-      if (!from || held || (state().__TSR_index ?? 0) > 0) return;
+      held = first() && state().held === true;
+      if (!from || held || !first()) return;
       e.stopImmediatePropagation();
+      returning = hasTopLayer();
       // With nothing left to close, the person wants to leave, and the first entry would only show the same page again.
-      if (!closeTopLayer()) window.history.back();
-    };
-    document.addEventListener("click", opened, true);
-    window.addEventListener("popstate", popped, true);
-    return () => {
-      document.removeEventListener("click", opened, true);
-      window.removeEventListener("popstate", popped, true);
-    };
-  }, [phone]);
+      if (returning) window.history.forward();
+      else window.history.back();
+    });
+    const moved = router.history.subscribe(({ action }) => {
+      // A page that changes its address in place writes the entry anew, once this call is over.
+      if (action.type === "REPLACE" && held) setTimeout(() => first() && !state().held && hold("replaceState"));
+      if (action.type === "PUSH") held = false;
+    });
+    return () => (layers.disconnect(), popped(), moved());
+  }, [router, phone]);
   return null;
 }
 

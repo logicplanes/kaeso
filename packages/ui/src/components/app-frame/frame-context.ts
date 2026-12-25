@@ -56,20 +56,25 @@ export function createTops() {
 }
 
 export interface FrameContext {
-  /** Opens the navigation; the button that asked gets the focus back when it closes. */
-  openNav: (from?: HTMLButtonElement) => void;
+  openNav: () => void;
+  /** The button that opened the navigation, which gets the focus back when it closes. */
+  toggle: RefObject<HTMLButtonElement | null>;
   navOpen: boolean;
   embedded: boolean;
   sheetReady: RefObject<boolean>;
   tops: ReturnType<typeof createTops>;
+  /** When a page's menu button left with the focus on it, for the next page's to take over. */
+  left: RefObject<number>;
 }
 
 export const FrameCtx = createContext<FrameContext>({
   openNav: () => undefined,
+  toggle: { current: null },
   navOpen: false,
   embedded: false,
   sheetReady: { current: false },
   // Outside a frame the tabs stay in their header.
+  left: { current: 0 },
   tops: { head: (host, home) => (home.append(host), () => host.remove()), body: () => () => undefined },
 });
 export const useAppFrame = () => useContext(FrameCtx);

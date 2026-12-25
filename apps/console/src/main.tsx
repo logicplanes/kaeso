@@ -14,25 +14,28 @@ import "./styles.css";
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 
+// The shape index.html shows gives way to the first page that has its name, before it is painted, and in any case to the
+// first one the router has drawn.
+const drawn = () => {
+  watch.disconnect();
+  document.documentElement.removeAttribute("data-boot");
+  document.getElementById("boot")?.remove();
+};
+const watch = new MutationObserver(() => void (root.querySelector("h1") && drawn()));
+watch.observe(root, { childList: true, subtree: true });
+
 // A window of the app that draws its pages in tabs gets a router for each tab; a browser keeps one on its own history.
 async function app(): Promise<{ router: AppRouter; routers: () => readonly AppRouter[]; view: ReactNode }> {
   // Read here rather than through shell/desktop.ts, whose chunk would then load with every page in a browser too.
   const shell = window.kaesoShell;
   if (shell?.tabs && typeof shell.post === "function") return (await import("./shell/tabs/start")).startWindowTabs(shell.tabs, shell.post);
   const router = createAppRouter();
-  // The shape index.html shows gives way to the first page that has its name, before it is painted.
-  const drawn = new MutationObserver(() => {
-    if (!document.querySelector("#root h1")) return;
-    drawn.disconnect();
-    document.documentElement.removeAttribute("data-boot");
-    document.getElementById("boot")?.remove();
-  });
-  drawn.observe(document.body, { childList: true, subtree: true });
   return { router, routers: () => [router], view: <RouterProvider router={router} /> };
 }
 
 const started = app().then((started) => {
   translateRoutes(started.routers);
+  for (const router of started.routers()) router.subscribe("onRendered", drawn);
   void loadPageChunks(started.router, window.location.pathname);
   return started;
 });
