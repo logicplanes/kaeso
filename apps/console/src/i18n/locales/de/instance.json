@@ -213,7 +213,7 @@
   "instance.renameOrgHint": "Die Mitglieder sehen den neuen Namen sofort.",
   "instance.requestLogs": "Anfrageprotokolle",
   "instance.reset2fa": "Zwei-Faktor zurücksetzen",
-  "instance.reset2faConfirmHint": "Die Authenticator-App und die Wiederherstellungscodes von {name} funktionieren nicht mehr; eine E-Mail sagt es.",
+  "instance.reset2faConfirmHint": "Authenticator-App und Wiederherstellungscodes von {name} funktionieren nicht mehr; eine E-Mail informiert darüber.",
   "instance.reset2faHint": "Entfernt Authenticator-App und Wiederherstellungscodes.",
   "instance.reset2faQuestion": "Zwei-Faktor-Authentifizierung zurücksetzen?",
   "instance.restoreOrg": "Organisation wiederherstellen",
@@ -539,5 +539,6 @@
   "instance.domainsLabel": "Domains",
   "instance.domainsMany": "Eine oder mehrere, durch Kommas oder Leerzeichen getrennt.",
   "instance.owner": "Inhaber",
+  "instance.addOwnerTitle": "Inhaber hinzufügen",
   "instance.memberCount": "{count, plural, one {# Mitglied} other {# Mitglieder}}"
 }

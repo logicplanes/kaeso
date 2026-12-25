@@ -10,6 +10,7 @@
   "instance.addOwner": "Add owner",
   "instance.addOwnerHint": "They manage it with every right; it's recorded in its audit log.",
   "instance.addOwnerSubmit": "Add owner",
+  "instance.addOwnerTitle": "Add owner",
   "instance.admin": "Admin",
   "instance.adminSso.cleared": "No organization signs instance admins in",
   "instance.adminSso.disconnected": "{org} has no SSO connection, so this has no effect.",

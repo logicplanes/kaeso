@@ -309,7 +309,7 @@ function AppointOwnerDialog({
       open={open}
       onOpenChange={setOpen}
       size="sm"
-      title={t("instance.addOwnerSubmit", "Add owner")}
+      title={t("instance.addOwnerTitle", "Add owner")}
       description={t("instance.addOwnerHint", "They manage it with every right; it's recorded in its audit log.")}
       onSubmit={() => add(user)}
       footer={

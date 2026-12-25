@@ -539,5 +539,6 @@
   "instance.domainsLabel": "域名",
   "instance.domainsMany": "一个或多个，用逗号或空格分隔。",
   "instance.owner": "所有者",
+  "instance.addOwnerTitle": "添加所有者",
   "instance.memberCount": "{count, plural, other {# 名成员}}"
 }
