@@ -57,6 +57,14 @@ const tooltipRoot = lazyModule(() => import("./tooltip-root.js"), { base: () => 
 
 const words = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 
+// What is hidden from screen readers, such as a picture's initials, is no part of what they read.
+function readText(el: Element): string {
+  if (!el.querySelector("[aria-hidden=true]")) return el.textContent ?? "";
+  const read = el.cloneNode(true) as Element;
+  for (const hidden of read.querySelectorAll("[aria-hidden=true]")) hidden.remove();
+  return read.textContent ?? "";
+}
+
 function accessibleName(el: Element): string {
   const labelledBy = el.getAttribute("aria-labelledby");
   if (labelledBy)
@@ -64,7 +72,7 @@ function accessibleName(el: Element): string {
       .split(/\s+/)
       .map((id) => el.ownerDocument.getElementById(id)?.textContent ?? "")
       .join(" ");
-  return el.getAttribute("aria-label") ?? el.textContent ?? "";
+  return el.getAttribute("aria-label") ?? readText(el);
 }
 
 interface OwnDescription {

@@ -1109,3 +1109,15 @@ it("gives each part's element to its ref", () => {
   expect(refs.item.current).toBe(screen.getByRole("link", { name: "Overview" }));
   for (const ref of [refs.rail, refs.title, refs.content, refs.section]) expect(ref.current).toBeInstanceOf(HTMLDivElement);
 });
+
+it("reads a switcher's name once, whatever initials its picture consists of, and then what it is for", () => {
+  render(
+    <AppSidebar.Provider>
+      <AppSidebar.RailSwitcher avatar={<span aria-hidden>AO</span>} label="Ada Okafor" aria-label="Account and sign out">
+        <Menu.Item>Sign out</Menu.Item>
+      </AppSidebar.RailSwitcher>
+    </AppSidebar.Provider>,
+  );
+  const button = screen.getByRole("button", { name: "Ada Okafor" });
+  expect(button).toHaveAccessibleDescription("Account and sign out");
+});
