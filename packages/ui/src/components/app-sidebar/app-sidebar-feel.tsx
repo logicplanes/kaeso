@@ -54,21 +54,24 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, page: stri
   // An area whose panel was just put away stays quiet until the pointer has left it.
   const quiet = useRef<string | undefined>(undefined);
   const at = useRef(page);
-  const toRail = useCallback(() => {
-    const root = nav.current;
-    if (root?.querySelector("[data-sidebar-panel]")?.contains(root.ownerDocument.activeElement))
-      moveFocus(root.querySelector<HTMLElement>(`[data-area="${shown.current}"]`));
-  }, [nav]);
+  // Whether the focus was in the panel: what had it there may be gone with the last place's rows.
+  const focused = useRef(false);
+  const toRail = useCallback(
+    (area: string | undefined) => {
+      if (focused.current) moveFocus(nav.current?.querySelector<HTMLElement>(`[data-area="${area}"]`));
+    },
+    [nav],
+  );
   const hovered = useCallback(() => nav.current?.querySelector<HTMLElement>("[data-area]:hover")?.dataset.area, [nav]);
   // Before the next page is painted.
   useLayoutEffect(() => {
     if (at.current === page) return;
     at.current = page;
     if (!hidden || !open.current) return;
-    toRail();
+    toRail(current);
     quiet.current = hovered();
     setPeeking(false);
-  }, [page, hidden, toRail, hovered, setPeeking]);
+  }, [page, current, hidden, toRail, hovered, setPeeking]);
   useEffect(() => {
     open.current = peeking;
     stays.current = held;
@@ -91,7 +94,7 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, page: stri
     let kept = false;
     // What someone types into a field of the panel would go to the page instead.
     const leave = () => {
-      if (stays.current || kept) return;
+      if (stays.current || kept || root.querySelector(OPENED)) return;
       if (doc.activeElement instanceof HTMLInputElement && root.contains(doc.activeElement)) leaving = setTimeout(leave, LEAVE);
       else setPeeking(false);
     };
@@ -142,7 +145,7 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, page: stri
       const link = hidden && (e.target as Element).closest<HTMLAnchorElement>("[data-sidebar-panel] a[href]");
       if (!link) return;
       // Chosen by keyboard: the panel goes, and takes no focus with it.
-      if (!e.detail) toRail();
+      if (!e.detail) toRail(shown.current);
       // To another page it goes with that; people are on this one already.
       if (at.current !== undefined && link.pathname !== at.current) return;
       // Only once the link has had its click: with its panel gone first, the browser would load the whole page.
@@ -153,9 +156,11 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, page: stri
       if (e.key !== "Escape" || !open.current || root.querySelector(OPENED) || doc.querySelector(COVERED)) return;
       // Asked for from the page, it gives the focus back there.
       if (stays.current) return setCollapsed(true);
-      toRail();
+      toRail(shown.current);
       setPeeking(false);
     };
+    const onFocus = (e: FocusEvent) => (focused.current = !!(e.target as Element).closest("[data-sidebar-panel]"));
+    doc.addEventListener("focusin", onFocus);
     root.addEventListener("pointermove", onMove);
     root.addEventListener("pointerleave", onLeave);
     root.addEventListener("pointerenter", onEnter);
@@ -166,6 +171,7 @@ function usePeek(nav: RefObject<HTMLElement | null>, current: string, page: stri
     return () => {
       stop();
       clearTimeout(leaving);
+      doc.removeEventListener("focusin", onFocus);
       root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerleave", onLeave);
       root.removeEventListener("pointerenter", onEnter);

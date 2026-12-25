@@ -50,8 +50,9 @@ export const AppSidebarPickerPopup = forwardRef<HTMLDivElement, AppSidebarPicker
   // Where the panel is gone by then, its name can't be reached any more: the focus goes to the area it belongs to.
   const back = () => {
     const name = anchor.current;
-    if (!name?.closest("[inert]")) return name;
-    moveFocus(name.closest("[data-sidebar-root]")?.querySelector<HTMLElement>("[data-sidebar-rail] [data-area][aria-current]") ?? null);
+    if (name?.isConnected && !name.closest("[inert]")) return name;
+    // Once the list is gone from the page, as the name would get it.
+    queueMicrotask(() => moveFocus(document.querySelector<HTMLElement>("[data-sidebar-rail] [data-area][aria-current]")));
     return false;
   };
   return (
