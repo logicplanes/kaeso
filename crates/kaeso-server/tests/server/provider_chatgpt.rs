@@ -770,6 +770,26 @@ async fn only_models_the_account_lists_are_served() {
 }
 
 #[tokio::test]
+async fn an_account_renewed_by_a_clock_that_was_ahead_is_renewed_again_when_its_token_runs_out() {
+    let p = plan().await;
+    let right = kaeso_core::clock::Clock::now(&p.app.clock);
+    let ask = async || {
+        let hi = chat("openai/gpt-6.2-sol", "Hi");
+        let r = p.call("/v1/chat/completions", false, hi).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        p.access_token().await
+    };
+    let first = ask().await;
+    p.app.clock.set(right + time::Duration::days(10));
+    let ahead = ask().await;
+    assert_ne!(ahead, first, "due by the wrong clock");
+
+    // The clock is right again, and two hours later the token, good for one, has run out.
+    p.app.clock.set(right + time::Duration::hours(2));
+    assert_ne!(ask().await, ahead, "renewed again");
+}
+
+#[tokio::test]
 async fn a_signed_out_account_asks_for_a_new_sign_in_everywhere() {
     let p = plan().await;
     p.app.clock.advance(time::Duration::minutes(56));
