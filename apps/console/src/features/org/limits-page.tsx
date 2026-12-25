@@ -180,7 +180,7 @@ export function OrgLimitsPage({ org }: { org: string }) {
       }
     >
       <PageSection
-        {...(limits.data?.length ? { title: t("org.limits.count", "{count, plural, one {# limit} other {# limits}}", { count: limits.data.length }) } : {})}
+        count={limits.data?.length ? t("org.limits.count", "{count, plural, one {# limit} other {# limits}}", { count: limits.data.length }) : undefined}
       >
         <List
           stackOnPhone

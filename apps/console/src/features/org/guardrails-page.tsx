@@ -125,9 +125,11 @@ export function GuardrailsPage({ org }: { org: string }) {
       }
     >
       <PageSection
-        {...(guardrails.data?.length
-          ? { title: t("org.guardrails.count", "{count, plural, one {# guardrail} other {# guardrails}}", { count: guardrails.data.length }) }
-          : {})}
+        count={
+          guardrails.data?.length
+            ? t("org.guardrails.count", "{count, plural, one {# guardrail} other {# guardrails}}", { count: guardrails.data.length })
+            : undefined
+        }
       >
         <List
           stackOnPhone

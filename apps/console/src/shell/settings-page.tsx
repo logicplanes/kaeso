@@ -13,10 +13,13 @@ export function PageFilters(props: Omit<ComponentProps<typeof FilterRow>, "actio
   return <FilterRow {...props} {...(action ? { action } : {})} />;
 }
 
-/** The section a settings page's action adds to, where no row of filters stands over it. */
-export function PageSection(props: Omit<ComponentProps<typeof Section>, "actions" | "ref">) {
+/**
+ * The section a settings page's action adds to, where no row of filters stands over it. `count` stands opposite the action
+ * once it is known, and only there: a line of its own that comes with the list would push the list down.
+ */
+export function PageSection({ count, ...props }: Omit<ComponentProps<typeof Section>, "actions" | "ref"> & { count?: string | undefined }) {
   const actions = useContext(PageAction);
-  return <Section spacing="settings" {...props} {...(actions ? { actions } : {})} />;
+  return <Section spacing="settings" {...props} {...(actions ? { actions, ...(count ? { title: count } : {}) } : {})} />;
 }
 
 export function SettingsPage({

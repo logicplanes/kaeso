@@ -160,7 +160,7 @@ export function WebhooksPage({ org }: { org: string }) {
       }
     >
       <PageSection
-        {...(hooks.data?.length ? { title: t("org.webhooks.count", "{count, plural, one {# webhook} other {# webhooks}}", { count: hooks.data.length }) } : {})}
+        count={hooks.data?.length ? t("org.webhooks.count", "{count, plural, one {# webhook} other {# webhooks}}", { count: hooks.data.length }) : undefined}
       >
         <List
           stackOnPhone
