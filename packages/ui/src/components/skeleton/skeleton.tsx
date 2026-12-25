@@ -12,7 +12,7 @@ export const KAESO_SKELETON_VARIANTS = {
       description: "A bar inside a line of text, such as a title or a note still loading: it sits on the text's line, so the line keeps its height",
     },
     text: {
-      classes: "rounded-bar box-decoration-clone text-transparent before:content-[attr(data-text)]",
+      classes: "rounded-bar skeleton-text",
       description: "A bar on each line of a text known before the rest, given as `text`: it breaks where the text will, so nothing moves when it comes",
     },
     circle: { classes: "rounded-pill", description: "Avatars and icons" },
@@ -56,7 +56,7 @@ function skeletonShapes(
   shape: NonNullable<SkeletonProps["shape"]>,
   lines: number | undefined,
   className: string | undefined,
-  props: HTMLAttributes<HTMLDivElement> & { "data-text"?: string },
+  props: HTMLAttributes<HTMLDivElement> & { "data-text"?: string | undefined },
   ref: Ref<HTMLDivElement>,
 ) {
   if (shape === "fields") {

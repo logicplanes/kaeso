@@ -43,7 +43,7 @@ describe("Skeleton", () => {
     const text = container.querySelector("p > span");
     expect(text).toHaveAttribute("data-text", "Keeps request and reply bodies.");
     expect(text).toHaveAttribute("aria-hidden", "true");
-    expect(text).toHaveClass("box-decoration-clone", "before:content-[attr(data-text)]");
+    expect(text).toHaveClass("skeleton-text", "animate-skeleton");
     expect(text).toBeEmptyDOMElement();
     expect(screen.queryByText("Keeps request and reply bodies.")).not.toBeInTheDocument();
   });
@@ -104,8 +104,11 @@ describe("Skeleton", () => {
   });
 });
 
-describe("animate-skeleton", () => {
+describe("the skeleton's styles", () => {
   const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+  it("draw a known text unseen from its attribute, with a whole bar on each of its lines", () => {
+    expect(css).toMatch(/@utility skeleton-text \{\s*color: transparent;\s*-webkit-box-decoration-break: clone;\s*box-decoration-break: clone;\s*&::before \{\s*content: attr\(data-text\);/);
+  });
   it("keeps the shape's place unseen for the skeleton delay, then breathes, so a load faster than that shows nothing", () => {
     expect(css).toMatch(
       /@utility animate-skeleton \{\s*animation:\s*k-hidden 1ms var\(--k-skeleton-delay\) backwards,\s*k-pulse var\(--k-skeleton-duration\) var\(--k-ease-pulse\) var\(--k-skeleton-delay\) infinite;/,
