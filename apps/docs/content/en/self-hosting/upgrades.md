@@ -278,6 +278,8 @@ To go back to an older release:
 
 Without a migration between the two releases, steps 3 and 4 alone are enough. The installer and `kaeso up` ask the databases when they find an older `compose.yaml` beside a newer gateway. They start the older release when its data still fits, and otherwise go on with the newer one.
 
+Settings the older release doesn't know have to go first, because it doesn't start with an unknown one in its [configuration file](configuration.md#how-the-gateway-reads-settings). From 0.11.2 to 0.11.1, remove `idle_timeout` there and, in the console, every **Audio cache read price** a project has set: 0.11.1 can't load that project's models with one.
+
 ## Upgrading to 0.9.0
 
 With the updater on, install this release by hand once. It adds `docker-filter`, which the updater never recreates ([what the updater may do](#what-the-updater-may-do)), so the updater waits and the console shows the installer's command. Run it in the install's folder:
