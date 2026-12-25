@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { signedIn, user as person, whoAmI } from "~/test/fixtures";
 import { renderApp } from "~/test/render";
+import account from "./locales/de/account.json";
+
+// A sentence only the profile page has.
+const GERMAN = account["account.deleteHint"];
 
 const gate = vi.hoisted(() => {
   let open!: () => void;
@@ -30,12 +34,12 @@ describe("a page in German", () => {
   it("is drawn once its route's texts are in, never in English first", async () => {
     signedIn({ session: whoAmI({ user: person({ is_instance_admin: false }), locale: "de" }) });
     const { router } = await renderApp("/settings/account/profile", { locale: "de" });
-    expect(await screen.findByText("Sie verlassen alle Organisationen; nicht rückgängig zu machen.")).toBeInTheDocument();
+    expect(await screen.findByText(GERMAN)).toBeInTheDocument();
 
     const going = router.navigate({ to: "/settings/about" });
     await waitFor(() => expect(router.state.status).toBe("pending"));
     expect(screen.queryByText("The open-source AI gateway you run yourself")).not.toBeInTheDocument();
-    expect(screen.getByText("Sie verlassen alle Organisationen; nicht rückgängig zu machen.")).toBeInTheDocument();
+    expect(screen.getByText(GERMAN)).toBeInTheDocument();
 
     gate.open();
     await going;
@@ -63,7 +67,7 @@ describe("a page in German", () => {
     away.routes.clear();
     await router.navigate({ to: "/settings/account/profile" });
     expect(await screen.findByRole("link", { name: "Darstellung" })).toBeInTheDocument();
-    expect(await screen.findByText("Sie verlassen alle Organisationen; nicht rückgängig zu machen.")).toBeInTheDocument();
+    expect(await screen.findByText(GERMAN)).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("de");
   });
 });
