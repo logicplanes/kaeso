@@ -127,7 +127,7 @@ Diese Aktionen verlangen eine kürzliche Anmeldung:
 
 ### Listen
 
-Eine Liste nimmt `limit`, von 1 bis 100 mit dem Standard 20, und `after`, den `next_cursor` der vorigen Seite. Weitere Query-Parameter filtern die Liste. Listen kommen in Erstellungsreihenfolge, außer Anfrageprotokollen und Audit-Logs, die das Neueste zuerst bringen.
+Eine Liste nimmt `limit`, von 1 bis 100 mit dem Standard 20, und `after`, den `next_cursor` der vorigen Seite. Die Projekte und Mitglieder einer Organisation und die Mitglieder, Dienstkonten und Schlüssel eines Projekts haben kurze Einträge, deshalb geht ihr `limit` bis 1.000. Die Tools des [MCP-Servers](mcp.md) bleiben auch dort bei 100. Weitere Query-Parameter filtern die Liste. Listen kommen in Erstellungsreihenfolge, außer Anfrageprotokollen und Audit-Logs, die das Neueste zuerst bringen.
 
 ```json
 { "data": [], "has_more": true, "next_cursor": "…" }

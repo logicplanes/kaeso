@@ -127,7 +127,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 
 ### 列表
 
-列表接受 `limit`（1 到 100，默认 20）和 `after`，后者为上一页的 `next_cursor`。其他查询参数用于筛选。列表按创建顺序排列，但请求日志和审计日志从新到旧。
+列表接受 `limit`（1 到 100，默认 20）和 `after`，后者为上一页的 `next_cursor`。组织的项目和成员，以及项目的成员、服务账号和密钥，每条内容都很短，因此它们的 `limit` 最高可达 1,000。[MCP 服务器](mcp.md)的工具在这些列表上仍以 100 为上限。其他查询参数用于筛选。列表按创建顺序排列，但请求日志和审计日志从新到旧。
 
 ```json
 { "data": [], "has_more": true, "next_cursor": "…" }
