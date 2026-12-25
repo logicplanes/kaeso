@@ -18,27 +18,41 @@ export const KAESO_IDENTITY_VARIANTS = {
     sm: { classes: "size-16 rounded-cell", description: "16px, inside table cells" },
     md: { classes: "size-20 rounded-avatar", description: "20px (default)" },
     lg: { classes: "size-28 rounded-org", description: "28px" },
-    xl: { classes: "size-40 rounded-org", description: "40px: a provider's own page or card" },
+    xl: { classes: "size-40 rounded-popover", description: "40px: a list of providers" },
+    page: { classes: "size-40 rounded-popover", description: "40px, or as wide as the owner's clear space asks: a provider's own page or card" },
   },
 } as const;
 export const KAESO_IDENTITY_DEFAULT_VARIANTS = { provider: "md" } as const;
 
 export const providerName = (id: string, name?: string | undefined) => name?.trim() || id;
 
-const MARK_SIZE = { sm: "size-10", md: "size-12", lg: "size-16", xl: "size-24" } as const;
+const MARK_SIZE = { sm: "size-10", md: "size-12", lg: "size-16", xl: "size-24", page: "size-24" } as const;
+// A mark twice as wide as tall looks smaller than the others in the same box, so its box is a step larger.
+const WIDE_MARK_SIZE = { sm: "size-12", md: "size-16", lg: "size-20", xl: "size-28", page: "size-28" } as const;
 
-/** A mark's glyph on the 24px grid: one path in the tile's colour, or coloured parts. */
+/** A mark's glyph on its canvas: one path in the tile's colour, coloured parts, or the owner's picture. */
 export const MarkGlyph = forwardRef<SVGSVGElement, { mark: ProviderMark; className: string }>(function MarkGlyph({ mark, className }, ref) {
   // useId's characters aren't all valid in a url(#…) reference.
   const uid = useId().replace(/[^\w-]/g, "");
   return (
-    <svg ref={ref} viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden focusable="false" className={className}>
-      {mark.parts ? (
+    <svg ref={ref} viewBox={mark.viewBox ?? "0 0 24 24"} fill="currentColor" fillRule="evenodd" aria-hidden focusable="false" className={className}>
+      {mark.image ? (
+        <image href={mark.image} width="100%" height="100%" />
+      ) : mark.parts ? (
         <>
           <defs>
             {mark.parts.map((part, i) =>
               part.gradient ? (
-                <linearGradient key={i} id={`${uid}-${i}`} x1={part.gradient.x1} y1={part.gradient.y1} x2={part.gradient.x2} y2={part.gradient.y2}>
+                <linearGradient
+                  key={i}
+                  id={`${uid}-${i}`}
+                  gradientUnits={part.gradient.canvas ? "userSpaceOnUse" : undefined}
+                  gradientTransform={part.gradient.transform}
+                  x1={part.gradient.x1}
+                  y1={part.gradient.y1}
+                  x2={part.gradient.x2}
+                  y2={part.gradient.y2}
+                >
                   {part.gradient.stops.map((stop) => (
                     <stop key={stop.offset} offset={stop.offset} stopColor="currentColor" className={stop.color} />
                   ))}
@@ -91,17 +105,18 @@ export function useProviderTile({
   const own = chosen ?? markOf(provider) ?? provider;
   const found = model ? modelMaker(model) : undefined;
   const maker = found && found.mark !== own ? found : undefined;
-  const wanted = isVendorMark(maker?.mark ?? own) && !failed;
-  const vendors = useLazyModule(vendorMarks, wanted, () => setFailed(true));
-  const markFor = (key: string) => PROVIDER_MARKS[key] ?? vendors?.VENDOR_MARKS[key];
   const label = providerName(provider, name);
-  const made = maker && markFor(maker.mark);
-  const pending = wanted && !vendors;
-  const makerLabel = maker && t("providerBadge.makerOnProvider", "{maker} model on {provider}", { maker: maker.name, provider: label });
-  if (maker && (made || pending)) return { mark: made, label: makerLabel!, pending };
   // A maker whose mark Kaeso may not show keeps its name; the tile shows the provider's mark.
-  if (maker && !failed) return { mark: markFor(own), label: makerLabel!, pending };
-  return { mark: markFor(own), label, pending };
+  const makerMark = maker && (PROVIDER_MARKS[maker.mark] || isVendorMark(maker.mark)) ? maker.mark : undefined;
+  const lost = failed && !!makerMark && isVendorMark(makerMark);
+  const shown = makerMark && !lost ? makerMark : own;
+  const wanted = isVendorMark(shown) && !failed;
+  const vendors = useLazyModule(vendorMarks, wanted, () => setFailed(true));
+  return {
+    mark: PROVIDER_MARKS[shown] ?? vendors?.VENDOR_MARKS[shown],
+    label: maker && !lost ? t("providerBadge.makerOnProvider", "{maker} model on {provider}", { maker: maker.name, provider: label }) : label,
+    pending: wanted && !vendors,
+  };
 }
 
 export const ProviderBadge = forwardRef<
@@ -117,19 +132,27 @@ export const ProviderBadge = forwardRef<
     className?: string | undefined;
   }
 >(function ProviderBadge({ provider, name, mark: chosen, model, icon, size = "md", withName, className }, ref) {
-  const { mark, label: tileLabel, pending } = useProviderTile({ provider, name, mark: chosen, model });
+  const { mark: found, label: tileLabel, pending } = useProviderTile({ provider, name, mark: chosen, model });
+  const room = size === "page" ? found?.room : undefined;
+  // A mark its owner wants larger than this tile, or with more room around it, isn't shrunk to fit.
+  const mark = found?.room && !room ? undefined : found;
   const label = providerName(provider, name);
   const tile = (
     <span
       aria-hidden={withName || undefined}
       {...(!withName ? { role: "img", "aria-label": tileLabel } : {})}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center bg-raised shadow-ring",
+        "inline-flex shrink-0 items-center justify-center shadow-ring",
         mark ? (mark.color ?? "text-fg") : "text-fg-secondary",
-        KAESO_IDENTITY_VARIANTS.provider[size].classes,
+        room ? cn("rounded-popover", room.ground) : cn("bg-raised", KAESO_IDENTITY_VARIANTS.provider[size].classes),
       )}
+      {...(room ? { style: room.tile } : {})}
     >
-      {mark ? <MarkGlyph mark={mark} className={MARK_SIZE[size]} /> : pending ? null : <Icon icon={icon ?? icons.provider} className={MARK_SIZE[size]} />}
+      {mark ? (
+        <MarkGlyph mark={mark} className={room ? "h-24 w-auto" : mark.wide ? WIDE_MARK_SIZE[size] : MARK_SIZE[size]} />
+      ) : pending ? null : (
+        <Icon icon={icon ?? icons.provider} className={MARK_SIZE[size]} />
+      )}
     </span>
   );
   if (!withName)
@@ -146,6 +169,18 @@ export const ProviderBadge = forwardRef<
   );
 });
 ProviderBadge.displayName = "ProviderBadge";
+
+// Beside a model's name a tile stands for the maker or the provider, which the row may not write out, so a tooltip names it.
+function NamedTile({ provider, name, model }: { provider: string; name: string | undefined; model: string }) {
+  const { label } = useProviderTile({ provider, name, model });
+  return (
+    <Tooltip content={label}>
+      <span className="flex shrink-0">
+        <ProviderBadge provider={provider} name={name} model={model} />
+      </span>
+    </Tooltip>
+  );
+}
 
 export type Capability = "tools" | "reasoning" | "vision" | "pdf" | "structuredOutput";
 const CAP_ICON: Record<Capability, IconData> = {
@@ -185,7 +220,7 @@ export const ModelLabel = forwardRef<HTMLSpanElement, ModelLabelProps>(function 
 ) {
   return (
     <span ref={ref} className={cn("inline-flex max-w-full min-w-0 items-center gap-8", className)}>
-      {mark && <ProviderBadge provider={provider} name={providerDisplayName} model={model} />}
+      {mark && <NamedTile provider={provider} name={providerDisplayName} model={model} />}
       {wrap ? (
         <span className={cn("line-clamp-2 min-w-0 text-wrap wrap-anywhere text-fg", name ? "text-body" : "mono text-small")}>{name ?? model}</span>
       ) : name && stacked ? (

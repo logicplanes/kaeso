@@ -53,9 +53,8 @@ export function sitemap() {
           return [path ? `/${path}` : "/"];
         });
         const root = fileURLToPath(new URL("..", import.meta.url));
-        const mode = process.env.KAESO_LASTMOD ?? "check";
-        const { dates, problems } = datePages({ root, addresses, htmlOf: (address) => htmlOf(out, address) ?? "", version: packageVersion(root), mode });
-        if (problems.length) throw new Error(`lastmod: the pages' dates are out of date\n  ${problems.join("\n  ")}`);
+        const release = process.env.KAESO_LASTMOD;
+        const dates = datePages({ root, addresses, htmlOf: (address) => htmlOf(out, address) ?? "", version: packageVersion(root), release });
         writeFileSync(join(out, "sitemap.xml"), sitemapXml(origin, addresses, dates));
       },
     },

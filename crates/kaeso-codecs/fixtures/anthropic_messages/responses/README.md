@@ -34,6 +34,7 @@ Exact non-streaming HTTP 200 bodies. `count_tokens/` holds `POST /v1/messages/co
 | `refusal.json` | `content: []`, `stop_reason: refusal`, `stop_details {type, category: cyber, explanation}`. | doc: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#what-a-refusal-looks-like (usage expanded to the full field set) |
 | `unknown-fields.json` | **Made up**: top-level `x_future_field`, content block `future_block`, `usage.x_future_usage`. | schema: none (deliberately invented unknown-* fixture) |
 | `cache-prewarm.json` | Pre-warm response: empty `content`, `stop_reason: max_tokens`, `usage.iterations` (documented field missing from the OpenAPI `Usage` schema; must survive as Extras). No `stop_details` key. | doc: https://platform.claude.com/docs/en/build-with-claude/prompt-caching#pre-warming-the-cache |
+| `compaction-on-demand.json` | A compaction on demand: one `compaction` block, `stop_reason: compaction`, and the billed tokens only in `usage.iterations`. | doc: https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand#request-a-summary |
 | `multi-turn-array-content.json` | Response `model` is the dated id `claude-haiku-4-5-20251001` while the request used the alias `claude-haiku-4-5`. | schema: Message |
 | `count_tokens/basic-system-string.json` | `{input_tokens: 14}` | doc: https://platform.claude.com/docs/en/build-with-claude/token-counting |
 | `count_tokens/tools.json` | `{input_tokens: 403}` | doc: https://platform.claude.com/docs/en/build-with-claude/token-counting |
