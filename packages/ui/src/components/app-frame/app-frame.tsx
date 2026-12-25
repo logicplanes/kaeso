@@ -74,6 +74,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   }, [phoneScreen, wide, navBuilt]);
   const toggle = useRef<HTMLButtonElement | null>(null);
   const sheetReady = useRef(false);
+  const coming = useRef<(() => void) | null>(null);
   const mainId = `k-main-${useId().replace(/[^\w-]/g, "")}`;
   const Main = fill === "screen" ? "main" : "div";
   useEffect(() => (wide || fill === "parent" ? undefined : watchKeyboard()), [wide, fill]);
@@ -82,9 +83,20 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
   const frame = useMemo(
     () => ({
       openNav: () => {
-        if (!phoneScreen || fill === "parent" || !sendIn(() => setNavOpen(true))) setNavOpen(true);
+        coming.current?.();
+        const open = () => {
+          coming.current = null;
+          setNavOpen(true);
+        };
+        coming.current = phoneScreen && fill !== "parent" ? sendIn(open) : null;
+        if (!coming.current) open();
       },
-      closeNav: () => setNavOpen(false),
+      closeNav: () => {
+        coming.current?.();
+        coming.current = null;
+        setNavOpen(false);
+      },
+      coming,
       toggle,
       prepareNav: () => setNavBuilt(true),
       navOpen,
@@ -153,15 +165,20 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
 Root.displayName = "AppFrame";
 
 // A phone's menu that waits beside the screen starts to move with the tap, and React opens it on the way: its work takes a
-// slow phone longer than a finger should wait for an answer. Says whether there was one to send.
-function sendIn(open: () => void): boolean {
+// slow phone longer than a finger should wait for an answer. Gives what takes it back, or null where there was none to send.
+function sendIn(open: () => void): (() => void) | null {
   const menu = document.querySelector<HTMLElement>("[data-nav-sheet][data-built][data-waiting]");
-  if (!menu) return false;
+  if (!menu) return null;
   menu.style.transform = "";
   menu.setAttribute("data-entering", "");
   // Not in the same frame, which would then be painted only after that work.
-  requestAnimationFrame(() => setTimeout(open));
-  return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const frame = requestAnimationFrame(() => (timer = setTimeout(open)));
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    menu.removeAttribute("data-entering");
+  };
 }
 
 function SkipLink({ target }: { target: string }) {
@@ -349,7 +366,7 @@ function usePendingDismiss(pending: boolean, toggle: RefObject<HTMLElement | nul
 const HANDOVER = 10_000;
 
 const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function AppFrameMenuButton({ className }, ref) {
-  const { openNav, closeNav, prepareNav, toggle, navOpen, sheetReady, left } = useAppFrame();
+  const { openNav, closeNav, coming, prepareNav, toggle, navOpen, sheetReady, left } = useAppFrame();
   const wide = useWide();
   const own = useRef<HTMLButtonElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
@@ -396,8 +413,8 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
       onClick={(e) => {
         clearTimeout(intent.current);
         if (collapsed && wide) setCollapsed(false, { animate: e.detail > 0 });
-        // Pressed again while the navigation's code is on its way, it takes the press back.
-        else if (navOpen) closeNav();
+        // Pressed again while the navigation or its code is on its way, it takes the press back.
+        else if (navOpen || coming.current) closeNav();
         else {
           toggle.current = e.currentTarget;
           openNav();

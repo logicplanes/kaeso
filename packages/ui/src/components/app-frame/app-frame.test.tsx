@@ -774,6 +774,33 @@ describe("the page's own bar in a small window", () => {
     expect(await screen.findByRole("dialog", { name: "Navigation" })).toBe(menu);
   });
 
+  it("takes a menu back that moves already when the button is pressed again at once, and sends it in with a third press", async () => {
+    phone();
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <AppFrame phoneScreen sidebar={<nav aria-label="Console">Pages</nav>}>
+          <PageHeader start={<AppFrame.MenuButton />} title="API keys" />
+        </AppFrame>
+      </Sidebar.Provider>,
+    );
+    const button = within(document.querySelector<HTMLElement>("[data-page-bar]")!).getByRole("button", { name: "Open navigation" });
+    fireEvent.pointerDown(button);
+    await act(() => lazyModulesSettled());
+    const menu = await waitFor(() => document.querySelector<HTMLElement>("[data-nav-sheet][data-waiting]") ?? Promise.reject(new Error("not built")));
+    fireEvent.click(button);
+    expect(menu).toHaveAttribute("data-entering");
+    fireEvent.click(button);
+    expect(menu).not.toHaveAttribute("data-entering");
+    await act(() => new Promise((r) => setTimeout(r, 60)));
+    expect(menu).toHaveAttribute("data-waiting");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-expanded", "true"));
+    // Open, and not yet over the button, a further press closes it as well.
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-expanded", "false"));
+  });
+
   it("draws the sidebar only beside a wide window's page, and in a small one only when asked", async () => {
     phone();
     render(<Shell />);
