@@ -34,7 +34,7 @@ Das Gateway startet, läuft weiter und erholt sich ohne Neustart, welcher Datens
 
 | Datenspeicher | Währenddessen | Sobald er zurück ist |
 | --- | --- | --- |
-| PostgreSQL | Modellanfragen laufen bis zu 30 Sekunden mit den Schlüsseln und Limits weiter, die das Gateway gerade gelesen hat. Danach warten sie bis zu 10 Sekunden auf PostgreSQL und erhalten dann 503. Die Konsole und die Platform API antworten mit 503 | Wartende Anfragen laufen weiter. Die inzwischen gezählte Nutzung wird geschrieben, jede Anfrage einmal |
+| PostgreSQL | Modellanfragen laufen bis zu 30 Sekunden mit den Schlüsseln und Limits weiter, die das Gateway gerade gelesen hat. Danach warten sie bis zu 10 Sekunden auf PostgreSQL und erhalten dann 503. Die Konsole und die Platform API antworten mit 503 | Wartende Anfragen laufen weiter. Die inzwischen gezählte Nutzung wird geschrieben und zählt in ihren Budgets, jede Anfrage einmal |
 | Valkey | Anfragen unter einem harten Budget erhalten 503, im Anthropic-Format 529. Alle anderen gehen durch, ohne Ratenlimits | Budgetzähler werden aus PostgreSQL neu aufgebaut, auch wenn Valkey leer zurückkommt. Ratenfenster beginnen von vorn |
 | ClickHouse | Anfragen laufen wie gewohnt weiter. Die Konsole zeigt keine Anfrageprotokolle | Zeilen, die im Speicher gewartet haben, werden geschrieben, jede Anfrage einmal. Über [`KAESO_LOGS_BUFFER_SIZE`](configuration.md#anfrageprotokolle) hinaus gehen die ältesten verloren |
 

@@ -348,6 +348,7 @@ impl Opening {
         let format = self.audio_format();
         let mut outcome = self.entry(&caller, entry_id, &eff);
         outcome.credential_id = Some(credential_id);
+        outcome.limits = crate::services::limits::known_to(&self.state, &caller).await;
         Ok(Session {
             relay: Speaking {
                 api: self.api,

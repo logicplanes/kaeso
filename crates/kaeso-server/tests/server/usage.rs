@@ -641,7 +641,15 @@ fn pending_usage_saturates_instead_of_overflowing() {
         bound: None,
         bound_org: None,
     };
-    let pending = batch.pending(project, &every, kaeso_core::limits::Since::Ever);
+    let reading = batch.reading();
+    let mut pending = kaeso_store::pg::limits::Used::default();
+    assert!(reading.each_unwritten(
+        &reading.writes(),
+        &kaeso_store::pg::limits::Beside::default(),
+        (project, &every),
+        |r| pending.add(&kaeso_server::services::usage::used_of(r)),
+    ));
+    drop(reading);
     assert_eq!((pending.tokens, pending.succeeded), (i64::MAX, 2));
     let rows = batch.take().unwrap().rows;
     assert_eq!(rows.len(), 1);

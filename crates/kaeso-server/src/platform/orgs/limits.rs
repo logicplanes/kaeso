@@ -138,8 +138,8 @@ pub(crate) async fn view(
         None
     } else {
         let part = match group {
-            Some(_) => store::used_of_group(&state.pg, &l, l.since(now), true).await,
-            None => store::used_of_org(&state.pg, row.org_id, &l, l.since(now), true).await,
+            Some(_) => store::observed_of_group(&state.pg, &l, l.since(now)).await,
+            None => store::observed_of_org(&state.pg, row.org_id, &l, l.since(now)).await,
         };
         match part {
             Ok(part) => {

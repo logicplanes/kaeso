@@ -389,6 +389,7 @@ impl Opening {
         outcome.alias = alias_name;
         outcome.credential_id = Some(credential_id);
         outcome.fallbacks = fallbacks;
+        outcome.limits = crate::services::limits::known_to(state, &caller).await;
         outcome.chose = chose;
         let relay = Talking {
             opened_as: self.model.clone(),
