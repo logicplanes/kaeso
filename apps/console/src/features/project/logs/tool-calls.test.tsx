@@ -267,7 +267,14 @@ describe("Tool calls in the request logs", () => {
     calls([toolCall(), second], [{ ...toolCall(), content: null } as ToolCallEntryView, { ...second, content: null } as ToolCallEntryView]);
     const { user } = await renderApp(projectPath("logs?kind=tools"));
     await screen.findByRole("row", { name: /x__create_post/ });
-    await user.type(screen.getByRole("searchbox", { name: "Open a tool call by id" }), "call_0001{Enter}");
+    const search = screen.getByRole("searchbox", { name: "Open a tool call by id" });
+    await user.click(search);
+    await user.paste(`kso_at_${"x".repeat(32)}`);
+    await user.keyboard("{Enter}");
+    expect(search).toHaveAccessibleDescription("That's a key, not an id");
+    expect(requests().filter((r) => r.url.href.includes("xxxx"))).toEqual([]);
+    await user.clear(search);
+    await user.type(search, "call_0001{Enter}");
     expect(await screen.findByRole("dialog", { name: "x__create_post" })).toBeInTheDocument();
     await user.click(document.body);
     await user.keyboard("j");

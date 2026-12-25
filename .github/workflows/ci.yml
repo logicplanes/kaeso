@@ -202,6 +202,7 @@ jobs:
               # Read by the console's tests.
               - crates/kaeso-server/src/platform/audit.rs
               - crates/kaeso-server/tests/server/fixtures/sources/**
+              - crates/kaeso-core/tests/redaction.json
               - crates/kaeso-core/src/notifications/snapshots/**
             docs:
               - package.json

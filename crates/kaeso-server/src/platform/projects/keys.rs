@@ -669,6 +669,11 @@ pub struct KeyFilterParams {
     pub service_account: Option<ServiceAccountId>,
     #[doc = "Include archived keys (default false)."]
     pub include_archived: Option<bool>,
+    #[doc = "Part of the name, or of the start and the last four characters that\n\
+        `redacted` shows. At most 100 characters; never send a whole key."]
+    #[serde(default, deserialize_with = "search")]
+    #[param(example = "checkout")]
+    pub search: Option<String>,
     #[doc = "Only these keys: 1 to 100 ids separated by commas. Ids that aren't in\n\
         this list are left out; `limit` is then 100 by default, and every other filter\n\
         still applies."]
@@ -678,6 +683,21 @@ pub struct KeyFilterParams {
     )]
     #[param(value_type = Option<String>, example = "key_01k7a3f8m2xq4v9c5r6t8w0yz1,key_01k7a3f8m2xq4v9c5r6t8w0yz2")]
     pub ids: Option<Vec<uuid::Uuid>>,
+}
+
+const MAX_SEARCH: usize = 100;
+
+fn search<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    let search = crate::platform::params::text(d)?;
+    if search
+        .as_ref()
+        .is_some_and(|s| !(1..=MAX_SEARCH).contains(&s.chars().count()))
+    {
+        return Err(serde::de::Error::custom(format!(
+            "expected 1 to {MAX_SEARCH} characters"
+        )));
+    }
+    Ok(search)
 }
 
 #[utoipa::path(
@@ -698,6 +718,7 @@ pub async fn list(
     let page = page.page_of(f.ids.as_deref())?;
     let filter = KeyFilter {
         ids: f.ids.as_deref(),
+        search: f.search.as_deref(),
         user_id: f.user.map(|u| u.uuid()),
         service_account_id: f.service_account.map(|s| s.uuid()),
         include_archived: f.include_archived.unwrap_or(false),
