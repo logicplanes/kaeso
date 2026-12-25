@@ -33,6 +33,8 @@ import { memberQuery } from "./member-sheet";
 import { MemberTokenRequests } from "./member-token-requests";
 import { CreateKeyDialog } from "~/kaeso/create-key-flow";
 import { ProvisionedKeys } from "~/kaeso/key-provisions";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const membersKey = (org: string, project: string) => ["orgs", org, "projects", project, "members"];
 
@@ -270,12 +272,14 @@ function RemoveMemberDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={
+      title={self ? t("project.members.leaveTitle", "Leave this project?") : t("project.members.removeTitle", "Remove from project?")}
+      description={
         self
-          ? t("project.members.leaveTitle", "Leave this project?")
-          : t("project.members.removeTitle", "Remove {name} from the project?", { name: member.user.name })
+          ? t("project.members.leaveHint", "Your keys in it are archived and stop at once; you stay in the organization.")
+          : tRich("project.members.removeHint", "{name}'s keys in this project are archived and stop at once; they stay in the organization.", {
+              name: <Named>{member.user.name}</Named>,
+            })
       }
-      description={t("project.members.removeHint", "Their keys in this project are archived and stop authenticating; they stay in the organization.")}
       confirmLabel={self ? t("project.members.leave", "Leave project") : t("project.members.remove", "Remove from project")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

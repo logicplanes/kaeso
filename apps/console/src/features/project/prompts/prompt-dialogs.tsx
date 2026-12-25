@@ -11,6 +11,8 @@ import { CodeText } from "~/kaeso/code-text";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { placeholders, versionName } from "./text";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 type Message = { role: PromptRole; content: string };
 
@@ -438,8 +440,10 @@ export function ArchivePromptDialog({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       tone="danger"
-      title={t("project.prompts.archiveTitle", "Archive {name}?", { name: prompt.name })}
-      description={t("project.prompts.archiveHint", "Requests that name it are refused from then on, and its name is free again. This can't be undone.")}
+      title={t("project.prompts.archiveTitle", "Archive prompt?")}
+      description={tRich("project.prompts.archiveHint", "Requests that name {name} are refused, and the name is free again. This can't be undone.", {
+        name: <Named>{prompt.name}</Named>,
+      })}
       confirmLabel={t("project.prompts.archive", "Archive prompt")}
       loading={archive.isPending}
       onConfirm={() => archive.mutate()}

@@ -41,6 +41,8 @@ import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { PageSection } from "~/shell/settings-page";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 /** The notices a webhook can receive, in the order of the notification settings. */
 export const WEBHOOK_KINDS = [
@@ -450,8 +452,8 @@ function DeleteDialog({ org, webhook, onClose }: { org: string; webhook: Webhook
       open
       onOpenChange={(o) => !o && onClose()}
       tone="danger"
-      title={t("org.webhooks.deleteConfirm", "Delete {name}?", { name: webhook.name })}
-      description={t("org.webhooks.deleteHint", "Events no longer go to it, and its deliveries are gone.")}
+      title={t("org.webhooks.deleteConfirm", "Delete webhook?")}
+      description={tRich("org.webhooks.deleteHint", "{name} gets no more events, and its past deliveries are gone.", { name: <Named>{webhook.name}</Named> })}
       confirmLabel={t("org.webhooks.deleteWebhook", "Delete webhook")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

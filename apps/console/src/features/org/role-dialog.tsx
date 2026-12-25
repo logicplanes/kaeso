@@ -62,23 +62,6 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
       blockedReason: nameReason,
       content: (
         <div className="flex flex-col gap-16">
-          <Input
-            label={common.name()}
-            placeholder={t("org.role.namePlaceholder", "Billing reviewer")}
-            value={role.name}
-            maxLength={50}
-            onChange={(e) => setRole({ ...role, name: e.target.value })}
-            autoFocus
-          />
-          <Textarea
-            label={t("org.role.description", "Description")}
-            optional
-            rows={2}
-            placeholder={t("org.role.descriptionPlaceholder", "Reads usage and costs to check invoices")}
-            value={role.description}
-            maxLength={200}
-            onChange={(e) => setRole({ ...role, description: e.target.value })}
-          />
           <RadioGroup
             variant="cards"
             aria-label={t("org.role.scope", "Where it applies")}
@@ -99,6 +82,23 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
               description={t("org.role.orgRoleHint", "Given to members of the organization; may reach every project.")}
             />
           </RadioGroup>
+          <Input
+            label={common.name()}
+            placeholder={t("org.role.namePlaceholder", "Billing reviewer")}
+            value={role.name}
+            maxLength={50}
+            onChange={(e) => setRole({ ...role, name: e.target.value })}
+            autoFocus
+          />
+          <Textarea
+            label={t("org.role.description", "Description")}
+            optional
+            rows={2}
+            placeholder={t("org.role.descriptionPlaceholder", "Reads usage and costs to check invoices")}
+            value={role.description}
+            maxLength={200}
+            onChange={(e) => setRole({ ...role, description: e.target.value })}
+          />
         </div>
       ),
     },

@@ -21,6 +21,8 @@ import { LimitFigure } from "./limit-figure";
 import { useOrgCurrency } from "./org-money";
 import { LimitEditor, alertThresholds, draftOf, limitBody, limitProblem, newLimit, scopeOf, type LimitDraft } from "./limit-editor";
 import { everyRequest, scopeEntries, scopeModels, useScopeNames, type ScopeModel } from "./limit-scope";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 export type LimitOwner = { kind: "user" | "service_account"; id: string };
 
@@ -369,8 +371,10 @@ function RemoveLimitConfirm({ org, project, limit, open, onOpenChange }: RemoveL
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("kaeso.limits.removeTitle", "Remove this limit?")}
-      description={t("kaeso.limits.removeHint", "The {limit} stops applying; the levels above it still do.", { limit: limitDescription(limit) })}
+      title={t("kaeso.limits.removeTitle", "Remove limit?")}
+      description={tRich("kaeso.limits.removeHint", "The {limit} stops applying; the levels above it still do.", {
+        limit: <Named>{limitDescription(limit)}</Named>,
+      })}
       confirmLabel={t("kaeso.limits.remove", "Remove limit")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

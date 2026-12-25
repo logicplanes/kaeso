@@ -35,6 +35,8 @@ import { roleSize, type Giver } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { useStartViewAs } from "~/shell/view-as-host";
 import { applyRightChanges } from "./role-draft";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 interface Draft {
   name: string;
@@ -342,12 +344,12 @@ function SaveRoleDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="warning"
-      title={t(
-        "org.role.changeConfirm",
-        "{count, plural, one {Change {name} for # member or service account?} other {Change {name} for # members and service accounts?}}",
-        { name: role.name, count: role.holders },
+      title={t("org.role.changeConfirm", "Save role?")}
+      description={tRich(
+        "org.role.changeHint",
+        "{count, plural, one {# member or service account has {name}} other {# members and service accounts have {name}}}; the change applies at once.",
+        { count: role.holders, name: <Named>{role.name}</Named> },
       )}
-      description={t("org.role.changeHint", "Changes apply at once to everyone with this role.")}
       confirmLabel={t("org.saveRole", "Save role")}
       loading={save.isPending}
       onConfirm={() => save.mutateAsync(draft)}
@@ -384,8 +386,8 @@ function DeleteRoleDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("org.role.deleteConfirm", "Delete {name}?", { name: role.name })}
-      description={t("org.role.deleteHint", "Nobody holds it; it leaves every role picker in the organization.")}
+      title={t("org.role.deleteConfirm", "Delete role?")}
+      description={tRich("org.role.deleteHint", "Nobody holds {name}; it leaves every role picker.", { name: <Named>{role.name}</Named> })}
       confirmLabel={t("org.role.delete", "Delete role")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

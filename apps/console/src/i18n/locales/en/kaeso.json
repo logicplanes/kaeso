@@ -321,7 +321,7 @@
   "kaeso.limits.removeHint": "The {limit} stops applying; the levels above it still do.",
   "kaeso.limits.removeThe": "Remove the {limit}",
   "kaeso.limits.removeThis": "Remove this limit",
-  "kaeso.limits.removeTitle": "Remove this limit?",
+  "kaeso.limits.removeTitle": "Remove limit?",
   "kaeso.limits.removed": "Limit removed",
   "kaeso.limits.resets": "Resets {when}",
   "kaeso.limits.rollingFrees": "Frees up hour by hour",

@@ -18,6 +18,8 @@ import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withReq
 import { EmptyRow, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { RowsLoading, SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 export interface AgentSearch {
   add?: string;
@@ -233,8 +235,10 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
         open={revoking}
         onOpenChange={setRevoking}
         tone="danger"
-        title={t("account.revokeAgentConfirm", "Revoke {name}?", { name: agent.name })}
-        description={t("account.revokeAgentConfirmHint", "It's signed out at once and can't act for you until you connect it again.")}
+        title={t("account.revokeAgentConfirm", "Revoke agent?")}
+        description={tRich("account.revokeAgentConfirmHint", "{name} is signed out at once and can't act for you until you connect it again.", {
+          name: <Named>{agent.name}</Named>,
+        })}
         confirmLabel={t("account.revokeAgent", "Revoke")}
         loading={revoke.isPending}
         onConfirm={() => revoke.mutateAsync()}

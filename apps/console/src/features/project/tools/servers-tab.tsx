@@ -37,6 +37,8 @@ import type { SearchPatch } from "~/search";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
 import type { ToolsSearch } from "./tools-page";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 export type ServersSort = "name" | "calls" | "used" | "on";
 
@@ -307,8 +309,10 @@ function StopUsing({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("project.tools.stopTitle", "Stop using {name}?", { name: server.name })}
-      description={t("project.tools.stopHint", "Its tools leave this project's portal; using it again starts with every tool off.")}
+      title={t("project.tools.stopTitle", "Stop using server?")}
+      description={tRich("project.tools.stopHint", "The tools of {name} leave this project's portal; used again, every tool starts off.", {
+        name: <Named>{server.name}</Named>,
+      })}
       confirmLabel={t("project.tools.stopUsing", "Stop using")}
       loading={stop.isPending}
       onConfirm={() => stop.mutateAsync()}

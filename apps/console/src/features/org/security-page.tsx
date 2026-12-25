@@ -407,7 +407,7 @@ function DisconnectDialog({ org, required, open, onOpenChange }: { org: string; 
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("org.sso.disconnectConfirm", "Disconnect the identity provider?")}
+      title={t("org.sso.disconnectConfirm", "Disconnect identity provider?")}
       description={
         required
           ? t("org.sso.disconnectRequiredHint", "Required single sign-on turns off too; members sign in with a password or a sign-in link again.")

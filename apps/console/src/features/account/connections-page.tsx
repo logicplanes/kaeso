@@ -18,6 +18,8 @@ import { signInPage } from "~/kaeso/mcp-sign-in";
 import type { Word } from "~/kaeso/mcp-servers";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 export interface ConnectionsSearch {
   server?: string;
@@ -218,8 +220,10 @@ function DisconnectDialog({ connection, open, onOpenChange }: { connection: Pers
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("account.connections.disconnectTitle", "Disconnect from {name}?", { name: connection.server_name })}
-      description={t("account.connections.disconnectHint", "Its tools stop working for you until you connect again.")}
+      title={t("account.connections.disconnectTitle", "Disconnect server?")}
+      description={tRich("account.connections.disconnectHint", "{name}'s tools stop working for you until you connect again.", {
+        name: <Named>{connection.server_name}</Named>,
+      })}
       confirmLabel={t("account.connections.disconnect", "Disconnect")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

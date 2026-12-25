@@ -40,6 +40,8 @@ import { usePartyName } from "../keys/party";
 import { useGatewayErrors } from "../logs/messages";
 import { versionName } from "../prompts/text";
 import { estimateText, isOpen, passRate, progress, progressLabel, scorerName, shownState, stateLabel, stateTone } from "./text";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 type Score = { scorer: number; name: string; score: number | null; passed: boolean | null; reason?: string };
 
@@ -134,9 +136,9 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
       <AlertDialog
         open={cancelling}
         onOpenChange={setCancelling}
-        tone="danger"
-        title={t("project.evals.cancelTitle", "Cancel {name}?", { name: e.name })}
-        description={t("project.evals.cancelHint", "Calls in flight end and no more start; the results so far stay.")}
+        tone="warning"
+        title={t("project.evals.cancelTitle", "Cancel eval?")}
+        description={tRich("project.evals.cancelHint", "{name} makes no more calls; the results so far stay.", { name: <Named>{e.name}</Named> })}
         confirmLabel={t("project.evals.cancel", "Cancel eval")}
         loading={cancel.isPending}
         onConfirm={() => cancel.mutate()}

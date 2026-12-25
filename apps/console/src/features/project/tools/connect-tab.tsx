@@ -28,6 +28,8 @@ import { t } from "~/i18n";
 import { LastUsed } from "~/kaeso/last-used";
 import { hostOf, portalUrl } from "~/kaeso/mcp-servers";
 import { toast } from "~/shell/toast";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const VSCODE_CONFIG = ".vscode/mcp.json";
 const CLIENTS: readonly ClientMark[] = ["claude", "chatgpt", "cursor", "github-copilot"];
@@ -225,9 +227,11 @@ function Disconnect({
     <AlertDialog
       open={open}
       onOpenChange={onOpenChange}
-      tone="danger"
-      title={t("project.tools.disconnectTitle", "Disconnect {client}?", { client: grant.client_name })}
-      description={t("project.tools.disconnectHint", "Its tokens stop working now; it has to sign in again to call tools.")}
+      tone="warning"
+      title={t("project.tools.disconnectTitle", "Disconnect client?")}
+      description={tRich("project.tools.disconnectHint", "{client} is signed out at once and has to sign in again to call tools.", {
+        client: <Named>{grant.client_name}</Named>,
+      })}
       confirmLabel={t("project.tools.disconnect", "Disconnect")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}

@@ -12,6 +12,8 @@ import { ProjectPicture } from "~/kaeso/project-picture";
 import { SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 import { SavedSwitch } from "~/kaeso/saved-switch";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 export function MembershipsPage() {
   const memberships = useMemberships();
@@ -101,8 +103,12 @@ function LeaveDialog({ membership, open, onOpenChange }: { membership: MyMembers
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("account.leaveConfirm", "Leave {org}?", { org: membership.org_name })}
-      description={t("account.leaveConfirmHint", "You lose access to its projects and your keys in them are archived; an owner can invite you again.")}
+      title={t("account.leaveConfirm", "Leave organization?")}
+      description={tRich(
+        "account.leaveConfirmHint",
+        "You leave {org} and {count, plural, =0 {its projects} one {its # project} other {its # projects}}, and your keys there are archived; an owner can invite you again.",
+        { org: <Named>{membership.org_name}</Named>, count: membership.projects.length },
+      )}
       confirmLabel={t("account.leaveOrg", "Leave organization")}
       loading={leave.isPending}
       onConfirm={() => leave.mutateAsync()}

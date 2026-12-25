@@ -104,8 +104,8 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
         open={deleting}
         onOpenChange={setDeleting}
         tone="danger"
-        title={t("org.scim.deleteConfirm", "Delete the SCIM token?")}
-        description={t("org.scim.deleteConfirmHint", "The identity provider stops adding and removing members at once. Members stay.")}
+        title={t("org.scim.deleteConfirm", "Delete SCIM token?")}
+        description={t("org.scim.deleteConfirmHint", "The identity provider stops adding and removing members at once; the members stay.")}
         confirmLabel={common.delete()}
         loading={remove.isPending}
         onConfirm={() => remove.mutateAsync()}

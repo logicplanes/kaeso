@@ -56,6 +56,8 @@ import { LastUsed } from "~/kaeso/last-used";
 import { useOrgMoney } from "~/kaeso/org-money";
 import { usePhone } from "~/shell/use-phone";
 import { t } from "~/i18n";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 type Row = { id: string; provider: string; key: CredentialView; first: boolean };
 
@@ -669,15 +671,27 @@ function DeleteKeyDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("orgHome.deleteKeyQuestion", "Delete {title}?", { title: keyTitle(credential, providers) })}
+      title={t("orgHome.deleteKeyQuestion", "Delete provider key?")}
       description={
         !credential.is_default
           ? credential.projects.length
-            ? t("orgHome.deleteKeyProjectsSwitch", "Its projects without another {provider} key switch to the default.", { provider })
-            : t("orgHome.deleteKeyUnused", "No project uses it; requests are not affected.")
+            ? tRich(
+                "orgHome.deleteKeyProjectsSwitch",
+                "{count, plural, one {# project uses {title}} other {# projects use {title}}}; without another {provider} key they switch to the default.",
+                { title: <Named>{keyTitle(credential, providers)}</Named>, provider, count: credential.projects.length },
+              )
+            : tRich("orgHome.deleteKeyUnused", "No project uses {title}; requests are not affected.", {
+                title: <Named>{keyTitle(credential, providers)}</Named>,
+              })
           : successor
-            ? t("orgHome.deleteKeySuccessor", "{name} becomes the {provider} default.", { name: successor.name, provider })
-            : t("orgHome.deleteKeyLast", "Requests to {provider} fail until the organization adds another key.", { provider })
+            ? tRich("orgHome.deleteKeySuccessor", "{title} is the default; {name} takes its place.", {
+                title: <Named>{keyTitle(credential, providers)}</Named>,
+                name: successor.name,
+              })
+            : tRich("orgHome.deleteKeyLast", "{title} is the only {provider} key: requests to it fail until there is another.", {
+                title: <Named>{keyTitle(credential, providers)}</Named>,
+                provider,
+              })
       }
       confirmLabel={t("orgHome.deleteKey", "Delete key")}
       loading={remove.isPending}

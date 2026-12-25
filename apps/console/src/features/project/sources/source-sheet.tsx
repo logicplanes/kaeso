@@ -48,6 +48,8 @@ import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
 import { KEY_PLACEHOLDER, setupSnippets, sourceKeyQuestion } from "./setup";
 import { SavedSwitch } from "~/kaeso/saved-switch";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const sourcesKey = (org: string, project: string) => ["orgs", org, "projects", project, "sources"];
 
@@ -449,8 +451,10 @@ function ArchiveDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("project.sources.archiveTitle", "Archive {name}?", { name: source.name })}
-      description={t("project.sources.archiveConfirmHint", "Its key stops working and Kaeso refuses what it sends; archiving is permanent.")}
+      title={t("project.sources.archiveTitle", "Archive source?")}
+      description={tRich("project.sources.archiveConfirmHint", "The key of {name} stops working, and Kaeso refuses what it sends. This can't be undone.", {
+        name: <Named>{source.name}</Named>,
+      })}
       confirmLabel={t("project.sources.archive", "Archive source")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}

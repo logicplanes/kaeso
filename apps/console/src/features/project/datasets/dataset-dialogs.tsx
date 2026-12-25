@@ -10,6 +10,8 @@ import { useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 import { expectedText, uploadLine } from "./text";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 // JSON, the same in every language.
 const VARIABLES_EXAMPLE = '{"company": "Acme"}';
@@ -200,8 +202,12 @@ export function ArchiveDatasetDialog({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       tone="danger"
-      title={t("project.datasets.archiveTitle", "Archive {name}?", { name: dataset.name })}
-      description={t("project.datasets.archiveHint", "Its items stay for the evals that ran on them but can no longer change. This can't be undone.")}
+      title={t("project.datasets.archiveTitle", "Archive dataset?")}
+      description={tRich(
+        "project.datasets.archiveHint",
+        "{name} keeps its {count, plural, one {# item} other {# items}} for past evals, but nothing in it can change any more. This can't be undone.",
+        { name: <Named>{dataset.name}</Named>, count: dataset.item_count },
+      )}
       confirmLabel={t("project.datasets.archive", "Archive dataset")}
       loading={archive.isPending}
       onConfirm={() => archive.mutate()}

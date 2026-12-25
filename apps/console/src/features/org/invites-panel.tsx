@@ -16,6 +16,8 @@ import type { InviteDraft } from "./invite-dialog";
 import { LoadFailed } from "./load-failed";
 import { InviteDialog } from "./member-parts";
 import { PageFilters } from "~/shell/settings-page";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -280,8 +282,10 @@ function RevokeDialog({ org, invite, open, onOpenChange }: { org: string; invite
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("org.invites.revokeConfirm", "Revoke the invitation to {email}?", { email: invite.email })}
-      description={t("org.invites.revokeHint", "The link in the email stops working; you can invite the address again later.")}
+      title={t("org.invites.revokeConfirm", "Revoke invitation?")}
+      description={tRich("org.invites.revokeHint", "The link sent to {email} stops working; you can invite them again.", {
+        email: <Named>{invite.email}</Named>,
+      })}
       confirmLabel={t("org.invites.revokeInvitation", "Revoke invitation")}
       loading={revoke.isPending}
       onConfirm={() => revoke.mutateAsync()}

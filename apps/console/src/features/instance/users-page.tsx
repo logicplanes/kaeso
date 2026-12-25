@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -42,6 +42,8 @@ import { locale, t, type Locale } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { PageFilters } from "~/shell/settings-page";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const STATES = ["active", "deactivated", "deleted"] as const;
 type UserState = (typeof STATES)[number];
@@ -444,9 +446,11 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
       <DialogScope open={confirm === "deactivate"}>
         <UserActionDialog
           {...confirming("deactivate")}
-          tone="danger"
-          title={t("instance.deactivateQuestion", "Deactivate {name}?", { name: u.name })}
-          description={t("instance.deactivateConfirmHint", "They can't sign in, every session ends and their keys are disabled until you reactivate them.")}
+          tone="warning"
+          title={t("instance.deactivateQuestion", "Deactivate user?")}
+          description={tRich("instance.deactivateConfirmHint", "{name} can't sign in, and their sessions and keys stop until you reactivate them.", {
+            name: <Named>{u.name}</Named>,
+          })}
           confirmLabel={t("instance.deactivate", "Deactivate")}
           run={async () => data(await api.POST("/platform/v1/instance/users/{user}/deactivate", path))}
           invalidates={invalidates}
@@ -460,8 +464,10 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
         <UserActionDialog
           {...confirming("sessions")}
           tone="warning"
-          title={t("instance.endSessionsQuestion", "End {name}'s sessions?", { name: u.name })}
-          description={t("instance.endSessionsConfirmHint", "They're signed out everywhere and get an email about it.")}
+          title={t("instance.endSessionsQuestion", "End sessions?")}
+          description={tRich("instance.endSessionsConfirmHint", "{name} is signed out everywhere and gets an email about it.", {
+            name: <Named>{u.name}</Named>,
+          })}
           confirmLabel={t("instance.endSessions", "End sessions")}
           run={async () => {
             await api.POST("/platform/v1/instance/users/{user}/sessions/revoke", path);
@@ -476,8 +482,10 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
         <UserActionDialog
           {...confirming("reset-2fa")}
           tone="warning"
-          title={t("instance.reset2faQuestion", "Reset {name}'s two-factor authentication?", { name: u.name })}
-          description={t("instance.reset2faConfirmHint", "Their authenticator app and recovery codes stop working; they get an email about it.")}
+          title={t("instance.reset2faQuestion", "Reset two-factor authentication?")}
+          description={tRich("instance.reset2faConfirmHint", "{name}'s authenticator app and recovery codes stop working; they get an email about it.", {
+            name: <Named>{u.name}</Named>,
+          })}
           confirmLabel={t("instance.reset2fa", "Reset two-factor")}
           run={async () => {
             await api.POST("/platform/v1/instance/users/{user}/reset-2fa", path);
@@ -493,8 +501,10 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
         <UserActionDialog
           {...confirming("delete")}
           tone="danger"
-          title={t("instance.deleteUserQuestion", "Delete {name}?", { name: u.name })}
-          description={t("instance.deleteUserConfirmHint", "Their name and email are removed and their keys archived; this can't be undone.")}
+          title={t("instance.deleteUserQuestion", "Delete user?")}
+          description={tRich("instance.deleteUserConfirmHint", "{name}'s name and email are removed and their keys archived. This can't be undone.", {
+            name: <Named>{u.name}</Named>,
+          })}
           confirmLabel={t("instance.deleteUser", "Delete user")}
           confirmText={u.email ?? u.name}
           run={async () => {
@@ -523,7 +533,7 @@ function UserActionDialog<T>({
   onOpenChange: (open: boolean) => void;
   tone: "danger" | "warning";
   title: string;
-  description: string;
+  description: ReactNode;
   confirmLabel: string;
   confirmText?: string;
   run: () => Promise<T>;

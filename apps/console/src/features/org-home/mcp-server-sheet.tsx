@@ -44,6 +44,8 @@ import { HeaderFields } from "~/kaeso/mcp-header-fields";
 import { useMcpSignIn } from "~/kaeso/mcp-sign-in";
 import { toast } from "~/shell/toast";
 import { SavedSwitch } from "~/kaeso/saved-switch";
+import { tRich } from "~/i18n/rich";
+import { Named } from "~/kaeso/named";
 
 const SERVERS = (org: string) => ["orgs", org, "mcp-servers"];
 
@@ -319,7 +321,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
       <AlertDialog
         open={confirmingAuto}
         onOpenChange={setConfirmingAuto}
-        title={t("orgHome.mcp.autoApproveQuestion", "Auto-approve tool changes of {name}?", { name: s.name })}
+        title={t("orgHome.mcp.autoApproveQuestion", "Auto-approve tool changes?")}
         description={t(
           "orgHome.mcp.autoApproveWaiting",
           "{count, plural, one {The # tool waiting for review is approved too} other {The # tools waiting for review are approved too}}; projects that have them on offer them again.",
@@ -686,14 +688,12 @@ function DeleteServerDialog({
       open={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title={t("orgHome.mcp.deleteQuestion", "Delete {name}?", { name: server.name })}
-      description={
-        server.projects.length
-          ? t("orgHome.mcp.deleteUsed", "{count, plural, one {# project stops} other {# projects stop}} offering its tools, and its sign-ins are removed.", {
-              count: server.projects.length,
-            })
-          : t("orgHome.mcp.deleteUnused", "No project uses it; its sign-ins are removed.")
-      }
+      title={t("orgHome.mcp.deleteQuestion", "Delete MCP server?")}
+      description={tRich(
+        "orgHome.mcp.deleteHint",
+        "{count, plural, =0 {No project uses {name}} one {# project stops offering the tools of {name}} other {# projects stop offering the tools of {name}}}; its sign-ins are removed.",
+        { count: server.projects.length, name: <Named>{server.name}</Named> },
+      )}
       confirmLabel={t("orgHome.mcp.delete", "Delete server")}
       loading={remove.isPending}
       onConfirm={() => remove.mutateAsync()}
