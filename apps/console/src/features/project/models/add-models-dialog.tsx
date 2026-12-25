@@ -637,7 +637,7 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
       col.custom(
         { id: "released", header: t("models.field.released", "Released"), size: 120, priority: 5 },
         (h: SearchHit) => h.release_date ?? "",
-        (_v: string, h: SearchHit) => (h.release_date ? monthLabel(h.release_date) : ""),
+        (_v: string, h: SearchHit) => (h.release_date ? monthLabel(h.release_date) : "—"),
         { align: "end" },
       ),
     ),

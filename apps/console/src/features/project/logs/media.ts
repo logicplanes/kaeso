@@ -35,7 +35,8 @@ export function mediaCount(m: Units): string {
 
 export function mediaShort(m: Units): string {
   if (m.unit === "character") return t("logs.inspector.characters", "{count} characters", { count: formatNumber(m.input) });
-  if (m.unit === "millisecond") return m.output || m.input ? formatDuration(m.output || m.input) : "—";
+  if (m.unit === "millisecond")
+    return m.output || m.input ? t("logs.media.audioLength", "{duration} audio", { duration: formatDuration(m.output || m.input) }) : "—";
   if (m.unit === "video") {
     const videos = t("logs.inspector.videos", "{count, plural, one {# video} other {# videos}}", { count: m.input });
     return m.output ? t("logs.inspector.videosMade", "{videos} · {duration}", { videos, duration: formatDuration(m.output) }) : videos;
