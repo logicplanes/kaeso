@@ -22,6 +22,7 @@ function router(routes: FakeRoute[], at: FakeRoute[] = routes, shown: FakeRoute[
     routesById: Object.fromEntries(routes.map((r) => [r.id, r])),
     latestLocation: { pathname: "/somewhere" },
     state: { matches: shown.map((r) => ({ routeId: r.id })) },
+    subscribe: () => () => undefined,
     getMatchedRoutes: () => [at, {}, at.at(-1)],
   } as unknown as AnyRouter;
 }

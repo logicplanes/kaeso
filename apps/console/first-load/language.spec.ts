@@ -33,23 +33,33 @@ interface Visit {
   files?: Record<string, (route: Route) => Promise<void>>;
 }
 
+const heading = (tab: Page, name: string) => tab.getByRole("heading", { level: 1, name, exact: true });
+
 async function visit(browser: Browser, answers: Answers, { locale, known, files = {} }: Visit): Promise<Page> {
   const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1280, height: 800 } });
   const tab = await context.newPage();
   await tab.addInitScript({ content: watch });
-  if (known) await tab.addInitScript({ content: `localStorage.setItem("kaeso:locale", "${locale}")` });
   await served(tab, answers);
   await context.route(/\/auth\/session(\?|$)/, async (route) => {
     const answer = await answers.answer(route.request().url(), "GET", null);
     await route.fulfill({ ...answer, body: JSON.stringify({ ...(JSON.parse(answer.body) as object), locale }) });
   });
-  for (const [file, run] of Object.entries(files)) await context.route(`${ORIGIN}/${file}`, run);
+  const late = async () => {
+    for (const [file, run] of Object.entries(files)) await context.route(`${ORIGIN}/${file}`, run);
+  };
+  if (!known) await late();
   await tab.goto(`${ORIGIN}${org}/providers`);
+  if (known) {
+    // The console itself keeps the language: WebKit now and then loses what a script stores in a new browser's first document.
+    await expect(heading(tab, WORDS[locale].providers)).toBeVisible();
+    await late();
+    await tab.reload({ waitUntil: "commit" });
+  }
   return tab;
 }
 
-const heading = (tab: Page, name: string) => tab.getByRole("heading", { level: 1, name, exact: true });
 const press = (tab: Page, name: string) => tab.locator(`a[href="${org}/${name}"]`).first().click();
+// A pair stays in the list, so waiting for the last one lets no wrong one pass.
 const pairs = (tab: Page) => tab.evaluate<string[]>("window.pairs");
 
 function gate() {
@@ -84,7 +94,7 @@ for (const locale of ["de", "zh-CN"] as const) {
         expect(await pairs(tab)).toEqual([]);
         late.open();
         await expect(heading(tab, words.providers)).toBeVisible();
-        expect(await pairs(tab)).toEqual([`${locale} ${locale}`]);
+        await expect.poll(() => pairs(tab)).toEqual([`${locale} ${locale}`]);
         await tab.context().close();
       });
 
@@ -101,7 +111,7 @@ for (const locale of ["de", "zh-CN"] as const) {
         await tab.waitForTimeout(500);
         late.open();
         await expect(heading(tab, words.servers)).toBeVisible();
-        expect(await pairs(tab)).toEqual(["en en", `${locale} ${locale}`]);
+        await expect.poll(() => pairs(tab)).toEqual(["en en", `${locale} ${locale}`]);
         await tab.context().close();
       });
 
@@ -112,7 +122,7 @@ for (const locale of ["de", "zh-CN"] as const) {
       await expect(heading(tab, words.providers)).toBeVisible();
       await press(tab, "mcp-servers");
       await expect(heading(tab, words.servers)).toBeVisible();
-      expect(await pairs(tab)).toEqual([`${locale} ${locale}`]);
+      await expect.poll(() => pairs(tab)).toEqual([`${locale} ${locale}`]);
       await tab.context().close();
     });
 

@@ -191,7 +191,7 @@ The catalog files are split by area, but a language loads its texts in pieces th
 - **With the first error**: the gateway's error messages, with the rules that recognize them (`src/api/gateway-errors.ts`). Code that shows one loads both with `loadGatewayErrors()`; an error the API client throws is translated already. Only `Sign in first.` is a first text, because everyone who opens the console signed out gets it.
 - **With each route**: every text its route file reaches through its imports, including dialogs and sheets it loads later, less the first texts. Routes with the same texts share one piece.
 - A route waits for its texts before its `beforeLoad` (`src/i18n/translated.ts`), so neither the page nor its pending and error views draw in English first. The first route of a change of page starts the texts of every route it reaches, beside their code and data, and pointing at a link fetches them with the rest.
-- A file of texts that doesn't arrive is asked for once more. Without it the whole console stands in English, so no page is in two languages, and the next page someone opens asks for the language again. A language that is still loading ends with the texts of the page open by then.
+- A file of texts that doesn't arrive is asked for once more. Without it the whole console stands in English, so no page is in two languages, and it asks for the language again once another page has been opened. A language that is still loading ends with the texts of the page open by then.
 
 There is nothing to declare: a text loads with every route whose code uses it. `pnpm build` reports the first paint of each budgeted route in German and Chinese too ([bundles](architecture/console.md#bundles)).
 

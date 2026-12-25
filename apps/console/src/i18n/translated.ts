@@ -15,6 +15,7 @@ const languages = new Map<Locale, Language>();
 // Once an error needed its texts, a change of language brings them along.
 let errorsUsed = false;
 const following = new WeakSet<AnyRoute>();
+const followed = new WeakSet<AnyRouter>();
 
 // A route's texts merge into its language's messages, which `t` reads once that language is applied; whether they are in.
 // After a catalog that can't be fetched, the next visit asks again.
@@ -69,13 +70,21 @@ export async function gatewayMessage(message: string): Promise<string> {
 
 type BeforeLoad = (context: { matches: readonly { routeId: string }[]; preload?: boolean }) => unknown;
 
-// The page the language was last tried for. Turning English draws the console anew, which starts the same page again.
+// The page whose texts couldn't be loaded last, so it isn't tried again as long as it shows.
 let tried: string | undefined;
 
 // Every route waits for its texts before its own beforeLoad, so nothing it draws, its pending and error views included,
 // is drawn in English first; the first route of a change of page also starts the texts of all the routes it reaches.
-// Without them the whole console turns English, and the next page someone opens asks for their language again.
+// Without them the whole console turns English, and asks for the language again once another page has taken this one's place.
 function follow(router: AnyRouter): void {
+  if (!followed.has(router)) {
+    followed.add(router);
+    router.subscribe("onResolved", ({ toLocation }) => {
+      if (!missing() || toLocation.pathname === tried) return;
+      tried = toLocation.pathname;
+      void showAgain();
+    });
+  }
   for (const route of Object.values(router.routesById as Record<string, AnyRoute>)) {
     if (following.has(route)) continue;
     following.add(route);
@@ -83,11 +92,6 @@ function follow(router: AnyRouter): void {
     const beforeLoad: BeforeLoad = (context) => {
       const { matches, preload } = context;
       const go = () => before?.(context);
-      const at = router.latestLocation.pathname;
-      if (!preload && missing() && at !== tried && matches[0]?.routeId === route.id) {
-        tried = at;
-        return showAgain().then(go);
-      }
       const current = locale();
       for (const match of matches) void routeTexts(current, match.routeId);
       const own = routeTexts(current, route.id);
@@ -95,7 +99,7 @@ function follow(router: AnyRouter): void {
       return own
         .then((loaded) => {
           if (loaded || preload) return undefined;
-          tried = at;
+          tried = router.latestLocation.pathname;
           return showAgain("en");
         })
         .then(go);

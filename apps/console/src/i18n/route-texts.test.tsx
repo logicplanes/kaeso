@@ -55,7 +55,9 @@ describe("a page in German", () => {
     expect(await screen.findByRole("link", { name: "Appearance" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Darstellung" })).not.toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
-    expect(away.asked.filter((id) => id === "/_app/settings/account/appearance")).toHaveLength(2);
+    const asked = away.asked.length;
+    await router.invalidate();
+    expect(away.asked).toHaveLength(asked);
     expect(window.localStorage.getItem("kaeso:locale")).toBe("de");
 
     away.routes.clear();
