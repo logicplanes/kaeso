@@ -283,6 +283,8 @@ With the updater on, install this release by hand once. It adds `docker-filter`,
 curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
 ```
 
+To go straight to a newer release, name that one instead. Then read what changed in every release in between, on this page and in its notes.
+
 - **What changes.** `docker-filter` mounts Docker's socket in place of `docker-proxy`, which now reaches Docker only through it. It refuses what no Kaeso service needs: privileged containers, capabilities beyond Docker's default set, host devices and namespaces, writable mounts of the install's folder other than `compose.yaml`, pulls not pinned by digest, new networks over a range other than `EDGE_SUBNET`, and every call on another stack's containers.
 - **Capabilities.** `caddy-init`, `updater-init` and the compose runner get `DAC_OVERRIDE` in place of `DAC_READ_SEARCH`, which can open the host's files by handle.
 - **Your own services.** A service in `compose.override.yaml` that needs more than these limits can't be applied by the updater any more. Update such an install with the installer. The updater keeps Kaeso on a network you made by hand, such as one it shares with your proxy, but joins none that no service of Kaeso is on yet: run `docker compose up -d --wait` once after you add one.

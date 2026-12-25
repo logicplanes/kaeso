@@ -20,6 +20,9 @@ const listed = {
   ISC: [{ name: "bare", versions: ["0.1.0"], paths: ["/m/bare"], license: "ISC", author: "Bare Author" }],
 };
 
+const versions = { "/m/zeta1": "1.0.0", "/m/zeta2": "2.0.0", "/m/alpha": "3.1.0", "/m/bare": "0.1.0" };
+const versionAt = (path) => versions[path];
+
 const files = {
   "/m/zeta1": [["LICENSE", "Copyright (c) Zeta\n\nPermission is hereby granted.\n"]],
   "/m/zeta2": [["LICENSE.md", "Copyright (c) Zeta\r\n\r\nPermission  is hereby granted.\r\n"]],
@@ -37,15 +40,23 @@ test("licence files are found by name in any case, and code files are not", () =
 
 test("every version of a package is listed once, sorted by name", () => {
   assert.deepEqual(
-    packagesOf(listed).map((p) => `${p.name} ${p.version} ${p.author}`),
+    packagesOf(listed, versionAt).map((p) => `${p.name} ${p.version} ${p.author}`),
     ["alpha 3.1.0 Alpha Author", "bare 0.1.0 Bare Author", "zeta 1.0.0 Zeta Author", "zeta 2.0.0 Zeta Author"],
   );
+});
+
+test("each version keeps its own folder when pnpm lists one version's folder more than once", () => {
+  const at = { "/m/a+x": "1.0.0", "/m/a+y": "1.0.0", "/m/a2": "2.0.0" };
+  const twice = { MIT: [{ name: "a", versions: ["1.0.0", "2.0.0"], paths: Object.keys(at), license: "MIT" }] };
+  const found = packagesOf(twice, (path) => at[path]).map((p) => `${p.version} ${p.path}`);
+  assert.deepEqual(found, ["1.0.0 /m/a+x", "2.0.0 /m/a2"]);
+  assert.throws(() => packagesOf({ MIT: [{ ...twice.MIT[0], paths: ["/m/a2"] }] }, (path) => at[path]), /no folder of a 1\.0\.0/);
 });
 
 test("each package names its texts, every distinct text appears once, and a bare package gets its licence's standard text", () => {
   const text = render(
     "Example: npm notices",
-    packagesOf(listed),
+    packagesOf(listed, versionAt),
     (dir) => files[dir],
     (id) => `${id} standard wording\n`,
   );

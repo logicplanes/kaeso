@@ -194,6 +194,21 @@ describe("request log retention", () => {
     expect(screen.getByText("No organization keeps bodies longer.")).toBeInTheDocument();
   });
 
+  it("takes back one unsaved retention with Escape and keeps the others", async () => {
+    signedIn();
+    settingsApi();
+    const { user } = await renderApp(LOGGING);
+    await screen.findByRole("spinbutton", { name: "Default metadata retention" });
+    await setNumber(user, "Default content retention", "14");
+    await setNumber(user, "Default metadata retention", "60");
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("spinbutton", { name: "Default metadata retention" })).toHaveValue("90");
+    expect(screen.queryByRole("button", { name: "Save default metadata retention" })).not.toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "Default content retention" })).toHaveValue("14");
+    expect(screen.getByRole("button", { name: "Save default content retention" })).toBeInTheDocument();
+    expect(patches()).toEqual([]);
+  });
+
   it("keeps unsaved edits of the other retentions while one is saved", async () => {
     signedIn();
     settingsApi();
