@@ -351,7 +351,8 @@ const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefine
     const el = own.current;
     if (!el) return;
     if (toggle.current && !toggle.current.isConnected) toggle.current = el;
-    if (performance.now() - left.current < HANDOVER && el.ownerDocument.activeElement === el.ownerDocument.body) el.focus({ preventScroll: true });
+    if (left.current && performance.now() - left.current < HANDOVER && el.ownerDocument.activeElement === el.ownerDocument.body)
+      el.focus({ preventScroll: true });
     left.current = 0;
     return () => {
       if (el.ownerDocument.activeElement === el) left.current = performance.now();

@@ -852,7 +852,8 @@ describe("the analytics views", () => {
   it("says when an organization's view doesn't exist", async () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/analytics/routes`);
-    expect(await screen.findByText(/doesn't exist|not found/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Not found" })).toBeInTheDocument();
+    expect(screen.getByText("This page doesn't exist")).toBeInTheDocument();
   });
 
   it("tells people without the right that they can't see an organization's usage", async () => {
@@ -1165,6 +1166,7 @@ describe("the analytics views", () => {
     signedIn();
     projectData();
     await renderApp(projectPath("analytics/routes"));
-    expect(await screen.findByText(/doesn't exist|not found/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Not found" })).toBeInTheDocument();
+    expect(screen.getByText("This page doesn't exist")).toBeInTheDocument();
   });
 });

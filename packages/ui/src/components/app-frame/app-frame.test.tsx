@@ -677,6 +677,8 @@ describe("the page's own bar in a small window", () => {
       );
     };
     render(<Pages />);
+    // Opened anew, nothing on the page has the focus.
+    expect(document.body).toHaveFocus();
     await userEvent.click(within(document.querySelector<HTMLElement>("[data-page-bar]")!).getByRole("button", { name: "Open navigation" }));
     await userEvent.click(await screen.findByRole("button", { name: "Limits" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Limits", hidden: true })).toBeInTheDocument();
