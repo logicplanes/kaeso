@@ -190,7 +190,7 @@ const Search = forwardRef<HTMLInputElement, PhoneNavSearchProps>(function PhoneN
             onValueChange("");
           }
         }}
-        className="h-full min-w-0 flex-1 bg-transparent px-8 text-touch text-fg outline-none placeholder:text-fg-tertiary phone-nav-field"
+        className="min-w-0 flex-1 bg-transparent px-8 text-touch text-fg outline-none placeholder:text-fg-tertiary phone-nav-field"
       />
       {value && (
         <button
@@ -338,23 +338,26 @@ const Area = forwardRef<HTMLElement, PhoneNavAreaProps>(function PhoneNavArea({ 
     "relative flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-2 rounded-sidebar transition-control focus-ring-inset",
     active ? "text-fg" : "text-fg-tertiary active:text-fg",
   );
+  // The word under the picture may leave, so what is read stands beside it.
+  const name = (mark ? t("sidebar.marked", "{name}: {mark}", { name: label, mark }) : label) + (href ? newTab(t) : "");
   const inner = (
     <>
       <span className="relative flex size-20 items-center justify-center">
         {avatar ?? (icon && <Icon icon={icon} size="lg" filled={active} />)}
         {mark && <span aria-hidden className="absolute -top-2 -right-2 size-6 rounded-pill bg-info" />}
       </span>
-      <span className="phone-area-name text-micro">{label}</span>
+      <span aria-hidden className="phone-area-name text-micro">
+        {label}
+      </span>
+      <span className="sr-only">{name}</span>
     </>
   );
-  // The word under the picture may leave, the name stays.
-  const said = { "aria-label": (mark ? t("sidebar.marked", "{name}: {mark}", { name: label, mark }) : label) + (href ? newTab(t) : "") };
   return href ? (
-    <a ref={ref as Ref<HTMLAnchorElement>} href={href} target="_blank" rel="noopener noreferrer" {...said} className={className}>
+    <a ref={ref as Ref<HTMLAnchorElement>} href={href} target="_blank" rel="noopener noreferrer" className={className}>
       {inner}
     </a>
   ) : (
-    <button ref={ref as Ref<HTMLButtonElement>} type="button" onClick={onClick} aria-pressed={active} {...said} className={className}>
+    <button ref={ref as Ref<HTMLButtonElement>} type="button" onClick={onClick} aria-pressed={active} className={className}>
       {inner}
     </button>
   );

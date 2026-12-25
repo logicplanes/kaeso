@@ -361,12 +361,13 @@ const RailSwitcher = forwardRef<HTMLButtonElement, AppSidebarRailSwitcherProps>(
           header={header}
           menu={children}
           onOpenChange={setOpen}
-          aria-label={says}
           aria-describedby={purpose.id}
           {...(active ? { "aria-current": "true" as const } : {})}
           {...(force ? { "data-force": force } : {})}
           className={cn("group/place", TILE, KAESO_APP_SIDEBAR_VARIANTS.area[active ? "active" : "default"].classes, className)}
         >
+          {/* Read instead of an `aria-label`, which would hide the initials a picture may consist of from people who speak to it. */}
+          <span className="sr-only">{says}</span>
           <span className="relative flex size-24 shrink-0 items-center justify-center">
             {avatar}
             {caption && captionTone === "danger" && (
@@ -726,13 +727,15 @@ Note.displayName = "AppSidebar.Note";
 const Loading = forwardRef<HTMLLIElement, { rows?: number | undefined }>(function AppSidebarLoading({ rows = 3 }, ref) {
   const t = useUiText();
   return (
-    <li ref={ref} role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy className="flex flex-col gap-1">
-      {Array.from({ length: rows }, (_, i) => (
-        <span key={i} className="flex h-30 items-center gap-8 px-8 coarse:h-44">
-          <Skeleton className="size-16 rounded-avatar" />
-          <Skeleton className="h-12 rounded-pill" style={{ width: `${40 + ((i * 37) % 40)}%` }} />
-        </span>
-      ))}
+    <li ref={ref}>
+      <div role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy className="flex flex-col gap-1">
+        {Array.from({ length: rows }, (_, i) => (
+          <span key={i} className="flex h-30 items-center gap-8 px-8 coarse:h-44">
+            <Skeleton className="size-16 rounded-avatar" />
+            <Skeleton className="h-12 rounded-pill" style={{ width: `${40 + ((i * 37) % 40)}%` }} />
+          </span>
+        ))}
+      </div>
     </li>
   );
 });

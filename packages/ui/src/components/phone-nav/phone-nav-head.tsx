@@ -29,13 +29,15 @@ PhoneNavHead.displayName = "PhoneNavHead";
 export const PhoneNavLoading = forwardRef<HTMLLIElement, { rows: number }>(function PhoneNavLoading({ rows }, ref) {
   const t = useUiText();
   return (
-    <li ref={ref} role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy>
-      {Array.from({ length: rows }, (_, i) => (
-        <span key={i} className="flex h-44 items-center gap-12 px-16">
-          <Skeleton className="size-20 rounded-avatar" />
-          <Skeleton className="h-12 rounded-pill" style={{ width: `${30 + ((i * 37) % 30)}%` }} />
-        </span>
-      ))}
+    <li ref={ref}>
+      <div role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy>
+        {Array.from({ length: rows }, (_, i) => (
+          <span key={i} className="flex h-44 items-center gap-12 px-16">
+            <Skeleton className="size-20 rounded-avatar" />
+            <Skeleton className="h-12 rounded-pill" style={{ width: `${30 + ((i * 37) % 30)}%` }} />
+          </span>
+        ))}
+      </div>
     </li>
   );
 });
