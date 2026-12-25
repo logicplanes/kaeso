@@ -87,6 +87,21 @@ for (const [what, now, expected] of [
     assert.ok((await levels(now(), "breaking")).includes(expected), expected);
   });
 
+test("a types pattern may name what it matched twice, as Node allows", async () => {
+  const twice = (chart) => ({
+    "package.json": files["package.json"].replace("types/components/*.d.ts", "types/components/*/*.d.ts"),
+    "dist/types/components/chart.d.ts": null,
+    "dist/types/components/chart/chart.d.ts": chart,
+  });
+  const chart = files["dist/types/components/chart.d.ts"];
+  const [before, now] = [pack(twice(chart)), pack(twice(chart.replace("share(", "part(")))];
+  const { findings } = await compare({ lib: { old: before, now } }, ts);
+  assert.deepEqual(
+    findings.filter((f) => f.level === "breaking").map((f) => f.what),
+    ["share from lib/chart"],
+  );
+});
+
 test("what is new, takes more or is optional breaks nothing", async () => {
   const now = pack({
     [types]: `${files[types].replace(`size?: "sm" | "md"`, `size?: "sm" | "md" | "lg"; saving?: boolean`)} export declare const extra: number;`,

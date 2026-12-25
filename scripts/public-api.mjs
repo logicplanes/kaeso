@@ -45,14 +45,23 @@ export async function compare(sides, ts) {
         found.set(path, { file: join(dir, main), types: types && join(dir, types) });
         continue;
       }
-      const [before, after] = main.split("*");
+      const [before, after, more] = main.split("*");
+      if (more !== undefined) throw new Error(`${path} in ${dir}/package.json has a file pattern with more than one *, which this script can't list`);
       const folder = join(dir, dirname(`${before}x`));
       if (!existsSync(folder)) continue;
       for (const f of readdirSync(folder)) {
         if (!f.endsWith(basename(after)) || !statSync(join(folder, f)).isFile()) continue;
         const star = f.slice(0, -after.length);
-        const t = types && join(dir, types.replace("*", star));
-        found.set(path.replace("*", star), { file: join(folder, f), types: t && existsSync(t) ? t : undefined });
+        const t =
+          types &&
+          join(
+            dir,
+            types.replaceAll("*", () => star),
+          );
+        found.set(
+          path.replaceAll("*", () => star),
+          { file: join(folder, f), types: t && existsSync(t) ? t : undefined },
+        );
       }
     }
     return found;
