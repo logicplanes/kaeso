@@ -174,6 +174,23 @@ final class SelectorWindowTests: XCTestCase {
         XCTAssertEqual(shorter.height, 154)
     }
 
+    // ⇧⌘O while it is open brings it forward and leaves its look, taken from the window it opened over.
+    func testAskingForItAgainKeepsItsLook() throws {
+        let (controller, _, _) = makeSelector(instances: 3)
+        let window = try XCTUnwrap(controller.window)
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        controller.bringForward = { $0.orderFront(nil) }
+        defer { controller.hide() }
+        for look in [NSAppearance.Name.darkAqua, .aqua] {
+            controller.present(over: NSRect(x: 0, y: 0, width: 900, height: 600), look: NSAppearance(named: look))
+            XCTAssertEqual(window.appearance?.name, look)
+            controller.present(over: nil)
+            XCTAssertEqual(window.appearance?.name, look)
+            controller.hide()
+        }
+    }
+
     func testThePanelIsClippedToItsRoundedShape() throws {
         let (controller, _, _) = makeSelector(instances: 3)
         let window = try XCTUnwrap(controller.window)

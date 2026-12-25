@@ -61,7 +61,7 @@ Press ⇧⌘O, or choose **Switch** in the account menu at the foot of the conso
 
 ![The instance selector open over the console, listing the instance Example with its address, marked Current](images/mac-app-instance-selector.webp "The selector lists your instances; the one you came from is marked Current.")
 
-You can also open an instance from the **Instance** menu, from the Kaeso icon's menu in the Dock, or with ⌃⌘1 to ⌃⌘9 for the first nine.
+You can also open an instance from the **Instance** menu, from the Kaeso icon's menu in the Dock, or with ⌘1 to ⌘9 for the first nine.
 
 The four instances you used last stay loaded, so switching back is instant. The app starts with the instance you used last, or the selector if you left it open.
 
@@ -111,9 +111,11 @@ Older installs show no **Continue in browser**. Sign in on the page in the app w
 
 ## Use the console in the app
 
-The window buttons sit in the head of the sidebar, beside the button for the sidebar. The clock, back and forward stand where the sidebar's first row ends, or beside the sidebar button while the sidebar is hidden, and in full screen these buttons keep their place above the sidebar. Hold the back or forward button to pick a page from a list, or swipe with two fingers.
+Everything at the top of the window stands on one line: the window buttons, the button for the sidebar, back and forward, and the page's title with its buttons. Drag an empty part of the line to move the window, or double-click it to zoom. While the sidebar is hidden, the page's title follows back and forward, and in full screen the buttons keep their place. A settings page shows its name on the line once you scroll past its title.
 
-- **Other sites.** A link to another site opens in your default browser, and so does **Open Link in Browser** when you Control-click any link; ⌘-click a link of the console to open it in a new tab. A page of another site in the window, such as an identity provider's, shows its address in a bar at the top. Windows the console opens itself, such as a provider's sign-in, open as small windows of the app.
+Hold the back or forward button to pick a page from a list, or swipe with two fingers.
+
+- **Other sites.** A link to another site opens in your default browser, and so does **Open Link in Browser** when you Control-click any link. A page of another site in the window, such as an identity provider's, shows its address in a bar at the top. Windows the console opens itself, such as a provider's sign-in, open as small windows of the app.
 - **Other apps.** An email link opens your mail app. A link to another app's address, such as **Add to VS Code**, a file or a network share, asks first with **Open this address in another app?** and the address; nothing opens until you choose **Open**.
 - **Downloads** go to your Downloads folder. A file whose name is taken gets a number, such as `usage 2.csv`.
 - **Zoom** with ⌘+, ⌘- and ⌘0. Each instance remembers its zoom.
@@ -121,26 +123,11 @@ The window buttons sit in the head of the sidebar, beside the button for the sid
 - **Open in Browser** and **Copy Address**, in the **Instance** menu, open the page in your default browser or copy its address.
 - **Coding tools.** **Connect a coding tool** on a project's **API keys** page shows the `kaeso setup` command to run in a terminal; the app doesn't change your coding tools' settings itself ([connect coding tools](../cli/setup.md)).
 
-## Open pages in tabs
-
-Each instance keeps its pages in tabs on the title bar, from the left edge of the page beside the sidebar. Every tab is as wide as the others, with the page's icon from the sidebar and its name, followed by the project's for a project's page, and the tab in front stands out from the bar. Switching is instant, and the sidebar stays as it is.
-
-- **Open a tab** with ⌘T or the **+** after the tabs: it opens at the end of the row, on the instance's home page.
-- **Open a link in a new tab**: ⌘-click a link of the console, click it with the middle mouse button, or Control-click it and choose **Open Link in New Tab**. The tab opens behind the one in front; ⇧⌘-click brings it forward.
-- **Switch tabs** by clicking one, with ⌃Tab and ⌃⇧Tab, or with ⌘1 to ⌘8 for a tab by its place and ⌘9 for the last one. When the tabs don't fit, the **⌄** at the end of the bar lists them all.
-- **Move a tab** by dragging it along the bar.
-- **Close a tab** with its **×**, which shows when the pointer is over it, with the middle mouse button or with ⌘W. ⇧⌘T opens the tab you closed last again. Closing the last tab closes the window.
-- **Control-click a tab** for **Close tab**, **Close other tabs**, **Duplicate tab** and **Copy link**.
-
-Back and forward, and the lists they show when you hold them, follow the pages of the tab in front. The clock beside them lists the last 15 pages you opened in the instance's tabs; choose one to go back to it. In a narrow window the tabs share the console's own bar; those that don't fit wait in the **⌄**.
-
-Every tab keeps its page as you left it: its filters, where it was scrolled, an open request and an answer still coming in the playground. The eight tabs you looked at last stay ready; another tab draws its page again from what the app has already loaded when you choose it, scrolled as before. The tabs share the instance's sign-in. Each instance keeps its own tabs, and the app opens them again where you left them the next time it starts.
-
 ## Choose how the sidebar looks
 
 In the app, **Account** › **Appearance** has two more rows, which browsers don't show:
 
-- **Sidebar**: **Translucent** lets the desktop show through the sidebar, as in Finder. **Liquid Glass**, on macOS 26 or later, floats the sidebar as a pane of glass, with the page as a card beside it. **Solid** uses the console's own colors.
+- **Sidebar**: **Translucent** lets the desktop show through the sidebar, as in Finder. **Liquid Glass**, on macOS 26 or later, floats the sidebar as a pane of glass beside the page. **Solid** uses the console's own colors.
 - **Transparency**: how much of the desktop shows through the sidebar, from 0 to 100%, and 50% at first. **Solid** shows none.
 
 ![The Appearance page in the app with the rows Theme, Language, Sidebar and Transparency](images/mac-app-appearance.webp "Appearance in the app: Sidebar and Transparency are the two rows browsers don't show.")
@@ -169,7 +156,7 @@ The console's own shortcuts, such as ⌘K, work in the app too ([find your way a
 | Shortcut | Does |
 | --- | --- |
 | ⇧⌘O | Switch instance |
-| ⌃⌘1 to ⌃⌘9 | Open one of the first nine instances |
+| ⌘1 to ⌘9 | Open one of the first nine instances |
 | ⇧⌘N | Add an instance |
 | ⌥⌘O | Open the page in your browser |
 | ⌥⇧⌘C | Copy the page's address |
@@ -187,16 +174,6 @@ The console's own shortcuts, such as ⌘K, work in the app too ([find your way a
 | ⌘+, ⌘- and ⌘0 | Zoom in, zoom out and actual size |
 | ⌘P | Print the page |
 
-### Tabs
-
-| Shortcut | Does |
-| --- | --- |
-| ⌘T | Open a new tab |
-| ⌘W | Close the tab |
-| ⇧⌘T | Open the tab you closed last again |
-| ⌃Tab and ⌃⇧Tab | Show the next or previous tab |
-| ⌘1 to ⌘9 | Show a tab by its place, ⌘9 the last one |
-
 ### The window
 
 | Shortcut | Does |
@@ -204,7 +181,7 @@ The console's own shortcuts, such as ⌘K, work in the app too ([find your way a
 | ⌃⌘S | Show or hide the sidebar |
 | ⌘, | Open the appearance settings |
 | ⌃⌘F | Enter or leave full screen |
-| ⇧⌘W | Close the window |
+| ⌘W | Close the window |
 | ⌘? | Open this page |
 
 ### The instance selector
@@ -218,7 +195,7 @@ The console's own shortcuts, such as ⌘K, work in the app too ([find your way a
 
 ## Privacy
 
-Each instance keeps its own cookies, storage and cache, apart from the other instances and your browsers. The app keeps the addresses and titles of an instance's tabs and the last pages you opened in them on this Mac, and forgets them when you remove the instance. You can be signed in to several installs at once, even as different people.
+Each instance keeps its own cookies, storage and cache, apart from the other instances and your browsers. You can be signed in to several installs at once, even as different people.
 
 Removing an instance deletes its cookies and storage, and the app forgets its address. The install and your account don't change. The app's session stays under **Account** › **Sessions** until it expires; end it there to sign it out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
 

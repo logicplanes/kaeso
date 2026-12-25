@@ -5,6 +5,7 @@ let fetchMock: Mock = vi.fn();
 vi.stubGlobal("fetch", (...args: unknown[]) => fetchMock(...args) as unknown);
 const { apply, load } = await import("~/i18n");
 const { useThreads } = await import("./use-threads");
+const { newResponse } = await import("./responses");
 
 const event = (type: string, data: Record<string, unknown>) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 
@@ -332,5 +333,26 @@ describe("useThreads", () => {
     expect(cancel).toHaveBeenCalledWith(42);
     frames.mockRestore();
     cancel.mockRestore();
+  });
+
+  it("lets go of the audio a cleared turn held once it can't come back, and of nothing it didn't make", () => {
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const spoken = { ...newResponse(0), status: "completed" as const, media: [{ src: "blob:https://kaeso.example.com/1", name: "speech.mp3" }] };
+    const drawn = { ...newResponse(0), status: "completed" as const, media: [{ src: "data:image/png;base64,AAAA", name: "image.png" }] };
+    const initial = [
+      {
+        key: "col",
+        turns: [
+          { id: "t1", prompt: "Say it", response: spoken },
+          { id: "t2", prompt: "Draw it", response: drawn },
+        ],
+      },
+    ];
+    const { result } = renderHook(() => useThreads("org_1", "proj_1", 1, { initial }));
+    act(() => void result.current.clear());
+    expect(revoke, "Undo can still bring the turns back").not.toHaveBeenCalled();
+    act(() => void result.current.clear());
+    expect(revoke.mock.calls).toEqual([["blob:https://kaeso.example.com/1"]]);
+    revoke.mockRestore();
   });
 });

@@ -6,7 +6,6 @@ import { useBar } from "./use-phone";
 export function SettingsPage({
   title,
   context,
-  project = false,
   description,
   plain = false,
   actions,
@@ -14,14 +13,13 @@ export function SettingsPage({
 }: {
   title: string;
   context?: string | undefined;
-  project?: boolean;
   description?: ReactNode;
   /** The name says it all, so a small window leaves the description out. */
   plain?: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  usePageTitle(title, context, { project });
+  usePageTitle(title, context);
   const bar = useBar();
   return (
     <AppFrame.Settings title={title} place={context} {...(description && !(plain && bar) ? { description } : {})} {...(actions ? { actions } : {})}>

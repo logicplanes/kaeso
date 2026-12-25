@@ -38,28 +38,6 @@ const SEEN = `(() => {
 
 type Seen = { frame: boolean; sidebar: boolean; skeletonFrames: number };
 
-// The app for Mac's shell as far as its tabs need it: a new window whose messages to the app go nowhere. The `tabs` project
-// installs it after signing in, since the app signs in through the browser.
-const WINDOW_TABS = `window.kaesoShell = Object.freeze({ platform: "macos", tabs: { saved: null }, post: () => {} })`;
-const inTabs = () => test.info().project.metadata["tabs"] === true;
-
-async function drawTabs(page: Page): Promise<void> {
-  if (inTabs()) await page.addInitScript({ content: WINDOW_TABS });
-}
-
-async function tabsDrawn(page: Page): Promise<void> {
-  if (inTabs()) await expect(page.getByRole("tablist", { name: "Tabs" })).toBeVisible();
-}
-
-// A tab keeps a history of its own, which the app's back and forward buttons step through.
-async function go(page: Page, action: "back" | "forward"): Promise<void> {
-  if (!inTabs()) {
-    await (action === "back" ? page.goBack() : page.goForward());
-    return;
-  }
-  await page.evaluate(`dispatchEvent(new CustomEvent("kaeso:shell", { detail: { type: "history", action: "${action}" } }))`);
-}
-
 const orgOf = (page: Page) => /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
 const nav = (page: Page) => page.getByRole("navigation", { name: "Console" });
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
@@ -131,10 +109,8 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
   const org = orgOf(page);
   const project = await projectWithRequests(page, org);
   await secondOrg(page);
-  await drawTabs(page);
   await page.goto(`/orgs/${org}`);
   await expect(heading(page, "Overview")).toBeVisible();
-  await tabsDrawn(page);
   await settled(page);
   const link = (href: string) => nav(page).locator(`a[href="${href}"]`);
 
@@ -150,7 +126,7 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
       },
       page.getByRole("dialog"),
     ],
-    ["back from the request", () => go(page, "back"), heading(page, "Overview")],
+    ["back from the request", async () => void (await page.goBack()), heading(page, "Overview")],
     ["all projects", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["providers", () => nav(page).getByRole("link", { name: "Providers", exact: true }).click(), heading(page, "Providers")],
     [
@@ -171,8 +147,8 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
   });
   const returns: [string, () => Promise<void>, Locator][] = [
     ["its request logs again", () => link(`/orgs/${org}/projects/${project}/logs`).click(), rows(page).nth(2)],
-    ["back", () => go(page, "back"), heading(page, "Overview")],
-    ["forward", () => go(page, "forward"), rows(page).nth(2)],
+    ["back", async () => void (await page.goBack()), heading(page, "Overview")],
+    ["forward", async () => void (await page.goForward()), rows(page).nth(2)],
     ["all projects again", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["analytics again", () => nav(page).getByRole("link", { name: "Analytics", exact: true }).click(), heading(page, "Analytics")],
     [
@@ -227,15 +203,13 @@ test("Back and Forward return a page to where it was scrolled, and a new page op
   const org = orgOf(page);
   const project = await projectWithRequests(page, org);
   await page.setViewportSize({ width: 1440, height: 320 });
-  await drawTabs(page);
   await page.goto(`/orgs/${org}/projects/${project}`);
   await expect(heading(page, "Overview")).toBeVisible();
-  await tabsDrawn(page);
   // Before its answers are in, the overview is only as tall as its skeleton, and leaving it cancels them, so Back would
   // draw it loading again and the place scrolled to would be past its end.
   await expect(page.getByRole("list", { name: "Latest requests" }).getByRole("button").first()).toBeVisible();
   await settled(page);
-  const body = page.locator("main [data-frame-body]").filter({ visible: true });
+  const body = page.locator("main [data-frame-body]");
   const top = () => body.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);
   await body.evaluate((el) => {
     const box = el as unknown as { scrollTop: number; scrollHeight: number };
@@ -247,13 +221,13 @@ test("Back and Forward return a page to where it was scrolled, and a new page op
   await nav(page).locator(`a[href="/orgs/${org}/projects/${project}/keys"]`).click();
   await expect(heading(page, "API keys")).toBeVisible();
   expect(await top()).toBe(0);
-  await go(page, "back");
+  await page.goBack();
   await expect(heading(page, "Overview")).toBeVisible();
   await expect.poll(top).toBe(scrolled);
-  await go(page, "forward");
+  await page.goForward();
   await expect(heading(page, "API keys")).toBeVisible();
   expect(await top()).toBe(0);
-  await go(page, "back");
+  await page.goBack();
   await expect(heading(page, "Overview")).toBeVisible();
   await expect.poll(top).toBe(scrolled);
 });

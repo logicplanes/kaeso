@@ -321,6 +321,28 @@ describe("shared rows", () => {
     expect(rowLabel("model", row({ key: null }))).toBe("Unknown");
   });
 
+  it("names every provider and model a limit holds for", async () => {
+    signedOut();
+    const limit = {
+      level: "project",
+      name: null,
+      number: null,
+      kind: "request_rate",
+      model: null,
+      providers: ["groq"],
+      models: ["openai/gpt-5.4-mini", "anthropic/claude-haiku-5-5"],
+      period: "minute",
+      amount: "60",
+      currency: null,
+      used: "6",
+      hard: true,
+      resets_at: null,
+    };
+    on("GET", "share/:token", view({ kind: "budget", breakdowns: [], days: [], previous_days: [], limits: [limit] }));
+    await renderApp(`/share/${TOKEN}`);
+    expect(await screen.findByText(/groq, openai\/gpt-5\.4-mini,? and anthropic\/claude-haiku-5-5/)).toBeInTheDocument();
+  });
+
   it("forecast a day or month budget at its pace, and nothing else", () => {
     const budget = { level: "project", kind: "spend_budget", model: null, amount: "50", hard: true, name: null, number: null };
     const now = Date.parse("2026-10-16T00:00:00Z");
@@ -328,6 +350,8 @@ describe("shared rows", () => {
     expect(forecast({ ...budget, period: "day", used: "1", resets_at: "2026-10-16T12:00:00Z" }, Date.parse("2026-10-16T00:00:00Z"))).toBeCloseTo(2);
     expect(forecast({ ...budget, period: "total", used: "1", resets_at: null }, now)).toBeUndefined();
     expect(forecast({ ...budget, period: "month", used: null, resets_at: "2026-11-01T00:00:00Z" }, now)).toBeUndefined();
+    // A page kept open past the window's end knows nothing about the next one.
+    expect(forecast({ ...budget, period: "day", used: "1", resets_at: "2026-10-15T23:59:00Z" }, now)).toBeUndefined();
     // A window that starts in a zone's daylight-saving week is as long as it really is.
     expect(
       forecast(

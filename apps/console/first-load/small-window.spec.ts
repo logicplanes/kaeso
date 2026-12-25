@@ -13,7 +13,7 @@ const heading = (tab: Page, name: string) => tab.getByRole("heading", { level: 1
 const layer = (tab: Page) => tab.locator("[data-phone-layer][data-open]");
 const number = (el: Locator, read: string) => el.evaluate((node, name) => (node as unknown as Record<string, number>)[name] ?? 0, read);
 
-/** What the app for Mac puts into the page before the console runs, and the tabs' script of its window. */
+/** What an app for Mac up to 0.11.2, whose window had tabs, puts into the page before the console runs. */
 const MAC = `
   window.kaesoShell = Object.freeze({ platform: "macos", tabs: { saved: null }, post: () => {} });
   new MutationObserver((_, seen) => {
@@ -42,7 +42,7 @@ const shapeOnTop = `(() => {
 test.describe("the shape of a page that a small window shows first", () => {
   for (const [where, script] of [
     ["a browser", undefined],
-    ["a window of the app for Mac with tabs", MAC],
+    ["a window of an older app for Mac", MAC],
   ] as const)
     test(`gives way to the page in ${where}, also in one that is made small later`, async ({ browser, answers }) => {
       for (const start of [900, 1300]) {
@@ -64,11 +64,14 @@ test.describe("the shape of a page that a small window shows first", () => {
   });
 });
 
-test("the app for Mac keeps its bar with the tabs, and its own button opens the navigation", async ({ browser, answers }) => {
+test("an older app for Mac keeps the bar its window buttons stand on, and its own button opens the navigation", async ({ browser, answers }) => {
   const tab = await open(browser, answers, `${project}/keys`, { viewport: { width: 900, height: 800 } }, MAC);
   await tab.addStyleTag({ content: answers.OLDER_MAC_APP });
   await expect(heading(tab, "API keys")).toBeVisible();
-  await expect(tab.locator("[data-phone-bar]").getByRole("tablist", { name: "Tabs" })).toBeVisible();
+  await expect(tab.locator("[data-phone-bar]")).toBeVisible();
+  expect(
+    await bar(tab).evaluate((el) => (el as unknown as { getBoundingClientRect: () => { top: number } }).getBoundingClientRect().top),
+  ).toBeGreaterThanOrEqual(48);
   await expect(tab.getByRole("button", { name: "Open navigation" })).toHaveCount(0);
   await tab.evaluate(`(${String(answers.olderMacApp)})().toggleSidebar()`);
   await expect(tab.getByRole("dialog", { name: "Navigation" })).toBeVisible();

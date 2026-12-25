@@ -1,10 +1,8 @@
-import type { IconData } from "@logicplanes/kaeso-ui";
 import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_PAGES } from "./pages";
 import { ABOUT_PAGES, ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES } from "./settings-pages";
 
 interface NavigationPage {
   path: string;
-  icon: IconData;
   label: () => string;
 }
 
@@ -22,11 +20,6 @@ function navigationPage(pathname: string): NavigationPage | undefined {
   if (id === "orgs" && section) return pageOf(ORG_SETTINGS_PAGES, inside ?? "general");
   if (id === "about") return pageOf(ABOUT_PAGES, "about");
   return undefined;
-}
-
-/** The icon the navigation shows beside the page at `pathname`, for the app's tab; none outside the navigation's pages. */
-export function pageIcon(pathname: string): IconData | undefined {
-  return navigationPage(pathname)?.icon;
 }
 
 /** The navigation's name for the page at `pathname` in the current language; none outside the navigation's pages. */

@@ -1,6 +1,6 @@
 import { useRouterState } from "@tanstack/react-router";
 import { AppFrame, List, PageHeader, Skeleton } from "@logicplanes/kaeso-ui";
-import { pageLabel } from "./page-icon";
+import { pageLabel } from "./page-label";
 import { SettingsLoading } from "./settings-page";
 import { t } from "~/i18n";
 

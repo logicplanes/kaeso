@@ -15,8 +15,7 @@ import { LocaleSync } from "~/i18n/sync";
 
 export { openFeedback } from "./feedback-host";
 
-// In a window with tabs the pages behind the one in front take no room.
-const pageBody = () => [...document.querySelectorAll<HTMLElement>("main [data-frame-body]")].find((el) => el.checkVisibility?.() ?? true);
+const pageBody = () => document.querySelector<HTMLElement>("main [data-frame-body]");
 /** How long a list may take to come back before its place is given up. */
 const PLACE_MS = 6000;
 
@@ -24,7 +23,7 @@ const PLACE_MS = 6000;
 // place is taken once the page is tall enough for it, unless the person has moved on by then.
 const PLACES = "kaeso:places";
 const PLACES_KEPT = 60;
-// One for the whole window: entries have keys of their own in every tab, and a reload keeps the history and so the places.
+// By the key of its entry in the history, which a reload keeps, and so the places too.
 const places = new Map<string, number>(savedPlaces());
 
 function savedPlaces(): [string, number][] {
