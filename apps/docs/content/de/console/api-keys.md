@@ -6,7 +6,7 @@ order: 4
 
 Geben Sie jeder App und jedem Skript einen eigenen API-Schlüssel, und begrenzen Sie, was er aufrufen und ausgeben darf. Ein Schlüssel gehört einem Mitglied oder einem Dienstkonto in einem Projekt und handelt dort mit dessen Rechten. Eigener Modellzugriff und eigene Limits können ihn weiter einschränken.
 
-![Die Seite API-Schlüssel eines Projekts mit jedem Schlüssel, seinem Besitzer, seinen Zugriffen und seiner letzten Verwendung](images/api-keys.webp "API-Schlüssel: jeder Schlüssel des Projekts mit Besitzer und letzter Verwendung.")
+![Die Seite API-Schlüssel eines Projekts mit jedem Schlüssel, seinem Besitzer, seinen Kosten der letzten 30 Tage, seinem Ablauf und seiner letzten Verwendung](images/api-keys.webp "API-Schlüssel: jeder Schlüssel des Projekts mit Besitzer und letzter Verwendung.")
 
 ## Schlüssel erstellen
 

@@ -15,7 +15,7 @@ Open a project's **Request logs** page. It lists requests newest first, from the
 
 With the right to see usage, a chart above the list shows how many of these requests came when. Choose the number of failed ones to list only those. The chart is hidden for a range over 62 days and while a filter is set that it can't count by.
 
-![The Request logs page of a project, a table of requests with their time, model, status, tokens, cost and duration](images/request-logs.webp "Request logs: one row per request, newest first.")
+![The Request logs page of a project, a chart of the requests by day above a table with their time, status, model, duration and tokens](images/request-logs.webp "Request logs: one row per request, newest first.")
 
 - **Add filter** narrows the list by key, member, model, the model or alias name the app sent (also one that no longer exists), provider, alias, app and provider format, endpoint, status, outcome (**Failed** or **Succeeded**), error kind, streaming, source (the API, the Playground, an [eval](evals.md)'s calls as **Eval**, **Observed**, the requests that [sources](../sources/index.md) reported, or **Route**, the decision requests a route's classify step sent), **Reported by** (one source), **Route label** (the label a [classify step](../concepts/alias-routes.md#classify) gave, or **Else**), the [response cache](response-cache.md)'s answer, a duration of at least **Slower than**, and a cost of at least an amount.
   - **Fell back** keeps the requests whose alias route fell back to a later step.

@@ -6,7 +6,7 @@ order: 4
 
 Give each app and script its own API key, and limit what it may call and spend. A key belongs to a member or a service account in one project, and acts with their rights there. Its own model access and limits can narrow it further.
 
-![The API keys page of a project, listing each key with its owner, what it may call and when it was last used](images/api-keys.webp "API keys: every key of the project, with its owner and its last use.")
+![The API keys page of a project, listing each key with its owner, its cost of the last 30 days, its expiry and when it was last used](images/api-keys.webp "API keys: every key of the project, with its owner and its last use.")
 
 ## Create a key
 
