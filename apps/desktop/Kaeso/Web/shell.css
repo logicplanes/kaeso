@@ -218,9 +218,13 @@
     }
     & [data-sidebar-rail] {
       width: var(--k-shell-rail, 98px);
-      /* The first picture stands beside the panel's first row, which is 4px less tall. */
-      padding-top: calc(var(--k-shell-titlebar, 52px) - 2px);
+      padding-top: calc(var(--k-shell-titlebar, 52px) - 18px);
       cursor: default;
+    }
+    /* The rail's upper part scrolls in a low window, below the window buttons. Its first picture stands beside the panel's first
+       row, which is less tall. */
+    & [data-sidebar-rail] > :first-child {
+      padding-top: 16px;
     }
     & [data-sidebar-panel] {
       margin-block: var(--shell-inset);
@@ -301,7 +305,7 @@
     background-color: var(--shell-ground);
   }
   /* The install's pages without a sidebar, such as the sign-in, are the same card in the same place. */
-  :root[data-shell][data-shell-own]:not(:has([data-app-frame="screen"])) {
+  :root[data-shell][data-shell-card]:not(:has([data-app-frame="screen"])) {
     overflow: hidden;
     /* An image, or the browser would paint the body's own colour behind the whole window. */
     background: linear-gradient(transparent, transparent) !important;

@@ -297,7 +297,8 @@ enum FakeConsole {
         .sidebar-motion:has([data-sidebar-rail]) { width: 300px; height: 100%; }
         .sidebar-motion:has([data-panel-hidden]) { width: 52px; }
         .sidebar-motion:has([data-sidebar-rail]) nav { display: flex; width: 100%; height: 100%; }
-        [data-sidebar-rail] { box-sizing: border-box; width: 52px; padding: 16px 0; flex: none; display: flex; flex-direction: column; align-items: center; }
+        [data-sidebar-rail] { box-sizing: border-box; width: 52px; flex: none; display: flex; flex-direction: column; }
+        [data-sidebar-rail] > div { display: flex; flex-direction: column; align-items: center; padding: 16px 0 8px; overflow-y: auto; }
         [data-sidebar-rail] button { width: 36px; height: 36px; padding: 0; }
         [data-sidebar-panel] { display: flex; flex: 1; min-width: 0; margin: 8px 0; overflow: hidden; }
         [data-sidebar-panel] > div { width: 100%; }
@@ -338,7 +339,7 @@ enum FakeConsole {
     // One column that collapses to nothing, its first row a switcher with its chevron at the end, and since then a rail of the
     // console's areas that stays beside a panel that hides.
     private static let sidebar = "<div><button data-sidebar-collapse>Collapse</button><i data-row-end></i></div><p>Overview</p>"
-    private static let railed = "<div data-sidebar-rail><button data-place>N</button><button data-sidebar-collapse>Project</button></div><section data-sidebar-panel><div><div><div data-panel-title><b>Northwind</b></div><p>Overview</p></div></div></section>"
+    private static let railed = "<div data-sidebar-rail><div><button data-place>N</button><button data-sidebar-collapse>Project</button></div></div><section data-sidebar-panel><div><div><div data-panel-title><b>Northwind</b></div><p data-first-row style=\"margin: 0; height: 30px\">Overview</p></div></div></section>"
 
     private static func frame(_ sidebar: String, _ header: String, _ content: String) -> String {
         """

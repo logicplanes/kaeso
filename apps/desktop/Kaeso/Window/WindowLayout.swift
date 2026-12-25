@@ -19,7 +19,7 @@ struct ChromeLayout: Equatable, Sendable {
 
     // What the page needs, in its own pixels: the rail is as wide as the window buttons with the same room on both sides of them,
     // and the page's line leaves room for back and forward, or for all three buttons while the panel is hidden.
-    func geometry(leading: CGFloat, rail: CGFloat) -> ShellGeometry {
+    func geometry(leading: CGFloat, rail: CGFloat, card: Bool) -> ShellGeometry {
         let history = Titlebar.lineEdge + 2 * Titlebar.buttonSize + Titlebar.buttonGap + Titlebar.pageGap
         return ShellGeometry(
             titlebar: (titlebar / zoom).rounded(),
@@ -28,7 +28,8 @@ struct ChromeLayout: Equatable, Sendable {
             inset: Card.inset / zoom,
             corner: Card.radius / zoom,
             history: history / zoom,
-            controls: (history + Titlebar.buttonSize + Titlebar.sidebarGap) / zoom
+            controls: (history + Titlebar.buttonSize + Titlebar.sidebarGap) / zoom,
+            card: card
         )
     }
 
@@ -49,10 +50,10 @@ enum Card {
     static let radius = max(6, WindowCorner.radius - inset)
 }
 
-// The glass pane of a sidebar without a rail floats inside the window, its corners on the window's centres.
+// The glass pane of a sidebar without a rail floats inside the window, with the corners of a sidebar of macOS 26.
 enum GlassPane {
     static let inset: CGFloat = 8
-    static let radius = max(6, WindowCorner.radius - inset)
+    static let radius: CGFloat = 26 - inset
     // How far shell.css moves the sidebar's rows in from the pane's edges.
     static let padding: CGFloat = 6
 }

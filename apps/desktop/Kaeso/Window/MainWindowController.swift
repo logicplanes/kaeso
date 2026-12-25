@@ -52,6 +52,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private var recent: [UUID] = []
     private(set) var currentPage: InstancePage?
     private var currentSnapshot: PageSnapshot?
+    // Instances of an earlier version, whose console has no rail: none of their pages leaves room for one.
+    private var withoutRail: Set<UUID> = []
     private var loadObservations: [NSKeyValueObservation] = []
     private var titlebar = TitlebarMetrics.usual
     private var layout = ChromeLayout.make(zoom: 1, titlebar: 0)
@@ -301,10 +303,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     // What stands on the window's left: the console's sidebar, or how it was when the instance last showed it, while the page
     // loads. Without a console, such as on a sign-in page or without a connection, the window keeps the rail's room, so its card
-    // and the buttons on it stand where the console's will. A narrow window shows its page alone.
+    // and the buttons on it stand where the console's will. A narrow window shows its page alone, and so does one without a
+    // console where the console has no rail.
     private var beside: (width: CGFloat, rail: Bool, collapsed: Bool)? {
         guard isWide else { return nil }
-        guard chromeInput.console else { return (railWidth, true, true) }
+        guard chromeInput.console else { return currentPage.map { withoutRail.contains($0.instance.id) } == true ? nil : (railWidth, true, true) }
         guard sidebarWidth > 0 else { return nil }
         guard let page = currentPage, page.mode == .console else { return (sidebarWidth, currentSnapshot?.rail ?? false, currentSnapshot?.collapsed ?? false) }
         return (sidebarWidth, page.shellFrame.rail, page.shellFrame.collapsed)
@@ -468,7 +471,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func geometry(for page: InstancePage) -> ShellGeometry {
-        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading, rail: railWidth)
+        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading, rail: railWidth, card: !withoutRail.contains(page.instance.id))
     }
 
     private func placePages() {
@@ -645,7 +648,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private func makePage(_ instance: Instance) -> InstancePage {
         let zoom = Zoom.level(for: instance.id, in: defaults)
-        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, rail: railWidth)
+        if memory[instance.id]?.withoutRail == true { withoutRail.insert(instance.id) } else { withoutRail.remove(instance.id) }
+        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, rail: railWidth, card: !withoutRail.contains(instance.id))
         let state = appearance.shellState
         let choice = updates?.shellState
         let page = makeInstancePage(instance, geometry, state, choice, defaults, memory.takeRelaunch(for: instance.id))
@@ -719,8 +723,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func remember(_ page: InstancePage) {
         guard page.revealed, page.problem == nil, page.mode == .console || page.mode == .publicPage else { return }
         let frame = page.shellFrame
-        let snapshot = PageSnapshot(console: page.mode == .console, sidebarWidth: frame.sidebarWidth, collapsed: frame.collapsed, rail: frame.rail, panel: frame.panel, theme: page.theme)
+        let known = page === currentPage ? currentSnapshot : memory[page.instance.id]
+        // Only a sidebar tells; without one the instance keeps what is known of its console.
+        let rail = frame.rail || frame.sidebarWidth > 0 ? frame.rail : known.flatMap { $0.withoutRail ? false : $0.rail }
+        let snapshot = PageSnapshot(console: page.mode == .console, sidebarWidth: frame.sidebarWidth, collapsed: frame.collapsed, rail: rail, panel: frame.panel, theme: page.theme)
         page.recovery.expectsConsole = snapshot.console
+        if snapshot.withoutRail { withoutRail.insert(page.instance.id) } else { withoutRail.remove(page.instance.id) }
         if page === currentPage {
             guard currentSnapshot != snapshot else { return }
             currentSnapshot = snapshot

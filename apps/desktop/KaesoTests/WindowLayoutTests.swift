@@ -27,9 +27,9 @@ final class WindowLayoutTests: XCTestCase {
     }
 
     func testTheGeometryThePageGetsIsInCSSPixels() {
-        let whole = ChromeLayout.make(zoom: 1, titlebar: 38).geometry(leading: 160, rail: 98)
-        XCTAssertEqual(whole, ShellGeometry(titlebar: 38, leading: 160, rail: 98, inset: 8, corner: Card.radius, history: 78, controls: 114))
-        let zoomed = ChromeLayout.make(zoom: 1.25, titlebar: titlebar).geometry(leading: 200, rail: 100)
+        let whole = ChromeLayout.make(zoom: 1, titlebar: 38).geometry(leading: 160, rail: 98, card: true)
+        XCTAssertEqual(whole, ShellGeometry(titlebar: 38, leading: 160, rail: 98, inset: 8, corner: Card.radius, history: 78, controls: 114, card: true))
+        let zoomed = ChromeLayout.make(zoom: 1.25, titlebar: titlebar).geometry(leading: 200, rail: 100, card: false)
         XCTAssertEqual(zoomed, ShellGeometry(titlebar: 42, leading: 160, rail: 80, inset: 6.4, corner: Card.radius / 1.25, history: 62.4, controls: 91.2))
     }
 

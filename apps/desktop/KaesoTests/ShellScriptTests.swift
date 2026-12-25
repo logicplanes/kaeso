@@ -26,8 +26,8 @@ final class ShellScriptTests: XCTestCase {
     }
 
     func testGeometryJSONWritesAPointWhateverTheLocale() throws {
-        let whole = ShellGeometry(titlebar: 52, leading: 146, rail: 98, inset: 8, corner: 18, history: 78, controls: 114)
-        XCTAssertEqual(whole.json, #"{"titlebar":52,"leading":146,"rail":98,"inset":8,"corner":18,"history":78,"controls":114}"#)
+        let whole = ShellGeometry(titlebar: 52, leading: 146, rail: 98, inset: 8, corner: 18, history: 78, controls: 114, card: true)
+        XCTAssertEqual(whole.json, #"{"titlebar":52,"leading":146,"rail":98,"inset":8,"corner":18,"history":78,"controls":114,"card":true}"#)
         let parsed = try object(ShellGeometry(titlebar: 42, leading: 157, rail: 78.4, inset: 6.4).json)
         XCTAssertEqual(parsed["rail"] as? Double, 78.4)
         XCTAssertEqual(parsed["inset"] as? Double, 6.4)
@@ -57,7 +57,7 @@ final class ShellScriptTests: XCTestCase {
         try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
         try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2"), at: instance))
         XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell","kaeso:shell"]"#)
-        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"rail":98,"inset":8,"corner":8,"history":78,"controls":114}"#)
+        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"rail":98,"inset":8,"corner":8,"history":78,"controls":114,"card":false}"#)
         XCTAssertEqual(page.json("dispatched[1].detail"), #"{"type":"appearance","sidebar":"solid","transparency":0.46,"styles":["translucent","solid"]}"#)
         XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar","pointer":false}"#)
         XCTAssertEqual(page.json("dispatched[3].detail"), #"{"type":"updates","automatic":false,"version":"1.4.2"}"#)
@@ -188,6 +188,22 @@ final class ShellScriptTests: XCTestCase {
             try page.run(ShellScript.source(geometry: geometry, appearance: appearance, instance: instance, stylesheet: ""))
             try page.run("press({ clientY: 400, ground: true }); press({ clientY: 400 }); press({ clientY: 400, ground: true, interactive: true });")
             XCTAssertEqual(page.string(drags), wanted, origin)
+        }
+    }
+
+    // The card of a page without a sidebar is for the instance's own pages, and comes and goes with what the app knows of its console.
+    func testOnlyTheInstancesPagesBecomeACard() throws {
+        let marked = "String('data-shell-card' in attributes)"
+        var card = geometry
+        card.card = true
+        for (origin, wanted) in [("https://kaeso.example.com", "true"), ("https://login.example.org", "false")] {
+            let page = try ShellPage(origin: origin)
+            try page.run(ShellScript.source(geometry: card, appearance: appearance, instance: instance, stylesheet: ""))
+            XCTAssertEqual(page.string(marked), wanted, origin)
+            try page.run(ShellScript.geometryEvent(geometry))
+            XCTAssertEqual(page.string(marked), "false", origin)
+            try page.run(ShellScript.geometryEvent(card))
+            XCTAssertEqual(page.string(marked), wanted, origin)
         }
     }
 

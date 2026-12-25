@@ -8,10 +8,12 @@ struct ShellGeometry: Equatable, Sendable {
     var corner: CGFloat = 0
     var history: CGFloat = 0
     var controls: CGFloat = 0
+    // Whether the instance's pages without a sidebar are a card beside the rail's room, as its console is.
+    var card = false
 
     var json: String {
         let values = [("titlebar", titlebar), ("leading", leading), ("rail", rail), ("inset", inset), ("corner", corner), ("history", history), ("controls", controls)]
-        return "{" + values.map { "\"\($0)\":\(Self.number($1))" }.joined(separator: ",") + "}"
+        return "{" + values.map { "\"\($0)\":\(Self.number($1))" }.joined(separator: ",") + ",\"card\":\(card)}"
     }
 
     // Whole as whole, and the parts a page zoom leaves with a point whatever the Mac's language writes.
@@ -136,13 +138,13 @@ enum ShellScript {
           const place = (g) => {
             band = g.titlebar;
             for (const name of ["titlebar", "leading", "rail", "inset", "corner", "history", "controls"]) root.style.setProperty("--k-shell-" + name, g[name] + "px");
+            root.toggleAttribute("data-shell-card", own && g.card);
           };
           const front = (active) => root.toggleAttribute("data-shell-inactive", !active);
           root.setAttribute("data-shell", "macos");
           // The console's corrections for older versions of this app leave one alone that lays the rail out itself.
           root.setAttribute("data-shell-rail", "");
           if (own) {
-            root.setAttribute("data-shell-own", "");
             // The library's own mark for a pointer's press: what a page focuses by itself draws no keyboard ring before a key is used.
             root.setAttribute("data-k-pointer", "");
           }
@@ -187,11 +189,11 @@ enum ShellScript {
           const INTERACTIVE = 'a[href],button,input,textarea,select,label,summary,video,audio,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="separator"],[role="combobox"],[role="textbox"],[role="option"],[role^="menuitem"],[tabindex]:not([tabindex="-1"]),[draggable="true"],[data-no-window-drag]';
           const LAYER = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"],[aria-modal="true"]';
           // The title bar's line, and the window's ground wherever it shows: around the card and in the rail.
-          const GROUND = 'html,[data-app-frame="screen"],.sidebar-motion [data-sidebar-rail],.sidebar-motion [data-sidebar-rail] *';
+          const GROUND = 'html[data-shell-card],[data-app-frame="screen"]:has(.sidebar-motion [data-sidebar-rail]),.sidebar-motion [data-sidebar-rail],.sidebar-motion [data-sidebar-rail] *';
           document.addEventListener("mousedown", (e) => {
             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const target = e.target instanceof Element ? e.target : e.target && e.target.parentElement;
-            if (!target || (e.clientY >= band && !(root.hasAttribute("data-shell-own") && target.matches(GROUND))) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
+            if (!target || (e.clientY >= band && !(own && target.matches(GROUND))) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
             post({ type: "drag" });
           }, true);
           // A page without a header of its own, such as a settings page, gets the title bar's line while it is scrolled under it,
