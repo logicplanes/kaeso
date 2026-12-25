@@ -130,6 +130,12 @@ function LoggingTabs({ org, shown, canStorage }: { org: string; shown: LoggingTa
   );
 }
 
+// Values as long as the usual ones, for the texts of rows still loading.
+const SHAPE = {
+  media: 20 * 1024 * 1024,
+  days: () => t("org.days", "{count, plural, one {# day} other {# days}}", { count: 3650 }),
+};
+
 function LogSettings({ org }: { org: string }) {
   const rights = useOrgRights(org);
   const settings = useQuery(logSettingsQuery(org));
@@ -139,12 +145,36 @@ function LogSettings({ org }: { org: string }) {
     return (
       <SettingsLoading
         sections={[
-          { title: t("org.logging.content", "Content logging"), rows: 2 },
+          {
+            title: t("org.logging.content", "Content logging"),
+            rows: [
+              {
+                title: t("org.logging.logContent", "Log request content"),
+                hint: t("org.logging.logContentHint", "Keeps request and reply bodies; projects may turn it off."),
+                control: "switch",
+              },
+              {
+                title: t("org.logging.keepMedia", "Keep media"),
+                hint: t("org.logging.keepMediaHint", "Keeps images, audio and files, up to {size} a request.", { size: formatBytes(SHAPE.media) }),
+                control: "switch",
+              },
+            ],
+          },
           {
             title: t("org.logging.retention", "Retention"),
             description: t("org.logging.retentionHint", "Shortening deletes older entries; lengthening applies to new ones."),
-            rows: 2,
-            fields: true,
+            rows: [
+              {
+                title: t("org.logging.metadata", "Metadata"),
+                hint: t("org.logging.metadataHint", "Timing, tokens, cost and errors; up to {days}.", { days: SHAPE.days() }),
+                control: "number",
+              },
+              {
+                title: t("org.logging.contentTitle", "Content"),
+                hint: t("org.logging.contentHint", "Bodies, up to {days}, no longer than metadata.", { days: SHAPE.days() }),
+                control: "number",
+              },
+            ],
           },
         ]}
       />

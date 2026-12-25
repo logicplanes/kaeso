@@ -123,6 +123,23 @@ describe("log settings", () => {
     expect(requests("PATCH", "orgs/:org/logs/settings").map((r) => r.body)).toEqual([{ content_retention_days: 14 }]);
   });
 
+  it("holds the place of each row with the texts it will have, which nobody finds before they are there", async () => {
+    signedIn();
+    let answer = () => {};
+    on("GET", "orgs/:org/logs/settings", () => new Promise((resolve) => (answer = () => resolve(logSettings()))));
+    await renderApp(PATH);
+    await waitFor(() => expect(document.querySelectorAll("section [data-text]")).toHaveLength(8));
+    const texts = [...document.querySelectorAll("section [data-text]")].map((e) => e.getAttribute("data-text") ?? "");
+    expect(screen.queryByText("Log request content")).not.toBeInTheDocument();
+    answer();
+    await screen.findByText("Log request content");
+    // The most an install keeps and a request's size come with the settings.
+    const known = texts.filter((text) => !/\d/.test(text));
+    expect(known).toHaveLength(5);
+    for (const text of known) expect(screen.getByText(text)).toBeInTheDocument();
+    expect(document.querySelector("section [data-text]")).toBeNull();
+  });
+
   it("asks before shortening a retention, which deletes older entries at once", async () => {
     signedIn();
     on("GET", "orgs/:org/logs/settings", logSettings());

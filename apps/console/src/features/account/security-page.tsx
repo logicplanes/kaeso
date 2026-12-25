@@ -50,7 +50,14 @@ export function SecurityPage() {
             {
               title: t("account.signIn", "Sign-in"),
               description: t("account.signInHint", "Single sign-on leaves the second factor to your provider."),
-              rows: 2,
+              rows: [
+                { title: t("account.password", "Password"), hint: t("account.passwordHint", "Changing it signs out your other sessions."), control: "button" },
+                {
+                  title: t("account.twoFactor", "Two-factor authentication"),
+                  hint: t("account.authenticatorOff", "Off; signing in needs only the password or a sign-in link."),
+                  control: "button",
+                },
+              ],
             },
           ]}
         />

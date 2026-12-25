@@ -34,6 +34,20 @@ describe("Skeleton", () => {
     expect(word).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("draws a known text as bars that break where it will, and lets nobody find it before it is there", () => {
+    const { container } = render(
+      <p>
+        <Skeleton text="Keeps request and reply bodies." />
+      </p>,
+    );
+    const text = container.querySelector("p > span");
+    expect(text).toHaveAttribute("data-text", "Keeps request and reply bodies.");
+    expect(text).toHaveAttribute("aria-hidden", "true");
+    expect(text).toHaveClass("box-decoration-clone", "before:content-[attr(data-text)]");
+    expect(text).toBeEmptyDOMElement();
+    expect(screen.queryByText("Keeps request and reply bodies.")).not.toBeInTheDocument();
+  });
+
   it("stands in for a sheet's label and value pairs in KeyValue's columns, five unless told", () => {
     const { container, rerender } = render(<Skeleton shape="fields" />);
     const root = container.firstElementChild!;

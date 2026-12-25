@@ -120,8 +120,21 @@ export function InstanceSystemPage() {
       ) : !s ? (
         <SettingsLoading
           sections={[
-            { title: t("instance.gateway", "Gateway"), rows: 2, lines: 1 },
-            { title: t("instance.services", "Services"), rows: 3 },
+            {
+              title: t("instance.gateway", "Gateway"),
+              rows: [
+                { title: t("common.status", "Status"), control: "value" },
+                { title: t("instance.version", "Version"), control: "value" },
+              ],
+            },
+            {
+              title: t("instance.services", "Services"),
+              rows: [
+                { title: SERVICE.postgres, hint: t("instance.postgresHint", "Users, organizations, keys, settings and usage."), control: "value" },
+                { title: SERVICE.clickhouse, hint: t("instance.clickhouseHint", "Request logs."), control: "value" },
+                { title: SERVICE.valkey, hint: t("instance.valkeyHint", "Limits and caches."), control: "value" },
+              ],
+            },
           ]}
         />
       ) : (

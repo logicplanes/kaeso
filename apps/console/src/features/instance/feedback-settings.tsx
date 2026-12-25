@@ -47,7 +47,21 @@ export function FeedbackSettings() {
       {query.isError && !f ? (
         <LoadFailed query={query} title={t("instance.feedback.failed", "The feedback settings couldn't load")} />
       ) : !f ? (
-        <RowsLoading rows={3} />
+        <RowsLoading
+          rows={[
+            {
+              title: t("instance.feedback.allow", "Let people send feedback"),
+              hint: t("instance.feedback.onHint", "In the account menu; this install signs and sends it."),
+              control: "switch",
+            },
+            {
+              title: t("instance.feedback.key", "Signing key"),
+              hint: t("instance.feedback.keyHint", "Made at the first feedback; it signs what people send."),
+              control: "value",
+            },
+            { title: t("instance.feedback.lastSent", "Last sent"), control: "value" },
+          ]}
+        />
       ) : (
         <FeedbackRows f={f} />
       )}

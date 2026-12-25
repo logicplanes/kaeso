@@ -10,7 +10,8 @@ export const docs = {
       lines:
         'Stands in for that many lines of text, the last one shorter, and takes the place of `shape`; with `shape="fields"`, how many label and value pairs.',
       shape:
-        "The shape it stands in for: a line of text, a few words inside a line of text, a control, a circle, a 48px trend line, a sheet's label and value pairs, or a block.",
+        "The shape it stands in for: a line of text, a few words inside a line of text, a text that is known already, a control, a circle, a 48px trend line, a sheet's label and value pairs, or a block.",
+      text: "A text that is known before the rest, such as a setting's title or hint: bars as long as it is, on as many lines as it takes, so nothing under it moves once it shows. Takes the place of `shape`.",
     },
   },
 } satisfies ComponentDocs;

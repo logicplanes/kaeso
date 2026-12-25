@@ -41,8 +41,30 @@ export function OrgGeneralPage({ org }: { org: string }) {
       ) : !o ? (
         <SettingsLoading
           sections={[
-            { title: common.organization(), rows: 4, lines: 1 },
-            { title: t("org.general.currencyAndZone", "Currency and time zone"), rows: 2, fields: true },
+            {
+              title: common.organization(),
+              rows: [
+                { title: t("org.general.picture", "Picture"), control: "select" },
+                { title: common.name(), control: "field" },
+                { title: t("org.general.id", "Organization id"), control: "id" },
+                { title: common.created(), control: "value" },
+              ],
+            },
+            {
+              title: t("org.general.currencyAndZone", "Currency and time zone"),
+              rows: [
+                {
+                  title: t("org.general.currency", "Currency"),
+                  hint: t("org.general.currencyHint", "Spend, prices and budgets show in it, at the ECB's rates."),
+                  control: "select",
+                },
+                {
+                  title: t("org.general.limitsZone", "Time zone for limits"),
+                  hint: t("org.general.limitsZoneHint", "Daily, weekly and monthly limits start over in it."),
+                  control: "field",
+                },
+              ],
+            },
           ]}
         />
       ) : (

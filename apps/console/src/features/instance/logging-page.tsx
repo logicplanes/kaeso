@@ -31,7 +31,31 @@ export function InstanceLoggingPage() {
       ) : settings.isError ? (
         <LoadFailed query={settings} title={t("instance.settingsFailed", "The instance settings couldn't load")} />
       ) : !s ? (
-        <SettingsLoading sections={[{ title: t("instance.retention", "Request log retention"), rows: 4, fields: true }]} />
+        <SettingsLoading
+          sections={[
+            {
+              title: t("instance.retention", "Request log retention"),
+              rows: [
+                {
+                  title: t("instance.metadataDefault", "Metadata, by default"),
+                  hint: t("instance.metadataHint", "Timing, tokens, cost and errors."),
+                  control: "number",
+                },
+                { title: t("instance.contentDefault", "Content, by default"), hint: t("instance.contentHint", "Request and reply bodies."), control: "number" },
+                {
+                  title: t("instance.metadataMax", "Metadata, at most"),
+                  hint: t("instance.metadataMaxHint", "No organization keeps metadata longer."),
+                  control: "number",
+                },
+                {
+                  title: t("instance.contentMax", "Content, at most"),
+                  hint: t("instance.contentMaxHint", "No organization keeps bodies longer."),
+                  control: "number",
+                },
+              ],
+            },
+          ]}
+        />
       ) : (
         <Retention settings={s} />
       )}
