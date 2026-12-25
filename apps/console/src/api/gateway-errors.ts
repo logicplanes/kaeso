@@ -999,7 +999,7 @@ const messages = (): Rule[] => [
     t("errors.aliasUnreadable", "This version of Kaeso can't read the alias `{alias}`, which a newer one saved; update Kaeso to use it.", v),
   ),
   rule("errors.aliasUnreadableUses", (v) =>
-    t("errors.aliasUnreadableUses", "The alias `{alias}` uses this model, but this version of Kaeso can't read its route; update Kaeso first.", v),
+    t("errors.aliasUnreadableUses", "Kaeso can't read the alias `{alias}`, which uses this model; update Kaeso or delete the alias.", v),
   ),
   rule("errors.aliasOnlyWithRoute", () => t("errors.aliasOnlyWithRoute", "Send `alias` only with `route`.")),
   rule("errors.routeModel", () => t("errors.routeModel", "This model is not in the project's catalogue.")),

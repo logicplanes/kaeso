@@ -273,6 +273,17 @@ fn rows(reply: Value) -> Vec<Value> {
     }
 }
 
+// What a name is looked up in: the rows, and those the gateway lists apart because a newer Kaeso
+// saved them, such as an alias, which can still be deleted by name.
+fn named(mut reply: Value) -> Vec<Value> {
+    let apart = reply.get_mut("unreadable").map(Value::take);
+    let mut items = rows(reply);
+    if let Some(Value::Array(apart)) = apart {
+        items.extend(apart);
+    }
+    items
+}
+
 pub async fn pages(
     api: &Api,
     path: &str,
@@ -498,7 +509,7 @@ async fn look_up(
         let (things, next) = if lookup.paged {
             pages(api, list, &[], Some(PAGE), after).await?
         } else {
-            (rows(api.send(Method::GET, list, &[], None).await?), None)
+            (named(api.send(Method::GET, list, &[], None).await?), None)
         };
         for thing in &things {
             let name = lookup.by.first().map_or("", |by| text_at(thing, by));
@@ -531,7 +542,7 @@ async fn find(api: &Api, lookup: &Lookup, list: &str, wanted: &str) -> Outcome<S
             .await
             .map(|(items, _)| items)
     } else {
-        api.send(Method::GET, list, &[], None).await.map(rows)
+        api.send(Method::GET, list, &[], None).await.map(named)
     };
     let items = match listed {
         Ok(items) => items,

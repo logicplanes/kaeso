@@ -5,8 +5,8 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { Badge, Button, Code, DialogScope, Empty, Link, List, Menu, Text, Tooltip, VisuallyHidden, icons } from "@logicplanes/kaeso-ui";
 import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
-import type { AliasView } from "~/api/generated/types";
-import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
+import type { AliasView, UnreadableAliasView } from "~/api/generated/types";
+import { aliasListQuery, catalogueQuery } from "~/api/queries/models";
 import { locale, t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { common } from "~/i18n/common";
@@ -19,6 +19,9 @@ const MODEL_FIELD = "model";
 
 const shadowText = (name: string) => t("models.alias.shadows", "Apps that send `{name}` get this alias, not the model with the same name.", { name });
 
+const unreadableText = (name: string) =>
+  t("models.alias.unreadableHint", "A newer version of Kaeso saved this alias; requests for `{name}` are refused until you update Kaeso.", { name });
+
 const clashText = (others: string[]) =>
   t("models.alias.nameClashHint", "Apps that send a display name can't tell this alias from {others}; only case, `_` or `-` differ, so rename one.", {
     others: new Intl.ListFormat(locale(), { type: "conjunction" }).format(others.map((name) => `\`${name}\``)),
@@ -26,15 +29,20 @@ const clashText = (others: string[]) =>
 
 export function AliasesTab({ org, project, canManage }: { org: string; project: string; canManage: boolean }) {
   const navigate = useNavigate();
-  const aliases = useQuery(aliasesQuery(org, project));
+  const aliases = useQuery(aliasListQuery(org, project));
   const catalogue = useQuery(catalogueQuery(org, project));
   const models = new Map(catalogue.data?.map((m) => [m.id, m]));
-  const [deleting, setDeleting] = useState<AliasView | null>(null);
+  const [deleting, setDeleting] = useState<AliasView | UnreadableAliasView | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const open = (alias: string) => void navigate({ to: "/orgs/$org/projects/$project/models/aliases/$alias", params: { org, project, alias } });
   const create = () => void navigate({ to: "/orgs/$org/projects/$project/models/aliases/$alias", params: { org, project, alias: "new" } });
   const phone = usePhone();
-  const list = aliases.data ?? [];
+  const list = aliases.data?.data ?? [];
+  const unreadable = aliases.data?.unreadable ?? [];
+  const askToDelete = (alias: AliasView | UnreadableAliasView) => {
+    setDeleting(alias);
+    setDeleteOpen(true);
+  };
   return (
     <>
       {aliases.isError ? (
@@ -66,7 +74,37 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
             />
           }
           onOpen={(item) => open(item.id)}
-          items={list.map((a) => {
+          items={[
+            ...unreadable.map((a) => ({
+              id: a.id,
+              textValue: a.name,
+              title: <Text mono>{a.name}</Text>,
+              subtitle: (
+                <Text variant="small" tone="secondary" truncate>
+                  {a.models.flatMap((m) => m.target ?? []).join(", ")}
+                </Text>
+              ),
+              meta: (
+                <Tooltip content={<CodeText text={unreadableText(a.name)} />}>
+                  <Badge tone="danger" tabIndex={0}>
+                    {t("models.alias.unreadable", "Needs a newer Kaeso")}
+                  </Badge>
+                </Tooltip>
+              ),
+              actions: canManage ? (
+                <Menu>
+                  <Menu.Trigger>
+                    <Button variant="ghost" icon={icons.more} aria-label={t("models.alias.actionsFor", "Actions for {name}", { name: a.name })} size="xs" />
+                  </Menu.Trigger>
+                  <Menu.Content align="end">
+                    <Menu.Item icon={icons.delete} variant="danger" onClick={() => askToDelete(a)}>
+                      {common.delete()}
+                    </Menu.Item>
+                  </Menu.Content>
+                </Menu>
+              ) : undefined,
+            })),
+            ...list.map((a) => {
             const removed = a.models.some((m) => !m.target);
             const clash = a.spelled_like.length > 0;
             const wrong = [
@@ -138,26 +176,20 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
                     >
                       {t("models.alias.duplicate", "Duplicate")}
                     </Menu.Item>
-                    <Menu.Item
-                      icon={icons.delete}
-                      variant="danger"
-                      onClick={() => {
-                        setDeleting(a);
-                        setDeleteOpen(true);
-                      }}
-                    >
+                    <Menu.Item icon={icons.delete} variant="danger" onClick={() => askToDelete(a)}>
                       {common.delete()}
                     </Menu.Item>
                   </Menu.Content>
                 </Menu>
               ) : undefined,
             };
-          })}
+            }),
+          ]}
         />
       )}
       {deleting && (
         <DialogScope open={deleteOpen}>
-          <DeleteAliasDialog org={org} project={project} alias={deleting} open={deleteOpen} onOpenChange={setDeleteOpen} />
+          <DeleteAliasDialog org={org} project={project} alias={deleting} unreadable={!("route" in deleting)} open={deleteOpen} onOpenChange={setDeleteOpen} />
         </DialogScope>
       )}
     </>

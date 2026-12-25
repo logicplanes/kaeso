@@ -213,7 +213,7 @@ describe("the models address", () => {
   it("opens the aliases tab", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/models", { data: [catalogueModel()] });
-    on("GET", "orgs/:org/projects/:project/aliases", { data: [] });
+    on("GET", "orgs/:org/projects/:project/aliases", { data: [], unreadable: [] });
     const { router } = await renderApp(`${BASE}/models?tab=aliases`);
     await screen.findByRole("heading", { name: "Models", level: 1 });
     expect(await screen.findByRole("tab", { name: /Aliases/, selected: true })).toBeInTheDocument();
@@ -223,7 +223,7 @@ describe("the models address", () => {
   it("filters the catalogue by capability and leaves unknown ones out", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/models", { data: [catalogueModel()] });
-    on("GET", "orgs/:org/projects/:project/aliases", { data: [] });
+    on("GET", "orgs/:org/projects/:project/aliases", { data: [], unreadable: [] });
     await renderApp(`${BASE}/models?cap=bogus&sort=size&overridden=perhaps`);
     expect(await screen.findByText("Claude Sonnet 4.5")).toBeInTheDocument();
     expect(screen.queryByText("bogus")).not.toBeInTheDocument();
@@ -310,7 +310,7 @@ describe("sheets the address opens", () => {
   it("opens the model it names", async () => {
     signedIn();
     modelsApi({ models: [catalogueModel()] });
-    on("GET", "orgs/:org/projects/:project/aliases", { data: [] });
+    on("GET", "orgs/:org/projects/:project/aliases", { data: [], unreadable: [] });
     await renderApp(`${BASE}/models?model=cm_sonnet`);
     await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/models/:model").map((r) => r.params.model)).toContain("cm_sonnet"));
   });

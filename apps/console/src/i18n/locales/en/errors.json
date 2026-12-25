@@ -43,7 +43,7 @@
   "errors.aliasSpelledLike": "The alias `{other}` differs from this name only in case, `_` or `-`; choose another name.",
   "errors.aliasTaken": "The alias `{name}` exists in this project.",
   "errors.aliasUnreadable": "This version of Kaeso can't read the alias `{alias}`, which a newer one saved; update Kaeso to use it.",
-  "errors.aliasUnreadableUses": "The alias `{alias}` uses this model, but this version of Kaeso can't read its route; update Kaeso first.",
+  "errors.aliasUnreadableUses": "Kaeso can't read the alias `{alias}`, which uses this model; update Kaeso or delete the alias.",
   "errors.allowedDomainNeeded": "Add at least one allowed domain to use it.",
   "errors.alreadyHasAccount": "{email} already has an account.",
   "errors.alreadyOrgMember": "{email} is already a member of this organization.",

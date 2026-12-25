@@ -609,6 +609,28 @@ async fn a_delete_answers_with_what_went() {
     assert_eq!(gone.json(), json!({ "deleted": true, "id": "role_1" }));
 }
 
+// A newer Kaeso saved it: the gateway lists it apart, and deleting is all it can do with it.
+#[tokio::test]
+async fn an_alias_the_gateway_cannot_read_is_deleted_by_its_name() {
+    let stand = stand("unreadable", |seen| {
+        let (all, one) = (project_path("aliases"), project_path("aliases/alias_2"));
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("GET", p) if p == all => Some(ok(json!({
+                "data": [{ "id": "alias_1", "name": "fast" }], "has_more": false, "next_cursor": null,
+                "unreadable": [{ "id": "alias_2", "name": "private", "models": [] }],
+            }))),
+            ("DELETE", p) if p == one => Some(empty()),
+            _ => scope(seen),
+        }
+    })
+    .await;
+    let gone = stand
+        .run(&["alias", "delete", "private", "--yes", "--json"])
+        .await;
+    assert_eq!(gone.code, 0, "{}", gone.err);
+    assert_eq!(gone.json(), json!({ "deleted": true, "id": "alias_2" }));
+}
+
 #[tokio::test]
 async fn what_no_sign_in_can_do_is_said_before_any_request() {
     let stand = stand("in-console", |seen| {

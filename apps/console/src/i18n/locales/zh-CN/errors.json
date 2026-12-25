@@ -13,7 +13,7 @@
   "errors.aliasTaken": "此项目中已存在别名 `{name}`。",
   "errors.aliasSpelledLike": "别名 `{other}` 与此名称仅在大小写、`_` 或 `-` 上不同；请换一个名称。",
   "errors.aliasUnreadable": "此版本的 Kaeso 无法读取由较新版本保存的别名 `{alias}`；请更新 Kaeso 后再使用。",
-  "errors.aliasUnreadableUses": "别名 `{alias}` 使用此模型，但此版本的 Kaeso 无法读取其路由；请先更新 Kaeso。",
+  "errors.aliasUnreadableUses": "Kaeso 无法读取使用此模型的别名 `{alias}`；请更新 Kaeso 或删除该别名。",
   "errors.aliasOnlyWithRoute": "`alias` 只能与 `route` 一起发送。",
   "errors.mediaUnreadable": "Kaeso 无法读取此模型的这个请求；请检查其设置。",
   "errors.playgroundVideoExpired": "视频文件已过期；请重新生成视频。",

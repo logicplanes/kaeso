@@ -252,6 +252,33 @@ describe("AliasesTab", () => {
     expect(playgroundReloads(OTHER_PLAYGROUND_MODELS)).toBe(false);
   });
 
+  it("shows an alias only a newer Kaeso can read, and deletes it after saying what that means", async () => {
+    signedIn();
+    projectData({
+      aliases: [alias()],
+      unreadableAliases: [{ id: "al_newer", name: "private", models: [{ catalogue_model_id: "cm_haiku", target: "anthropic/claude-haiku-4-5" }] }],
+    });
+    modelsApi({ models: models() });
+    on("DELETE", ONE_ALIAS, () => undefined);
+    const { user } = await renderApp(projectPath("models?tab=aliases"));
+
+    const row = await screen.findByRole("gridcell", { name: /^private/ });
+    expect(row).toHaveTextContent("anthropic/claude-haiku-4-5");
+    expect(screen.getByRole("tab", { name: /^Aliases/ })).toHaveTextContent("2");
+    await user.hover(within(row).getByText("Needs a newer Kaeso"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "A newer version of Kaeso saved this alias; requests for private are refused until you update Kaeso.",
+    );
+    await user.click(screen.getByRole("button", { name: "Actions for private" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Delete"]);
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete the alias private?" });
+    expect(confirm).toHaveTextContent("Its route is gone for good; the name then reaches a model of the same name or is refused.");
+    await user.click(within(confirm).getByRole("button", { name: "Delete alias" }));
+    expect(await notifications().findByText("Alias private deleted")).toBeInTheDocument();
+    expect(requests("DELETE", ONE_ALIAS).map((r) => r.params.alias)).toEqual(["al_newer"]);
+  });
+
   it("says where requests go once one of two aliases that spell alike is deleted", async () => {
     setUp({
       list: [
