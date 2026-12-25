@@ -892,7 +892,7 @@
     --k-away: translateY(4px) scale(0.98);
   }
 }
-/* Dialogs grow in place, centred. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
+/* Dialogs settle upwards onto their line. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
 @utility dialog-motion {
   --k-away: translateY(6px) scale(0.985);
   transition-property: opacity, transform;
