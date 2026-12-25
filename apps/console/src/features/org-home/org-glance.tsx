@@ -90,7 +90,7 @@ function ProjectsCell({ org, home, narrow }: { org: string; home: Home; narrow: 
     .sort((a, b) => rankOf(b.id) - rankOf(a.id) || a.name.localeCompare(b.name))
     .slice(0, LEAD_ROWS);
   // Which projects stand here is settled by their usage; before it, the trends would be asked for the first ones by name.
-  const settled = !byProject.isPending && !byProject.isPlaceholderData;
+  const settled = !byProject.isPending;
   const daily = useQueries({
     queries: shown.map((p) => {
       const q = projectUsageQuery(org, p.id, from, today, "day");
