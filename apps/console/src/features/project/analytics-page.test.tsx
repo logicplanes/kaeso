@@ -182,14 +182,14 @@ describe("AnalyticsPage", () => {
     on("GET", `${USAGE}/span`, { first_day: "2026-09-01", last_day: "2026-10-14" });
     on("GET", USAGE, ({ query }: { query: URLSearchParams }) => {
       const by = query.get("group_by") ?? "day";
-      if (query.get("from") !== "2026-10-01") return { data: by === "model" ? [usageRow({ key: "openai/gpt-5.4-mini", requests: 20 })] : [] };
+      if (query.get("from") !== "2026-10-01") return { data: by === "model" ? [usageRow({ key: "openai/gpt-5.4-mini", requests: 100, errors: 5 })] : [] };
       return { data: rows[by] ?? [] };
     });
     const { user, router } = await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=model`));
     const table = await breakdown();
     const items = async (name: string) => within(await screen.findByRole("list", { name })).findAllByRole("listitem");
 
-    await waitFor(async () => expect((await items("Requests by model"))[1]).toHaveTextContent(/gpt-5\.4-mini.*25%.*100%.*40$/));
+    await waitFor(async () => expect((await items("Requests by model"))[1]).toHaveTextContent(/gpt-5\.4-mini.*25%↓60%40$/));
     expect((await items("Requests by model"))[0]).toHaveTextContent(/Claude Sonnet 4\.5.*75%New120$/);
     expect(bodyRows(table)[0]).toHaveTextContent("Claude Sonnet 4.5");
 
@@ -1066,20 +1066,20 @@ describe("the analytics views", () => {
       return query.get("from") === "2026-10-01"
         ? {
             data: [
-              usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 30, errors: 3, cost: "3" }),
-              usageRow({ key: "openai/gpt-5.4-mini", requests: 10, cost: "1" }),
+              usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 300, errors: 30, cost: "3" }),
+              usageRow({ key: "openai/gpt-5.4-mini", requests: 100, cost: "1" }),
             ],
           }
-        : { data: [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 20 }), usageRow({ key: "openai/gpt-5.4-mini", requests: 20 })] };
+        : { data: [usageRow({ key: "anthropic/claude-sonnet-4-5", requests: 200 }), usageRow({ key: "openai/gpt-5.4-mini", requests: 200 })] };
     });
     const { user, router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
 
     expect(await screen.findByRole("tab", { name: "Models", selected: true })).toBeInTheDocument();
     const table = await screen.findByRole("grid", { name: "Models in the period" });
     await waitFor(() => expect(bodyRows(table)).toHaveLength(2));
-    expect(bodyRows(table)[0]).toHaveTextContent(/Claude Sonnet 4\.5.*30.*↑50%.*75%.*10%/);
-    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/Claude Sonnet 4\.5.*↑50%.*\+10/);
-    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/gpt-5\.4-mini.*↓50%.*−10/);
+    expect(bodyRows(table)[0]).toHaveTextContent(/Claude Sonnet 4\.5.*300.*↑50%.*75%.*10%/);
+    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/Claude Sonnet 4\.5.*↑50%.*\+100/);
+    expect(screen.getByRole("list", { name: /^Changed the most/ })).toHaveTextContent(/gpt-5\.4-mini.*↓50%.*−100/);
 
     await user.click(bodyRows(table)[1] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
@@ -1119,8 +1119,9 @@ describe("the analytics views", () => {
     };
     const rows = await movers();
     expect(rows[0]).toHaveTextContent(/Claude Sonnet 4\.5.*↓100%.*−5,000/);
-    expect(rows[1]).toHaveTextContent(/tools-only.*↓100%.*−50/);
-    expect(rows[2]).toHaveTextContent(/gpt-5\.4-mini.*↑20%.*\+2/);
+    // Too few before for a percentage; how many they were still says it.
+    expect(rows[1]).toHaveTextContent(/tools-only−50$/);
+    expect(rows[2]).toHaveTextContent(/gpt-5\.4-mini\+2$/);
 
     // It called tools in this period, but its requests are all in the days before.
     await user.click(rows[1] as HTMLElement);

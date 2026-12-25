@@ -29,7 +29,7 @@ import { dialectLabel, limitKindLabel, windowLabel } from "~/format/labels";
 import { limitAmount, limitUse } from "~/format/limit-use";
 import { locale, t } from "~/i18n";
 import { LimitFigure } from "~/kaeso/limit-figure";
-import { METRICS, metricTotal, type MetricId, PREVIOUS } from "~/kaeso/overview/metrics";
+import { METRICS, formatTotal, type MetricId, PREVIOUS } from "~/kaeso/overview/metrics";
 import { useMinute } from "~/kaeso/overview/timeline";
 import { PublicPage } from "~/shell/public-page";
 import { usePageTitle } from "~/shell/title";
@@ -210,7 +210,7 @@ function Usage({ v }: { v: SharedView }) {
                 return {
                   id,
                   label: METRICS[id].label(),
-                  value: METRICS[id].format(metricTotal(id, rows), money),
+                  value: formatTotal(id, rows, money),
                 };
               })}
             />
