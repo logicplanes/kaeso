@@ -18,7 +18,7 @@ export function onScreen(first: Screen): (next: Screen) => void {
   return (next) =>
     act(() => {
       now = next;
-      for (const listener of [...heard]) listener();
+      heard.forEach((listener) => listener());
     });
 }
 

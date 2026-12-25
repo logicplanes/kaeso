@@ -176,6 +176,20 @@ describe("logColumns", () => {
     expect(started?.textContent).not.toMatch(/:\d{2}:\d{2}/);
   });
 
+  // Safari's English puts "at" between the two, which pushed the minutes out of the column.
+  it.each([
+    ["en", "14 Oct, 13:58"],
+    ["de", "14. Okt., 13:58"],
+    ["zh-CN", "10月14日 13:58"],
+  ] as const)("writes a day and its time as short in every browser, in %s", async (language, text) => {
+    await applyLanguage(language);
+    try {
+      expect(table("narrow", true, logRow({ started_at: "2026-10-14T13:58:07Z" }))[0]).toHaveTextContent(text);
+    } finally {
+      await applyLanguage("en");
+    }
+  });
+
   it("keeps the seconds within one hour on a phone", () => {
     expect(table("phone", false)[0]?.textContent).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     expect(screen.getAllByRole("columnheader")[0]).toHaveTextContent(/^Started$/);
