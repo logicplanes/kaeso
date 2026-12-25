@@ -837,7 +837,13 @@ pub async fn create(
     Ok((
         StatusCode::CREATED,
         etag(row.revision),
-        Json(view(&state, &providers, &row, &[], &prices)?),
+        Json(view(
+            &state,
+            &providers,
+            &row,
+            &catalogue::ProjectAliases::default(),
+            &prices,
+        )?),
     ))
 }
 
@@ -979,7 +985,15 @@ pub async fn batch(
     let prices = schedules(&state, project).await?;
     let added = added_rows
         .iter()
-        .map(|r| view(&state, &providers, r, &[], &prices))
+        .map(|r| {
+            view(
+                &state,
+                &providers,
+                r,
+                &catalogue::ProjectAliases::default(),
+                &prices,
+            )
+        })
         .collect::<ApiResult<Vec<_>>>()?;
     Ok((StatusCode::CREATED, Json(BatchResult { added, skipped })))
 }
