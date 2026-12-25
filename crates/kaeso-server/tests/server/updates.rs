@@ -72,6 +72,7 @@ struct GitHub {
     art: Vec<(String, Value)>,
     stars: Option<&'static str>,
     protocols: Vec<(String, u32)>,
+    withdrawn: Option<String>,
 }
 
 fn etag_of(releases: &[(String, bool, bool)]) -> String {
@@ -103,7 +104,10 @@ async fn list(
         }
         return resp;
     }
-    let etag = etag_of(&gh.releases);
+    let mut etag = etag_of(&gh.releases);
+    if gh.withdrawn.is_some() {
+        etag = etag.replacen('"', "\"withdrawn-", 1);
+    }
     let mut stars = HeaderMap::new();
     if let Some(count) = gh.stars {
         stars.insert("kaeso-stars", count.parse().unwrap());
@@ -119,6 +123,7 @@ async fn list(
             let art = gh.art.iter().find(|(v, _)| v == version).map(|(_, a)| a.clone());
             json!({
                 "tag_name": format!("v{version}"),
+                "name": format!("Kaeso {version}{}", if gh.withdrawn.as_ref() == Some(version) { " (withdrawn)" } else { "" }),
                 "draft": false,
                 "prerelease": prerelease,
                 "published_at": "2026-10-20T10:00:00Z",
@@ -128,7 +133,7 @@ async fn list(
                 "art": art,
             })
         })
-        .chain([json!({ "tag_name": "v9.9.9", "draft": true, "html_url": "x" }), json!({ "tag_name": "nightly", "html_url": "x" })])
+        .chain([json!({ "tag_name": "v9.9.9", "draft": true, "html_url": "x" }), json!({ "tag_name": "v9.9.8", "name": "Kaeso 9.9.8 (withdrawn)", "prerelease": true, "html_url": "x" }), json!({ "tag_name": "nightly", "html_url": "x" })])
         .collect();
     let pages: Vec<&[Value]> = body.chunks(50).collect();
     let this = pages.get(page - 1).map(|p| p.to_vec()).unwrap_or_default();
@@ -2321,6 +2326,46 @@ async fn announced(app: &App) -> kaeso_mail::Rendered {
         .into_iter()
         .find(|m| m.kind.as_str() == "instance_updates")
         .unwrap()
+}
+
+#[tokio::test]
+async fn a_withdrawn_release_is_neither_installed_nor_makes_the_one_before_news_again() {
+    let running = semver::Version::parse(RUNNING).unwrap();
+    let withdrawn = format!("{}.{}.0", running.major, running.minor + 1);
+    let (s, app, owner, gh, updater, window) = automatic_in_the_next_hour(vec![
+        (RUNNING.to_owned(), false, false),
+        (next_patch(), false, false),
+        (withdrawn.clone(), true, false),
+    ])
+    .await;
+    update_settings(&app, &owner, json!({ "channel": "prerelease" }))
+        .await
+        .expect_status(StatusCode::OK);
+    run_update_check(&app).await;
+    let offered = app.get("/instance/updates", &owner.cookie).await;
+    assert_eq!(offered.body["latest"]["version"], withdrawn);
+
+    gh.lock().unwrap().withdrawn = Some(withdrawn.clone());
+    app.clock.set(window + time::Duration::minutes(5));
+    let ran = run_update_check(&app).await.summary;
+    assert!(
+        ran.ends_with(&format!("update window: updating to {}", next_patch())),
+        "{ran}"
+    );
+    let started = updater.lock().unwrap().started.clone();
+    assert_eq!(started.len(), 1);
+    assert_eq!(started[0]["version"], next_patch());
+
+    app.state.mailer.flush().await;
+    let news: Vec<String> = app
+        .mail
+        .to("owner@example.com")
+        .into_iter()
+        .map(|m| m.subject)
+        .filter(|subject| subject.ends_with(" is out"))
+        .collect();
+    assert_eq!(news, [format!("Kaeso {withdrawn} is out")]);
+    s.cleanup().await;
 }
 
 #[tokio::test]

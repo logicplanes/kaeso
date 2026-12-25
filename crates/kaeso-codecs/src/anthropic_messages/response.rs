@@ -1,7 +1,10 @@
+use std::borrow::Cow;
+
 use kaeso_kpp::{
-    CacheWriteBreakdown, CountTokensResponse, KppError, Origin, RawJson, RawUsage, Reply, Response,
+    Block, CountTokensResponse, KppError, Origin, Pass, RawJson, RawUsage, Reply, Response,
     StopReason, Usage,
 };
+use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
@@ -10,7 +13,7 @@ use super::common::{
     D, record_spelling, request_kind_name, spelling, stop_from_wire, stop_to_wire, to_raw,
 };
 use super::error::decode_error;
-use super::wire::{CountTokensRespW, MessageRespW, UsageW};
+use super::wire::{CacheCreationW, CountTokensRespW, MessageRespW, UsageW};
 use crate::codec::{EgressCtx, EncodeCtx, HeaderList};
 use crate::cost::Pricer;
 use crate::wire::without_position;
@@ -147,6 +150,15 @@ pub(crate) fn decode_usage_with(
     let w: UsageW = serde_json::from_str(raw.get())
         .map_err(|e| format!("invalid `usage`: {}", without_position(&e)))?;
     let value: Value = serde_json::from_str(raw.get()).map_err(|e| without_position(&e))?;
+    let first = base;
+    let base = first.map(|b| {
+        if b.passes.is_empty() {
+            Cow::Borrowed(b)
+        } else {
+            Cow::Owned(b.without_passes())
+        }
+    });
+    let base = base.as_deref();
     let or_base = |v: Option<u64>, f: fn(&Usage) -> u64| v.or(base.map(f)).unwrap_or(0);
     let mut u = Usage::new(
         or_base(w.input_tokens, |b| b.input_tokens),
@@ -156,7 +168,7 @@ pub(crate) fn decode_usage_with(
     u.cache_write_tokens = or_base(w.cache_creation_input_tokens, |b| b.cache_write_tokens);
     u.cache_write_breakdown = w
         .cache_creation
-        .map(|c| CacheWriteBreakdown::new(c.ephemeral_5m_input_tokens, c.ephemeral_1h_input_tokens))
+        .map(CacheCreationW::breakdown)
         .or_else(|| base.and_then(|b| b.cache_write_breakdown));
     u.reasoning_tokens = w.output_tokens_details.and_then(|d| d.thinking_tokens);
     // A stream's last usage counts every search of the reply, as the first one did up to then.
@@ -165,8 +177,60 @@ pub(crate) fn decode_usage_with(
         .and_then(|s| s.web_search_requests)
         .or_else(|| base.and_then(|b| b.web_searches))
         .filter(|n| *n > 0);
+    // `standard` and `global` are the list price. Here and below, a last usage without the field
+    // keeps what the first said.
+    for (field, rate) in [("speed", FAST), ("inference_geo", US_ONLY)] {
+        let applies = match value.get(field) {
+            Some(says) => says.as_str() == Some(rate),
+            None => base.is_some_and(|b| b.billed_as.iter().any(|r| r == rate)),
+        };
+        if applies {
+            u.billed_as.push(rate.to_owned());
+        }
+    }
+    // The counts above leave out a compaction and the advisor, which Anthropic bills too:
+    // https://platform.claude.com/docs/en/build-with-claude/compaction-threshold#understanding-usage
+    // https://platform.claude.com/docs/en/agents-and-tools/tool-use/advisor-tool
+    let iterations = value.get("iterations");
+    if let (None, Some(first)) = (iterations, first) {
+        for pass in &first.passes {
+            u.add_pass(*pass);
+        }
+        if first.billed_as.iter().any(|r| r == ADVISOR) {
+            u.billed_as.push(ADVISOR.to_owned());
+        }
+    }
+    for iteration in iterations.and_then(Value::as_array).into_iter().flatten() {
+        match iteration.get("type").and_then(Value::as_str) {
+            Some("compaction") => {
+                if let Some(pass) = pass_of(iteration) {
+                    u.add_pass(pass);
+                }
+            }
+            // Billed at the advisor model's own prices, not at this model's.
+            Some(ADVISOR) if !u.billed_as.iter().any(|r| r == ADVISOR) => {
+                u.billed_as.push(ADVISOR.to_owned());
+            }
+            _ => {}
+        }
+    }
     u.raw = Some(RawUsage::new(origin.clone(), value));
     Ok(u)
+}
+
+const FAST: &str = "fast";
+const US_ONLY: &str = "us";
+const ADVISOR: &str = "advisor_message";
+
+fn pass_of(iteration: &Value) -> Option<Pass> {
+    let w = UsageW::deserialize(iteration).ok()?;
+    let mut pass = Pass::default();
+    pass.input_tokens = w.input_tokens.unwrap_or(0);
+    pass.cache_read_tokens = w.cache_read_input_tokens.unwrap_or(0);
+    pass.cache_write_tokens = w.cache_creation_input_tokens.unwrap_or(0);
+    pass.cache_write_breakdown = w.cache_creation.map(CacheCreationW::breakdown);
+    pass.output_tokens = w.output_tokens.unwrap_or(0);
+    (pass != Pass::default()).then_some(pass)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -227,9 +291,26 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
 fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRespW>, KppError> {
     let own = r.extras.is_from(D);
     let mut enc = BlockEncoder::new(Origin::new(D), Side::Reply);
+    let stop = if own {
+        r.stop.clone()
+    } else {
+        let has = |f: fn(&Block) -> bool| r.blocks.iter().any(f);
+        crate::cross::stop_told_by_blocks(
+            &r.stop,
+            has(|b| matches!(b, Block::ToolCall(_))),
+            has(|b| matches!(b, Block::Refusal(r) if !r.text.is_empty())),
+        )
+    };
     let searches = crate::web_search::for_anthropic_reply(&r.blocks);
-    let content = enc.blocks(searches.as_deref().unwrap_or(&r.blocks))?;
-    let (stop_reason, stop_sequence) = encode_stop(Some(&r.stop), &r.extras, "");
+    let blocks = searches.as_deref().unwrap_or(&r.blocks);
+    let early = !own
+        && !matches!(
+            stop_to_wire(&stop, false).0.as_str(),
+            "end_turn" | "tool_use"
+        );
+    let cut = early.then(|| without_cut_arguments(blocks)).flatten();
+    let content = enc.blocks(cut.as_deref().unwrap_or(blocks))?;
+    let (stop_reason, stop_sequence) = encode_stop(Some(&stop), &r.extras, "");
     let searches = crate::web_search::completed_searches(&r.blocks);
     let usage = to_raw(&crate::cost::priced(
         with_web_searches(encode_usage(&r.usage, UsageShape::Full), &r.usage, searches),
@@ -255,6 +336,20 @@ fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRe
         extra,
         verbatim_from_form(&r.extras, D, ""),
     ))
+}
+
+// A reply that stops early can break off in its last call, whose arguments KPP then keeps as a
+// JSON string. Its `input` is empty, so that no app takes the arguments that did arrive for all of
+// them. (From a stream, an Anthropic SDK keeps those that were complete.)
+fn without_cut_arguments(blocks: &[Block]) -> Option<Vec<Block>> {
+    let mut blocks = match blocks.last() {
+        Some(Block::ToolCall(c)) if c.arguments.get().starts_with('"') => blocks.to_vec(),
+        _ => return None,
+    };
+    if let Some(Block::ToolCall(c)) = blocks.last_mut() {
+        c.arguments = RawJson::empty_object();
+    }
+    Some(blocks)
 }
 
 pub(crate) fn with_web_searches(mut usage: Value, u: &Usage, searches: u64) -> Value {

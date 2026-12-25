@@ -2,10 +2,7 @@ import { execFileSync } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
-
-export const isVersion = (version) => SEMVER.test(version);
+import { isVersion } from "./semver.mjs";
 
 export const requirement = (version) => (version.includes("-") ? version : version.split(".").slice(0, 2).join("."));
 
@@ -28,9 +25,6 @@ export const ALLOWED = [
   { path: "apps/console/src/test/fixtures/*.ts", why: "the gateway version of fixtures" },
   { path: "apps/console/src/features/instance/system-page.test.tsx", why: "the gateway version of its fixture" },
   { path: "apps/showcase/src/demos/*.tsx", why: "the versions of demo data" },
-  { path: "apps/docs/lastmod.json", why: "the version each page was dated in" },
-  { path: "apps/docs/e2e/fixtures/lastmod.json", why: "the version each fixture page was dated in" },
-  { path: "apps/showcase/lastmod.json", why: "the version each page was dated in" },
   { path: "apps/desktop/scripts/build-number.test.sh", why: "the versions the app's build numbers are checked with" },
   { path: "apps/docs/content/*/development/architecture/gateway.md", version: "0.1.0", why: "the schema and the log form of the first release" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.1.0", why: "the migrations of the first release" },
@@ -74,6 +68,8 @@ export const ALLOWED = [
   { path: ".github/assets/benchmark-*.svg", version: "0.10.5", why: "the release the README's benchmark chart measured" },
   { path: ".github/assets/versions-*.svg", version: "0.10.7", why: "the release the README's version chart measured" },
   { path: "README.md", version: "0.10.7", why: "the release the README's version chart measured" },
+  { path: "crates/kaeso-core/src/servers.rs", version: "0.11.1", why: "a vLLM release, which only shares the number" },
+  { path: ".github/workflows/claude-security.yml", version: "0.13.0", why: "the review plugin's version, which only shares the number" },
   { path: "deny.toml", version: "0.9.0", why: "sqlx-sqlite's version in an advisory's reason, which only shares the number" },
   { path: "osv-scanner.toml", version: "0.9.0", why: "as above" },
 ];

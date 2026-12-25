@@ -8,6 +8,7 @@ use common::v1::{Answer, Env, call};
 use kaeso_core::clock::Clock;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
+use time::macros::datetime;
 
 async fn ask(env: &Env, key: &str) -> Answer {
     call(
@@ -771,4 +772,67 @@ async fn a_time_zone_edit_that_leaves_the_window_in_place_keeps_what_is_held() {
         "{}",
         refused.message
     );
+}
+
+// Berlin's 31 October 2027 has 25 hours and ends its month: 02:30 comes twice, and both the day
+// and the month end at 23:00 UTC, an hour later than the day before.
+#[tokio::test]
+async fn every_request_counts_once_in_its_day_and_month_where_the_clocks_change() {
+    let env = common::v1::env(None, None).await;
+    env.app.clock.set(datetime!(2027-10-30 21:50 UTC));
+    // The setup's requests left the session in the cache as it was ten months before.
+    let sessions: Vec<Vec<u8>> = sqlx::query_scalar(
+        "UPDATE sessions SET expires_at = '2100-01-01', last_used_at = '2027-10-30' RETURNING token_hash",
+    )
+    .fetch_all(&env.app.state.pg)
+    .await
+    .unwrap();
+    kaeso_server::auth::sessions::forget(&env.app.state, &sessions).await;
+    set_zone(&env, json!("Europe/Berlin")).await;
+    let (secret, key) = key_of(&env, "autumn", json!({})).await;
+    let mut ids = Vec::new();
+    for period in ["day", "month"] {
+        let lim = limit(
+            &env,
+            json!({ "level": "key", "key": key, "kind": "token_budget", "period": period, "amount": 1000 * TOKENS }),
+        )
+        .await;
+        ids.push(lim["id"].as_str().unwrap().to_owned());
+    }
+    let counted = async |day: i64, month: i64| {
+        used(&env, &ids[0], &(day * TOKENS).to_string()).await;
+        used(&env, &ids[1], &(month * TOKENS).to_string()).await;
+    };
+    for (now, day, month) in [
+        (datetime!(2027-10-30 21:50 UTC), 1, 1),
+        (datetime!(2027-10-30 22:10 UTC), 1, 2),
+        (datetime!(2027-10-31 00:30 UTC), 2, 3),
+        (datetime!(2027-10-31 01:30 UTC), 3, 4),
+        (datetime!(2027-10-31 22:50 UTC), 4, 5),
+        (datetime!(2027-10-31 23:10 UTC), 1, 1),
+    ] {
+        env.app.clock.set(now);
+        assert_eq!(ask(&env, &secret).await.status, StatusCode::OK, "{now}");
+        settle(&env).await;
+        counted(day, month).await;
+        // Counted again from the stored usage, it is the same.
+        crate::limits::lose_valkey(&env).await;
+        counted(day, month).await;
+    }
+    let r = env
+        .app
+        .get(
+            &format!("{}/limits/{}", base(&env), ids[1]),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(at(&r.body["window_start"]), datetime!(2027-10-31 23:00 UTC));
+    assert_eq!(at(&r.body["resets_at"]), datetime!(2027-11-30 23:00 UTC));
+    let stored: i64 = sqlx::query_scalar(
+        "SELECT sum(requests)::bigint FROM usage_daily WHERE api_key_id IS NOT NULL",
+    )
+    .fetch_one(&env.app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(stored, 6);
 }

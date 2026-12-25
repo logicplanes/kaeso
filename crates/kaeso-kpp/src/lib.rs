@@ -94,8 +94,8 @@ pub use request::{
 };
 pub use rerank::{RerankDocument, RerankRequest, RerankResponse, RerankResult};
 pub use response::{
-    CacheWriteBreakdown, CountTokensResponse, EmbedResponse, Embedding, EmbeddingVector, RawUsage,
-    Reply, Response, StopReason, Usage,
+    CacheWriteBreakdown, CountTokensResponse, EmbedResponse, Embedding, EmbeddingVector, Pass,
+    RawUsage, Reply, Response, StopReason, Usage,
 };
 pub use stream::{
     AudioDelta, AudioHeader, BlockDelta, BlockHeader, BlockStart, BlockStop, Delta,

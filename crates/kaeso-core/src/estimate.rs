@@ -42,6 +42,23 @@ pub fn input_tokens(g: &GenerateRequest) -> Option<u64> {
     Some(n)
 }
 
+/// The input of a request of `bytes` that its provider got and never answered. A file counts as
+/// what a provider reads in it, not as the bytes it takes to send.
+pub fn sent_tokens(request: &kaeso_kpp::Request, bytes: u64) -> u64 {
+    use kaeso_kpp::Request;
+    let counted = match request {
+        Request::Generate(g) => input_tokens(g),
+        Request::Image(i) => {
+            let pictures = u64::try_from(i.images.len()).unwrap_or(u64::MAX);
+            let prompt = i.prompt.as_deref().map_or(0, text_tokens);
+            Some(prompt.saturating_add(pictures.saturating_mul(MEDIA_TOKENS)))
+        }
+        Request::Speech(s) => Some(s.input.as_deref().map_or(0, text_tokens)),
+        _ => None,
+    };
+    counted.unwrap_or_else(|| tokens_of_bytes(bytes))
+}
+
 pub fn estimable(g: &GenerateRequest) -> bool {
     g.system
         .iter()
@@ -100,7 +117,8 @@ fn block_tokens(block: &Block) -> Option<u64> {
     })
 }
 
-fn text_tokens(text: &str) -> u64 {
+/// About how many tokens a text is.
+pub fn text_tokens(text: &str) -> u64 {
     let (mut n, mut word) = (0u64, 0u64);
     for c in text.chars() {
         if c.is_ascii_alphanumeric() {

@@ -43,7 +43,8 @@ pub struct SystemView {
     pub log_buffer: LogBufferView,
     #[doc = "The model data from KPMR, the Kaeso Provider & Model Registry."]
     pub model_data: ModelDataView,
-    #[doc = "Settings of the gateway or its stores that are likely a mistake."]
+    #[doc = "Settings of the gateway or its stores that are likely a mistake, and what the\n\
+        gateway knows to be wrong with its server or its stores."]
     pub settings_to_check: Vec<SettingToCheck>,
 }
 

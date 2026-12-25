@@ -131,7 +131,15 @@ How long requests and streams in flight may run after a shutdown signal. Those s
 
 `server.header_read_timeout` · text · default `30s`
 
-How long a client may take to send a request's headers, or leave a connection idle between requests; 1s to 10m. It never cuts off a reply in progress. A proxy or load balancer in front must give up its idle connections first, or it answers a request it just sent on one with 502: keep its idle timeout for the gateway shorter, or raise this above it. The bundled Caddy, `kaeso-edge`, the AWS template and, with ingress-nginx, the Helm chart are set up that way.
+How long a client may take to send the headers of its first request on a connection; 1s to 10m. It is also how long a connection may stay idle between requests once more than half of [`KAESO_SERVER_MAX_CONNECTIONS`](#kaeso_server_max_connections) are taken. It never cuts off a reply in progress. The AWS template and, with ingress-nginx, the Helm chart raise it above their load balancer's idle timeout.
+
+#### `KAESO_SERVER_IDLE_TIMEOUT`
+
+`server.idle_timeout` · text · default `620s`
+
+How long a connection may stay idle between two requests while at least half of the gateway's connections are free; 1s to 24h. A value below `KAESO_SERVER_HEADER_READ_TIMEOUT` counts as that one. When only `KAESO_SERVER_HEADER_READ_TIMEOUT` is set, idle connections end after that value instead of the default, so whoever set it for another reason and runs behind a load balancer should set this one too.
+
+A proxy or load balancer in front must give up its idle connections first, or it answers a request it just sent on one with 502. The default is longer than nginx (60 seconds), Traefik (90 seconds) and Google Cloud's load balancers (600 seconds) keep theirs. Envoy keeps them for an hour unless told otherwise, as may an ingress built on it: set `3620s` there, or shorten its idle timeout.
 
 #### `KAESO_SERVER_BODY_READ_TIMEOUT`
 
@@ -732,7 +740,7 @@ Largest response body the gateway reads from a provider when it doesn't stream. 
 
 `logs.buffer_size` · text · default `256MiB`
 
-Memory for request log rows that wait for ClickHouse. Beyond it, the oldest rows are dropped.
+Memory for request log rows that wait for ClickHouse, about 50,000 requests with 2 KB of prompt each. Beyond it, the oldest rows are dropped: the gateway's log says so, at most once a minute, and `kaeso_log_rows_dropped_total` counts them.
 
 #### `KAESO_LOGS_FLUSH_INTERVAL`
 

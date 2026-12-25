@@ -28,6 +28,18 @@ Das Image des Gateways hat keine Shell und kein `curl`. Eine Plattform, die mit 
 | `kaeso-instance healthcheck` | `/healthz` | solange der Prozess antwortet | einer Liveness-Prüfung, die den Container neu startet: Ein Datenbankausfall darf nicht jedes Gateway neu starten |
 | `kaeso-instance healthcheck --ready` | `/readyz`, und gibt die Antwort aus | bei `ready` und `degraded`, nicht bei `not_ready` | einer Readiness-Prüfung, die Verkehr von einem Gateway fernhält, das PostgreSQL oder Valkey nicht erreicht |
 
+### Wenn ein Datenspeicher fehlt
+
+Das Gateway startet, läuft weiter und erholt sich ohne Neustart, welcher Datenspeicher auch fehlt:
+
+| Datenspeicher | Währenddessen | Sobald er zurück ist |
+| --- | --- | --- |
+| PostgreSQL | Modellanfragen laufen bis zu 30 Sekunden mit den Schlüsseln und Limits weiter, die das Gateway gerade gelesen hat. Danach warten sie bis zu 10 Sekunden auf PostgreSQL und erhalten dann 503. Die Konsole und die Platform API antworten mit 503 | Wartende Anfragen laufen weiter. Die inzwischen gezählte Nutzung wird geschrieben, jede Anfrage einmal |
+| Valkey | Anfragen unter einem harten Budget erhalten 503, im Anthropic-Format 529. Alle anderen gehen durch, ohne Ratenlimits | Budgetzähler werden aus PostgreSQL neu aufgebaut, auch wenn Valkey leer zurückkommt. Ratenfenster beginnen von vorn |
+| ClickHouse | Anfragen laufen wie gewohnt weiter. Die Konsole zeigt keine Anfrageprotokolle | Zeilen, die im Speicher gewartet haben, werden geschrieben, jede Anfrage einmal. Über [`KAESO_LOGS_BUFFER_SIZE`](configuration.md#anfrageprotokolle) hinaus gehen die ältesten verloren |
+
+Ein Gateway, das anhält, während ClickHouse fehlt, versucht es noch 10 Sekunden lang und verliert dann die Zeilen, die es hält. Die Nutzung übersteht einen Stopp im [Nutzungs-Spool](configuration.md#nutzungs-spool).
+
 ## Metriken
 
 Das Gateway stellt Prometheus-Metriken unter `/metrics` auf Port 9100 bereit (`KAESO_METRICS_LISTEN`). Leiten Sie diesen Port nie öffentlich weiter. Auf Kubernetes gibt das [Helm-Chart](platforms/kubernetes.md#metriken) dem Port einen eigenen Service und auf Wunsch einen `ServiceMonitor`.
@@ -88,7 +100,7 @@ Jede Metrik und worauf Sie bei ihr achten:
 - `kaeso_emails_total{kind, outcome}`: `outcome="failed"` oder `dropped`: Prüfen Sie die Einstellungen für [E-Mail](email.md).
 - `kaeso_webhook_deliveries_total{outcome}`: Versuche, Ereignisse von [Webhooks](../console/webhooks.md) zuzustellen: `delivered`, `retried` für einen gescheiterten Versuch, der wiederholt wird, `failed` nach dem letzten Versuch und `dropped` für Ereignisse eines ausgeschalteten Webhooks. Ein Anstieg bei `failed`: Empfänger prüfen.
 - `kaeso_build_info{version}`: Die laufende Version.
-- `kaeso_connections_open`, `kaeso_connections_max`: Verbindungen, die das Gateway gerade bedient, und die meisten, die es gleichzeitig bedient (`server.max_connections`); an der Grenze warten neue. Alarmieren Sie bei `kaeso_connections_open / kaeso_connections_max` und fügen Sie Gateways hinzu, bevor der Wert 1 erreicht.
+- `kaeso_connections_open`, `kaeso_connections_max`: Verbindungen, die das Gateway gerade bedient, und die meisten, die es gleichzeitig bedient (`server.max_connections`); an der Grenze warten neue. Bis zur Hälfte davon können ruhende Verbindungen sein, die ein Proxy oder eine App für die nächste Anfrage behält; sie gehen zuerst, wenn sich das Gateway füllt. Alarmieren Sie bei `kaeso_connections_open / kaeso_connections_max` und fügen Sie Gateways hinzu, bevor der Wert 1 erreicht.
 - `kaeso_model_requests_in_flight`: Modellanfragen, die gerade bedient werden, Streams und Echtzeitsitzungen eingeschlossen, bis jede endet.
 - `kaeso_tool_calls_total{source, status, error_type}`: Tool-Aufrufe über das [MCP-Portal](../api/mcp.md) (`source="portal"`) und den Playground, nach `status` (`ok`, `refused`, `error`) und `error_type`, leer bei einem Aufruf, der funktioniert hat. `upstream_auth`, `upstream_unreachable` und `timeout` deuten auf den MCP-Server; `denied` und `limited` auf den Aufrufer.
 - `kaeso_tool_call_duration_seconds{source, status}`: Wie lange Tool-Aufrufe dauerten.

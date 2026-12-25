@@ -1,6 +1,8 @@
 """The Helm chart as `helm template` renders it, checked against the Compose install it mirrors."""
 
 import base64
+import contextlib
+import io
 import itertools
 import json
 import re
@@ -10,6 +12,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import schemas
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -326,15 +329,19 @@ def test_the_services_name_the_protocol_a_service_mesh_speaks_to_them(bundled):
     }
 
 
+def held(docs) -> dict[str, str]:
+    return {k: base64.b64decode(v).decode() for k, v in one(docs, "Secret", "kaeso-generated")["data"].items()}
+
+
 def test_the_chart_makes_master_keys_the_gateway_reads_and_keeps_them(default):
     secret = one(default, "Secret", "kaeso-generated")
     annotations = secret["metadata"]["annotations"]
     assert annotations["helm.sh/hook"] == "pre-install,pre-upgrade"
     assert annotations["helm.sh/resource-policy"] == "keep"
-    key = secret["stringData"]["master-keys"]
+    key = held(default)["master-keys"]
     match = re.fullmatch(r"(k[a-z0-9]{10}):([A-Za-z0-9+/=]+)", key)
     assert match and len(base64.b64decode(match.group(2))) == 32, key
-    assert "postgres-url" not in secret["stringData"]
+    assert "postgres-url" not in secret["data"]
     own = render(*STORES, "--set", "masterKeys.existingSecret=keys", "--set", "masterKeys.key=ring")
     assert not [d for d in own if d["kind"] == "Secret"]
     [volume] = [v for v in one(own, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["volumes"] if v["name"] == "master-keys"]
@@ -342,7 +349,7 @@ def test_the_chart_makes_master_keys_the_gateway_reads_and_keeps_them(default):
 
 
 def test_the_bundled_stores_use_the_generated_credentials_and_compose_settings(bundled):
-    data = one(bundled, "Secret", "kaeso-generated")["stringData"]
+    data = held(bundled)
     assert data["postgres-url"] == f"postgres://kaeso:{data['postgres-password']}@kaeso-postgres:5432/kaeso"
     assert data["clickhouse-url"] == f"http://kaeso:{data['clickhouse-password']}@kaeso-clickhouse:8123"
     assert data["valkey-url"] == f"redis://:{data['valkey-password']}@kaeso-valkey:6379"
@@ -358,6 +365,21 @@ def test_the_bundled_stores_use_the_generated_credentials_and_compose_settings(b
     xml = one(bundled, "ConfigMap", "kaeso-bundled")["data"]["clickhouse.xml"]
     removed = re.findall(r"<(\w+) remove=\"1\"/>", compose["clickhouse"]["content"])
     assert removed and re.findall(r"<(\w+) remove=\"1\"/>", xml) == removed
+
+
+def test_a_longer_time_to_stop_reaches_the_streams():
+    def grace(*args: str) -> str | None:
+        [gateway] = one(render(*STORES, *args), "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]
+        return env_of(gateway).get("KAESO_SHUTDOWN_GRACE", {}).get("value")
+
+    longer = ("--set", "gateway.terminationGracePeriodSeconds=600")
+    assert grace() is None, "the defaults leave the gateway its own 30 seconds"
+    assert grace(*longer) == "555s"
+    assert grace(*longer, "--set", "gateway.preStopSeconds=0") == "565s"
+    assert grace("--set", "gateway.terminationGracePeriodSeconds=40") is None, "never less than the gateway's own"
+    assert grace(*longer, "--set", "gateway.env.KAESO_SHUTDOWN_GRACE=60s") == "60s"
+    assert grace(*longer, "--set", "gateway.config.shutdown_grace=60s") is None
+    assert grace(*longer, "--set", "gateway.extraEnvFrom[0].secretRef.name=more") is None, "it may be set there"
 
 
 def test_settings_render_to_the_configuration_file_the_gateway_reads():
@@ -494,7 +516,7 @@ def test_each_store_is_bundled_or_brought_on_its_own(bundled, shorthand):
         expected = {"name": "kaeso-generated", "key": f"{store}-url"} if store in bundled else {"name": f"{store}-secret", "key": "url"}
         assert ref == expected, store
 
-    data = one(docs, "Secret", "kaeso-generated")["stringData"]
+    data = held(docs)
     expected_keys = {"master-keys"} | {k for s in bundled for k in [*PASSWORDS[s], f"{s}-url"]}
     assert set(data) == expected_keys
     for store in bundled:
@@ -522,14 +544,14 @@ def test_without_clickhouse_the_other_stores_can_still_be_bundled():
     docs = render("--set", "bundled.enabled=true", "--set", "bundled.clickhouse.enabled=false")
     [gateway] = one(docs, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]
     assert "KAESO_CLICKHOUSE_URL" not in env_of(gateway)
-    assert "clickhouse-url" not in one(docs, "Secret", "kaeso-generated")["stringData"]
+    assert "clickhouse-url" not in one(docs, "Secret", "kaeso-generated")["data"]
 
 
 def test_no_store_bundled_and_master_keys_of_your_own_need_no_generated_secret():
     docs = render(*STORES, "--set", "masterKeys.existingSecret=keys", *(a for s in STORE_NAMES for a in ("--set", f"bundled.{s}.enabled=false")))
     assert not [d for d in docs if d["kind"] == "Secret"]
     valkey = render("--set", "bundled.valkey.enabled=true", "--set", "postgres.existingSecret=pg", "--set", "masterKeys.existingSecret=keys")
-    assert set(one(valkey, "Secret", "kaeso-generated")["stringData"]) == {"valkey-password", "valkey-url"}
+    assert set(one(valkey, "Secret", "kaeso-generated")["data"]) == {"valkey-password", "valkey-url"}
 
 
 @pytest.mark.parametrize("store", STORE_NAMES)
@@ -605,13 +627,43 @@ def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
     for name, args in [("default", STORES), ("full", full), *mixes]:
         out = helm("template", "kaeso", str(CHART), "--set", f"publicUrl={URL}", *args).stdout
         (tmp_path / f"{name}.yaml").write_text(out)
-    catalog = "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+    absent = schemas.missing()
+    assert not absent, f"schemas missing, which says nothing about the chart: run `python e2e/kubernetes/schemas.py` for {', '.join(absent)}"
     r = subprocess.run(
-        ["kubeconform", "-strict", "-summary", "-kubernetes-version", "1.31.0", "-schema-location", "default", "-schema-location", catalog, str(tmp_path)],
+        [
+            "kubeconform", "-strict", "-summary", "-output", "json",
+            "-schema-location", f"{schemas.FOLDER}/kubernetes/{{{{.ResourceKind}}}}{{{{.KindSuffix}}}}.json",
+            "-schema-location", f"{schemas.FOLDER}/resources/{{{{.Group}}}}/{{{{.ResourceKind}}}}_{{{{.ResourceAPIVersion}}}}.json",
+            str(tmp_path),
+        ],
         capture_output=True,
         text=True,
     )
-    assert r.returncode == 0, r.stdout + r.stderr
+    found = json.loads(r.stdout)["resources"] or []
+    unknown = sorted({f"{f['kind']} ({f['version']})" for f in found if "could not find schema" in f["msg"]})
+    assert not unknown, f"schemas missing for what the chart renders now: add {', '.join(unknown)} to SCHEMAS in e2e/kubernetes/schemas.py"
+    assert r.returncode == 0, "\n".join(f"{f['filename']}: {f['kind']} {f['name']}: {f['msg']}" for f in found) + r.stderr
+
+
+def test_a_schema_is_downloaded_again_after_a_failure_and_never_half(tmp_path, monkeypatch):
+    replies = [OSError("reset"), b"{", b'{"type": "object"}']
+
+    def answer(url, timeout):
+        reply = replies.pop(0)
+        if isinstance(reply, OSError):
+            raise reply
+        return contextlib.closing(io.BytesIO(reply))
+
+    monkeypatch.setattr(schemas.urllib.request, "urlopen", answer)
+    assert json.loads(schemas.fetch("https://example.com/a.json", waits=[0, 0])) == {"type": "object"}
+    replies[:] = [OSError("reset"), OSError("reset")]
+    with pytest.raises(SystemExit, match="https://example.com/a.json: reset"):
+        schemas.fetch("https://example.com/a.json", waits=[0])
+
+
+def test_every_schema_comes_from_a_commit():
+    for source in schemas.SOURCES.values():
+        assert re.fullmatch(r"https://raw\.githubusercontent\.com/[\w.-]+/[\w.-]+/[0-9a-f]{40}", source), source
 
 
 def test_helm_lint_passes():

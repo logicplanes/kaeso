@@ -1974,7 +1974,12 @@ impl Pump {
         if let (Some(r), Some(kept)) = (&assembled.response, self.rec.kept.as_mut()) {
             kept.response_id = Some(r.id.clone());
         }
+        let answered = assembled.response.is_some()
+            || assembled.images > 0
+            || assembled.audio_bytes > 0
+            || self.tally.output_tokens() > 0;
         let o = self.rec.outcome();
+        o.answered = answered;
         if let Some(r) = &assembled.response {
             o.usage = Some(r.usage.clone());
             o.response_model = Some(r.model.clone());
@@ -2056,6 +2061,9 @@ impl Pump {
             o.usage = Some(estimate::complete(&reported, &self.tally, input));
             o.usage_estimated = true;
             count_estimate(reason, o.provider.unwrap_or_default());
+            if count && self.broken.is_some() {
+                self.rec.price_estimate_as_cached();
+            }
         }
         if let (Some(b), Some(aborted)) = (&self.broken, &self.aborted) {
             match self.first.take() {

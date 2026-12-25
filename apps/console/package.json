@@ -1,6 +1,6 @@
 {
   "name": "kaeso-console",
-  "version": "0.11.0",
+  "version": "0.11.2",
   "private": true,
   "type": "module",
   "description": "The web console for the Kaeso gateway.",
@@ -26,6 +26,7 @@
     "i18n": "node scripts/i18n.mjs",
     "licenses:check": "node scripts/licenses.mjs",
     "e2e": "pnpm generate && playwright test",
+    "first-load": "playwright test --config playwright.first-load.config.ts",
     "stack:up": "node scripts/stack.mjs up",
     "stack:down": "node scripts/stack.mjs down",
     "seed": "node scripts/seed.mjs",
