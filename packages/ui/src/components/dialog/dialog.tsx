@@ -220,6 +220,7 @@ function DialogFrame({
               ref={ref}
               data-dialog-body=""
               className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 scrollbar-quiet", footer || footerStart ? "pb-4" : "pb-20")}
+              style={{ ["--k-plate-end" as string]: footer || footerStart ? "4px" : "20px" }}
             >
               <GutterContent>
                 <RaisedContent>{children}</RaisedContent>

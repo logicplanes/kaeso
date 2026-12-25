@@ -14,7 +14,9 @@ import {
 } from "react";
 import { defaultRangeExtractor, observeElementRect, useVirtualizer, type Range, type Virtualizer } from "@tanstack/react-virtual";
 import { cn } from "../../utils/cn.js";
+import { useRaised } from "../../utils/inset.js";
 import { figures } from "../../utils/figures.js";
+import { markEdges } from "../../hooks/scroll-edges.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
@@ -29,7 +31,7 @@ export const KAESO_COMMAND_LIST_VARIANTS = {
     popover: { classes: "picker-limits", description: "At most 480px or 70% of the window, shrinking to its rows: a popover (default)" },
     inline: {
       classes: "max-h-360 rounded-group bg-raised shadow-xs",
-      description: "Its rows' height up to 360px in a raised frame, kept while searching: a dialog step",
+      description: "Its rows' height up to 360px, kept while searching: on a dialog's own plate from edge to edge, elsewhere in a raised frame",
     },
     fill: { classes: "min-h-0 flex-1", description: "Fills its parent: a phone sheet or a command palette" },
   },
@@ -233,8 +235,10 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const commands = value === undefined && !multiple;
   const checks = !multiple && !commands;
   const selected = useMemo(() => new Set(value == null ? [] : typeof value === "string" ? [value] : value), [value]);
-  // On a phone's sheet every line starts where a dialog's does; a framed list in a dialog keeps its own edge.
-  const edge = height !== "inline" && "foot:px-20";
+  // In a dialog it stands on the dialog's own plate: a frame there would be a box in a box.
+  const flush = useRaised() && height === "inline";
+  // Every line starts where a dialog's does, there and on a phone's sheet; only a frame keeps its own edge.
+  const edge = flush ? "px-20" : height !== "inline" && "foot:px-20";
   // The column of the check only where there is one: without it the numbers would end before the edge for no reason.
   const checkColumn = checks && selected.size > 0;
 
@@ -435,7 +439,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         }}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => choose(i)}
-        className={cn(MENU_ITEM, "group/opt mx-6 w-auto", look.item, edge && look.phone, item.lines === 2 && "py-8")}
+        className={cn(MENU_ITEM, "group/opt mx-6 w-auto", look.item, flush ? "mx-10" : edge && look.phone, item.lines === 2 && "py-8")}
       >
         {multiple && <OptionCheckbox />}
         {item.leading}
@@ -477,14 +481,17 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
     const timer = setTimeout(() => setHeard({ query: trimmed, count: options.length, empty }), ANNOUNCE_AFTER);
     return () => clearTimeout(timer);
   }, [query, trimmed, options.length, empty]);
-  const fade = useCallback((el: HTMLElement | null) => {
-    if (el) el.style.setProperty("--scroll-area-overflow-y-end", `${Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight)}px`);
-  }, []);
-  useLayoutEffect(() => fade(scroller.current));
+  useLayoutEffect(() => {
+    if (scroller.current) markEdges(scroller.current);
+  });
   return (
     <div
       {...(force ? { "data-force": force } : {})}
-      className={cn("relative flex min-w-0 flex-col overflow-hidden", KAESO_COMMAND_LIST_VARIANTS.height[height].classes, className)}
+      className={cn(
+        "relative flex min-w-0 flex-col overflow-hidden",
+        flush ? "max-h-360 list-flush" : KAESO_COMMAND_LIST_VARIANTS.height[height].classes,
+        className,
+      )}
       {...(fitted ? { style: fitted } : {})}
     >
       {loading && (
@@ -531,9 +538,10 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         {...(multiple ? { "aria-multiselectable": true } : {})}
         {...(loading ? { "aria-busy": true } : {})}
         data-dialog-body=""
-        onScroll={(e) => fade(e.currentTarget)}
-        {...(labelled ? { style: { scrollPaddingTop: HEADER } } : {})}
-        className={cn("min-h-0 overflow-y-auto overscroll-contain scroll-fade-y scrollbar-quiet", height === "popover" ? "flex-initial" : "flex-1")}
+        onScroll={(e) => markEdges(e.currentTarget)}
+        // Its fade begins under the group's name, which stays in sight.
+        style={{ ["--k-more-inset" as string]: "0px", ["--k-more-top" as string]: labelled ? `${HEADER}px` : "0px" }}
+        className={cn("min-h-0 overflow-y-auto overscroll-contain scroll-more scrollbar-quiet", height === "popover" ? "flex-initial" : "flex-1")}
       >
         {empty ? (
           <div

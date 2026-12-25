@@ -9,6 +9,7 @@ import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { MENU_ICON, MENU_ITEM, MENU_LABEL, MENU_POPUP, MENU_SEPARATOR } from "../menu/styles.js";
 import { PhoneLayerHead, usePopupLayer } from "../../utils/phone-layer.js";
+import { scrollEdges } from "../../hooks/scroll-edges.js";
 import { listStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useUiText } from "../../i18n/context.js";
 import { OptionCheckbox } from "./option-checkbox.js";
@@ -87,8 +88,6 @@ function changeWith<T extends string | string[]>(onChange: (value: T) => void, a
     if (accepts(value)) onChange(value);
   };
 }
-
-const SCROLL_ARROW = "absolute inset-x-0 z-10 flex h-24 cursor-default items-center justify-center bg-raised text-fg-tertiary";
 
 function groupsOf(options: SelectOption[]) {
   const out: { group: string | undefined; items: SelectOption[] }[] = [];
@@ -235,10 +234,10 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
               style={listStyle(triggerWidth)}
             >
               {phone && <PhoneLayerHead>{layerTitle}</PhoneLayerHead>}
-              <BaseSelect.ScrollUpArrow className={cn(SCROLL_ARROW, "top-0 rounded-t-menu")}>
-                <Icon icon={icons.chevronUp} size="xs" />
-              </BaseSelect.ScrollUpArrow>
-              <BaseSelect.List className="-mx-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain px-6 outline-none scrollbar-quiet">
+              <BaseSelect.List
+                ref={scrollEdges}
+                className="-m-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain p-6 outline-none scroll-more scrollbar-quiet"
+              >
                 {groupsOf(options).map((g, gi) => (
                   <Fragment key={g.group ?? `g${gi}`}>
                     {gi > 0 && <div role="presentation" className={MENU_SEPARATOR} />}
@@ -279,9 +278,6 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                   </Fragment>
                 ))}
               </BaseSelect.List>
-              <BaseSelect.ScrollDownArrow className={cn(SCROLL_ARROW, "bottom-0 rounded-b-menu")}>
-                <Icon icon={icons.chevronDown} size="xs" />
-              </BaseSelect.ScrollDownArrow>
             </BaseSelect.Popup>
           </BaseSelect.Positioner>
         </BaseSelect.Portal>

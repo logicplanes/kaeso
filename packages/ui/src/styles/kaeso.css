@@ -2407,30 +2407,40 @@
   margin-block: 4px;
   border-top: 1px solid transparent;
 }
-/* The last rows of a list that goes on fade into its surface, until its end is reached. */
-@keyframes k-more {
-  0%,
-  90% {
-    opacity: 1;
-  }
-}
+/* The one sign that a list goes on: its rows fade into its surface at the edge that has more behind it (hooks/scroll-edges.ts).
+   It reaches over more than a row, so wherever the edge cuts, a line of text lies in it; what the keyboard reaches stays clear of it. */
 @utility scroll-more {
+  scroll-padding-block: calc(var(--k-more-top, 0px) + 40px) 40px;
+  &::before,
   &::after {
     content: "";
     position: sticky;
-    bottom: -6px;
     z-index: 1;
+    display: block;
     flex: none;
-    height: 32px;
-    margin-top: -32px;
-    background: linear-gradient(transparent, var(--k-bg-raised));
-    opacity: 0;
     pointer-events: none;
-    /* Apart, or a minifier writes the timeline into the shorthand, which no browser reads. */
-    @supports (animation-timeline: scroll()) {
-      animation: k-more linear;
+    @media (forced-colors: active) {
+      display: none;
     }
-    animation-timeline: scroll();
+  }
+  &::before {
+    top: calc(var(--k-more-top, 0px) - var(--k-more-inset, 6px));
+    height: var(--scroll-area-overflow-y-start, 0px);
+    margin-bottom: calc(-1 * var(--scroll-area-overflow-y-start, 0px));
+    background: linear-gradient(var(--k-bg-raised), transparent);
+  }
+  &::after {
+    bottom: calc(-1 * var(--k-more-inset, 6px));
+    height: var(--scroll-area-overflow-y-end, 0px);
+    margin-top: calc(-1 * var(--scroll-area-overflow-y-end, 0px));
+    background: linear-gradient(transparent, var(--k-bg-raised));
+  }
+}
+/* A list in a dialog stands on the dialog's own plate, from edge to edge, and ends where the plate does. */
+@utility list-flush {
+  margin-inline: -20px;
+  &:last-child {
+    margin-bottom: calc(-1 * var(--k-plate-end, 0px));
   }
 }
 /* The ways out at the foot: at the right, and in a question or on a phone across the whole plate. Two that don't fit beside
