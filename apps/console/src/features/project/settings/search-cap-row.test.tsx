@@ -7,7 +7,7 @@ import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const CAP = "orgs/:org/projects/:project/search-cap";
-const NAME = "Searches per request";
+const NAME = "Web searches under a spend budget";
 
 function setUp({ rights, searches = 5, archived = false }: { rights?: string[]; searches?: number; archived?: boolean } = {}) {
   signedIn({ ...(rights ? { projectRights: rights } : {}), projects: [project(archived ? { archived_at: "2026-11-01T00:00:00Z" } : {})] });
@@ -25,7 +25,6 @@ describe("project search cap", () => {
     on("PATCH", CAP, ({ body }: { body: { searches: number } }) => (current = { searches: body.searches }));
     const { user } = await renderApp(projectPath("settings"));
 
-    expect(await screen.findByRole("heading", { name: "Web searches under a spend budget" })).toBeInTheDocument();
     const select = await screen.findByRole("combobox", { name: NAME });
     await waitFor(() => expect(select).toHaveTextContent("5 searches"));
     await user.click(select);
@@ -57,14 +56,14 @@ describe("project search cap", () => {
     const select = await screen.findByRole("combobox", { name: NAME });
     await waitFor(() => expect(select).toHaveTextContent("5 searches"));
     expect(select).toBeDisabled();
-    expect(screen.getByText("An archived project can't change")).toBeInTheDocument();
+    expect(select.closest("[role=group] > *")).toHaveTextContent("The cap per request when an app such as Codex sends none.An archived project can't change");
   });
 
   it("isn't shown to someone who doesn't see the limits", async () => {
     setUp({ rights: ALL_PROJECT_RIGHTS.filter((r) => !r.startsWith("limits.")) });
     await renderApp(projectPath("settings"));
-    expect(await screen.findByRole("heading", { name: "Cost in replies" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Web searches under a spend budget" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: "Cost in replies" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: NAME })).not.toBeInTheDocument();
     expect(requests("GET", CAP)).toHaveLength(0);
   });
 });

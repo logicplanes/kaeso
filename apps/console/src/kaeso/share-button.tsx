@@ -32,8 +32,18 @@ export function expiryLabel(d: number | typeof NEVER): string {
   return d === NEVER ? t("kaeso.share.never", "Never") : t("kaeso.share.afterDays", "After {count, plural, one {# day} other {# days}}", { count: d });
 }
 
-/** Opens the dialog that shares what the page shows as a read-only link; `compact` leaves only its icon on a phone, for a crowded header. */
-export function ShareButton({ org, target, compact = false }: { org: string; target: ShareTarget; compact?: boolean | undefined }) {
+/** Opens the dialog that shares what the page shows as a read-only link; `compact` leaves only its icon on a phone, for a crowded header, and `quiet` everywhere, without a ring. */
+export function ShareButton({
+  org,
+  target,
+  compact = false,
+  quiet,
+}: {
+  org: string;
+  target: ShareTarget;
+  compact?: boolean | undefined;
+  quiet?: boolean | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const rights = useOrgRights(org);
   const policy = useQuery({ ...securityQuery(org), enabled: rights.has("usage.share") }).data?.shared_links;
@@ -44,7 +54,7 @@ export function ShareButton({ org, target, compact = false }: { org: string; tar
   if (!rights.has("usage.share")) return null;
   return (
     <>
-      <ShareTrigger compact={compact} disabled={!!reason || !policy} disabledReason={reason} onClick={() => setOpen(true)} />
+      <ShareTrigger compact={compact} quiet={quiet} disabled={!!reason || !policy} disabledReason={reason} onClick={() => setOpen(true)} />
       <DialogScope open={open}>
         {open && policy && (
           <Suspense fallback={null}>

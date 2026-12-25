@@ -9,6 +9,7 @@ import { Empty } from "../empty/empty.js";
 import { icons } from "../../icons/vocabulary.js";
 import { SwapText } from "../swap-text/swap-text.js";
 import { Table } from "../table/table.js";
+import { useRaised } from "../../utils/inset.js";
 
 import { ChartTooltip, Swatch, useSize, type TooltipRow } from "./tooltip.js";
 
@@ -166,6 +167,7 @@ export interface ChartFrameProps {
   state?: ChartState | undefined;
   className?: string | undefined;
   toggle?: boolean | undefined;
+  view?: "chart" | "table" | undefined;
 }
 
 // The screen-reader copy of a chart's table can hold thousands of cells; a long one waits for the browser's first
@@ -188,10 +190,11 @@ function useIdle(): boolean {
 }
 
 export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function ChartFrame(
-  { label, height, children, table, legend, state = {}, className, toggle = true },
+  { label, height, children, table, legend, state = {}, className, view, toggle = view === undefined },
   ref,
 ) {
-  const [asTable, setAsTable] = useState(false);
+  const [toggled, setAsTable] = useState(false);
+  const asTable = view === undefined ? toggled : view === "table";
   const idle = useIdle();
   const quiet = useDeferredValue(table);
   const t = useUiText();
@@ -247,7 +250,7 @@ export const ChartFrame = forwardRef<HTMLElement, ChartFrameProps>(function Char
           )}
           {state.empty && !state.loading && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-24 text-center text-body text-pretty text-fg-secondary">
-              {state.emptyText ?? t("chartFrame.noData", "No data for this period")}
+              <div className="pointer-events-auto max-w-full">{state.emptyText ?? t("chartFrame.noData", "No data for this period")}</div>
             </div>
           )}
         </div>
@@ -295,6 +298,7 @@ const DataTablePlain = memo(function DataTablePlain({
   const end = table.columns.map(
     (_, j) => j > 0 && table.rows.every((r) => typeof r[j] === "number" || NUMERIC.test(String(r[j] ?? "").trim()) || r[j] === "–"),
   );
+  const raised = useRaised();
   const Shell = hidden ? "table" : Table;
   return (
     <Shell>
@@ -302,7 +306,11 @@ const DataTablePlain = memo(function DataTablePlain({
       <Table.Head>
         <Table.Row>
           {table.columns.map((c, i) => (
-            <Table.HeaderCell key={c} align={end[i] ? "end" : "start"} className={cn(sticky && "sticky top-0 z-10 bg-panel")}>
+            <Table.HeaderCell
+              key={c}
+              align={end[i] ? "end" : "start"}
+              className={cn(sticky && "sticky top-0 z-10", sticky && (raised ? "bg-raised max-sm:bg-panel" : "bg-panel"))}
+            >
               {c}
             </Table.HeaderCell>
           ))}

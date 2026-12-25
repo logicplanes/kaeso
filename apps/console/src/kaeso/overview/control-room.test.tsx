@@ -359,6 +359,26 @@ describe("the analytics control room", () => {
     await waitFor(() => expect(router.state.location.searchStr).toBe("?from=2026-10-12&to=2026-10-12&utc=true&min_duration_ms=8100"));
   });
 
+  it("writes the kinds' shares so that they add up", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD);
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) => ({
+      data:
+        query.get("group_by") === "error_kind"
+          ? Object.entries({ rate_limited: 3, provider_error: 3, timeout: 1, invalid_request: 1 }).map(([key, n]) =>
+              bucket("2026-10-13T09:00:00Z", { key, requests: n }),
+            )
+          : [],
+    }));
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    await view("Reliability");
+    const kinds = await within(await screen.findByRole("list", { name: "Failures by kind" })).findAllByRole("button");
+    const shares = kinds.map((b) => Number(/(\d+)%/.exec(b.textContent ?? "")?.[1]));
+    expect(shares).toEqual([38, 38, 12, 12]);
+  });
+
   it("keeps the slowest hour of a quiet period, and says how the cache and the tokens of a request did", async () => {
     signedIn();
     projectData();
@@ -590,6 +610,31 @@ describe("the analytics control room", () => {
     await router.navigate({ href: `/orgs/${ORG}/analytics?${PERIOD}` });
     await user.click(await within(await waitFor(() => cell("Projects by requests"))).findByRole("button", { name: /Checkout assistant/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}`));
+  });
+
+  it.each([
+    ["requests", ["Share of requests", "Share of cost", "Highest error rate"], "Checkout assistant"],
+    ["cost", ["Share of cost", "Share of requests", "Highest error rate"], "Support triage"],
+    ["tokens", ["Share of tokens", "Share of cost", "Highest error rate"], "Support triage"],
+    ["errors", ["Highest error rate", "Share of requests", "Share of cost"], "Support triage"],
+  ])("ranks the projects by the %s someone came with", async (metric, cards, first) => {
+    signedIn();
+    usage(ORG_USAGE, {
+      project: [
+        orgRow(PROJECT, { requests: 300, errors: 3, cost: "1", input_tokens: 10 }),
+        orgRow(OTHER_PROJECT, { requests: 100, errors: 9, cost: "4", input_tokens: 9_000 }),
+      ],
+    });
+    on("GET", `${ORG_USAGE}/timeline`, { data: [] });
+    await renderApp(`/orgs/${ORG}/analytics/projects?${PERIOD}&metric=${metric}`);
+    const table = await screen.findByRole("grid", { name: "Projects in the period" });
+    await waitFor(() => expect(within(table).getAllByRole("row")[1]).toHaveTextContent(first));
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent)
+        .slice(0, 3),
+    ).toEqual(cards);
   });
 
   it("lists an organization's failures by kind without links, since request logs belong to projects", async () => {
@@ -937,6 +982,44 @@ describe("the analytics views", () => {
     const { from, to } = router.state.location.search as { from?: string; to?: string };
     expect(from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(to).toBe(from);
+  });
+
+  it("opens what changed the most in this period while it still has requests", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    usage(USAGE, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 90 })] }, { model: [usageRow({ key: "openai/gpt-5.4-mini", requests: 30 })] });
+    const { user, router } = await renderApp(projectPath(`analytics/models?${PERIOD}`));
+    const moved = await waitFor(() => cell(/^Changed the most/));
+    await user.click(await within(moved).findByRole("button", { name: /gpt-5\.4-mini/ }));
+    await waitFor(() => expect(router.state.location.searchStr).toBe("?model=gpt-5.4-mini&provider=openai&from=2026-10-01&to=2026-10-14&utc=true"));
+  });
+
+  it("puts the busier of two models first where they used as many tokens", async () => {
+    signedIn();
+    projectData();
+    usage(USAGE, {
+      model: [usageRow({ key: "openai/gpt-quiet", requests: 10, input_tokens: 700 }), usageRow({ key: "openai/gpt-busy", requests: 20, input_tokens: 700 })],
+    });
+    await renderApp(projectPath(`analytics/models?${PERIOD}&metric=tokens`));
+    const table = await screen.findByRole("grid", { name: "Models in the period" });
+    await waitFor(() => expect(within(table).getAllByRole("row")[1]).toHaveTextContent("gpt-busy"));
+    expect(within(table).getAllByRole("row")[2]).toHaveTextContent("gpt-quiet");
+  });
+
+  it("still shows the slowest hours when the kinds of failures couldn't load", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects/:project/logs", listed([]));
+    usage(USAGE, THIS_PERIOD);
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) =>
+      query.get("group_by") === "error_kind"
+        ? apiError(400, "invalid_request", "No.")
+        : { data: [bucket("2026-10-12T22:00:00Z", { requests: 12, duration_p95_ms: 8_100 })] },
+    );
+    await renderApp(projectPath(`analytics/reliability?${PERIOD}`));
+    const slowest = await screen.findByRole("list", { name: "Slowest hours, 95th percentile" });
+    expect(await within(slowest).findByRole("button", { name: /12 Oct/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Failures by kind" })).not.toBeInTheDocument());
   });
 
   it("opens a service account's requests from a project's members, in the period", async () => {

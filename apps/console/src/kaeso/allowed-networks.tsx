@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
-import { AlertDialog, Button, Section, SettingsGroup, SettingsRow, Text, Textarea } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Section, SettingsRow, Text, Textarea } from "@logicplanes/kaeso-ui";
 import { fieldError } from "~/api/field-error";
 import { callerAddressQuery } from "~/api/queries/me";
 import { useApiMutation } from "~/auth/mutation";
@@ -11,23 +11,27 @@ import { CodeText } from "./code-text";
 import { toast } from "~/shell/toast";
 import { MAX_NETWORKS, excludes, networkLines, parseNetwork } from "./networks";
 
-export function AllowedNetworksSection({
+/** The networks keys work from: a section of a sheet, or a row of a settings page's group. */
+export function AllowedNetworks({
+  as,
   networks,
   description,
+  note,
   empty,
   hint,
-  spacing = "none",
   canEdit,
   disabledReason,
   save: run,
   invalidates,
   warnsOwnAddress = false,
 }: {
+  as: "section" | "row";
   networks: readonly string[];
   description?: string;
+  /** What the list applies to, over a row's networks. */
+  note?: string;
   empty: string;
   hint: string;
-  spacing?: "settings" | "none";
   canEdit: boolean;
   disabledReason?: string | undefined;
   save: (networks: string[]) => Promise<unknown>;
@@ -62,68 +66,54 @@ export function AllowedNetworksSection({
     if (warnsOwnAddress && own && excludes(entries, own)) setConfirming(true);
     else save.mutate(entries);
   };
-  return (
-    <Section
-      title={t("kaeso.networks.title", "Allowed networks")}
-      spacing={spacing}
-      {...(description ? { description } : {})}
-      actions={
-        (canEdit || disabledReason) && draft === null ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={t("kaeso.networks.edit", "Edit allowed networks")}
-            {...(canEdit ? {} : { disabled: true, disabledReason })}
-            onClick={() => setDraft(networks.join("\n"))}
-          >
-            {t("common.edit", "Edit")}
-          </Button>
-        ) : undefined
-      }
+  const title = t("kaeso.networks.title", "Allowed networks");
+  const edit = (canEdit || disabledReason) && draft === null && (
+    <Button
+      size="sm"
+      variant={as === "row" ? "secondary" : "ghost"}
+      aria-label={t("kaeso.networks.edit", "Edit allowed networks")}
+      {...(canEdit ? {} : { disabled: true, disabledReason })}
+      onClick={() => setDraft(networks.join("\n"))}
     >
-      {draft === null && spacing === "settings" ? (
-        <SettingsGroup>
-          {networks.length === 0 ? (
-            <SettingsRow title={t("kaeso.networks.none", "No list")} description={empty} />
-          ) : (
-            networks.map((network) => <SettingsRow key={network} title={<Text mono>{network}</Text>} />)
-          )}
-        </SettingsGroup>
-      ) : draft === null ? (
-        networks.length === 0 ? (
-          <Text tone="secondary">{empty}</Text>
-        ) : (
-          <ul className="flex flex-col gap-4">
-            {networks.map((network) => (
-              <li key={network}>
-                <Text mono>{network}</Text>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : (
-        <div className="flex flex-col gap-12">
-          <Textarea
-            label={t("kaeso.networks.field", "Networks")}
-            description={hint}
-            mono
-            rows={4}
-            autoFocus
-            placeholder="203.0.113.0/24"
-            value={draft}
-            error={refusal ? <CodeText text={refusal} /> : undefined}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <div className="flex gap-8">
-            <Button size="sm" variant="primary" disabled={!!problem} loading={save.isPending && !confirming} onClick={submit}>
-              {t("common.save", "Save")}
-            </Button>
-            <Button size="sm" onClick={() => setDraft(null)}>
-              {t("common.cancel", "Cancel")}
-            </Button>
-          </div>
-        </div>
-      )}
+      {t("common.edit", "Edit")}
+    </Button>
+  );
+  const list = (
+    <ul className={as === "row" ? "flex flex-wrap gap-x-12" : "flex flex-col gap-4"}>
+      {networks.map((network) => (
+        <li key={network}>
+          <Text mono {...(as === "row" ? { variant: "small", tone: "secondary" } : {})}>
+            {network}
+          </Text>
+        </li>
+      ))}
+    </ul>
+  );
+  const form = draft !== null && (
+    <div className="flex flex-col gap-12">
+      <Textarea
+        {...(as === "row" ? { "aria-label": t("kaeso.networks.field", "Networks") } : { label: t("kaeso.networks.field", "Networks") })}
+        description={hint}
+        mono
+        rows={4}
+        autoFocus
+        placeholder="203.0.113.0/24"
+        value={draft}
+        error={refusal ? <CodeText text={refusal} /> : undefined}
+        onChange={(e) => setDraft(e.target.value)}
+      />
+      <div className="flex gap-8">
+        <Button size="sm" variant="primary" disabled={!!problem} loading={save.isPending && !confirming} onClick={submit}>
+          {t("common.save", "Save")}
+        </Button>
+        <Button size="sm" onClick={() => setDraft(null)}>
+          {t("common.cancel", "Cancel")}
+        </Button>
+      </div>
+    </div>
+  );
+  const dialogs = (
+    <>
       {unsaved.confirm}
       <AlertDialog
         open={confirming}
@@ -137,6 +127,36 @@ export function AllowedNetworksSection({
         loading={save.isPending}
         onConfirm={() => save.mutateAsync(entries)}
       />
+    </>
+  );
+  if (as === "row")
+    return (
+      <>
+        <SettingsRow
+          title={title}
+          description={
+            draft === null ? (
+              networks.length === 0 ? (
+                empty
+              ) : (
+                <>
+                  {note}
+                  {list}
+                </>
+              )
+            ) : undefined
+          }
+          control={edit || undefined}
+        >
+          {form || undefined}
+        </SettingsRow>
+        {dialogs}
+      </>
+    );
+  return (
+    <Section title={title} spacing="none" {...(description ? { description } : {})} actions={edit || undefined}>
+      {form || (networks.length === 0 ? <Text tone="secondary">{empty}</Text> : list)}
+      {dialogs}
     </Section>
   );
 }

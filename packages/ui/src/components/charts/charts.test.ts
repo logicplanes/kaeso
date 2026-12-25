@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { groupSmall, shareLabel, wholeShares } from "./donut.js";
+import { groupSmall } from "./donut.js";
+import { shareLabel, wholeShares } from "./shares.js";
 import { VIZ, assignSeries, readableTicks, seriesColors, seriesIndex, tickLabel, tokenKindColor, wholeTicks } from "./core.js";
 import { swatches } from "@logicplanes/kaeso-tokens";
 import { SWATCHES } from "../avatar/swatches.js";
@@ -65,6 +66,8 @@ describe("chart helpers", () => {
     expect(shareLabel(0.4, 100)).toBe("<1%");
     expect(shareLabel(0, 100)).toBe("0%");
     expect(shareLabel(96, 100)).toBe("96%");
+    expect(shareLabel(99.7, 100)).toBe(">99%");
+    expect(shareLabel(100, 100)).toBe("100%");
   });
   it("keeps value ticks whose labels differ", () => {
     const whole = (v: number) => String(Math.round(v));
@@ -98,6 +101,8 @@ describe("whole ticks", () => {
 describe("whole shares", () => {
   it("adds up to 100", () => {
     expect(wholeShares([0.0003, 0.03, 0.06, 0.0000003])).toEqual(["<1%", "33%", "67%", "<1%"]);
+    expect(wholeShares([997, 2, 1])).toEqual([">99%", "<1%", "<1%"]);
+    expect(wholeShares([5, 0])).toEqual(["100%", "0%"]);
     expect(wholeShares([1, 1, 1])).toEqual(["34%", "33%", "33%"]);
   });
   it("is 0% for nothing", () => {

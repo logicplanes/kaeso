@@ -200,6 +200,9 @@ export function signedIn(options: SignedInOptions = {}): WhoAmI {
   const projects = options.projects ?? [project(), project({ id: OTHER_PROJECT, name: "Support triage" })];
   on("GET", "auth/session", session);
   on("GET", "me/memberships", { data: memberships });
+  // Long in use, so a period has others to be held against; a page about a new scope answers its own.
+  on("GET", "orgs/:org/usage/span", { first_day: "2026-01-05", last_day: "2026-10-15" });
+  on("GET", "orgs/:org/projects/:project/usage/span", { first_day: "2026-01-05", last_day: "2026-10-15" });
   on("GET", "me/whats-new", {
     current: "40.4.2",
     seen: "40.4.2",

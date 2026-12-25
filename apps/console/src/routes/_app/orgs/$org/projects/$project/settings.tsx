@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/settings
     void queryClient.prefetchQuery(projectUsageCostQuery(org, project));
     if (rights.has("limits.view")) void queryClient.prefetchQuery(projectSearchCapQuery(org, project));
     if (rights.has("models.view")) void queryClient.prefetchQuery(modelLifecycleQuery(org, project));
-    void Promise.allSettled([import("~/kaeso/allowed-networks-section")]);
+    void Promise.allSettled([import("~/kaeso/allowed-networks")]);
   },
   component: ProjectSettings,
 });

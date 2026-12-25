@@ -94,7 +94,7 @@ export function OrgAnalyticsPage({ org, search, view }: { org: string; search: O
               />
             </Suspense>
           ) : view && DIM[view] ? (
-            <DimensionView o={o} dim={DIM[view]} />
+            <DimensionView key={view} o={o} dim={DIM[view]} metric={search.metric} />
           ) : (
             <ControlRoom o={o} {...(search.metric ? { initial: search.metric } : {})} />
           )}

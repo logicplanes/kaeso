@@ -317,7 +317,7 @@ export const weight = {
 } as const;
 
 export const font = {
-  sans: '"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+  sans: '"Inter Variable", Inter, "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
   mono: '"Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
   features: '"cv11", "ss01", "ss03"',
 } as const;
@@ -466,7 +466,9 @@ export const width = {
   // A summary under a title: about 70 characters of Inter a line, where 68ch ran to 90.
   summary: "52ch",
   settings: 760,
+  /** @deprecated Settings pages have one width, `settings`; goes with the next minor release. */
   settingsWide: 1040,
+  /** @deprecated Settings pages have one width, `settings`; goes with the next minor release. */
   settingsSplit: 968,
   auth: 400,
   menuMin: 220,

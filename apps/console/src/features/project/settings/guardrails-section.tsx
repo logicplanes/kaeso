@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Checkbox, Dialog, Empty, List, Section, Text, icons } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -9,6 +9,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { phaseWords } from "~/features/org/guardrails-page";
 import { t } from "~/i18n";
+import { EmptyRow } from "~/kaeso/setting-controls";
 import { common } from "~/i18n/common";
 import { toast } from "~/shell/toast";
 
@@ -18,24 +19,43 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
   const used = useQuery(projectGuardrailsQuery(org, project));
   const [choosing, setChoosing] = useState(false);
   const list = used.data ?? [];
+  const some = list.length > 0;
+  const button = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+  const opened = useRef(false);
+  const choose = () => {
+    opened.current = true;
+    setChoosing(true);
+  };
+  // The first guardrail chosen, or the last one left out, moves the button that opened the dialog between the heading and
+  // the empty row; the keyboard goes on from the one that is there now.
+  useLayoutEffect(() => {
+    if (opened.current && !choosing && document.activeElement === document.body) button.current?.focus({ preventScroll: true });
+  }, [some, choosing]);
   if (used.isSuccess && list.length === 0 && !canManage) return null;
   return (
     <Section
       spacing="settings"
       title={t("project.guardrails.title", "Guardrails")}
-      description={t("project.guardrails.hint", "The organization's checks on this project's requests, in order.")}
       actions={
-        canManage ? (
-          <Button size="sm" onClick={() => setChoosing(true)}>
-            {t("project.guardrails.choose", "Choose guardrails")}
-          </Button>
+        canManage && list.length > 0 ? (
+          <Button ref={button} size="sm" variant="quiet" icon={icons.edit} aria-label={t("project.guardrails.choose", "Choose guardrails")} onClick={choose} />
         ) : null
       }
     >
       {used.isError ? (
         <LoadFailed size="sm" query={used} title={t("project.guardrails.loadFailed", "The guardrails couldn't load")} />
       ) : used.isSuccess && list.length === 0 ? (
-        <Text tone="secondary">{t("project.guardrails.none", "No guardrails; requests go to models unchecked.")}</Text>
+        <EmptyRow
+          action={
+            canManage && (
+              <Button ref={button} size="sm" aria-label={t("project.guardrails.choose", "Choose guardrails")} onClick={choose}>
+                {t("project.guardrails.chooseShort", "Choose")}
+              </Button>
+            )
+          }
+        >
+          {t("project.guardrails.none", "No guardrails; requests go to models unchecked.")}
+        </EmptyRow>
       ) : (
         <List
           aria-label={t("project.guardrails.title", "Guardrails")}
@@ -65,7 +85,7 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
         />
       )}
       {list.length > 0 && (
-        <Text variant="small" tone="secondary">
+        <Text as="p" variant="small" tone="secondary" className="mt-12">
           {t("project.guardrails.unchecked", "Realtime sessions, transcriptions, voice changes and media inside requests pass unchecked.")}
         </Text>
       )}

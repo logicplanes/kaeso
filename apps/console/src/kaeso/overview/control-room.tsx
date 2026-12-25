@@ -1,19 +1,17 @@
 import { useState } from "react";
 import { Button, CellInset, Dashboard, DashboardCell, Legend, MetricTabs, RankList, Section, Skeleton, Text } from "@logicplanes/kaeso-ui";
-import { formatLocale, formatNumber } from "@logicplanes/kaeso-ui/format";
+import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { bucketLabel, spansYears } from "~/format/buckets";
 import { utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { projectPath } from "~/shell/pages";
 import type { Overview } from "./data";
-import { METRICS, metricTotal, PREVIOUS, type MetricId } from "./metrics";
-import { DayContext, hourLabel, MetricChart, rank, tabRange, useOpenRow, type Ranked } from "./parts";
+import { METRICS, metricTotal, PREVIOUS, rankedBy, type MetricId, type Ranked } from "./metrics";
+import { DayContext, hourLabel, MetricChart, rank, tabRange, useOpenRow } from "./parts";
 import { RatesNote } from "~/kaeso/rates-note";
 
 const TOP = 5;
-// German nouns keep their capital inside a sentence.
-const inSentence = (label: string) => (formatLocale().startsWith("de") ? label : label.toLowerCase());
 
 const perBucket = (o: Overview, metric: string) =>
   t("kaeso.overview.perBucket", "{metric} per {granularity, select, hour {hour} week {week} month {month} other {day}}, UTC", {
@@ -78,16 +76,11 @@ export function ChartCell({ o, metric }: { o: Overview; metric: MetricId }) {
   );
 }
 
-const DIM_TITLE: Record<Ranked, (by: string) => string> = {
-  project: (by) => t("kaeso.overview.topProjects", "Projects by {metric}", { metric: by }),
-  model: (by) => t("kaeso.overview.topModels", "Models by {metric}", { metric: by }),
-  key: (by) => t("kaeso.overview.topKeys", "Keys by {metric}", { metric: by }),
-};
 const DIM_VIEW: Record<Ranked, string> = { project: "projects", model: "models", key: "keys" };
 
 function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricId }) {
   const r = rank(o, dim, metric, TOP);
-  const title = DIM_TITLE[dim](metric === "errors" ? t("kaeso.overview.failures", "failed requests") : inSentence(METRICS[metric].label()));
+  const title = rankedBy(dim, metric);
   const open = useOpenRow(o, dim, metric === "errors");
   const base = o.project ? `${projectPath(o.org, o.project)}/analytics` : `/orgs/${o.org}/analytics`;
   return (

@@ -18,7 +18,7 @@ export interface ModelCardProps {
 
 export const ModelCard = forwardRef<HTMLElement, ModelCardProps>(function ModelCard({ mark, name, model, badge, detail, facts, action, className }, ref) {
   return (
-    <article ref={ref} className={cn("flex min-w-0 flex-col bg-raised px-20 pt-20 pb-20", className)}>
+    <article ref={ref} className={cn("flex min-w-0 flex-col bg-raised p-20 max-sm:bg-transparent max-sm:p-0", className)}>
       <div className="flex items-start justify-between gap-12">
         {mark}
         {badge}
@@ -94,11 +94,16 @@ export const Announcement = forwardRef<
   );
   if (quiet) {
     return (
-      <section ref={ref} className={cn("@container flex min-h-52 min-w-0 items-center gap-12 bg-raised py-8 pr-10 pl-20", className)}>
-        <div className="flex min-w-0 flex-1 flex-col @cell-lg:flex-row @cell-lg:items-baseline @cell-lg:gap-8">
-          <h2 className="min-w-0 truncate text-body font-semibold text-fg">{title}</h2>
-          {/* Under the name on a narrow row the kind wraps, and always takes two lines' room so a placeholder holds its size. */}
-          {eyebrow && <p className="min-h-36 min-w-0 text-small text-pretty text-fg-secondary @cell-lg:min-h-0 @cell-lg:truncate">{eyebrow}</p>}
+      <section
+        ref={ref}
+        className={cn(
+          "@container flex min-h-44 min-w-0 items-center gap-8 bg-raised py-6 pr-6 pl-20 max-sm:rounded-group max-sm:pl-16 max-sm:shadow-xs max-sm:forced-line",
+          className,
+        )}
+      >
+        <div className="flex min-w-0 flex-1 items-baseline gap-8">
+          <h2 className="shrink-0 text-body font-medium text-fg">{title}</h2>
+          {eyebrow && <p className="min-w-0 truncate text-small text-fg-secondary">{eyebrow}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-4">
           {actions}
@@ -111,7 +116,7 @@ export const Announcement = forwardRef<
     <section
       ref={ref}
       {...(accent === undefined ? {} : { style: { "--k-accent-hue": accent } as CSSProperties })}
-      className={cn("@container relative flex min-w-0 overflow-hidden bg-raised", className)}
+      className={cn("@container relative flex min-w-0 overflow-hidden bg-raised max-sm:rounded-group max-sm:shadow-xs max-sm:forced-line", className)}
     >
       <div className="flex min-w-0 flex-1 flex-col justify-center px-20 py-24">
         <h2 className={cn("text-title-lg font-semibold text-pretty text-fg", onDismiss && "pr-40")}>{title}</h2>

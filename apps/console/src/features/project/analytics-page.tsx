@@ -125,7 +125,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
               />
             </Suspense>
           ) : view && DIM[view] ? (
-            <DimensionView o={o} dim={DIM[view]} />
+            <DimensionView key={view} o={o} dim={DIM[view]} metric={search.metric} />
           ) : (
             <ControlRoom o={o} {...(search.metric ? { initial: search.metric } : {})} />
           )}

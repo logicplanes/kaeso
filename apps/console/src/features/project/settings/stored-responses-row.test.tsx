@@ -8,7 +8,7 @@ import { renderApp } from "~/test/render";
 import type { ProjectStoredResponses } from "~/api/generated/types";
 
 const STORED = "orgs/:org/projects/:project/stored-responses";
-const NAME = "Allow responses stored at the provider";
+const NAME = "Stored responses";
 
 const settings = (over: Partial<ProjectStoredResponses> = {}): ProjectStoredResponses => ({
   enabled: false,
@@ -33,10 +33,10 @@ describe("project stored responses", () => {
     const { user } = await renderApp(projectPath("settings"));
 
     const toggle = await screen.findByRole("switch", { name: NAME });
-    expect(await screen.findByText("Apps must send each conversation whole.")).toBeInTheDocument();
+    expect(await screen.findByText("Lets apps continue a response OpenAI keeps for 30 days.")).toBeInTheDocument();
     await user.click(toggle);
     expect(await notifications().findByText("Stored responses turned on")).toBeInTheDocument();
-    expect(await screen.findByText("Apps may use store and previous_response_id.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("switch", { name: NAME })).toBeChecked());
     await user.click(screen.getByRole("switch", { name: NAME }));
     expect(await notifications().findByText("Stored responses turned off")).toBeInTheDocument();
     expect(requests("PATCH", STORED).map((r) => r.body)).toEqual([{ enabled: true }, { enabled: false }]);

@@ -20,7 +20,7 @@ The entity id address also serves Kaeso's own metadata, for providers that impor
 
 ## Connect the provider
 
-Under **Security**, choose **Connect an identity provider**, then **SAML 2.0**:
+Under **Security**, choose **Connect** beside **Identity provider**, then **SAML 2.0**:
 
 1. **Where is your identity provider?** Copy the **ACS URL** and the **Entity id** into your provider's app.
 2. **Where is the provider's metadata?** Enter the app's metadata URL, or paste its metadata XML.

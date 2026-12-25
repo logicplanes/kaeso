@@ -34,9 +34,9 @@ describe("project response cache", () => {
     on("PATCH", CACHE, on_);
     const { user } = await renderApp(projectPath("settings"));
 
-    const toggle = await screen.findByRole("switch", { name: "Cache replies" });
+    const toggle = await screen.findByRole("switch", { name: "Response cache" });
     expect(toggle).not.toBeChecked();
-    expect(screen.getByText("Every request goes to the provider.")).toBeInTheDocument();
+    expect(screen.getByText("Answers repeated, non-streamed requests from storage.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Keep replies for" })).not.toBeInTheDocument();
 
     await user.click(toggle);
@@ -49,7 +49,7 @@ describe("project response cache", () => {
     let answer = () => {};
     on("PATCH", CACHE, () => new Promise((resolve) => (answer = () => resolve(cache()))));
     const { user } = await renderApp(projectPath("settings"));
-    const toggle = await screen.findByRole("switch", { name: "Cache replies" });
+    const toggle = await screen.findByRole("switch", { name: "Response cache" });
     expect(toggle).toBeChecked();
     await user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute("aria-busy", "true"));
@@ -64,7 +64,7 @@ describe("project response cache", () => {
     on("POST", CLEAR, noContent);
     const { user } = await renderApp(projectPath("settings"));
 
-    expect(await screen.findByText("Non-streamed requests sent twice get the stored reply.")).toBeInTheDocument();
+    expect(await screen.findByText("Answers repeated, non-streamed requests from storage.")).toBeInTheDocument();
     const ttl = screen.getByRole("combobox", { name: "Keep replies for" });
     expect(ttl).toHaveTextContent("1 hour");
     await user.click(ttl);
@@ -92,7 +92,7 @@ describe("project response cache", () => {
   it("can't be turned on while the organization has it off", async () => {
     setUp({ settings: cache({ org_allowed: false }) });
     const { user } = await renderApp(projectPath("settings"));
-    const toggle = await screen.findByRole("switch", { name: "Cache replies" });
+    const toggle = await screen.findByRole("switch", { name: "Response cache" });
     expect(screen.getByText("Off for the organization; it can't be turned on here.")).toBeInTheDocument();
     await hoverReason(user, toggle, "Off for the organization");
   });
@@ -100,7 +100,7 @@ describe("project response cache", () => {
   it("says when the install doesn't offer it", async () => {
     setUp({ settings: cache({ available: false }) });
     const { user } = await renderApp(projectPath("settings"));
-    const toggle = await screen.findByRole("switch", { name: "Cache replies" });
+    const toggle = await screen.findByRole("switch", { name: "Response cache" });
     expect(screen.getByText("This install doesn't offer the response cache.")).toBeInTheDocument();
     await hoverReason(user, toggle, "Off on this install");
   });
@@ -108,7 +108,7 @@ describe("project response cache", () => {
   it("is read-only without the right to edit the project", async () => {
     setUp({ rights: ["project.view"], settings: on_ });
     await renderApp(projectPath("settings"));
-    const toggle = await screen.findByRole("switch", { name: "Cache replies" });
+    const toggle = await screen.findByRole("switch", { name: "Response cache" });
     expect(toggle).toBeChecked();
     expect(toggle).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Clear cache" })).toHaveAttribute("aria-disabled", "true");

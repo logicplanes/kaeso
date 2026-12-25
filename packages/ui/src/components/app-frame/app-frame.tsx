@@ -374,6 +374,7 @@ export const KAESO_APP_FRAME_BODY_VARIANTS = {
       classes: "px-gutter pt-16 pb-48",
       description: "A content page (overviews, charts, sections): the gutter at its sides, 16px under the header, 48px at the end",
     },
+    cards: { classes: "px-gutter pt-4 pb-48", description: "Cards under the header, such as an overview's: as `page`, but the first card starts 4px under it" },
   },
 } as const;
 export const KAESO_APP_FRAME_BODY_DEFAULT_VARIANTS = { padding: "none" } as const;
@@ -410,7 +411,7 @@ const Body = forwardRef<HTMLDivElement, AppFrameBodyProps>(function AppFrameBody
       className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet", KAESO_APP_FRAME_BODY_VARIANTS.padding[padding].classes, className)}
       {...props}
     >
-      <GutterContent padded={padding === "page"}>{children}</GutterContent>
+      <GutterContent padded={padding === "page" || padding === "cards"}>{children}</GutterContent>
     </div>
   );
 });
@@ -424,15 +425,15 @@ export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, 
 
 const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings({ title, description, actions, className, children, ...props }, ref) {
   return (
-    <Body ref={ref} className="@container relative">
+    <Body ref={ref} className="relative">
       <MenuButton className="absolute top-10 left-gutter z-10" />
-      <div className={cn("settings-column w-full px-gutter pt-16 pb-96 lg:pt-64", className)} {...props}>
-        <header className="flex flex-wrap items-start gap-x-16 gap-y-8 pb-24 rule-b">
+      <div className={cn("settings-column w-full px-gutter pt-16 pb-96 lg:pt-56", className)} {...props}>
+        <header className="flex flex-wrap items-start gap-x-16 gap-y-8">
           <h1 className="min-w-0 grow text-title-lg font-semibold text-fg text-balance sm:flex-1">{title}</h1>
           {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
           {description && <p className="basis-full text-body-lg font-regular text-fg-secondary">{description}</p>}
         </header>
-        <div className="mt-8">
+        <div className="mt-24">
           <InsetContent>
             <GutterContent>{children}</GutterContent>
           </InsetContent>
