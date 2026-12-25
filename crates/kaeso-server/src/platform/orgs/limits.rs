@@ -27,6 +27,7 @@ use crate::platform::projects::limits::{
 };
 use crate::services::exchange_rates::{self as rates, Money};
 use crate::services::limits as engine;
+use crate::services::{catalogue, custom_providers};
 use crate::state::AppState;
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -820,13 +821,19 @@ pub async fn models(
     ctx: Ctx,
     Path(_org): Path<String>,
 ) -> ApiResult<Json<List<OrgLimitModel>>> {
+    let org = ctx.org()?.org.id;
     let snapshot = state.kpmr.current();
+    let providers = custom_providers::of_org(&state, &state.pg, org).await?;
+    let readable: Vec<Uuid> = catalogues_readable(&state, &ctx)
+        .await?
+        .into_iter()
+        .collect();
+    // A model several projects list has the name the first of them gives it.
     let mut found: BTreeMap<(String, String), OrgLimitModel> = BTreeMap::new();
-    for project in catalogues_readable(&state, &ctx).await? {
-        let listed = crate::services::catalogue::project_models(&state, project).await?;
-        for entry in listed.catalogue.entries() {
-            let Some(eff) = crate::services::catalogue::effective(&state, entry, &listed.providers)
-            else {
+    for projects in readable.chunks(catalogue::PROJECTS_AT_ONCE) {
+        for row in kaeso_store::pg::catalogue::list_of_projects(&state.pg, org, projects).await? {
+            let entry = row.entry()?;
+            let Some(eff) = catalogue::effective(&state, &entry, &providers) else {
                 continue;
             };
             let provider = eff.provider.id().to_owned();
