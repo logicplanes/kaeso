@@ -83,7 +83,7 @@ export function RangePopup({ range, preset, presets, onPick, onClose, weekStarts
     >
       <div className={cn("flex", !wide && "flex-col")}>
         <div
-          className={cn("shrink-0 p-6", wide ? "flex min-w-160 flex-col hairline-r" : cn("grid grid-cols-2", (!phone || custom) && "hairline-b"))}
+          className={cn("shrink-0 p-6 foot:px-10", wide ? "flex min-w-160 flex-col hairline-r" : cn("grid grid-cols-2", (!phone || custom) && "hairline-b"))}
           role="listbox"
           aria-label={t("datePicker.presets", "Presets")}
           aria-orientation={wide ? "vertical" : undefined}

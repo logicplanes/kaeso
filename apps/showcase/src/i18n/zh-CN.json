@@ -475,6 +475,7 @@
   "Section, SplitView and AuthLayout: page structure with space instead of boxes.": "Section、SplitView 和 AuthLayout：用留白而非方框构成页面结构。",
   "Select": "下拉选择",
   "Select only: fill the container.": "仅限 Select：占满容器。",
+  "With `selectable`, the checkbox takes the place of a row's `leading` while it is wanted, so the rows start where every other list's do instead of beside an empty column. On a touch screen, where it always stands, it is drawn instead of `leading`.": "与 `selectable` 一起使用时，复选框在需要时占据行的 `leading` 位置，因此各行的起点与其他列表一致，而不是旁边留出一列空白。在触摸屏上复选框始终显示，此时它取代 `leading`。",
   "Selection: checkboxes appear on hover, and on every row once something is selected.": "选择：悬停时出现复选框，选中任意项后每行都显示复选框。",
   "Send a prompt to all columns: responses stream in, reasoning first. Add Claude Haiku 4.5 to see a rate-limit error and Retry.": "向所有列发送提示词：响应以流式返回，推理在前。添加 Claude Haiku 4.5 可查看速率限制错误和“重试”。",
   "Send and stop": "发送和停止",

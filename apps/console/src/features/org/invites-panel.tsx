@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, DialogScope, Empty, List, Menu, SelectionAction, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Avatar, Badge, Button, DialogScope, Empty, List, Menu, SelectionAction, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
 import { api, data } from "~/api/client";
@@ -15,6 +15,7 @@ import { toast } from "~/shell/toast";
 import type { InviteDraft } from "./invite-dialog";
 import { LoadFailed } from "./load-failed";
 import { InviteDialog } from "./member-parts";
+import { useBar } from "~/shell/use-phone";
 import { PageFilters } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -51,6 +52,7 @@ export function InvitesPanel({ org }: { org: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [now] = useState(Date.now);
+  const phone = useBar();
   const canInvite = rights.has("members.invite");
   const canRevoke = rights.has("members.invites.revoke");
 
@@ -88,6 +90,7 @@ export function InvitesPanel({ org }: { org: string }) {
       id: i.id,
       textValue: i.email,
       title: i.email,
+      leading: phone ? undefined : <Avatar name={i.email} size={32} decorative />,
       subtitle: (
         <>
           {invitedBy(i.invited_by)}
@@ -166,6 +169,7 @@ export function InvitesPanel({ org }: { org: string }) {
         aria-label={t("org.invites.title", "Invitations")}
         items={items}
         selectable={!all && canRevoke}
+        selectOnLeading
         selected={selected}
         onSelectedChange={setSelected}
         selectionActions={
@@ -175,7 +179,7 @@ export function InvitesPanel({ org }: { org: string }) {
         }
         wrapSubtitle
         loading={invites.isPending}
-        ghost={!invites.isError && { meta: 1 }}
+        ghost={!invites.isError && { leading: !phone, meta: 1 }}
         empty={
           invites.isError ? (
             <LoadFailed query={invites} title={t("org.invites.loadFailed", "The invitations couldn't load")} size="md" />

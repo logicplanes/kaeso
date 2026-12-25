@@ -12,6 +12,7 @@ import { INPUT_ICON_SIZE, KAESO_INPUT_GROUP_VARIANTS, LEADING, type InputSize } 
 import { Tag } from "../tag/tag.js";
 import { MENU_ICON, MENU_ITEM, MENU_POPUP } from "../menu/styles.js";
 
+import { scrollEdges } from "../../hooks/scroll-edges.js";
 import { listStyle, useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useUiText } from "../../i18n/context.js";
 
@@ -323,7 +324,10 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
                 : (emptyText ??
                   (query.trim() ? t("combobox.noMatch", "No results for “{query}”", { query: query.trim() }) : t("combobox.noResults", "No results")))}
             </BaseCombobox.Empty>
-            <BaseCombobox.List className="-m-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain p-6 outline-none scroll-more scrollbar-quiet">
+            <BaseCombobox.List
+              ref={scrollEdges}
+              className="-m-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain p-6 outline-none scroll-more scrollbar-quiet"
+            >
               {(o: ComboboxOption | CreateItem) => (
                 <BaseCombobox.Item key={o.value} value={o} {...(o.disabled ? { disabled: true } : {})} className={MENU_ITEM}>
                   {"__create" in o ? (
@@ -481,7 +485,10 @@ export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(func
             className={cn(MENU_POPUP, "min-w-anchor overflow-hidden data-empty:hidden")}
             style={listStyle(fieldWidth)}
           >
-            <BaseAutocomplete.List className="-m-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain p-6 outline-none scroll-more scrollbar-quiet">
+            <BaseAutocomplete.List
+              ref={scrollEdges}
+              className="-m-6 flex min-h-0 flex-col overflow-y-auto overscroll-contain p-6 outline-none scroll-more scrollbar-quiet"
+            >
               {(s: string) => (
                 <BaseAutocomplete.Item key={s} value={s} className={MENU_ITEM}>
                   <span className="truncate">

@@ -104,6 +104,7 @@ export interface ListProps {
   headings?: ListHeadings | undefined;
   onOpen?: ((item: ListItemData) => void) | undefined;
   selectable?: boolean | undefined;
+  selectOnLeading?: boolean | undefined;
   selected?: Set<string> | undefined;
   onSelectedChange?: ((selected: Set<string>) => void) | undefined;
   idWidth?: 48 | 64 | 80 | 96 | 120 | undefined;
@@ -148,6 +149,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     headings,
     onOpen,
     selectable,
+    selectOnLeading,
     selected: selectedProp,
     onSelectedChange,
     idWidth,
@@ -209,6 +211,8 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
 
   const virtual = flat.length > virtualizeAbove;
   const coarse = useCoarsePointer();
+  // A finger has no hover, so there the box always stands, in a column of its own and in place of the picture.
+  const boxColumn = !!selectable && !(selectOnLeading && !coarse);
   const estimateSize = (i: number) =>
     flat[i]?.kind === "header"
       ? i === 0
@@ -395,7 +399,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         onAdd={f.group.onAdd}
         addLabel={f.group.addLabel}
         actions={f.group.actions}
-        indent={!!selectable}
+        indent={boxColumn}
         first={i === 0}
         index={i}
         active={i === tabStop}
@@ -417,6 +421,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         active={i === tabStop}
         selected={selected.has(f.item.id)}
         selectable={!!selectable}
+        selectOnLeading={selectOnLeading ? (coarse ? "instead" : "over") : undefined}
         selecting={selecting}
         onSelect={() => toggle(f.item.id)}
         onOpen={() => onOpen?.(f.item)}
@@ -461,7 +466,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
             <Headings
               headings={phone ? { title: headings.title, meta: headings.phone } : headings}
               dated={!phone && (dated || (ghosted && ghost.date !== false))}
-              selectable={!!selectable}
+              selectable={boxColumn}
               ruled={!groups}
             />
           )}
@@ -648,6 +653,8 @@ export interface ListRowProps {
   active?: boolean | undefined;
   selected?: boolean | undefined;
   selectable?: boolean | undefined;
+  /** The box takes the place of the row's picture: `over` it while it is wanted, or `instead` of it. */
+  selectOnLeading?: "over" | "instead" | undefined;
   selecting?: boolean | undefined;
   onSelect?: (() => void) | undefined;
   onOpen?: (() => void) | undefined;
@@ -670,6 +677,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     active,
     selected,
     selectable,
+    selectOnLeading,
     selecting,
     onSelect,
     onOpen,
@@ -689,6 +697,25 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   const stacked = (card || lines || roomy) && !!item.subtitle;
   const wraps = stacked && wrapSubtitle;
   const off = !!item.disabled;
+  const leading = selectable && selectOnLeading === "instead" ? undefined : item.leading;
+  const over = selectable && selectOnLeading === "over" && !!leading;
+  const boxed = !!(selecting || selected);
+  const box = selectable && (
+    <span
+      className={cn(
+        "flex shrink-0 transition-control select-none",
+        boxed ? "opacity-100" : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 coarse:opacity-100",
+        over && "absolute inset-0 items-center justify-center",
+      )}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <RowCheckbox
+        checked={!!selected}
+        onToggle={() => onSelect?.()}
+        aria-label={t("list.selectItem", "Select {name}", { name: item.textValue ?? (typeof item.title === "string" ? item.title : item.id) })}
+      />
+    </span>
+  );
   const trailing = item.avatar && <span className={cn("flex shrink-0", off && "opacity-50")}>{item.avatar}</span>;
   return (
     <div
@@ -728,21 +755,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
           off && "pointer-events-none text-fg-disabled",
         )}
       >
-        {selectable && (
-          <span
-            className={cn(
-              "flex shrink-0 transition-control select-none",
-              selecting || selected ? "opacity-100" : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 coarse:opacity-100",
-            )}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <RowCheckbox
-              checked={!!selected}
-              onToggle={() => onSelect?.()}
-              aria-label={t("list.selectItem", "Select {name}", { name: item.textValue ?? (typeof item.title === "string" ? item.title : item.id) })}
-            />
-          </span>
-        )}
+        {!over && box}
         {depth === 1 && (
           <span aria-hidden className="relative -ml-4 h-full w-16 shrink-0 self-stretch">
             <span className={cn("absolute left-6 w-1 bg-line-strong forced-line", lastChild ? "top-0 h-1/2" : "inset-y-0")} />
@@ -754,8 +767,17 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             {item.glyph}
           </span>
         )}
-        {item.leading && (
-          <span className={cn("flex shrink-0", !roomy && "-mr-4", (stacked || lines) && !roomy && "self-start", off && "opacity-50")}>{item.leading}</span>
+        {leading && (
+          <span className={cn("flex shrink-0", over && "relative", !roomy && "-mr-4", (stacked || lines) && !roomy && "self-start", off && "opacity-50")}>
+            {over ? (
+              <span className={cn("flex transition-control", boxed ? "opacity-0" : "group-hover/row:opacity-0 group-focus-visible/row:opacity-0")}>
+                {leading}
+              </span>
+            ) : (
+              leading
+            )}
+            {over && box}
+          </span>
         )}
         {item.displayId && (
           <TruncatedText

@@ -156,6 +156,15 @@ describe("useResizeMotion", () => {
     expect(runs[0]!.play).toHaveBeenCalledOnce();
     vi.useRealTimers();
   });
+  it("stays still under a press also when its parts are laid out anew meanwhile", () => {
+    render(<Box rows={["Name"]} />);
+    observer().fire();
+    change({ w: 720, h: 420 });
+    box().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    observer().fire();
+    expect(runs).toHaveLength(2);
+    expect(runs[1]!.pause).toHaveBeenCalledOnce();
+  });
   it("reads the duration token whether a stylesheet writes it in seconds or milliseconds", () => {
     tokens["--k-duration-dialog"] = " .2s";
     render(<Box rows={["Name"]} />);

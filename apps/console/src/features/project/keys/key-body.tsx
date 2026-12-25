@@ -23,7 +23,6 @@ import { ToolAccessSection } from "~/kaeso/tool-access-section";
 import { expiryDetail } from "./expiry";
 import { keyQuery } from "./key-sheet";
 import { asKeyState, usePartyName } from "./party";
-import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
@@ -37,7 +36,6 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
   const queryClient = useQueryClient();
   const key = useQuery(keyQuery(org, project, keyId));
   const partyName = usePartyName(org, project);
-  useRememberRecent(key.data ? { kind: "key", id: keyId, label: key.data.name, href: `/orgs/${org}/projects/${project}/keys?key=${keyId}` } : null);
   const [archiving, setArchiving] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [renaming, setRenaming] = useState(false);

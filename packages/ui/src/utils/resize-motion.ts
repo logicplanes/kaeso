@@ -21,6 +21,13 @@ const anchoredList = (box: HTMLElement) =>
   );
 const isBody = (el: Element) => el.hasAttribute("data-dialog-body");
 
+// Setting the time completes the pause at once; alone it takes effect a frame later, a few pixels on.
+function freeze(run: Animation) {
+  const at = run.currentTime;
+  run.pause();
+  run.currentTime = at;
+}
+
 export function resizeSources(box: Element): Element[] {
   const kids = [...box.children];
   const only = kids.length === 1 ? kids[0] : undefined;
@@ -41,6 +48,7 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     let view = viewport();
     let motion: Animation | null = null;
     let origin: Size | null = null;
+    let pressed = false;
     const watched = new Set<Element>();
     const stop = () => {
       motion?.cancel();
@@ -60,6 +68,8 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
         { duration, easing },
       );
       run.currentTime = at;
+      // A box that gets wider lays its parts out anew in every frame, and each time its motion starts again from where it is.
+      if (pressed) freeze(run);
       motion = run;
       origin = from;
       run.onfinish = () => {
@@ -97,12 +107,19 @@ export function useResizeMotion(box: HTMLElement | null, onSettle?: (() => void)
     };
     // What a finger or a pointer is on stands still until the press is over, or the click would go nowhere.
     const hold = () => {
-      const held = motion;
-      if (!held) return;
-      held.pause();
-      const release = () => setTimeout(() => motion === held && held.play());
-      window.addEventListener("pointerup", release, { once: true });
-      window.addEventListener("pointercancel", release, { once: true });
+      if (!motion || pressed) return;
+      pressed = true;
+      freeze(motion);
+      const release = () => {
+        window.removeEventListener("pointerup", release);
+        window.removeEventListener("pointercancel", release);
+        setTimeout(() => {
+          pressed = false;
+          motion?.play();
+        });
+      };
+      window.addEventListener("pointerup", release);
+      window.addEventListener("pointercancel", release);
     };
     box.addEventListener("pointerdown", hold);
     const observer = new ResizeObserver(change);
