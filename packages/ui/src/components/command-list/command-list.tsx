@@ -40,7 +40,7 @@ export const KAESO_COMMAND_LIST_VARIANTS = {
 } as const;
 
 const SIZES = {
-  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 34, row2: 52, item: "", render: "gap-8", caption: "px-16" },
+  md: { search: "h-44 gap-10 px-16", input: "text-body", row: 34, row2: 52, item: "", render: "gap-8", caption: "px-16", phone: "foot:mx-10" },
   lg: {
     search: "h-56 gap-12 px-18",
     input: "text-body-lg font-regular",
@@ -49,6 +49,7 @@ const SIZES = {
     item: "rounded-palette-item gap-12 px-12",
     render: "gap-12",
     caption: "px-18",
+    phone: "foot:mx-8",
   },
 } as const;
 
@@ -232,6 +233,8 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const commands = value === undefined && !multiple;
   const checks = !multiple && !commands;
   const selected = useMemo(() => new Set(value == null ? [] : typeof value === "string" ? [value] : value), [value]);
+  // On a phone's sheet every line starts where a dialog's does; a framed list in a dialog keeps its own edge.
+  const edge = height !== "inline" && "foot:px-20";
   // The column of the check only where there is one: without it the numbers would end before the edge for no reason.
   const checkColumn = checks && selected.size > 0;
 
@@ -401,7 +404,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
   const header = (group: CommandListGroup, gi: number) => {
     const count = !counts || group.loading ? undefined : query.trim() ? (shown[gi]?.items.length ?? 0) : group.count;
     return (
-      <div aria-hidden className={cn(MENU_LABEL, "sticky top-0 z-10 gap-10 bg-raised forced-colors:mx-1", look.caption)}>
+      <div aria-hidden className={cn(MENU_LABEL, "sticky top-0 z-10 gap-10 bg-raised forced-colors:mx-1", look.caption, edge)}>
         {group.leading}
         <span id={groupLabelId(gi)} className="min-w-0 truncate">
           {group.label}
@@ -432,7 +435,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
         }}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => choose(i)}
-        className={cn(MENU_ITEM, "group/opt mx-6 w-auto", look.item, item.lines === 2 && "py-8")}
+        className={cn(MENU_ITEM, "group/opt mx-6 w-auto", look.item, edge && look.phone, item.lines === 2 && "py-8")}
       >
         {multiple && <OptionCheckbox />}
         {item.leading}
@@ -495,7 +498,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
           e.preventDefault();
           e.currentTarget.querySelector("input")?.focus();
         }}
-        className={cn("flex shrink-0 cursor-text items-center hairline-b-strong", look.search)}
+        className={cn("flex shrink-0 cursor-text items-center hairline-b-strong", look.search, edge)}
       >
         <Icon icon={icons.search} size={size === "lg" ? "md" : "sm"} className="text-fg-tertiary" />
         {searchPrefix}
@@ -519,7 +522,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
           className={cn("min-w-0 flex-1 bg-transparent text-ellipsis text-fg outline-none placeholder:text-fg-tertiary", look.input)}
         />
       </div>
-      {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-8 px-4 py-6 hairline-b-strong">{toolbar}</div>}
+      {toolbar && <div className="flex shrink-0 flex-wrap items-center gap-8 px-4 py-6 hairline-b-strong foot:px-8">{toolbar}</div>}
       <div
         ref={scroller}
         id={listId}
@@ -569,7 +572,7 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
                         {row.kind === "item" ? (
                           option(row)
                         ) : (
-                          <div aria-hidden className={cn("flex h-full items-center text-body text-fg-tertiary", look.caption)}>
+                          <div aria-hidden className={cn("flex h-full items-center text-body text-fg-tertiary", look.caption, edge)}>
                             {t("commandList.loading", "Loading…")}
                           </div>
                         )}

@@ -231,7 +231,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
               ref={layer}
               data-phone-layer=""
               data-select-popup=""
-              className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "foot:phone-sheet-popup foot:phone-plate foot:pt-0")}
+              className={cn(MENU_POPUP, "relative min-w-anchor overflow-hidden", sheet && "foot:phone-sheet-popup foot:phone-plate foot:px-10 foot:pt-0")}
               style={listStyle(triggerWidth)}
             >
               {phone && <PhoneLayerHead>{layerTitle}</PhoneLayerHead>}

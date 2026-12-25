@@ -105,9 +105,9 @@ function framed(header: ReactNode, footer: ReactNode, head: ReactNode) {
     const { role, id, "aria-labelledby": labelledBy, "aria-orientation": orientation, children, className, ...rest } = props;
     return (
       <div {...rest} className={cn(className, "overflow-hidden p-0")}>
-        <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-menu p-6 scrollbar-quiet", !!head && "pt-0")}>
+        <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-menu p-6 scrollbar-quiet", !!head && "px-10 pt-0")}>
           {head}
-          {header && <div className="-mx-6 mb-6 px-16 pt-6 pb-10 hairline-b-strong">{header}</div>}
+          {header && <div className="-mx-6 mb-6 px-16 pt-6 pb-10 hairline-b-strong foot:-mx-10 foot:px-20">{header}</div>}
           <div role={role} id={id} aria-labelledby={labelledBy} aria-orientation={orientation} className="flex flex-col">
             {children}
           </div>
@@ -159,7 +159,7 @@ const Popup = forwardRef<HTMLDivElement, MenuContentProps & { alignOffset?: numb
           className={cn(
             MENU_POPUP,
             "scroll-more",
-            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:pt-0",
+            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:px-10 foot:pt-0",
             KAESO_MENU_VARIANTS.width[width].classes,
             className,
           )}
@@ -590,7 +590,7 @@ const ContextContent = forwardRef<HTMLDivElement, Omit<MenuContentProps, "side" 
           className={cn(
             MENU_POPUP,
             "scroll-more",
-            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:pt-0",
+            layer.sheet && "foot:phone-sheet-popup foot:phone-plate foot:px-10 foot:pt-0",
             KAESO_MENU_VARIANTS.width[width].classes,
             className,
           )}

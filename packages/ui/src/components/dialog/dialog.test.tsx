@@ -1443,9 +1443,9 @@ describe("LayerDialog header", () => {
 
 describe("LayerDialog on a phone", () => {
   // The height itself is measured in a browser (apps/console/first-load/small-window.spec.ts).
-  it("marks its pages, by which it keeps one height while they and their rows change", () => {
-    render(<LayerDialog open layers={[{ title: "Add models", content: <p>Rows</p> }]} />);
-    expect(screen.getByText("Rows").closest("[data-dialog-layer]")).not.toBeNull();
+  it("marks the bar it searches with, by which it keeps one height while its rows change", () => {
+    render(<LayerDialog open layers={[{ title: "Add models", toolbar: <input aria-label="Search models" />, content: <p>Rows</p> }]} />);
+    expect(screen.getByRole("textbox", { name: "Search models" }).closest("[data-dialog-toolbar]")).not.toBeNull();
   });
 });
 
@@ -1466,12 +1466,13 @@ describe("what leaves and what stays", () => {
     expect([...question.querySelectorAll("button")].at(-1)).toBe(stay);
     expect(stay).toHaveFocus();
   });
-  it("shows what Enter does in a deletion: Cancel wears the ink edge while it has the focus", async () => {
+  it("puts the focus of a deletion on Cancel, and leaves its ring to the keyboard", async () => {
     render(<AlertDialog open title="Delete key?" description="Its requests stay." confirmLabel="Delete key" onConfirm={vi.fn()} />);
     await frames();
     const cancel = screen.getByRole("button", { name: "Cancel" });
-    expect(cancel).toHaveClass("focus:shadow-control-selected");
     expect(cancel).toHaveFocus();
+    expect(cancel).toHaveClass("focus-ring");
+    expect(cancel.className).not.toMatch(/(^| )focus:/);
   });
   it("counts the steps beside the task and makes the question the headline", async () => {
     render(

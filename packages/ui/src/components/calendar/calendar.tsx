@@ -16,7 +16,7 @@ const CAL_CLASSES = {
   root: "k-cal relative select-none foot:w-full",
   months: "flex gap-24",
   month: "flex flex-col gap-8 foot:w-full",
-  month_caption: "flex h-32 items-center px-8 text-body font-semibold text-fg",
+  month_caption: "flex h-32 items-center px-8 foot:px-0 text-body font-semibold text-fg",
   caption_label: "",
   nav: "absolute top-0 right-0 flex items-center gap-2",
   button_previous:

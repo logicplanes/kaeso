@@ -1506,6 +1506,11 @@
 }
 /* A popup on a phone comes from the bottom of the screen, within the thumb's reach, whatever opened it. Base UI places
    the positioner with inline styles, so these need their !important. */
+@keyframes k-dim {
+  from {
+    opacity: 0;
+  }
+}
 @utility phone-sheet {
   position: fixed !important;
   inset: auto 8px calc(var(--k-keyboard, 0px) + 8px) !important;
@@ -1520,12 +1525,12 @@
     z-index: -1;
     background-color: var(--k-overlay);
     pointer-events: none;
-    transition: opacity var(--k-duration-dialog) var(--k-ease-standard);
-    @starting-style {
-      opacity: 0;
-    }
+    transition: opacity var(--k-duration-close-sheet) var(--k-ease-standard);
+    /* Not a starting style: WebKit has none for a pseudo-element, and the page went dim before the sheet had moved. */
+    animation: k-dim var(--k-duration-dialog) var(--k-ease-standard);
   }
   &[data-closed]::before {
+    animation: none;
     opacity: 0;
   }
 }
@@ -1575,8 +1580,9 @@
   padding: 24px 8px calc(var(--k-keyboard, 0px) + 8px);
 }
 @utility phone-dialog {
-  /* One whose pages take each other's place keeps one height, so neither a page nor its rows' arrival moves its head. */
-  &:has([data-dialog-layer]) {
+  /* One that searches through rows keeps one height, so neither their arrival nor what is typed moves its head; any other is
+     as high as what it holds. */
+  &:has([data-dialog-toolbar]) {
     height: 100dvh;
   }
   max-width: none;

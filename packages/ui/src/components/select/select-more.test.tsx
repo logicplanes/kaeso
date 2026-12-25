@@ -91,12 +91,12 @@ describe("Select", () => {
     expect(selector).toContain("box-shadow: var(--k-shadow-selector-hover);");
     expect(selector).toContain("[data-popup-open]");
     for (const material of [block("material-field"), selector]) {
-      expect(material).toContain("box-shadow: var(--k-shadow-control-selected);");
+      expect(material).toContain("box-shadow: inset 0 0 0 1.5px var(--k-ink);");
       expect(material).toContain("box-shadow: inset 0 0 0 2px var(--k-danger);");
       expect(material).not.toContain("color-mix");
     }
     expect(selector).toMatch(
-      /&\[data-popup-open\],\s+&\[data-force~="open"\],\s+:root:not\(\[data-k-pointer\]\) &:focus-visible,\s+&\[data-force~="focus"\] \{\s+box-shadow: var\(--k-shadow-control-selected\);/,
+      /&\[data-popup-open\],\s+&\[data-force~="open"\],\s+:root:not\(\[data-k-pointer\]\) &:focus-visible,\s+&\[data-force~="focus"\] \{\s+box-shadow: inset 0 0 0 1\.5px var\(--k-ink\);/,
     );
   });
 

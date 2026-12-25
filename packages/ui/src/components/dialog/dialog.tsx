@@ -191,12 +191,12 @@ function DialogFrame({
             <Title
               className={cn(
                 "min-w-0 wrap-anywhere",
-                beside ? "text-body font-medium text-fg-secondary" : "flex-1 text-title-sm font-semibold text-fg text-balance",
+                beside ? "text-body leading-24 font-medium text-fg-secondary" : "flex-1 text-title-sm font-semibold text-fg text-balance",
               )}
             >
               {title}
             </Title>
-            {beside && description && <Description className="flex-1 text-body text-fg-tertiary tabular">{description}</Description>}
+            {beside && description && <Description className="flex-1 text-body leading-24 text-fg-tertiary tabular">{description}</Description>}
             {close && (
               <span data-dialog-close="" className="-me-10 -my-4 flex h-32 items-center">
                 {close}
@@ -394,15 +394,8 @@ function AlertFrame({
     setBusy(false);
     if (done) close();
   };
-  // What Enter does right now wears the ink edge, also when a pointer opened the question.
   const cancelButton = (
-    <Button
-      key="cancel"
-      ref={cancelRef}
-      disabled={busy || !!loading}
-      variant={tone === "leave" ? "primary" : "secondary"}
-      className={cn(tone !== "leave" && !inline && "focus:shadow-control-selected")}
-    >
+    <Button key="cancel" ref={cancelRef} disabled={busy || !!loading} variant={tone === "leave" ? "primary" : "secondary"}>
       {cancelLabel}
     </Button>
   );
