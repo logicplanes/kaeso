@@ -154,15 +154,10 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}
 flowchart TD
   accTitle: 更新如何结束
   accDescr: 更新器检查签名并下载镜像。这一阶段失败时，结果为未安装，什么都不会改变。随后它切换容器，新网关迁移数据库。恢复在线后，结果为已更新。如果失败，更新器重新启动之前的版本，结果为已回退；之前的版本也无法启动时，结果为回退失败。如果新网关可能已经迁移了数据库，结果改为需要处理。
-  subgraph before [尚未做任何改动]
-    check[检查签名] --> download[下载]
-  end
-  subgraph after [容器已切换]
-    switch[切换] --> migrate[迁移] --> online[恢复在线]
-  end
-  download --> switch
-  online --> updated[已更新]:::accent
-  before -. 失败 .-> notinstalled([未安装])
+  before[检查签名，<br>然后下载]
+  after[切换容器、迁移、<br>恢复在线]
+  before --> after --> updated[已更新]:::accent
+  before -. 失败，未做任何改动 .-> notinstalled([未安装])
   after -. 失败 .-> migrated[新网关是否可能<br>已迁移数据库？]
   migrated -. 是 .-> attention([需要处理])
   migrated -. 否 .-> restore[重新启动<br>之前的版本]

@@ -19,7 +19,6 @@ flowchart TD
     runner[Compose-Runner]
     folder[(Ordner der Installation)]
     proxy[docker-proxy]
-    filter[docker-filter]
     socket[Docker-Socket]
     flag[(Wartungs-Flag)]
     caddy[Caddy]
@@ -28,7 +27,7 @@ flowchart TD
   gateway --> postgres
   gateway -- startet ein Update --> updater
   github -- Release-Dateien,<br>Attestierungen, Images --> updater
-  updater -- Netz docker --> proxy --> filter --> socket
+  updater -- Netz docker --> proxy -- nur über docker-filter --> socket
   updater -- startet --> runner
   folder -- schreibgeschützt --> runner
   runner -- Netz docker --> proxy
