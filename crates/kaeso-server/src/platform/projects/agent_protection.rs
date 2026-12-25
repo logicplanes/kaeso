@@ -287,7 +287,11 @@ pub async fn patch(
         before.as_ref().map_or(0, |r| r.revision),
         "agent protection",
     )?;
-    let settings = serde_json::to_value(p).map_err(|e| ApiError::internal(e.to_string()))?;
+    let settings = match &before {
+        Some(row) => kaeso_core::stored::keeping(&row.settings, &p),
+        None => serde_json::to_value(p),
+    }
+    .map_err(|e| ApiError::internal(e.to_string()))?;
     let row = store::put(
         &mut *tx,
         (org, project),

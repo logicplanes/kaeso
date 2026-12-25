@@ -1,7 +1,7 @@
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRequest, Request};
 use serde::Deserialize;
-use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
+use serde::de::{DeserializeOwned, Deserializer, IgnoredAny, MapAccess, Visitor};
 use serde_json::Value;
 use serde_json::error::Category;
 use serde_json::value::RawValue;
@@ -10,7 +10,8 @@ use serde_path_to_error::Segment;
 use super::error::ApiError;
 
 // serde can't combine `deny_unknown_fields` with `flatten`; a request that flattens shared
-// fields ends with this, which takes whatever no other field took and refuses it.
+// fields ends with this, which takes whatever no other field took and refuses it, except in a
+// request Kaeso stored and reads again to show it.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoOtherFields;
 
@@ -25,6 +26,9 @@ impl<'de> Deserialize<'de> for NoOtherFields {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<NoOtherFields, A::Error> {
+                if kaeso_core::stored::reading() {
+                    while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+                }
                 match map.next_key::<String>()? {
                     Some(field) => Err(serde::de::Error::unknown_field(&field, &[])),
                     None => Ok(NoOtherFields),
