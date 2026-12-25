@@ -12,7 +12,9 @@ import { ShortcutsHost } from "./shortcuts";
 import { usePhone } from "./use-phone";
 import { FeedbackHost } from "./feedback-host";
 import { LocaleSync } from "~/i18n/sync";
-import { Late } from "~/shell/late";
+import { t } from "~/i18n";
+import { Late, onPartMissing } from "~/shell/late";
+import { toast } from "./toast";
 
 export { openFeedback } from "./feedback-host";
 
@@ -172,6 +174,22 @@ function BackClosesLayers() {
   return null;
 }
 
+function MissingPartNotice() {
+  useEffect(
+    () =>
+      onPartMissing(() =>
+        toast.warning(t("shell.late.title", "Part of the console couldn't load"), {
+          id: "late-part",
+          description: t("shell.late.description", "Kaeso may have been updated since you opened it."),
+          timeout: 0,
+          action: { label: t("shell.late.reload", "Reload"), onClick: () => window.location.reload() },
+        }),
+      ),
+    [],
+  );
+  return null;
+}
+
 const UsageReportNotice = lazy(() => import("./usage-report-notice"));
 
 // Here rather than beside What's new, so the shell's first load doesn't carry it; it waits until What's new has nothing
@@ -195,6 +213,7 @@ export default function ShellListeners() {
     <>
       <SignInWhenSessionEnds />
       <ConnectionToast />
+      <MissingPartNotice />
       <ShortcutsHost />
       <BackScroll />
       <BackClosesLayers />

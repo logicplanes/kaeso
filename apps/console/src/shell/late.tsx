@@ -1,15 +1,21 @@
 import { Suspense, type ReactNode } from "react";
 import { CatchBoundary } from "@tanstack/react-router";
-import { t } from "~/i18n";
-import { toast } from "./toast";
 
+let say: (() => void) | undefined;
+let unsaid = false;
+
+/** Tells the notice that a part is missing; one that isn't there yet hears of it once it is. */
 export function sayPartIsMissing(): void {
-  toast.warning(t("shell.late.title", "Part of the console couldn't load"), {
-    id: "late-part",
-    description: t("shell.late.description", "Kaeso may have been updated since you opened it."),
-    timeout: 0,
-    action: { label: t("shell.late.reload", "Reload"), onClick: () => window.location.reload() },
-  });
+  if (say) say();
+  else unsaid = true;
+}
+
+// The notice and its texts come with the shell's listeners, so a first load doesn't carry what hardly anyone sees.
+export function onPartMissing(notice: () => void): () => void {
+  say = notice;
+  if (unsaid) notice();
+  unsaid = false;
+  return () => (say = undefined);
 }
 
 interface ContainedProps {

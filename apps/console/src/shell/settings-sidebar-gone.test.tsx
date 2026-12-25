@@ -16,6 +16,11 @@ it("keeps the settings page and offers to reload when the settings' own navigati
   on("GET", "/me", me());
   await renderApp("/settings/account/appearance");
   expect(await screen.findByRole("heading", { name: "Appearance", level: 1 })).toBeInTheDocument();
-  await waitFor(() => expect(warned).toHaveBeenCalledWith("Part of the console couldn't load", expect.objectContaining({ id: "late-part" })));
+  await waitFor(() =>
+    expect(warned).toHaveBeenCalledWith(
+      "Part of the console couldn't load",
+      expect.objectContaining({ id: "late-part", action: expect.objectContaining({ label: "Reload" }) }),
+    ),
+  );
   expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeInTheDocument();
 });

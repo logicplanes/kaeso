@@ -1,10 +1,9 @@
 import { lazy } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Contained, Late } from "./late";
+import { Contained, Late, onPartMissing } from "./late";
 import { MissingPart } from "./missing-part";
 import { CommandPaletteHost } from "./palette";
-import { toast } from "./toast";
 
 // Every update names the files anew, so a tab that was open before asks for one that is gone.
 const gone = () => Promise.reject(new TypeError("Failed to fetch dynamically imported module"));
@@ -12,16 +11,19 @@ vi.mock("./palette-ui", () => {
   throw new TypeError("Failed to fetch dynamically imported module");
 });
 
-const notice = expect.objectContaining({ id: "late-part", action: expect.objectContaining({ label: "Reload" }) });
-
 describe("a part whose code comes late", () => {
-  const warned = vi.spyOn(toast, "warning");
+  const said = vi.fn();
+  let silence = () => {};
   beforeEach(() => {
-    warned.mockReset();
+    said.mockReset();
+    silence = onPartMissing(said);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
-  afterEach(() => void vi.mocked(console.error).mockRestore());
+  afterEach(() => {
+    silence();
+    vi.restoreAllMocks();
+  });
 
   it("shows once it is there, after its fallback", async () => {
     let arrive = () => {};
@@ -34,7 +36,7 @@ describe("a part whose code comes late", () => {
     expect(screen.getByText("On its way")).toBeInTheDocument();
     await act(async () => arrive());
     expect(await screen.findByText("The part")).toBeInTheDocument();
-    expect(warned).not.toHaveBeenCalled();
+    expect(said).not.toHaveBeenCalled();
   });
 
   it("leaves only its own place when it can't be loaded, and says so", async () => {
@@ -51,8 +53,25 @@ describe("a part whose code comes late", () => {
     expect(await screen.findByText("Not here")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "The page" })).toBeInTheDocument();
     expect(screen.queryByText("On its way")).not.toBeInTheDocument();
-    expect(warned).toHaveBeenCalledExactlyOnceWith("Part of the console couldn't load", notice);
+    expect(said).toHaveBeenCalledOnce();
     expect(failed).toHaveBeenCalledOnce();
+  });
+
+  it("says so once the notice is there, where a part was missing before it", async () => {
+    silence();
+    const Part = lazy(gone);
+    render(
+      <Late failed={<p>Not here</p>}>
+        <Part />
+      </Late>,
+    );
+    expect(await screen.findByText("Not here")).toBeInTheDocument();
+    expect(said).not.toHaveBeenCalled();
+    silence = onPartMissing(said);
+    expect(said).toHaveBeenCalledOnce();
+    silence();
+    silence = onPartMissing(said);
+    expect(said).toHaveBeenCalledOnce();
   });
 
   it("says nothing where nobody misses it", async () => {
@@ -63,7 +82,7 @@ describe("a part whose code comes late", () => {
       </Late>,
     );
     expect(await screen.findByText("Not here")).toBeInTheDocument();
-    expect(warned).not.toHaveBeenCalled();
+    expect(said).not.toHaveBeenCalled();
   });
 
   it("says so in the page itself where the part is all of it", async () => {
@@ -75,7 +94,7 @@ describe("a part whose code comes late", () => {
     );
     expect(await screen.findByText("Part of the console couldn't load")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
-    expect(warned).not.toHaveBeenCalled();
+    expect(said).not.toHaveBeenCalled();
   });
 
   it("keeps a banner that breaks away from the page it stands on", () => {
@@ -91,7 +110,7 @@ describe("a part whose code comes late", () => {
       </main>,
     );
     expect(screen.getByText("The page")).toBeInTheDocument();
-    expect(warned).toHaveBeenCalledOnce();
+    expect(said).toHaveBeenCalledOnce();
   });
 
   it("offers to reload each time search is asked for and its code is gone", async () => {
@@ -102,9 +121,9 @@ describe("a part whose code comes late", () => {
       </main>,
     );
     for (const times of [1, 2]) {
-      warned.mockClear();
+      said.mockClear();
       fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-      await waitFor(() => expect(warned, `press ${times}`).toHaveBeenCalledWith("Part of the console couldn't load", notice));
+      await waitFor(() => expect(said, `press ${times}`).toHaveBeenCalled());
       expect(screen.getByText("The page")).toBeInTheDocument();
     }
   });
