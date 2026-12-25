@@ -2,7 +2,7 @@ import { forwardRef, useContext, type ReactNode } from "react";
 import { useUiText } from "../../i18n/context.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
-import { SidebarSheetContext } from "../sidebar/sidebar-context.js";
+import { SidebarSheetContext, useNavigationSheet } from "../sidebar/sidebar-context.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 
 /** The menu's first line: what closes it, where the button that opened it stands, and the place beside it. */
@@ -28,9 +28,11 @@ PhoneNavHead.displayName = "PhoneNavHead";
 
 export const PhoneNavLoading = forwardRef<HTMLLIElement, { rows: number }>(function PhoneNavLoading({ rows }, ref) {
   const t = useUiText();
+  // Built before it is opened, the menu waits for nothing yet.
+  const { open } = useNavigationSheet();
   return (
     <li ref={ref}>
-      <div role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy>
+      <div role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy={open}>
         {Array.from({ length: rows }, (_, i) => (
           <span key={i} className="flex h-44 items-center gap-12 px-16">
             <Skeleton className="size-20 rounded-avatar" />

@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { api, data } from "~/api/client";
 import { ORG, PROJECT, signedIn } from "~/test/fixtures";
@@ -6,6 +7,7 @@ import { sessionItem } from "~/test/fixtures/instance-account";
 import { memberUser } from "~/test/fixtures/project";
 import { apiError, json, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { AppToaster } from "~/shell/toaster";
 import { queryClient } from "./query";
 
 const notifications = () => within(screen.getByRole("region", { name: "Notifications" }));
@@ -47,6 +49,46 @@ describe("data that fails to load", () => {
     await waitFor(() => expect(requests("GET", "me/sessions")).toHaveLength(2));
     await screen.findByRole("heading", { name: "Sessions", level: 1 });
     expect(notifications().queryByText("No sessions here.")).not.toBeInTheDocument();
+  });
+});
+
+describe("data several parts of a page ask for", () => {
+  const load = { queryKey: ["me", "shared"], retry: false, queryFn: async () => data(await api.GET("/platform/v1/me")) };
+  const REASON = "The database is restarting.";
+  const quiet = { meta: { quiet: true } };
+  // The order they mount in is the order they ask in, and the query keeps the options of the last.
+  const Asks = ({ options }: { options: object }) => {
+    useQuery({ ...load, ...options });
+    return null;
+  };
+  const failsFor = async (...parts: object[]) => {
+    on("GET", "me", apiError(409, "conflict", REASON));
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppToaster />
+        {parts.map((options, i) => (
+          <Asks key={i} options={options} />
+        ))}
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(queryClient.getQueryState(load.queryKey)?.status).toBe("error"));
+  };
+
+  it.each([
+    ["last", [{}, quiet]],
+    ["first", [quiet, {}]],
+  ])("says why it failed to the part that wants to know when the quiet one asks %s", async (_when, parts) => {
+    await failsFor(...parts);
+    expect((await screen.findAllByText(REASON)).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["every part is quiet", [quiet, quiet]],
+    ["the only one that isn't waits to ask", [quiet, { enabled: false }]],
+  ])("says nothing when %s", async (_when, parts) => {
+    await failsFor(...parts);
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByText(REASON)).not.toBeInTheDocument();
   });
 });
 

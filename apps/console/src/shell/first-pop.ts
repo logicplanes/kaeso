@@ -8,6 +8,6 @@ window.addEventListener("popstate", (e) => first?.(e));
 export function onFirstPop(run: (e: PopStateEvent) => void): () => void {
   first = run;
   return () => {
-    if (first === run) first = undefined;
+    first = undefined;
   };
 }

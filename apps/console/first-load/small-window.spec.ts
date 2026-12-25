@@ -330,6 +330,32 @@ test("the failed requests keep their place when the most common errors arrive af
   expect(close, "drawn after them").toBeLessThan(held);
 });
 
+test("rows keep their height when their figures arrive after them", async ({ browser, answers }) => {
+  for (const [path, name] of [
+    ["keys", /checkout-web/],
+    ["models", /Claude Sonnet/],
+  ] as const) {
+    const context = await browser.newContext({ reducedMotion: "reduce", ...PHONE });
+    const tab = await context.newPage();
+    await served(tab, answers);
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await tab.route(/\/usage(\?|$)/, async (route) => {
+      await arrived;
+      await route.fallback();
+    });
+    await tab.goto(`${ORIGIN}${project}/${path}`);
+    const row = tab.getByRole("row", { name }).first();
+    await expect(row).toBeVisible();
+    await expect(row).not.toContainText("$0.00");
+    const before = (await row.boundingBox())?.height;
+    arrive();
+    await expect(row).toContainText("$0.00");
+    expect((await row.boundingBox())?.height, path).toBe(before);
+    await context.close();
+  }
+});
+
 test("a dialog of pages keeps one height on a phone while its rows change", async ({ browser, answers }) => {
   const tab = await open(browser, answers, `${project}/models`, PHONE);
   await tab
