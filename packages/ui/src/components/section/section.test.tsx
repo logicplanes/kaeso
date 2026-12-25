@@ -53,11 +53,7 @@ describe("Section", () => {
 
   it("keeps a section's actions beside a long title instead of dropping them under it at the start", () => {
     render(
-      <Section
-        spacing="settings"
-        title="Internationale Forschungs- und Entwicklungsgesellschaft für Sprachmodelle"
-        actions={<button type="button">Leave organization</button>}
-      >
+      <Section title="Internationale Forschungs- und Entwicklungsgesellschaft für Sprachmodelle" actions={<button type="button">Leave organization</button>}>
         <p>Rows</p>
       </Section>,
     );
@@ -77,19 +73,29 @@ describe("Section", () => {
 });
 
 describe("Section on a settings page", () => {
-  it("sets its heading beside its rows, and a section without a heading keeps the whole width", () => {
+  it("heads its rows from above, with the actions on the heading's line and the description under both", () => {
     render(
-      <>
-        <Section spacing="settings" title="Organization">
-          <p>rows</p>
-        </Section>
-        <Section spacing="settings">
-          <p>alone</p>
-        </Section>
-      </>,
+      <Section spacing="settings" title="Guardrails" description="Checks on this project's requests." actions={<button type="button">Choose</button>}>
+        <p>rows</p>
+      </Section>,
     );
-    expect(screen.getByRole("heading", { name: "Organization" }).closest("section")).toHaveClass("section-beside");
-    expect(screen.getByText("alone").parentElement?.tagName).toBe("SECTION");
-    expect(screen.getByText("alone").parentElement).not.toHaveClass("section-beside");
+    const heading = screen.getByRole("heading", { level: 2, name: "Guardrails" });
+    const action = screen.getByRole("button", { name: "Choose" });
+    const line = heading.parentElement!;
+    expect(line).toContainElement(action);
+    expect(line).not.toContainElement(screen.getByText("Checks on this project's requests."));
+    const header = heading.closest("header")!;
+    expect(header.nextElementSibling).toBe(screen.getByText("rows"));
+    expect(header.className).not.toMatch(/rule/);
+  });
+
+  it("draws no heading without a title and actions", () => {
+    render(
+      <Section spacing="settings">
+        <p>alone</p>
+      </Section>,
+    );
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.getByText("alone").parentElement?.children).toHaveLength(1);
   });
 });

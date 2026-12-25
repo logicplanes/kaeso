@@ -28,7 +28,7 @@ The rates are the European Central Bank's [euro foreign exchange reference rates
 - **US dollar rates.** A rate per US dollar is a cross rate of the same day: the ECB's rate of the currency divided by its rate of the US dollar, kept to 12 decimal places.
 - **Kept rates.** When a fetch fails, Kaeso keeps the rates it has and the console shows their date. A currency the ECB stops listing keeps its last rate.
 
-Instance admins turn the fetch off under **Exchange rates** in [instance administration](../console/instance-administration.md#change-install-settings); the rates already fetched stay. Operators point it at a mirror with `exchange_rates.url` ([configuration](../self-hosting/configuration.md#exchange-rates)).
+Instance admins turn the fetch off under **Fetch exchange rates** in [instance administration](../console/instance-administration.md#change-install-settings); the rates already fetched stay. Operators point it at a mirror with `exchange_rates.url` ([configuration](../self-hosting/configuration.md#exchange-rates)).
 
 ## Spend
 

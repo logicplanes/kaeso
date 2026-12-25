@@ -19,7 +19,7 @@ import routerLink from "~/guides/code/router-link.tsx.txt?raw";
 
 ## 样式
 
-使用 Tailwind CSS v4 时，在 Tailwind 本身之后导入组件库的 Tailwind 入口。它包含令牌、只存在令牌值的主题、字体和组件样式，并让 Tailwind 扫描组件库。
+使用 Tailwind CSS v4 时，在 Tailwind 本身之后导入组件库的 Tailwind 入口。它包含令牌、只存在令牌值的主题、字体和组件样式，并让 Tailwind 扫描组件库。在 Inter 加载完成之前，文字以按 Inter 字宽缩放的 Arial 或 Liberation Sans 显示（`Inter Fallback`），因此加载后内容不会移动，也无需额外下载。
 
 <CodeView lang="css" code={`@import "tailwindcss";\n@import "@logicplanes/kaeso-ui/tailwind.css";`} />
 

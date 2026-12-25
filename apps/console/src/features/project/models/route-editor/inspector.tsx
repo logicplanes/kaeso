@@ -18,7 +18,7 @@ import {
   icons,
 } from "@logicplanes/kaeso-ui";
 import { FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
-import { retriesLabel } from "../../settings/retries-section";
+import { retriesLabel } from "../../settings/retries-row";
 import { ModelPicker, type ModelPickerOption, type ModelPickerProvider } from "@logicplanes/kaeso-ui/playground";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { RouteFailure, RouteFeature, RouteFormat, RouteRule, TraceRanking } from "~/api/generated/types";

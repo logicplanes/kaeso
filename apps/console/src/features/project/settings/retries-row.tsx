@@ -1,15 +1,17 @@
-import { Select, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
+import { Select, SettingsRow } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { projectListKey, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
+import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
+import { HintAndReason } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
 
 /** How many times a step tries its model again, as people read it: never, once, twice or 3 times. */
 export const retriesLabel = (count: number): string =>
   t("project.retries.count", "{count, plural, =0 {Never} one {Once} =2 {Twice} other {# times}}", { count });
 
-export function RetriesSection({
+export function RetriesRow({
   org,
   project,
   retries,
@@ -28,33 +30,25 @@ export function RetriesSection({
     invalidates: [projectListKey(org), projectViewKey(org, project), ["orgs", org, "projects", project, "models"]],
     onSuccess: (p) => toast.success(t("project.retries.saved", "Tries again: {times}", { times: retriesLabel(p.retries).toLowerCase() })),
   });
-  // Read-only without Edit project or in an archived project, as the rest of the page.
-  const locked = !canChange || archived;
+  const needs = useNeedsRight(org, project);
+  const locked = !canChange ? needs("project.update") : archived ? t("project.settings.archivedReadOnly", "An archived project can't change") : undefined;
   return (
-    <Section
-      spacing="settings"
+    <SettingsRow
       title={t("project.retries.title", "Retries")}
-      description={t("project.retries.hint", "Tries a model again when its provider fails for a moment.")}
-    >
-      <SettingsGroup>
-        <SettingsRow
-          title={t("project.retries.tryAgain", "Try again")}
-          description={t("project.retries.tryAgainHint", "After a dropped connection, a 5xx or an overload.")}
-          control={
-            <div className="w-160">
-              <Select
-                aria-label={t("project.retries.tryAgain", "Try again")}
-                size="sm"
-                fullWidth
-                value={String(retries)}
-                disabled={locked || save.isPending}
-                onValueChange={(v) => save.mutate(Number(v))}
-                options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: retriesLabel(n) }))}
-              />
-            </div>
-          }
-        />
-      </SettingsGroup>
-    </Section>
+      description={<HintAndReason hint={t("project.retries.tryAgainHint", "After a dropped connection, a 5xx or an overload.")} reason={locked} />}
+      control={
+        <div className="sm:w-160">
+          <Select
+            aria-label={t("project.retries.title", "Retries")}
+            size="sm"
+            fullWidth
+            value={String(retries)}
+            disabled={!!locked || save.isPending}
+            onValueChange={(v) => save.mutate(Number(v))}
+            options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: retriesLabel(n) }))}
+          />
+        </div>
+      }
+    />
   );
 }

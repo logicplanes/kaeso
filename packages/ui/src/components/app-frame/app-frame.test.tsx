@@ -68,21 +68,13 @@ describe("AppFrame.Settings", () => {
     expect(actions.previousElementSibling).toBe(screen.getByRole("heading", { level: 1 }));
     expect(actions.nextElementSibling).toHaveTextContent("People in the organization and their rights in it.");
     expect(actions).toHaveClass("shrink-0");
-    expect(screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement).toHaveClass("pt-16", "lg:pt-64");
+    expect(screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement).toHaveClass("pt-16", "lg:pt-56");
   });
   it("without the sidebar, spans the panel on the phone bar's gutter, and beside it centres a column of its own", () => {
     render(<Page />);
     const column = screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement!;
     expect(column).toHaveClass("w-full", "px-gutter", "settings-column");
-    expect(settingsColumn).toContain("margin-inline: auto;");
-    expect(settingsColumn).toMatch(/@variant lg \{\s*max-width: var\(--container-settings\);/);
-  });
-  it("widens its column where a section's heading fits beside its rows", () => {
-    render(<Page />);
-    const column = screen.getByRole("heading", { level: 1 }).closest("header")!.parentElement!;
-    expect(column).toHaveClass("settings-column");
-    expect(settingsColumn).toMatch(/@variant @settings-split \{\s*max-width: var\(--container-settings-wide\);/);
-    expect(column.parentElement).toHaveClass("@container");
+    expect(settingsColumn).toMatch(/@variant lg \{\s*margin-inline: auto;\s*max-width: var\(--container-settings\);/);
   });
 });
 

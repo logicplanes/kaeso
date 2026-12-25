@@ -7,7 +7,7 @@ import { renderApp } from "~/test/render";
 
 const PATH = `/settings/orgs/${ORG}/logging`;
 const POLICY = "orgs/:org/stored-responses";
-const NAME = "Allow responses stored at the provider";
+const NAME = "Stored responses";
 
 describe("organization stored responses", () => {
   it("allows and forbids responses kept at providers", async () => {
@@ -23,7 +23,7 @@ describe("organization stored responses", () => {
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
     expect(await notifications().findByText("Stored responses allowed")).toBeInTheDocument();
-    expect(await screen.findByText("Each project turns it on in its settings.")).toBeInTheDocument();
+    expect(await screen.findByText("Projects may let apps continue responses OpenAI keeps.")).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: NAME }));
     expect(await notifications().findByText("Stored responses turned off")).toBeInTheDocument();
     expect(requests("PATCH", POLICY).map((r) => r.body)).toEqual([{ allowed: true }, { allowed: false }]);

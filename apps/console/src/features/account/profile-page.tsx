@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Button, Dialog, DialogScope, CopyButton, Input, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Input, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
@@ -12,6 +12,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { fieldError } from "~/api/field-error";
 import { forgetUserData } from "~/auth/user-data";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
+import { CopyValue, SavedField, refusal, useDraft } from "~/kaeso/setting-controls";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 import { NO_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorMissing, type SecondFactorValue } from "./second-factor";
@@ -28,7 +29,20 @@ export function ProfilePage() {
       {me.isError ? (
         <LoadFailed query={me} title={t("account.profileFailed", "Your profile couldn't load")} />
       ) : !m ? (
-        <SettingsLoading rows={5} />
+        <SettingsLoading
+          sections={[
+            {
+              title: t("account.title", "Account"),
+              rows: [
+                { title: t("account.picture", "Picture"), control: "field" },
+                { title: t("common.name", "Name"), control: "field" },
+                { title: t("common.email", "Email"), hint: "@", control: "button" },
+                { title: t("account.accountId", "Account id"), control: "id" },
+                { title: t("common.created", "Created"), control: "value" },
+              ],
+            },
+          ]}
+        />
       ) : (
         <>
           <Section spacing="settings" title={t("account.title", "Account")}>
@@ -39,8 +53,7 @@ export function ProfilePage() {
               <ManagedByRow />
               <SettingsRow
                 title={t("account.accountId", "Account id")}
-                description={t("account.accountIdHint", "Used by instance administrators and in the audit log.")}
-                control={<CopyButton display="inline" value={m.id} label={t("account.copyAccountId", "Copy account id")} />}
+                control={<CopyValue value={m.id} label={t("account.copyAccountId", "Copy account id")} />}
               />
               <SettingsRow title={t("common.created", "Created")} control={<Text tone="secondary">{formatDate(m.created_at)}</Text>} />
             </SettingsGroup>
@@ -78,47 +91,36 @@ function PictureRow({ name, src }: { name: string; src: string | null | undefine
   return (
     <SettingsRow
       title={t("account.picture", "Picture")}
-      description={t("account.pictureHint", "A square picture of you, shown with your name.")}
       control={<PictureControl name={name} src={src} onPick={(f) => set.mutate(f)} onRemove={() => remove.mutate()} busy={set.isPending || remove.isPending} />}
     />
   );
 }
 
 function NameRow({ name }: { name: string }) {
-  const [draft, setDraft] = useState(name);
+  const draft = useDraft(name);
   const save = useApiMutation({
     mutationFn: async (next: string) => data(await api.PATCH("/platform/v1/me", { body: { name: next } })),
     invalidates: [["me"], ["session"]],
     onSuccess: () => toast.success(t("account.nameSaved", "Name saved")),
   });
-  const reason = !draft.trim() ? t("account.enterName", "Enter a name") : draft.trim() === name ? t("account.noChange", "No change to save") : undefined;
-  const ready = !reason;
+  const next = draft.value.trim();
   return (
     <SettingsRow
       title={t("common.name", "Name")}
-      description={t("account.nameHint", "Shown to the members of your organizations.")}
       control={
-        <div className="flex min-w-0 items-center gap-8">
-          <div className="w-full min-w-0 sm:w-240">
-            <Input
-              aria-label={t("common.name", "Name")}
-              size="sm"
-              value={draft}
-              maxLength={100}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && ready && !save.isPending && save.mutate(draft.trim())}
-            />
-          </div>
-          <Button
-            size="sm"
-            disabled={!ready}
-            {...(reason ? { disabledReason: reason } : {})}
-            loading={save.isPending}
-            onClick={() => save.mutate(draft.trim())}
-          >
-            {t("common.save", "Save")}
-          </Button>
-        </div>
+        <SavedField
+          changed={draft.changed}
+          reason={next ? undefined : t("account.enterName", "Enter a name")}
+          error={save.variables === next ? refusal(save.error) : undefined}
+          saving={save.isPending}
+          onSave={() => {
+            draft.edit(next);
+            if (next !== name) save.mutate(next);
+          }}
+          onReset={draft.reset}
+        >
+          <Input aria-label={t("common.name", "Name")} size="sm" value={draft.value} maxLength={100} onChange={(e) => draft.edit(e.target.value)} />
+        </SavedField>
       }
     />
   );
@@ -137,8 +139,8 @@ function EmailRow({ email, twoFactor }: { email: string; twoFactor: boolean }) {
         title={t("common.email", "Email")}
         description={sent ? t("account.emailPending", "{email} · link sent to {next}", { email, next: sent }) : email}
         control={
-          <Button size="sm" onClick={() => setOpen(true)}>
-            {t("account.changeEmail", "Change email")}
+          <Button size="sm" aria-label={t("account.changeEmail", "Change email")} onClick={() => setOpen(true)}>
+            {t("account.change", "Change")}
           </Button>
         }
       />
@@ -225,15 +227,14 @@ function ChangeEmailDialog({
 function DeleteAccount({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Section spacing="settings" title={t("account.deleteAccount", "Delete account")}>
+    <Section spacing="settings">
       <SettingsGroup>
         <SettingsRow
-          danger
-          title={t("account.deleteYourAccount", "Delete your account")}
+          title={t("account.deleteAccount", "Delete account")}
           description={t("account.deleteHint", "You leave every organization; this can't be undone.")}
           control={
-            <Button variant="danger-secondary" size="sm" onClick={() => setOpen(true)}>
-              {t("account.deleteAccount", "Delete account")}
+            <Button variant="danger-secondary" size="sm" aria-label={t("account.deleteAccount", "Delete account")} onClick={() => setOpen(true)}>
+              {t("common.delete", "Delete")}
             </Button>
           }
         />

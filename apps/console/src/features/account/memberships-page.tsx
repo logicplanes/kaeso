@@ -48,7 +48,13 @@ export function MembershipsPage() {
               />
             )}
             {m.projects.length === 0 ? (
-              <SettingsRow title={t("account.noProjects", "No projects")} description={t("account.noProjectsHint", "You belong to none of its projects.")} />
+              <SettingsRow
+                title={
+                  <Text tone="secondary" weight="regular">
+                    {t("account.noProjectsHint", "You belong to none of its projects.")}
+                  </Text>
+                }
+              />
             ) : (
               m.projects.map((p) => (
                 <SettingsRow

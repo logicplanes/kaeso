@@ -103,10 +103,9 @@ describe("the agents tab", () => {
     expect(await screen.findByRole("heading", { name: "Kaeso CLI" })).toBeInTheDocument();
     expect(screen.getByText(/^Added .* · used .+$/)).toBeInTheDocument();
     expect(screen.queryByText(/Unknown model/)).not.toBeInTheDocument();
-    const save = screen.getByRole("button", { name: "Save" });
-    await hoverReason(user, save, "No change to save");
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText("Name"));
-    await hoverReason(user, save, "Enter a name");
+    await hoverReason(user, screen.getByRole("button", { name: "Save" }), "Enter a name");
   });
 
   it("says how to connect one when there are none", async () => {
@@ -114,7 +113,7 @@ describe("the agents tab", () => {
     agentApi();
     on("GET", "me/agents", { data: [], has_more: false, next_cursor: null });
     await renderApp("/settings/account/agents");
-    expect(await screen.findByText("No agents yet")).toBeInTheDocument();
+    expect(await screen.findByText("No agents yet; sign in from Kaeso CLI or connect an MCP client.")).toBeInTheDocument();
   });
 
   it("keeps the registered client visible after a CLI sign-in is renamed", async () => {
@@ -147,10 +146,9 @@ describe("the agents tab", () => {
     on("PATCH", "me/agents/:agent", agentView({ name: "Ops" }));
     const { user } = await renderApp(`/settings/account/agents/${AGENT}`);
     const name = await screen.findByLabelText("Name");
-    expect(screen.getByText("Shown in your agent list and the audit log.")).toBeInTheDocument();
-    expect(name.closest("[data-row-control]")).toContainElement(screen.getByRole("button", { name: "Save" }));
     await user.clear(name);
     await user.type(name, "Ops");
+    expect(name.closest("[data-row-control]")).toContainElement(screen.getByRole("button", { name: "Save" }));
     fireEvent.keyDown(name, { key: "Enter", isComposing: true });
     expect(requests("PATCH", "me/agents/:agent"), "an Enter that confirms an input method's word doesn't save").toHaveLength(0);
     await user.type(name, "{Enter}");
@@ -397,14 +395,13 @@ describe("the agents tab", () => {
     expect((await screen.findByText("get_project_usage")).parentElement).toHaveTextContent(/Northwind Labs › proj_\w+$/);
   });
 
-  it("says when there are no tool calls yet, at a section's size rather than a page's", async () => {
+  it("says when there are no tool calls yet, in one line where they would be", async () => {
     signedIn();
     agentApi();
     on("GET", "me/agents/:agent/activity", page([]));
     await renderApp(`/settings/account/agents/${AGENT}`);
-    const title = await screen.findByRole("heading", { name: "No tool calls yet" });
-    expect(title).toHaveClass("text-title-sm");
-    expect(title.closest(".optical-centre")).toHaveClass("py-24");
+    expect(await screen.findByText("No tool calls yet")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No tool calls yet" })).not.toBeInTheDocument();
   });
 
   it("says when the activity couldn't load", async () => {

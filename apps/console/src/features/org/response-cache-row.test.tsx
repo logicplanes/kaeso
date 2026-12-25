@@ -17,13 +17,13 @@ describe("organization response cache", () => {
     on("PATCH", POLICY, ({ body }: { body: { allowed: boolean } }) => (current = { allowed: body.allowed, available: true }));
     const { user } = await renderApp(PATH);
 
-    const toggle = await screen.findByRole("switch", { name: "Allow the response cache" });
+    const toggle = await screen.findByRole("switch", { name: "Response cache" });
     await waitFor(() => expect(toggle).toBeChecked());
     expect(screen.getByText("Each project turns it on in its settings.")).toBeInTheDocument();
     await user.click(toggle);
     expect(await notifications().findByText("Response cache turned off")).toBeInTheDocument();
     expect(await screen.findByText("No project can use it, and stored replies are cleared.")).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: "Allow the response cache" }));
+    await user.click(screen.getByRole("switch", { name: "Response cache" }));
     expect(await notifications().findByText("Response cache allowed")).toBeInTheDocument();
     expect(requests("PATCH", POLICY).map((r) => r.body)).toEqual([{ allowed: false }, { allowed: true }]);
   });
@@ -34,7 +34,7 @@ describe("organization response cache", () => {
     on("GET", "orgs/:org/logs/settings", logSettings());
     on("GET", POLICY, { allowed: true, available: true });
     await renderApp(PATH);
-    const toggle = await screen.findByRole("switch", { name: "Allow the response cache" });
+    const toggle = await screen.findByRole("switch", { name: "Response cache" });
     expect(toggle).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -43,7 +43,7 @@ describe("organization response cache", () => {
     on("GET", "orgs/:org/logs/settings", logSettings());
     on("GET", POLICY, { allowed: true, available: false });
     const { user } = await renderApp(PATH);
-    const toggle = await screen.findByRole("switch", { name: "Allow the response cache" });
+    const toggle = await screen.findByRole("switch", { name: "Response cache" });
     expect(await screen.findByText("This install doesn't offer it.")).toBeInTheDocument();
     expect(toggle).not.toBeChecked();
     await hoverReason(user, toggle, "Off on this install");

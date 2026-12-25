@@ -68,7 +68,36 @@ export function InstanceUpdatesPage() {
       {updates.isError && !u ? (
         <LoadFailed query={updates} title={t("instance.updates.failed", "The update status couldn't load")} />
       ) : !u ? (
-        <SettingsLoading rows={3} />
+        <SettingsLoading
+          sections={[
+            { rows: [{ control: "field" }] },
+            {
+              title: t("common.settings", "Settings"),
+              rows: [
+                {
+                  title: t("instance.updates.channel", "Releases"),
+                  hint: t("instance.updates.channelHint", "Which releases this install is offered."),
+                  control: "field",
+                },
+                {
+                  title: t("instance.updates.checks", "Release checks"),
+                  hint: t("instance.updates.checksHint", "Kaeso looks for new releases every 5 minutes."),
+                  control: "button",
+                },
+                {
+                  title: t("instance.updates.mode", "How updates install"),
+                  hint: t("instance.updates.automaticHint", "In the update window; major versions wait for you."),
+                  control: "field",
+                },
+                {
+                  title: t("instance.updates.window", "Update window"),
+                  hint: t("instance.updates.windowHint", "When updates install by themselves, in {zone} time.", { zone: "UTC" }),
+                  control: "field",
+                },
+              ],
+            },
+          ]}
+        />
       ) : (
         <>
           <UpdateState u={u} onUpdate={(release) => show({ release })} onProgress={(job) => show({ job })} />
@@ -177,7 +206,7 @@ function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (r
   const job = u.job;
   return (
     <>
-      <SettingsGroup className="mt-40">
+      <SettingsGroup className="mt-32">
         <SettingsRow
           title={t("instance.updates.runningVersion", "Kaeso {version}", { version: u.current })}
           description={description}
@@ -391,7 +420,7 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
           title={t("instance.updates.channel", "Releases")}
           description={t("instance.updates.channelHint", "Which releases this install is offered.")}
           control={
-            <div className="w-full sm:w-240">
+            <div className="w-240">
               <Select
                 aria-label={t("instance.updates.channel", "Releases")}
                 size="sm"
@@ -437,7 +466,7 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
                 : t("instance.updates.manualHint", "You start each update on this page once one is out.")
             }
             control={
-              <div className="w-full sm:w-240">
+              <div className="w-240">
                 <Select
                   aria-label={t("instance.updates.mode", "How updates install")}
                   size="sm"

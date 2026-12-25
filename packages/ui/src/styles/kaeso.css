@@ -795,6 +795,15 @@
     k-hidden 1ms var(--k-skeleton-delay) backwards,
     k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) var(--k-skeleton-delay) infinite;
 }
+/* The bars of a text that is known already: its attribute gives them its length and its lines. */
+@utility skeleton-text {
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  &::before {
+    content: attr(data-text);
+  }
+}
 @utility animate-caret {
   animation: k-caret 1s steps(1, end) infinite;
 }
@@ -1238,13 +1247,13 @@
 @utility rule-b {
   box-shadow: inset 0 -1px 0 var(--k-line-strong);
   /* A framed group right under a section's heading is its own line; a rule above it would draw the edge twice. */
-  &:has(+ [data-framed], + div > [data-framed]:first-child) {
+  &:has(+ [data-framed]) {
     margin-block-end: var(--spacing-4);
     box-shadow: none;
   }
   @media (forced-colors: active) {
     border-block-end: 1px solid CanvasText;
-    &:has(+ [data-framed], + div > [data-framed]:first-child) {
+    &:has(+ [data-framed]) {
       border-block-end: 0;
     }
   }
@@ -1402,17 +1411,14 @@
 @utility grid-cols-label {
   grid-template-columns: var(--k-width-field-label) minmax(0, 1fr);
 }
-/* A settings page's column, wider where a section's heading fits beside its rows. */
+/* A settings page's column. The app for Mac finds the page's title by it. */
 @utility settings-column {
-  margin-inline: auto;
   @variant lg {
+    margin-inline: auto;
     max-width: var(--container-settings);
   }
-  @variant @settings-split {
-    max-width: var(--container-settings-wide);
-  }
 }
-/* A settings section's heading beside its rows. Its rule goes: the two columns already part them. */
+/* Deprecated, goes with the next minor release: a settings section's heading beside its rows. The library's headings stand above them. */
 @utility section-beside {
   @variant @settings-split {
     display: grid;
@@ -1440,6 +1446,19 @@
 }
 @utility grid-cols-aside {
   grid-template-columns: minmax(0, 1fr) var(--k-width-aside);
+}
+/* A settings row names its control, so a field or a select in it is ringed as quietly as the buttons beside it until it is
+   pointed at, typed in or the person asks for more contrast. Selects under each other start on one line too. */
+@utility controls-quiet {
+  & > [role="combobox"] {
+    min-width: 120px;
+  }
+  @media not (prefers-contrast: more) {
+    --k-shadow-field: inset 0 0 0 1px var(--k-line-strong);
+    --k-shadow-field-hover: inset 0 0 0 1px var(--k-line-field);
+    --k-shadow-selector: inset 0 0 0 1px var(--k-line-strong);
+    --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
+  }
 }
 /* A settings row's control on a phone: a button or a select stays at the row's end while the text keeps 160px beside it,
    and a field takes a line of its own, edge to edge. */

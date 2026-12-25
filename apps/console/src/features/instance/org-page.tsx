@@ -9,7 +9,6 @@ import {
   Dialog,
   DialogScope,
   Empty,
-  CopyButton,
   Input,
   KeyValue,
   List,
@@ -30,6 +29,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useSession } from "~/auth/session";
 import { userStateLabel } from "~/format/labels";
 import { grantLabel } from "~/kaeso/grant";
+import { CopyValue, EmptyRow } from "~/kaeso/setting-controls";
 import { toast } from "~/shell/toast";
 import { InstancePage } from "./instance-page";
 import { DeleteNowDialog, useRestoreOrg } from "./org-deletion";
@@ -73,6 +73,13 @@ export function InstanceOrgPage({ org }: { org: string }) {
           }
         : {})}
     >
+      {o?.state === "scheduled_for_deletion" && (
+        <Section spacing="settings">
+          <SettingsGroup>
+            <ScheduledRows o={o} />
+          </SettingsGroup>
+        </Section>
+      )}
       <Usage org={org} />
       {!o ? (
         <Section spacing="settings" title={t("common.organization", "Organization")}>
@@ -83,6 +90,13 @@ export function InstanceOrgPage({ org }: { org: string }) {
           <Facts org={org} o={o} />
           <Members org={org} count={o.members} />
           <Projects org={org} count={o.projects} />
+          {o.state !== "scheduled_for_deletion" && session.org_deletion.allowed && (
+            <Section spacing="settings">
+              <SettingsGroup>
+                <ScheduleDeletionRow o={o} />
+              </SettingsGroup>
+            </Section>
+          )}
         </>
       )}
     </InstancePage>
@@ -93,11 +107,7 @@ function Usage({ org }: { org: string }) {
   const usage = useQuery(instanceOrgUsageQuery(org));
   const u = usage.data;
   return (
-    <Section
-      spacing="settings"
-      title={t("instance.last30Days", "Last 30 days")}
-      description={t("instance.last30DaysHint", "Requests, tokens and cost across its projects, and the logs it stores")}
-    >
+    <Section spacing="settings" title={t("instance.last30Days", "Last 30 days")}>
       <SummaryFacts aria-label={t("instance.usage30Days", "Usage in the last 30 days")} loading={!u} items={u ? usageFacts(u) : loadingFacts()} />
     </Section>
   );
@@ -142,7 +152,7 @@ function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
         <SettingsRow title={t("common.name", "Name")} description={o.name} control={<Rename o={o} />} />
         <SettingsRow
           title={t("instance.orgId", "Organization id")}
-          control={<CopyButton display="inline" value={o.id} label={t("instance.copyOrgId", "Copy organization id")} />}
+          control={<CopyValue value={o.id} label={t("instance.copyOrgId", "Copy organization id")} />}
         />
         <SettingsRow title={t("common.created", "Created")} control={<Text tone="secondary">{formatDate(o.created_at)}</Text>} />
         <SettingsRow
@@ -171,7 +181,6 @@ function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
           }
           control={o.state === "active" ? <AppointOwner org={org} hasOwner={o.owners > 0} /> : undefined}
         />
-        {o.state === "scheduled_for_deletion" ? <ScheduledRows o={o} /> : <ScheduleDeletionRow o={o} />}
       </SettingsGroup>
     </Section>
   );
@@ -182,25 +191,26 @@ function Members({ org, count }: { org: string; count: number }) {
   const list = members.data ?? [];
   const description =
     count > list.length && list.length
-      ? t("instance.firstMembers", "The first {shown} of {count, plural, one {# member} other {# members}}, with their role and the day they joined", {
+      ? t("instance.firstMembers", "The first {shown} of {count, plural, one {# member} other {# members}}.", {
           shown: formatNumber(list.length),
           count,
         })
-      : t("instance.memberCount", "{count, plural, one {# member} other {# members}}, with their role and the day they joined", { count });
+      : undefined;
   return (
-    <Section spacing="settings" title={t("common.members", "Members")} description={description}>
+    <Section spacing="settings" title={t("common.members", "Members")} {...(description ? { description } : {})}>
       {!members.isPending && list.length === 0 ? (
-        <Text tone="secondary">{t("instance.noMembers", "No members.")}</Text>
+        <EmptyRow>{t("instance.noMembers", "No members.")}</EmptyRow>
       ) : (
         <List
           aria-label={t("common.members", "Members")}
+          density="comfortable"
           loading={members.isPending}
           items={list.map((m) => ({
             id: m.user.id,
             textValue: m.user.name,
             title: m.user.name,
             subtitle: m.user.email ?? undefined,
-            leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={20} decorative />,
+            leading: <Avatar name={m.user.name} {...(m.user.avatar_url ? { src: m.user.avatar_url } : {})} size={32} decorative />,
             meta: (
               <>
                 {m.user.state !== "active" && <Badge tone="warning">{userStateLabel(m.user.state)}</Badge>}
@@ -220,15 +230,15 @@ function Projects({ org, count }: { org: string; count: number }) {
   const list = projects.data ?? [];
   const description =
     count > list.length && list.length
-      ? t("instance.firstProjects", "The first {shown} of {count, plural, one {# project} other {# projects}}, with the day each was created", {
+      ? t("instance.firstProjects", "The first {shown} of {count, plural, one {# project} other {# projects}}.", {
           shown: formatNumber(list.length),
           count,
         })
-      : t("instance.projectCount", "{count, plural, one {# project} other {# projects}}, with the day each was created", { count });
+      : undefined;
   return (
-    <Section spacing="settings" title={t("common.projects", "Projects")} description={description}>
+    <Section spacing="settings" title={t("common.projects", "Projects")} {...(description ? { description } : {})}>
       {!projects.isPending && list.length === 0 ? (
-        <Text tone="secondary">{t("instance.noProjects", "No projects.")}</Text>
+        <EmptyRow>{t("instance.noProjects", "No projects.")}</EmptyRow>
       ) : (
         <List
           aria-label={t("common.projects", "Projects")}
@@ -367,12 +377,11 @@ function ScheduledRows({ o }: { o: InstanceOrgView }) {
       />
       {session.org_deletion.allowed && (
         <SettingsRow
-          danger
           title={t("instance.deleteNow", "Delete now")}
           description={t("instance.deleteNowHint", "Removes it for good instead of on its date.")}
           control={
-            <Button size="sm" variant="danger-secondary" onClick={() => setDeleting(true)}>
-              {t("instance.deleteNow", "Delete now")}
+            <Button size="sm" variant="danger-secondary" aria-label={t("instance.deleteNow", "Delete now")} onClick={() => setDeleting(true)}>
+              {t("common.delete", "Delete")}
             </Button>
           }
         />
@@ -449,19 +458,17 @@ function RenameDialog({ o, open, onOpenChange }: { o: InstanceOrgView; open: boo
 function ScheduleDeletionRow({ o }: { o: InstanceOrgView }) {
   const session = useSession();
   const [open, setOpen] = useState(false);
-  if (!session.org_deletion.allowed) return null;
   const description = t("instance.deleteOrgHint", "Read-only for {count, plural, one {# day} other {# days}}, then deleted for good.", {
     count: session.org_deletion.grace_days,
   });
   return (
     <>
       <SettingsRow
-        danger
         title={t("instance.deleteOrg", "Delete organization")}
         description={description}
         control={
-          <Button size="sm" variant="danger-secondary" onClick={() => setOpen(true)}>
-            {t("instance.deleteOrg", "Delete organization")}
+          <Button size="sm" variant="danger-secondary" aria-label={t("instance.deleteOrg", "Delete organization")} onClick={() => setOpen(true)}>
+            {t("common.delete", "Delete")}
           </Button>
         }
       />
