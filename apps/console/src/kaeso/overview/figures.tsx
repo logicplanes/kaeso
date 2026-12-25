@@ -38,9 +38,9 @@ function comparison({ from, to, before, live }: Against): string {
 /** A figure's change, and what it is held against or why it has none. */
 export function figureChange(id: MetricId, against: Against | undefined, used: boolean): { change?: Change | undefined; about?: string | undefined } {
   if (!against) return {};
-  if (against.first >= against.before.from) return used ? { about: t("kaeso.home.tooNew", "Too new to compare") } : {};
+  if (against.first >= against.before.from) return { about: used ? t("kaeso.home.tooNew", "Too new to compare") : undefined };
   const change = asChange(id, changeSoFar(id, against.days, against.earlier, against.live));
-  return change ? { change, about: comparison(against) } : {};
+  return { change, about: change && comparison(against) };
 }
 
 /** A period's figures, each a tab that charts it, with its change and what stands behind it: on the overviews and in Analytics. */

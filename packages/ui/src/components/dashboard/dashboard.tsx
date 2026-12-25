@@ -90,7 +90,7 @@ export const CellHeader = forwardRef<
   { title?: ReactNode | undefined; href?: string | undefined; actions?: ReactNode | undefined; sub?: boolean | undefined }
 >(function CellHeader({ title, href, actions, sub }, ref) {
   const Link = useLinkComponent();
-  const Heading = useContext(HeadingLevel) === 2 ? (sub ? "h3" : "h2") : sub ? "h4" : "h3";
+  const Heading = `h${useContext(HeadingLevel) + Number(!!sub)}` as "h3";
   return (
     // A title is never cut: one too long for its cell wraps, beside other cells too, rather than lose its end.
     <header

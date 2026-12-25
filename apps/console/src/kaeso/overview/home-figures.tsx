@@ -20,7 +20,7 @@ interface Trend {
   color: string;
   values: number[];
   days: string[];
-  fromZero?: boolean;
+  fromZero?: boolean | undefined;
   format: (v: number) => string;
 }
 
@@ -64,7 +64,7 @@ function FigureCell({
           labels={loading || failed ? [] : trend.days.map(dayLabel)}
           seriesLabel={title}
           formatValue={trend.format}
-          {...(trend.fromZero ? { fromZero: true } : {})}
+          fromZero={trend.fromZero}
           aria-label={trend.label}
         />
       </Late>
