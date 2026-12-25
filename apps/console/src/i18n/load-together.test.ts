@@ -14,7 +14,6 @@ vi.mock("virtual:kaeso-catalog/de", async () => {
     shell: { "signIn.title": "Anmelden" },
     errors: async () => ({ default: {} }),
     late: async () => ({ default: {} }),
-    late: async () => ({ default: {} }),
     routes: {},
   };
 });

@@ -119,7 +119,6 @@ describe("a language's texts by route", () => {
           shell: {},
           errors: async () => ({ default: {} }),
           late: async () => ({ default: {} }),
-          late: async () => ({ default: {} }),
           routes: { "/keys": fetch },
         }),
         router([route], []),
@@ -143,7 +142,7 @@ describe("a language's texts by route", () => {
       .mockImplementationOnce(down)
       .mockResolvedValueOnce({ default: { "keys.title": "Schlüssel" } });
     const route: FakeRoute = { id: "/keys", options: { beforeLoad: () => t("keys.title", "Keys") } };
-    apply(await translate("de", Promise.resolve({ shell: {}, errors, routes: { "/keys": fetch } }), router([route], [])));
+    apply(await translate("de", Promise.resolve({ shell: {}, errors, late: errors, routes: { "/keys": fetch } }), router([route], [])));
 
     expect(await route.options.beforeLoad?.(lane("/keys"))).toBe("Schlüssel");
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -155,7 +154,7 @@ describe("a language's texts by route", () => {
     const order: string[] = [];
     showsWith(async (next, instead) => void order.push(`all of it in ${instead ?? next}`));
     const route: FakeRoute = { id: "/keys", options: { beforeLoad: () => void order.push("the route") } };
-    apply(await translate("de", Promise.resolve({ shell: {}, errors, routes: { "/keys": down } }), router([route], [])));
+    apply(await translate("de", Promise.resolve({ shell: {}, errors, late: errors, routes: { "/keys": down } }), router([route], [])));
 
     await route.options.beforeLoad?.({ ...lane("/keys"), preload: true });
     expect(order).toEqual(["the route"]);
@@ -167,7 +166,7 @@ describe("a language's texts by route", () => {
     const { translate } = await fresh();
     const keys: FakeRoute = { id: "/keys", options: {} };
     const home: FakeRoute = { id: "/", options: {} };
-    const catalog = { shell: {}, errors, routes: { "/keys": down, "/": async () => ({ default: { "home.title": "Start" } }) } };
+    const catalog = { shell: {}, errors, late: errors, routes: { "/keys": down, "/": async () => ({ default: { "home.title": "Start" } }) } };
     await expect(translate("de", Promise.resolve(catalog), router([keys, home], [home], [keys]))).rejects.toThrow("/keys");
     expect((await translate("de", Promise.resolve(catalog), router([keys, home], [home]))).messages).toEqual({ "home.title": "Start" });
   });
@@ -184,7 +183,7 @@ describe("a language's texts by route", () => {
       ],
       at,
     );
-    const loading = translate("de", Promise.resolve({ shell: {}, errors, routes: { "/": home.fetch, "/keys": keys.fetch } }), app);
+    const loading = translate("de", Promise.resolve({ shell: {}, errors, late: errors, routes: { "/": home.fetch, "/keys": keys.fetch } }), app);
     await vi.waitFor(() => expect(home.fetch).toHaveBeenCalledOnce());
     at.splice(0, 1, { id: "/keys", options: {} });
     home.open();
@@ -207,7 +206,6 @@ describe("a language's texts by route", () => {
           shell: {},
           errors: async () => ({ default: {} }),
           late: async () => ({ default: {} }),
-          late: async () => ({ default: {} }),
           routes: { "/keys": german },
         }),
         app,
@@ -221,7 +219,6 @@ describe("a language's texts by route", () => {
           shell: {},
           errors: async () => ({ default: {} }),
           late: async () => ({ default: {} }),
-          late: async () => ({ default: {} }),
           routes: { "/keys": chinese },
         }),
         app,
@@ -234,7 +231,6 @@ describe("a language's texts by route", () => {
         Promise.resolve({
           shell: {},
           errors: async () => ({ default: {} }),
-          late: async () => ({ default: {} }),
           late: async () => ({ default: {} }),
           routes: { "/keys": german },
         }),
