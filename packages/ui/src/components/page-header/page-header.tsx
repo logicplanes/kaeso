@@ -10,7 +10,7 @@ export const KAESO_PAGE_HEADER_VARIANTS = {
     md: {
       classes: "page-head px-gutter",
       description:
-        "52px, the title alone at 17/600; a hairline at its foot only while the page scrolls under it (default); under 1024px it is the page's one bar: 48px, the menu button, the title at 16/600 over its place, and the actions, while the tabs scroll away with the page",
+        "52px, the title alone at 17/600; a hairline at its foot only while the page scrolls under it (default); where no sidebar stands beside the page it is its one bar: 48px, the menu button, the title at 16/600 over its place, and the actions, while the tabs scroll away with the page",
     },
   },
 } as const;
@@ -68,7 +68,7 @@ const useInBrowser = () =>
     () => false,
   );
 
-// The tabs stand in an element of their own, which AppFrame.Body takes in under 1024px; on a page without one, and beside
+// The tabs stand in an element of their own, which AppFrame.Body takes in where no sidebar stands beside the page; on a page without one, and beside
 // the sidebar, it stays in the header. It is the same one at every width, so a turned tablet keeps the tab that is chosen.
 function HeaderTabs({ wide, children }: { wide: boolean; children: ReactNode }) {
   const { tops } = useAppFrame();

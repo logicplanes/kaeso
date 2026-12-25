@@ -71,7 +71,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 }
 ```
 
-On a phone menus, selects and popovers come from the foot of the screen; `<ThemeProvider sheetsOnPhone={false}>` keeps them beside their button.
+A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower than 640px or lower than 480px), with the variants `phone` and `foot` in `kaeso.css`; what needs a phone never goes by `max-sm:`, which a small desktop window is too. On a phone menus, selects and popovers come from the foot of the screen; `<ThemeProvider sheetsOnPhone={false}>` keeps them beside their button.
 
 ## The rules
 

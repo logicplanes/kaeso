@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   AppSidebar: {
     description:
-      "An app's navigation in two parts: a 52px rail of the app's areas that always stays, and beside it the panel of the area shown, one card with the page. Hiding it hides only the panel.",
+      "An app's navigation in two parts: a 52px rail of the app's areas that always stays, and beside it the panel of the area shown, one card with the page. Hiding it hides only the panel. In a window under 960px the panel only ever comes over the page, from the page's button, `[` or a press on an area, and the choice made in a wider one stays. On a phone the frame opens a menu in its place.",
     props: {
       "aria-label": "Names the navigation for screen readers.",
       area: "The area the page is in, by the `area` of its item in the rail: marked there, and pressing it hides or shows the panel.",
